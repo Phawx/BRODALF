@@ -1,0 +1,977 @@
+
+######## setup files  (t=0s)
+Case sensitive attribute on directory C:\Users\Public\Src\Docs\cs is enabled.
+
+Junction created for C:\Users\Public\Src\Docs\junction <<===>> C:\Users\Public\Elsewhere
+symbolic link created for C:\Users\Public\Src\Docs\dirlink <<===>> C:\Users\Public\Elsewhere
+symbolic link created for C:\Users\Public\Src\Docs\filelink.txt <<===>> C:\Users\Public\Elsewhere\sub\outside.txt
+
+ Encrypting files in C:\Users\Public\Src\Docs\efs\
+
+secret.txt          [OK]
+
+1 file(s) [or directorie(s)] within 1 directorie(s) were encrypted.
+
+Converting files from plaintext to ciphertext may leave sections of old
+plaintext on the disk volume(s). It is recommended to use command
+CIPHER /W:directory to clean up the disk after all converting is done.
+
+processed file: C:\Users\Public\Src\Docs\acl\denied.txt
+Successfully processed 1 files; Failed processing 0 files
+
+Allocated range[1]: Offset: 0x0         Length: 0x10000
+Allocated range[2]: Offset: 0x140000000  Length: 0x7
+
+######## db + scan  (t=3s)
+$ brodalf-cli new C:/Users/Public/fam.brodalf C:\Users\Public\Src\Docs
+will back up C:\Users\Public\Src\Docs
+created C:/Users/Public/fam.brodalf (database cfc2ffec-63d4-4331-a006-0976b71fbb63)
+scan it next:  brodalf-cli scan C:/Users/Public/fam.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:/Users/Public/fam.brodalf
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 347 files in 40 folders: 346 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli roots C:/Users/Public/fam.brodalf
+Docs                      347 files 5 GB       scanned 2026-12-23 13:01 C:\Users\Public\Src\Docs
+[exit 0]
+
+
+######## drives  (t=6s)
+$ brodalf-cli drive C:/Users/Public/fam.brodalf Z:\ Ann
+set up Z:\ as "Ann"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/Users/Public/fam.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:/Users/Public/fam.brodalf Y:\ Eve
+set up Y:\ as "Eve"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/Users/Public/fam.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli drive C:/Users/Public/fam.brodalf X:\ Fay
+set up X:\ as "Fay"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/Users/Public/fam.brodalf X:\ write
+[exit 0]
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+W           Rex          ReFS           Fixed     Healthy      OK                      7.48 GB 8.75 GB
+
+
+
+$ brodalf-cli drive C:/Users/Public/fam.brodalf W:\ Rex
+set up W:\ as "Rex"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:/Users/Public/fam.brodalf W:\ write
+[exit 0]
+
+
+######## backup plugged  (t=23s)
+$ brodalf-cli backup C:/Users/Public/fam.brodalf --plugged
+"Ann" is plugged in at Z:\, "Eve" at Y:\, "Fay" at X:\, "Rex" at W:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Ann: 346 copied (5 GB), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+1 file encrypted by Windows was copied without encryption, so anyone with this drive can read it:
+set its folder to be encrypted with encrypt-folder to encrypt the next copies
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Eve: 346 copied (5 GB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+1 file encrypted by Windows was copied without encryption, so anyone with this drive can read it:
+set its folder to be encrypted with encrypt-folder to encrypt the next copies
+  this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Fay: 345 copied (2.8 MB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+1 file encrypted by Windows was copied without encryption, so anyone with this drive can read it:
+set its folder to be encrypted with encrypt-folder to encrypt the next copies
+1 file (5 GB) did not fit (no room for it on this drive): the drive after it in this backup may take it
+1 file (5 GB) cannot go on this drive: this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Rex: 346 copied (5 GB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+1 empty folder made on the drive, as in the backup roots
+1 file encrypted by Windows was copied without encryption, so anyone with this drive can read it:
+set its folder to be encrypted with encrypt-folder to encrypt the next copies
+the full copies now:
+backup 1: [+++++++++++++++++++.]  99%  346 of 347 files, 5 GB of 5 GB, on "Ann"; 346 written, not read back yet
+backup 2: [+++++++++++++++++++.]  99%  346 of 347 files, 5 GB of 5 GB, on "Eve"; 346 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+took 19.2008056640625
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+1 of 347 files (6 bytes) has fewer than 2 copies in 2 places
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 2]
+
+$ brodalf-cli at-risk C:/Users/Public/fam.brodalf
+goal: 2 copies in 2 places
+1 of 347 files is short of it (6 bytes), 1 with no copy at all
+  no copy: Docs/acl/denied.txt (6 bytes), the scan could not read it
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+no drive can take them until then
+[exit 2]
+
+$ brodalf-cli drives C:/Users/Public/fam.brodalf
+Ann  (connected)
+  last seen: at Z:\
+  space:     7.8 GB free of 7.8 GB (read 2026-12-23 13:02); 512 MB kept free for the database
+  read back: 346 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 7.8 GB, Virtual disk file
+  volume:    Ann FCC8-0F01 NTFS
+  copies:    346 (5 GB)
+  database:  2 copies of the database (135 KB; the newest 75 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Eve  (connected)
+  last seen: at Y:\
+  space:     6.7 GB free of 12 GB (read 2026-12-23 13:02); 512 MB kept free for the database
+  read back: 346 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 12 GB, Virtual disk file
+  volume:    Eve 30C9-8240 exFAT
+  copies:    346 (5 GB)
+  database:  2 copies of the database (152 KB; the newest 92 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Fay  (connected)
+  last seen: at X:\
+  space:     7.8 GB free of 7.8 GB (read 2026-12-23 13:02); 512 MB kept free for the database
+  read back: 345 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 7.8 GB, Virtual disk file
+  volume:    FAY 56CA-E06F FAT32
+  copies:    345 (2.8 MB)
+  database:  2 copies of the database (166 KB; the newest 106 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Rex  (connected)
+  last seen: at W:\
+  space:     7.5 GB free of 8.8 GB (read 2026-12-23 13:02); 512 MB kept free for the database
+  read back: 346 copies never read back yet (the oldest written 2026-12-23)
+  disk:      Msft Virtual Disk, 8.8 GB, Virtual disk file
+  volume:    Rex 0CCF-A5E0 ReFS
+  copies:    346 (5 GB)
+  database:  2 copies of the database (177 KB; the newest 116 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+Ann cfc2ffec-63d4-4331-a006-0976b71fbb63
+brodalf-0.27.0.exe
+brodalf-cli-0.27.0.exe
+READ ME.txt
+cfc2ffec-63d4-4331-a006-0976b71fbb63\.versions
+
+Eve cfc2ffec-63d4-4331-a006-0976b71fbb63
+READ ME.txt
+brodalf-0.27.0.exe
+brodalf-cli-0.27.0.exe
+cfc2ffec-63d4-4331-a006-0976b71fbb63\Docs
+
+Fay cfc2ffec-63d4-4331-a006-0976b71fbb63
+READ ME.txt
+brodalf-0.27.0.exe
+brodalf-cli-0.27.0.exe
+cfc2ffec-63d4-4331-a006-0976b71fbb63\Docs
+
+Rex cfc2ffec-63d4-4331-a006-0976b71fbb63
+brodalf-0.27.0.exe
+brodalf-cli-0.27.0.exe
+READ ME.txt
+cfc2ffec-63d4-4331-a006-0976b71fbb63\.versions
+
+
+######## byte compare on drives  (t=44s)
+Ann source files with no identical copy: ["'filelink.txt'", "'acl\\\\denied.txt'", "'junction\\\\sub\\\\outside.txt'", "'odd\\\\desktop.ini'"]
+Eve source files with no identical copy: ["'filelink.txt'", "'acl\\\\denied.txt'", "'junction\\\\sub\\\\outside.txt'", "'odd\\\\desktop.ini'"]
+Fay source files with no identical copy: ["'filelink.txt'", "'acl\\\\denied.txt'", "'big\\\\sparse5g.vhd'", "'junction\\\\sub\\\\outside.txt'", "'odd\\\\desktop.ini'"]
+Rex source files with no identical copy: ["'filelink.txt'", "'acl\\\\denied.txt'", "'junction\\\\sub\\\\outside.txt'", "'odd\\\\desktop.ini'"]
+
+######## check  (t=95s)
+$ brodalf-cli check C:/Users/Public/fam.brodalf Ann
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 346 copies: 346 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Eve
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 346 copies: 346 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Fay
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 345 copies: 345 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Rex
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 346 copies: 346 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+
+######## restore from each  (t=103s)
+$ brodalf-cli restore C:/Users/Public/fam.brodalf C:/Users/Public/rest-Ann
+"Ann" is plugged in at Z:\
+restoring into C:/Users/Public/rest-Ann (the files go straight in, in their folders)
+  C:\Users\Public\rest-Ann\acl\denied.txt was never backed up, so it was not restored
+restore: 344 restored (5 GB), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+2 files were left alone because another file is already where they would go:
+  C:\Users\Public\rest-Ann\cs\READ.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+  C:\Users\Public\rest-Ann\cs\read.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+took 6.349712133407593
+CMP Ann: 350 vs 344; missing 6 ['filelink.txt', 'acl\\denied.txt', 'cs\\READ.txt', 'cs\\read.txt', 'junction\\sub\\outside.txt', 'odd\\desktop.ini']; extra 0 []; differ 0 []
+A                    C:\Users\Public\rest-Ann\att\empty.txt
+A   H                C:\Users\Public\rest-Ann\att\hidden.txt
+A    R               C:\Users\Public\rest-Ann\att\ro.txt
+A  SH                C:\Users\Public\rest-Ann\att\sys.txt
+    H                C:\Users\Public\rest-Ann\att
+
+Stream Length
+------ ------
+:$DATA      4
+
+
+
+Name       LastWriteTimeUtc     
+----       ----------------     
+future.txt 10/2/2096 7:06:40 AM 
+old.txt    4/24/1938 10:13:20 PM
+y1601.txt  7/22/2185 11:34:33 PM
+
+
+
+Name                                                                                                                   
+----                                                                                                                   
+acl                                                                                                                    
+ads                                                                                                                    
+att                                                                                                                    
+big                                                                                                                    
+cs                                                                                                                     
+deep                                                                                                                   
+efs                                                                                                                    
+empty dir                                                                                                              
+normal                                                                                                                 
+odd                                                                                                                    
+times                                                                                                                  
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...
+
+
+Allocated range[1]: Offset: 0x0         Length: 0x10000
+Allocated range[2]: Offset: 0x140000000  Length: 0x7
+
+$ brodalf-cli restore C:/Users/Public/fam.brodalf C:/Users/Public/rest-Eve
+"Eve" is plugged in at Y:\
+restoring into C:/Users/Public/rest-Eve (the files go straight in, in their folders)
+  C:\Users\Public\rest-Eve\acl\denied.txt was never backed up, so it was not restored
+restore: 344 restored (5 GB), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+2 files were left alone because another file is already where they would go:
+  C:\Users\Public\rest-Eve\cs\READ.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+  C:\Users\Public\rest-Eve\cs\read.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+took 4.067087650299072
+CMP Eve: 350 vs 344; missing 6 ['filelink.txt', 'acl\\denied.txt', 'cs\\READ.txt', 'cs\\read.txt', 'junction\\sub\\outside.txt', 'odd\\desktop.ini']; extra 0 []; differ 0 []
+A                    C:\Users\Public\rest-Eve\att\empty.txt
+A   H                C:\Users\Public\rest-Eve\att\hidden.txt
+A    R               C:\Users\Public\rest-Eve\att\ro.txt
+A  SH                C:\Users\Public\rest-Eve\att\sys.txt
+    H                C:\Users\Public\rest-Eve\att
+
+Stream Length
+------ ------
+:$DATA      4
+
+
+
+Name       LastWriteTimeUtc     
+----       ----------------     
+future.txt 10/2/2096 7:06:40 AM 
+old.txt    4/24/1938 10:13:20 PM
+y1601.txt  7/22/2185 11:34:33 PM
+
+
+
+Name                                                                                                                   
+----                                                                                                                   
+acl                                                                                                                    
+ads                                                                                                                    
+att                                                                                                                    
+big                                                                                                                    
+cs                                                                                                                     
+deep                                                                                                                   
+efs                                                                                                                    
+empty dir                                                                                                              
+normal                                                                                                                 
+odd                                                                                                                    
+times                                                                                                                  
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...
+
+
+Allocated range[1]: Offset: 0x0         Length: 0x10000
+Allocated range[2]: Offset: 0x140000000  Length: 0x7
+
+$ brodalf-cli restore C:/Users/Public/fam.brodalf C:/Users/Public/rest-Fay
+"Fay" is plugged in at X:\
+restoring into C:/Users/Public/rest-Fay (the files go straight in, in their folders)
+  C:\Users\Public\rest-Fay\acl\denied.txt was never backed up, so it was not restored
+restore: 343 restored (2.8 MB), 0 already there, 1 on drives that are not connected, 1 never backed up, 0 failed
+run the same restore again with the other drives (restore-plan says which); what is there is kept
+2 files were left alone because another file is already where they would go:
+  C:\Users\Public\rest-Fay\cs\Read.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+  C:\Users\Public\rest-Fay\cs\read.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+took 1.9801304340362549
+CMP Fay: 350 vs 343; missing 7 ['filelink.txt', 'acl\\denied.txt', 'big\\sparse5g.vhd', 'cs\\Read.txt', 'cs\\read.txt', 'junction\\sub\\outside.txt', 'odd\\desktop.ini']; extra 0 []; differ 0 []
+A                    C:\Users\Public\rest-Fay\att\empty.txt
+A   H                C:\Users\Public\rest-Fay\att\hidden.txt
+A    R               C:\Users\Public\rest-Fay\att\ro.txt
+A  SH                C:\Users\Public\rest-Fay\att\sys.txt
+    H                C:\Users\Public\rest-Fay\att
+
+Stream Length
+------ ------
+:$DATA      4
+
+
+
+Name       LastWriteTimeUtc     
+----       ----------------     
+future.txt 10/2/2096 7:06:40 AM 
+old.txt    4/24/1938 10:13:20 PM
+y1601.txt  7/22/2185 11:34:33 PM
+
+
+
+Name                                                                                                                   
+----                                                                                                                   
+acl                                                                                                                    
+ads                                                                                                                    
+att                                                                                                                    
+big                                                                                                                    
+cs                                                                                                                     
+deep                                                                                                                   
+efs                                                                                                                    
+empty dir                                                                                                              
+normal                                                                                                                 
+odd                                                                                                                    
+times                                                                                                                  
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...
+
+
+Error 2: The system cannot find the file specified.
+
+$ brodalf-cli restore C:/Users/Public/fam.brodalf C:/Users/Public/rest-Rex
+"Rex" is plugged in at W:\
+restoring into C:/Users/Public/rest-Rex (the files go straight in, in their folders)
+  C:\Users\Public\rest-Rex\acl\denied.txt was never backed up, so it was not restored
+restore: 344 restored (5 GB), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+2 files were left alone because another file is already where they would go:
+  C:\Users\Public\rest-Rex\cs\READ.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+  C:\Users\Public\rest-Rex\cs\read.txt: the same size and time as the backup (13 bytes from 2026-12-23 13:01), but different contents
+nothing was overwritten; move those aside and run the restore again to get the backed-up ones, or run it with --keep-both to restore each beside the one there
+[exit 2]
+
+took 4.04645848274231
+CMP Rex: 350 vs 344; missing 6 ['filelink.txt', 'acl\\denied.txt', 'cs\\READ.txt', 'cs\\read.txt', 'junction\\sub\\outside.txt', 'odd\\desktop.ini']; extra 0 []; differ 0 []
+A                    C:\Users\Public\rest-Rex\att\empty.txt
+A   H                C:\Users\Public\rest-Rex\att\hidden.txt
+A    R               C:\Users\Public\rest-Rex\att\ro.txt
+A  SH                C:\Users\Public\rest-Rex\att\sys.txt
+    H                C:\Users\Public\rest-Rex\att
+
+Stream Length
+------ ------
+:$DATA      4
+
+
+
+Name       LastWriteTimeUtc     
+----       ----------------     
+future.txt 10/2/2096 7:06:40 AM 
+old.txt    4/24/1938 10:13:20 PM
+y1601.txt  7/22/2185 11:34:33 PM
+
+
+
+Name                                                                                                                   
+----                                                                                                                   
+acl                                                                                                                    
+ads                                                                                                                    
+att                                                                                                                    
+big                                                                                                                    
+cs                                                                                                                     
+deep                                                                                                                   
+efs                                                                                                                    
+empty dir                                                                                                              
+normal                                                                                                                 
+odd                                                                                                                    
+times                                                                                                                  
+nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...
+
+
+Allocated range[1]: Offset: 0x0         Length: 0x10000
+Allocated range[2]: Offset: 0x140000000  Length: 0x7
+
+
+######## locked file + shadow  (t=207s)
+handle 608
+$ brodalf-cli scan C:/Users/Public/fam.brodalf
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+  in use by another program, skipped: locked/outlook.pst
+scanned 348 files in 41 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\Users\Public\Src\Docs/locked/outlook.pst
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+2 of 348 files (488 KB) have fewer than 2 copies in 2 places
+2 files are never backed up: the scan could not read them (in use, or no permission); at-risk lists them
+  Docs/acl/denied.txt
+  Docs/locked/outlook.pst
+[exit 2]
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Ann
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: nothing new since the scan of 2026-12-23 13:05; to include later changes, run
+  brodalf-cli scan C:/Users/Public/fam.brodalf
+first, or back up with --scan
+2 files are never backed up: the scan could not read them (in use, or no permission); at-risk lists them
+  Docs/acl/denied.txt
+  Docs/locked/outlook.pst
+the full copies now:
+backup 1: [###################.]  99%  346 of 348 files, 5 GB of 5 GB, on "Ann"
+backup 2: [###################.]  99%  346 of 348 files, 5 GB of 5 GB, on "Eve"
+[exit 2]
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Ann Eve --shadow-copy --scan
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+  in use by another program, skipped: locked/outlook.pst
+1 file is in use by another program: reading it from a shadow copy of its drive
+1 of them were copied from the shadow copy; reading those copies now
+  scanning C:\Users\Public\Src\Docs
+scanned 348 files in 41 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+
+  in use by another program, skipped: C:\Users\Public\Src\Docs\locked\outlook.pst
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+1 file is in use by another program: reading it from a shadow copy of its drive
+1 of them were copied from the shadow copy; reading those copies now
+  scanning C:\Users\Public\Src\Docs
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Ann: 1 copied (488 KB), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+Eve: 1 copied (488 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [###################.]  99%  347 of 348 files, 5 GB of 5 GB, on "Ann"; 1 written, not read back yet
+backup 2: [###################.]  99%  347 of 348 files, 5 GB of 5 GB, on "Eve"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+1 of 348 files (6 bytes) has fewer than 2 copies in 2 places
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 2]
+
+$ brodalf-cli at-risk C:/Users/Public/fam.brodalf
+goal: 2 copies in 2 places
+1 of 348 files is short of it (6 bytes), 1 with no copy at all
+  no copy: Docs/acl/denied.txt (6 bytes), the scan could not read it
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+no drive can take them until then
+[exit 2]
+
+vssadmin 1.1 - Volume Shadow Copy Service administrative command-line tool
+(C) Copyright 2001-2013 Microsoft Corp.
+
+No items found that satisfy the query.
+
+$ brodalf-cli scan C:/Users/Public/fam.brodalf
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 348 files in 41 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+1 of 348 files (6 bytes) has fewer than 2 copies in 2 places
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 2]
+
+
+######## write protected  (t=225s)
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Ann --scan
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 349 files in 41 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+
+  cannot copy C:\Users\Public\Src\Docs\new after.txt to the drive: the disk is read-only
+  the database could not be copied to the drive, so no copy of it there knows what this backup copied: cannot write Z:\BRODALF\cfc2ffec-63d4-4331-a006-0976b71fbb63\catalog-r00000025-074c8f55.brodalf.brodalf-tmp: no permission to write there, or the disk is write-protected
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 0 copied (0 bytes), 0 already there, 1 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+the database could not be copied to the drive: there is no permission to write there. The database on this PC is fine; the copy there misses this backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then back up to it again
+the full copies now:
+backup 1: [###################.]  99%  347 of 349 files, 5 GB of 5 GB, on "Ann"; 1 written, not read back yet
+backup 2: [###################.]  99%  347 of 349 files, 5 GB of 5 GB, on "Eve"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Ann
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 347 copies: 347 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli status C:/Users/Public/fam.brodalf Ann
+Ann  [plugged in at Z:\]
+  up to date:    347 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (3 bytes)
+  last backup:   2026-12-23 13:05, some files failed: 0 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 22, written 2026-12-23 13:05
+  database:      5 copies of the database (516 KB; the newest 127 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it gave no permission to write at its last backup (2026-12-23 13:05): nothing could be written to it.
+                 Make it writable (a write-protect switch, or the disk's settings), then back up to it
+[exit 0]
+
+$ brodalf-cli restore C:/Users/Public/fam.brodalf C:/Users/Public/rwp --path Docs/new after.txt
+"Ann" is plugged in at Z:\, "Eve" at Y:\, "Fay" at X:\, "Rex" at W:\
+restoring into C:/Users/Public/rwp (the files go straight in, in their folders)
+  C:\Users\Public\rwp\new after.txt was never backed up, so it was not restored
+restore: 0 restored (0 bytes), 0 already there, 0 on drives that are not connected, 1 never backed up, 0 failed
+[exit 2]
+
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Ann
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 1 copied (3 bytes), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+the full copies now:
+backup 1: [###################.]  99%  348 of 349 files, 5 GB of 5 GB, on "Ann"; 1 written, not read back yet
+backup 2: [###################.]  99%  347 of 349 files, 5 GB of 5 GB, on "Eve"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+
+######## swap letters  (t=233s)
+
+$ brodalf-cli drives C:/Users/Public/fam.brodalf
+Ann  (connected)
+  last seen: at Y:\
+  space:     7.8 GB free of 7.8 GB (read 2026-12-23 13:05); 512 MB kept free for the database
+  read back: 1 copy never read back yet (the oldest written 2026-12-23); of the others, the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 7.8 GB, Virtual disk file
+  volume:    Ann FCC8-0F01 NTFS
+  copies:    348 (5 GB)
+  database:  6 copies of the database (642 KB; the newest 125 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Eve  (connected)
+  last seen: at Z:\
+  space:     6.7 GB free of 12 GB (read 2026-12-23 13:05); 512 MB kept free for the database
+  read back: 1 copy never read back yet (the oldest written 2026-12-23); of the others, the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 12 GB, Virtual disk file
+  volume:    Eve 30C9-8240 exFAT
+  copies:    347 (5 GB)
+  database:  3 copies of the database (280 KB; the newest 127 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Fay  (connected)
+  last seen: at X:\
+  space:     7.8 GB free of 7.8 GB (read 2026-12-23 13:05); 512 MB kept free for the database
+  read back: the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 7.8 GB, Virtual disk file
+  volume:    FAY 56CA-E06F FAT32
+  copies:    345 (2.8 MB)
+  database:  2 copies of the database (166 KB; the newest 106 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Rex  (connected)
+  last seen: at W:\
+  space:     7.5 GB free of 8.8 GB (read 2026-12-23 13:05); 512 MB kept free for the database
+  read back: the copy read back longest ago was read back 2026-12-23
+  disk:      Msft Virtual Disk, 8.8 GB, Virtual disk file
+  volume:    Rex 0CCF-A5E0 ReFS
+  copies:    346 (5 GB)
+  database:  2 copies of the database (177 KB; the newest 116 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 1 copied (3 bytes), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+the full copies now:
+backup 1: [###################.]  99%  348 of 349 files, 5 GB of 5 GB, on "Ann"; 1 written, not read back yet
+backup 2: [###################.]  99%  348 of 349 files, 5 GB of 5 GB, on "Eve"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Eve" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Ann --scan
+"Ann" is not at Z:\, where it was last, but at Y:\: using it there
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 350 files in 41 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 1 copied (2 bytes), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+the full copies now:
+backup 1: [###################.]  99%  349 of 350 files, 5 GB of 5 GB, on "Ann"; 2 written, not read back yet
+backup 2: [###################.]  99%  348 of 350 files, 5 GB of 5 GB, on "Eve"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+['brodalf-0.27.0.exe', 'brodalf-cli-0.27.0.exe', 'cfc2ffec-63d4-4331-a006-0976b71fbb63', 'READ ME.txt']
+
+######## time zone and clock  (t=235s)
+UTC
+Wednesday, December 23, 2026 1:05:40 PM
+
+
+
+$ brodalf-cli scan C:/Users/Public/fam.brodalf
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 350 files in 41 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli preview C:/Users/Public/fam.brodalf Fay
+Fay:
+from the folder scan of 2026-12-23 22:05 (scan first to include changes since)
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+to copy: 4 files (5 GB): 4 new to this drive, 0 changed since their copy here
+free on the drive: 7.8 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 124 KB for its own files there
+1 file (5 GB) will not fit and waits for another drive
+of those, 1 file (5 GB) will not fit because this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS
+[exit 0]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Fay
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 345 copies: 345 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli scan C:/Users/Public/fam.brodalf
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 350 files in 41 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+[exit 2]
+
+$ brodalf-cli preview C:/Users/Public/fam.brodalf Fay
+Fay:
+from the folder scan of 2026-12-23 03:05 (scan first to include changes since)
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+to copy: 4 files (5 GB): 4 new to this drive, 0 changed since their copy here
+free on the drive: 7.8 GB, of which BRODALF keeps free 512 MB (reserve_mb), and 124 KB for its own files there
+1 file (5 GB) will not fit and waits for another drive
+of those, 1 file (5 GB) will not fit because this drive is FAT32 and can't hold files of 4 GB or more; reformat it as exFAT or NTFS
+[exit 0]
+
+$ brodalf-cli check C:/Users/Public/fam.brodalf Fay
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+check: 345 copies: 345 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+
+Tuesday, December 23, 2025 1:05:42 PM
+
+
+
+$ brodalf-cli status C:/Users/Public/fam.brodalf
+Ann  [plugged in at Y:\]
+  up to date:    349 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:05: 1 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 33, written 2026-12-23 13:05
+  database:      7 copies of the database (768 KB; the newest 126 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Eve  [plugged in at Z:\]
+  up to date:    348 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (2 bytes)
+  last backup:   2026-12-23 13:05: 1 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 31, written 2026-12-23 13:05
+  database:      4 copies of the database (405 KB; the newest 126 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Fay  [plugged in at X:\]
+  up to date:    345 files (2.8 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     4 files (5 GB)
+  last backup:   2026-12-23 13:02: 345 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 10, written 2026-12-23 13:02
+  database:      2 copies of the database (166 KB; the newest 106 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Rex  [plugged in at W:\]
+  up to date:    346 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     3 files (488 KB)
+  last backup:   2026-12-23 13:02: 346 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:02
+  database:      2 copies of the database (177 KB; the newest 116 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [###################.]  99%  349 of 350 files, 5 GB of 5 GB, on "Ann"; 2 written, not read back yet
+backup 2: [###################.]  99%  348 of 350 files, 5 GB of 5 GB, on "Eve"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 0]
+
+$ brodalf-cli backup C:/Users/Public/fam.brodalf Eve --scan
+  scanning C:\Users\Public\Src\Docs
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: dirlink
+  link not followed, so C:\Users\Public\Elsewhere\sub\outside.txt is not backed up: filelink.txt
+  link not followed, so C:\Users\Public\Elsewhere is not backed up: junction
+  cannot read acl/denied.txt; keeping what the database already knows
+scanned 351 files in 41 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 4 skipped, 1 error
+3 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add a folder as a backup root, or for a file the folder it is in
+1 file is encrypted by Windows, but its copies on drives that are not encrypted would not be:
+set its folder to be encrypted with encrypt-folder
+
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 2 copied (6 bytes), 0 already there, 0 failed
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+the full copies now:
+backup 1: [###################.]  99%  350 of 351 files, 5 GB of 5 GB, on "Eve"; 4 written, not read back yet
+backup 2: [###################.]  99%  349 of 351 files, 5 GB of 5 GB, on "Ann"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+2 of 351 files (10 bytes) have fewer than 2 copies in 2 places
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+back up to it next:
+  Ann: would help 1 file (4 bytes), 7.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/Users/Public/fam.brodalf "Ann"
+which files: brodalf-cli at-risk C:/Users/Public/fam.brodalf
+[exit 2]
+
+$ brodalf-cli status C:/Users/Public/fam.brodalf
+Ann  [plugged in at Y:\]
+  up to date:    349 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (4 bytes)
+  last backup:   2026-12-23 13:05: 1 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 33, written 2026-12-23 13:05
+  database:      7 copies of the database (768 KB; the newest 126 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Eve  [plugged in at Z:\]
+  up to date:    350 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:05: 2 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 39, written 2026-12-23 13:05
+  database:      5 copies of the database (535 KB; the newest 129 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 4 copies written, not read back from the drive yet
+
+Fay  [plugged in at X:\]
+  up to date:    345 files (2.8 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     5 files (5 GB)
+  last backup:   2026-12-23 13:02: 345 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 10, written 2026-12-23 13:02
+  database:      2 copies of the database (166 KB; the newest 106 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Rex  [plugged in at W:\]
+  up to date:    346 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     4 files (488 KB)
+  last backup:   2026-12-23 13:02: 346 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:02
+  database:      2 copies of the database (177 KB; the newest 116 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [###################.]  99%  350 of 351 files, 5 GB of 5 GB, on "Eve"; 4 written, not read back yet
+backup 2: [###################.]  99%  349 of 351 files, 5 GB of 5 GB, on "Ann"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 0]
+
+
+Thursday, December 23, 2027 1:05:43 PM
+
+
+
+$ brodalf-cli status C:/Users/Public/fam.brodalf
+Ann  [plugged in at Y:\]
+  up to date:    349 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (4 bytes)
+  last backup:   2026-12-23 13:05: 1 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 33, written 2026-12-23 13:05
+  database:      7 copies of the database (768 KB; the newest 126 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Eve  [plugged in at Z:\]
+  up to date:    350 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-23 13:05: 2 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 39, written 2026-12-23 13:05
+  database:      5 copies of the database (535 KB; the newest 129 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 4 copies written, not read back from the drive yet
+
+Fay  [plugged in at X:\]
+  up to date:    345 files (2.8 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     5 files (5 GB)
+  last backup:   2026-12-23 13:02: 345 copied
+  last check:    2026-12-23 13:05 (every copy: nothing wrong found)
+  database copy: revision 10, written 2026-12-23 13:02
+  database:      2 copies of the database (166 KB; the newest 106 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Rex  [plugged in at W:\]
+  up to date:    346 files (5 GB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     4 files (488 KB)
+  last backup:   2026-12-23 13:02: 346 copied
+  last check:    2026-12-23 13:03 (every copy: nothing wrong found)
+  database copy: revision 11, written 2026-12-23 13:02
+  database:      2 copies of the database (177 KB; the newest 116 KB)
+                 one more at each backup; none is ever removed, so they add up
+
+Full copies
+backup 1: [###################.]  99%  350 of 351 files, 5 GB of 5 GB, on "Eve"; 4 written, not read back yet
+backup 2: [###################.]  99%  349 of 351 files, 5 GB of 5 GB, on "Ann"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/Users/Public/fam.brodalf "Ann" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+[exit 0]
+
+$ brodalf-cli need C:/Users/Public/fam.brodalf
+2 of 351 files (10 bytes) have fewer than 2 copies in 2 places
+this is as of the scan of 2026-12-23 13:05, 8760 hours ago: files changed since are not counted (scan first)
+1 file is never backed up: the scan could not read it (in use, or no permission); at-risk lists it
+  Docs/acl/denied.txt
+back up to it next:
+  Ann: would help 1 file (4 bytes), 7.8 GB free, room for all of it  [connected]
+  brodalf-cli backup C:/Users/Public/fam.brodalf "Ann"
+which files: brodalf-cli at-risk C:/Users/Public/fam.brodalf
+[exit 2]
+

@@ -1,0 +1,436 @@
+
+######## setup  2026-12-31 02:57:57.330385
+$ brodalf-cli scan C:\Users\Public\Anna\my.brodalf
+  scanning C:\Users\Public\Anna\Documents
+  scanning C:\Users\Public\Anna\Pictures
+scanned 64 files in 8 folders: 64 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Anna\my.brodalf Z:\ Y:\
+Red: 3 copied (12 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 3 copied (12 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  64 of 64 files, 646 KB of 646 KB, on "Red"; 64 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  64 of 64 files, 646 KB of 646 KB, on "Blue"; 64 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Anna\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+######## ownjob  2027-01-20 02:58:22.967466
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot o-start
+   | EDIT 'C:\\Users\\Public\\Anna\\Documents'
+   | EDIT ''
+   | EDIT '2:58:32 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n2:58:32 AM   2 backup drives are plugged in.\r\n2:58:32 AM   Blue is plugged in.\r\n2:58:32 AM   Red is plugged in.\r\n2:58:32 AM   Scanning C:\\Users\\Public\\Anna\\Documents\r\n2:58:32 AM   Scanning C:\\Users\\Public\\Anna\\Pictures\r\n2:58:33 AM   Scan done: 64 files. Since the last scan: 0 new, 40 changed, 0 moved or renamed, 0 deleted; 315 KB read.\r\n'
+shot o-review
+   Text: 40 files changed since their copies on Blue were made (315 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   List: 40 files changed since their copies on Blue were made (315 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   Header: Header Control
+   HeaderItem: File
+   HeaderItem: What happened
+   HeaderItem: When
+   HeaderItem: Size
+   Button: Line up
+   Button: Page down
+   Button: Line down
+   ListItem: Pictures\2018\IMG_0000.jpg
+   Text: Pictures\2018\IMG_0000.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0003.jpg
+   Text: Pictures\2018\IMG_0003.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.9 KB
+   ListItem: Pictures\2018\IMG_0006.jpg
+   Text: Pictures\2018\IMG_0006.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0009.jpg
+   Text: Pictures\2018\IMG_0009.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.1 KB
+   ListItem: Pictures\2018\IMG_0012.jpg
+   Text: Pictures\2018\IMG_0012.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.4 KB
+   ListItem: Pictures\2018\IMG_0015.jpg
+   Text: Pictures\2018\IMG_0015.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.9 KB
+   ListItem: Pictures\2018\IMG_0018.jpg
+   Text: Pictures\2018\IMG_0018.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.2 KB
+   ListItem: Pictures\2018\IMG_0021.jpg
+   Text: Pictures\2018\IMG_0021.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.7 KB
+   ListItem: Pictures\2018\IMG_0024.jpg
+   Text: Pictures\2018\IMG_0024.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0027.jpg
+   Text: Pictures\2018\IMG_0027.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 11 KB
+   ListItem: Pictures\2018\IMG_0030.jpg
+   Text: Pictures\2018\IMG_0030.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0033.jpg
+   Text: Pictures\2018\IMG_0033.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 11 KB
+   ListItem: Pictures\2018\IMG_0036.jpg
+   Text: Pictures\2018\IMG_0036.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.6 KB
+   ListItem: Pictures\2018\IMG_0039.jpg
+   Text: Pictures\2018\IMG_0039.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.8 KB
+   ListItem: Pictures\2019\IMG_0001.jpg
+   Text: Pictures\2019\IMG_0001.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7 KB
+   ListItem: Pictures\2019\IMG_0004.jpg
+   Text: Pictures\2019\IMG_0004.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.4 KB
+   ListItem: Pictures\2019\IMG_0007.jpg
+   ...
+  -- window 0: 'Changed since the copy on the drive' #32770
+shot o-rev-0
+   Text: 40 files changed since their copies on Blue were made (315 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   List: 40 files changed since their copies on Blue were made (315 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   Header: Header Control
+   HeaderItem: File
+   HeaderItem: What happened
+   HeaderItem: When
+   HeaderItem: Size
+   Button: Line up
+   Button: Page down
+   Button: Line down
+   ListItem: Pictures\2018\IMG_0000.jpg
+   Text: Pictures\2018\IMG_0000.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0003.jpg
+   Text: Pictures\2018\IMG_0003.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.9 KB
+   ListItem: Pictures\2018\IMG_0006.jpg
+   Text: Pictures\2018\IMG_0006.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0009.jpg
+   Text: Pictures\2018\IMG_0009.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.1 KB
+   ListItem: Pictures\2018\IMG_0012.jpg
+   Text: Pictures\2018\IMG_0012.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.4 KB
+   ListItem: Pictures\2018\IMG_0015.jpg
+   Text: Pictures\2018\IMG_0015.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.9 KB
+   ListItem: Pictures\2018\IMG_0018.jpg
+   Text: Pictures\2018\IMG_0018.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.2 KB
+   ListItem: Pictures\2018\IMG_0021.jpg
+   Text: Pictures\2018\IMG_0021.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.7 KB
+   ListItem: Pictures\2018\IMG_0024.jpg
+   Text: Pictures\2018\IMG_0024.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0027.jpg
+   Text: Pictures\2018\IMG_0027.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 11 KB
+   ListItem: Pictures\2018\IMG_0030.jpg
+   ...
+  pressing I changed these files myself
+STEP FAILED ownjob
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\common.py", line 15, in step
+    try: print(f'\n######## {name}  {datetime.datetime.now()}'); return f()
+                                                                        ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 23, in ownjob
+    defaults(a,'o-rev',rules=[('changed','I changed these files myself')],maxn=4); settle(a,60); a.shot('o-mine'); bar(a)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\common.py", line 82, in defaults
+    print('  pressing',hit); x[0].invoke() if hasattr(x[0],'invoke') else x[0].click_input()
+                                                      ~^^^
+IndexError: list index out of range
+
+######## later  2027-01-25 02:58:51.977798
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot o-later
+  -- window 0: 'BRODALF' #32770
+shot o-bk2-0
+   Text: Many files changed since the last backup. Back up to every plugged-in drive?
+   Text: Since their copies were made: /  / Blue: 41 of 64 files changed / Red: 41 of 64 files changed /  / That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them. /  / Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them.
+   Button: Show the changed files
+   Button: I did not change them
+   Button: Back up anyway
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 1: 'Changed since the copy on the drive' #32770
+shot o-bk2-1
+   Text: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   List: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   Header: Header Control
+   HeaderItem: File
+   HeaderItem: What happened
+   HeaderItem: When
+   HeaderItem: Size
+   Button: Line up
+   Button: Page down
+   Button: Line down
+   ListItem: Documents\Money\paper 01.docx
+   Text: Documents\Money\paper 01.docx
+   Text: Changed (version 3, the drive has 2)
+   Text: 2/24/2027 2:58 AM
+   Text: 4 KB
+   ListItem: Pictures\2018\IMG_0000.jpg
+   Text: Pictures\2018\IMG_0000.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0003.jpg
+   Text: Pictures\2018\IMG_0003.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.9 KB
+   ListItem: Pictures\2018\IMG_0006.jpg
+   Text: Pictures\2018\IMG_0006.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0009.jpg
+   Text: Pictures\2018\IMG_0009.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.1 KB
+   ListItem: Pictures\2018\IMG_0012.jpg
+   Text: Pictures\2018\IMG_0012.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.4 KB
+   ListItem: Pictures\2018\IMG_0015.jpg
+   Text: Pictures\2018\IMG_0015.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.9 KB
+   ListItem: Pictures\2018\IMG_0018.jpg
+   Text: Pictures\2018\IMG_0018.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.2 KB
+   ListItem: Pictures\2018\IMG_0021.jpg
+   Text: Pictures\2018\IMG_0021.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.7 KB
+   ListItem: Pictures\2018\IMG_0024.jpg
+   Text: Pictures\2018\IMG_0024.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0027.jpg
+   ...
+  default (Enter)
+  -- window 2: 'BRODALF' #32770
+shot o-bk2-2
+   Text: Many files changed since the last backup. Back up to every plugged-in drive?
+   Text: Since their copies were made: /  / Blue: 41 of 64 files changed / Red: 41 of 64 files changed /  / That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them. /  / Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them.
+   Button: Show the changed files
+   Button: I did not change them
+   Button: Back up anyway
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 3: 'Changed since the copy on the drive' #32770
+shot o-bk2-3
+   Text: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   List: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   Header: Header Control
+   HeaderItem: File
+   HeaderItem: What happened
+   HeaderItem: When
+   HeaderItem: Size
+   Button: Line up
+   Button: Page down
+   Button: Line down
+   ListItem: Documents\Money\paper 01.docx
+   Text: Documents\Money\paper 01.docx
+   Text: Changed (version 3, the drive has 2)
+   Text: 2/24/2027 2:58 AM
+   Text: 4 KB
+   ListItem: Pictures\2018\IMG_0000.jpg
+   Text: Pictures\2018\IMG_0000.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0003.jpg
+   Text: Pictures\2018\IMG_0003.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.9 KB
+   ListItem: Pictures\2018\IMG_0006.jpg
+   Text: Pictures\2018\IMG_0006.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0009.jpg
+   Text: Pictures\2018\IMG_0009.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.1 KB
+   ListItem: Pictures\2018\IMG_0012.jpg
+   Text: Pictures\2018\IMG_0012.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.4 KB
+   ListItem: Pictures\2018\IMG_0015.jpg
+   Text: Pictures\2018\IMG_0015.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.9 KB
+   ListItem: Pictures\2018\IMG_0018.jpg
+   Text: Pictures\2018\IMG_0018.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.2 KB
+   ListItem: Pictures\2018\IMG_0021.jpg
+   Text: Pictures\2018\IMG_0021.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.7 KB
+   ListItem: Pictures\2018\IMG_0024.jpg
+   Text: Pictures\2018\IMG_0024.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0027.jpg
+   ...
+  default (Enter)
+  -- window 4: 'BRODALF' #32770
+shot o-bk2-4
+   Text: Many files changed since the last backup. Back up to every plugged-in drive?
+   Text: Since their copies were made: /  / Blue: 41 of 64 files changed / Red: 41 of 64 files changed /  / That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them. /  / Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them.
+   Button: Show the changed files
+   Button: I did not change them
+   Button: Back up anyway
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 5: 'Changed since the copy on the drive' #32770
+shot o-bk2-5
+   Text: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   List: 41 files changed since their copies on Blue were made (319 KB). If you did not make these changes, unplug your backup drives now, clean this PC, and only then restore all of them as they were. If you did, back them up.
+   Header: Header Control
+   HeaderItem: File
+   HeaderItem: What happened
+   HeaderItem: When
+   HeaderItem: Size
+   Button: Line up
+   Button: Page down
+   Button: Line down
+   ListItem: Documents\Money\paper 01.docx
+   Text: Documents\Money\paper 01.docx
+   Text: Changed (version 3, the drive has 2)
+   Text: 2/24/2027 2:58 AM
+   Text: 4 KB
+   ListItem: Pictures\2018\IMG_0000.jpg
+   Text: Pictures\2018\IMG_0000.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.2 KB
+   ListItem: Pictures\2018\IMG_0003.jpg
+   Text: Pictures\2018\IMG_0003.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 7.9 KB
+   ListItem: Pictures\2018\IMG_0006.jpg
+   Text: Pictures\2018\IMG_0006.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0009.jpg
+   Text: Pictures\2018\IMG_0009.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.1 KB
+   ListItem: Pictures\2018\IMG_0012.jpg
+   Text: Pictures\2018\IMG_0012.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.4 KB
+   ListItem: Pictures\2018\IMG_0015.jpg
+   Text: Pictures\2018\IMG_0015.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 5.9 KB
+   ListItem: Pictures\2018\IMG_0018.jpg
+   Text: Pictures\2018\IMG_0018.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.2 KB
+   ListItem: Pictures\2018\IMG_0021.jpg
+   Text: Pictures\2018\IMG_0021.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.7 KB
+   ListItem: Pictures\2018\IMG_0024.jpg
+   Text: Pictures\2018\IMG_0024.jpg
+   Text: Changed (version 2, the drive has 1)
+   Text: 1/25/2027 2:58 AM
+   Text: 8.5 KB
+   ListItem: Pictures\2018\IMG_0027.jpg
+   ...
+  default (Enter)
+  -- window 6: 'BRODALF' #32770
+shot o-bk2-6
+   Text: Many files changed since the last backup. Back up to every plugged-in drive?
+   Text: Since their copies were made: /  / Blue: 41 of 64 files changed / Red: 41 of 64 files changed /  / That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them. /  / Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them.
+   Button: Show the changed files
+   Button: I did not change them
+   Button: Back up anyway
+   Button: Cancel
+   Button: Close
+  default (Enter)

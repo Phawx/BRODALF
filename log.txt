@@ -1,0 +1,246 @@
+===== D
+clock now 2027-01-04 07:45:30.103133
+$ brodalf-cli backup C:\D\life.brodalf Z:\ --scan
+  scanning C:\D\Documents
+scanned 120 files in 2 folders: 20 new, 0 changed, 0 moved or renamed, 20 deleted, 0 skipped, 0 errors
+20 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 20 copied (176 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  120 of 120 files, 1.2 MB of 1.2 MB, on "D"; 120 written, not read back yet
+backup 2: [....................]   0%  0 of 120 files, 0 bytes of 1.2 MB
+  # read back from the drive, + written but not read back yet: verify C:\D\life.brodalf "D" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+clock now 2027-02-18 07:45:52.532325
+clock now 2027-02-19 07:46:15.985660
+windows: [('life.brodalf - BRODALF', 'BrodalfMain')]
+shot D-1-after
+LOG 7:46:39 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+7:46:39 AM   1 backup drive is plugged in.
+7:46:39 AM   D is plugged in.
+7:46:39 AM   Scanning C:\D\Documents
+7:46:39 AM   Scan done: 121 files. Since the last scan: 0 new, 20 changed, 0 moved or renamed, 0 deleted; 212 KB read.
+7:46:49 AM   Scanning C:\D\Documents
+7:46:49 AM   Scan done: 121 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+7:46:51 AM   Backup to D done: 20 files copied (212 KB), 0 already there, 0 failed. 20 went alongside older copies (under .versions on the drive): nothing there was overwritten.
+
+shot D-2-tab
+shot D-2-r0
+DIALOG 'BRODALF' #32770
+    Text '20 files look encrypted'
+    Text '20 files look encrypted since 2/19/2027 7:46 AM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.\nThey are: Documents\\a000.docx, Documents\\a002.txt, Documents\\a010.txt, Documents\\a012.docx, Documents\\a013.jpg and 15 more.\nWhether that hit 6 files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: Documents\\Private\\p00.docx.gpg, Documents\\Private\\p01.docx.gpg, Documents\\Private\\p02.docx.gpg, Documents\\Private\\p03.docx.gpg, Documents\\Private\\p04.docx.gpg and 1 more.\n\n20 files look encrypted since 1/4/2027 7:45 AM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.\nThey are: Documents\\Private\\p00.docx, Documents\\Private\\p01.docx, Documents\\Private\\p02.docx, Documents\\Private\\p03.docx, Documents\\Private\\p04.docx and 15 more. Going back to before that takes back a later change too, which encrypted 14 more.\nWhether that hit 20 files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and th'
+    Button 'Restore everything, with the files that this hit as they were before 2/19/2027 7:46 AM'
+    Button 'Restore everything, with the files that this hit as they were before 1/4/2027 7:45 AM'
+    Button 'Restore everything as it was backed up last'
+    Button 'Close'
+    Button 'Close'
+DEFAULT
+shot D-2-r1
+DIALOG 'BRODALF' #32770
+    Text 'Also restore 20 files that were deleted from your backup roots?'
+    Text 'They were deleted from their folders after they were backed up. They come back as they were last seen.'
+    Button 'Restore them too'
+    Button 'Only the files there now'
+    Button 'Close'
+DEFAULT
+shot D-2-r2
+DIALOG 'Choose the folder for "Documents".' #32770
+    Button '&Help'
+    Button 'View Slider'
+    Button 'Organize'
+    Button 'New folder'
+    Button 'Line up'
+    Button 'Page down'
+    Button 'Line down'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Edit 'Name'
+    Edit 'Date modified'
+    Edit 'Type'
+    Edit 'Size'
+    Text 'BRODALF makes the folder "Documents" in it; nothing there is overwritten.'
+    Text 'Folder:'
+    Edit 'Folder:'
+    Button 'Choose this folder'
+    Button 'Cancel'
+    Button 'Back (Alt + Left Arrow)'
+    Button 'Forward (Alt + Right Arrow)'
+    Button 'Recent locations'
+    Button 'Up to "Desktop" (Alt + Up Arrow)'
+    Button 'Previous Locations'
+    Button 'Refresh "Documents" (F5)'
+    Edit '\r'
+    Button 'Search'
+    Button 'Close'
+shot D-2-r2-folder
+CLICK Choose this folder
+shot D-2-end
+LOG old from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:07 AM   Documents\Private\p01.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:07 AM   Documents\Private\p02.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:07 AM   Documents\Private\p03.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:07 AM   Documents\Private\p04.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:07 AM   Documents\Private\p05.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-02-19 07:46. What it held after that is kept as another version.
+7:47:09 AM   Restored 121 files (1.2 MB) into C:\D\back\Documents. 20 files of them look encrypted since 1/4/2027 7:45 AM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 14 files are as they were before the change of many files hit them; the log names them. 6 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+TAB SAYS Selected on the Files tab: C:\D\Documents
+Restoring it takes these drives, in this order:
+    1. D: 121 files (1.2 MB), plugged in
+
+Last restore, today at 7:47 AM: Restored 121 files (1.2 MB) into C:\D\back\Documents. 20 files of them look encrypted since 1/4/2027 7:45 AM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 14 files are as they were before the change of many files hit them; the log names them. 6 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+RESULT D-2 window C:\D\back\Documents: good files 121, back 121, missing 0 [], wrong 0 [], encrypted among them 0
+$ brodalf-cli restore C:\D\life.brodalf C:\D\cliback --before-change
+"D" is plugged in at Z:\
+restoring into C:\D\cliback (the files go straight in, in their folders)
+  Documents/a000.docx: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a002.txt: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a010.txt: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a012.docx: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a013.jpg: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a029.jpg: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a039.pdf: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a045.jpg: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a046.txt: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a052.docx: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a064.docx: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a073.jpg: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a090.txt: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/a096.docx: brought back as it was before 2027-02-19 07:46, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Private/p00.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+  Documents/Private/p01.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+  Documents/Private/p02.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+  Documents/Private/p03.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+  Documents/Private/p04.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+  Documents/Private/p05.docx.gpg: whether the change of many files hit it cannot be told from its contents: brought back as it was before 2027-02-19 07:46; what it held after that is kept (versions lists it)
+restore: 121 restored (1.2 MB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+14 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+6 files are as before it too, though it cannot be told whether it hit them (each is named above): look at them, and get the newest
+version with restore-version if that is the good one
+NOTE: a change is not undone in this: 20 files are as a scan found them from 2027-01-04 07:45 on. They look encrypted since, and an earlier version of each
+does not: Documents/Private/p00.docx, Documents/Private/p01.docx, Documents/Private/p02.docx, Documents/Private/p03.docx, Documents/Private/p04.docx, Documents/Private/p05.docx, Documents/Private/p06.docx, Documents/Private/p07.docx, Documents/Private/p08.docx, Documents/Private/p09.docx, Documents/Private/p10.docx, Documents/Private/p11.docx, Documents/Private/p12.docx, Documents/Private/p13.docx, Documents/Private/p14.docx, Documents/Private/p15.docx, Documents/Private/p16.docx, Documents/Private/p17.docx, Documents/Private/p18.docx, Documents/Private/p19.docx
+If you encrypted them yourself, all is well.
+If not, it can be ransomware: this brings them back as before, and every other file as it was last:
+  brodalf-cli restore C:\D\life.brodalf <folder to restore to> --before-change --before "2027-01-04 07:45:31"
+a later change that encrypted files is undone with it: 34 files in all come as before
+whether that change hit 20 files cannot be told from what is in them (an encrypted vault and a film are like
+that); the restore names each, and your drives keep every version: Documents/Private/p00.docx.gpg, Documents/Private/p01.docx.gpg, Documents/Private/p02.docx.gpg, Documents/Private/p03.docx.gpg, Documents/Private/p04.docx.gpg, Documents/Private/p05.docx.gpg, Documents/Private/p06.docx.gpg, Documents/Private/p07.docx.gpg, Documents/Private/p08.docx.gpg, Documents/Private/p09.docx.gpg, Documents/Private/p10.docx.gpg, Documents/Private/p11.docx.gpg, Documents/Private/p12.docx.gpg, Documents/Private/p13.docx.gpg, Documents/Private/p14.docx.gpg, Documents/Private/p15.docx.gpg, Documents/Private/p16.docx.gpg, Documents/Private/p17.docx.gpg, Documents/Private/p18.docx.gpg, Documents/Private/p19.docx.gpg
+not in it: 20 files deleted from their folders before, which your drives still hold: --deleted
+restores them, and deleted lists them
+[exit 2]
+
+RESULT D cli C:\D\cliback: good files 121, back 121, missing 0 [], wrong 0 [], encrypted among them 0
+===== F
+clock now 2027-02-26 07:47:28.755402
+$ brodalf-cli backup C:\F\life.brodalf Y:\ --scan
+  scanning C:\F\Documents
+scanned 120 files in 2 folders: 20 new, 0 changed, 0 moved or renamed, 20 deleted, 0 skipped, 0 errors
+20 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+
+backup: 20 copied (176 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  120 of 120 files, 1.2 MB of 1.2 MB, on "F"; 120 written, not read back yet
+backup 2: [....................]   0%  0 of 120 files, 0 bytes of 1.2 MB
+  # read back from the drive, + written but not read back yet: verify C:\F\life.brodalf "F" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+clock now 2027-04-12 07:47:30.740060
+clock now 2027-04-13 07:47:35.605552
+windows: [('life.brodalf - BRODALF', 'BrodalfMain')]
+shot F-1
+DIALOG 'BRODALF' #32770
+    Text 'Many files changed since the last backup. Back up to F?'
+    Text '121 of the 121 files whose copies on this drive were up to date have changed since. That many can mean ransomware encrypted your files. If you did not change them, unplug your backup drives now, and plug one in only once this PC is clean; then restore them.\n\nBacking up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them.'
+    Button 'Show the changed files'
+    Button 'I did not change them'
+    Button 'Back up anyway: 121 files, 1.2 MB to F'
+    Button 'Cancel'
+    Button 'Close'
+CLICK Back up anyway: 121 files, 1.2 MB to F
+shot F-2-after
+LOG 7:47:36 AM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+7:47:36 AM   1 backup drive is plugged in.
+7:47:36 AM   F is plugged in.
+7:47:36 AM   Scanning C:\F\Documents
+7:47:36 AM   Scan done: 121 files. Since the last scan: 0 new, 121 changed, 0 moved or renamed, 0 deleted; 1.2 MB read.
+7:47:46 AM   Scanning C:\F\Documents
+7:47:46 AM   Scan done: 121 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+7:47:56 AM   Backup to F done: 121 files copied (1.2 MB), 0 already there, 0 failed. 121 went alongside older copies (under .versions on the drive): nothing there was overwritten. If the change of many files was not yours: Restore the changed files as they were... on the Restore tab brings them back as they were before 4/13/2027 7:47 AM.
+
+shot F-3-tab
+shot F-3-r0
+DIALOG 'BRODALF' #32770
+    Text 'Many files had changed: 4/13/2027 7:47 AM'
+    Text '101 files had changed or were gone when BRODALF scanned on 4/13/2027 7:47 AM, more than usual, and were backed up like that.\nWhether that hit 20 files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: Documents\\Private\\p00.docx.gpg, Documents\\Private\\p01.docx.gpg, Documents\\Private\\p02.docx.gpg, Documents\\Private\\p03.docx.gpg, Documents\\Private\\p04.docx.gpg and 15 more.\n\n20 files look encrypted since 2/26/2027 7:47 AM, and an earlier version of each does not. If you encrypted them yourself, all is well. If not, it can be ransomware.\nThey are: Documents\\Private\\p00.docx, Documents\\Private\\p01.docx, Documents\\Private\\p02.docx, Documents\\Private\\p03.docx, Documents\\Private\\p04.docx and 15 more. Going back to before that takes back a later change too, which encrypted 101 more.\nWhether that hit 20 files cannot be told from their contents (an encrypted vault and a film are like that). Your drives keep every version of them, and the log says which comes: Documents\\Private\\p00.docx.gpg, Documents\\Private\\p01.docx.gpg, Documents\\Private\\p02.docx.gpg, Documents\\Private\\p03.docx.gpg, Document'
+    Button 'Restore everything, with the files that this hit as they were before 4/13/2027 7:47 AM'
+    Button 'Restore everything, with the files that this hit as they were before 2/26/2027 7:47 AM'
+    Button 'Restore everything as it was before 4/13/2027 7:47 AM'
+    Button 'Restore everything as it was backed up last'
+    Button 'Close'
+    Button 'Close'
+DEFAULT
+shot F-3-r1
+DIALOG 'BRODALF' #32770
+    Text 'Also restore 20 files that were deleted from your backup roots?'
+    Text 'They were deleted from their folders after they were backed up. They come back as they were last seen.'
+    Button 'Restore them too'
+    Button 'Only the files there now'
+    Button 'Close'
+DEFAULT
+shot F-3-r2
+DIALOG 'Choose the folder for "Documents".' #32770
+    Button '&Help'
+    Button 'View Slider'
+    Button 'Organize'
+    Button 'New folder'
+    Button 'Line up'
+    Button 'Page up'
+    Button 'Page down'
+    Button 'Line down'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Button 'Filter dropdown'
+    Edit 'Name'
+    Edit 'Date modified'
+    Edit 'Type'
+    Edit 'Size'
+    Text 'BRODALF makes the folder "Documents" in it; nothing there is overwritten.'
+    Text 'Folder:'
+    Edit 'Folder:'
+    Button 'Choose this folder'
+    Button 'Cancel'
+    Button 'Back (Alt + Left Arrow)'
+    Button 'Forward (Alt + Right Arrow)'
+    Button 'Recent locations'
+    Button 'Up to "D" (Alt + Up Arrow)'
+    Button 'Previous Locations'
+    Button 'Refresh "back" (F5)'
+    Edit '\r'
+    Button 'Search'
+    Button 'Close'
+shot F-3-r2-folder
+CLICK Choose this folder
+shot F-3-end
+LOG of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-04-13 07:47. What it held after that is kept as another version.
+7:48:16 AM   Documents\Private\p16.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-04-13 07:47. What it held after that is kept as another version.
+7:48:16 AM   Documents\Private\p17.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-04-13 07:47. What it held after that is kept as another version.
+7:48:16 AM   Documents\Private\p18.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-04-13 07:47. What it held after that is kept as another version.
+7:48:16 AM   Documents\Private\p19.docx.gpg: whether the change of many files hit it cannot be told from its contents, so it is brought back as it was before 2027-04-13 07:47. What it held after that is kept as another version.
+7:48:16 AM   Documents\new.txt: brought back as it was before 2027-04-13 07:47, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.
+7:48:16 AM   Restored 121 files (1.2 MB) into C:\F\back\Documents. 20 files of them look encrypted since 2/26/2027 7:47 AM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 101 files are as they were before the change of many files hit them; the log names them. 20 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+TAB SAYS Selected on the Files tab: C:\F\Documents
+Restoring it takes these drives, in this order:
+    1. F: 121 files (1.2 MB), plugged in
+
+Last restore, today at 7:48 AM: Restored 121 files (1.2 MB) into C:\F\back\Documents. 20 files of them look encrypted since 2/26/2027 7:47 AM, and an earlier version of each does not. If you did not encrypt them yourself, it can be ransomware: your drives hold them as they were before too. 101 files are as they were before the change of many files hit them; the log names them. 20 files are as before that change too, though it cannot be told whether that hit them: look at them. The log names them, and your drives keep the newer versions.
+
+RESULT F-3 window C:\F\back\Documents: good files 121, back 121, missing 0 [], wrong 0 [], encrypted among them 0

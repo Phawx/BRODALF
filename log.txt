@@ -1,0 +1,96 @@
+
+######## setup  2026-12-31 14:41:33.370455
+
+######## forget  2027-01-20 14:41:45.500492
+$ brodalf-cli deleted-forget C:\Users\Public\Anna\my.brodalf --all --yes
+stopped tracking 5 deleted files; their copies stay on the drives (but not restorable with BRODALF from an
+encrypted drive)
+[exit 0]
+
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+  -- window 0: 'BRODALF' #32770
+shot f-date-0
+   Text: Many files had changed: 1/20/2027 2:41 PM
+   Text: 36 files were rewritten or replaced from 1/20/2027 2:41 PM on, without a word, as each time they were too few to warn about. They look encrypted since, as ransomware leaves files. /  / Your drives still hold the files as they were before. If you did not make that change, it can have been ransomware encrypting your files: go back to before it, once this PC is clean.
+   Button: Restore everything, with the files that this hit as they were before 1/20/2027 2:41 PM
+   Button: Restore everything as it was before 1/20/2027 2:41 PM
+   Button: Restore everything as it was backed up last
+   Button: Close
+   Button: Close
+  pressing Restore everything as it was before
+  -- window 1: 'Choose where to put the restored files.' #32770
+shot f-date-1
+  folder: C:\Date
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot f-date-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Anna\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 40 files (187 KB), plugged in\r\n\r\nLast restore, today at 2:43 PM: Restored 100 files (920 KB) into C:\\Date. They are as they were before 1/20/2027 2:41 PM. Not in it: 5 files that were there then and were forgotten since (the last on 1/23/2027 2:42 PM), so BRODALF knows no more of them. Look for their copies in the BRODALF folder of your drives, under Documents\\Money, and copy them back by hand.\r\n'
+   | EDIT '2:42:27 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n2:42:28 PM   2 backup drives are plugged in.\r\n2:42:28 PM   Blue is plugged in.\r\n2:42:28 PM   Red is plugged in.\r\n2:42:29 PM   Scanning C:\\Users\\Public\\Anna\\Documents\r\n2:42:29 PM   Scanning C:\\Users\\Public\\Anna\\Pictures\r\n2:42:29 PM   Scan done: 100 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n2:43:02 PM   Restored 100 files (920 KB) into C:\\Date. They are as they were before 1/20/2027 2:41 PM. Not in it: 5 files that were there then and were forgotten since (the last on 1/23/2027 2:42 PM), so BRODALF knows no more of them. Look for their copies in the BRODALF folder of your drives, under Documents\\Money, and copy them back by hand.\r\n'
+COMPARE as before the waves, but for the forgotten: want 105 got 100 missing 5 ['Documents/Money/paper 01.docx', 'Documents/Money/paper 04.csv', 'Documents/Money/paper 07.xlsx', 'Documents/Money/paper 10.txt', 'Documents/Money/paper 13.pdf'] wrong 0 [] extra 0 []
+
+######## folder  2027-01-24 14:43:19.249307
+$ brodalf-cli scan C:\Users\Public\Cleo\cleo.brodalf
+  scanning C:\Users\Public\Cleo\Papers
+scanned 80 files in 3 folders: 44 new, 0 changed, 0 moved or renamed, 44 deleted, 0 skipped, 0 errors
+44 files were deleted from their folders (each has a copy on a drive); they stay in the database and are part of
+the change below (deleted lists them)
+WARNING: 44 of the 80 files your drives hold have different contents now or are gone from
+their folder, all since their last backup. That is what ransomware encrypting your files looks
+like. If you did not do this, unplug your backup drives now, and plug one in only once this PC is
+clean. Do not back up; look at them with
+  brodalf-cli changed C:\Users\Public\Cleo\cleo.brodalf
+and put them back as they were before the change (only those files, from the drives that
+hold their earlier versions) with
+  brodalf-cli restore C:\Users\Public\Cleo\cleo.brodalf <folder to restore to> --changed
+Most of them are gone from their folder. If you deleted them yourself, back up with
+--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted C:\Users\Public\Cleo\cleo.brodalf lists
+them): either way no drive stops for them any more
+[exit 0]
+
+windows: [('cleo.brodalf - BRODALF', 'BrodalfMain')]
+shot d-files
+shot d-picked
+  -- window 0: 'BRODALF' #32770
+shot d-sel-0
+   Text: 4 files are gone from here, in a change of many files at once
+   Text: That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out. /  / 4 new files came in that change. No drive holds them.
+   Button: Restore it, with the files of this change as they were before it
+   Button: Restore what is in the folders now
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 1: 'BRODALF' #32770
+shot d-sel-1
+   Text: Is this PC clean?
+   Text: Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes: /  / 1. Leave every backup drive unplugged, and take this PC off the network. /  / 2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again. /  / 3. Then plug in one backup drive at a time.
+   Button: Not yet
+   Button: This PC is clean, or it was not ransomware
+   Button: Close
+   Button: Close
+  pressing This PC is clean
+  -- window 2: 'Choose where to put the restored files.' #32770
+shot d-sel-2
+  folder: C:\Sel
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot d-sel-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Cleo\\Papers\\Two\r\n4 files are gone from it, in a change of many files at once, as ransomware leaves it. Your drives hold them: press Restore the changed files as they were... to get them back.\r\n4 new files came in that change. No drive holds them.\r\nRestoring it takes these drives, in this order:\r\n    1. White: 36 files (204 KB), plugged in\r\n\r\nLast restore, today at 2:43 PM: Restored 40 files (217 KB) into C:\\Sel. 4 files are as they were before the change of many files hit them; the log names them. 4 files were new with that change, so they are left out (the log names them).\r\n'
+   | EDIT ' press Back up.\r\n2:43:27 PM   1 backup drive is plugged in.\r\n2:43:28 PM   White is plugged in.\r\n2:43:28 PM   Scanning C:\\Users\\Public\\Cleo\\Papers\r\n2:43:29 PM   Scan done: 80 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n2:43:49 PM   You said that this PC is clean: BRODALF goes on with your backup drives.\r\n2:43:55 PM   Papers\\Two\\p 01.txt: brought back as it was before 2027-01-27 14:43, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n2:43:55 PM   Papers\\Two\\p 03.txt: brought back as it was before 2027-01-27 14:43, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n2:43:55 PM   Papers\\Two\\p 05.txt: brought back as it was before 2027-01-27 14:43, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n2:43:55 PM   Papers\\Two\\p 07.txt: brought back as it was before 2027-01-27 14:43, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n2:43:55 PM   Papers\\Two\\p 01.txt.zz1: came with the change of many files, so it is left out. No drive has it.\r\n2:43:55 PM   Papers\\Two\\p 03.txt.zz1: came with the change of many files, so it is left out. No drive has it.\r\n2:43:55 PM   Papers\\Two\\p 05.txt.zz1: came with the change of many files, so it is left out. No drive has it.\r\n2:43:55 PM   Papers\\Two\\p 07.txt.zz1: came with the change of many files, so it is left out. No drive has it.\r\n2:43:55 PM   Restored 40 files (217 KB) into C:\\Sel. 4 files are as they were before the change of many files hit them; the log names them. 4 files were new with that change, so they are left out (the log names them).\r\n'
+SEL 40 ['Two/p 01.txt', 'Two/p 03.txt', 'Two/p 05.txt', 'Two/p 07.txt']
+all right: True
+  -- window 0: 'BRODALF' #32770
+shot d-all-0
+   Text: 44 files are gone from here, in a change of many files at once
+   Text: That is what ransomware encrypting your files looks like. Your drives hold the files as they were at their last backup. A restore of what is in the folders now leaves them out. /  / 44 new files came in that change. No drive holds them.
+   Button: Restore everything, with the files of this change as they were before it
+   Button: Restore what is in the folders now
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 1: 'Choose the folder for "Papers".' #32770
+shot d-all-1
+  folder: C:\Every
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot d-all-end
+COMPARE renamed, everything: want 80 got 80 missing 80 ['One/p 00.txt', 'One/p 02.txt', 'One/p 04.txt', 'One/p 06.txt', 'One/p 08.txt', 'One/p 10.txt'] wrong 0 [] extra 80 ['Papers/One/p 00.txt', 'Papers/One/p 02.txt', 'Papers/One/p 04.txt', 'Papers/One/p 06.txt', 'Papers/One/p 08.txt', 'Papers/One/p 10.txt']

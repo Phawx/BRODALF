@@ -1,0 +1,479 @@
+
+######## setup  2026-12-31 15:51:47.124890
+$ brodalf-cli scan C:\Users\Public\Anna\my.brodalf
+  scanning C:\Users\Public\Anna\Documents
+  scanning C:\Users\Public\Anna\Pictures
+scanned 64 files in 8 folders: 64 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Anna\my.brodalf Z:\ Y:\
+Red: 3 copied (12 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+Blue: 3 copied (12 KB), 0 already there, 0 failed
+3 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  64 of 64 files, 646 KB of 646 KB, on "Red"; 64 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  64 of 64 files, 646 KB of 646 KB, on "Blue"; 64 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Anna\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+######## attack  2027-01-20 15:52:00.596775
+overwritten with noise: 51 of 64
+
+######## a_every  2027-01-24 15:52:01.543516
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+  -- window 0: 'BRODALF' #32770
+shot a-every-0
+   Text: 51 files here changed, in a change of many files at once
+   Text: That is what ransomware encrypting your files looks like. Your drives hold the files as they were before. /  / 2 files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings them back like that too.
+   Button: Restore everything, with the files of this change as they were before it
+   Button: Restore what is in the folders now
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 1: 'BRODALF' #32770
+shot a-every-1
+   Text: Is this PC clean?
+   Text: Ransomware may still run on this PC, and it encrypts every drive it finds. Before you say yes: /  / 1. Leave every backup drive unplugged, and take this PC off the network. /  / 2. Have Windows Security look for it: Virus & threat protection, Scan options, the offline scan. To be sure, install Windows again. /  / 3. Then plug in one backup drive at a time.
+   Button: Not yet
+   Button: This PC is clean, or it was not ransomware
+   Button: Close
+   Button: Close
+  pressing This PC is clean
+  -- window 2: 'Choose where to put the restored files.' #32770
+shot a-every-2
+  folder: C:\Restored
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot a-every-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Anna\\Documents\r\n20 files changed in it, in a change of many files at once, as ransomware leaves it. Press Restore the changed files as they were... to get them back as they were.\r\n2 files were rewritten in that change, or in a smaller one in the week before, and backed up like that: a restore of what is in the folders now brings them back like that too.\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 24 files (95 KB), plugged in\r\n20 files come back only as an older version: their newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.\r\n\r\nLast restore, today at 3:52 PM: Restored 64 files (646 KB) into C:\\Restored. 51 files are as they were before the change of many files hit them; the log names them. 2 files are in their newest version, though it cannot be told whether that change left them so: look at them (the log names them).\r\n'
+   | EDIT 'ny files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0011.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0017.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0020.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0026.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0035.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   Pictures\\2020\\IMG_0038.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files. What that left is kept as another version.\r\n3:52:30 PM   In its newest version, though it cannot be told whether that change left it so: Documents\\Letters\\paper 06.docx\r\n3:52:30 PM   In its newest version, though it cannot be told whether that change left it so: Documents\\Money\\paper 01.docx\r\n3:52:30 PM   Restored 64 files (646 KB) into C:\\Restored. 51 files are as they were before the change of many files hit them; the log names them. 2 files are in their newest version, though it cannot be told whether that change left them so: look at them (the log names them).\r\n'
+COMPARE attack not backed up, Restore everything, defaults: want 64 got 64 missing 0 [] wrong 0 [] extra 0 []
+
+######## home  2027-01-24 15:52:47.279370
+$ brodalf-cli restore C:\Users\Public\Anna\my.brodalf C:/R4 --before-change
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:/R4: each backup root's files go into a folder of its name there (C:/R4/Documents, C:/R4/Pictures); --root NAME restores one root straight into it
+  Documents/Letters/paper 00.txt: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 03.pdf: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 09.csv: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 12.xlsx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 15.txt: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 18.pdf: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Letters/paper 21.docx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 04.csv: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 07.xlsx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 10.txt: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 13.pdf: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 16.docx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 19.csv: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/Money/paper 22.xlsx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 02.xlsx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 08.pdf: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 11.docx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 17.xlsx: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 20.txt: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/School/paper 23.pdf: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0000.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0006.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0009.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0012.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0018.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0021.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0024.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0027.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0030.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0033.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0036.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2018/IMG_0039.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0001.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0004.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0007.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0010.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0013.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0016.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0019.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0022.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0028.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0031.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2019/IMG_0037.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0002.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0005.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0011.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0017.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0020.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0026.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0035.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Pictures/2020/IMG_0038.jpg: brought back as it was before 2027-01-24 15:52, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+restore: 64 restored (646 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+51 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+2 files are in the newest version, though it cannot be told whether that change left them so: Documents/Letters/paper 06.docx, Documents/Money/paper 01.docx
+look at them; every file as it was before that change, they too:
+  brodalf-cli restore C:\Users\Public\Anna\my.brodalf <another folder> --before "2027-01-24 15:52:05"
+[exit 2]
+
+COMPARE cli before-change: want 64 got 64 missing 0 [] wrong 0 [] extra 0 []
+COMPARE PC put right: want 64 got 64 missing 0 [] wrong 0 [] extra 0 []
+$ brodalf-cli scan C:\Users\Public\Anna\my.brodalf
+  scanning C:\Users\Public\Anna\Documents
+  scanning C:\Users\Public\Anna\Pictures
+scanned 64 files in 8 folders: 0 new, 51 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+The change of many files at once is undone: no file is as it left it. The next backup goes ahead as always
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Public\Anna\my.brodalf
+  scanning C:\Users\Public\Anna\Documents
+  scanning C:\Users\Public\Anna\Pictures
+scanned 65 files in 8 folders: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Anna\my.brodalf Z:\ Y:\
+Red: 1 copied (4 KB), 0 already there, 0 failed
+Blue: 1 copied (4 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  65 of 65 files, 650 KB of 650 KB, on "Red"; 65 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  65 of 65 files, 650 KB of 650 KB, on "Blue"; 65 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Anna\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli status C:\Users\Public\Anna\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    65 files (650 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 3 older versions (12 KB)
+  last backup:   2027-02-24 15:52: 1 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2027-02-24 15:52
+  database copy: revision 19, written 2027-02-24 15:52
+  database:      5 copies of the database (132 KB; the newest 31 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 68 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    65 files (650 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 3 older versions (12 KB)
+  last backup:   2027-02-24 15:52: 1 copied
+  last check:    never
+  looked at:     every copy looked for by name and size 2027-02-24 15:52
+  database copy: revision 18, written 2027-02-24 15:52
+  database:      5 copies of the database (126 KB; the newest 31 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 68 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  65 of 65 files, 650 KB of 650 KB, on "Red"; 65 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  65 of 65 files, 650 KB of 650 KB, on "Blue"; 65 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Anna\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+######## b_every  2027-02-24 15:52:53.324254
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot b-start
+  -- window 0: 'Choose where to put the restored files.' #32770
+shot b-every-0
+  folder: C:\Later
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot b-every-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Anna\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Red: 25 files (99 KB), plugged in\r\n\r\nLast restore, today at 3:53 PM: Restored 65 files (650 KB) into C:\\Later.\r\n'
+   | EDIT '3:52:53 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:52:53 PM   2 backup drives are plugged in.\r\n3:52:53 PM   Blue is plugged in.\r\n3:52:53 PM   Red is plugged in.\r\n3:52:54 PM   Scanning C:\\Users\\Public\\Anna\\Documents\r\n3:52:54 PM   Scanning C:\\Users\\Public\\Anna\\Pictures\r\n3:52:54 PM   Scan done: 65 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:53:06 PM   Restored 65 files (650 KB) into C:\\Later.\r\n'
+COMPARE a month after all was put right: Restore everything, defaults: want 65 got 65 missing 0 [] wrong 0 [] extra 0 []
+
+######## c_pclost  2027-02-24 15:53:24.758611
+windows: [('BRODALF', '#32770'), ('BRODALF', 'BrodalfMain')]
+shot c-start
+  -- window 0: 'BRODALF' #32770
+shot c-rec-0
+   Text: Your last database cannot be found
+   Text: C:\Users\Public\Anna\my.brodalf was moved, renamed or deleted, or the drive it is on is not connected.
+   Button: Find it...
+   Button: Open a database...
+   Button: Create a new database...
+   Button: Recover the database from a backup drive...
+   Button: Cancel
+   Button: Close
+  pressing Recover the database from a backup drive
+  -- window 1: 'BRODALF' #32770
+shot c-rec-1
+   Text: Recover your database from the drive Blue (Y:)?
+   Text: The newest copy there is version 19, saved 2/24/2027 3:52 PM (today). BRODALF copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows finds what changed since.
+   Button: Recover it
+   Button: Cancel
+   Button: Close
+  default (Enter)
+  -- window 2: 'Choose where to keep your database on this PC' #32770
+shot c-rec-2
+  folder: C:\Users\Public\Anna
+  buttons: ['&Save', 'Cancel']
+  -- window 3: 'BRODALF' #32770
+shot c-rec-3
+   Text: "Documents" cannot be found
+   Text: C:\Users\Public\Anna\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+   Button: It is somewhere else: choose where...
+   Button: Restore it from my backup drives...
+   Button: Leave it for now
+   Button: Close
+  default (Enter)
+  -- window 4: 'Choose where this backup root is now.' #32770
+shot c-rec-4
+  folder: C:\Users\Public\Anna
+  buttons: ['Choose this folder', 'Cancel']
+  -- window 5: 'Choose where this backup root is now.' #32770
+shot c-rec-5
+   Text: my.brodalf / The folder name is not valid.
+   Button: OK
+   Button: Close
+  default (Enter)
+  -- window 6: 'Choose where this backup root is now.' #32770
+shot c-rec-6
+  folder: C:\Users\Public\Anna
+  buttons: ['Choose this folder', 'Cancel']
+  -- window 7: 'Choose where this backup root is now.' #32770
+shot c-rec-7
+   Text: my.brodalf / The folder name is not valid.
+   Button: OK
+   Button: Close
+  default (Enter)
+  -- window 8: 'Choose where this backup root is now.' #32770
+shot c-rec-8
+  folder: C:\Users\Public\Anna
+  buttons: ['Choose this folder', 'Cancel']
+  -- window 9: 'Choose where this backup root is now.' #32770
+shot c-rec-9
+   Text: my.brodalf / The folder name is not valid.
+   Button: OK
+   Button: Close
+  default (Enter)
+  -- window 10: 'Choose where this backup root is now.' #32770
+shot c-rec-10
+  folder: C:\Users\Public\Anna
+  buttons: ['Choose this folder', 'Cancel']
+  -- window 11: 'Choose where this backup root is now.' #32770
+shot c-rec-11
+   Text: my.brodalf / The folder name is not valid.
+   Button: OK
+   Button: Close
+  default (Enter)
+shot c-rec-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Anna\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. Blue: 25 files (99 KB), plugged in\r\n'
+   | EDIT '3:53:45 PM   Database recovered from the drive Blue (Y:), the copy saved 2/24/2027 3:52 PM (today). Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved.\r\n3:53:45 PM   Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as good again. Check every copy on each drive to find them again.\r\n3:53:45 PM   1 backup drive is plugged in.\r\n3:53:46 PM   Blue is plugged in.\r\n3:53:46 PM   Scanning C:\\Users\\Public\\Anna\\Documents\r\n3:53:46 PM   Backup root C:\\Users\\Public\\Anna\\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n3:53:46 PM   Scanning C:\\Users\\Public\\Anna\\Pictures\r\n3:53:46 PM   Backup root C:\\Users\\Public\\Anna\\Pictures cannot be reached, so it was skipped. Nothing in it was marked deleted.\r\n3:53:46 PM   2 backup roots could not be found; nothing in them was marked deleted.\r\n3:53:46 PM   Scan finished with 2 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 2 backup roots could not be found.\r\n3:53:46 PM   Not looked at, as it is not plugged in: Red. If it was backed up after 2/24/2027 3:52 PM, it holds a newer copy of the database: plug it in, and BRODALF offers to bring in what it knows.\r\n'
+STEP FAILED c_pclost
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\common.py", line 15, in step
+    try: print(f'\n######## {name}  {datetime.datetime.now()}'); return f()
+                                                                        ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 39, in c_pclost
+    print('files after recover:',len(mine()), os.listdir(B))
+                                     ^^^^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 3, in mine
+    def mine(): return {k:v for k,v in st(B).items() if 'brodalf' not in k}
+                                       ^^^^^
+  File "D:\a\BRODALF\BRODALF\common.py", line 93, in st
+    def st(base): return {k.replace('\\','/'):v for k,v in snap(str(base)).items()}
+                                                           ^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\h.py", line 61, in snap
+    with open(p,'rb') as h: r[os.path.relpath(p,d)]=H(h.read())
+         ^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\Users\\Public\\Anna\\my.brodalf.lock'
+
+######## c_restore  2027-02-24 15:54:45.251364
+shot c-restoretab
+STEP FAILED c_restore
+Traceback (most recent call last):
+  File "D:\a\BRODALF\BRODALF\common.py", line 15, in step
+    try: print(f'\n######## {name}  {datetime.datetime.now()}'); return f()
+                                                                        ^^^
+  File "D:\a\BRODALF\BRODALF\main.py", line 42, in c_restore
+    a.button('Restore everything'); defaults(a,'c-every',folder='C:\\NewPC'); settle(a); a.shot('c-every-end'); bar(a)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\a\BRODALF\BRODALF\lab.py", line 114, in button
+    if c.is_visible() and c.window_text().replace("&", "").startswith(text): c.click(); time.sleep(.7); return True
+                                                                             ^^^^^^^^^
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\win32_controls.py", line 218, in click
+    hwndwrapper.HwndWrapper.click(self, button, pressed, coords, double, absolute)
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\controls\hwndwrapper.py", line 749, in click
+    self.verify_actionable()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 681, in verify_actionable
+    self.verify_enabled()
+  File "C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\site-packages\pywinauto\base_wrapper.py", line 692, in verify_enabled
+    raise ElementNotEnabled()
+pywinauto.base_wrapper.ElementNotEnabled
+
+######## locked  2027-02-24 15:54:47.566246
+$ brodalf-cli scan C:\Users\Public\Ben\ben.brodalf
+  scanning C:\Users\Public\Ben\Documents
+scanned 40 files in 1 folder: 28 new, 0 changed, 0 moved or renamed, 28 deleted, 0 skipped, 0 errors
+28 files were deleted from their folders (each has a copy on a drive); they stay in the database:
+see them with deleted, then keep them (deleted-ack) or forget them (deleted-forget)
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Public\Ben\ben.brodalf X:\
+backup: 28 copied (246 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  40 of 40 files, 357 KB of 357 KB, on "White"; 40 written, not read back yet
+backup 2: [....................]   0%  0 of 40 files, 0 bytes of 357 KB
+  # read back from the drive, + written but not read back yet: verify C:\Users\Public\Ben\ben.brodalf "White" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+windows: [('ben.brodalf - BRODALF', 'BrodalfMain')]
+shot l-start
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Ben\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. White: 40 files (357 KB), plugged in\r\n'
+   | EDIT '3:54:53 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:54:53 PM   1 backup drive is plugged in.\r\n3:54:53 PM   White is plugged in.\r\n3:54:53 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:54:53 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n'
+$ brodalf-cli restore C:\Users\Public\Ben\ben.brodalf C:/L1 --before-change
+"White" is plugged in at X:\
+restoring into C:/L1 (the files go straight in, in their folders)
+  Documents/letter 00.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 01.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 02.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 03.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 04.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 05.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 06.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 07.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 08.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 09.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 10.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 11.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 12.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 13.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 14.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 15.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 16.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 17.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 18.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 19.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 20.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 21.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 22.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 23.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 24.txt: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 25.docx: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 26.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 27.jpg: brought back as it was before 2027-03-16 15:54, when a scan found it encrypted or gone with the change of many files; what that left is kept (versions lists it)
+  Documents/letter 00.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 01.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 02.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 03.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 04.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 05.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 06.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 07.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 08.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 09.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 10.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 11.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 12.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 13.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 14.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 15.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 16.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 17.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 18.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 19.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 20.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 21.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 22.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 23.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 24.txt.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 25.docx.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 26.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+  Documents/letter 27.jpg.locked: came with the change of many files, so it is left out; the drives keep it (versions lists it)
+restore: 40 restored (373 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+28 files are as they were before the change of many files hit them (each is named above); what that left is kept (versions lists it)
+28 files were new with that change, and so left out (each is named above)
+[exit 0]
+
+put right: True
+windows: [('ben.brodalf - BRODALF', 'BrodalfMain')]
+shot l-after
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Ben\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. White: 40 files (373 KB), plugged in\r\n'
+   | EDIT '3:55:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:55:03 PM   1 backup drive is plugged in.\r\n3:55:03 PM   White is plugged in.\r\n3:55:03 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:55:03 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 28 deleted; 373 KB read. 28 deleted files are back as they were. 28 of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them.\r\n'
+  no more windows
+shot l-after-bk
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Ben\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. White: 40 files (373 KB), plugged in\r\n'
+   | EDIT '3:55:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:55:03 PM   1 backup drive is plugged in.\r\n3:55:03 PM   White is plugged in.\r\n3:55:03 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:55:03 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 28 deleted; 373 KB read. 28 deleted files are back as they were. 28 of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them.\r\n3:55:12 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:55:12 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:55:12 PM   Backup to White done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies.\r\n'
+  -- window 0: 'Choose the folder for "Documents".' #32770
+shot l-every-0
+  folder: C:\L2
+  buttons: ['Choose this folder', 'Cancel']
+  no more windows
+shot l-every-end
+   | EDIT 'Selected on the Files tab: C:\\Users\\Public\\Ben\\Documents\r\nRestoring it takes these drives, in this order:\r\n    1. White: 40 files (373 KB), plugged in\r\n\r\nLast restore, today at 3:55 PM: Restored 40 files (373 KB) into C:\\L2\\Documents.\r\n'
+   | EDIT '3:55:03 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n3:55:03 PM   1 backup drive is plugged in.\r\n3:55:03 PM   White is plugged in.\r\n3:55:03 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:55:03 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 28 deleted; 373 KB read. 28 deleted files are back as they were. 28 of the deleted files came with a change of many files at once and look encrypted: nothing was lost with them.\r\n3:55:12 PM   Scanning C:\\Users\\Public\\Ben\\Documents\r\n3:55:12 PM   Scan done: 40 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n3:55:12 PM   Backup to White done: nothing new to copy. Every copy that belongs there is on record; Check drive... reads the copies.\r\n3:55:30 PM   Restored 40 files (373 KB) into C:\\L2\\Documents.\r\n'
+COMPARE small collection put right, Restore everything with defaults: want 40 got 40 missing 40 ['letter 00.txt', 'letter 01.docx', 'letter 02.jpg', 'letter 03.jpg', 'letter 04.txt', 'letter 05.docx'] wrong 0 [] extra 40 ['Documents/letter 00.txt', 'Documents/letter 01.docx', 'Documents/letter 02.jpg', 'Documents/letter 03.jpg', 'Documents/letter 04.txt', 'Documents/letter 05.docx']
+
+######## german  2027-03-17 15:55:48.648978
+windows: [('ben.brodalf - BRODALF', 'BrodalfMain')]
+shot g-start
+   | EDIT 'C:\\Users\\Public\\Ben\\Documents'
+   | EDIT ''
+   | EDIT '15:55:50   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.\r\n15:55:50   1 Sicherungslaufwerk ist angeschlossen.\r\n15:55:50   White ist angeschlossen.\r\n15:55:50   Scannen: C:\\Users\\Public\\Ben\\Documents\r\n15:55:50   Scan abgeschlossen: 40 Dateien. Seit dem letzten Scan: 0 neu, 30 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 264 KB gelesen.\r\n'
+shot g-ask
+  -- window 0: 'BRODALF' #32770
+shot g-every-0
+   Text: Viele Dateien änderten sich auf einmal: 16.03.2027 15:54
+   Text: 30 Dateien wurden ab 16.03.2027 15:54 überschrieben oder ersetzt, ohne Hinweis, da es jedes Mal zu wenige für eine Warnung waren. Sie sehen seitdem verschlüsselt aus, so wie Ransomware Dateien hinterlässt. /  / Ihre Laufwerke haben die Dateien noch so, wie sie davor waren. Falls die Änderung nicht von Ihnen war, kann es Ransomware gewesen sein, die Ihre Dateien verschlüsselt hat: Gehen Sie dann auf die Zeit davor zur
+   Button: Alles so wiederherstellen, dass die davon getroffenen Dateien sind, wie sie vor 16.03.2027 15:54 waren
+   Button: Alles so wiederherstellen, wie es vor 16.03.2027 15:54 war
+   Button: Alles so wiederherstellen, wie es zuletzt gesichert wurde
+   Button: Close
+   Button: Close
+  default (Enter)
+  -- window 1: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-1
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 2: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-2
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 3: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-3
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 4: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-4
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 5: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-5
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 6: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-6
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 7: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-7
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 8: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-8
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 9: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-9
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 10: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-10
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+  -- window 11: 'Wählen Sie den Ordner für „Documents“.' #32770
+shot g-every-11
+  folder: C:\G2
+  buttons: ['Diesen Ordner wählen', 'Cancel']
+shot g-every-end
+   | EDIT 'Ausgewählt auf der Registerkarte „Dateien“: C:\\Users\\Public\\Ben\\Documents\r\nFür die Wiederherstellung sind diese Laufwerke nötig, in dieser Reihenfolge:\r\n    1. White: 40 Dateien (373 KB), angeschlossen\r\n30 Dateien kommen nur als ältere Version zurück: Ihr neuester Inhalt wurde nie gesichert, hat keine intakte Kopie mehr oder liegt nur auf Laufwerken, die als verloren oder defekt gemeldet sind.\r\n'
+   | EDIT '15:55:50   Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken.\r\n15:55:50   1 Sicherungslaufwerk ist angeschlossen.\r\n15:55:50   White ist angeschlossen.\r\n15:55:50   Scannen: C:\\Users\\Public\\Ben\\Documents\r\n15:55:50   Scan abgeschlossen: 40 Dateien. Seit dem letzten Scan: 0 neu, 30 geändert, 0 verschoben oder umbenannt, 0 gelöscht; 264 KB gelesen.\r\n'
+COMPARE German, everything: want 40 got 0 missing 40 ['letter 00.txt', 'letter 01.docx', 'letter 02.jpg', 'letter 03.jpg', 'letter 04.txt', 'letter 05.docx'] wrong 0 [] extra 0 []
+did not close by itself

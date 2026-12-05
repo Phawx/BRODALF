@@ -20,7 +20,36 @@ typedef struct {
      * can set the modified time. Filled by bd_walk; 0 where it is not known
      * (bd_stat on Windows, FAT drives). */
     int64_t ctime_ns;
+    /* Windows: the file is encrypted by Windows itself (EFS), so only the
+     * Windows account whose key it is can read it. 0 elsewhere. */
+    int efs;
+    /* The file may have holes, ranges that read as zeros and take no room
+     * (a sparse virtual disk or database): Windows' sparse mark, elsewhere
+     * a file of 1 MiB or more taking at least 1 MiB less room than its
+     * size. bd_file_data_bytes says how much of it is data. */
+    int sparse;
 } bd_stat_t;
+
+/* Holes in files (bd_stat_t.sparse) under 1 MiB in all are not counted:
+ * a copy of such a file is written whole. */
+#define BD_HOLES_MIN (1024 * 1024)
+
+/* How many bytes of the file at path are data, not holes; -1 if it cannot
+ * be told (or the file cannot be opened). */
+int64_t bd_file_data_bytes(const char *path);
+/* Let the file being written through f have holes: on Windows the file is
+ * marked sparse; elsewhere nothing needs doing. 0 if it can, -1 if not
+ * (then zeros must be written as they are). */
+int bd_file_allow_holes(FILE *f);
+/* Move f on by n bytes without writing, also past its end: what is skipped
+ * reads as zeros, and is a hole where the file can have them. 0 or -1. */
+int bd_file_skip(FILE *f, int64_t n);
+/* 1 if the file system holding path keeps holes in files (NTFS, ReFS,
+ * ext4 and the like), 0 if not (FAT32, exFAT) or it cannot be told. */
+int bd_fs_keeps_holes(const char *path);
+/* The file's change time (POSIX st_ctime, NTFS ChangeTime), which a
+ * program cannot set back as it can the modified time; 0 if not known. */
+int64_t bd_change_time(const char *path);
 
 /* 0 on success, -1 if the path does not exist or cannot be read. */
 int bd_stat(const char *path, bd_stat_t *st);

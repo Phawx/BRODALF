@@ -257,6 +257,8 @@ static void fill_from_attrs(DWORD attrs, DWORD reparse_tag, DWORD size_hi, DWORD
     st->btime_ns = (btime.dwHighDateTime | btime.dwLowDateTime) ? filetime_to_ns(btime) : 0;
     /* Opening one of these makes OneDrive (or another cloud app) download it. */
     st->online_only = st->is_file && (attrs & (BD_RECALL_ON_DATA_ACCESS | BD_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE)) != 0;
+    st->efs = st->is_file && (attrs & FILE_ATTRIBUTE_ENCRYPTED) != 0;
+    st->sparse = st->is_file && (attrs & FILE_ATTRIBUTE_SPARSE_FILE) != 0;
 }
 
 /* The reparse tag of a reparse point. GetFileAttributesEx does not report
@@ -1022,6 +1024,90 @@ int64_t bd_fs_cluster_bytes(const char *path)
     DWORD per_cluster = 0, sector = 0, free_clusters = 0, clusters = 0;
     if (!ok || !GetDiskFreeSpaceW(vol, &per_cluster, &sector, &free_clusters, &clusters)) return 0;
     return (int64_t)per_cluster * (int64_t)sector;
+}
+
+/* ---- Sparse files -------------------------------------------------------- */
+
+/* The ranges the file system has room for, as FSCTL_QUERY_ALLOCATED_RANGES
+ * gives them (a file that is not sparse is one range). */
+int64_t bd_file_data_bytes(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    LARGE_INTEGER size;
+    int64_t data = -1;
+    if (GetFileSizeEx(h, &size)) {
+        FILE_ALLOCATED_RANGE_BUFFER in, out[64];
+        LONGLONG end = size.QuadPart;
+        in.FileOffset.QuadPart = 0;
+        in.Length.QuadPart = end;
+        data = 0;
+        while (in.Length.QuadPart > 0) {
+            DWORD got = 0;
+            BOOL ok = DeviceIoControl(h, FSCTL_QUERY_ALLOCATED_RANGES, &in, sizeof(in), out, sizeof(out), &got, NULL);
+            if (!ok && GetLastError() != ERROR_MORE_DATA) { data = -1; break; }
+            DWORD n = got / sizeof(out[0]);
+            for (DWORD i = 0; i < n; i++) data += out[i].Length.QuadPart;
+            if (ok || n == 0) break;
+            LONGLONG next = out[n - 1].FileOffset.QuadPart + out[n - 1].Length.QuadPart;
+            in.FileOffset.QuadPart = next;
+            in.Length.QuadPart = end - next;
+        }
+        if (data > end) data = end;
+    }
+    CloseHandle(h);
+    return data;
+}
+
+int bd_file_allow_holes(FILE *f)
+{
+    if (fflush(f) != 0) return -1;
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    FILE_SET_SPARSE_BUFFER sb;
+    sb.SetSparse = TRUE;
+    DWORD got = 0;
+    return DeviceIoControl(h, FSCTL_SET_SPARSE, &sb, sizeof(sb), NULL, 0, &got, NULL) ? 0 : -1;
+}
+
+int bd_file_skip(FILE *f, int64_t n)
+{
+    return _fseeki64(f, n, SEEK_CUR) == 0 ? 0 : -1;
+}
+
+int bd_fs_keeps_holes(const char *path)
+{
+    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];
+    if (!w) return 0;
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
+    free(w);
+    DWORD flags = 0;
+    if (!ok || !GetVolumeInformationW(vol, NULL, 0, NULL, NULL, &flags, NULL, 0)) return 0;
+    return (flags & FILE_SUPPORTS_SPARSE_FILES) != 0;
+}
+
+int64_t bd_change_time(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return 0;
+    HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FILE_BASIC_INFO bi;
+    int64_t t = 0;
+    if (GetFileInformationByHandleEx(h, FileBasicInfo, &bi, sizeof(bi)) && bi.ChangeTime.QuadPart > 0) {
+        FILETIME ft;
+        ft.dwLowDateTime = bi.ChangeTime.LowPart;
+        ft.dwHighDateTime = (DWORD)bi.ChangeTime.HighPart;
+        t = filetime_to_ns(ft);
+    }
+    CloseHandle(h);
+    return t;
 }
 
 /* ---- Compression -------------------------------------------------------- */

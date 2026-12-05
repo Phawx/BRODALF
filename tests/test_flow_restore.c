@@ -93,11 +93,13 @@ static void target_one(bd_catalog *cat)
     REQUIRE_OK(bd_target_set(cat, &t), cat);
 }
 
-/* The same number of bytes, other contents, and the modified time it had. */
+/* The same number of bytes, other contents, and the modified time it had.
+ * The pause lets the change time move on a clock that ticks every 16 ms. */
 static void spoil_keep_time(const char *path, const char *text)
 {
     bd_stat_t st;
     CHECK(bd_stat(path, &st) == 0);
+    bd_sleep_ms(40);
     FILE *f = bd_fopen(path, "r+b");
     if (!f) { fprintf(stderr, "cannot open %s\n", path); exit(1); }
     fputs(text, f);
@@ -415,27 +417,36 @@ static void test_between_passes(void)
     bd_restore_stats rs;
     REQUIRE_OK(bd_restore(cat, src, "", at("c13/out"), &rs, quiet, NULL), cat);
     CHECK(rs.files_restored == 1 && rs.files_already_there == 1);
-    /* The next pass takes what it found there by size and modified time,
-     * without reading it again: changed bytes, same size and time, pass
-     * (0.14.0 read every file again, so it was a conflict). */
+    /* The next pass takes what it found there by size, modified time and
+     * change time, without reading it again (0.14.0 read every file
+     * again). A file changed since with its size and modified time put
+     * back has a new change time: it is compared again, and left alone
+     * as something else (0.15.0 took it for restored by its size and
+     * modified time alone). */
+    bd_restore_counts rc;
+    REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13/out"), NULL, NULL, NULL, &rc), cat);
+    CHECK(rc.files == 0 && rc.files_checked == 2);
     spoil_keep_time(at("c13/out/a.txt"), "FIRST");
+    REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13/out"), NULL, NULL, NULL, &rc), cat);
+    CHECK(rc.files == 1 && rc.files_to_compare == 1 && rc.files_checked == 1);
     REQUIRE_OK(bd_restore(cat, src, "", at("c13/out"), &rs, quiet, NULL), cat);
-    CHECK(rs.files_already_there == 2 && rs.files_conflict == 0);
+    CHECK(rs.files_already_there == 1 && rs.files_conflict == 1);
+    CHECK(file_equals(at("c13/out/a.txt"), "FIRST file"));
     bd_restore_opts ro;
     memset(&ro, 0, sizeof(ro));
     REQUIRE_OK(bd_restore_pending_set(cat, src, "", at("c13/out"), &ro, 0), cat);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
 
-    /* Kept in the database: the restore that waits, and what is there. */
+    /* Kept in the database: the restore that waits, and what is there
+     * (b; a is something else now). */
     REQUIRE_OK(bd_catalog_open(at("c13/db.brodalf"), &cat), NULL);
     bd_restore_pending p;
     REQUIRE_OK(bd_restore_pending_get(cat, &p), cat);
     CHECK(p.source_id == src && strcmp(p.rel_prefix, "") == 0 && strcmp(p.dest, at("c13/out")) == 0 && p.saved_ms > 0);
     bd_restore_pending_free(&p);
-    bd_restore_counts rc;
     REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13/out"), NULL, NULL, NULL, &rc), cat);
-    CHECK(rc.files == 0 && rc.files_checked == 2);
+    CHECK(rc.files == 1 && rc.files_checked == 1);
     /* A restore to another place forgets it (the drive is not plugged in
      * since the database was opened: nothing comes back there). */
     REQUIRE_OK(bd_restore(cat, src, "", at("c13/other"), &rs, quiet, NULL), cat);
@@ -451,6 +462,42 @@ static void test_between_passes(void)
     CHECK(bd_restore_pending_get(cat, &p) == BD_ERR_NOT_FOUND);
     REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13/out"), NULL, NULL, NULL, &rc), cat);
     CHECK(rc.files_checked == 0 && rc.files_to_compare == 2);
+    bd_catalog_close(cat);
+}
+
+/* What a restore found where it goes, noted by BRODALF 0.15.0 (no change
+ * times): compared again once, by checksum, then known with its change
+ * time too. */
+static void test_checked_from_older(void)
+{
+    write_file(at("c13b/Src/a.txt"), "the only file");
+    bd_mkdirs(at("c13b/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("c13b/db.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("c13b/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("c13b/drive"), "Red", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    /* The table as 0.15.0 made it. */
+    CHECK(sqlite3_exec(cat->db, "CREATE TABLE restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL,"
+                                " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL)", NULL, NULL, NULL) == SQLITE_OK);
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("c13b/out"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 1);
+    bd_restore_counts rc;
+    REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13b/out"), NULL, NULL, NULL, &rc), cat);
+    CHECK(rc.files == 0 && rc.files_checked == 1);
+    /* A row 0.15.0 wrote: no change time. */
+    CHECK(sqlite3_exec(cat->db, "UPDATE restore_checked SET ctime_ns=NULL", NULL, NULL, NULL) == SQLITE_OK);
+    REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13b/out"), NULL, NULL, NULL, &rc), cat);
+    CHECK(rc.files == 1 && rc.files_to_compare == 1 && rc.files_checked == 0);
+    REQUIRE_OK(bd_restore(cat, src, "", at("c13b/out"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_already_there == 1 && rs.files_restored == 0);
+    REQUIRE_OK(bd_restore_plan_counts(cat, src, "", at("c13b/out"), NULL, NULL, NULL, &rc), cat);
+    CHECK(rc.files == 0 && rc.files_checked == 1);
     bd_catalog_close(cat);
 }
 
@@ -645,6 +692,7 @@ int main(void)
     test_destination_cannot_write();
     test_keep_both();
     test_between_passes();
+    test_checked_from_older();
     test_destination_check();
     test_search();
     test_search_during_scan();

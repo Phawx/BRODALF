@@ -1907,18 +1907,30 @@ static int restore_mode(const bd_restore_opts *opts)
 
 /* Kept in the catalog, in tables of their own that older versions leave
  * be: the files a restore found already where they go (compared by
- * checksum, or written and read back), with the size and modified time
- * each had then, for one place (the settings key restore_checked_for:
- * whether files go straight into the folder, and the folder); and the
- * restore that waits for more drives or the passphrase. */
+ * checksum, or written and read back), with the size, modified time and
+ * change time each had then, for one place (the settings key
+ * restore_checked_for: whether files go straight into the folder, and the
+ * folder); and the restore that waits for more drives or the passphrase.
+ * A change made with the modified time put back still moves the change
+ * time, so such a file is compared again. ctime_ns is 0 where the file
+ * system keeps no change time (then size and modified time are all there
+ * is), and NULL in a row an older BRODALF wrote: that file is compared
+ * again too. */
 #define RESTORE_TABLES                                                                                  \
     "CREATE TABLE IF NOT EXISTS restore_checked(node_id INTEGER PRIMARY KEY, version_id INTEGER NOT NULL," \
-    " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL);"                                               \
+    " size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, ctime_ns INTEGER);"                             \
     "CREATE TABLE IF NOT EXISTS restore_pending(id INTEGER PRIMARY KEY CHECK(id=1), source_id INTEGER NOT NULL," \
     " rel_path TEXT NOT NULL, dest TEXT NOT NULL, opts INTEGER NOT NULL, offer_root INTEGER NOT NULL,"  \
     " saved_ms INTEGER NOT NULL)"
 #define CHECKED_FOR_SQL "SELECT 1 FROM settings WHERE key='restore_checked_for' AND value=?"
-#define CHECKED_SQL "SELECT 1 FROM restore_checked WHERE node_id=?1 AND version_id=?2 AND size=?3 AND mtime_ns=?4"
+#define CHECKED_SQL                                                                                     \
+    "SELECT 1 FROM restore_checked WHERE node_id=?1 AND version_id=?2 AND size=?3 AND mtime_ns=?4 AND ctime_ns=?5"
+
+/* The change time of the file at path (st from bd_stat), 0 if not known. */
+static int64_t checked_ctime(const char *path, const bd_stat_t *st)
+{
+    return st->ctime_ns ? st->ctime_ns : bd_change_time(path);
+}
 
 /* One backup root (chosen, or the only one): its files go straight into
  * the folder chosen. Several: each into a folder named after its root. */
@@ -1976,7 +1988,7 @@ typedef struct {
 } restore_file_item;
 
 typedef struct {
-    int64_t node_id, version_id, size, mtime_ns;
+    int64_t node_id, version_id, size, mtime_ns, ctime_ns;
 } restore_checked_row;
 
 /* What one restore job keeps between files. */
@@ -1997,9 +2009,9 @@ typedef struct {
 } restore_run;
 
 /* Is the file at dest (st) known to be the version restored: an earlier
- * run of this restore compared it by checksum or wrote it, and its size
- * and modified time are the same since. */
-static int checked_has(restore_run *r, const restore_file_item *it, const bd_stat_t *st)
+ * run of this restore compared it by checksum or wrote it, and its size,
+ * modified time and change time are the same since. */
+static int checked_has(restore_run *r, const restore_file_item *it, const char *dest, const bd_stat_t *st)
 {
     if (!r->checked || !it->node_id) return 0;
     sqlite3_reset(r->checked);
@@ -2007,13 +2019,14 @@ static int checked_has(restore_run *r, const restore_file_item *it, const bd_sta
     sqlite3_bind_int64(r->checked, 2, it->version_id);
     sqlite3_bind_int64(r->checked, 3, st->size);
     sqlite3_bind_int64(r->checked, 4, st->mtime_ns);
+    sqlite3_bind_int64(r->checked, 5, checked_ctime(dest, st));
     int has = sqlite3_step(r->checked) == SQLITE_ROW;
     sqlite3_reset(r->checked);
     return has;
 }
 
-/* Note that dest holds the version now, with the size and modified time
- * it has; written by checked_flush. */
+/* Note that dest holds the version now, with the size, modified time and
+ * change time it has; written by checked_flush. */
 static void note_checked(restore_run *r, const restore_file_item *it, const char *dest)
 {
     bd_stat_t st;
@@ -2030,13 +2043,15 @@ static void note_checked(restore_run *r, const restore_file_item *it, const char
     w->version_id = it->version_id;
     w->size = st.size;
     w->mtime_ns = st.mtime_ns;
+    w->ctime_ns = checked_ctime(dest, &st);
 }
 
 static void checked_flush(bd_catalog *cat, restore_run *r)
 {
     if (!r->nrows) return;
     sqlite3_stmt *u;
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO restore_checked(node_id, version_id, size, mtime_ns) VALUES(?,?,?,?)",
+    if (sqlite3_prepare_v2(cat->db,
+                           "INSERT OR REPLACE INTO restore_checked(node_id, version_id, size, mtime_ns, ctime_ns) VALUES(?,?,?,?,?)",
                            -1, &u, NULL) == SQLITE_OK) {
         int txn = sqlite3_get_autocommit(cat->db) && bd_exec(cat, "BEGIN") == 0;
         for (size_t i = 0; i < r->nrows; i++) {
@@ -2044,6 +2059,7 @@ static void checked_flush(bd_catalog *cat, restore_run *r)
             sqlite3_bind_int64(u, 2, r->rows[i].version_id);
             sqlite3_bind_int64(u, 3, r->rows[i].size);
             sqlite3_bind_int64(u, 4, r->rows[i].mtime_ns);
+            sqlite3_bind_int64(u, 5, r->rows[i].ctime_ns);
             sqlite3_step(u);
             sqlite3_reset(u);
         }
@@ -2217,7 +2233,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     bd_stat_t dst;
     if (bd_stat(dest, &dst) == 0) {
         if (dst.is_file && dst.size == it->size) {
-            int same = checked_has(r, it, &dst);
+            int same = checked_has(r, it, dest, &dst);
             if (!same) {
                 char have[BD_HASH_HEX_LEN + 1];
                 same = bd_hash_file(dest, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0;
@@ -2431,6 +2447,18 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     " JOIN media m ON m.id=c.media_id WHERE c.version_id=? AND c.state='ok'"                            \
     " ORDER BY sealed, m.kind='drive' DESC, m.secondary, c.id"
 
+/* restore_checked made by BRODALF 0.15.0 has no ctime_ns: add it (its
+ * rows get NULL, so each file there is compared again once). 0 or -1. */
+static int checked_table_ctime(bd_catalog *cat)
+{
+    sqlite3_stmt *probe;
+    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM restore_checked LIMIT 0", -1, &probe, NULL) == SQLITE_OK) {
+        sqlite3_finalize(probe);
+        return 0;
+    }
+    return bd_exec(cat, "ALTER TABLE restore_checked ADD COLUMN ctime_ns INTEGER");
+}
+
 /* place: checked_place, to use and note what is known to be there; NULL
  * for neither. */
 static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *dest_root, const bd_restore_opts *opts,
@@ -2456,7 +2484,7 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     if (!have_tm || strftime(r->day, sizeof(r->day), "%Y-%m-%d", &tm) == 0) snprintf(r->day, sizeof(r->day), "today");
     /* What was found there counts for one place: a restore to another
      * forgets it first. Without the table it is only not used. */
-    if (place && bd_exec(cat, RESTORE_TABLES) == 0) {
+    if (place && bd_exec(cat, RESTORE_TABLES) == 0 && checked_table_ctime(cat) == 0) {
         sqlite3_stmt *q;
         int same = 0;
         if (sqlite3_prepare_v2(cat->db, CHECKED_FOR_SQL, -1, &q, NULL) == SQLITE_OK) {
@@ -2919,6 +2947,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                                       (const char *)sqlite3_column_text(fq, 1));
             bd_stat_t st;
             int there = dest && bd_stat(dest, &st) == 0;
+            int64_t ctime = there && kq && st.is_file && st.size == size ? checked_ctime(dest, &st) : 0;
             free(dest);
             if (there) {
                 int same_size = st.is_file && st.size == size;
@@ -2928,6 +2957,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                     sqlite3_bind_int64(kq, 2, sqlite3_column_int64(fq, 4));
                     sqlite3_bind_int64(kq, 3, st.size);
                     sqlite3_bind_int64(kq, 4, st.mtime_ns);
+                    sqlite3_bind_int64(kq, 5, ctime);
                     int known = sqlite3_step(kq) == SQLITE_ROW;
                     sqlite3_reset(kq);
                     if (known) {

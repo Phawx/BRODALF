@@ -1633,6 +1633,13 @@ typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);
  * stats may be NULL. */
 bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats);
 
+/* The counts of bd_list_at_risk for every source, as if the target were t,
+ * without saving t: nothing changes, so there is nothing to save. Like
+ * bd_search it is one step of the database, so it can run on another
+ * thread while the window waits; a thread that uses the database meanwhile
+ * waits for it. */
+bd_status bd_count_at_risk(bd_catalog *cat, const bd_target *t, bd_risk_stats *stats);
+
 /* The largest live files in the backup roots, largest first, so the user can
  * see where the space goes. At most limit (0: 100). The copies and places
  * fields of each entry are filled as for bd_list_at_risk. */

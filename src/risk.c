@@ -75,10 +75,10 @@ static void bind_target(sqlite3_stmt *q, const bd_target *t, int64_t source_id)
     sqlite3_bind_int64(q, 3, source_id);
 }
 
-bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats)
+static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t source_id, bd_risk_fn fn, void *ctx,
+                         bd_risk_stats *stats)
 {
-    bd_target t;
-    bd_target_get(cat, &t);
+    bd_target t = *target;
     sqlite3_stmt *q;
 
     if (stats) {
@@ -209,6 +209,26 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
     sqlite3_finalize(q);
     if (n) *n = got;
     return BD_OK;
+}
+
+bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats)
+{
+    bd_target t;
+    bd_target_get(cat, &t);
+    return at_risk(cat, &t, source_id, fn, ctx, stats);
+}
+
+bd_status bd_count_at_risk(bd_catalog *cat, const bd_target *t, bd_risk_stats *stats)
+{
+    if (!t || t->copies < 1 || t->copies > MAX_COPIES || t->places < 1 || t->places > t->copies)
+        return bd_fail(cat, BD_ERR_INVALID, "the number of copies must be between 1 and %d, in no more places", MAX_COPIES);
+    /* One step of the database, as bd_search: a thread that uses the
+     * database meanwhile waits for it, and a save cannot start halfway. */
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    bd_status s = at_risk(cat, t, 0, NULL, NULL, stats);
+    if (mx) sqlite3_mutex_leave(mx);
+    return s;
 }
 
 bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)

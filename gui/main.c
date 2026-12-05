@@ -246,7 +246,8 @@ enum {
     WM_APP_KICK,              /* start the next job, once the command that asked for it is done */
     WM_APP_SETS,              /* lParam: malloc'd sets_msg, the full copies read during a backup */
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
-    WM_APP_SEARCH             /* lParam: search_run*, a search made while a job had the database */
+    WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
+    WM_APP_GOAL               /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
 };
 
 /* ---- Languages -----------------------------------------------------------
@@ -1750,6 +1751,11 @@ typedef struct job {
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
+    /* refresh: what a backup would copy, read for a command that asks about
+     * it first, so a big database does not freeze the window; then the
+     * command carries on with it once the job is done. */
+    struct preview_read *pr;
+    void (*then)(struct job *j);
     struct figures *figs; /* read after the job, for the window to show */
     /* What went wrong, counted as the summary counts it (files that failed
      * or did not fit, copies missing or damaged...), and of those the ones
@@ -1765,6 +1771,20 @@ typedef struct job {
 } job;
 
 static job *g_queue;
+
+/* What a backup to each drive would copy (bd_backup_preview), read on the
+ * worker for start_backup or cmd_backup_all, and what they need to carry on. */
+typedef struct preview_read {
+    int n;
+    int64_t ids[16];
+    bd_status st[16];
+    bd_backup_preview_info pv[16];
+    job *b;          /* start_backup: the backup it starts */
+    int offer_scan;
+    int asked_key;   /* start_backup: the passphrase was asked for already */
+    int changes_ok;  /* start_backup: the changed files are the user's own */
+    int places, left_out; /* cmd_backup_all */
+} preview_read;
 
 static void start_backup(job *b, int offer_scan);
 static bd_status run_shadow(job *j);
@@ -2219,6 +2239,8 @@ static void job_free(job *j)
     free_conflicts(j->conf, j->n_conf);
     for (int i = 0; i < j->n_report; i++) free(j->report[i]);
     free(j->report);
+    if (j->pr) job_free(j->pr->b);
+    free(j->pr);
     free(j);
 }
 
@@ -3247,6 +3269,11 @@ static DWORD WINAPI worker(LPVOID arg)
     case JOB_REFRESH:
         /* Saved below, like after every job; then the figures are read. */
         swprintf(j->summary, SUMMARY_LEN, L"%ls", j->saving ? T(L"Your changes are saved.") : T(L"Ready."));
+        if (j->pr)
+            for (int i = 0; i < j->pr->n; i++) {
+                memset(&j->pr->pv[i], 0, sizeof(j->pr->pv[i]));
+                j->pr->st[i] = bd_backup_preview(g_cat, j->pr->ids[i], 0, &j->pr->pv[i]);
+            }
         break;
     case JOB_COMPRESS: {
         bd_compress_stats zs;
@@ -3500,6 +3527,7 @@ static void start_next_job(void)
     if (j->kind != JOB_REFRESH) show_read_back(0);
     const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Bit-rot scan: reading every file again...")
                           : j->kind == JOB_COMPRESS && !j->compress_on ? T(L"Making the copies on the drive whole again...")
+                          : j->kind == JOB_REFRESH && j->pr ? T(L"Working out what to back up...")
                           : j->kind == JOB_REFRESH && !j->saving ? T(L"Updating the figures for your drives and files...")
                                                                   : T(g_job_doing[j->kind]);
     wchar_t what_buf[700];
@@ -3511,7 +3539,7 @@ static void start_next_job(void)
     }
     /* The job panel says what a job does; a refresh, which it does not
      * show, says so in a word in the status bar. */
-    status_state(j->kind != JOB_REFRESH ? L"" : j->saving ? T(L"Saving...") : T(L"Updating the figures..."));
+    status_state(j->kind != JOB_REFRESH ? L"" : j->pr ? what : j->saving ? T(L"Saving...") : T(L"Updating the figures..."));
     /* If Windows shuts down or signs out now, its list of what holds that
      * up says what BRODALF is doing (WM_ENDSESSION stops it and saves). */
     wchar_t reason[400];
@@ -3542,13 +3570,14 @@ static void stop_job(void)
     if (!g_busy || g_running_kind == JOB_REFRESH) return; /* a save is not stopped */
     InterlockedExchange(&g_stopping, 1);
     bd_catalog_cancel(g_cat);
-    /* A change waiting to be saved is still saved. */
+    /* A change waiting to be saved is still saved; a backup waiting for
+     * what it would copy is dropped with the other jobs. */
     job *keep = NULL, **kept = &keep;
     while (g_queue) {
         job *q = g_queue;
         g_queue = q->next;
         q->next = NULL;
-        if (q->kind == JOB_REFRESH) {
+        if (q->kind == JOB_REFRESH && !q->pr) {
             q->skip_figures = 0; /* the job that would have read them is gone */
             *kept = q;
             kept = &q->next;
@@ -3568,15 +3597,20 @@ static void enqueue(job *j)
 {
     if (!j) return;
     /* One save waiting is enough. Any other job waiting runs after the
-     * change and reads the figures itself. */
-    if (j->kind == JOB_REFRESH) {
+     * change and reads the figures itself. What a backup would copy changes
+     * nothing, so it reads no figures, and a backup started after it does. */
+    if (j->kind == JOB_REFRESH && j->pr) {
+        j->skip_figures = 1;
+    } else if (j->kind == JOB_REFRESH) {
         for (job *q = g_queue; q; q = q->next)
-            if (q->kind == JOB_REFRESH) {
+            if (q->kind == JOB_REFRESH && !q->pr) {
                 q->saving |= j->saving;
                 job_free(j);
                 return;
             }
-        j->skip_figures = g_queue != NULL;
+        j->skip_figures = 0;
+        for (job *q = g_queue; q; q = q->next)
+            if (!q->pr) j->skip_figures = 1;
     } else {
         for (job *q = g_queue; q; q = q->next)
             if (q->kind == JOB_REFRESH) q->skip_figures = 1;
@@ -7442,14 +7476,13 @@ static int show_changed_as(int64_t media_id, const wchar_t *button)
     return g_table_backup;
 }
 
-static int show_changed(int64_t media_id)
+/* everywhere: what bd_backup_preview said of the drive (held_everywhere). */
+static int show_changed_known(int64_t media_id, int everywhere)
 {
     wchar_t b[200] = L"";
     /* A new drive holds too few files to compare: the changes since their
      * copies on any drive were made, as the warning counted them. */
-    bd_backup_preview_info pv;
-    memset(&pv, 0, sizeof(pv));
-    g_table_everywhere = bd_backup_preview(g_cat, media_id, 0, &pv) == BD_OK && pv.held_everywhere;
+    g_table_everywhere = everywhere;
     drive_list dl = load_drives();
     const drive_snap *d = find_drive(&dl, media_id);
     if (d && d->connected && !d->lost_ms) { /* not plugged in: nothing to back up to now */
@@ -7461,6 +7494,13 @@ static int show_changed(int64_t media_id)
     int r = show_changed_as(media_id, b);
     g_table_everywhere = 0;
     return r;
+}
+
+static int show_changed(int64_t media_id)
+{
+    bd_backup_preview_info pv;
+    memset(&pv, 0, sizeof(pv));
+    return show_changed_known(media_id, bd_backup_preview(g_cat, media_id, 0, &pv) == BD_OK && pv.held_everywhere);
 }
 
 /* Back up to a drive after the user said its changed files are theirs:
@@ -8392,11 +8432,36 @@ static void media_name(int64_t id, wchar_t *out, size_t cap)
  * start_backup does not ask again. */
 static int g_key_asked;
 
+static void backup_previewed(job *p);
+
+/* What a backup to b's drive would copy is read on the worker, then
+ * backup_previewed asks about it. Takes b. */
+static void backup_preview_later(job *b, int offer_scan, int asked_key, int changes_ok)
+{
+    job *p = new_job(JOB_REFRESH);
+    preview_read *pr = p ? calloc(1, sizeof(preview_read)) : NULL;
+    if (!pr) { /* as when it cannot be read */
+        free(p);
+        enqueue(b);
+        return;
+    }
+    pr->n = 1;
+    pr->ids[0] = b->media_id;
+    pr->b = b;
+    pr->offer_scan = offer_scan;
+    pr->asked_key = asked_key;
+    pr->changes_ok = changes_ok;
+    p->pr = pr;
+    p->then = backup_previewed;
+    enqueue(p);
+}
+
 /* Back up to a drive. It starts straight away: what it will copy is shown
  * all the time beside the Back up button. Only two things ask first: many
  * files changed at once (what ransomware looks like), and nothing scanned
  * yet. Takes b (a JOB_BACKUP with media_id, or root for a BRODALF drive
- * picked by folder). offer_scan 0 right after the scan the user asked for. */
+ * picked by folder). offer_scan 0 right after the scan the user asked for.
+ * What it would copy is read on the worker first (backup_previewed). */
 static void start_backup(job *b, int offer_scan)
 {
     if (!b) return;
@@ -8428,11 +8493,27 @@ static void start_backup(job *b, int offer_scan)
         job_free(b);
         return;
     }
-    int asked_key = g_key_asked;
-    for (;;) {
-        bd_backup_preview_info pv;
-        memset(&pv, 0, sizeof(pv));
-        if (bd_backup_preview(g_cat, b->media_id, 0, &pv) != BD_OK) { enqueue(b); return; }
+    backup_preview_later(b, offer_scan, g_key_asked, g_changes_ok && g_changes_ok == b->media_id);
+}
+
+/* What start_backup's drive would copy is read: ask about it, if need be. */
+static void backup_previewed(job *p)
+{
+    preview_read *pr = p->pr;
+    job *b = pr->b;
+    pr->b = NULL; /* it is ours now */
+    int offer_scan = pr->offer_scan, asked_key = pr->asked_key;
+    wchar_t name[600];
+    media_name(b->media_id, name, 600);
+    media_one o;
+    memset(&o, 0, sizeof(o));
+    o.id = b->media_id;
+    bd_list_media(g_cat, media_one_cb, &o);
+    for (int first = 1;; first = 0) {
+        /* Asked again: what it copies now, read on the worker again. */
+        if (!first) { backup_preview_later(b, offer_scan, asked_key, pr->changes_ok); return; }
+        bd_backup_preview_info pv = pr->pv[0];
+        if (pr->st[0] != BD_OK) { enqueue(b); return; }
         /* Files in folders set to be encrypted need the passphrase, even
          * on a plain drive. Asked once: without it, everything else is
          * backed up and they wait for it. */
@@ -8447,7 +8528,7 @@ static void start_backup(job *b, int offer_scan)
                      (long long)pv.files_need_passphrase);
             if (unlock_ui(why)) continue; /* what it copies, with the key */
         }
-        if (g_changes_ok && g_changes_ok == b->media_id) pv.mass_change = 0;
+        if (pr->changes_ok) pv.mass_change = 0;
         int unscanned = !pv.last_scan_ms && offer_scan;
         if (!pv.mass_change && !unscanned) { enqueue(b); return; }
         wtext t = {NULL, 0, 0};
@@ -8531,7 +8612,7 @@ static void start_backup(job *b, int offer_scan)
             return;
         }
         if (pressed != 622) { job_free(b); return; }
-        if (show_changed(b->media_id)) { enqueue(b); return; }
+        if (show_changed_known(b->media_id, pv.held_everywhere)) { enqueue(b); return; }
     }
 }
 
@@ -9613,15 +9694,76 @@ static void settings_pass_state(HWND dlg)
     CheckDlgButton(dlg, IDC_SET_ENC_CAT, bd_catalog_file_encrypted(g_cat) ? BST_CHECKED : BST_UNCHECKED);
 }
 
-/* How many files the goal in the boxes leaves short, counted now. The
- * engine counts against the saved goal, so it is set for the count and put
- * back. Not while a job runs, which may be reading it. */
+/* How many files the goal in the boxes leaves short. It is counted on its
+ * own thread, so a big database does not freeze the window: the line stays
+ * empty until the count comes back to the dialog as WM_APP_GOAL. Not while
+ * a job runs, which may be writing it. */
+typedef struct goal_count {
+    LONG gen;
+    bd_catalog *cat;
+    HWND dlg;
+    bd_target t;
+    int counted;
+    bd_risk_stats st;
+    DWORD tid; /* the thread that counted */
+} goal_count;
+
+static HANDLE g_goal_thread;
+static volatile LONG g_goal_gen; /* a newer count, or the database closed: older ones are dropped */
+
+static void goal_count_run(goal_count *g)
+{
+    memset(&g->st, 0, sizeof(g->st));
+    g->counted = bd_count_at_risk(g->cat, &g->t, &g->st) == BD_OK;
+}
+
+static DWORD WINAPI goal_count_thread(LPVOID arg)
+{
+    goal_count *g = arg;
+    goal_count_run(g);
+    g->tid = GetCurrentThreadId();
+    if (!PostMessageW(g->dlg, WM_APP_GOAL, 0, (LPARAM)g)) free(g);
+    return 0;
+}
+
+/* Wait for a count on its thread to end. Before the database closes. */
+static void goal_join(void)
+{
+    InterlockedIncrement(&g_goal_gen);
+    if (!g_goal_thread) return;
+    WaitForSingleObject(g_goal_thread, INFINITE);
+    CloseHandle(g_goal_thread);
+    g_goal_thread = NULL;
+}
+
+static void settings_preview_show(HWND dlg, const goal_count *g)
+{
+    wchar_t text[300] = L"";
+    g_set_preview_tone = TONE_NEUTRAL;
+    if (g->counted && g->st.files_at_risk > 0) {
+        swprintf(text, 300, TN((int)(g->st.files_at_risk > 1000000 ? 1000000 : g->st.files_at_risk),
+                               L"With this goal, %lld file is short of copies now.", L"With this goal, %lld files are short of copies now."),
+                 (long long)g->st.files_at_risk);
+        g_set_preview_tone = TONE_WARN;
+    } else if (g->counted) {
+        wcscpy(text, T(L"With this goal, every file has enough copies now."));
+        g_set_preview_tone = TONE_SAFE;
+    }
+    SetDlgItemTextW(dlg, IDC_SET_PREVIEW, text);
+    InvalidateRect(GetDlgItem(dlg, IDC_SET_PREVIEW), NULL, TRUE);
+}
+
 static void settings_preview(HWND dlg)
 {
     BOOL ok1 = FALSE, ok2 = FALSE;
     int c = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE), pl = (int)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
     wchar_t text[300] = L"";
     g_set_preview_tone = TONE_NEUTRAL;
+    InterlockedIncrement(&g_goal_gen); /* a count still running is for other numbers */
+    if (g_goal_thread && WaitForSingleObject(g_goal_thread, 0) != WAIT_TIMEOUT) {
+        CloseHandle(g_goal_thread); /* it is done, but has not come back (or never will: its dialog closed) */
+        g_goal_thread = NULL;
+    }
     if (!ok1 || !ok2 || c < 1 || c > 16 || pl < 1) {
         wcscpy(text, T(L"Copies go from 1 to 16."));
     } else if (pl > c) {
@@ -9629,25 +9771,39 @@ static void settings_preview(HWND dlg)
         g_set_preview_tone = TONE_WARN;
     } else if (g_busy) {
         SetTimer(dlg, 1, 500, NULL); /* count it once the job is done */
+    } else if (g_goal_thread) {
+        SetTimer(dlg, 1, 300, NULL); /* count it once the count running now is done */
     } else {
-        bd_target was, t = {c, pl};
-        bd_target_get(g_cat, &was);
-        bd_risk_stats st;
-        memset(&st, 0, sizeof(st));
-        int counted = bd_target_set(g_cat, &t) == BD_OK && bd_list_at_risk(g_cat, 0, NULL, NULL, &st) == BD_OK;
-        bd_target_set(g_cat, &was);
-        if (counted && st.files_at_risk > 0) {
-            swprintf(text, 300, TN((int)(st.files_at_risk > 1000000 ? 1000000 : st.files_at_risk),
-                                   L"With this goal, %lld file is short of copies now.", L"With this goal, %lld files are short of copies now."),
-                     (long long)st.files_at_risk);
-            g_set_preview_tone = TONE_WARN;
-        } else if (counted) {
-            wcscpy(text, T(L"With this goal, every file has enough copies now."));
-            g_set_preview_tone = TONE_SAFE;
+        goal_count *g = calloc(1, sizeof(goal_count));
+        if (g) {
+            g->gen = g_goal_gen;
+            g->cat = g_cat;
+            g->dlg = dlg;
+            g->t.copies = c;
+            g->t.places = pl;
+            g_goal_thread = CreateThread(NULL, 0, goal_count_thread, g, 0, NULL);
+            if (!g_goal_thread) { /* count it here, as before */
+                goal_count_run(g);
+                settings_preview_show(dlg, g);
+                free(g);
+            }
+            return;
         }
     }
     SetDlgItemTextW(dlg, IDC_SET_PREVIEW, text);
     InvalidateRect(GetDlgItem(dlg, IDC_SET_PREVIEW), NULL, TRUE);
+}
+
+/* A count made on its thread came back. */
+static void settings_preview_done(HWND dlg, goal_count *g)
+{
+    if (g_goal_thread && GetThreadId(g_goal_thread) == g->tid) {
+        WaitForSingleObject(g_goal_thread, INFINITE); /* it ends right after posting */
+        CloseHandle(g_goal_thread);
+        g_goal_thread = NULL;
+    }
+    if (g->gen == g_goal_gen && g->cat == g_cat) settings_preview_show(dlg, g);
+    free(g);
 }
 
 /* OK: put in what changed, then save once. 0 when something could not be. */
@@ -9792,6 +9948,9 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             settings_preview(dlg);
         }
         return TRUE;
+    case WM_APP_GOAL:
+        settings_preview_done(dlg, (goal_count *)lp);
+        return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_SET_COPIES:
@@ -9822,9 +9981,13 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         }
         break;
-    case WM_DESTROY:
+    case WM_DESTROY: {
         KillTimer(dlg, 1);
+        InterlockedIncrement(&g_goal_gen);
+        MSG m; /* a count that came back too late */
+        while (PeekMessageW(&m, dlg, WM_APP_GOAL, WM_APP_GOAL, PM_REMOVE)) free((goal_count *)m.lParam);
         break;
+    }
     }
     return FALSE;
 }
@@ -15781,6 +15944,7 @@ static void cmd_place_limit(int64_t id)
 }
 
 static void cmd_backup_all(int offer_scan);
+static void backup_all_previewed(job *p);
 
 /* Back up...: pick a drive, every plugged-in drive, or another one. */
 static void cmd_backup_at(HWND anchor)
@@ -15858,14 +16022,37 @@ static void cmd_backup_all(int offer_scan)
         g_key_asked = 0;
         return;
     }
+    /* What a backup to each would copy is read on the worker first. */
+    job *p = new_job(JOB_REFRESH);
+    preview_read *pr = p ? calloc(1, sizeof(preview_read)) : NULL;
+    if (!pr) {
+        free(p);
+        return;
+    }
+    memcpy(pr->ids, ids, sizeof(int64_t) * (size_t)n);
+    pr->n = n;
+    pr->places = places;
+    pr->left_out = left_out;
+    pr->offer_scan = offer_scan;
+    p->pr = pr;
+    p->then = backup_all_previewed;
+    enqueue(p);
+}
+
+/* What a backup to every plugged-in drive would copy is read: ask about
+ * it, if need be, then back up. */
+static void backup_all_previewed(job *p)
+{
+    const preview_read *pr = p->pr;
+    const int64_t *ids = pr->ids;
+    int n = pr->n, places = pr->places, left_out = pr->left_out, offer_scan = pr->offer_scan;
     /* The same two questions a backup to one drive asks. */
     int unscanned = 0;
     int64_t first_changed = 0;
     wtext changed = {NULL, 0, 0};
     for (int i = 0; i < n; i++) {
-        bd_backup_preview_info pv;
-        memset(&pv, 0, sizeof(pv));
-        if (bd_backup_preview(g_cat, ids[i], 0, &pv) != BD_OK) continue;
+        bd_backup_preview_info pv = pr->pv[i];
+        if (pr->st[i] != BD_OK) continue;
         if (!pv.last_scan_ms) unscanned = 1;
         if (pv.mass_change) {
             wchar_t name[600];
@@ -19327,9 +19514,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 log_append(j->summary);
                 report_status(hwnd, j->status, 0, j->summary);
             }
-            job_free(j);
             g_ui_depth--;
             if (g_close_after) {
+                job_free(j);
                 DestroyWindow(hwnd);
                 return 0;
             }
@@ -19337,6 +19524,17 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             update_drives_label();
             show_detail();
             refresh_pages();
+            /* What a command read first: the command carries on with it. */
+            if (j->then && g_cat) {
+                g_ui_depth++; /* a job it asks for starts once it is done */
+                j->then(j);
+                g_ui_depth--;
+            }
+            job_free(j);
+            if (g_close_after) {
+                DestroyWindow(hwnd);
+                return 0;
+            }
             start_next_job();
             return 0;
         }
@@ -19697,6 +19895,7 @@ static void close_database(void)
 {
     if (!g_cat) return;
     search_join();
+    goal_join();
     bd_catalog_save(g_cat);
     bd_catalog_close(g_cat);
     g_cat = NULL;
@@ -20630,6 +20829,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
 
     if (g_cat) {
         search_join();
+        goal_join();
         bd_catalog_save(g_cat);
         bd_catalog_close(g_cat);
     }

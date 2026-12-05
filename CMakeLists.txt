@@ -197,6 +197,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_flow_drives
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-flow-drives
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_flow_drives.cmake)
+    # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
+    # one in project() above, so they cannot drift apart again.
+    add_test(NAME version_match
+             COMMAND ${CMAKE_COMMAND} -DVERSION=${PROJECT_VERSION} -DSRC=${CMAKE_CURRENT_SOURCE_DIR}
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/version_match.cmake)
     add_executable(bench_many tests/bench_many.c)
     target_link_libraries(bench_many PRIVATE brodalf_core)
     target_include_directories(bench_many PRIVATE src)

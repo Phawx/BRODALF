@@ -1086,7 +1086,9 @@ which describes the current implementation.
   `flow_restore`, `flow_cli`; `flow_tests` (real disk details),
   `flow_shadow` (shadow copies), `windows_volumes` (Windows only: FAT32,
   exFAT, long paths, a share); the command line: `cli_exit_codes`,
-  `cli_flow`, `cli_flow_drives`, `cli_restore`; and `many_files`. A check
+  `cli_flow`, `cli_flow_drives`, `cli_restore`; `many_files`; and
+  `version_match` (the window app's version in `gui/brodalf.rc` and
+  `gui/brodalf.manifest` is the one in `CMakeLists.txt`). A check
   that cannot be set up says "not tried", and fails on CI.
 - CI is `.github/workflows/c-core.yml`: on every push to any branch it
   builds and tests on ubuntu-latest and windows-latest (MSVC, as an
@@ -1119,8 +1121,10 @@ which describes the current implementation.
 Releases are made only by hand, on the owner's word. Every push to any
 branch builds and tests; nothing is published because of a push or a
 version number. To ship: merge to `master`, set the version in
-`CMakeLists.txt` (`project(brodalf VERSION x.y.z)`, and the VERSIONINFO in
-`gui/brodalf.rc`), update `.github/release-notes.md`, then **Actions > C
+`CMakeLists.txt` (`project(brodalf VERSION x.y.z)`, the VERSIONINFO in
+`gui/brodalf.rc` and the assembly version, x.y.z.0, in
+`gui/brodalf.manifest`; the `version_match` test fails until the three
+agree), update `.github/release-notes.md`, then **Actions > C
 core > Run workflow** on `master` with **release** ticked. That publishes
 `vx.y.z`, if it does not exist yet, with the zip of the two exes plus this
 README and THIRD-PARTY-NOTICES.txt, the NSIS installer built from

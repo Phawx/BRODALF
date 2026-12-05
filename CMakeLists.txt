@@ -87,6 +87,7 @@ add_library(brodalf_core STATIC
     src/compress.c
     src/crypto.c
     src/drive_hw.c
+    src/drivetest.c
     src/store_local.c
     src/marks.c
     src/media.c
@@ -181,6 +182,10 @@ if(BRODALF_BUILD_TESTS)
         add_test(NAME windows_volumes COMMAND test_windows_volumes)
         set(BRODALF_WINDOWS_TESTS windows_volumes)
     endif()
+    add_executable(test_read_back tests/test_read_back.c)
+    target_link_libraries(test_read_back PRIVATE brodalf_core)
+    target_include_directories(test_read_back PRIVATE src)
+    add_test(NAME read_back COMMAND test_read_back)
     add_executable(test_flow_drives tests/test_flow_drives.c)
     target_link_libraries(test_flow_drives PRIVATE brodalf_core)
     target_include_directories(test_flow_drives PRIVATE src)
@@ -219,7 +224,7 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME test_tmp_remove COMMAND ${CMAKE_COMMAND} -E remove_directory ${BRODALF_TEST_TMP})
     set_tests_properties(test_tmp_make PROPERTIES FIXTURES_SETUP brodalf_test_tmp)
     set_tests_properties(test_tmp_remove PROPERTIES FIXTURES_CLEANUP brodalf_test_tmp)
-    set_tests_properties(core crypto blake3 misc memory gaps flow_main flow_cli flow_scan flow_restore flow_tests flow_shadow ${BRODALF_WINDOWS_TESTS} flow_drives many_files big_database PROPERTIES
+    set_tests_properties(core crypto blake3 misc memory gaps flow_main flow_cli flow_scan flow_restore flow_tests flow_shadow ${BRODALF_WINDOWS_TESTS} read_back flow_drives many_files big_database PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

@@ -187,7 +187,27 @@ static const char *SCHEMA_SQL =
     "  why INTEGER NOT NULL,"
     "  found_ms INTEGER NOT NULL,"
     "  root TEXT,"
-    "  other_root TEXT);";
+    "  other_root TEXT);"
+    /* Drive tests (drivetest.c): test data written across a drive's free
+     * space, read back after the drive was unplugged. result is the last
+     * test read back: a drive that failed holds less than it says, and its
+     * copies do not count until it passes one. seed is set while test data
+     * waits on the drive to be read back. Earlier versions of BRODALF do
+     * not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS media_test("
+    "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
+    "  result TEXT,"                     /* 'passed', 'failed'; NULL none read back yet */
+    "  tested_ms INTEGER,"
+    "  tested_bytes INTEGER,"            /* test data that test wrote */
+    "  good_bytes INTEGER,"
+    "  bad_bytes INTEGER,"
+    "  first_bad INTEGER,"               /* offset in the test data of the first wrong block; NULL none */
+    "  why TEXT,"                        /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
+    "  seed TEXT,"                       /* the test data waiting on the drive: what it is made from */
+    "  file_bytes INTEGER,"              /* size of each test file but the last */
+    "  written_bytes INTEGER,"
+    "  written_ms INTEGER,"
+    "  free_bytes INTEGER);";            /* free space before it was written */
 
 static void put_u32(unsigned char *p, uint32_t v)
 {

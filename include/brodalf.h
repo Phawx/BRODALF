@@ -180,7 +180,8 @@ int bd_catalog_file_encrypted(bd_catalog *cat);
  * (hashed, copied or checked), so it gives the data rate. Totals are 0 while
  * not known; a scan's files_total is what the last scan found. */
 typedef struct {
-    const char *phase;     /* "scan", "backup", "check", "verify", "restore" */
+    const char *phase;     /* "scan", "backup", "check", "verify", "restore", and for a drive
+                              test (bd_drive_test_write, _read) "test write", "test read" */
     const char *current;   /* the file being worked on; "" between files */
     int64_t files_done;
     int64_t files_total;
@@ -201,7 +202,8 @@ typedef struct {
 typedef void (*bd_progress_fn)(void *ctx, const bd_progress *p);
 void bd_catalog_set_progress(bd_catalog *cat, bd_progress_fn fn, void *ctx);
 
-/* Ask the running job (scan, backup, check, read-back, restore) to stop.
+/* Ask the running job (scan, backup, check, read-back, restore, drive
+ * test) to stop.
  * Safe to call from any thread, including from the progress callback. The
  * job stops between files, or between blocks of a big file, and returns
  * BD_ERR_CANCELLED. Everything it finished stays recorded: a scan keeps
@@ -667,6 +669,89 @@ bd_status bd_media_compression(bd_catalog *cat, int64_t media_id, int *can, int 
  * to grow back to their full size. */
 bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd_compress_stats *stats, bd_log_fn log,
                                    void *log_ctx);
+
+/* ---- Testing a drive ---------------------------------------------------- */
+
+/* Whether a drive holds what it says: some drives, mostly cheap USB sticks
+ * and memory cards, say they are bigger than they are, and quietly lose
+ * or overwrite what goes past their real size. A test is offered when a
+ * drive is set up, never started by itself. It has two steps:
+ * bd_drive_test_write fills the drive's free space, less what a backup
+ * keeps free (the reserve_mb option), with test data; the person then
+ * unplugs the drive and plugs it in again, so nothing comes from what the
+ * PC or the drive kept in memory; bd_drive_test_read reads it all back and
+ * compares. The test data is BRODALF's own files, test-00001.bin and on,
+ * in BRODALF/<catalog id>-drive-test on the drive: never a copy of a
+ * file. Once read back they are removed, and so is that folder. A drive
+ * that fails holds less than it says: its copies stop counting
+ * (bd_media_info.uncounted 4) and nothing is backed up to it, until it
+ * passes a new test. Only for a drive (not an extra place), whether or
+ * not it is encrypted: the test data is not encrypted and needs no
+ * passphrase. Both steps can be stopped (bd_catalog_cancel); the progress
+ * phase is "test write" or "test read". */
+#define BD_DRIVE_TEST_NONE 0
+#define BD_DRIVE_TEST_WAITING 1 /* test data written, waits to be read back */
+#define BD_DRIVE_TEST_PASSED 2
+#define BD_DRIVE_TEST_FAILED 3
+
+typedef struct {
+    int64_t bytes_planned;  /* write: free space less what is kept free */
+    int64_t bytes_written;
+    int64_t files;          /* test files written, or read */
+    int64_t bytes_read;     /* read: test data read back */
+    int64_t bytes_good;     /* read: as written */
+    int64_t bytes_bad;      /* read: wrong or missing */
+    int64_t first_bad_at;   /* read: offset in the test data of the first wrong 512-byte block; -1 none */
+    int full_early;         /* write: the drive was full before bytes_planned */
+    int write_failed;       /* write: the drive refused the data: the test failed */
+    int passed;             /* read: every byte came back as written */
+    int64_t files_left;     /* test files that could not be removed afterwards */
+} bd_drive_test_stats;
+
+typedef struct {
+    int state;              /* BD_DRIVE_TEST_: WAITING while test data waits, else the last test read back */
+    int failed;             /* the last test read back failed; also while a new one waits */
+    int64_t written_ms;     /* the test data waiting: when it was written; 0 none */
+    int64_t bytes_written;  /* how much of it there is */
+    int64_t free_bytes;     /* the drive's free space before it was written */
+    /* The last test read back (state PASSED or FAILED, or failed): */
+    int64_t tested_ms;      /* 0 never */
+    int64_t bytes_tested;   /* test data it wrote */
+    int64_t bytes_good, bytes_bad;
+    int64_t first_bad_at;   /* offset in the test data of the first wrong 512-byte block; -1 none */
+    int write_failed;       /* the drive refused the data as it was written */
+    int unreadable;         /* after it was plugged in again the test data could not be read at all
+                               (bd_drive_test_unreadable) */
+    int64_t files_on_drive; /* BRODALF's test files on the drive now; 0 when it is not plugged in */
+} bd_drive_test_info;
+
+/* Step one, on a connected drive: write the test data. Test files left
+ * from an earlier test are removed first. Stopped: what it wrote is
+ * removed again, and the drive is as before the test. When the drive is
+ * full before the planned amount, the files written are kept (full_early)
+ * and the test goes on with them; when the drive refuses the data, the
+ * test failed (write_failed) and the test data is removed.
+ * BD_ERR_DRIVE_GONE if the drive goes during it: what is on it stays, to
+ * be read back or removed. Then the drive waits to be read back
+ * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then. */
+bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
+/* Step two, on a drive whose test data waits, plugged in again: read it
+ * back. Then the test data is removed (files_left: what could not be).
+ * Stopped, or the drive goes: nothing is recorded, the test data stays,
+ * to be read back again. */
+bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
+/* Remove the test data from a connected drive without reading it back
+ * (only BRODALF's own test files and their folder): a test that waits is
+ * forgotten. A test that passed or failed stays recorded. *removed: how
+ * many files went. */
+bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *removed);
+/* The drive whose test data waits could not be read at all after it was
+ * plugged in again (it does not show up as a drive, or BRODALF cannot find
+ * its ID on it), as happens with a drive that holds less than it says:
+ * record that it failed. It need not be plugged in. */
+bd_status bd_drive_test_unreadable(bd_catalog *cat, int64_t media_id);
+/* The drive's last test; state BD_DRIVE_TEST_NONE if it was never tested. */
+bd_status bd_drive_test_get(bd_catalog *cat, int64_t media_id, bd_drive_test_info *out);
 
 /* ---- Backup and restore ---------------------------------------------- */
 
@@ -1301,13 +1386,17 @@ typedef struct {
      * same physical disk as a backup root (a partition of the PC's own
      * disk), so one disk failure would lose both; 2 its health data says
      * the disk is failing; 3 its ID turned up on another disk too, as when
-     * it is cloned (bd_media_suspect), until a check of every copy on it.
+     * it is cloned (bd_media_suspect), until a check of every copy on it;
+     * 4 it failed a drive test: it holds less than it says (bd_drive_test_read).
      * 0 they count. As last read: a drive's disk when it was last plugged
      * in, a root's disk at the first scan since the catalog was opened. */
     int uncounted;
     /* Another drive on the same physical disk (two partitions of one disk):
      * its label, "" if none. Copies on both count as one. */
     const char *same_disk_as;
+    /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
+     * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
+    int drive_test;
 } bd_media_info;
 
 /* Read make, model, serial and SMART data for the disk holding root. 0 on
@@ -1568,25 +1657,35 @@ bd_status bd_target_set(bd_catalog *cat, const bd_target *target);
  * file in the backup roots, as the last scan found it, has at least k good
  * copies on drives that count. A new or changed file lowers every set until
  * it is backed up again. out gets one entry per set, up to cap; *sets gets
- * the target's copies. */
+ * the target's copies.
+ * Of the files done, files_read_back are those with at least k such copies
+ * read back from their drives since they were written (a check read each
+ * one and found its checksum right: bd_copy_info.read_back); the rest were
+ * written, and their checksum was right as they were written, but nothing
+ * has read them back from the drive yet. */
 typedef struct {
     int set;               /* 1, 2, ... */
     int64_t files_done;
     int64_t files_total;
     int64_t bytes_done;
     int64_t bytes_total;
+    int64_t files_read_back; /* of files_done */
+    int64_t bytes_read_back;
 } bd_set_progress;
 bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *sets);
 
 /* Which drives make up each full copy, for naming them: a file's good
- * copies on drives that count are ranked by drive (oldest drive first), and
- * full copy k is on the drives that hold some file's k-th copy. out gets one
- * entry for each set and drive, ordered by set and then drive, up to cap;
- * *n how many. */
+ * copies on drives that count are ranked, those read back first, then by
+ * drive (oldest drive first), and full copy k is on the drives that hold
+ * some file's k-th copy. So a file's k-th copy is read back when it has k
+ * copies read back, as bd_backup_sets counts them. out gets one entry for
+ * each set and drive, ordered by set and then drive, up to cap; *n how
+ * many. */
 typedef struct {
     int set;          /* 1, 2, ... */
     int64_t media_id;
     int64_t files;    /* files whose k-th copy is on it */
+    int64_t files_unread; /* of them, those whose copy there was not read back yet */
 } bd_set_drive;
 bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int *n);
 

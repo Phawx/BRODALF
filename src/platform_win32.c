@@ -416,6 +416,18 @@ int bd_fsync(FILE *f)
     return FlushFileBuffers(h) ? 0 : -1;
 }
 
+void bd_drop_cached(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return;
+    /* Opened for reading only, and closed at once: a file system that
+     * finds only uncached handles on the file flushes and purges its cache. */
+    HANDLE h = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_NO_BUFFERING, NULL);
+    free(w);
+    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+}
+
 int bd_set_mtime(FILE *f, int64_t mtime_ns)
 {
     if (fflush(f) != 0) return -1;

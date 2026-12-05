@@ -102,6 +102,16 @@ void bd_thread_low_priority(void);
  * be synced; returns how many. */
 int bd_fsync_paths(char **paths, size_t n, int *failed);
 
+/* Ask the system to forget what it still holds in memory of the closed
+ * file at path, so that the next read of it comes from the drive itself,
+ * not from what was cached when it was written. Best effort, and it only
+ * reads: POSIX drops the file's clean cached pages (posix_fadvise
+ * DONTNEED); on Windows the file is opened once without buffering, which
+ * makes NTFS, FAT and exFAT write out and drop what they cache of it when
+ * no other program has it open. The drive's own memory is not touched:
+ * unplugging the drive empties that. */
+void bd_drop_cached(const char *path);
+
 /* Make renames and new names in a folder durable: fsync on the folder on
  * POSIX; a no-op on Windows, where renames are written through. */
 int bd_fsync_dir(const char *path);

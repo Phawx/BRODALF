@@ -769,7 +769,7 @@ nothing until it is told.
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
-| `tests/cli_*.cmake` | The command line: exit codes and the flows |
+| `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand) |
 | `tools/ui-screenshots/` | Drives the window app through its tabs, menus and dialogs on the Windows CI runner |
 | `installer/brodalf.nsi` | The NSIS installer |

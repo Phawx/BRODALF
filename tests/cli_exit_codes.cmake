@@ -82,6 +82,24 @@ expect(2 "scan with a root not found" scan "${cat}")
 file(RENAME "${WORK}/src-away" "${WORK}/src")
 expect(0 "scan with it back" scan "${cat}")
 
+# A link that leads outside the backup roots is not followed, so what it
+# leads to is not backed up: the scan finishes, with a problem (0.15.0:
+# exit 0). Not on Windows, where making a link takes rights a test may not
+# have.
+if(NOT CMAKE_HOST_WIN32)
+    file(WRITE "${WORK}/outside/o.txt" "outside")
+    file(CREATE_LINK "${WORK}/outside" "${WORK}/src/to-outside" SYMBOLIC)
+    expect(2 "scan with a link that leads outside" scan "${cat}")
+    file(REMOVE "${WORK}/src/to-outside")
+    expect(0 "scan with the link gone" scan "${cat}")
+endif()
+
+# A backup root that never finished a scan: need and at-risk cannot count
+# its files (0.15.0: exit 0, as if nothing needed backing up).
+expect(0 "a catalog not scanned yet" new "${WORK}/fresh.brodalf" "${WORK}/src")
+expect(2 "need before the first scan" need "${WORK}/fresh.brodalf")
+expect(2 "at-risk before the first scan" at-risk "${WORK}/fresh.brodalf")
+
 # Folders typed from the current folder, more than twenty in one command:
 # every one is added, as a full path, so a scan run from another folder
 # finds them all.

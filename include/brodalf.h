@@ -625,6 +625,9 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
  * on every system, as the drive may be read on Windows. -1 on error. */
 #define BD_LONG_PATH 259
 int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root);
+/* Count the half-written files bd_media_check counts in leftovers, on a
+ * connected drive, without checking its copies. */
+bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
 /* Remove the half-written files bd_media_check counted in leftovers: only
  * BRODALF's own .brodalf-tmp files in its folder on the drive, never a
  * copy. *removed is how many went. */

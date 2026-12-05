@@ -1051,6 +1051,16 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n,
     free(root);
 }
 
+bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes)
+{
+    int64_t cn = 0, cb = 0;
+    if (!bd_media_present(cat, media_id)) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
+    leftovers(cat, media_id, 0, &cn, &cb);
+    if (n) *n = cn;
+    if (bytes) *bytes = cb;
+    return BD_OK;
+}
+
 bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *removed)
 {
     int64_t n = 0, bytes = 0;

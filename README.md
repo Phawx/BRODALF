@@ -699,6 +699,9 @@ brodalf-cli recover E:\ D:\new.brodalf --recovery-key  # open the copy with the 
 brodalf-cli passphrase family.brodalf --drive E:\ --drive F:\   # change it, and put copies with it on E: and F:
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --wiped "Blue WD 4TB"   # wiped: the same drive again
 brodalf-cli drive family.brodalf E:\ "Green 2TB" --new         # not the drive it looks like: a new one
+brodalf-cli old-versions family.brodalf               # the files whose older versions take the most space
+brodalf-cli leftovers family.brodalf E:\ --remove      # remove half-written files a stopped copy left (only those)
+brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives share the name: the one with ID 3
 ```
 
 The command line starts nothing by itself: each command runs once, when you
@@ -721,7 +724,16 @@ and the Task Scheduler: 0 done, 1 an error, 2 done with problems to look
 at, 3 stopped with Ctrl+C, 4 not possible now and nothing done (the drive
 is not plugged in, or the catalog is open elsewhere), 5 many files changed
 at once and nothing was backed up (look at them, then use
-`--accept-changes`). Run it with no arguments for the full list.
+`--accept-changes`). A scan also ends with 2 when cloud files changed on
+another device or links lead outside the backup roots, and `need` and
+`at-risk` when a backup root has never finished a scan, since their files
+are not counted yet. Run it with no arguments for the full list.
+
+Two drives may share a name from before names had to differ. `drives`
+then shows each one's ID, and `--id` with the name says which one is
+meant; a command that changes a drive (`drive-lost`, `drive-found`,
+`drive-rename`, `drive-location`, `place-limit`, `drive --wiped`) does
+nothing until it is told.
 
 ## Layout
 

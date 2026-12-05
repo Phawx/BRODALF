@@ -194,8 +194,14 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_restore
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-restore
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_restore.cmake)
+    # Puts a catalog in a state the command line cannot make (two drives
+    # sharing a name, as an earlier version could leave them).
+    add_executable(cli_fixture tests/cli_fixture.c)
+    target_link_libraries(cli_fixture PRIVATE brodalf_core)
+    target_include_directories(cli_fixture PRIVATE src)
     add_test(NAME cli_flow_drives
-             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-flow-drives
+             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DFIXTURE=$<TARGET_FILE:cli_fixture>
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-flow-drives
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_flow_drives.cmake)
     add_executable(bench_many tests/bench_many.c)
     target_link_libraries(bench_many PRIVATE brodalf_core)

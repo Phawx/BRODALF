@@ -63,7 +63,7 @@ static void usage(void)
          "                                             or one root's own list)\n"
          "\n"
          "Drives\n"
-         "  drive    <catalog> <root> <label> [--encrypt [--hide-names]] [--location TEXT] [--new | --wiped NAME]\n"
+         "  drive    <catalog> <root> <label> [--encrypt [--hide-names]] [--location TEXT] [--new | --wiped NAME [--id ID]]\n"
          "                                             set up a drive or folder as a backup drive; --hide-names\n"
          "                                             also hides file and folder names on an encrypted drive\n"
          "                                             (a catalog with such a drive needs BRODALF 0.9.0 or newer).\n"
@@ -75,12 +75,16 @@ static void usage(void)
          "  status   <catalog> [label]                 where each drive stands: what it holds, its last backup and check\n"
          "  drive-location <catalog> <label> [text]    say where a drive is kept (no text clears it)\n"
          "  drive-rename   <catalog> <label> <new label>\n"
-         "  drive-lost     <catalog> <label> lost|broken [--yes]\n"
+         "  drive-lost     <catalog> <label> lost|broken [--yes] [--id ID]\n"
          "                                             its copies stop counting; the current versions of what it\n"
          "                                             held are backed up again (it says what that leaves of\n"
          "                                             older versions and deleted files)\n"
          "  drive-found    <catalog> <label>           it turned up again: its copies count again (says when\n"
          "                                             they were last checked; check it to be sure)\n"
+         "  leftovers <catalog> <root> [--remove [--yes]]\n"
+         "                                             half-written files that copies which stopped partway (as at\n"
+         "                                             a power cut) left on the drive: BRODALF's own, ending in\n"
+         "                                             .brodalf-tmp. --remove removes them, and nothing else\n"
          "\n"
          "Backup\n"
          "  preview  <catalog> <root>                  what a backup to the drive would do, doing none of it\n"
@@ -111,6 +115,8 @@ static void usage(void)
          "  at-risk  <catalog> [--root NAME] [--all]   files short of the copies you want, and which drive helps\n"
          "  need     <catalog>                         what needs backing up, and the drive to plug in\n"
          "  largest  <catalog> [N]                     the N largest files (default 20)\n"
+         "  old-versions <catalog> [N]                 the N files whose older versions take the most space on\n"
+         "                                             your drives (default 20); none is ever removed\n"
          "  target   <catalog> [copies places]         show or set how many copies, in how many places\n"
          "\n"
          "Starred files and extra places\n"
@@ -175,10 +181,11 @@ static void usage(void)
          "     copied, did not fit on the drive or wait for the passphrase, backup\n"
          "     roots left out, a drive named that is not plugged in, or the database\n"
          "     could not be copied to the drive (backup); copies missing or damaged\n"
-         "     (check, verify); files that could not be read, files damaged on this PC\n"
-         "     or backup roots not found (scan); files not restored (restore); files\n"
-         "     short of the copies you want (need, at-risk); files whose compression\n"
-         "     could not be changed (compress)\n"
+         "     (check, verify); files that could not be read, files damaged on this PC,\n"
+         "     backup roots not found, cloud files changed on another device, or links\n"
+         "     not followed (scan); files not restored (restore); files short of the\n"
+         "     copies you want, or backup roots that never finished a scan (need,\n"
+         "     at-risk); files whose compression could not be changed (compress)\n"
          "  3  stopped with Ctrl+C; what it finished is kept\n"
          "  4  not possible now, so nothing was done: the drive is not plugged in\n"
          "     (no drive of the catalog is, with --plugged), or the catalog is open\n"
@@ -189,6 +196,10 @@ static void usage(void)
          "--drive connects a drive for this command. Files are shown as available\n"
          "only when a correct copy is on a connected drive. A root is named as\n"
          "`roots` lists it. --json prints the result as JSON (messages go to stderr).\n"
+         "Two drives may share a name from before names had to differ: drives then\n"
+         "shows their IDs, and --id ID with the name says which one. A command that\n"
+         "changes a drive (drive-lost, drive-found, drive-rename, drive-location,\n"
+         "place-limit, drive --wiped) does nothing until it is told.\n"
          "\n"
          "When something fails, an error report is saved with instructions for\n"
          "posting it as a GitHub issue. The app log is kept in the file named by\n"
@@ -464,7 +475,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 /* The options that take none. */
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
-                                       "--accept-changes", "--recovery-key", "--take-in", "--keep-both"};
+                                       "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove"};
 
 static int is_option(const char *arg, const char *const *list, size_t n)
 {
@@ -794,25 +805,85 @@ static const char *label_of(bd_catalog *cat, int64_t id)
     return l.label;
 }
 
-typedef struct { const char *label; int64_t id; int n; } find_media_ctx;
+/* --id: the drive meant, by its ID (drives shows it when two drives share a
+ * name, and drives --json always), for when its name is not enough. */
+static int64_t g_drive_id;
+
+typedef struct { const char *label; int64_t id; int n; int want_named; } find_media_ctx;
 
 static int find_any_media_cb(void *ctx, const bd_media_info *info)
 {
     find_media_ctx *f = ctx;
-    if (strcmp(info->label, f->label) == 0 && f->n++ == 0) f->id = info->media_id;
+    if (strcmp(info->label, f->label) != 0) return 0;
+    if (f->n++ == 0) f->id = info->media_id;
+    if (g_drive_id && info->media_id == g_drive_id) f->want_named = 1;
     return 0;
 }
 
+static void format_day(int64_t ms, char *out, size_t cap);
+
+/* One of the drives that share a name, as a line to pick it by. */
+static int print_namesake(void *ctx, const bd_media_info *m)
+{
+    if (strcmp(m->label, (const char *)ctx) != 0) return 0;
+    char seen[32];
+    format_day(m->last_seen_ms, seen, sizeof(seen));
+    fprintf(stderr, "  --id %lld: last plugged in %s%s%s%s%s, %lld copies%s\n", (long long)m->media_id,
+            m->last_seen_ms > 0 ? seen : "never", m->last_root && m->last_root[0] ? " at " : "", m->last_root ? m->last_root : "",
+            m->location && m->location[0] ? ", kept in " : "", m->location ? m->location : "", (long long)m->copies,
+            m->lost_ms ? ", marked lost or broken" : "");
+    return 0;
+}
+
+/* The drive named label (0 if none, said). With --id, the drive of that ID,
+ * which must have that name. Two drives may share a name from before names
+ * had to differ: a command that changes a drive (strict) is then refused
+ * until --id says which; one that only shows it takes the first. */
+static int64_t media_pick(bd_catalog *cat, const char *label, int strict)
+{
+    find_media_ctx f = {label, 0, 0, 0};
+    bd_list_media(cat, find_any_media_cb, &f);
+    if (g_drive_id) {
+        if (f.want_named) return g_drive_id;
+        fprintf(stderr, "brodalf: no drive called \"%s\" has ID %lld (drives shows each drive's name, and drives --json its ID)\n",
+                label, (long long)g_drive_id);
+        return 0;
+    }
+    if (!f.id) {
+        fprintf(stderr, "brodalf: no drive named \"%s\" (drives lists them)\n", label);
+        return 0;
+    }
+    if (f.n > 1 && strict) {
+        fprintf(stderr, "brodalf: %d drives are called \"%s\", so nothing was changed. Say which one with --id:\n", f.n, label);
+        bd_list_media(cat, print_namesake, (void *)label);
+        fprintf(stderr, "To tell them apart from now on, rename one: drive-rename <catalog> \"%s\" <new name> --id ID\n", label);
+        return 0;
+    }
+    if (f.n > 1)
+        fprintf(stderr, "brodalf: %d drives are called \"%s\": this is about the first one that drives lists. Give --id ID\n"
+                        "for another one (drives shows their IDs), or rename one: drive-rename <catalog> \"%s\" <new name> --id ID\n",
+                f.n, label, label);
+    return f.id;
+}
+
+/* A drive by its name, for a command that only shows it. */
 static int64_t media_id_by_label(bd_catalog *cat, const char *label)
 {
-    find_media_ctx f = {label, 0, 0};
+    return media_pick(cat, label, 0);
+}
+
+/* A drive by its name, for a command that changes it. */
+static int64_t media_id_to_change(bd_catalog *cat, const char *label)
+{
+    return media_pick(cat, label, 1);
+}
+
+/* How many drives and extra places are called label. */
+static int label_count(bd_catalog *cat, const char *label)
+{
+    find_media_ctx f = {label, 0, 0, 0};
     bd_list_media(cat, find_any_media_cb, &f);
-    if (!f.id) fprintf(stderr, "brodalf: no drive named \"%s\" (drives lists them)\n", label);
-    /* Names are no longer shared, but two drives may share one from before. */
-    else if (f.n > 1)
-        fprintf(stderr, "brodalf: %d drives are called \"%s\": this is about the first one that drives lists. To tell them\n"
-                        "apart, rename that one (drive-rename) or another one in the window.\n", f.n, label);
-    return f.id;
+    return f.n;
 }
 
 static void format_day(int64_t ms, char *out, size_t cap)
@@ -861,13 +932,17 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         char seen[32], size[32] = "";
         format_day(w[i].last_seen_ms, seen, sizeof(seen));
         if (w[i].total_bytes > 0) human_bytes(w[i].total_bytes, size, sizeof(size));
-        fprintf(stderr, "  \"%s\"%s%s, last plugged in %s, %lld copies%s\n", w[i].label, size[0] ? ", " : "", size, w[i].last_seen_ms > 0 ? seen : "never",
-                (long long)w[i].copies, ids[i] == hw_id ? " (the same model, serial number and size as this disk)" : "");
+        char id_s[40] = "";
+        if (label_count(cat, w[i].label) > 1) snprintf(id_s, sizeof(id_s), " (ID %lld)", (long long)ids[i]);
+        fprintf(stderr, "  \"%s\"%s%s%s, last plugged in %s, %lld copies%s\n", w[i].label, id_s, size[0] ? ", " : "", size,
+                w[i].last_seen_ms > 0 ? seen : "never", (long long)w[i].copies,
+                ids[i] == hw_id ? " (the same model, serial number and size as this disk)" : "");
     }
     fprintf(stderr, "If it is, the copies recorded on it are gone but still count toward the copies you want.\n");
     if (!isatty(fileno(stdin))) {
         fprintf(stderr, "brodalf: nothing was set up. Add --wiped NAME --yes if the disk is that drive, wiped (its copies are\n"
-                        "marked missing and it is backed up to again as that drive), or --new to set it up as a new drive.\n");
+                        "marked missing and it is backed up to again as that drive), or --new to set it up as a new drive.\n"
+                        "Where two drives share the name, add --id with the ID of the one it is.\n");
         return 1;
     }
     char buf[512];
@@ -877,6 +952,11 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
     if (!fgets(buf, sizeof(buf), stdin)) return 1;
     buf[strcspn(buf, "\r\n")] = '\0';
     if (!buf[0]) return 0;
+    if (label_count(cat, buf) > 1) {
+        fprintf(stderr, "brodalf: more than one drive is called \"%s\"; nothing was set up. Run it again with\n"
+                        "--wiped \"%s\" --id ID, with the ID of the one it is.\n", buf, buf);
+        return 1;
+    }
     for (int i = 0; i < n; i++)
         if (strcmp(buf, w[i].label) == 0) { *wiped = ids[i]; return 0; }
     fprintf(stderr, "brodalf: \"%s\" is not one of them; nothing was set up\n", buf);
@@ -1222,6 +1302,35 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     return 0;
 }
 
+typedef struct { int shown; } versions_print;
+
+/* old-versions: one file whose older versions take space on the drives. */
+static int print_version_space(void *ctx, const bd_version_space *v)
+{
+    versions_print *p = ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", v->source_name);
+        j_str("path", v->rel_path);
+        j_int("old_versions", v->old_versions);
+        j_int("old_bytes", v->old_bytes);
+        j_int("bytes", v->size);
+        J_END();
+        p->shown++;
+        return 0;
+    }
+    if (!p->shown++)
+        puts("Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.\n"
+             "These files' older versions take the most space, most first (the space they use is on all\n"
+             "your drives together):");
+    char used[32], now[32];
+    human_bytes(v->old_bytes, used, sizeof(used));
+    human_bytes(v->size, now, sizeof(now));
+    printf("  %s/%s: %lld older %s use %s; size now %s\n", v->source_name, v->rel_path, (long long)v->old_versions,
+           v->old_versions == 1 ? "version" : "versions", used, now);
+    return 0;
+}
+
 static void risk_help_json(const char *key, const bd_risk_help *h)
 {
     J_OBJ(key);
@@ -1277,7 +1386,7 @@ static void hw_json(const bd_drive_hw *h)
 
 static int print_drive(void *ctx, const bd_media_info *m)
 {
-    (void)ctx;
+    bd_catalog *cat = ctx;
     if (g_json) {
         J_OBJ(NULL);
         j_int("id", m->media_id);
@@ -1307,6 +1416,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
     }
     printf("%s%s%s", m->label, m->connected ? "  (connected)" : "",
            m->hide_names ? "  [encrypted, names hidden]" : m->encrypted ? "  [encrypted]" : "");
+    if (cat && label_count(cat, m->label) > 1)
+        printf("  [ID %lld: another drive has this name too, so give --id %lld with the name]", (long long)m->media_id,
+               (long long)m->media_id);
     if (m->secondary) printf("  [extra place: starred files only; its copies do not count]");
     if (m->lost_ms) printf("  [marked %s: its copies do not count]", m->lost_why);
     else if (m->uncounted == 3) printf("  [its ID is on another disk too: its copies do not count until it is checked]");
@@ -1855,7 +1967,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         bd_list_risk_help(cat, print_risk_help, NULL);
         J_END_ARR();
         J_END();
-        return st.files_at_risk > 0;
+        return st.files_at_risk > 0 || st.roots_not_scanned > 0;
     }
     char size[32];
     human_bytes(st.bytes_at_risk, size, sizeof(size));
@@ -1878,7 +1990,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         puts("back up to these next:");
         bd_list_risk_help(cat, print_risk_help, NULL);
     }
-    return st.files_at_risk > 0;
+    return st.files_at_risk > 0 || st.roots_not_scanned > 0;
 }
 
 /* --shadow-copy: the files in use the step just met are copied out of a
@@ -2762,6 +2874,16 @@ static int run(int argc, char **argv)
     g_recovery = has_flag(argc, argv, "--recovery-key");
 
     if (strcmp(cmd, "recover") == 0) return cmd_recover(argc, argv);
+    const char *drive_id = opt(argc, argv, "--id");
+    if (drive_id) {
+        char *end = NULL;
+        long long v = strtoll(drive_id, &end, 10);
+        if (end == drive_id || *end || v <= 0) {
+            fprintf(stderr, "brodalf: --id takes a drive's ID, a number (drives shows it when two drives share a name)\n");
+            return 1;
+        }
+        g_drive_id = v;
+    }
 
     if (strcmp(cmd, "new") == 0) {
         bd_status cs = bd_catalog_create(path, &cat);
@@ -2956,7 +3078,11 @@ static int run(int argc, char **argv)
                 puts("no damaged files found");
             }
         }
-        if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown) problems = 1;
+        /* Also 2: cloud files changed elsewhere and links not followed
+         * leave files the scan could not bring in for backup. */
+        if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown || st.files_cloud_changed ||
+            st.links_not_followed)
+            problems = 1;
         save = 1;
     } else if (strcmp(cmd, "deleted") == 0) {
         int64_t source_id = root_opt(cat, argc, argv);
@@ -3007,7 +3133,7 @@ static int run(int argc, char **argv)
             return refuse(cat, "a drive set up again with --wiped keeps its own encryption: leave out --encrypt and --hide-names");
         int64_t wiped = 0;
         if (wiped_label) {
-            if (!(wiped = media_id_by_label(cat, wiped_label))) { bd_catalog_close(cat); return 1; }
+            if (!(wiped = media_id_to_change(cat, wiped_label))) { bd_catalog_close(cat); return 1; }
         } else if (!has_flag(argc, argv, "--new")) {
             int r = ask_maybe_erased(cat, pos[0], pos[1], &wiped);
             if (r != 0) { bd_catalog_close(cat); return 1; }
@@ -3149,14 +3275,70 @@ static int run(int argc, char **argv)
         bd_status s = bd_list_largest(cat, limit, print_risk, &rp);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the largest files");
+    } else if (strcmp(cmd, "old-versions") == 0) {
+        int limit = npos ? atoi(pos[0]) : 20;
+        if (limit <= 0) limit = 20;
+        versions_print vp = {0};
+        if (g_json) J_ARR(NULL);
+        bd_status s = bd_list_version_space(cat, limit, print_version_space, &vp);
+        if (g_json) J_END_ARR();
+        if (s != BD_OK) return die(cat, "cannot list the older versions");
+        if (!g_json && !vp.shown) puts("No file has an older version on your drives yet.");
+        else if (!g_json)
+            puts("To stop backing one up: skip <catalog> --root ROOT --add \"/PATH\". Nothing is deleted: the copies\n"
+                 "already on your drives stay there and still restore.");
+    } else if (strcmp(cmd, "leftovers") == 0) {
+        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        int64_t media_id = 0, n = 0, bytes = 0;
+        bd_status cs = connect_target(cat, pos[0], &media_id);
+        if (cs != BD_OK) return drive_refused(cat, cs);
+        if (bd_media_leftovers(cat, media_id, &n, &bytes) != BD_OK) return die(cat, "cannot look for half-written files");
+        int remove = has_flag(argc, argv, "--remove");
+        char size[32];
+        human_bytes(bytes, size, sizeof(size));
+        const char *label = label_of(cat, media_id);
+        int64_t removed = 0;
+        if (n && remove) {
+            char q[1200];
+            snprintf(q, sizeof(q),
+                     n == 1 ? "Remove the half-written file BRODALF left on \"%s\"? A copy to it stopped partway, for example\n"
+                              "at a power cut, and left %lld file ending in .brodalf-tmp (%s). It is BRODALF's own, not one of\n"
+                              "your files or copies, and nothing else is removed."
+                            : "Remove the half-written files BRODALF left on \"%s\"? Copies to it stopped partway, for example\n"
+                              "at a power cut, and left %lld files ending in .brodalf-tmp (%s). They are BRODALF's own, not\n"
+                              "your files or copies, and nothing else is removed.",
+                     label, (long long)n, size);
+            if (!confirm_typed(argc, argv, q, "remove")) { bd_catalog_close(cat); return 1; }
+            if (bd_media_remove_leftovers(cat, media_id, &removed) != BD_OK) return die(cat, "cannot remove the half-written files");
+        }
+        if (g_json) {
+            J_OBJ(NULL);
+            j_str("drive", label);
+            j_int("leftovers", n);
+            j_int("leftover_bytes", bytes);
+            j_int("removed", removed);
+            J_END();
+        } else if (!n) {
+            printf("no half-written files on \"%s\"\n", label);
+        } else if (remove) {
+            printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
+                   (long long)removed);
+        } else {
+            printf(n == 1 ? "%lld half-written file (%s) from a copy that stopped is on \"%s\": a file ending in .brodalf-tmp, BRODALF's\n"
+                            "own, not one of your files or copies. To remove it (and nothing else): add --remove\n"
+                          : "%lld half-written files (%s) from a copy that stopped are on \"%s\": files ending in .brodalf-tmp,\n"
+                            "BRODALF's own, not your files or copies. To remove them (and nothing else): add --remove\n",
+                   (long long)n, size, label);
+        }
+        save = 1;
     } else if (strcmp(cmd, "drives") == 0) {
         if (g_json) J_ARR(NULL);
-        bd_list_media(cat, print_drive, NULL);
+        bd_list_media(cat, print_drive, cat);
         if (g_json) J_END_ARR();
     } else if (strcmp(cmd, "drive-location") == 0 || strcmp(cmd, "drive-rename") == 0) {
         int rename = strcmp(cmd, "drive-rename") == 0;
         if (npos < (rename ? 2 : 1)) { usage(); bd_catalog_close(cat); return 1; }
-        int64_t id = media_id_by_label(cat, pos[0]);
+        int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { bd_catalog_close(cat); return 1; }
         bd_status s = rename ? bd_media_rename(cat, id, pos[1]) : bd_media_set_location(cat, id, npos > 1 ? pos[1] : NULL);
         if (s == BD_ERR_EXISTS || s == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
@@ -3168,7 +3350,7 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "drive-lost") == 0) {
         if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) { usage(); bd_catalog_close(cat); return 1; }
-        int64_t id = media_id_by_label(cat, pos[0]);
+        int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { bd_catalog_close(cat); return 1; }
         char impact[1600], q[2400];
         bd_lost_impact li;
@@ -3196,7 +3378,7 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "drive-found") == 0) {
         if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
-        int64_t id = media_id_by_label(cat, pos[0]);
+        int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { bd_catalog_close(cat); return 1; }
         if (bd_media_found(cat, id) != BD_OK) return die(cat, "cannot change the drive");
         bd_media_status ms;
@@ -3388,11 +3570,22 @@ static int run(int argc, char **argv)
                 j_int("missing", cs.missing);
                 j_int("damaged", cs.bad);
                 if (!verify) j_int("long_paths", cs.long_paths);
+                if (!verify) j_int("leftovers", cs.leftovers);
+                if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 J_END();
             } else {
                 printf("%s: read back %lld of %lld copies: %lld ok, %lld missing, %lld damaged\n", verify ? "verify" : "check",
                        (long long)cs.rehashed, (long long)cs.copies, (long long)cs.ok, (long long)cs.missing, (long long)cs.bad);
                 if (cs.missing || cs.bad) puts("those copies no longer count; the next backup to this drive writes them again");
+                if (!verify && cs.leftovers) {
+                    char size[32];
+                    human_bytes(cs.leftover_bytes, size, sizeof(size));
+                    printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; to remove it (BRODALF's\n"
+                                               "own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n"
+                                             : "%lld half-written files (%s) from a copy that stopped are on it; to remove them\n"
+                                               "(BRODALF's own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n",
+                           (long long)cs.leftovers, size, pos[0]);
+                }
             }
             if (cs.missing || cs.bad) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
@@ -3511,7 +3704,7 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "place-limit") == 0) {
         if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
-        int64_t id = media_id_by_label(cat, pos[0]);
+        int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { bd_catalog_close(cat); return 1; }
         int64_t limit = strcmp(pos[1], "none") == 0 ? 0 : parse_size(pos[1]);
         if (limit < 0) return refuse(cat, "give a size like 2GB, or none");
@@ -3749,7 +3942,8 @@ static int run(int argc, char **argv)
                 print_risk_help(NULL, &h);
             }
         }
-        if (rs.files_at_risk) problems = 1;
+        /* A root that never finished a scan has files no one has counted. */
+        if (rs.files_at_risk || rs.roots_not_scanned) problems = 1;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t only = 0;
         if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { bd_catalog_close(cat); return 1; }

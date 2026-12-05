@@ -717,6 +717,12 @@ typedef struct {
     /* Good copies on the drive, of this backup and earlier ones, whose full
      * path there is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
+    /* Empty folders of the backup roots this backup made on the drive: a
+     * copy makes the folders above it, but a folder with nothing in it
+     * needs its own. Made only, never removed; not on a drive that hides
+     * names (a restore makes them from the database) or an extra place
+     * (it holds starred files only). */
+    int64_t folders_made;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,

@@ -997,6 +997,53 @@ typedef struct {
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
 } backup_dest;
 
+/* The empty folders of the backup roots (?1: one root, 0 all) backed up
+ * now: folders the last scan found with nothing in them that is backed
+ * up. A copy makes the folders above it, so only these need making. */
+#define EMPTY_FOLDERS_SQL                                                                               \
+    "SELECT s.name, n.rel_path FROM nodes n JOIN sources s ON s.id=n.source_id"                         \
+    " WHERE n.is_dir=1 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n")            \
+    " AND NOT EXISTS(SELECT 1 FROM temp.bk_out lo WHERE lo.source_id=n.source_id)"                       \
+    " AND NOT EXISTS(SELECT 1 FROM nodes c WHERE c.source_id=n.source_id AND c.parent_id=n.id AND c.deleted=0)" \
+    " ORDER BY n.id"
+
+/* Make the empty folders on a drive whose names can be read, as they are
+ * in the backup roots, so what is copied back off the drive by hand has
+ * them too. Only what is not there yet is made: nothing on the drive is
+ * removed or replaced, and a file where a folder would go is left alone.
+ * A drive that hides names is left out (its folder names cannot be read,
+ * and a restore makes them from the database), and so is an extra place,
+ * which holds starred files only. */
+static void make_empty_folders(bd_catalog *cat, bd_store *store, int64_t source_id, bd_backup_stats *stats, bd_log_fn log,
+                               void *log_ctx)
+{
+    if (store->hide_names || !store->ops->local_path) return;
+    /* Only while the database's own folder is still on the drive. */
+    char *top = store->ops->local_path(store, "");
+    bd_stat_t st;
+    int there = top && bd_stat(top, &st) == 0 && st.is_dir;
+    free(top);
+    if (!there) return;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, EMPTY_FOLDERS_SQL, -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, source_id);
+    int failed = 0;
+    while (sqlite3_step(q) == SQLITE_ROW && !bd_cancelled(cat)) {
+        const char *name = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
+        if (!name || !rel || !bd_stored_path_safe(rel) || !bd_stored_name_safe(name)) continue;
+        char *plain = bd_sprintf("%s/%s", name, rel);
+        char *path = plain ? store->ops->local_path(store, plain) : NULL;
+        int rc = path ? bd_stat_ex(path, &st) : -1;
+        if (rc == 1) {
+            if (bd_mkdirs(path) == 0) stats->folders_made++;
+            else if (failed++ < 20) bd_logf(log, log_ctx, "cannot make the empty folder %s on the drive", plain);
+        }
+        free(path);
+        free(plain);
+    }
+    sqlite3_finalize(q);
+}
+
 static void say_gone(backup_dest *d, int n, bd_log_fn log, void *log_ctx)
 {
     if (d->gone) return;
@@ -1541,6 +1588,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     }
     sqlite3_finalize(q);
     sqlite3_finalize(have);
+
+    for (int k = 0; k < n && !cancelled; k++)
+        if (!dests[k].gone && !dests[k].secondary) make_empty_folders(cat, dests[k].store, source_id, &stats[k], log, log_ctx);
 
     /* Older copies found gone, on the drives still there. */
     for (int k = 0; k < n; k++) {

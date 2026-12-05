@@ -2348,6 +2348,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot record the copies found gone: %s", N_(L"Could not record the copies found gone: %ls")},
     {"cannot record the copies found damaged or missing: %s", N_(L"Could not record the copies found damaged or missing: %ls")},
     {"cannot record the copies: %s", N_(L"Could not record the copies: %ls")},
+    {"cannot make the empty folder %p on the drive", N_(L"Could not make the empty folder %ls on the drive.")},
     {"catalog saved; %n files copied so far", NULL, CL_SAVED_SO_FAR},
     {"the catalog could not be saved during the backup (it is saved at the end): %s",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},

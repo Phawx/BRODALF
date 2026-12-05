@@ -290,7 +290,10 @@ as `name.v2.ext`, `name.v3.ext` and so on. Each copy is written under a
 temporary name, checked against its checksum, flushed to the drive, and only
 then given its real name, so a cut-off copy never looks like a real
 one. A file whose checksum has not changed is never copied again, whatever
-its date.
+its date. Empty folders in a backup root are made on the drive too, so a
+folder copied back off it by hand has them; one gone from the PC stays on
+the drive. Drives that hide names and extra places get none: a restore
+with BRODALF makes them from the database.
 
 So a backup root's folder on a drive holds the first copy made of each
 file: newer versions are in `.versions`, a moved or renamed file keeps its

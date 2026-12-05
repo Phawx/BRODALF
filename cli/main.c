@@ -2343,6 +2343,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("catalog_revision", bs->catalog_revision);
         j_bool("catalog_copy_failed", bs->catalog_copy_failed);
         j_int("long_paths", bs->long_paths);
+        j_int("folders_made", bs->folders_made);
         report_in_use(cat, bs->files_in_use);
         J_END();
         return;
@@ -2364,6 +2365,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                (long long)bs->copies_alongside);
     if (bs->files_rehashed)
         printf("%lld had changed since the scan and were backed up as they are now\n", (long long)bs->files_rehashed);
+    if (bs->folders_made)
+        printf("%lld empty folder%s made on the drive, as in the backup roots\n", (long long)bs->folders_made,
+               bs->folders_made == 1 ? "" : "s");
     report_in_use(cat, bs->files_in_use);
     if (bs->files_online_only)
         printf("%lld online-only files (not on this PC) were not copied, so as not to download them\n",
@@ -2562,6 +2566,7 @@ static bd_status backup_one(bd_catalog *cat, int64_t media_id, int shadow, bd_ba
             bs->files_rehashed += first.files_rehashed;
             bs->files_online_only = first.files_online_only;
             bs->files_need_passphrase = first.files_need_passphrase;
+            bs->folders_made += first.folders_made;
         }
     }
     return s;

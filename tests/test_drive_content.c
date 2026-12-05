@@ -233,6 +233,84 @@ static void test_skip_defaults_reach_saved_lists(void)
     free(old);
 }
 
+/* ---- Empty folders ---------------------------------------------------------- */
+
+static int is_dir_at(const char *path)
+{
+    bd_stat_t st;
+    return bd_stat(path, &st) == 0 && st.is_dir;
+}
+
+/* The path of rel on a drive at root (in this test folder). */
+static char *on(bd_catalog *cat, const char *root, const char *rel)
+{
+    static char buf[4][2048];
+    static int i = 0;
+    i = (i + 1) % 4;
+    snprintf(buf[i], sizeof(buf[i]), "%s/%s/BRODALF/%s/%s", base, root, bd_catalog_uuid(cat), rel);
+    return buf[i];
+}
+
+static void test_empty_folders(void)
+{
+    write_file(at("ef/Docs/a.txt"), "a file");
+    bd_mkdirs(at("ef/Docs/Empty"));
+    bd_mkdirs(at("ef/Docs/Deep/Er/Est"));
+    write_file(at("ef/Docs/OnlyTmp/x.tmp"), "left out by the default list");
+    bd_mkdirs(at("ef/Docs/Blocked"));
+    bd_mkdirs(at("ef/Docs/Gone"));
+    bd_mkdirs(at("ef/A"));
+    bd_mkdirs(at("ef/Hidden"));
+    bd_mkdirs(at("ef/Sealed"));
+    bd_mkdirs(at("ef/Place"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("ef/db.brodalf"), &cat), NULL);
+    int64_t src, a, hidden, sealed, place;
+    REQUIRE_OK(bd_source_add(cat, at("ef/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    /* A folder gone from the PC since a scan is not made. */
+    CHECK(bd_rmdir_empty(at("ef/Docs/Gone")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("ef/A"), "A", 0, &a), cat);
+    /* Something else where a folder would go is left alone. */
+    write_file(on(cat, "ef/A", "Docs/Blocked"), "not BRODALF's");
+
+    bd_backup_stats bs;
+    log_count lc = {"cannot make the empty folder", 0};
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, count_log, &lc), cat);
+    CHECK(bs.files_copied == 1 && bs.files_failed == 0);
+    CHECK(is_dir_at(on(cat, "ef/A", "Docs/Empty"))); /* 0.15.0: not made */
+    CHECK(is_dir_at(on(cat, "ef/A", "Docs/Deep/Er/Est")));
+    CHECK(is_dir_at(on(cat, "ef/A", "Docs/OnlyTmp")) && !exists(on(cat, "ef/A", "Docs/OnlyTmp/x.tmp")));
+    CHECK(!is_dir_at(on(cat, "ef/A", "Docs/Blocked")) && exists(on(cat, "ef/A", "Docs/Blocked")));
+    CHECK(!exists(on(cat, "ef/A", "Docs/Gone")));
+    CHECK(bs.folders_made == 3);
+    CHECK(lc.n == 0); /* the one with a file in its place is left alone */
+
+    /* Made once; a folder gone from the PC stays on the drive. */
+    CHECK(bd_rmdir_empty(at("ef/Docs/Empty")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.folders_made == 0);
+    CHECK(is_dir_at(on(cat, "ef/A", "Docs/Empty")));
+
+    /* A drive that hides names, and an extra place: none. An encrypted
+     * drive keeps names as they are, so it gets them. */
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, "drive content passphrase"), cat);
+    REQUIRE_OK(bd_media_init(cat, at("ef/Hidden"), "Hidden", BD_MEDIA_ENCRYPTED | BD_MEDIA_HIDE_NAMES, &hidden), cat);
+    REQUIRE_OK(bd_media_init(cat, at("ef/Sealed"), "Sealed", BD_MEDIA_ENCRYPTED, &sealed), cat);
+    REQUIRE_OK(bd_place_add(cat, at("ef/Place"), "Shared folder for starred files", 0, 0, &place), cat);
+    REQUIRE_OK(bd_backup(cat, hidden, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.folders_made == 0);
+    REQUIRE_OK(bd_backup(cat, sealed, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.folders_made == 3); /* Deep/Er/Est, OnlyTmp, Blocked */
+    CHECK(is_dir_at(on(cat, "ef/Sealed", "Docs/Deep/Er/Est")) && is_dir_at(on(cat, "ef/Sealed", "Docs/OnlyTmp")));
+    REQUIRE_OK(bd_backup(cat, place, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.folders_made == 0 && !exists(on(cat, "ef/Place", "Docs")));
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -244,6 +322,7 @@ int main(void)
     printf("working in %s\n", base);
 
     test_skip_defaults_reach_saved_lists();
+    test_empty_folders();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

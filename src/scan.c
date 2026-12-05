@@ -613,7 +613,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
     }
     static const char *const gone[] = {
         "DELETE FROM temp.missing_sources WHERE source_id=?", "DELETE FROM temp.accept_gone WHERE source_id=?",
-        "DELETE FROM temp.root_disks WHERE source_id=?",      "DELETE FROM temp.links WHERE source_id=?",
+        "DELETE FROM root_disks WHERE source_id=?",           "DELETE FROM temp.links WHERE source_id=?",
         "DELETE FROM sources WHERE id=?",
     };
     for (size_t i = 0; s == BD_OK && i < sizeof(gone) / sizeof(gone[0]); i++)
@@ -1754,6 +1754,8 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_reset(c->note_online);
         sqlite3_bind_int64(c->note_online, 1, node_id);
         sqlite3_bind_int(c->note_online, 2, changed);
+        if (old_version) sqlite3_bind_int64(c->note_online, 3, old_version);
+        else sqlite3_bind_null(c->note_online, 3);
         sqlite3_step(c->note_online);
         return 0;
     }
@@ -1996,7 +1998,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
         return BD_OK;
     }
-    if (waiting) bd_source_wait_for_disk(cat, source_id, 0);
+    /* Found: scanned as usual. The wait stays until the user ends it, for
+     * the next time the disk is unplugged. */
     note_missing(cat, source_id, 0, 0);
     bd_scan_stats before = *stats;
     /* The last scan of this root was stopped part way: what it found new
@@ -2048,7 +2051,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                           " THEN found_ms ELSE excluded.found_ms END,"
                           " version_id=excluded.version_id, found_hash=excluded.found_hash"},
         {&c.clear_damaged, "DELETE FROM damaged_files WHERE node_id=?"},
-        {&c.note_online, "INSERT OR REPLACE INTO temp.online_only(node_id, changed) VALUES(?,?)"},
+        {&c.note_online, "INSERT OR REPLACE INTO online_only(node_id, changed, version_id) VALUES(?,?,?)"},
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "INSERT INTO file_change_times(node_id, ctime_ns) VALUES(?1,?2)"
                        " ON CONFLICT(node_id) DO UPDATE SET ctime_ns=excluded.ctime_ns"},
@@ -2069,7 +2072,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     sqlite3_finalize(any);
     /* What the last scan of this root found is found again. */
     sqlite3_stmt *clear;
-    if (sqlite3_prepare_v2(cat->db, "DELETE FROM temp.online_only WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?1)",
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM online_only WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?1)",
                            -1, &clear, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(clear, 1, source_id);
         sqlite3_step(clear);
@@ -2433,24 +2436,20 @@ bd_status bd_scan(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *lo
     return bd_scan_ex(cat, NULL, stats, log, log_ctx);
 }
 
-/* The disk each backup root is on, read once a session: a drive on the
- * same disk does not count as a copy (bd_refresh_uncounted). */
+/* The disk each backup root is on, read at every scan that finds the root
+ * and kept in the catalog (a root not found keeps what was read before): a
+ * drive on the same disk does not count as a copy (bd_refresh_uncounted). */
 static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
 {
     typedef struct { int64_t id; char *path; } src;
     const src *list = roots;
-    sqlite3_stmt *have = NULL, *put = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.root_disks WHERE source_id=?", -1, &have, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.root_disks(source_id, model, serial, disk_bytes) VALUES(?,?,?,?)",
-                           -1, &put, NULL) != SQLITE_OK) {
-        sqlite3_finalize(have);
+    sqlite3_stmt *put = NULL;
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms) VALUES(?,?,?,?,?)",
+                           -1, &put, NULL) != SQLITE_OK)
         return;
-    }
     for (size_t i = 0; i < n; i++) {
-        if (!list[i].path) continue;
-        sqlite3_reset(have);
-        sqlite3_bind_int64(have, 1, list[i].id);
-        if (sqlite3_step(have) == SQLITE_ROW) continue;
+        bd_stat_t rst;
+        if (!list[i].path || bd_stat(list[i].path, &rst) != 0 || !rst.is_dir) continue;
         bd_drive_hw hw;
         int rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &hw) : bd_drive_hw_read(list[i].path, &hw);
         sqlite3_reset(put);
@@ -2465,9 +2464,9 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
             sqlite3_bind_null(put, 3);
             sqlite3_bind_null(put, 4);
         }
+        sqlite3_bind_int64(put, 5, bd_now_ms());
         sqlite3_step(put);
     }
-    sqlite3_finalize(have);
     sqlite3_finalize(put);
     bd_refresh_uncounted(cat);
 }

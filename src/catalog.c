@@ -187,7 +187,32 @@ static const char *SCHEMA_SQL =
     "  why INTEGER NOT NULL,"
     "  found_ms INTEGER NOT NULL,"
     "  root TEXT,"
-    "  other_root TEXT);";
+    "  other_root TEXT);"
+    /* What the last scan found, kept so that a later run knows it too
+     * (each command-line command is a run of its own). Cloud files not on
+     * this PC: changed 1 if the cloud has a newer version than the
+     * catalog's; version_id is the file's version when the scan saw it,
+     * and the entry stands only while that is still the file's version.
+     * Each scan of a root replaces its entries. And the physical disk each
+     * backup root is on (bd_refresh_uncounted), as the last scan that
+     * found the root read it (read_ms); a NULL serial when the disk cannot
+     * be told. Earlier versions of BRODALF do not know these tables and
+     * leave them be. */
+    "CREATE TABLE IF NOT EXISTS online_only("
+    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
+    "  changed INTEGER NOT NULL,"
+    "  version_id INTEGER);"
+    "CREATE TABLE IF NOT EXISTS root_disks("
+    "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
+    "  model TEXT, serial TEXT, disk_bytes INTEGER,"
+    "  read_ms INTEGER NOT NULL);"
+    /* Files whose contents changed while a backup copied them, and how
+     * often, across runs: twice is a file another program keeps writing
+     * (backup.c). Earlier versions of BRODALF do not know this table and
+     * leave it be. */
+    "CREATE TABLE IF NOT EXISTS copy_changed("
+    "  path TEXT PRIMARY KEY,"
+    "  times INTEGER NOT NULL);";
 
 static void put_u32(unsigned char *p, uint32_t v)
 {
@@ -575,18 +600,16 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS missing_sources(source_id INTEGER PRIMARY KEY, files_gone INTEGER NOT NULL DEFAULT 0);"
                      /* Roots whose files the user said really were deleted: the next scan marks them. */
                      "CREATE TEMP TABLE IF NOT EXISTS accept_gone(source_id INTEGER PRIMARY KEY);"
-                     /* The last scan: cloud files not on this PC (changed: 1 if the
-                     * cloud has a newer version than the catalog's), and links it
-                     * did not follow whose target no backup root holds. */
-                     "CREATE TEMP TABLE IF NOT EXISTS online_only(node_id INTEGER PRIMARY KEY, changed INTEGER NOT NULL);"
-                     /* Files whose contents changed while a backup copied them, and how often. */
-                     "CREATE TEMP TABLE IF NOT EXISTS copy_changed(path TEXT PRIMARY KEY, times INTEGER NOT NULL);"
-                     /* The disks the backup roots are on (read at a scan), and the
-                     * drives whose copies do not count by their disk: why 1 on a
-                     * backup root's disk, 2 failing. */
-                     "CREATE TEMP TABLE IF NOT EXISTS root_disks(source_id INTEGER PRIMARY KEY, model TEXT, serial TEXT,"
-                     " disk_bytes INTEGER);"
+                     /* The drives whose copies do not count by their disk: why 1
+                     * on a backup root's disk (root_disks), 2 failing, 3 its ID
+                     * on another disk too. Worked out from the catalog when it
+                     * opens and whenever one of those changes
+                     * (bd_refresh_uncounted). (Cloud files not on this PC, the
+                     * disks of the backup roots and files that changed while a
+                     * backup copied them are kept in the catalog.) */
                      "CREATE TEMP TABLE IF NOT EXISTS uncounted(media_id INTEGER PRIMARY KEY, why INTEGER NOT NULL);"
+                     /* The last scan: links it did not follow whose target no
+                     * backup root holds. */
                      "CREATE TEMP TABLE IF NOT EXISTS links(source_id INTEGER NOT NULL, rel_path TEXT NOT NULL, target TEXT NOT NULL,"
                      " is_dir INTEGER NOT NULL, PRIMARY KEY(source_id, rel_path));"
                      /* During a scan: files it added and files it marked deleted. */

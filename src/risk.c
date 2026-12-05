@@ -15,13 +15,14 @@
 /* Every live file with its copies and places; ?3 limits it to one source.
  * "older" means the file changed since its last backup: no good copy of the
  * current version anywhere, but an older version has one. A cloud file
- * edited elsewhere (temp.online_only, changed) has a newer version than the
+ * edited elsewhere (online_only, changed) has a newer version than the
  * catalog's current one, only in the cloud: it counts as changed since its
  * last backup, with no copies of that version. "oo" is 1 for a cloud file
  * never on this PC, 2 for one changed in the cloud. */
 #define FILES_CTE                                                                                        \
     "WITH g AS (SELECT n.id, n.source_id, n.rel_path, n.size, n.current_version_id AS v,"                \
-    "  COALESCE((SELECT o.changed+1 FROM temp.online_only o WHERE o.node_id=n.id),0) AS oo,"             \
+    "  COALESCE((SELECT o.changed+1 FROM online_only o WHERE o.node_id=n.id"                              \
+    "   AND o.version_id IS n.current_version_id),0) AS oo,"                                             \
     "  (SELECT " BD_SQL_COPIES("c") " FROM copies c"                                                 \
     "    WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp0,"    \
     "  (SELECT COUNT(DISTINCT " PLACE("m") ") FROM copies c JOIN media m ON m.id=c.media_id"             \

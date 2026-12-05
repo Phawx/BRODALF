@@ -36,8 +36,9 @@ static void usage(void)
          "  root-resume <catalog> <root>               back a stopped root up again\n"
          "  root-move   <catalog> <root> <folder>      the root is somewhere else now (another user name, drive letter)\n"
          "  wait     <catalog> <root> on|off           on: the root is on a disk or share that is often not there;\n"
-         "                                             scans skip it without a word while it cannot be found (a\n"
-         "                                             scan that finds it turns this off again)\n"
+         "                                             scans skip it without a word while it cannot be found, and\n"
+         "                                             it is never pointed at another folder by its files. It stays\n"
+         "                                             on, for the next time, until wait ROOT off\n"
          "  scan     <catalog> [--bitrot] [--accept ROOT/PATH]... [--shadow-copy] [--gone ROOT]...\n"
          "                                             record files, sizes and checksums; --bitrot also reads\n"
          "                                             unchanged files to find ones damaged on this PC. Those\n"
@@ -1142,6 +1143,7 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : why == BD_ROOT_NOT_FOUND   ? "  [not found: left out of backups]"
                       : s->files_gone > 0          ? "  [its folder holds other files]"
                                                    : "  [not found at the last scan]";
+    if (!missing && s->wait_for_disk) tag = "  [waits for its disk when it is unplugged]";
     printf("%-20s %8lld files %-10s scanned %-16s %s%s%s\n", s->name, (long long)s->files_total, size, when, s->path,
            s->active ? "" : "  [stopped: not backed up]", tag);
     if (there)
@@ -1308,6 +1310,8 @@ static int print_drive(void *ctx, const bd_media_info *m)
     if (m->secondary) printf("  [extra place: starred files only; its copies do not count]");
     if (m->lost_ms) printf("  [marked %s: its copies do not count]", m->lost_why);
     else if (m->uncounted == 3) printf("  [its ID is on another disk too: its copies do not count until it is checked]");
+    else if (m->uncounted == 1) printf("  [on the same disk as your files: its copies do not count]");
+    else if (m->uncounted == 2) printf("  [its health data says the disk is failing: its copies do not count]");
     printf("\n");
     if (m->location && *m->location) printf("  kept in:   %s\n", m->location);
     printf("  last seen: at %s\n", m->last_root && m->last_root[0] ? m->last_root : "?");
@@ -1684,6 +1688,9 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
+    if (m->uncounted == 1 && !m->lost_ms)
+        printf("  problems:      it is on the same disk as your files, so one disk failure would lose both: its copies\n"
+               "                 do not count\n");
     if (st.copies_bad) printf("  problems:      %lld copies missing or damaged when last checked\n", (long long)st.copies_bad);
     if (st.copies_never_read) printf("  never read back: %lld copies\n", (long long)st.copies_never_read);
     putchar('\n');
@@ -2842,7 +2849,8 @@ static int run(int argc, char **argv)
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("wait_for_disk", on); J_END(); }
         else if (on)
             printf("%s waits for its disk or share: while it cannot be found, scans skip it without a word and backups\n"
-                   "leave it out; nothing in it is marked deleted. A scan that finds it turns this off again\n", pos[0]);
+                   "leave it out; nothing in it is marked deleted, and it is not looked for anywhere else. This stays on\n"
+                   "until: brodalf-cli wait <catalog> %s off\n", pos[0], pos[0]);
         else
             printf("%s no longer waits: a scan that cannot find it says so\n", pos[0]);
         save = 1;

@@ -499,7 +499,11 @@ folder inside a root (or holding one) is refused whichever way it is
 reached. A root can be **stopped** (right-click
 it): it is not scanned or backed up any more, but its files stay in the
 database and their copies still restore. **Back up this root again** resumes
-it. If a root moves somewhere BRODALF does not find it by its files,
+it. A root on a USB disk or network share that is often unplugged can
+**Wait for its disk or network share** (right-click it): while it is not
+there, scans skip it without asking, nothing in it is marked deleted, and
+it is never looked for anywhere else. This stays on, also after the disk
+is back, until you turn it off the same way. If a root moves somewhere BRODALF does not find it by its files,
 **Tools > Change where a backup root is** records the new place in the database; nothing on
 the drives moves. To back up a different set of folders, make another
 database: any number of databases can cover the same folders, each on its
@@ -688,7 +692,7 @@ brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read 
 
 brodalf-cli backup  family.brodalf --plugged          # every drive of the catalog that is plugged in
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
-brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it
+brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there
 brodalf-cli recover E:\ D:\new.brodalf --recovery-key  # open the copy with the recovery key
@@ -698,7 +702,11 @@ brodalf-cli drive family.brodalf E:\ "Green 2TB" --new         # not the drive i
 ```
 
 The command line starts nothing by itself: each command runs once, when you
-run it (it does not scan on open, unlike the app). Ctrl+C stops a long one
+run it (it does not scan on open, unlike the app). What the last scan found
+out is kept in the database: which drives are on the same disk as your
+files and which cloud files changed on another device, so `need`,
+`at-risk` and `status` count as the scan did, in a later command too. So is
+which files another program kept writing while a backup copied them. Ctrl+C stops a long one
 between files and keeps what it finished. `--json` prints a command's result
 as JSON.
 

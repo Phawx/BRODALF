@@ -110,7 +110,16 @@ if(NOT CMAKE_HOST_WIN32)
 endif()
 
 # need and at-risk: exit 2 when files are short of the copies wanted.
-run(0 "need with every file backed up" need "${cat}")
+# Where this PC tells the disk of the backup root apart (one with a serial
+# number), E and F, folders on that same disk, rightly do not count, so
+# every file is short; kept from the scan, so these runs know it too.
+run(0 "drives" drives "${cat}")
+if(OUT MATCHES "on the same disk as your files")
+    message(STATUS "E and F are on the backup root's disk here: their copies do not count")
+    run(2 "need with the drives on the root's disk" need "${cat}")
+else()
+    run(0 "need with every file backed up" need "${cat}")
+endif()
 file(WRITE "${WORK}/src/c.txt" "gamma")
 run(0 "scan a new file" scan "${cat}")
 run(2 "need with a file short" need "${cat}")
@@ -148,7 +157,19 @@ expect_text("roots with a root waiting" "waits for its disk")
 run(0 "backup with the root waiting" backup "${cat}" "${WORK}/E")
 run(1 "wait with a mistake" wait "${cat}" src maybe)
 file(RENAME "${WORK}/src-away" "${WORK}/src")
+# Found again: scanned as usual, and it still waits the next time.
+run(0 "scan with the waiting root back" scan "${cat}")
+run(0 "roots with the waiting root back" roots "${cat}")
+expect_text("roots with the waiting root back" "waits for its disk when it is unplugged")
+file(RENAME "${WORK}/src" "${WORK}/src-away")
+run(0 "scan with the waiting root gone again" scan "${cat}")
+expect_text("scan with the waiting root gone again" "1 backup roots wait for their disk")
+file(RENAME "${WORK}/src-away" "${WORK}/src")
 run(0 "wait off" wait "${cat}" src off)
+run(0 "roots after wait off" roots "${cat}")
+if(OUT MATCHES "waits for its disk")
+    fail_check("roots after wait off: still says it waits\n${OUT}")
+endif()
 
 # ---- Many files changed at once --------------------------------------------
 set(mc "${WORK}/mc.brodalf")

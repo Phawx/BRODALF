@@ -423,8 +423,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
 bd_status bd_source_accept_gone(bd_catalog *cat, int64_t source_id);
 /* The backup root is on a disk that is usually unplugged, or on a network
  * share that is often out of reach (on: 1): while it cannot be found,
- * scans skip it quietly (bd_scan_stats.roots_waiting).
- * The first scan that finds it again ends the wait. Kept in the catalog. */
+ * scans skip it quietly (bd_scan_stats.roots_waiting), and it is never
+ * pointed at another folder by its files. A scan that finds it scans it as
+ * usual; the wait stays, for the next time, until it is ended (on: 0).
+ * Kept in the catalog. */
 bd_status bd_source_wait_for_disk(bd_catalog *cat, int64_t source_id, int on);
 
 /* The links (symbolic links, junctions) the last scan found in the backup
@@ -1303,7 +1305,8 @@ typedef struct {
      * the disk is failing; 3 its ID turned up on another disk too, as when
      * it is cloned (bd_media_suspect), until a check of every copy on it.
      * 0 they count. As last read: a drive's disk when it was last plugged
-     * in, a root's disk at the first scan since the catalog was opened. */
+     * in, a root's disk at the last scan that found the root (kept in the
+     * catalog, so a later run knows it without scanning). */
     int uncounted;
     /* Another drive on the same physical disk (two partitions of one disk):
      * its label, "" if none. Copies on both count as one. */

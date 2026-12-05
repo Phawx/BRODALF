@@ -208,7 +208,7 @@ static void test_drive_hw(void)
         CHECK(w.uncounted == 1);
         if (w.uncounted != 1) {
             sqlite3_stmt *q;
-            if (sqlite3_prepare_v2(cat->db, "SELECT 'root', " BD_SQL_HW_KEY("rd") " FROM temp.root_disks rd UNION ALL"
+            if (sqlite3_prepare_v2(cat->db, "SELECT 'root', " BD_SQL_HW_KEY("rd") " FROM root_disks rd UNION ALL"
                                             " SELECT 'drive', " BD_SQL_HW_KEY("h") " FROM media_hardware h", -1, &q, NULL) == SQLITE_OK) {
                 while (sqlite3_step(q) == SQLITE_ROW)
                     printf("  %s disk: %s\n", (const char *)sqlite3_column_text(q, 0),

@@ -188,6 +188,19 @@ static void test_cloud_files(void)
     CHECK(rk.files_at_risk == 1 && rk.files_no_copy == 1);
     CHECK(node_of(cat, src, "notes.txt").online_only == 2);
 
+    /* A later run that does not scan (a command-line command) knows it too. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("cloud/db.brodalf"), &cat), NULL);
+    r = at_risk(cat);
+    CHECK(r.n == 1 && r.changed == 1); /* 0.15.0: backed up, not at risk */
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 1 && rk.files_no_copy == 1);
+    CHECK(node_of(cat, src, "notes.txt").online_only == 2);
+    int64_t again = 0;
+    REQUIRE_OK(bd_media_connect(cat, at("cloud/drive"), &again, quiet, NULL), cat);
+    CHECK(again == drive);
+
     /* A cloud file never on this PC: at risk, and said why. */
     write_file(at("cloud/OneDrive/plan.txt"), "a plan");
     bd_test_online_only = ".txt";
@@ -316,14 +329,31 @@ static void test_changes_during_copy(void)
     bd_list_in_use(cat, in_use_cb, &l);
     CHECK(l.n == 0);
 
-    /* Changed again on the next try: listed in use, so the window offers a shadow copy. */
+    /* Changed again on the next try, in a later run (a command-line
+     * backup): listed in use, so the window offers a shadow copy and the
+     * command line says to use one. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("vm/db.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, at("vm/drive"), &drive, quiet, NULL), cat);
     rewrite_same_time(at("vm/Machines/disk.vhdx"), "disk image CCCC");
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_failed == 1);
-    CHECK(bs.files_in_use == 1); /* 0.11.0: 0, failed forever */
+    CHECK(bs.files_in_use == 1); /* 0.11.0: 0, failed forever; 0.15.0: 0 in a later run */
     memset(&l, 0, sizeof(l));
     bd_list_in_use(cat, in_use_cb, &l);
     CHECK(l.n == 1 && strstr(l.path, "disk.vhdx") != NULL);
+
+    /* Copied as it was after a scan: the changes before no longer count, so
+     * one more change while copying is again "scan again". */
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_failed == 0 && bs.files_copied == 1);
+    rewrite_same_time(at("vm/Machines/disk.vhdx"), "disk image DDDD");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    rewrite_same_time(at("vm/Machines/disk.vhdx"), "disk image EEEE");
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_failed == 1 && bs.files_in_use == 0);
     bd_catalog_close(cat);
 }
 
@@ -424,6 +454,29 @@ static void test_one_disk(void)
     REQUIRE_OK(bd_backup(cat, own, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 3);
     CHECK(at_risk(cat).n == 3); /* 0.11.0: 0, Blue and Spare partition counted as two */
+
+    /* A later run that does not scan (a command-line command) knows where
+     * the backup root is too: what need, at-risk and status say is the same. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("onedisk/db.brodalf"), &cat), NULL);
+    CHECK(media_of(cat, own).uncounted == 1); /* 0.15.0: 0 */
+    CHECK(at_risk(cat).n == 3);               /* 0.15.0: 0 */
+    bd_risk_stats rk;
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 3 && rk.roots_not_scanned == 0);
+    CHECK(copies_of_first(cat) == 0);
+    /* A scan that cannot find the root keeps what the last one read. */
+    char *away = bd_strdup(at("disk-ROOT/Docs-away"));
+    CHECK(bd_rename_noreplace(at("disk-ROOT/Docs"), away) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.roots_missing == 1);
+    CHECK(media_of(cat, own).uncounted == 1);
+    CHECK(bd_rename_noreplace(away, at("disk-ROOT/Docs")) == 0);
+    free(away);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(media_of(cat, own).uncounted == 1);
+    REQUIRE_OK(bd_media_connect(cat, at("onedisk/disk-ROOT-backup"), &own, quiet, NULL), cat);
 
     /* A drive whose health data says it is failing: does not count. */
     REQUIRE_OK(bd_media_init(cat, at("onedisk/disk-FAIL"), "Old", 0, &fail), cat);
@@ -905,17 +958,20 @@ static void test_root_found_by_its_files(void)
 
 static void test_root_waits_for_disk(void)
 {
-    make_files("usb/Photos", 3, "photo");
+    char *old_home = get_home();
+    bd_mkdirs(at("usb/home/sam"));
+    set_home(at("usb/home/sam"));
+    make_files("usb/home/alex/Photos", 3, "photo");
     bd_catalog *cat;
     REQUIRE_OK(bd_catalog_create(at("usb/db.brodalf"), &cat), NULL);
     int64_t src;
-    REQUIRE_OK(bd_source_add(cat, at("usb/Photos"), &src), cat);
+    REQUIRE_OK(bd_source_add(cat, at("usb/home/alex/Photos"), &src), cat);
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     char *away = bd_strdup(at("usb/Photos-unplugged"));
 
     /* Unplugged: missing, and asked about every time. */
-    CHECK(bd_rename_noreplace(at("usb/Photos"), away) == 0);
+    CHECK(bd_rename_noreplace(at("usb/home/alex/Photos"), away) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.roots_missing == 1 && ss.roots_waiting == 0);
 
@@ -933,14 +989,35 @@ static void test_root_waits_for_disk(void)
     REQUIRE_OK(bd_catalog_open(at("usb/db.brodalf"), &cat), NULL);
     CHECK(root_of(cat, src).waiting);
 
-    /* Plugged in again: scanned as usual, and the wait ends. */
-    CHECK(bd_rename_noreplace(away, at("usb/Photos")) == 0);
+    /* Plugged in again: scanned as usual, and the wait stays for the next time. */
+    CHECK(bd_rename_noreplace(away, at("usb/home/alex/Photos")) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     CHECK(ss.roots_missing == 0 && ss.roots_waiting == 0);
-    CHECK(!root_of(cat, src).waiting);
-    CHECK(bd_rename_noreplace(at("usb/Photos"), away) == 0);
+    r = root_of(cat, src);
+    CHECK(!r.missing && r.waiting); /* 0.15.0: the first scan that found it ended the wait */
+
+    /* Unplugged again: skipped without a word again. */
+    CHECK(bd_rename_noreplace(at("usb/home/alex/Photos"), away) == 0);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.roots_missing == 1 && ss.roots_waiting == 0);
+    CHECK(ss.roots_missing == 1 && ss.roots_waiting == 1); /* 0.15.0: asked about again */
+
+    /* Its files turn up in a folder BRODALF looks in for a missing root
+     * (under this user's home folder): a root that waits for its disk is
+     * never pointed there. */
+    CHECK(bd_rename_noreplace(away, at("usb/home/sam/Photos")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.roots_found == 0 && ss.roots_missing == 1 && ss.roots_waiting == 1); /* 0.15.0: pointed there */
+    r = root_of(cat, src);
+    CHECK(strstr(r.path, "alex") != NULL && r.missing && r.waiting);
+
+    /* Turned off: a scan looks for it by its files again. */
+    REQUIRE_OK(bd_source_wait_for_disk(cat, src, 0), cat);
+    CHECK(!root_of(cat, src).waiting);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.roots_found == 1 && ss.roots_missing == 0);
+    CHECK(strstr(root_of(cat, src).path, "sam") != NULL);
+    set_home(old_home);
+    free(old_home);
     free(away);
     bd_catalog_close(cat);
 }

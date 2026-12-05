@@ -143,7 +143,7 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * bd_refresh_uncounted): it is on the same physical disk as a backup root,
  * so one disk failure loses both, or its health data says it is failing. */
 /* SQL: the physical disk a hardware reading h (media_hardware, or
- * temp.root_disks) names, or NULL when it says too little to tell. */
+ * root_disks) names, or NULL when it says too little to tell. */
 #define BD_SQL_HW_KEY(h)                                                                                  \
     "(CASE WHEN length(trim(" h ".serial))>=4 AND trim(" h ".serial,'0 ')<>''"                             \
     " THEN 'd:'||lower(trim(COALESCE(" h ".model,'')))||'|'||upper(trim(" h ".serial))||'|'||COALESCE(" h ".disk_bytes,0) END)"

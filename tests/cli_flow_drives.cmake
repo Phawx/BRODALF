@@ -109,7 +109,16 @@ run(0 "back it up to A only" backup "${cat}" "${WORK}/A")
 run(0 "mark A lost" drive-lost "${cat}" A lost --yes)
 has("mark A lost" "1 older version and 0 deleted files")
 has("mark A lost" "never backed up again")
-has("mark A lost" "What is left of them is on: \"B\" (1)")
+# Where this PC tells the disk of the backup root apart (one with a serial
+# number), B, a folder on that disk, rightly does not count.
+set(lost_out "${OUT}")
+run(0 "drives" drives "${cat}")
+if(OUT MATCHES "on the same disk as your files")
+    message(STATUS "B is on the backup root's disk here: its copies do not count")
+else()
+    set(OUT "${lost_out}")
+    has("mark A lost" "What is left of them is on: \"B\" (1)")
+endif()
 
 # ---- C9: a drive found again says when it was last checked -----------------
 run(0 "A found" drive-found "${cat}" A)

@@ -44,6 +44,7 @@ struct bd_catalog {
      * save that worked (or at open, when opening changed nothing). */
     int64_t changes, saved_changes;
     int open_upgraded; /* opening changed the database (schema upgrade, fix-ups) */
+    int skip_defaults_added; /* lines bd_skip_list_upgrade added, not yet told */
     /* changes right after bd_media_record_catalog_copies wrote to a saved
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
@@ -251,6 +252,10 @@ void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone);
 /* Catalog settings (the settings table). get: 1 if found. set: 0 on success. */
 int bd_setting_get(bd_catalog *cat, const char *key, char *out, size_t cap);
 int bd_setting_set(bd_catalog *cat, const char *key, const char *value);
+/* Adds to a saved list of what to leave out in every backup root the
+ * lines BRODALF's own list gained since the list was saved, except those
+ * the user took out (scan.c). 1 when it wrote to the database. */
+int bd_skip_list_upgrade(bd_catalog *cat);
 
 /* The passphrase-wrapped master key, as stored in settings and in the
  * header of an encrypted .brodalf file. */

@@ -564,6 +564,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
     if (bd_exec(cat, "UPDATE jobs SET status='stopped' WHERE status='running' AND finished_ms IS NULL") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     if (sqlite3_changes(cat->db) > 0) cat->open_upgraded = 1;
+    /* Lines BRODALF now leaves out by default reach a saved list. */
+    if (bd_skip_list_upgrade(cat)) cat->open_upgraded = 1;
     int now_cookie = schema_cookie(cat);
     if (cookie < 0 || now_cookie != cookie) cat->open_upgraded = 1;
     if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS connected(media_id INTEGER PRIMARY KEY, root TEXT NOT NULL);"

@@ -19781,6 +19781,20 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     else
         log_append(T(L"Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed "
                    L"up until you press Back up."));
+    /* Lines BRODALF now leaves out by default, added to the saved list
+     * as the database opened: said once. */
+    int added = bd_skip_list_new_defaults(g_cat);
+    if (added > 0) {
+        wchar_t line[600];
+        swprintf(line, 600,
+                 TN(added,
+                    L"BRODALF now leaves out %d more kind of file by default, so it was added to your list in What to leave out. "
+                    L"Files already backed up that it matches show among the deleted files after the scan.",
+                    L"BRODALF now leaves out %d more kinds of files by default, so they were added to your list in What to leave "
+                    L"out. Files already backed up that they match show among the deleted files after the scan."),
+                 added);
+        log_append(line);
+    }
     if (g_pending.active) {
         wchar_t *d = widen(g_pending.dest), line[MAX_PATH * 2 + 300];
         swprintf(line, MAX_PATH * 2 + 300, T(L"A restore into %ls is still waiting for drives. Plug them in and press Continue on the "

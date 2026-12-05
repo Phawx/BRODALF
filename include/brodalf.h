@@ -378,6 +378,11 @@ const char *bd_skip_list_default(void);
 char *bd_skip_list_get(bd_catalog *cat);
 /* NULL goes back to the default; "" skips nothing. */
 bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns);
+/* How many lines BRODALF now leaves out by default were added to the
+ * catalog's saved list when it was opened (each line is told once: this
+ * returns 0 after that). A list the user saved keeps every line they
+ * took out; one with nothing in it stays empty. */
+int bd_skip_list_new_defaults(bd_catalog *cat);
 /* One backup root's own list ("" until one is set). malloc'd. */
 char *bd_source_skip_get(bd_catalog *cat, int64_t source_id);
 /* NULL or "" clears it. */

@@ -3799,6 +3799,14 @@ static int run(int argc, char **argv)
         return 1;
     }
 
+    /* Lines BRODALF now leaves out by default, added to the saved list as
+     * the catalog opened: said when that is saved. */
+    int added = save ? bd_skip_list_new_defaults(cat) : 0;
+    if (added > 0)
+        fprintf(msg_out(),
+                "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
+                "files already in the catalog that %s leaves out are marked deleted at the next scan\n",
+                added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save && bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
     g_cat = NULL;
     bd_catalog_close(cat);

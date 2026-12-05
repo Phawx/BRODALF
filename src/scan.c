@@ -697,50 +697,60 @@ bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx)
 
 /* ---- Skip list ------------------------------------------------------------ */
 
-static const char DEFAULT_SKIP[] =
-    "# Temporary and partly downloaded files\n"
-    "*.tmp\n"
-    "*.temp\n"
-    "*.swp\n"
-    "~$*\n"
-    ".~lock.*\n"
-    "*.crdownload\n"
-    "*.part\n"
-    "*.partial\n"
-    "# System files\n"
-    "Thumbs.db\n"
-    "desktop.ini\n"
-    ".DS_Store\n"
-    "$RECYCLE.BIN/\n"
-    "System Volume Information/\n"
-    ".Trash-*/\n"
-    ".Trashes/\n"
-    "# Caches and things a program can download or build again\n"
-    "node_modules/\n"
-    "__pycache__/\n"
-    ".cache/\n"
-    ".pytest_cache/\n"
+/* The list BRODALF starts with grew over time: the lines each version of
+ * it added, in order. A database keeps the version its saved list was
+ * based on (the setting skip_list_defaults), so the lines added since
+ * reach it when it is opened, and nothing the user took out comes back. */
+#define DEFAULT_SKIP_1                                                    \
+    "# Temporary and partly downloaded files\n"                           \
+    "*.tmp\n"                                                             \
+    "*.temp\n"                                                            \
+    "*.swp\n"                                                             \
+    "~$*\n"                                                               \
+    ".~lock.*\n"                                                          \
+    "*.crdownload\n"                                                      \
+    "*.part\n"                                                            \
+    "*.partial\n"                                                         \
+    "# System files\n"                                                    \
+    "Thumbs.db\n"                                                         \
+    "desktop.ini\n"                                                       \
+    ".DS_Store\n"                                                         \
+    "$RECYCLE.BIN/\n"                                                     \
+    "System Volume Information/\n"                                        \
+    ".Trash-*/\n"                                                         \
+    ".Trashes/\n"                                                         \
+    "# Caches and things a program can download or build again\n"         \
+    "node_modules/\n"                                                     \
+    "__pycache__/\n"                                                      \
+    ".cache/\n"                                                           \
+    ".pytest_cache/\n"                                                    \
     ".gradle/\n"
-    "# Windows: a user's settings, always in use, and the caches and\n"
-    "# temporary files in a user's AppData folder (a folder named Cache\n"
-    "# elsewhere, like in Documents, is still backed up)\n"
-    "NTUSER.DAT*\n"
-    "UsrClass.dat*\n"
-    "INetCache/\n"
-    "AppData/Local/Temp/\n"
-    "*/AppData/Local/Temp/\n"
-    "AppData/Local/CrashDumps/\n"
-    "*/AppData/Local/CrashDumps/\n"
-    "AppData/*/Crash Dumps/\n"
-    "*/AppData/*/Crash Dumps/\n"
-    "AppData/*/Cache/\n"
-    "*/AppData/*/Cache/\n"
-    "AppData/*/Code Cache/\n"
-    "*/AppData/*/Code Cache/\n"
-    "AppData/*/GPUCache/\n"
-    "*/AppData/*/GPUCache/\n"
-    "AppData/*/cache2/\n"
-    "*/AppData/*/cache2/\n";
+/* 0.15.0 */
+#define DEFAULT_SKIP_2                                                    \
+    "# Windows: a user's settings, always in use, and the caches and\n"   \
+    "# temporary files in a user's AppData folder (a folder named Cache\n" \
+    "# elsewhere, like in Documents, is still backed up)\n"               \
+    "NTUSER.DAT*\n"                                                       \
+    "UsrClass.dat*\n"                                                     \
+    "INetCache/\n"                                                        \
+    "AppData/Local/Temp/\n"                                               \
+    "*/AppData/Local/Temp/\n"                                             \
+    "AppData/Local/CrashDumps/\n"                                         \
+    "*/AppData/Local/CrashDumps/\n"                                       \
+    "AppData/*/Crash Dumps/\n"                                            \
+    "*/AppData/*/Crash Dumps/\n"                                          \
+    "AppData/*/Cache/\n"                                                  \
+    "*/AppData/*/Cache/\n"                                                \
+    "AppData/*/Code Cache/\n"                                             \
+    "*/AppData/*/Code Cache/\n"                                           \
+    "AppData/*/GPUCache/\n"                                               \
+    "*/AppData/*/GPUCache/\n"                                             \
+    "AppData/*/cache2/\n"                                                 \
+    "*/AppData/*/cache2/\n"
+
+static const char DEFAULT_SKIP[] = DEFAULT_SKIP_1 DEFAULT_SKIP_2;
+static const char *const DEFAULT_SKIP_ADDED[] = {DEFAULT_SKIP_1, DEFAULT_SKIP_2};
+#define SKIP_DEFAULTS_VERSION ((int)(sizeof(DEFAULT_SKIP_ADDED) / sizeof(DEFAULT_SKIP_ADDED[0])))
 
 const char *bd_skip_list_default(void)
 {
@@ -748,6 +758,96 @@ const char *bd_skip_list_default(void)
 }
 
 #define SKIP_MAX 16384
+
+/* Is the line (len bytes, its ends trimmed) one of list's lines? */
+static int skip_has_line(const char *list, const char *line, size_t len)
+{
+    while (len && (*line == ' ' || *line == '\t')) { line++; len--; }
+    while (len && (line[len - 1] == ' ' || line[len - 1] == '\t' || line[len - 1] == '\r')) len--;
+    if (!len) return 1;
+    for (const char *p = list; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t n = e ? (size_t)(e - p) : strlen(p);
+        const char *q = p;
+        while (n && (*q == ' ' || *q == '\t')) { q++; n--; }
+        while (n && (q[n - 1] == ' ' || q[n - 1] == '\t' || q[n - 1] == '\r')) n--;
+        if (n == len && memcmp(q, line, len) == 0) return 1;
+        if (!e) break;
+        p = e + 1;
+    }
+    return 0;
+}
+
+/* Does the list hold any pattern (a line that is not a note) of block? */
+static int skip_has_any(const char *list, const char *block)
+{
+    for (const char *p = block; *p;) {
+        const char *e = strchr(p, '\n');
+        size_t n = e ? (size_t)(e - p) : strlen(p);
+        if (n && *p != '#' && skip_has_line(list, p, n)) return 1;
+        if (!e) break;
+        p = e + 1;
+    }
+    return 0;
+}
+
+int bd_skip_list_upgrade(bd_catalog *cat)
+{
+    char *list = malloc(SKIP_MAX);
+    if (!list) return 0;
+    if (!bd_setting_get(cat, "skip_list", list, SKIP_MAX)) { free(list); return 0; } /* the default: always the newest */
+    /* The version the list was based on. A list saved before that was
+     * kept (0.15.0 and older) was based on 0.15.0's list if it holds any
+     * line that list added, else on the first. */
+    char v[16];
+    int base = 1;
+    if (bd_setting_get(cat, "skip_list_defaults", v, sizeof(v))) base = atoi(v);
+    else
+        for (int k = SKIP_DEFAULTS_VERSION; k > 1; k--)
+            if (skip_has_any(list, DEFAULT_SKIP_ADDED[k - 1])) { base = k; break; }
+    if (base >= SKIP_DEFAULTS_VERSION) { free(list); return 0; }
+    /* A list with no pattern at all was emptied on purpose, to leave
+     * nothing out: it stays so. */
+    int added = 0;
+    size_t len = strlen(list);
+    int any = 0;
+    for (const char *p = list; *p && !any;) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p && *p != '#') any = 1;
+        const char *e = strchr(p, '\n');
+        p = e ? e + 1 : p + strlen(p);
+    }
+    for (int k = base + 1; any && k <= SKIP_DEFAULTS_VERSION; k++) {
+        const char *block = DEFAULT_SKIP_ADDED[k - 1];
+        for (const char *p = block; *p;) {
+            const char *e = strchr(p, '\n');
+            size_t n = e ? (size_t)(e - p) : strlen(p);
+            int note = n && *p == '#';
+            if (n && !skip_has_line(list, p, n) && len + n + 2 < SKIP_MAX) {
+                if (len && list[len - 1] != '\n') list[len++] = '\n';
+                memcpy(list + len, p, n);
+                len += n;
+                list[len++] = '\n';
+                list[len] = '\0';
+                if (!note) added++;
+            }
+            if (!e) break;
+            p = e + 1;
+        }
+    }
+    snprintf(v, sizeof(v), "%d", SKIP_DEFAULTS_VERSION);
+    if ((added && bd_setting_set(cat, "skip_list", list) != 0) || bd_setting_set(cat, "skip_list_defaults", v) != 0) added = 0;
+    free(list);
+    cat->skip_defaults_added += added;
+    return 1;
+}
+
+int bd_skip_list_new_defaults(bd_catalog *cat)
+{
+    int n = cat ? cat->skip_defaults_added : 0;
+    if (cat) cat->skip_defaults_added = 0;
+    return n;
+}
 
 char *bd_skip_list_get(bd_catalog *cat)
 {
@@ -843,16 +943,24 @@ bd_status bd_source_set_active(bd_catalog *cat, int64_t source_id, int active)
 
 bd_status bd_skip_list_set(bd_catalog *cat, const char *patterns)
 {
+    cat->skip_defaults_added = 0; /* the user's own list from now on */
     if (!patterns) {
         sqlite3_stmt *d;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key='skip_list'", -1, &d, NULL) != SQLITE_OK)
+        if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key IN ('skip_list','skip_list_defaults')", -1, &d, NULL) !=
+            SQLITE_OK)
             return bd_fail_db(cat, "reset the skip list");
         sqlite3_step(d);
         sqlite3_finalize(d);
         return BD_OK;
     }
     if (strlen(patterns) >= SKIP_MAX) return bd_fail(cat, BD_ERR_INVALID, "the skip list is too long");
-    return bd_setting_set(cat, "skip_list", patterns) == 0 ? BD_OK : bd_fail_db(cat, "save the skip list");
+    /* Saved from the list as it is now, with every line BRODALF adds by
+     * default so far (bd_skip_list_upgrade). */
+    char v[16];
+    snprintf(v, sizeof(v), "%d", SKIP_DEFAULTS_VERSION);
+    return bd_setting_set(cat, "skip_list", patterns) == 0 && bd_setting_set(cat, "skip_list_defaults", v) == 0
+               ? BD_OK
+               : bd_fail_db(cat, "save the skip list");
 }
 
 typedef struct { char *pat; int dir_only, whole_path; } skip_rule;

@@ -515,7 +515,10 @@ and one per root (right-click it). One pattern per line, `*` and `?` as
 wildcards, a trailing `/` for folders only, and a `/` in the middle (like
 `Photos/Exports/`) or at the start (like `/big.vhdx`) for a path inside a
 backup root. A file that is newly left out shows among the deleted files,
-for you to keep or forget. **Largest files** and **Older versions using the
+for you to keep or forget. When a newer BRODALF leaves out more by default,
+opening a database adds those lines to its list for every backup root,
+even one you changed, but never a line you took out, and says once how
+many it added; a list you emptied stays empty. **Largest files** and **Older versions using the
 most space** (View menu) can leave a file out for you.
 
 Files in OneDrive or Dropbox are scanned like any other; one that is

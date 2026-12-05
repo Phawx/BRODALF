@@ -2624,7 +2624,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,
                                        "SELECT COUNT(*) FROM temp.scan_gone g JOIN nodes n ON n.id=g.node_id WHERE n.is_dir=0"
-                                       " AND NOT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id"
+                                       " AND NOT EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
                                        " WHERE v.node_id=n.id AND c.state='ok')", -1, &q, NULL) == SQLITE_OK) {
                     if (sqlite3_step(q) == SQLITE_ROW) stats->deleted_no_copy = sqlite3_column_int64(q, 0);
                     sqlite3_finalize(q);

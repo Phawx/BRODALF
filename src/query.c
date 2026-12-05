@@ -48,11 +48,17 @@ static bd_node_state folder_state(int64_t total, int64_t available, int64_t with
 /* Drives and extra places holding a good copy of the current version of a
  * file under a folder (?2 its path, "" for the whole source ?1), counting
  * the deleted files when ?3 is not 0: name, plugged in now. */
+/* Everything in folder ?2 ('' for the whole root) is a range of rel_path:
+ * from "folder/" up to "folder0" ('0' comes right after '/'), which the
+ * (source_id, rel_path) index finds without reading the root's other
+ * files. A text is less than any blob, so x'' has no upper end. Written
+ * with substr(), each folder read every file in the root: a root of
+ * 1,000 folders and 100,000 files took 30 seconds to list. */
 #define DRIVES_UNDER \
     "SELECT m.label, k.media_id IS NOT NULL FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id" \
     " WHERE " NAMED_DRIVE " AND m.id IN (SELECT c.media_id FROM nodes n JOIN copies c ON c.version_id=n.current_version_id" \
     "   WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?3) AND c.state='ok'" \
-    "   AND (?2='' OR substr(n.rel_path,1,length(?2)+1)=?2||'/'))" \
+    "   AND n.rel_path>=CASE WHEN ?2='' THEN '' ELSE ?2||'/' END AND n.rel_path<CASE WHEN ?2='' THEN x'' ELSE ?2||'0' END)" \
     " ORDER BY m.label COLLATE NOCASE"
 
 /* Names, ", " between them, built up one at a time. */
@@ -191,9 +197,9 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            " COALESCE(SUM(" CUR_COPY "),0),"
                            " (SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
                            "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
-                           "   AND c.state='ok' AND substr(n2.rel_path,1,length(?2)+1)=?2||'/' LIMIT 1)"
+                           "   AND c.state='ok' AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1)"
                            " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
-                           " AND substr(n.rel_path,1,length(?2)+1)=?2||'/'",
+                           " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'",
                            -1, &agg, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "count folder");
         goto done;
@@ -730,9 +736,9 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
                            "   FROM nodes n JOIN copies c ON c.version_id=" BD_SQL_RESTORE_VERSION("n")
                            "   JOIN media m ON m.id=c.media_id"
                            "   WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0 AND c.state='ok' AND " NAMED_DRIVE
-                           "   AND substr(n.rel_path,1,length(?2)+1)=?2||'/' ORDER BY 1))"
+                           "   AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY 1))"
                            " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
-                           " AND substr(n.rel_path,1,length(?2)+1)=?2||'/'",
+                           " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'",
                            -1, &dir, NULL) != SQLITE_OK) {
         st = bd_fail_db(cat, "search");
         goto done;

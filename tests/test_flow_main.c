@@ -270,6 +270,44 @@ static void test_newest_list(void)
           bd_newest_list_name("newest-copies-r00000012.txt" BD_TMP_MARKER) && !bd_newest_list_name("newest-copies-r.txt") &&
           !bd_newest_list_name("newest-copies-r12-.txt") && bd_newest_list_name("newest-copies-r12-0a1b2c3d.txt") && !bd_newest_list_name("newest-copies-rx.txt"));
 
+    /* A file that went back to its first contents is back on version 1:
+     * the list names that copy, not version 2 with the contents in
+     * between (0.15.0 took the highest version number). */
+    write_file(at("list/Docs/back.txt"), "AAAA");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    write_file(at("list/Docs/back.txt"), "BBBBBB");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    write_file(at("list/Docs/back.txt"), "AAAA");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 0);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, drive), cat);
+    d = drive_dir_files(dir);
+    snprintf(newest, sizeof(newest), "%s/%s", dir, d.newest);
+    text = read_all(newest);
+    CHECK(text != NULL);
+    if (text) {
+        CHECK(line_for(text, "back.txt") == NULL); /* its newest contents are its first copy, in its own place */
+        CHECK(strstr(text, "back.v2.txt") == NULL);
+    }
+    free(text);
+    /* Deleted now: the line names the version it had when it was deleted. */
+    bd_remove(at("list/Docs/back.txt"));
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, drive), cat);
+    d = drive_dir_files(dir);
+    snprintf(newest, sizeof(newest), "%s/%s", dir, d.newest);
+    text = read_all(newest);
+    CHECK(text != NULL);
+    if (text) {
+        const char *l = line_for(text, "back.txt");
+        CHECK(l && strncmp(l, "back.txt\tDocs" SEP "back.txt\tdeleted, last seen ", 33) == 0);
+        CHECK(l && strstr(l, "an older version") == NULL);
+    }
+    free(text);
+
     bd_catalog_close(cat);
 }
 

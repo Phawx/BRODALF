@@ -201,6 +201,15 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(bench_many PRIVATE brodalf_core)
     target_include_directories(bench_many PRIVATE src)
     add_test(NAME many_files COMMAND bench_many 5000)
+    # A database of 100,000 files made in SQL: every query that reads the
+    # whole database or a whole drive must finish in time (test_big.c).
+    add_executable(test_big tests/test_big.c)
+    target_link_libraries(test_big PRIVATE brodalf_core)
+    target_include_directories(test_big PRIVATE src)
+    add_test(NAME big_database COMMAND test_big 100000)
+    # Fails in minutes, not after an hour, if a query goes back to reading
+    # the database once per file.
+    set_tests_properties(big_database PROPERTIES TIMEOUT 600)
     # The tests make their folders and the catalogs' working copies in the
     # temp folder: under ctest that is one inside the build folder, made
     # before and removed after them, so a test that stops half way (or one
@@ -210,7 +219,7 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME test_tmp_remove COMMAND ${CMAKE_COMMAND} -E remove_directory ${BRODALF_TEST_TMP})
     set_tests_properties(test_tmp_make PROPERTIES FIXTURES_SETUP brodalf_test_tmp)
     set_tests_properties(test_tmp_remove PROPERTIES FIXTURES_CLEANUP brodalf_test_tmp)
-    set_tests_properties(core crypto blake3 misc memory gaps flow_main flow_cli flow_scan flow_restore flow_tests flow_shadow ${BRODALF_WINDOWS_TESTS} flow_drives many_files PROPERTIES
+    set_tests_properties(core crypto blake3 misc memory gaps flow_main flow_cli flow_scan flow_restore flow_tests flow_shadow ${BRODALF_WINDOWS_TESTS} flow_drives many_files big_database PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

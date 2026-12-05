@@ -112,11 +112,16 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
     list_root *roots = NULL;
     size_t nroots = 0, cap = 0;
 
+    /* Each root's files, and how many have a copy here. The copies are
+     * looked up from each file's own versions (CROSS JOIN keeps SQLite to
+     * that order): started from the drive's copies, the count read every
+     * copy on the drive once per file, which took an hour at 100,000
+     * files. */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.id, s.name, s.path, s.active,"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND EXISTS("
-                           "   SELECT 1 FROM versions v JOIN copies k ON k.version_id=v.id"
+                           "   SELECT 1 FROM versions v CROSS JOIN copies k ON k.version_id=v.id"
                            "   WHERE v.node_id=n.id AND k.media_id=?1 AND k.state='ok'))"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE, s.id",
                            -1, &q, NULL) != SQLITE_OK)
@@ -151,11 +156,17 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
         return BD_OK;
     }
 
-    /* The newest copy on this drive of each file that has one: with one
-     * MAX() in the query, SQLite takes the other columns from that row. */
+    /* The copy on this drive to take for each file that has one: the
+     * file's own version (for a deleted file, the one it had when it was
+     * deleted) when the drive holds it, or else the highest version here.
+     * A file that went back to earlier contents is back on an earlier
+     * version, so the highest version number is not always its newest
+     * contents. With one MAX() in the query, SQLite takes the other
+     * columns from that row. */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.source_id, n.rel_path, n.deleted, n.current_version_id, n.last_seen_ms,"
-                           " k.path_on_media, k.encrypted, v.id, v.mtime_ns, MAX(v.version_no)"
+                           " k.path_on_media, k.encrypted, v.id, v.mtime_ns,"
+                           " MAX((v.id IS n.current_version_id) * 4611686018427387904 + v.version_no)"
                            " FROM copies k JOIN versions v ON v.id=k.version_id JOIN nodes n ON n.id=v.node_id"
                            " JOIN sources s ON s.id=n.source_id"
                            " WHERE k.media_id=? AND k.state='ok' AND n.is_dir=0"
@@ -213,6 +224,7 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
         if (deleted) {
             fputs("deleted, last seen ", f);
             put_time(f, seen);
+            if (cur && vid != cur) fputs("; an older version: its last version before it was deleted is not on this drive", f);
             parts++;
         } else if (older) {
             fputs("an older version: the file changed since, and its newest copy is not on this drive", f);

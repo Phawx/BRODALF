@@ -16058,12 +16058,14 @@ static void backup_all_previewed(job *p)
             wchar_t name[600];
             media_name(ids[i], name, 600);
             if (!first_changed) first_changed = ids[i];
+            /* One line each, at the margin: a line that wraps goes on at
+             * the margin too, so an indent would set the first line apart. */
             if (pv.held_deleted > 0)
-                wadd(&changed, TN(pv.held_deleted, L"    %ls: of %lld files, %lld changed and %lld was deleted\n",
-                                  L"    %ls: of %lld files, %lld changed and %lld were deleted\n"),
+                wadd(&changed, TN(pv.held_deleted, L"%ls: of %lld files, %lld changed and %lld was deleted\n",
+                                  L"%ls: of %lld files, %lld changed and %lld were deleted\n"),
                      name, (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
             else
-                wadd(&changed, T(L"    %ls: %lld of %lld files changed\n"), name, (long long)pv.held_changed, (long long)pv.files_held);
+                wadd(&changed, T(L"%ls: %lld of %lld files changed\n"), name, (long long)pv.held_changed, (long long)pv.files_held);
         }
     }
     if (unscanned && offer_scan) {

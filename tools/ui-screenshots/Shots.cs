@@ -79,6 +79,7 @@ static class N {
     [DllImport("user32.dll")] public static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr h);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string name);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] public static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr wp, IntPtr lp, uint flags, uint ms, out IntPtr result);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")]
@@ -429,7 +430,10 @@ static class Shots {
         return "dialog";
     }
 
+    // Windows' own task dialog, or the one BRODALF draws in its place in
+    // dark mode (it answers the same messages and marks itself).
     static bool IsTaskDialog(IntPtr h) {
+        if (N.GetProp(h, "BrodalfTaskDialog") != IntPtr.Zero) return true;
         bool dui = false, shell = false;
         foreach (IntPtr c in Children(h)) {
             string cls = ClassOf(c);

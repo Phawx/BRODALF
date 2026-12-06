@@ -1035,9 +1035,14 @@ static void note_drive_suspect(bd_catalog *cat, int64_t id, const char *target)
     free(other);
 }
 
+/* connect_target: the drive could not be used because BitLocker keeps it
+ * locked (the error says so, and which drive it most likely is). */
+static int g_target_locked;
+
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
+    g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
     return s;
@@ -1176,7 +1181,7 @@ static int drive_refused(bd_catalog *cat, bd_status s)
     char msg[1200];
     snprintf(msg, sizeof(msg), "%s", bd_catalog_error(cat));
     if (s == BD_ERR_NOT_FOUND) {
-        snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), ": nothing was done (is the drive plugged in?)");
+        snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), "%s", g_target_locked ? "; nothing was done" : ": nothing was done (is the drive plugged in?)");
         return not_available(cat, msg);
     }
     if (s == BD_ERR_INVALID) return refuse(cat, msg);
@@ -2749,6 +2754,9 @@ static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
                 ids[n++] = id;
                 fprintf(msg_out(), "\"%s\" is plugged in at %s\n", label_of(cat, id), r.roots[i]);
             }
+        } else if (bd_media_locked(cat, r.roots[i], &id) && id) {
+            fprintf(msg_out(), "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
+                    label_of(cat, id), r.roots[i]);
         }
         free(r.roots[i]);
     }
@@ -3242,6 +3250,14 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "drive") == 0) {
         if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
         int64_t id;
+        /* Locked is not wiped, nor a new disk: nothing on it can be read. */
+        if (bd_media_locked(cat, pos[0], &id)) {
+            char m[1200];
+            if (id) snprintf(m, sizeof(m), "\"%s\" (at %s) is locked by BitLocker: unlock it in Explorer, then run this again; nothing was set up",
+                             label_of(cat, id), pos[0]);
+            else snprintf(m, sizeof(m), "the disk at %s is locked by BitLocker: unlock it in Explorer, then run this again; nothing was set up", pos[0]);
+            return not_available(cat, m);
+        }
         int hide = has_flag(argc, argv, "--hide-names");
         int encrypt = has_flag(argc, argv, "--encrypt") || hide;
         const char *wiped_label = opt(argc, argv, "--wiped");

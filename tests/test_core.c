@@ -224,6 +224,19 @@ static help_list help_of(bd_catalog *cat)
     return l;
 }
 
+typedef struct {
+    bd_catalog *cat;
+    bd_target goal;
+    bd_status status;
+    bd_risk_stats stats;
+} count_job;
+
+static void count_at_risk(void *arg)
+{
+    count_job *j = arg;
+    j->status = bd_count_at_risk(j->cat, &j->goal, &j->stats);
+}
+
 /* Copies, places and which drive to plug in next. */
 static void test_risk(void)
 {
@@ -275,6 +288,28 @@ static void test_risk(void)
     REQUIRE_OK(bd_media_set_location(cat, b, "Box B"), cat);
     st = risk_of(cat, NULL);
     CHECK(st.files_total == 4 && st.files_at_risk == 0);
+
+    /* The settings window's preview: the counts for a goal not saved yet,
+     * on another thread, leave the saved goal alone and nothing to save. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!bd_catalog_unsaved(cat));
+    count_job cj = {cat, {3, 2}, BD_ERR_INVALID, {0}};
+    bd_thread_join(bd_thread_start(count_at_risk, &cj));
+    CHECK(cj.status == BD_OK && cj.stats.files_total == 4 && cj.stats.files_at_risk == 4 && cj.stats.bytes_at_risk == 10);
+    cj.goal.places = 3;
+    count_at_risk(&cj);
+    CHECK(cj.status == BD_OK && cj.stats.files_at_risk == 4);
+    cj.goal.copies = 1;
+    cj.goal.places = 1;
+    count_at_risk(&cj);
+    CHECK(cj.status == BD_OK && cj.stats.files_at_risk == 0);
+    cj.goal.places = 2;
+    count_at_risk(&cj);
+    CHECK(cj.status == BD_ERR_INVALID);
+    REQUIRE_OK(bd_target_get(cat, &t), cat);
+    CHECK(t.copies == 2 && t.places == 2);
+    CHECK(!bd_catalog_unsaved(cat));
+    CHECK(risk_of(cat, NULL).files_at_risk == 0);
 
     /* Raise the target; a third drive in B's place (different case and
      * spacing) helps with copies. */

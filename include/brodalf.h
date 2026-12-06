@@ -1128,6 +1128,17 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
  * new file: BD_ERR_EXISTS if one is there), so it keeps its name and
  * place; and it is recorded as plugged in at root. */
 bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root);
+/* A disk locked by BitLocker (Windows) is plugged in, but nothing on it can
+ * be read until it is unlocked in Explorer, so it cannot be told whether it
+ * is one of the drives, let alone whether it was wiped: bd_media_connect,
+ * bd_media_init, bd_media_match_disk and bd_media_erased refuse it
+ * (BD_ERR_NOT_FOUND, saying it is locked) and bd_media_maybe_erased finds
+ * nothing. 1 if the disk at root is locked, with *media_id (may be NULL)
+ * the known drive it most likely is (its model, serial number and size
+ * match, or it was last plugged in at root) or 0 if that cannot be told;
+ * 0 if it is not locked, and always elsewhere than Windows. Changes
+ * nothing. */
+int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
 typedef struct {
     int64_t files_restored;
@@ -1817,6 +1828,13 @@ typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);
  * first. source_id 0 means every source. fn may be NULL to only count;
  * stats may be NULL. */
 bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats);
+
+/* The counts of bd_list_at_risk for every source, as if the target were t,
+ * without saving t: nothing changes, so there is nothing to save. Like
+ * bd_search it is one step of the database, so it can run on another
+ * thread while the window waits; a thread that uses the database meanwhile
+ * waits for it. */
+bd_status bd_count_at_risk(bd_catalog *cat, const bd_target *t, bd_risk_stats *stats);
 
 /* The largest live files in the backup roots, largest first, so the user can
  * see where the space goes. At most limit (0: 100). The copies and places

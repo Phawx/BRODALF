@@ -346,6 +346,14 @@ void bd_media_store_hw(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw,
 }
 
 int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw) = NULL;
+int (*bd_test_volume_locked)(const char *root) = NULL;
+
+int bd_root_locked(const char *root)
+{
+    return root && (bd_test_volume_locked ? bd_test_volume_locked(root) : bd_volume_locked(root));
+}
+
+static bd_status fail_locked(bd_catalog *cat, const char *root);
 void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;
 
 void bd_refresh_uncounted(bd_catalog *cat)
@@ -440,6 +448,7 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (encrypted && !cat->have_key)
         return bd_fail(cat, BD_ERR_PASSPHRASE, bd_catalog_has_passphrase(cat) ? "enter the passphrase to set up an encrypted drive"
                                                                                : "set a passphrase to set up an encrypted drive");
+    if (bd_root_locked(root)) return fail_locked(cat, root);
     bd_stat_t st;
     if (bd_stat(root, &st) != 0 || !st.is_dir) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
     if (!label || !*label) return bd_fail(cat, BD_ERR_INVALID, "give the drive a label");
@@ -618,7 +627,7 @@ static int still_there(bd_catalog *cat, int64_t id, const char *root)
 
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max)
 {
-    if (max <= 0) return 0;
+    if (max <= 0 || bd_root_locked(root)) return 0; /* locked, not wiped: nothing on it can be read */
     int n = 0;
     int64_t hw_id = 0;
     if (bd_media_match_disk(cat, root, &hw_id) == BD_OK && hw_id && !still_there(cat, hw_id, root)) ids[n++] = hw_id;
@@ -668,6 +677,8 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
     return n;
 }
 
+static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *media_id);
+
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id)
 {
     *media_id = 0;
@@ -677,6 +688,14 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
     int known = bd_media_file_read(path, &mf) == 0;
     free(path);
     if (known) return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog", root);
+    if (bd_root_locked(root)) return fail_locked(cat, root);
+    return match_hardware(cat, root, media_id);
+}
+
+/* The known drive, not plugged in, whose model, serial number and size the
+ * disk at root has. */
+static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *media_id)
+{
     bd_drive_hw hw;
     int rc = bd_test_hw_read ? bd_test_hw_read(root, &hw) : bd_drive_hw_read(root, &hw);
     if (rc != 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s says nothing about itself", root);
@@ -697,6 +716,49 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
     if (sqlite3_step(q) == SQLITE_ROW) *media_id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return *media_id ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s is not one of your drives", root);
+}
+
+int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
+{
+    if (media_id) *media_id = 0;
+    if (!bd_root_locked(root)) return 0;
+    if (!media_id) return 1;
+    /* Its hardware can still be read... */
+    char err[sizeof(cat->err)];
+    snprintf(err, sizeof(err), "%s", cat->err);
+    if (match_hardware(cat, root, media_id) != BD_OK) *media_id = 0;
+    snprintf(cat->err, sizeof(cat->err), "%s", err);
+    if (*media_id) return 1;
+    /* ...else the drive last plugged in there. */
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.id, m.last_root FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
+                           " AND m.last_root IS NOT NULL AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+                           " ORDER BY COALESCE(m.last_seen_ms,0) DESC",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 1;
+    while (!*media_id && sqlite3_step(q) == SQLITE_ROW)
+        if (same_root((const char *)sqlite3_column_text(q, 1), root)) *media_id = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return 1;
+}
+
+/* Refused: the disk at root is locked by BitLocker. */
+static bd_status fail_locked(bd_catalog *cat, const char *root)
+{
+    int64_t id = 0;
+    char label[256] = "";
+    bd_media_locked(cat, root, &id);
+    sqlite3_stmt *q;
+    if (id && sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, id);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0))
+            snprintf(label, sizeof(label), "%s", (const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    if (label[0])
+        return bd_fail(cat, BD_ERR_NOT_FOUND, "\"%s\" (at %s) is locked by BitLocker: unlock it in Explorer, then try again", label, root);
+    return bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s is locked by BitLocker: unlock it in Explorer, then try again", root);
 }
 
 int64_t bd_biggest_drive(bd_catalog *cat)
@@ -733,6 +795,8 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     }
     sqlite3_finalize(q);
     if (!found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
+    /* Locked is not wiped: what is on it cannot be read, so nothing is marked. */
+    if (bd_root_locked(root)) return fail_locked(cat, root);
     snprintf(mf.catalog_uuid, sizeof(mf.catalog_uuid), "%s", cat->uuid);
     bd_stat_t st;
     if (bd_stat(root, &st) != 0 || !st.is_dir) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
@@ -871,6 +935,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     bd_media_file mf;
     int rc = bd_media_file_read(path, &mf);
     free(path);
+    if (rc != 0 && bd_root_locked(root)) return fail_locked(cat, root);
     if (rc != 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s has no BRODALF drive ID for this catalog", root);
     if (strcmp(mf.catalog_uuid, cat->uuid) != 0)
         return bd_fail(cat, BD_ERR_INVALID, "the drive ID on %s belongs to a different catalog", root);

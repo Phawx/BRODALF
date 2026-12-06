@@ -1162,6 +1162,30 @@ int bd_fs_name(const char *path, char *out, size_t cap)
     return rc;
 }
 
+/* What GetLastError gives for a volume BitLocker keeps locked
+ * (FVE_E_LOCKED_VOLUME, "This drive is locked by BitLocker Drive
+ * Encryption"): its file system cannot be read, not even its name. */
+#define BD_FVE_E_LOCKED_VOLUME 0x80310000UL
+
+int bd_volume_locked(const char *path)
+{
+    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];
+    if (!w) return 0;
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
+    free(w);
+    if (!ok && path[0] && path[1] == ':') { /* a drive letter: its root */
+        vol[0] = (wchar_t)(unsigned char)path[0];
+        vol[1] = L':';
+        vol[2] = L'\\';
+        vol[3] = 0;
+        ok = TRUE;
+    }
+    if (!ok) return 0;
+    DWORD serial = 0;
+    if (GetVolumeInformationW(vol, NULL, 0, &serial, NULL, NULL, NULL, 0)) return 0;
+    return GetLastError() == (DWORD)BD_FVE_E_LOCKED_VOLUME;
+}
+
 int bd_fs_compressed(const char *path)
 {
     wchar_t *w = to_wide(path);

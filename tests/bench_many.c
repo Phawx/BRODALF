@@ -9,6 +9,7 @@
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
+#include "prof.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +62,7 @@ static void lap(const char *what, int64_t files)
     printf("%-28s %8lld ms  %10.0f files/s\n", what, (long long)ms, rate);
     fflush(stdout);
     if (summary) fprintf(summary, "| %s | %lld ms | %.0f files/s |\n", what, (long long)ms, rate);
+    prof_phase(what);
     t0 = bd_now_ms();
 }
 
@@ -71,6 +73,7 @@ static void lap_mb(const char *what, int64_t bytes)
     printf("%-28s %8lld ms  %10.0f MB/s\n", what, (long long)ms, rate);
     fflush(stdout);
     if (summary) fprintf(summary, "| %s | %lld ms | %.0f MB/s |\n", what, (long long)ms, rate);
+    prof_phase(what);
     t0 = bd_now_ms();
 }
 
@@ -160,6 +163,7 @@ int main(int argc, char **argv)
     long n = argc > 1 ? atol(argv[1]) : 20000;
     long big_mb = argc > 2 ? atol(argv[2]) : 0;
     if (n < 100) n = 100;
+    prof_start();
     const char *sum_path = getenv("GITHUB_STEP_SUMMARY");
     if (sum_path && *sum_path) summary = fopen(sum_path, "a");
     char tmp[512], id[37];

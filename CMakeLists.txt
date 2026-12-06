@@ -224,6 +224,11 @@ if(BRODALF_BUILD_TESTS)
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/version_match.cmake)
     add_executable(bench_many tests/bench_many.c)
     target_link_libraries(bench_many PRIVATE brodalf_core)
+    if(WIN32)
+        # BRODALF_PROFILE=1 bench_many ...: where the time goes on Windows (tests/prof_win.c).
+        target_sources(bench_many PRIVATE tests/prof_win.c)
+        target_link_libraries(bench_many PRIVATE dbghelp winmm)
+    endif()
     target_include_directories(bench_many PRIVATE src)
     add_test(NAME many_files COMMAND bench_many 5000)
     # A database of 100,000 files made in SQL: every query that reads the

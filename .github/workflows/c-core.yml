@@ -124,6 +124,14 @@ jobs:
         run: |
           if [ -x build/Release/bench_many.exe ]; then b=build/Release/bench_many.exe; else b=build/bench_many; fi
           "$b" 20000 1024
+      # On Windows, where the time of each step goes (tests/prof_win.c),
+      # with a build that has the names of BRODALF's own functions.
+      - name: Profile the benchmark
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: bash
+        run: |
+          cmake --build build --config RelWithDebInfo --parallel --target bench_many
+          BRODALF_PROFILE=1 build/RelWithDebInfo/bench_many.exe 5000 256
       - name: Upload the Windows app
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

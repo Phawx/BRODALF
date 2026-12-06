@@ -200,6 +200,25 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
     return BD_OK;
 }
 
+bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64_t *not_sealed)
+{
+    *files = *not_sealed = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(NOT " BD_SQL_MARKED("encrypt_paths", "n") "),0)"
+                           " FROM file_traits t JOIN nodes n ON n.id=t.node_id"
+                           " WHERE t.efs<>0 AND n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n"),
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count the files Windows encrypts");
+    sqlite3_bind_int64(q, 1, source_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        *files = sqlite3_column_int64(q, 0);
+        *not_sealed = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 static void cost_size(int64_t n, char *out, size_t cap)
 {
     const char *u[] = {"bytes", "KB", "MB", "GB", "TB"};

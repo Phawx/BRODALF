@@ -1513,6 +1513,8 @@ static int print_node(void *ctx, const bd_node_info *n)
             j_int("bytes", n->size);
             j_int("version", n->version_no);
             j_int("versions", n->version_count);
+            if (n->efs) j_bool("encrypted_by_windows", 1);
+            if (n->data_bytes >= 0) j_int("data_bytes", n->data_bytes);
         }
         if (n->offline_media_label) j_str("plug_in", n->offline_media_label);
         if (n->is_dir) {
@@ -1526,6 +1528,12 @@ static int print_node(void *ctx, const bd_node_info *n)
     printf("%s%*s%s%s", marker(n->state), t->depth * 2, "", n->name, n->is_dir ? "/" : "");
     if (n->is_dir) printf("  (%lld of %lld available)", (long long)n->files_available, (long long)n->files_total);
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
+    if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
+    if (!n->is_dir && n->data_bytes >= 0) {
+        char data[32];
+        human_bytes(n->data_bytes, data, sizeof(data));
+        printf("  (%s of data, the rest empty)", data);
+    }
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("  [%s", bd_node_state_name(n->state));
     if (n->state == BD_STATE_OFFLINE && n->offline_media_label) printf(": plug in %s", n->offline_media_label);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
@@ -2480,6 +2488,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_bool("newest_list_failed", bs->newest_list_failed);
         j_bool("catalog_damaged", bs->catalog_damaged);
         j_int("long_paths", bs->long_paths);
+        j_int("folders_made", bs->folders_made);
+        j_int("files_encrypted_by_windows_copied_plain", bs->files_efs_plain);
         report_in_use(cat, bs->files_in_use);
         J_END();
         return;
@@ -2501,6 +2511,15 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                (long long)bs->copies_alongside);
     if (bs->files_rehashed)
         printf("%lld had changed since the scan and were backed up as they are now\n", (long long)bs->files_rehashed);
+    if (bs->folders_made)
+        printf("%lld empty folder%s made on the drive, as in the backup roots\n", (long long)bs->folders_made,
+               bs->folders_made == 1 ? "" : "s");
+    if (bs->files_efs_plain)
+        printf("%lld file%s encrypted by Windows %s copied without encryption, so anyone with this drive can read %s:\n"
+               "set %s folder%s to be encrypted with encrypt-folder to encrypt the next copies\n",
+               (long long)bs->files_efs_plain, bs->files_efs_plain == 1 ? "" : "s", bs->files_efs_plain == 1 ? "was" : "were",
+               bs->files_efs_plain == 1 ? "it" : "them", bs->files_efs_plain == 1 ? "its" : "their",
+               bs->files_efs_plain == 1 ? "" : "s");
     report_in_use(cat, bs->files_in_use);
     if (bs->files_online_only)
         printf("%lld online-only files (not on this PC) were not copied, so as not to download them\n",
@@ -2706,6 +2725,8 @@ static bd_status backup_one(bd_catalog *cat, int64_t media_id, int shadow, bd_ba
             bs->files_rehashed += first.files_rehashed;
             bs->files_online_only = first.files_online_only;
             bs->files_need_passphrase = first.files_need_passphrase;
+            bs->folders_made += first.folders_made;
+            bs->files_efs_plain += first.files_efs_plain;
         }
     }
     return s;
@@ -3023,6 +3044,9 @@ static int run(int argc, char **argv)
         /* Found by this bit-rot scan or an earlier one, and not right again yet. */
         int64_t listed = 0;
         bd_list_damaged(cat, count_damaged, &listed);
+        /* Files Windows encrypts, whose copies on a plain drive would not be. */
+        int64_t efs = 0, efs_plain = 0;
+        bd_efs_files(cat, 0, &efs, &efs_plain);
         if (g_json) {
             J_OBJ(NULL);
             j_int("files_seen", st.files_seen);
@@ -3046,6 +3070,8 @@ static int run(int argc, char **argv)
             j_int("roots_stopped", st.roots_stopped);
             j_int("files_cloud_changed", st.files_cloud_changed);
             j_int("links_not_followed", st.links_not_followed);
+            j_int("files_encrypted_by_windows", efs);
+            j_int("files_encrypted_by_windows_not_by_brodalf", efs_plain);
             if (listed) {
                 J_ARR("damaged");
                 bd_list_damaged(cat, print_damaged, &dc);
@@ -3091,6 +3117,11 @@ static int run(int argc, char **argv)
             if (st.links_not_followed)
                 printf("%lld links lead outside your backup roots and were not followed, so what they lead to is not\n"
                        "backed up (the log says where each leads): add it as a backup root\n", (long long)st.links_not_followed);
+            if (efs_plain)
+                printf("%lld file%s encrypted by Windows, but %s copies on drives that are not encrypted would not be:\n"
+                       "set %s folder%s to be encrypted with encrypt-folder\n",
+                       (long long)efs_plain, efs_plain == 1 ? " is" : "s are", efs_plain == 1 ? "its" : "their",
+                       efs_plain == 1 ? "its" : "their", efs_plain == 1 ? "" : "s");
             if (listed) {
                 printf("%lld files changed without their size or modified time changing (a bit-rot scan found them):\n"
                        "damage on this PC's disk, or a program that keeps a file's dates when it changes it?\n",
@@ -4026,6 +4057,14 @@ static int run(int argc, char **argv)
         return 1;
     }
 
+    /* Lines BRODALF now leaves out by default, added to the saved list as
+     * the catalog opened: said when that is saved. */
+    int added = save ? bd_skip_list_new_defaults(cat) : 0;
+    if (added > 0)
+        fprintf(msg_out(),
+                "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
+                "files already in the catalog that %s leaves out are marked deleted at the next scan\n",
+                added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save && bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
     g_cat = NULL;
     bd_catalog_close(cat);

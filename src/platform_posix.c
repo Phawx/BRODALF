@@ -49,6 +49,9 @@ static void fill_stat(const struct stat *sb, bd_stat_t *st)
     st->mtime_ns = (int64_t)sb->st_mtim.tv_sec * 1000000000LL + sb->st_mtim.tv_nsec;
     st->ctime_ns = (int64_t)sb->st_ctim.tv_sec * 1000000000LL + sb->st_ctim.tv_nsec;
 #endif
+    /* Taking much less room than its size: holes (or a file system that
+     * compresses; bd_file_data_bytes tells them apart). */
+    st->sparse = st->is_file && st->size >= BD_HOLES_MIN && (int64_t)sb->st_blocks * 512 + BD_HOLES_MIN <= st->size;
 }
 
 int bd_stat_ex(const char *path, bd_stat_t *st)
@@ -503,6 +506,72 @@ int64_t bd_fs_cluster_bytes(const char *path)
     free(p);
     if (rc != 0) return 0;
     return sv.f_frsize ? (int64_t)sv.f_frsize : (int64_t)sv.f_bsize;
+}
+
+/* The data ranges, as SEEK_DATA and SEEK_HOLE give them; where the file
+ * system cannot say, the room the file takes. */
+int64_t bd_file_data_bytes(const char *path)
+{
+    char *p = dup_native(path);
+    int fd = p ? open(p, O_RDONLY | O_CLOEXEC) : -1;
+    free(p);
+    if (fd < 0) return -1;
+    struct stat sb;
+    int64_t data = -1;
+    if (fstat(fd, &sb) == 0 && S_ISREG(sb.st_mode)) {
+#ifdef SEEK_DATA
+        off_t at = 0, end = sb.st_size;
+        data = 0;
+        while (at < end) {
+            off_t d = lseek(fd, at, SEEK_DATA);
+            if (d < 0) {
+                if (errno != ENXIO) data = -1; /* ENXIO: no data after at */
+                break;
+            }
+            off_t h = lseek(fd, d, SEEK_HOLE);
+            if (h < 0) { data = -1; break; }
+            if (h > end) h = end;
+            if (h > d) data += (int64_t)(h - d);
+            at = h > d ? h : d + 1;
+        }
+#endif
+        if (data < 0) {
+            data = (int64_t)sb.st_blocks * 512;
+            if (data > (int64_t)sb.st_size) data = (int64_t)sb.st_size;
+        }
+    }
+    close(fd);
+    return data;
+}
+
+/* A file left with a gap where nothing was written has a hole there on any
+ * file system that keeps them. */
+int bd_file_allow_holes(FILE *f)
+{
+    (void)f;
+    return 0;
+}
+
+int bd_file_skip(FILE *f, int64_t n)
+{
+    return fseeko(f, (off_t)n, SEEK_CUR) == 0 ? 0 : -1;
+}
+
+int bd_fs_keeps_holes(const char *path)
+{
+#ifdef __linux__
+    char fs[16];
+    return bd_fs_name(path, fs, sizeof(fs)) == 0 && strcmp(fs, "other") == 0;
+#else
+    (void)path;
+    return 0;
+#endif
+}
+
+int64_t bd_change_time(const char *path)
+{
+    bd_stat_t st;
+    return bd_stat(path, &st) == 0 ? st.ctime_ns : 0;
 }
 
 /* File compression is Windows' own (NTFS): nothing to do elsewhere. */

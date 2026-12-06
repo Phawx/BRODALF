@@ -44,6 +44,7 @@ struct bd_catalog {
      * save that worked (or at open, when opening changed nothing). */
     int64_t changes, saved_changes;
     int open_upgraded; /* opening changed the database (schema upgrade, fix-ups) */
+    int skip_defaults_added; /* lines bd_skip_list_upgrade added, not yet told */
     /* changes right after bd_media_record_catalog_copies wrote to a saved
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
@@ -88,6 +89,11 @@ int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const 
  * -2 every copy failed, -4 cancelled. */
 int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, int n,
                        char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
+/* The same, where holes[i] set lets plain copy i have holes (bd_sink):
+ * the copy reads the same, and the hash is of every byte. holes may be
+ * NULL. */
+int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
+                      char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
 
 /* Streaming encryption (see crypto.c for the format). */
 typedef struct bd_sealer bd_sealer;
@@ -99,10 +105,16 @@ bd_opener *bd_open_begin(FILE *in, const uint8_t key[32]);   /* NULL: not a seal
 long bd_open_read(bd_opener *o, void *buf, size_t cap);       /* bytes, 0 at end, -1 I/O, -3 damaged */
 void bd_open_end(bd_opener *o);
 
-/* Write to a file, sealed or not; read likewise. */
-typedef struct { FILE *file; bd_sealer *sealer; } bd_sink;
+/* Write to a file, sealed or not; read likewise. A plain sink with holes
+ * set leaves out runs of zeros (BD_HOLE_UNIT bytes at a multiple of it in
+ * the file) rather than writing them, so where the file system keeps
+ * holes they take no room; bd_sink_end then gives the file its full
+ * length. pos and skip are the sink's own. */
+typedef struct { FILE *file; bd_sealer *sealer; int holes; int64_t pos, skip; } bd_sink;
 typedef struct { FILE *file; bd_opener *opener; } bd_source;
 int bd_sink_write(bd_sink *k, const void *data, size_t n);
+int bd_sink_end(bd_sink *k); /* 0 or -2 */
+#define BD_HOLE_UNIT 65536
 /* Tests only: a sink (sealed or not) takes no bytes past this offset in its
  * file, as on a full or failing disk; 0: no limit. */
 extern int64_t bd_test_write_fail_at;
@@ -251,6 +263,10 @@ void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone);
 /* Catalog settings (the settings table). get: 1 if found. set: 0 on success. */
 int bd_setting_get(bd_catalog *cat, const char *key, char *out, size_t cap);
 int bd_setting_set(bd_catalog *cat, const char *key, const char *value);
+/* Adds to a saved list of what to leave out in every backup root the
+ * lines BRODALF's own list gained since the list was saved, except those
+ * the user took out (scan.c). 1 when it wrote to the database. */
+int bd_skip_list_upgrade(bd_catalog *cat);
 
 /* The passphrase-wrapped master key, as stored in settings and in the
  * header of an encrypted .brodalf file. */
@@ -466,6 +482,20 @@ bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx);
 extern int bd_test_scan_workers;
 /* Tests: files whose path ends with this are taken for online-only cloud files. */
 extern const char *bd_test_online_only;
+/* Tests: files whose path ends with this are taken for files Windows
+ * encrypts (EFS); with bd_test_efs_unreadable set, reading such a file
+ * (a scan's or a backup's) fails, as it does for a Windows user other than
+ * the one it is encrypted for. */
+extern const char *bd_test_efs;
+/* What a backup logs when it cannot read a file Windows encrypts (%s: the file). */
+#define BD_WHY_EFS_UNREADABLE                                                                              \
+    "cannot read %s: Windows encrypts it, so only the Windows user it is encrypted for can read it; back up while " \
+    "signed in as that user"
+extern int bd_test_efs_unreadable;
+/* A path to read in place of the file at path for these tests: one that
+ * is not there, when it is taken for an EFS file it cannot read; NULL
+ * otherwise. */
+char *bd_test_efs_read_path(const char *path, int efs);
 /* Tests only: what a restore writes where it restores to fails as on a
  * disk that is full once this many more bytes are written (-1: off), or
  * as on a read-only disk (bd_test_dest_read_only). */

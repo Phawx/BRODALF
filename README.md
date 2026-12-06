@@ -292,7 +292,10 @@ as `name.v2.ext`, `name.v3.ext` and so on. Each copy is written under a
 temporary name, checked against its checksum, flushed to the drive, and only
 then given its real name, so a cut-off copy never looks like a real
 one. A file whose checksum has not changed is never copied again, whatever
-its date.
+its date. Empty folders in a backup root are made on the drive too, so a
+folder copied back off it by hand has them; one gone from the PC stays on
+the drive. Drives that hide names and extra places get none: a restore
+with BRODALF makes them from the database.
 
 So a backup root's folder on a drive holds the first copy made of each
 file: newer versions are in `.versions`, a moved or renamed file keeps its
@@ -337,6 +340,13 @@ the drive as `catalog-r<revision>.brodalf`, next to the older ones, once
 SQLite's own check of the database finds it sound. A database damaged
 inside is not copied: the copies on the drive stay the last good ones, and
 the backup says so, so you can recover from one of them.
+
+A file that is mostly empty space that takes no room (a virtual machine's
+disk, some databases: a *sparse* file) keeps that empty space out of its
+plain copies too, on drives that allow it, and whether it fits is weighed
+by the room it really takes. FAT32 and exFAT drives cannot leave space out,
+so there it takes its full size. Its checksum is of every byte, and it
+reads and restores the same either way.
 
 ![Drive full](docs/images/gui-drive-full.png)
 
@@ -540,7 +550,10 @@ and one per root (right-click it). One pattern per line, `*` and `?` as
 wildcards, a trailing `/` for folders only, and a `/` in the middle (like
 `Photos/Exports/`) or at the start (like `/big.vhdx`) for a path inside a
 backup root. A file that is newly left out shows among the deleted files,
-for you to keep or forget. **Largest files** and **Older versions using the
+for you to keep or forget. When a newer BRODALF leaves out more by default,
+opening a database adds those lines to its list for every backup root,
+even one you changed, but never a line you took out, and says once how
+many it added; a list you emptied stays empty. **Largest files** and **Older versions using the
 most space** (View menu) can leave a file out for you.
 
 Files in OneDrive or Dropbox are scanned like any other; one that is
@@ -622,6 +635,15 @@ more space.
 
 **Write the passphrase down somewhere safe.** Without it, nobody can read the
 encrypted copies, including you.
+
+**Files Windows encrypts** (a file or folder with *Encrypt contents to
+secure data* ticked in its properties) are readable only by you on this
+PC, but their copies on a drive that is not encrypted are plain files that
+anyone with the drive can read. A scan finds them, the file's details say
+so, and a scan and a backup say how many there are; set their folders to
+be encrypted by BRODALF to keep their copies encrypted too. Only the
+Windows user a file is encrypted for can read it, so a scan or backup run
+as another user says that this is why it cannot read the file.
 
 **Hiding names** is a choice for an encrypted drive or extra place, made
 when it is set up: tick **Also hide the names of the files and folders on

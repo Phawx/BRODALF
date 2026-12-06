@@ -2321,6 +2321,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the copy is there again as it was, so it counts again: %p", N_(L"The copy is there again as it was, so it counts again: %ls")},
     {"the folder %p has the name of BRODALF's own folder on the drives; its new copies go to %p instead",
      N_(L"The folder %ls has the name of BRODALF's own folder on the drives, so its new copies go to %ls instead.")},
+    {"cannot read %p: Windows encrypts it, so only the Windows user it is encrypted for can read it; keeping what the catalog "
+     "already knows",
+     N_(L"Could not read %ls: Windows encrypts it, so only the Windows user it is encrypted for can read it. What the database "
+        L"knows about it is kept."), 0},
+    {"cannot read %p: Windows encrypts it, so only the Windows user it is encrypted for can read it; back up while signed in as "
+     "that user",
+     N_(L"Could not read %ls: Windows encrypts it, so only the Windows user it is encrypted for can read it. Back up while signed "
+        L"in as that user."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
     {"cannot read %p", N_(L"Could not read %ls")},
@@ -2349,6 +2357,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot record the copies found gone: %s", N_(L"Could not record the copies found gone: %ls")},
     {"cannot record the copies found damaged or missing: %s", N_(L"Could not record the copies found damaged or missing: %ls")},
     {"cannot record the copies: %s", N_(L"Could not record the copies: %ls")},
+    {"cannot make the empty folder %p on the drive", N_(L"Could not make the empty folder %ls on the drive."), 0},
     {"catalog saved; %n files copied so far", NULL, CL_SAVED_SO_FAR},
     {"the catalog could not be saved during the backup (it is saved at the end): %s",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
@@ -3070,6 +3079,16 @@ static DWORD WINAPI worker(LPVOID arg)
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
         if (st.files_online_only) say(j, T(L" %lld online-only cloud files left alone (not downloaded)."), (long long)st.files_online_only);
+        {
+            /* Windows' own encryption does not go with the copies. */
+            int64_t efs = 0, efs_plain = 0;
+            if (bd_efs_files(g_cat, 0, &efs, &efs_plain) == BD_OK && efs_plain > 0)
+                say(j, TN(efs_plain, L" %lld file is encrypted by Windows, but its copies on drives that are not encrypted would not be. "
+                                     L"Set its folder to be encrypted by BRODALF (Encrypt it...) to keep them encrypted.",
+                          L" %lld files are encrypted by Windows, but their copies on drives that are not encrypted would not be. "
+                          L"Set their folders to be encrypted by BRODALF (Encrypt it...) to keep them encrypted."),
+                    (long long)efs_plain);
+        }
         if (st.files_cloud_changed)
             say(j, TN(st.files_cloud_changed, L" %lld of them changed in the cloud, so its newest version is not backed up.",
                       L" %lld of them changed in the cloud, so their newest versions are not backed up."),
@@ -3163,6 +3182,12 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
             if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
             if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
+            if (bs.files_efs_plain)
+                say(j, TN(bs.files_efs_plain, L" %lld file encrypted by Windows was copied without encryption, so anyone with this drive "
+                                              L"can read it. Set its folder to be encrypted by BRODALF (Encrypt it...) to encrypt its next copies.",
+                          L" %lld files encrypted by Windows were copied without encryption, so anyone with this drive can read them. "
+                          L"Set their folders to be encrypted by BRODALF (Encrypt it...) to encrypt their next copies."),
+                    (long long)bs.files_efs_plain);
             if (bs.files_need_passphrase)
                 say(j, TN(bs.files_need_passphrase, L" %lld file in a folder you chose to encrypt waits for the passphrase.",
                           L" %lld files in folders you chose to encrypt wait for the passphrase."),
@@ -3902,6 +3927,8 @@ typedef struct {
     int away;  /* not on this PC: its backup root is not there now, or it was deleted from its folder */
     int ghost; /* not on this PC, and no drive that is plugged in has it: faded, as Explorer fades a file whose tape is not loaded */
     int online_only; /* files: a cloud file not on this PC, see bd_node_info */
+    int efs;              /* files: Windows encrypts it, see bd_node_info */
+    int64_t data_bytes;   /* files with holes: the bytes that are data; -1 none */
 } node_ref;
 
 static void free_node_ref(node_ref *r)
@@ -4254,6 +4281,8 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->copies_plugged = widen(c->plugged);
     r->older_on = widen(c->older);
     r->online_only = c->info.online_only;
+    r->efs = c->info.efs;
+    r->data_bytes = c->info.data_bytes;
     if (c->label && *c->label && c->info.state == BD_STATE_OFFLINE) r->drive = widen(c->label);
     r->away = parent->away || c->info.state == BD_STATE_DELETED;
     set_ghost(r);
@@ -5779,6 +5808,19 @@ static void show_detail(void)
         if (en)
             kv_row(g_detail, KV_FACT, T(L"Encrypted"), L"%ls", en == 1 ? T(L"On every drive and extra place it is copied to")
                                                                        : T(L"With its folder, on every drive and extra place it is copied to"));
+        /* Windows' own encryption stays on this PC: a copy is plain unless
+         * BRODALF encrypts it. */
+        if (!r->is_dir && r->efs)
+            kv_row(g_detail, KV_FACT, T(L"Encrypted by Windows"), L"%ls",
+                   en ? T(L"Yes. BRODALF encrypts its copies too.")
+                      : T(L"Yes, but its copies on drives that are not encrypted are not. Set its folder to be encrypted by BRODALF "
+                          L"(Encrypt it...) to encrypt them."));
+    }
+    if (!r->is_dir && r->data_bytes >= 0 && r->size > r->data_bytes) {
+        wchar_t empty[64];
+        format_bytes(r->size - r->data_bytes, empty, 64);
+        kv_row(g_detail, KV_FACT, T(L"Empty space"),
+               T(L"%ls of it is empty and takes no room. Its copies leave that out too, except on FAT32 and exFAT drives."), empty);
     }
     if (!r->is_dir) {
         copy_list cl = {NULL, 0, 0};
@@ -19829,6 +19871,20 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     else
         log_append(T(L"Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed "
                    L"up until you press Back up."));
+    /* Lines BRODALF now leaves out by default, added to the saved list
+     * as the database opened: said once. */
+    int added = bd_skip_list_new_defaults(g_cat);
+    if (added > 0) {
+        wchar_t line[600];
+        swprintf(line, 600,
+                 TN(added,
+                    L"BRODALF now leaves out %d more kind of file by default, so it was added to your list in What to leave out. "
+                    L"Files already backed up that it matches show among the deleted files after the scan.",
+                    L"BRODALF now leaves out %d more kinds of files by default, so they were added to your list in What to leave "
+                    L"out. Files already backed up that they match show among the deleted files after the scan."),
+                 added);
+        log_append(line);
+    }
     if (g_pending.active) {
         wchar_t *d = widen(g_pending.dest), line[MAX_PATH * 2 + 300];
         swprintf(line, MAX_PATH * 2 + 300, T(L"A restore into %ls is still waiting for drives. Plug them in and press Continue on the "

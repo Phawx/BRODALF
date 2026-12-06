@@ -355,7 +355,9 @@ void bd_refresh_uncounted(bd_catalog *cat)
                  " AND EXISTS(SELECT 1 FROM root_disks rd WHERE " BD_SQL_HW_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT h.media_id, 2 FROM media_hardware h"
                  " WHERE h.health='failing';"
-                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;");
+                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;"
+                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 4 FROM media_test"
+                 " WHERE result='failed';");
 }
 
 static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
@@ -1309,6 +1311,10 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
             hashed = 1;
             stats->rehashed++;
             got = bd_store_fetch(store, rel, &path, &is_temp);
+            /* Read from the drive, not from what the PC kept of it when
+             * it was written: a copy written just now counts as read back
+             * only if the drive gives it back. */
+            if (got == 0 && !is_temp) bd_drop_cached(path);
             if (got == 0) hrc = bd_hash_copy(path, key, NULL, NULL, hash, NULL);
             bd_store_release(path, is_temp);
             if (hrc == -4) {

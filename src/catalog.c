@@ -233,7 +233,27 @@ static const char *SCHEMA_SQL =
      * leave it be. */
     "CREATE TABLE IF NOT EXISTS copy_changed("
     "  path TEXT PRIMARY KEY,"
-    "  times INTEGER NOT NULL);";
+    "  times INTEGER NOT NULL);"
+    /* Drive tests (drivetest.c): test data written across a drive's free
+     * space, read back after the drive was unplugged. result is the last
+     * test read back: a drive that failed holds less than it says, and its
+     * copies do not count until it passes one. seed is set while test data
+     * waits on the drive to be read back. Earlier versions of BRODALF do
+     * not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS media_test("
+    "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
+    "  result TEXT,"                     /* 'passed', 'failed'; NULL none read back yet */
+    "  tested_ms INTEGER,"
+    "  tested_bytes INTEGER,"            /* test data that test wrote */
+    "  good_bytes INTEGER,"
+    "  bad_bytes INTEGER,"
+    "  first_bad INTEGER,"               /* offset in the test data of the first wrong block; NULL none */
+    "  why TEXT,"                        /* failed: 'read' wrong or missing, 'write' refused, 'unreadable' */
+    "  seed TEXT,"                       /* the test data waiting on the drive: what it is made from */
+    "  file_bytes INTEGER,"              /* size of each test file but the last */
+    "  written_bytes INTEGER,"
+    "  written_ms INTEGER,"
+    "  free_bytes INTEGER);";            /* free space before it was written */
 
 /* How many of its own saves a database remembers (save_ids). */
 #define SAVE_HISTORY 2048

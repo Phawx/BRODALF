@@ -212,6 +212,20 @@ int bd_fsync(FILE *f)
     return fsync(fileno(f)) == 0 ? 0 : -1;
 }
 
+void bd_drop_cached(const char *path)
+{
+#ifdef POSIX_FADV_DONTNEED
+    char *p = dup_native(path);
+    int fd = p ? open(p, O_RDONLY | O_CLOEXEC) : -1;
+    free(p);
+    if (fd < 0) return;
+    posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+    close(fd);
+#else
+    (void)path;
+#endif
+}
+
 int bd_set_mtime(FILE *f, int64_t mtime_ns)
 {
     if (fflush(f) != 0) return -1;

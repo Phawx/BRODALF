@@ -1246,7 +1246,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         int known = 0;
         if (sqlite3_prepare_v2(cat->db,
                                "SELECT label, encrypted, secondary, COALESCE(limit_bytes,0), retired_ms IS NOT NULL,"
-                               " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok')"
+                               " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok'),"
+                               " (SELECT CASE WHEN result='failed' THEN 'failed' WHEN seed IS NOT NULL THEN 'written' END"
+                               "   FROM media_test WHERE media_id=media.id)"
                                " FROM media WHERE id=?",
                                -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, d->media_id);
@@ -1257,6 +1259,12 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 d->secondary = sqlite3_column_int(q, 2);
                 int64_t limit = sqlite3_column_int64(q, 3);
                 if (sqlite3_column_int(q, 4)) known = -1;
+                /* A drive test (drivetest.c): a drive that failed holds less
+                 * than it says, and test data that waits to be read back
+                 * fills the drive. */
+                const char *test = (const char *)sqlite3_column_text(q, 6);
+                if (known > 0 && test && !strcmp(test, "failed")) known = -2;
+                if (known > 0 && test && !strcmp(test, "written")) known = -3;
                 if (d->secondary && limit > 0) {
                     d->budget = limit - sqlite3_column_int64(q, 5);
                     if (d->budget < 0) d->budget = 0;
@@ -1265,9 +1273,21 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             sqlite3_finalize(q);
         }
         if (known == 0) s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
-        else if (known < 0)
+        else if (known == -1)
             s = n == 1 ? bd_fail(cat, BD_ERR_INVALID, "this drive is marked lost or broken, so nothing is backed up to it")
                        : bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
+        else if (known == -2)
+            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
+                                 "this drive failed the drive test: it holds less than it says, so nothing is backed up to it")
+                       : bd_fail(cat, BD_ERR_INVALID,
+                                 "\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
+                                 d->label);
+        else if (known == -3)
+            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
+                                 "this drive's test data waits to be read back: read it back or remove it before backing up to it")
+                       : bd_fail(cat, BD_ERR_INVALID,
+                                 "the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
+                                 d->label);
         else if (d->encrypted) need_key = 1;
     }
     if (s == BD_OK && need_key && !cat->have_key)

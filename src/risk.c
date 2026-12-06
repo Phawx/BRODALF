@@ -162,24 +162,34 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
     int n = t.copies < cap ? t.copies : cap;
     memset(out, 0, sizeof(*out) * (size_t)n);
     sqlite3_stmt *q;
+    /* cp: the file's good copies that count (by disk); rb: those of them
+     * read back since they were written. rb is looked for only when there
+     * are copies, through the same index. */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT cp, COUNT(*), COALESCE(SUM(size),0) FROM ("
-                           " SELECT n.size AS size, (SELECT " BD_SQL_COPIES("c") " FROM copies c"
+                           "SELECT cp, rb, COUNT(*), COALESCE(SUM(size),0) FROM ("
+                           " SELECT size, cp, CASE WHEN cp=0 THEN 0 ELSE (SELECT " BD_SQL_COPIES("c") " FROM copies c"
+                           "  WHERE c.version_id=v AND c.state='ok' AND c.last_full_check_ms IS NOT NULL AND " BD_SQL_COUNTS("c")
+                           ") END AS rb FROM ("
+                           " SELECT n.size AS size, n.current_version_id AS v, (SELECT " BD_SQL_COPIES("c") " FROM copies c"
                            "  WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp"
-                           " FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")"
-                           " GROUP BY cp",
+                           " FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") "))"
+                           " GROUP BY cp, rb",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out the backup sets");
     for (int k = 0; k < n; k++) out[k].set = k + 1;
     while (sqlite3_step(q) == SQLITE_ROW) {
-        int cp = sqlite3_column_int(q, 0);
-        int64_t files = sqlite3_column_int64(q, 1), bytes = sqlite3_column_int64(q, 2);
+        int cp = sqlite3_column_int(q, 0), rb = sqlite3_column_int(q, 1);
+        int64_t files = sqlite3_column_int64(q, 2), bytes = sqlite3_column_int64(q, 3);
         for (int k = 0; k < n; k++) {
             out[k].files_total += files;
             out[k].bytes_total += bytes;
             if (cp >= k + 1) {
                 out[k].files_done += files;
                 out[k].bytes_done += bytes;
+            }
+            if (cp >= k + 1 && rb >= k + 1) {
+                out[k].files_read_back += files;
+                out[k].bytes_read_back += bytes;
             }
         }
     }
@@ -192,12 +202,14 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
     if (n) *n = 0;
     if (!out || cap <= 0) return BD_OK;
     sqlite3_stmt *q;
+    /* A file has one copy of a version on a drive (UNIQUE(version_id,
+     * media_id)): rb is whether that copy was read back. */
     if (sqlite3_prepare_v2(cat->db,
-                           "WITH h AS (SELECT DISTINCT n.id AS nid, c.media_id AS mid FROM nodes n"
+                           "WITH h AS (SELECT n.id AS nid, c.media_id AS mid, c.last_full_check_ms IS NOT NULL AS rb FROM nodes n"
                            "  JOIN copies c ON c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c")
                            "  WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") "),"
-                           " r AS (SELECT mid, ROW_NUMBER() OVER (PARTITION BY nid ORDER BY mid) AS k FROM h)"
-                           " SELECT k, mid, COUNT(*) FROM r GROUP BY k, mid ORDER BY k, mid",
+                           " r AS (SELECT mid, rb, ROW_NUMBER() OVER (PARTITION BY nid ORDER BY rb DESC, mid) AS k FROM h)"
+                           " SELECT k, mid, COUNT(*), COALESCE(SUM(1-rb),0) FROM r GROUP BY k, mid ORDER BY k, mid",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drives make up each full copy");
     int got = 0;
@@ -205,6 +217,7 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
         out[got].set = sqlite3_column_int(q, 0);
         out[got].media_id = sqlite3_column_int64(q, 1);
         out[got].files = sqlite3_column_int64(q, 2);
+        out[got].files_unread = sqlite3_column_int64(q, 3);
         got++;
     }
     sqlite3_finalize(q);

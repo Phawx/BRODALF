@@ -1682,8 +1682,9 @@ static void theme_choose(int choice)
 
 /* JOB_REFRESH saves a change made in the window and reads the figures the
  * window shows again (see read_figures). It runs like the others, but has
- * no Stop: a save cannot be stopped half way. */
-typedef enum { JOB_DRIVES, JOB_SCAN, JOB_BACKUP, JOB_CHECK, JOB_RESTORE, JOB_VERIFY, JOB_SHADOW, JOB_COMPRESS, JOB_REFRESH } job_kind;
+ * no Stop: a save cannot be stopped half way. JOB_TEST is one step of a
+ * drive test (test_step). */
+typedef enum { JOB_DRIVES, JOB_SCAN, JOB_BACKUP, JOB_CHECK, JOB_RESTORE, JOB_VERIFY, JOB_SHADOW, JOB_COMPRESS, JOB_TEST, JOB_REFRESH } job_kind;
 #define SUMMARY_LEN 2048 /* room for the longer translations */
 
 /* A file a restore left alone because another file was already where it
@@ -1741,6 +1742,9 @@ typedef struct job {
     int from_shadow;    /* scan/backup: reads files in use from a shadow copy; the copy is removed after the last one */
     int compress_on;    /* compress: turn compression on (else off) */
     int just_written;   /* verify: only the copies not read back since they were written */
+    int test_step;      /* drive test: 1 write the test data (after setting up a new drive with label), 2 read it back, 3 remove it */
+    bd_drive_test_stats test; /* drive test: what it found */
+    int64_t test_removed; /* drive test, step 3: test files removed */
     int64_t copied, copied_to; /* backup to one drive: copies written, and to which drive */
     int64_t many_copied[16]; /* backup: copies written to each of many[] */
     int64_t damaged;    /* scan: files changed without their size or time changing */
@@ -2070,12 +2074,14 @@ static int g_ncards;
 static RECT g_card_rc[HD_MAX_CARDS + 1]; /* + the "more" card */
 static int g_ncard_shown, g_card_more;
 
-typedef struct { int64_t media_id, files; } hd_seg;
+typedef struct { int64_t media_id, files, unread; } hd_seg;
 typedef struct {
     int set;
     int64_t files_done, files_total, bytes_done, bytes_total;
+    int64_t files_read_back, bytes_read_back; /* of the done: read back from their drives */
     int nseg;
     hd_seg seg[16];
+    wchar_t tip[600];
 } hd_bar;
 static hd_bar g_hbars[MAX_SET_BARS];
 static int g_nhbars;
@@ -2456,6 +2462,22 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "copy them by hand, but BRODALF restores them as usual",
      NULL, CL_LONG_PATHS},
     {"\"%s\" is not at %p, where it was last, but at %p", N_(L"%ls is not at %ls, where it was last, but at %ls.")},
+    /* A drive test (bd_drive_test_write, _read). */
+    {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
+    {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
+    {"the drive refused the test data after %s: it failed the test", N_(L"The drive refused the test data after %ls, so it failed the test."), 0},
+    {"the drive was full after %s of the %s it had free: the test goes on with what fits",
+     N_(L"The drive was full after %ls of the %ls it had free. The test goes on with what fits."), 0},
+    {"test data written: %s in %n files; unplug the drive, plug it in again and read it back",
+     N_(L"Test data written: %ls (test files: %ls). Unplug the drive, plug it in again and read it back."), 0},
+    {"reading back %s of test data in %n files", N_(L"Reading back %ls of test data (test files: %ls)"), 0},
+    {"the drive passed the test: all %s of test data read back as written",
+     N_(L"The drive passed the test: all %ls of test data read back as written."), 0},
+    {"the drive failed the test: %s of the %s of test data read back wrong or not at all, the first %s into it; it holds less than it "
+     "says, and its copies do not count",
+     N_(L"The drive failed the test: %ls of the %ls of test data read back wrong or not at all, the first %ls into it. It holds less "
+        L"than it says, and its copies do not count."), 0},
+    {"%n test files could not be removed from the drive", N_(L"Test files that could not be removed from the drive: %ls."), 0},
 };
 
 /* What went wrong on a drive (the %e of a line). */
@@ -2697,9 +2719,11 @@ static void job_progress(void *ctx, const bd_progress *p)
     const char *ph = p->phase;
     const wchar_t *verb = strcmp(ph, "scan") == 0 ? T(L"Scanning") : strcmp(ph, "backup") == 0 ? T(L"Backing up")
                         : strcmp(ph, "restore") == 0 ? T(L"Restoring") : strcmp(ph, "verify") == 0 ? T(L"Checking copies")
+                        : strcmp(ph, "test write") == 0 ? T(L"Writing test data") : strcmp(ph, "test read") == 0 ? T(L"Reading the test data back")
                         : T(L"Checking copies");
     const wchar_t *unit = strcmp(ph, "scan") == 0 ? T(L"files looked at") : strcmp(ph, "backup") == 0 ? T(L"files copied")
-                        : strcmp(ph, "restore") == 0 ? T(L"files restored") : T(L"copies read");
+                        : strcmp(ph, "restore") == 0 ? T(L"files restored") : strcmp(ph, "test write") == 0 ? T(L"test files written")
+                        : strcmp(ph, "test read") == 0 ? T(L"test files read") : T(L"copies read");
     /* Which drive, and how many there are: a backup to several drives
      * starts over for each, and the line says so. */
     if ((strcmp(ph, "backup") == 0 || strcmp(ph, "restore") == 0) && g_job_dest[0]) verb = g_job_dest;
@@ -3292,6 +3316,61 @@ static DWORD WINAPI worker(LPVOID arg)
     case JOB_SHADOW:
         s = run_shadow(j);
         break;
+    case JOB_TEST: {
+        /* A drive set up just now is set up first, as for a backup. */
+        int64_t id = j->media_id;
+        if (j->label) {
+            s = bd_media_init(g_cat, j->root, j->label, j->flags, &id);
+            if (s == BD_OK) {
+                if (j->location && *j->location) bd_media_set_location(g_cat, id, j->location);
+                free(j->label);
+                j->label = NULL; /* a retry must not set it up again */
+                j->media_id = id;
+            }
+        }
+        if (s == BD_OK && g_stopping) s = BD_ERR_CANCELLED;
+        if (s != BD_OK) break;
+        wchar_t name[600], total[64];
+        media_name(id, name, 600);
+        memset(&j->test, 0, sizeof(j->test));
+        if (j->test_step == 3) {
+            s = bd_drive_test_remove(g_cat, id, &j->test_removed);
+            swprintf(j->summary, SUMMARY_LEN, TN(j->test_removed, L"Removed %lld test file from %ls. Nothing else on the drive was touched.",
+                                                 L"Removed %lld test files from %ls. Nothing else on the drive was touched."),
+                     (long long)j->test_removed, name);
+        } else if (j->test_step == 2) {
+            s = bd_drive_test_read(g_cat, id, &j->test, job_log, j);
+            format_bytes(j->test.bytes_bad, size, 64);
+            format_bytes(j->test.bytes_planned, total, 64);
+            if (j->test.passed)
+                swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name, total);
+            else
+                swprintf(j->summary, SUMMARY_LEN, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not at all. "
+                                                    L"Its copies do not count, and nothing is backed up to it."),
+                         name, size, total);
+            if (j->test.files_left)
+                say(j, TN(j->test.files_left, L" %lld test file could not be removed from it.", L" %lld test files could not be removed from it."),
+                    (long long)j->test.files_left);
+            else
+                say(j, T(L" Its test files were removed."));
+            j->n_problems = !j->test.passed;
+        } else {
+            s = bd_drive_test_write(g_cat, id, &j->test, job_log, j);
+            format_bytes(j->test.bytes_written, size, 64);
+            if (j->test.write_failed)
+                swprintf(j->summary, SUMMARY_LEN, T(L"%ls failed the drive test: it refused the test data after %ls. Its copies do not "
+                                                    L"count, and nothing is backed up to it."),
+                         name, size);
+            else
+                swprintf(j->summary, SUMMARY_LEN, T(L"Test data written to %ls: %ls. Unplug the drive, plug it in again and read it back."),
+                         name, size);
+            if (!j->test.write_failed && j->test.full_early)
+                say(j, T(L" The drive was full sooner than its free space said; reading back shows whether what fits is there."));
+            j->n_problems = j->test.write_failed;
+        }
+        j->n_tell = 0; /* the question after the test says it all */
+        break;
+    }
     case JOB_REFRESH:
         /* Saved below, like after every job; then the figures are read. */
         swprintf(j->summary, SUMMARY_LEN, L"%ls", j->saving ? T(L"Your changes are saved.") : T(L"Ready."));
@@ -3426,7 +3505,10 @@ static DWORD WINAPI worker(LPVOID arg)
     }
     }
     j->status = s;
-    if (s == BD_ERR_CANCELLED) {
+    if (s == BD_ERR_CANCELLED && j->kind == JOB_TEST) {
+        swprintf(j->summary, SUMMARY_LEN, L"%ls", j->test_step == 1 ? T(L"Stopped. The test data written so far was removed again.")
+                                                                   : T(L"Stopped. The test data stays on the drive, to be read back later."));
+    } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
     } else if (s != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
@@ -3532,7 +3614,8 @@ static void set_busy(int busy)
 static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(L"Scanning your backup roots..."),
                                        N_(L"Backing up..."), N_(L"Checking every copy on the drive..."), N_(L"Restoring..."),
                                        N_(L"Checking copies not checked lately..."), N_(L"Reading files that are in use from a shadow copy..."),
-                                       N_(L"Compressing the copies on the drive..."), N_(L"Saving your changes and updating the figures...")};
+                                       N_(L"Compressing the copies on the drive..."), N_(L"Testing the drive..."),
+                                       N_(L"Saving your changes and updating the figures...")};
 
 static void start_next_job(void)
 {
@@ -3555,6 +3638,21 @@ static void start_next_job(void)
         wchar_t name[600];
         media_name(j->media_id, name, 600); /* the worker has not started yet */
         swprintf(what_buf, 700, T(L"Checking what was just written to %ls..."), name);
+        what = what_buf;
+    }
+    if (j->kind == JOB_TEST) {
+        wchar_t name[600];
+        if (j->label) {
+            wchar_t *w = widen(j->label); /* set up by the job itself */
+            swprintf(name, 600, L"%ls", w ? w : L"");
+            free(w);
+        } else {
+            media_name(j->media_id, name, 600);
+        }
+        swprintf(what_buf, 700, j->test_step == 2 ? T(L"Reading the test data back from %ls...")
+                               : j->test_step == 3 ? T(L"Removing the test data from %ls...")
+                                                   : T(L"Writing test data to %ls..."),
+                 name);
         what = what_buf;
     }
     /* The job panel says what a job does; a refresh, which it does not
@@ -5015,12 +5113,20 @@ typedef struct {
     int check_due;
     int secondary;       /* an extra place for starred files */
     int64_t limit_bytes; /* its size limit; 0 none */
-    int uncounted;       /* its copies do not count: 1 on a backup root's disk, 2 its health data says failing */
+    int uncounted;       /* its copies do not count: 1 on a backup root's disk, 2 its health data says failing, 3 its ID is on two disks, 4 it failed a drive test */
+    int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
     bd_drive_hw hw;
 } drive_snap;
 
 typedef struct { drive_snap *items; int n, cap; } drive_list;
+
+/* A drive test keeps backups off this drive: it failed one, or its test
+ * data waits to be read back. */
+static int test_holds(const drive_snap *d)
+{
+    return d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED || d->drive_test == BD_DRIVE_TEST_WAITING;
+}
 
 static int drive_snap_cb(void *ctx, const bd_media_info *m)
 {
@@ -5043,6 +5149,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->encrypted = m->encrypted;
     d->hide_names = m->hide_names;
     d->uncounted = m->uncounted;
+    d->drive_test = m->drive_test;
     snprintf(d->same_disk, sizeof(d->same_disk), "%s", m->same_disk_as ? m->same_disk_as : "");
     d->last_seen_ms = m->last_seen_ms;
     d->total = m->total_bytes;
@@ -5380,6 +5487,9 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     if (d->uncounted == 3)
         return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. A check of "
                  L"every copy on it makes them count again.");
+    if (d->uncounted == 4)
+        return T(L"Its copies do not count: it failed the drive test, so it holds less than it says, or loses what is written "
+                 L"to it. Nothing more is backed up to it until it passes the test again.");
     if (*d->same_disk) {
         wchar_t *other = widen(d->same_disk);
         swprintf(buf, n, T(L"It is on the same disk as %ls, so copies on the two count as one."), other);
@@ -6011,6 +6121,21 @@ static void drive_form(HWND lv, const drive_snap *d)
         const wchar_t *counts = count_note(d, cbuf, 400);
         if (!counts && d->uncounted == 2 && !d->lost_ms) counts = T(L"Its copies do not count: its health data says the disk is failing.");
         if (counts) kv_row(lv, KV_FACT, T(L"Copies count"), L"%ls", counts);
+    }
+    if (is_drive && !d->secondary && d->drive_test != BD_DRIVE_TEST_NONE && g_cat && !g_busy) {
+        bd_drive_test_info ti;
+        memset(&ti, 0, sizeof(ti));
+        if (bd_drive_test_get(g_cat, d->id, &ti) != BD_OK) {
+            /* not read: nothing said */
+        } else if (ti.state == BD_DRIVE_TEST_WAITING) {
+            format_time_ms(ti.written_ms, when, 64);
+            format_bytes(ti.bytes_written, a, 64);
+            kv_row(lv, KV_FACT, T(L"Drive test"), T(L"Test data written %ls (%ls): waits to be read back"), when, a);
+        } else if (ti.state != BD_DRIVE_TEST_NONE) {
+            format_time_ms(ti.tested_ms, when, 64);
+            kv_row(lv, KV_FACT, T(L"Drive test"),
+                   ti.failed ? T(L"Failed %ls: it holds less than it says") : T(L"Passed %ls: all test data read back as written"), when);
+        }
     }
     format_time_ms(d->added_ms, when, 64);
     kv_row(lv, KV_FACT, T(L"Set up"), TN(d->copies, L"%ls, %lld copy recorded", L"%ls, %lld copies recorded"), when, (long long)d->copies);
@@ -7517,7 +7642,7 @@ static int show_changed(int64_t media_id)
     g_table_everywhere = bd_backup_preview(g_cat, media_id, 0, &pv) == BD_OK && pv.held_everywhere;
     drive_list dl = load_drives();
     const drive_snap *d = find_drive(&dl, media_id);
-    if (d && d->connected && !d->lost_ms) { /* not plugged in: nothing to back up to now */
+    if (d && d->connected && !d->lost_ms && !test_holds(d)) { /* not plugged in: nothing to back up to now */
         wchar_t *w = widen(d->label);
         swprintf(b, 200, T(L"Back up these changes to %ls"), w ? w : L"");
         free(w);
@@ -7570,6 +7695,9 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
         swprintf(out, cap, TN(n, L"Changing the compression finished with %lld problem.",
                               L"Changing the compression finished with %lld problems."), n);
         break;
+    case JOB_TEST:
+        swprintf(out, cap, L"%ls", T(L"The drive failed the test."));
+        break;
     default:
         swprintf(out, cap, TN(n, L"Finished with %lld problem.", L"Finished with %lld problems."), n);
         break;
@@ -7580,7 +7708,8 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
  * answering)? Its folder is gone. */
 static int job_drive_gone(const job *j)
 {
-    if (j->kind != JOB_BACKUP && j->kind != JOB_CHECK && j->kind != JOB_VERIFY && j->kind != JOB_COMPRESS) return 0;
+    if (j->kind != JOB_BACKUP && j->kind != JOB_CHECK && j->kind != JOB_VERIFY && j->kind != JOB_COMPRESS && j->kind != JOB_TEST)
+        return 0;
     int gone = 0;
     drive_list dl = load_drives();
     for (int i = 0; i < dl.n && !gone; i++) {
@@ -8262,6 +8391,116 @@ static void enqueue_verify(int64_t id)
     enqueue(v);
 }
 
+/* One step of a drive test: 1 write the test data, 2 read it back, 3
+ * remove it. The test data is not encrypted: no passphrase. */
+static void enqueue_test(int64_t id, int step)
+{
+    job *t = new_job(JOB_TEST);
+    if (!t) return;
+    t->media_id = id;
+    t->test_step = step;
+    enqueue(t);
+}
+
+/* What a drive test is, for the questions that offer one. */
+static const wchar_t *test_explained(void)
+{
+    return T(L"Some drives, mostly cheap USB sticks and memory cards, say they are bigger than they are and quietly lose what goes "
+             L"past their real size. The test fills the free space on the drive with test data, less what BRODALF keeps free there. "
+             L"Then you unplug the drive and plug it in again, and BRODALF reads it all back, compares it and removes its own test "
+             L"files. On a big drive this takes hours, and you can stop it. Nothing is backed up to the drive until the test data "
+             L"is read back. On a drive that holds less than it says, the test data can overwrite what is already on it.");
+}
+
+/* Setting up the whole drive at root: test it first? 1 test it, 0 back up
+ * without, -1 cancel. Not asked for a network drive. */
+static int ask_drive_test_first(const char *root)
+{
+    wchar_t *w = widen(root), vroot[8], freeb[64], head[300], content[2000];
+    if (!w || !w[0]) {
+        free(w);
+        return 0;
+    }
+    swprintf(vroot, 8, L"%lc:\\", w[0]);
+    free(w);
+    ULARGE_INTEGER avail, total, all_free;
+    if (GetDriveTypeW(vroot) == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
+    format_bytes((int64_t)avail.QuadPart, freeb, 64);
+    swprintf(head, 300, T(L"Test the drive at %ls before backing up to it?"), vroot);
+    swprintf(content, 2000, T(L"%ls\n\nIt has %ls free."), test_explained(), freeb);
+    TASKDIALOG_BUTTON b[2] = {
+        {4330, T(L"Test it first\nWrites the test data now. Once it is read back and the drive passed, BRODALF offers to back up.")},
+        {4331, T(L"Back up without testing\nYou can test it later from its menu under Local backups.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_INFORMATION_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4331;
+    int pressed = IDCANCEL;
+    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 0;
+    return pressed == 4330 ? 1 : pressed == 4331 ? 0 : -1;
+}
+
+/* A step of a drive test ended well: what it found, and what comes next. */
+static void after_test(const job *j)
+{
+    wchar_t name[600], msg[2400];
+    media_name(j->media_id, name, 600);
+    if (j->test_step == 1) {
+        if (j->test.write_failed) {
+            swprintf(msg, 2400, T(L"%ls failed the drive test: it refused the test data. Its copies do not count, and nothing is "
+                                  L"backed up to it. Use another drive."),
+                     name);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            return;
+        }
+        swprintf(msg, 2400, T(L"The test data is written to %ls. Unplug the drive now and plug it in again: BRODALF then offers to "
+                              L"read the test data back. That way what is read comes from the drive itself, not from what Windows "
+                              L"or the drive kept in memory. Nothing is backed up to it until then.\n\nRead it back now instead, "
+                              L"because the drive cannot be unplugged?"),
+                 name);
+        if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO | MB_DEFBUTTON2, T(L"Read it back now"), T(L"I will unplug it")) == IDYES)
+            enqueue_test(j->media_id, 2);
+        return;
+    }
+    if (j->test_step != 2) return;
+    wchar_t total[64], bad[64], left[300] = L"";
+    format_bytes(j->test.bytes_planned, total, 64);
+    format_bytes(j->test.bytes_bad, bad, 64);
+    if (j->test.files_left)
+        swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: Test the drive... in its menu removes them.",
+                               L" %lld of its test files could not be removed: Test the drive... in its menu removes them."),
+                 (long long)j->test.files_left);
+    if (!j->test.passed) {
+        swprintf(msg, 2400, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not at all. It holds less "
+                              L"than it says, or loses what is written to it. Its copies do not count, and nothing is backed up "
+                              L"to it: use another drive.%ls"),
+                 name, bad, total, left);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        return;
+    }
+    swprintf(msg, 2400, T(L"%ls passed the drive test: all %ls of test data read back as written.%ls\n\nBack up to it now?"), name,
+             total, left);
+    if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Back up now"), T(L"Not now")) == IDYES &&
+        (!media_encryption(j->media_id).encrypted || unlock_ui(T(L"This drive is encrypted. Enter the passphrase to back up to it.")))) {
+        job *b = new_job(JOB_BACKUP);
+        if (b) {
+            b->media_id = j->media_id;
+            start_backup(b, 1);
+        }
+    }
+}
+
 /* A backup that wrote copies to drives still plugged in ended: offer, with
  * the button beside the bar, to read them back. It starts nothing. */
 static void offer_read_back(const job *j)
@@ -8675,7 +8914,7 @@ static void after_backup(job *j)
     }
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (!d->connected || d->lost_ms || d->secondary || d->id == j->media_id || strcmp(d->kind, "drive") != 0) continue;
+        if (!d->connected || d->lost_ms || d->secondary || test_holds(d) || d->id == j->media_id || strcmp(d->kind, "drive") != 0) continue;
         if (!best || d->freeb > best->freeb) best = d;
     }
     if (best) {
@@ -9387,10 +9626,55 @@ static void offer_found_check(int64_t id)
     if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) && pressed == 4210) enqueue_check(id);
 }
 
+/* A disk BRODALF does not know was plugged in at root while the test data
+ * of one drive, not plugged in, waits to be read back: it may be that
+ * drive, which lost what BRODALF wrote to it to know it again. Asks; 1 when
+ * it was that drive (it failed the test). */
+static int unknown_is_tested_drive(const wchar_t *root)
+{
+    drive_list dl = load_drives();
+    const drive_snap *w = NULL;
+    int n = 0;
+    for (int i = 0; i < dl.n; i++) {
+        const drive_snap *d = &dl.items[i];
+        if (strcmp(d->kind, "drive") == 0 && !d->connected && !d->lost_ms && !d->secondary && d->drive_test == BD_DRIVE_TEST_WAITING) {
+            w = d;
+            n++;
+        }
+    }
+    int yes = 0;
+    if (n == 1) {
+        wchar_t name[600], msg[1800];
+        drive_name(w->label, w->location, name, 600);
+        swprintf(msg, 1800, T(L"Is the disk just plugged in at %ls the drive %ls?\n\nBRODALF does not know the disk at %ls, while the test "
+                              L"data on %ls waits to be read back. If it is that drive, it lost what BRODALF wrote to it to know it "
+                              L"again: it failed the test, its copies stop counting, and nothing is backed up to it."),
+                 root, name, root, name);
+        if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"It is that drive"), T(L"It is another disk")) == IDYES) {
+            if (bd_drive_test_unreadable(g_cat, w->id) == BD_OK) {
+                yes = 1;
+                ui_save();
+                swprintf(msg, 1800, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
+                                      L"nothing is backed up to it. Use another drive."),
+                         name);
+                log_append(msg);
+                MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+                update_drives_label();
+            } else {
+                wchar_t *e = widen(bd_catalog_error(g_cat));
+                MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+                free(e);
+            }
+        }
+    }
+    free(dl.items);
+    return yes;
+}
+
 static void after_drives(job *j)
 {
-    int64_t due[16];
-    int n_due = 0;
+    int64_t due[16], waiting[16];
+    int n_due = 0, n_waiting = 0;
     for (int i = 0; i < j->n_new; i++) {
         media_one o;
         memset(&o, 0, sizeof(o));
@@ -9404,6 +9688,8 @@ static void after_drives(job *j)
         if (o.info.lost_ms)
             wcsncat(line, T(L" It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., "
                           L"choose it and press Found it."), 1399 - wcslen(line));
+        else if (o.info.drive_test == BD_DRIVE_TEST_WAITING && !o.info.secondary && n_waiting < 16)
+            waiting[n_waiting++] = o.id; /* its test data first; a check can wait */
         else if (o.info.check_due && n_due < 16)
             due[n_due++] = o.id;
         if (g_pending.active && pending_needs(o.id))
@@ -9429,6 +9715,13 @@ static void after_drives(job *j)
                 offer_found_check(j->new_ids[i]);
                 break;
             }
+    /* A drive plugged in again whose test data waits: read it back now. */
+    for (int i = 0; i < n_waiting; i++) {
+        wchar_t name[600], msg[1200];
+        media_name(waiting[i], name, 600);
+        swprintf(msg, 1200, T(L"%ls is plugged in again, and its test data waits to be read back.\n\nRead it back now?"), name);
+        if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Read it back now"), T(L"Not now")) == IDYES) enqueue_test(waiting[i], 2);
+    }
     for (int i = 0; i < n_due; i++) {
         if (check_offered(due[i])) continue;
         media_one o;
@@ -9443,6 +9736,7 @@ static void after_drives(job *j)
                             L"it is opened again.)"), name, since);
         if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Check it now"), T(L"Not now")) == IDYES) enqueue_check(due[i]);
     }
+    if (j->n_other == 1 && unknown_is_tested_drive(j->other[0])) return;
     for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
 }
 
@@ -10932,6 +11226,16 @@ static void add_disk_at(char *root)
                 if (!ok) { job_free(j); return; }
                 j->flags = BD_MEDIA_ENCRYPTED | (g_label_hide ? BD_MEDIA_HIDE_NAMES : 0);
             }
+            /* A whole drive: test that it holds what it says first? Asked,
+             * never started by itself. */
+            if (whole) {
+                int t = ask_drive_test_first(j->root);
+                if (t < 0) { job_free(j); return; }
+                if (t > 0) {
+                    j->kind = JOB_TEST;
+                    j->test_step = 1;
+                }
+            }
             enqueue(j);
             return;
         }
@@ -11950,13 +12254,24 @@ static int fill_menu_cb(void *ctx, const bd_media_info *m)
     else if (m->space_ms > 0) swprintf(text, 700, T(L"Not plugged in. %ls free when last seen (%ls)"), freeb, when);
     else swprintf(text, 700, T(L"Not plugged in"));
     AppendMenuW(sub, MF_STRING | MF_GRAYED, 0, text);
+    if (!lost && m->drive_test == BD_DRIVE_TEST_WAITING)
+        AppendMenuW(sub, MF_STRING | MF_GRAYED, 0, T(L"Its test data waits to be read back"));
+    else if (!lost && (m->uncounted == 4 || m->drive_test == BD_DRIVE_TEST_FAILED))
+        AppendMenuW(sub, MF_STRING | MF_GRAYED, 0, T(L"Failed the drive test: its copies do not count"));
     AppendMenuW(sub, MF_SEPARATOR, 0, NULL);
     AppendMenuW(sub, MF_STRING | (m->connected && !lost ? 0 : MF_GRAYED), base + 0, T(L"Back up to it now"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 2, T(L"Check every copy on it"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 1, T(L"Check copies not checked lately"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 6, T(L"Open in Explorer"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 4, T(L"Compress the copies on it..."));
-    if (!m->connected && !lost) AppendMenuW(sub, MF_STRING, base + 7, T(L"It is in another folder now: find it..."));
+    /* Slot 7: the drive test while it is plugged in, else finding it. */
+    if (m->connected && !lost && !m->secondary)
+        AppendMenuW(sub, MF_STRING, base + 7,
+                    m->drive_test == BD_DRIVE_TEST_WAITING ? T(L"Read back or remove the test data...") : T(L"Test the drive..."));
+    else if (!m->connected && !lost)
+        AppendMenuW(sub, MF_STRING, base + 7,
+                    m->drive_test == BD_DRIVE_TEST_WAITING ? T(L"Plugged in again but not found, or in another folder now...")
+                                                           : T(L"It is in another folder now: find it..."));
     AppendMenuW(sub, MF_SEPARATOR, 0, NULL);
     AppendMenuW(sub, MF_STRING, base + 3, T(L"Where it stands, name, where it is kept, hardware details..."));
     AppendMenuW(sub, MF_STRING, base + 5, lost ? T(L"Found it: count its copies again") : T(L"Mark it lost or broken..."));
@@ -12473,12 +12788,111 @@ static void find_drive_elsewhere(const drive_snap *d)
     enqueue(j);
 }
 
+/* A drive's test, from its menu: test it, or read back or remove the test
+ * data that waits on it. A drive whose test data waits and that is not
+ * found: it may have lost what BRODALF wrote to it to know it again. */
+static void drive_test_ui(const drive_snap *d)
+{
+    wchar_t name[600], head[800], content[2400], a[64], when[64];
+    drive_name(d->label, d->location, name, 600);
+    bd_drive_test_info ti;
+    memset(&ti, 0, sizeof(ti));
+    if (bd_drive_test_get(g_cat, d->id, &ti) != BD_OK) return;
+    TASKDIALOG_BUTTON b[2];
+    int nb = 0;
+    if (!d->connected) {
+        if (ti.state != BD_DRIVE_TEST_WAITING) return;
+        swprintf(head, 800, T(L"Was %ls plugged in again, but not found?"), name);
+        swprintf(content, 2400, L"%ls",
+                 T(L"Its test data waits to be read back. A drive that holds less than it says often loses what BRODALF wrote to it to "
+                   L"know it again: plugged in again, it does not show up, Windows asks to format it, or BRODALF does not know it. "
+                   L"Then it failed the test: its copies stop counting, and nothing is backed up to it."));
+        b[nb++] = (TASKDIALOG_BUTTON){4320, T(L"It was not found\nRecord that it failed the drive test.")};
+        b[nb++] = (TASKDIALOG_BUTTON){4321, T(L"It is in another folder now\nChoose the folder that holds its BRODALF folder.")};
+    } else if (ti.state == BD_DRIVE_TEST_WAITING) {
+        format_time_ms(ti.written_ms, when, 64);
+        format_bytes(ti.bytes_written, a, 64);
+        swprintf(head, 800, T(L"What should BRODALF do with the test data on %ls?"), name);
+        swprintf(content, 2400, T(L"%ls of test data was written %ls. Read it back after the drive was unplugged and plugged in "
+                                  L"again, so what is read comes from the drive itself."),
+                 a, when);
+        b[nb++] = (TASKDIALOG_BUTTON){4322, T(L"Read it back\nCompares it with what was written, then removes the test files.")};
+        b[nb++] = (TASKDIALOG_BUTTON){4323, T(L"Remove it without reading it back\nDeletes BRODALF's own test files and nothing else, "
+                                              L"and forgets this test.")};
+    } else {
+        swprintf(head, 800, T(L"Test whether %ls holds what it says?"), name);
+        format_bytes(d->freeb, a, 64);
+        swprintf(content, 2400, T(L"%ls\n\nIt has %ls free."), test_explained(), a);
+        if (ti.tested_ms) {
+            format_time_ms(ti.tested_ms, when, 64);
+            size_t k = wcslen(content);
+            swprintf(content + k, 2400 - k, ti.failed ? T(L" It failed the last test, %ls.") : T(L" It passed the last test, %ls."), when);
+        }
+        b[nb++] = (TASKDIALOG_BUTTON){4324, T(L"Test it\nWrites the test data now.")};
+        if (ti.files_on_drive > 0)
+            b[nb++] = (TASKDIALOG_BUTTON){4323, T(L"Remove the test files left on it\nDeletes BRODALF's own test files and nothing else.")};
+    }
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = (UINT)nb;
+    tc.pButtons = b;
+    tc.nDefaultButton = b[0].nButtonID;
+    int pressed = IDCANCEL;
+    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (pressed == 4320) {
+        if (bd_drive_test_unreadable(g_cat, d->id) != BD_OK) {
+            wchar_t *e = widen(bd_catalog_error(g_cat));
+            MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+            free(e);
+            return;
+        }
+        if (ui_save() == BD_OK) {
+            swprintf(content, 2400, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
+                                      L"nothing is backed up to it."),
+                     name);
+            log_append(content);
+        }
+        update_drives_label();
+        rebuild_tree();
+        show_detail();
+    } else if (pressed == 4321) {
+        find_drive_elsewhere(d);
+    } else if (pressed == 4322) {
+        enqueue_test(d->id, 2);
+    } else if (pressed == 4323) {
+        enqueue_test(d->id, 3);
+    } else if (pressed == 4324) {
+        enqueue_test(d->id, 1);
+    }
+}
+
 static void drive_action(int64_t id, int action)
 {
     drive_list dl = load_drives();
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
-    if (action == 0) {
+    if (action == 0 && !d->lost_ms && d->drive_test == BD_DRIVE_TEST_WAITING) {
+        wchar_t name[600], msg[1200];
+        drive_name(d->label, d->location, name, 600);
+        swprintf(msg, 1200, T(L"The test data on %ls waits to be read back, so nothing is backed up to it until then.\n\nRead it back now?"),
+                 name);
+        if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Read it back now"), T(L"Not now")) == IDYES) enqueue_test(id, 2);
+    } else if (action == 0 && !d->lost_ms && test_holds(d)) {
+        wchar_t name[600], msg[1200];
+        drive_name(d->label, d->location, name, 600);
+        swprintf(msg, 1200, T(L"%ls failed the drive test, so nothing is backed up to it. If you think the test went wrong, test it again "
+                              L"from its menu: once it passes, its copies count again."),
+                 name);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+    } else if (action == 0) {
         if (!d->lost_ms && (!d->encrypted || unlock_ui(T(L"This drive is encrypted. Enter the passphrase to back up to it.")))) {
             job *j = new_job(JOB_BACKUP);
             if (j) {
@@ -12504,7 +12918,9 @@ static void drive_action(int64_t id, int action)
         wchar_t *root = widen(d->root);
         if (root) open_in_explorer(root);
         free(root);
-    } else if (action == 7 && !d->connected) {
+    } else if (action == 7 && (d->connected || d->drive_test == BD_DRIVE_TEST_WAITING)) {
+        drive_test_ui(d);
+    } else if (action == 7) {
         find_drive_elsewhere(d);
     }
     free(dl.items);
@@ -15896,11 +16312,15 @@ static void cmd_backup_all(int offer_scan)
 {
     drive_list dl = load_drives();
     int64_t ids[16];
-    int n = 0, places = 0, encrypted = 0, left_out = 0;
+    int n = 0, places = 0, encrypted = 0, left_out = 0, tested = 0;
     char sealed[16] = {0}, place[16] = {0};
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0 || !d->connected || d->lost_ms) continue;
+        if (test_holds(d)) { /* the core would refuse the whole backup */
+            tested++;
+            continue;
+        }
         if (n == 16) { left_out++; continue; }
         sealed[n] = (char)(d->encrypted != 0);
         place[n] = (char)(d->secondary != 0);
@@ -15909,9 +16329,22 @@ static void cmd_backup_all(int offer_scan)
         if (d->encrypted) encrypted++;
     }
     free(dl.items);
+    if (!n && tested) {
+        MessageBoxW(g_main, T(L"Nothing is backed up to the drives plugged in now: they failed the drive test, or their test data waits "
+                              L"to be read back. Their menus under Local backups say which, and what to do."),
+                    APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     if (!n) {
         no_drive_message();
         return;
+    }
+    if (tested) {
+        wchar_t line[300];
+        swprintf(line, 300, TN(tested, L"%d drive is left out of this backup: it failed the drive test, or its test data waits to be read back.",
+                               L"%d drives are left out of this backup: they failed the drive test, or their test data waits to be read back."),
+                 tested);
+        log_append(line);
     }
     bd_encrypt_stats es;
     memset(&es, 0, sizeof(es));
@@ -16322,6 +16755,16 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         }
         return;
     }
+    if (d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED) {
+        c->tone = TONE_BAD;
+        swprintf(c->chip, 120, L"%ls", T(L"Failed the drive test"));
+        return;
+    }
+    if (d->drive_test == BD_DRIVE_TEST_WAITING) {
+        c->tone = TONE_WARN;
+        swprintf(c->chip, 120, L"%ls", T(L"Test data to read back"));
+        return;
+    }
     if (replace_advice(d)) {
         c->tone = TONE_BAD;
         swprintf(c->chip, 120, L"%ls", T(L"Health warning"));
@@ -16398,12 +16841,32 @@ static void header_bars_refresh(void)
         b->files_total = s->files_total;
         b->bytes_done = s->bytes_done;
         b->bytes_total = s->bytes_total;
+        b->files_read_back = s->files_read_back;
+        b->bytes_read_back = s->bytes_read_back;
         for (int k = 0; k < g_figs->nsd && b->nseg < 16; k++)
             if (g_figs->sd[k].set == s->set && g_figs->sd[k].files > 0) {
                 b->seg[b->nseg].media_id = g_figs->sd[k].media_id;
                 b->seg[b->nseg].files = g_figs->sd[k].files;
+                b->seg[b->nseg].unread = g_figs->sd[k].files_unread;
                 b->nseg++;
             }
+        /* What the two shades mean, over the bar. */
+        wchar_t a[64], t[64];
+        format_bytes(b->bytes_read_back, a, 64);
+        format_bytes(b->bytes_done - b->bytes_read_back, t, 64);
+        swprintf(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
+                                 L"Read back from the drive: %lld files (%ls)."),
+                 (long long)b->files_read_back, a);
+        if (b->files_done > b->files_read_back) {
+            tip_line(b->tip, 600,
+                     TN(b->files_done - b->files_read_back,
+                        L"Written, not read back yet (striped): %lld file (%ls). Its checksum was right as it was written; "
+                        L"Check drive... reads it back from the drive, best after the drive was unplugged and plugged in again.",
+                        L"Written, not read back yet (striped): %lld files (%ls). Their checksums were right as they were "
+                        L"written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged "
+                        L"in again."),
+                     (long long)(b->files_done - b->files_read_back), t);
+        }
     }
 }
 
@@ -16426,7 +16889,7 @@ static void header_refresh(void)
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
-                    if (d->connected && !d->lost_ms && g->has_pv && g->pv.files_to_copy > best_files) {
+                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.files_to_copy > best_files) {
                         best_files = g->pv.files_to_copy;
                         best_bytes = g->pv.bytes_to_copy;
                         best_id = d->id;
@@ -16591,6 +17054,7 @@ static RECT g_hd_icon, g_hd_title, g_hd_sub, g_hd_bars, g_hd_goal;
 static int g_hd_label_w, g_hd_right_w, g_hd_bar_row, g_hd_compact;
 static int g_hd_small; /* a low window (under about 760 px): one-line drive cards, less padding */
 static int g_card_tools; /* tooltips added for the cards */
+static int g_bar_tools;  /* and for the full-copy bars */
 static int g_card_hot = -1;
 
 #define CARD_MORE HD_MAX_CARDS
@@ -16831,6 +17295,26 @@ static void header_tooltips(void)
         SendMessageW(g_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
         g_card_tools = i + 1;
     }
+    for (int i = 0; i < g_bar_tools; i++) {
+        memset(&ti, 0, sizeof(ti));
+        ti.cbSize = sizeof(ti);
+        ti.hwnd = g_header;
+        ti.uId = (UINT_PTR)(2000 + i);
+        SendMessageW(g_tip, TTM_DELTOOLW, 0, (LPARAM)&ti);
+    }
+    g_bar_tools = 0;
+    for (int i = 0; i < g_nhbars && !IsRectEmpty(&g_hd_bars); i++) {
+        memset(&ti, 0, sizeof(ti));
+        ti.cbSize = sizeof(ti);
+        ti.uFlags = TTF_SUBCLASS;
+        ti.hwnd = g_header;
+        ti.uId = (UINT_PTR)(2000 + i);
+        SetRect(&ti.rect, g_hd_bars.left, g_hd_bars.top + i * g_hd_bar_row, g_hd_bars.right,
+                g_hd_bars.top + (i + 1) * g_hd_bar_row);
+        ti.lpszText = LPSTR_TEXTCALLBACKW;
+        SendMessageW(g_tip, TTM_ADDTOOLW, 0, (LPARAM)&ti);
+        g_bar_tools = i + 1;
+    }
 }
 
 static void header_layout(void)
@@ -16867,6 +17351,7 @@ static const wchar_t *job_chip(void)
     case JOB_CHECK:
     case JOB_VERIFY: return T(L"Checking...");
     case JOB_COMPRESS: return T(L"Compressing...");
+    case JOB_TEST: return T(L"Testing...");
     }
     return T(L"In use...");
 }
@@ -16879,10 +17364,17 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     RECT lr = {x, y, x + g_hd_label_w, y + row};
     draw_str(dc, g_font_semi, ui_text(), label, lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     int complete = b->files_total > 0 && b->files_done >= b->files_total;
+    int64_t unread = b->files_done - b->files_read_back;
     format_bytes(b->bytes_done, a, 64);
     format_bytes(b->bytes_total, t, 64);
     if (b->files_total == 0) swprintf(info, 300, L"%ls", T(L"Nothing to back up yet"));
+    else if (complete && unread > 0)
+        swprintf(info, 300, TN(unread, L"Complete; %lld file not read back yet", L"Complete; %lld files not read back yet"),
+                 (long long)unread);
     else if (complete) swprintf(info, 300, TN(b->files_total, L"Complete: %lld file (%ls)", L"Complete: %lld files (%ls)"), (long long)b->files_total, t);
+    else if (unread > 0)
+        swprintf(info, 300, TN(unread, L"%lld of %lld files, %lld not read back yet", L"%lld of %lld files, %lld not read back yet"),
+                 (long long)b->files_done, (long long)b->files_total, (long long)unread);
     else swprintf(info, 300, T(L"%lld of %lld files (%ls of %ls)"), (long long)b->files_done, (long long)b->files_total, a, t);
     int bar_l = x + g_hd_label_w + S(12), bar_r = right - g_hd_right_w - S(12);
     RECT ir = {bar_r + S(12), y, right, y + row};
@@ -16894,7 +17386,8 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     if (b->files_total <= 0) return;
     /* One piece per drive the copy is on, as wide as its share of the
      * files; a drive being written to now in blue, one that is not
-     * plugged in paler. */
+     * plugged in paler. The part of a piece not read back from its drive
+     * yet is striped, after the part that was. */
     int width = br.right - br.left, px = br.left;
     int64_t sum = 0;
     for (int i = 0; i < b->nseg; i++) sum += b->seg[i].files;
@@ -16913,6 +17406,19 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
         if (c && !c->connected && tone != TONE_WORK && !g_hc) fill = mix(fill, ui_card(), 35);
         RECT sr = {px, br.top, end, br.bottom};
         fill_color(dc, &sr, fill);
+        if (b->seg[i].unread > 0 && b->seg[i].files > 0) {
+            int64_t un = b->seg[i].unread < b->seg[i].files ? b->seg[i].unread : b->seg[i].files;
+            int from = end - (int)((long long)(end - px) * un / b->seg[i].files);
+            if (from < end) {
+                RECT ur = {from, br.top, end, br.bottom};
+                fill_color(dc, &ur, g_hc ? ui_card() : mix(fill, ui_card(), 45));
+                HBRUSH hb = CreateHatchBrush(HS_BDIAGONAL, g_hc ? GetSysColor(COLOR_WINDOWTEXT) : fill);
+                int om = SetBkMode(dc, TRANSPARENT);
+                FillRect(dc, &ur, hb);
+                SetBkMode(dc, om);
+                DeleteObject(hb);
+            }
+        }
         if (i + 1 < b->nseg && end < br.right) {
             RECT sep = {end - S(1) > px ? end - S(1) : end, br.top, end + S(1), br.bottom};
             fill_color(dc, &sep, ui_card());
@@ -17161,8 +17667,8 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         NMHDR *nh = (NMHDR *)lp;
         if (g_tip && nh->hwndFrom == g_tip && nh->code == TTN_GETDISPINFOW) {
             NMTTDISPINFOW *di = (NMTTDISPINFOW *)lp;
-            int i = (int)nh->idFrom - 1000;
-            di->lpszText = i >= 0 && i < g_ncards ? g_cards[i].tip : (LPWSTR)L"";
+            int i = (int)nh->idFrom - 1000, k = (int)nh->idFrom - 2000;
+            di->lpszText = k >= 0 && k < g_nhbars ? g_hbars[k].tip : i >= 0 && i < g_ncards ? g_cards[i].tip : (LPWSTR)L"";
         }
         return 0;
     }
@@ -17459,13 +17965,16 @@ static void warn_action(int row, int k)
 
 static const wchar_t *g_job_done_title[] = {N_(L"Looked for your drives"), N_(L"Scan finished"), N_(L"Backup finished"),
                                             N_(L"Check finished"), N_(L"Restore finished"), N_(L"Check finished"),
-                                            N_(L"Files in use read"), N_(L"Compression changed"), N_(L"Your changes are saved")};
+                                            N_(L"Files in use read"), N_(L"Compression changed"), N_(L"Drive test finished"),
+                                            N_(L"Your changes are saved")};
 static const wchar_t *g_job_stop_title[] = {N_(L"Looking for drives stopped"), N_(L"Scan stopped"), N_(L"Backup stopped"),
                                             N_(L"Check stopped"), N_(L"Restore stopped"), N_(L"Check stopped"),
-                                            N_(L"Reading files in use stopped"), N_(L"Compressing stopped"), N_(L"Saving stopped")};
+                                            N_(L"Reading files in use stopped"), N_(L"Compressing stopped"), N_(L"Drive test stopped"),
+                                            N_(L"Saving stopped")};
 static const wchar_t *g_job_fail_title[] = {N_(L"Looking for drives failed"), N_(L"Scan failed"), N_(L"Backup failed"),
                                             N_(L"Check failed"), N_(L"Restore failed"), N_(L"Check failed"),
-                                            N_(L"Reading files in use failed"), N_(L"Compressing failed"), N_(L"Saving failed")};
+                                            N_(L"Reading files in use failed"), N_(L"Compressing failed"), N_(L"Drive test could not finish"),
+                                            N_(L"Saving failed")};
 
 #define JP_TIMER 77
 
@@ -19525,6 +20034,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             else if (j->kind == JOB_RESTORE && j->status == BD_OK) after_restore(j);
             else if (j->kind == JOB_CHECK && j->status == BD_OK && j->leftovers) offer_leftovers(j);
             else if (j->kind == JOB_SHADOW && j->status == BD_OK) after_shadow(j);
+            else if (j->kind == JOB_TEST && j->status == BD_OK) after_test(j);
             /* A scan that leads to a backup from the shadow copy waits for the backup to ask. */
             if ((j->kind == JOB_SCAN || j->kind == JOB_BACKUP) && j->in_use && j->status == BD_OK &&
                 !(j->from_shadow && shadow_still_needed()))
@@ -19572,7 +20082,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                                            N_(L"Stop the backup and close?"), N_(L"Stop the check and close?"),
                                            N_(L"Stop the restore and close?"), N_(L"Stop checking the copies and close?"),
                                            N_(L"Stop reading the files in use and close?"),
-                                           N_(L"Stop compressing the drive and close?")};
+                                           N_(L"Stop compressing the drive and close?"), N_(L"Stop the drive test and close?")};
             if (g_close_after) return 0; /* already stopping; closes when the job returns */
             wchar_t text[256];
             swprintf(text, 256, T(L"%ls\n\nWhat was done until then is kept. BRODALF closes as soon as the job has stopped."),

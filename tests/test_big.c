@@ -206,6 +206,10 @@ int main(int argc, char **argv)
     int nsets = 0;
     REQUIRE_OK(bd_backup_sets(cat, sets, 3, &nsets), cat);
     timed("full-copy bars");
+    bd_set_drive set_drives[8];
+    int nset_drives = 0;
+    REQUIRE_OK(bd_backup_set_drives(cat, set_drives, 8, &nset_drives), cat);
+    timed("drives of each full copy");
 
     int64_t count = 0, total = 0;
     REQUIRE_OK(bd_list_pending(cat, red, 0, count_pending, &count, &total), cat);

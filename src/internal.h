@@ -122,6 +122,8 @@ long bd_source_read(bd_source *k, void *buf, size_t cap);
 
 /* Tests only: pretend every drive has this much free space (-1: ask it). */
 extern int64_t bd_test_free_bytes;
+/* Tests only: a drive test writes test files of this many bytes (0: 1 GiB). */
+extern int64_t bd_test_drive_test_file_bytes;
 /* Tests only: every drive's allocation unit is this many bytes (0: ask
  * the file system). */
 extern int64_t bd_test_cluster_bytes;

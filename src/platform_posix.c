@@ -141,6 +141,14 @@ int bd_mkdirs(const char *path)
     if (!p) return -1;
     size_t len = strlen(p);
     while (len > 1 && p[len - 1] == '/') p[--len] = '\0';
+    /* Most calls are for a folder that is there already (the next file of a
+     * backup goes where the last one went): one look instead of a mkdir for
+     * every folder above it. */
+    struct stat there;
+    if (stat(p, &there) == 0 && S_ISDIR(there.st_mode)) {
+        free(p);
+        return 0;
+    }
     for (char *s = p + 1; *s; s++) {
         if (*s != '/') continue;
         *s = '\0';
@@ -251,6 +259,46 @@ void bd_thread_low_priority(void) {}
 int bd_fsync_paths(char **paths, size_t n, int *failed)
 {
     int bad = 0;
+#if defined(__linux__)
+    /* Many files on one file system: one syncfs writes them all out, and
+     * has the disk write out its cache, where an fsync each would wait on
+     * the disk once per file. A file that is not there fails; a syncfs that
+     * fails fails them all; files on more than one file system get an
+     * fsync each, as below. */
+    if (n > 8) {
+        dev_t dev = 0;
+        int have_dev = 0, same = 1, fd0 = -1;
+        for (size_t i = 0; i < n; i++) {
+            char *p = dup_native(paths[i]);
+            struct stat sb;
+            failed[i] = !p || stat(p, &sb) != 0 || !S_ISREG(sb.st_mode);
+            if (!failed[i]) {
+                if (!have_dev) {
+                    dev = sb.st_dev;
+                    have_dev = 1;
+                    fd0 = open(p, O_RDONLY | O_CLOEXEC);
+                } else if (sb.st_dev != dev) {
+                    same = 0;
+                }
+            }
+            free(p);
+        }
+        if (same && fd0 >= 0) {
+            int rc = syncfs(fd0);
+            if (close(fd0) != 0) rc = -1;
+            for (size_t i = 0; i < n; i++) {
+                if (rc != 0) failed[i] = 1;
+                bad += failed[i];
+            }
+            return bad;
+        }
+        if (fd0 >= 0) close(fd0);
+        if (!have_dev) {
+            for (size_t i = 0; i < n; i++) bad += failed[i];
+            return bad;
+        }
+    }
+#endif
     for (size_t i = 0; i < n; i++) {
         char *p = dup_native(paths[i]);
         int fd = p ? open(p, O_WRONLY) : -1;

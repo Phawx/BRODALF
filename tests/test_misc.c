@@ -879,6 +879,32 @@ static void test_csv_paths(void)
     bd_catalog_close(u.cat);
 }
 
+/* Folders made in one go, and a file in the way; files flushed together,
+ * and one that is not there. */
+static void test_mkdirs_and_flush(void)
+{
+    begin("mkdirs");
+    CHECK(bd_mkdirs(at("a/b/c/d")) == 0);
+    CHECK(bd_mkdirs(at("a/b/c/d")) == 0);
+    CHECK(bd_mkdirs(at("a/b/c/d/")) == 0);
+    write_file(at("a/file"), "x");
+    CHECK(bd_mkdirs(at("a/file")) != 0);
+    CHECK(bd_mkdirs(at("a/file/under")) != 0);
+    char *paths[12];
+    int failed[12];
+    for (int i = 0; i < 12; i++) {
+        char rel[32];
+        snprintf(rel, sizeof(rel), "a/b/f%02d", i);
+        paths[i] = bd_strdup(at(rel));
+        if (i != 5) write_file(paths[i], "data");
+    }
+    int bad = bd_fsync_paths(paths, 12, failed);
+    CHECK(bad == 1);
+    for (int i = 0; i < 12; i++) CHECK(failed[i] == (i == 5));
+    CHECK(bd_fsync_paths(paths, 3, failed) == 0);
+    for (int i = 0; i < 12; i++) free(paths[i]);
+}
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -895,6 +921,7 @@ int main(int argc, char **argv)
     bd_mkdirs(top);
     printf("working in %s\n", top);
 
+    test_mkdirs_and_flush();
     test_drive_status();
     test_mass_change();
     test_save_only_changes();

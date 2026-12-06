@@ -303,6 +303,16 @@ int bd_mkdirs(const char *path)
     size_t len = strlen(p);
     for (size_t i = 0; i < len; i++) if (p[i] == '/') p[i] = '\\';
     while (len > 3 && p[len - 1] == '\\') p[--len] = '\0';
+    /* Most calls are for a folder that is there already (the next file of a
+     * backup goes where the last one went): one look instead of a
+     * CreateDirectory for every folder above it. */
+    wchar_t *whole = to_wide(p);
+    DWORD attr = whole ? GetFileAttributesW(whole) : INVALID_FILE_ATTRIBUTES;
+    free(whole);
+    if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
+        free(p);
+        return 0;
+    }
     /* Skip the drive ("C:\") or UNC prefix ("\\server\share\"). */
     size_t start = 0;
     if (len >= 2 && p[1] == ':') start = 3;
@@ -326,8 +336,12 @@ int bd_mkdirs(const char *path)
         }
         p[i] = saved;
     }
+    /* As on other systems: a file where the folder would go is not one. */
+    whole = to_wide(p);
+    attr = whole ? GetFileAttributesW(whole) : INVALID_FILE_ATTRIBUTES;
+    free(whole);
     free(p);
-    return 0;
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : -1;
 }
 
 static int do_move(const char *from, const char *to, DWORD flags)

@@ -37,7 +37,10 @@ be tested for its real size; empty folders, files' holes and files
 Windows encrypts are backed up and said; a drive BitLocker keeps locked
 is said to be locked; the window's questions are dark in dark mode and no
 longer freeze it on a big database; and the command line's exit codes
-and shared drive names are fixed.
+and shared drive names are fixed. It is also much faster, above all on
+Windows: for 20,000 small files a first scan takes 0.9 s instead of 13 s,
+a scan that finds nothing changed 0.1 s instead of 7 s, a backup 24 s
+instead of 167 s and a restore 23 s instead of 164 s; see [Speed](#speed).
 
 0.14.0 (2026-11-27) took any set of folders as backup roots.
 A folder typed from the current folder is kept as a full path, the command
@@ -837,6 +840,64 @@ meant; a command that changes a drive (`drive-lost`, `drive-found`,
 `drive-rename`, `drive-location`, `place-limit`, `drive --wiped`) does
 nothing until it is told.
 
+## Speed
+
+Measured on GitHub's runners by `tests/bench_many.c` (the **Benchmark**
+step of every CI run): 20,000 small files (a line of text each, 100 to a
+folder), then 1 GB in four files of 256 MB, scanned, backed up to a
+folder standing in for a drive, checked and restored. On Windows
+Defender is on, as on a PC. Before is 672e568 (0.15.0 and the fixes
+after it), after is fab6ea5. Runners differ from run to run by up to
+about a third, more for the big files, whose disk slows once much has
+been written to it.
+
+| 20,000 small files | Windows before | Windows after | Faster | Linux before | Linux after | Faster |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| First scan | 13.2 s | 0.89 s | 15x | 0.59 s | 0.33 s | 1.8x |
+| Scan again, nothing changed | 7.2 s | 0.11 s | 65x | 0.21 s | 0.10 s | 2x |
+| Scan after a folder is moved | 8.8 s | 0.26 s | 33x | 0.40 s | 0.20 s | 2x |
+| Back up | 167 s | 24 s | 7x | 8.0 s | 1.7 s | 4.6x |
+| Check the drive | 11.9 s | 2.3 s | 5x | 3.6 s | 1.7 s | 2.1x |
+| Restore everything | 164 s | 23 s | 7x | 7.9 s | 0.85 s | 9x |
+| All of it, with writing the files | 381 s | 59 s | 6.5x | 21 s | 5.3 s | 4x |
+
+Big files, in MB/s on Windows: back up 97 before, 111 to 134 in the last
+three runs; check 116 before, 274 and 431 in two of them; restore 111
+before, 132 and 134. In the third the runner's disk slowed after the
+small files, and its check and restore of the big files fell to 41 and
+54 MB/s; the run on 5,000 files just after, on the same runner, read 207
+and 154. On Linux: back up 184 and 274, restore 176 and 261. Writing
+through to the disk is the limit there.
+
+Where the time went, and what changed (see the
+[design notes](docs/DESIGN.md#speed)):
+
+- **Every file waited on the disk alone.** A backup flushed each copy and
+  then renamed it written through, two waits on the disk per file, and a
+  restore did the same. Now each group of up to 256 files (or 64 MB) is
+  written, then its data goes to the disk with one full flush (on Windows
+  each file written out without the drive's cache flush, by up to eight
+  threads), then the files take their names and one more flush makes the
+  names last. No file takes its name before its data is on the disk, and
+  none is counted before its name lasts.
+- **A scan rewrote every file's row.** A scan that found a file where it
+  was and as it was still wrote its row to note when it saw it: for an
+  unchanged root, 20,000 rows and a 2.65 MB log each time. Now it writes
+  nothing for such a file (16 KB of log).
+- **SQLite wrote its log 4 KB at a time.** On Windows each write is a
+  system call that costs about as much as the data, so the catalog's log
+  now goes through a small layer that gathers it into writes of up to
+  1 MB (`src/walbuf.c`), and 64 MB of the catalog stays in memory. The
+  same first scan through plain SQLite still takes 17 s on the runner.
+- **Each file got a 1 MB buffer.** Reading a file to hash or copy it took
+  a fresh 1 MB of memory from the system each time, which on Windows cost
+  more than reading a small file. A file now starts with 64 KB.
+- On Windows, a sampling profiler (`tests/prof_win.c`, `BRODALF_PROFILE=1`)
+  prints where each step spends its time; CI runs it on 5,000 files.
+
+Nothing about what is kept changed: the catalog, the layout on the drive
+and the copies are as before, and a drive backed up by 0.15.0 carries on.
+
 ## Layout
 
 | Path | What |
@@ -860,6 +921,7 @@ nothing until it is told.
 | `src/sheet.c` | The recovery sheet |
 | `src/newest.c` | The list of each file's newest copy, written beside each database copy on a drive |
 | `src/report.c` | The app log and error reports |
+| `src/walbuf.c` | The catalog's log written in large pieces (a small SQLite file layer) |
 | `src/platform_*.c` | Windows and POSIX file system layer |
 | `gui/` | The Win32 app, `brodalf.exe` |
 | `gui/lang/` | Its translations (`de.po`, `es.po`) and the text to translate (`brodalf.pot`) |
@@ -874,7 +936,8 @@ nothing until it is told.
 | `tests/test_big.c` | A 100,000-file database: whole-database steps must stay quick |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
-| `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand) |
+| `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
+| `tests/prof_win.c` | A sampling profiler for `bench_many` on Windows (`BRODALF_PROFILE=1`) |
 | `tools/ui-screenshots/` | Drives the window app through its tabs, menus and dialogs on the Windows CI runner |
 | `installer/brodalf.nsi` | The NSIS installer |
 
@@ -1229,10 +1292,11 @@ which describes the current implementation.
   app's log, or a step that does not get its window, dialog or job. The
   screenshots are kept as an artifact, and a run started by hand also puts
   them on the `ui-screenshots-images` branch.
-- `tests/bench_many.c` times a scan, a backup and a check of many small
-  files and checks the counts; ctest runs it with a small number. On the
-  Linux machine 0.7.0 was built on, 20,000 files: first scan about
-  25,000 files/s, backup about 3,100 files/s, check about 68,000 files/s.
+- `tests/bench_many.c` times a scan, a backup, a check and a restore of
+  many small files and of a few big ones, and checks the counts; ctest
+  runs it with a small number, and CI's **Benchmark** step with 20,000
+  files on Linux and Windows (and, on Windows, again on 5,000 files with
+  the sampling profiler on). The numbers are in [Speed](#speed).
 - Until 0.3.0, Windows testing was done from Linux: cross-compile with
   `cmake/mingw-w64-x86_64.cmake` (`gcc-mingw-w64-x86-64`) and run under
   `wine64` with `LANG=C.UTF-8`; GUI screenshots were taken with Xvfb,
@@ -1335,7 +1399,15 @@ a file encrypted by Windows (EFS) in a backup root, read by its own user
 and by another; a sparse file on NTFS backed up with its holes left out
 of the copy, and restored; the drive test on a real USB stick and on one that holds less than
 it says; and the window on a database of 100,000 files or more, with
-nothing freezing while a backup is worked out.
+nothing freezing while a backup is worked out. From the speed work: a
+backup, a check and a restore of many small files to and from a real USB
+stick and an internal disk, to see the [Speed](#speed) there; a drive
+pulled, and the power cut, in the middle of a backup and of a restore to
+an NTFS drive and to a FAT32 or exFAT stick (no file may be left looking
+backed up or restored that is not); a restore into a folder where another
+drive is mounted; two files whose names differ only in letter case (a
+WSL or network folder) backed up to an NTFS drive and an exFAT stick; and
+the catalog of a big database after the app is closed while a scan runs.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified

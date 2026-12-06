@@ -181,7 +181,12 @@ gives each root its own folder (`<dest>/<root>/<path>`). Nothing in the
 destination is ever overwritten: a file there with the right size and hash
 counts as already there, and any other file is left alone and recorded in
 `temp.restore_conflicts`, which `bd_list_restore_conflicts` lists until the
-next restore. `bd_restore_version` restores one version of one file. A
+next restore. Restored files are written and checked under temp names and
+flushed in groups like a backup's copies (`bd_settle_files`, the same 256
+files or 64 MB), so no restored file takes its name before its data is on
+the disk; Stop between files flushes and names what was written, and a full
+or read-only disk found at the flush stops the restore. `bd_restore_version`
+restores one version of one file. A
 restore plan orders the drives a restore needs, plugged-in ones first, then
 by how many files each covers. Restoring as of a date was taken out in
 0.7.0.
@@ -259,6 +264,35 @@ steps of a job is not lost when the next step clears the flag.
   so it ends up exactly as a one-at-a-time scan leaves it. Workers pass
   their byte counts to the scanning thread (`bd_io_redirect`), which alone
   calls the progress callback.
+- A scan writes nothing for a file found where it was and as it was: its
+  node's row is left as it is, and the node goes in `temp.scan_seen`, which
+  the search for moved files and the marking of deleted ones read instead
+  of `last_seen_ms`. So a scan of an unchanged root writes almost nothing to
+  the catalog (its log: 2.65 MB before, 16 KB after, for 20,000 files).
+  `last_seen_ms` is written for those files only when a scan is stopped
+  (the next one carries on from it); a file marked deleted gets the time of
+  the last scan of its root that found it.
+- The working copy of a plain catalog is opened through a small SQLite
+  file layer, `brodalf-walbuf` (`src/walbuf.c`), which gathers the log's
+  writes (SQLite writes it one page, 4 KB, and one 24-byte frame header at
+  a time) into writes of up to 1 MB. It writes them out at the end of each
+  commit (the commit's last frame and page), before any read of that part
+  of the log, before a sync, truncate or size check, when the log is
+  checkpointed and when the write lock is let go, so SQLite sees the log
+  as it wrote it. On Windows each write is a system call that costs about
+  as much as the data it carries, so a first scan of 20,000 files makes
+  200 writes instead of 5,581. The working copy keeps up to 64 MB of pages
+  in memory (`cache_size=-65536`), so a big transaction does not spill
+  pages into the log and write them again when they change.
+- A file to hash or copy is first read into a buffer of 64 KB, and gets
+  one of 1 MB only when it fills that. A buffer of 1 MB comes from the
+  system each time (on Windows a fresh mapping, given back on free),
+  which cost more than reading a small file: on CI a check of 20,000
+  small files on Windows took 7 to 9 s with it and 2.3 s without.
+- Measured by `tests/bench_many.c` on CI (20,000 small files; on Windows
+  with Defender on, as a runner has it), before the speed work
+  (672e568) and after (fab6ea5): see the README's
+  [Speed](../README.md#speed).
 
 ## Ghost tree states
 
@@ -348,14 +382,47 @@ Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
 against the hash, synced, and only then renamed into place, so a failed
 write never leaves a file that looks good (kept against answer 102, which
 suggested writing directly: a cut-off direct write looks like a real file).
-Copies are synced in groups (up to the 256 files of a batch or about 64 MB):
-every temp file of the group is written and checked, then the group is
-synced (`bd_fsync_paths`: on Windows each file is written out without a
-drive cache flush and one full flush ends the group; elsewhere one fsync
-each), then each copy is renamed into place and recorded, then on POSIX the
-folders that got new names are synced. A batch's catalog rows are committed
-in one transaction after its last group, so no copy is recorded before its
-data is on the drive.
+A temp file is always made new (`bd_fopen_new`, exclusive create), never
+opened over one there: where names ignore letter case (Windows, exFAT,
+macOS) `Makefile` and `makefile` are one name, and a copy still waiting in
+its group under that temp name would be written over and then recorded as
+the other file. A name taken by a copy still waiting (`bd_same_file`) makes
+the next copy take `<path>.1.brodalf-tmp`, and so on; one left by a copy
+that stopped before (a power cut, an unplugged drive) is BRODALF's own and
+is removed and the name used, as it was always written over.
+
+Copies are flushed in groups (up to the 256 files of a batch or about
+64 MB) by `bd_settle_files`: every temp file of the group is written and
+checked; then the data of the whole group goes to the disk; then each copy
+is renamed into place, never over a file there; then the new names go to
+the disk; only then is each recorded. No copy takes its name before its
+data is on the disk, and none is recorded before its name lasts. With as
+few waits on the disk as the system allows:
+
+- Windows: each file is written out without the drive's cache flush
+  (`NtFlushBuffersFileEx` with `FLUSH_FLAGS_NO_SYNC`), by up to 8 threads
+  as the disk takes several at once, then one full flush per volume
+  (`FlushFileBuffers`), which has that volume's disk write out its cache.
+  On NTFS and ReFS the files are then renamed through their open handles
+  without write-through, and one full flush per volume makes every name
+  last: both keep a log of changes to names and write it in order, so
+  writing it out to the last rename writes every rename before it. FAT,
+  exFAT and network shares keep no such log, so there each file is
+  renamed written through (`MOVEFILE_WRITE_THROUGH`).
+  A group that spans volumes (a drive mounted in a folder) is flushed
+  volume by volume, each its own way.
+- Linux on ext4, XFS or btrfs with Linux 5.8 or later: one `syncfs` for
+  the data and one for the names. There `syncfs` has the disk write out
+  its cache and reports a write that failed; before 5.8 it reported
+  nothing, and FAT, exFAT and NTFS through FUSE leave the disk's cache or
+  the FUSE program as they are. Elsewhere: an fsync of each file, then of
+  each folder that got a new name.
+
+A file whose data could not be written out, or whose rename failed, is
+not recorded and its temp file goes; one renamed whose name the disk did
+not confirm stays, is not recorded, and the next backup finds it there and
+adopts it if its hash matches. A batch's catalog rows are committed in one
+transaction after its last group.
 
 A backup never writes into the last "reserve_mb" of a drive (default
 512 MB), which keeps room for the database's own copies; a file that
@@ -544,7 +611,8 @@ and `--parallel` turns it on for one run.
 ## Deleted files
 
 A file removed from its backup root keeps its node (`deleted<>0`,
-`last_seen_ms` the last scan that found it) and its versions and copies.
+`last_seen_ms` the time of the last scan of its root that found it) and its
+versions and copies.
 Nothing is dropped from the database without the user's say (answer 17).
 After a scan the GUI says how many files went since the user last looked
 (`nodes.deleted_ack=0`) and offers the deleted-files list, where the user

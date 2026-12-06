@@ -80,6 +80,18 @@ static void usage(void)
          "                                             older versions and deleted files)\n"
          "  drive-found    <catalog> <label>           it turned up again: its copies count again (says when\n"
          "                                             they were last checked; check it to be sure)\n"
+         "  drive-test     <catalog> <root> write [--yes]\n"
+         "                                             test whether the drive holds what it says: fill its free\n"
+         "                                             space (less what BRODALF keeps free) with test data, BRODALF's\n"
+         "                                             own files in their own folder. Then unplug it, plug it in again\n"
+         "                                             and run read. Nothing is backed up to it until then\n"
+         "  drive-test     <catalog> <root> read       read the test data back, then remove it. A drive that fails\n"
+         "                                             holds less than it says: its copies stop counting and nothing\n"
+         "                                             is backed up to it\n"
+         "  drive-test     <catalog> <root> remove     remove the test data without reading it back\n"
+         "  drive-test     <catalog> <label> [unreadable]\n"
+         "                                             how its last test went; unreadable: after it was plugged in\n"
+         "                                             again its test data could not be read at all (it failed)\n"
          "\n"
          "Backup\n"
          "  preview  <catalog> <root>                  what a backup to the drive would do, doing none of it\n"
@@ -177,7 +189,8 @@ static void usage(void)
          "     (check, verify); files that could not be read, files damaged on this PC\n"
          "     or backup roots not found (scan); files not restored (restore); files\n"
          "     short of the copies you want (need, at-risk); files whose compression\n"
-         "     could not be changed (compress)\n"
+         "     could not be changed (compress); a drive that failed the drive test\n"
+         "     (drive-test)\n"
          "  3  stopped with Ctrl+C; what it finished is kept\n"
          "  4  not possible now, so nothing was done: the drive is not plugged in\n"
          "     (no drive of the catalog is, with --plugged), or the catalog is open\n"
@@ -1308,6 +1321,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     if (m->secondary) printf("  [extra place: starred files only; its copies do not count]");
     if (m->lost_ms) printf("  [marked %s: its copies do not count]", m->lost_why);
     else if (m->uncounted == 3) printf("  [its ID is on another disk too: its copies do not count until it is checked]");
+    else if (m->uncounted == 4) printf("  [failed the drive test: it holds less than it says; its copies do not count]");
     printf("\n");
     if (m->location && *m->location) printf("  kept in:   %s\n", m->location);
     printf("  last seen: at %s\n", m->last_root && m->last_root[0] ? m->last_root : "?");
@@ -1599,6 +1613,42 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                (long long)p->held_changed, (long long)p->files_held);
 }
 
+static const char *drive_test_name(int state)
+{
+    return state == BD_DRIVE_TEST_WAITING  ? "waiting"
+           : state == BD_DRIVE_TEST_PASSED ? "passed"
+           : state == BD_DRIVE_TEST_FAILED ? "failed"
+                                           : "none";
+}
+
+/* The full copies as bars: # read back from its drives, + written but not
+ * read back yet, . not there yet. */
+static void print_sets(const bd_set_progress *sets, int n)
+{
+    int unread = 0;
+    for (int i = 0; i < n; i++) {
+        const bd_set_progress *p = &sets[i];
+        char d[32], t[32];
+        human_bytes(p->bytes_done, d, sizeof(d));
+        human_bytes(p->bytes_total, t, sizeof(t));
+        int pct = p->files_total ? (int)(p->files_done * 100 / p->files_total) : 100;
+        int pct_read = p->files_total ? (int)(p->files_read_back * 100 / p->files_total) : 100;
+        char bar[21];
+        for (int k = 0; k < 20; k++) bar[k] = k < pct_read / 5 ? '#' : k < pct / 5 ? '+' : '.';
+        bar[20] = '\0';
+        printf("backup %d: [%s] %3d%%  %lld of %lld files, %s of %s", p->set, bar, pct, (long long)p->files_done,
+               (long long)p->files_total, d, t);
+        if (p->files_done > p->files_read_back) {
+            printf("; %lld written, not read back yet", (long long)(p->files_done - p->files_read_back));
+            unread = 1;
+        }
+        putchar('\n');
+    }
+    if (unread)
+        puts("  # read back from the drive, + written but not read back yet: verify <catalog> <root> --unread\n"
+             "    reads them back (best after the drive was unplugged and plugged in again)");
+}
+
 typedef struct { bd_catalog *cat; int64_t only; int shown; } status_ctx;
 
 static int print_status(void *ctx, const bd_media_info *m)
@@ -1636,6 +1686,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("uncounted", m->uncounted);
+        j_str("drive_test", drive_test_name(m->drive_test));
         J_END();
         return 0;
     }
@@ -1684,8 +1735,18 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
+    if (m->uncounted == 4 && !m->lost_ms)
+        printf("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
+               "                 and nothing is backed up to it (drive-lost <catalog> \"%s\" broken, or test it again)\n",
+               m->label);
     if (st.copies_bad) printf("  problems:      %lld copies missing or damaged when last checked\n", (long long)st.copies_bad);
-    if (st.copies_never_read) printf("  never read back: %lld copies\n", (long long)st.copies_never_read);
+    if (st.copies_never_read)
+        printf("  not read back: %lld copies written, not read back from the drive yet\n", (long long)st.copies_never_read);
+    if (m->drive_test == BD_DRIVE_TEST_WAITING)
+        printf("  drive test:    test data waits on it: unplug it, plug it in again and run\n"
+               "                 drive-test <catalog> <root> read (nothing is backed up to it until then)\n");
+    else if (m->drive_test == BD_DRIVE_TEST_PASSED)
+        puts("  drive test:    passed: it holds what it says");
     putchar('\n');
     return 0;
 }
@@ -3053,7 +3114,11 @@ static int run(int argc, char **argv)
         const char *location = opt(argc, argv, "--location");
         if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
         if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_bool("encrypted", encrypt); j_bool("hide_names", hide); J_END(); }
-        else printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
+        else {
+            printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
+            printf("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
+                   "before its first backup: brodalf-cli drive-test <catalog> %s write\n", pos[0]);
+        }
         save = 1;
     drive_done:;
     } else if (strcmp(cmd, "option") == 0) {
@@ -3105,30 +3170,24 @@ static int run(int argc, char **argv)
         bd_set_progress sets[16];
         int n = 0;
         if (bd_backup_sets(cat, sets, 16, &n) != BD_OK) return die(cat, "cannot work out the backup sets");
-        if (g_json) J_ARR(NULL);
-        for (int i = 0; i < n && i < 16; i++) {
-            const bd_set_progress *p = &sets[i];
-            if (g_json) {
+        if (g_json) {
+            J_ARR(NULL);
+            for (int i = 0; i < n && i < 16; i++) {
+                const bd_set_progress *p = &sets[i];
                 J_OBJ(NULL);
                 j_int("set", p->set);
                 j_int("files_done", p->files_done);
                 j_int("files_total", p->files_total);
                 j_int("bytes_done", p->bytes_done);
                 j_int("bytes_total", p->bytes_total);
+                j_int("files_read_back", p->files_read_back);
+                j_int("bytes_read_back", p->bytes_read_back);
                 J_END();
-                continue;
             }
-            char d[32], t[32];
-            human_bytes(p->bytes_done, d, sizeof(d));
-            human_bytes(p->bytes_total, t, sizeof(t));
-            int pct = p->files_total ? (int)(p->files_done * 100 / p->files_total) : 100;
-            char bar[21];
-            for (int k = 0; k < 20; k++) bar[k] = k < pct / 5 ? '#' : '.';
-            bar[20] = '\0';
-            printf("backup %d: [%s] %3d%%  %lld of %lld files, %s of %s\n", p->set, bar, pct, (long long)p->files_done,
-                   (long long)p->files_total, d, t);
+            J_END_ARR();
+        } else {
+            print_sets(sets, n < 16 ? n : 16);
         }
-        if (g_json) J_END_ARR();
     } else if (strcmp(cmd, "at-risk") == 0) {
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { bd_catalog_close(cat); return 1; }
@@ -3289,6 +3348,174 @@ static int run(int argc, char **argv)
         if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); J_END(); }
         else printf("the catalog file is %s\n", on ? "encrypted from now on" : "no longer encrypted");
         save = 1;
+    } else if (strcmp(cmd, "drive-test") == 0) {
+        const char *step = npos >= 2 ? pos[1] : "";
+        if (npos < 1 || (*step && strcmp(step, "write") != 0 && strcmp(step, "read") != 0 && strcmp(step, "remove") != 0 &&
+                         strcmp(step, "unreadable") != 0)) {
+            usage();
+            bd_catalog_close(cat);
+            return 1;
+        }
+        int64_t id = 0;
+        if (!*step || strcmp(step, "unreadable") == 0) {
+            if (!(id = media_id_by_label(cat, pos[0]))) { bd_catalog_close(cat); return 1; }
+        } else {
+            bd_status cs = connect_target(cat, pos[0], &id);
+            if (cs != BD_OK) return drive_refused(cat, cs);
+        }
+        char label[256];
+        snprintf(label, sizeof(label), "%s", label_of(cat, id));
+        bd_drive_test_info ti;
+        if (bd_drive_test_get(cat, id, &ti) != BD_OK) return die(cat, "cannot read the drive test");
+        bd_drive_test_stats st;
+        char a[32], b[32], c[32];
+        if (strcmp(step, "write") == 0) {
+            char q[1200];
+            snprintf(q, sizeof(q),
+                     "Test \"%s\"? Its free space is filled with test data (BRODALF's own files, in their own folder),\n"
+                     "less what BRODALF keeps free on it; then you unplug it, plug it in again and read the test data back.\n"
+                     "Writing takes about as long as copying that much. If the drive holds less than it says, the\n"
+                     "test data may land on what is already on it, BRODALF's copies too: that is what the test finds out.",
+                     label);
+            if (!confirm_typed(argc, argv, q, label)) { bd_catalog_close(cat); return 1; }
+            bd_status s = bd_drive_test_write(cat, id, &st, log_line, NULL);
+            if (s == BD_ERR_CANCELLED) {
+                clear_progress();
+                fprintf(msg_out(), "drive test stopped; its test data was removed again\n");
+                if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
+                g_cat = NULL;
+                if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+                bd_catalog_close(cat);
+                return 3;
+            }
+            if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
+            if (s != BD_OK) return die(cat, "cannot write the test data");
+            human_bytes(st.bytes_written, a, sizeof(a));
+            human_bytes(st.bytes_planned, b, sizeof(b));
+            if (g_json) {
+                J_OBJ(NULL);
+                j_str("drive", label);
+                j_str("drive_test", st.write_failed ? "failed" : "waiting");
+                j_int("bytes_planned", st.bytes_planned);
+                j_int("bytes_written", st.bytes_written);
+                j_int("files", st.files);
+                j_bool("full_early", st.full_early);
+                j_bool("write_failed", st.write_failed);
+                J_END();
+            } else if (st.write_failed) {
+                printf("\"%s\" FAILED the drive test: it refused the test data after %s of %s. Its copies do not count and\n"
+                       "nothing is backed up to it; drive-lost <catalog> \"%s\" broken marks it broken.\n",
+                       label, a, b, label);
+            } else {
+                printf("wrote %s of test data to \"%s\" in %lld files", a, label, (long long)st.files);
+                if (st.full_early) printf(" (the drive was full before the %s it said it had free)", b);
+                printf(".\nNow unplug the drive, plug it in again and read the test data back:\n"
+                       "  brodalf-cli drive-test <catalog> <root> read\n"
+                       "Nothing is backed up to it until then (drive-test <catalog> <root> remove takes the test data off).\n");
+            }
+            if (st.write_failed) problems = 1;
+        } else if (strcmp(step, "read") == 0) {
+            if (ti.state != BD_DRIVE_TEST_WAITING)
+                return refuse(cat, "no test data waits on this drive: drive-test <catalog> <root> write starts a test");
+            bd_status s = bd_drive_test_read(cat, id, &st, log_line, NULL);
+            if (s == BD_ERR_CANCELLED) {
+                clear_progress();
+                fprintf(msg_out(), "drive test stopped; the test data stays on the drive, to be read back again\n");
+                if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
+                g_cat = NULL;
+                if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+                bd_catalog_close(cat);
+                return 3;
+            }
+            if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
+            if (s != BD_OK) return die(cat, "cannot read the test data back");
+            human_bytes(st.bytes_planned, a, sizeof(a));
+            human_bytes(st.bytes_bad, b, sizeof(b));
+            human_bytes(st.first_bad_at > 0 ? st.first_bad_at : 0, c, sizeof(c));
+            if (g_json) {
+                J_OBJ(NULL);
+                j_str("drive", label);
+                j_str("drive_test", st.passed ? "passed" : "failed");
+                j_int("bytes_tested", st.bytes_planned);
+                j_int("bytes_good", st.bytes_good);
+                j_int("bytes_bad", st.bytes_bad);
+                j_int("first_bad_at", st.first_bad_at);
+                j_int("files_left", st.files_left);
+                J_END();
+            } else if (st.passed) {
+                printf("\"%s\" passed the drive test: all %s of test data read back as written, so it holds what it says.\n"
+                       "Its test data was removed.\n",
+                       label, a);
+            } else {
+                printf("\"%s\" FAILED the drive test: %s of the %s of test data read back wrong or not at all (the\n"
+                       "first %s into it). The drive holds less than it says: its copies do not count and nothing is\n"
+                       "backed up to it. drive-lost <catalog> \"%s\" broken marks it broken. Its test data was removed.\n",
+                       label, b, a, c, label);
+            }
+            if (!g_json && st.files_left)
+                printf("%lld test files could not be removed: drive-test <catalog> <root> remove tries again\n",
+                       (long long)st.files_left);
+            if (!st.passed || st.files_left) problems = 1;
+        } else if (strcmp(step, "remove") == 0) {
+            int64_t removed = 0;
+            bd_status s = bd_drive_test_remove(cat, id, &removed);
+            if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
+            if (s != BD_OK) return die(cat, "cannot remove the test data");
+            if (g_json) { J_OBJ(NULL); j_str("drive", label); j_int("removed", removed); J_END(); }
+            else printf("removed %lld test files from \"%s\"%s\n", (long long)removed, label,
+                        ti.state == BD_DRIVE_TEST_WAITING ? "; its test was not read back" : "");
+        } else if (strcmp(step, "unreadable") == 0) {
+            if (ti.state != BD_DRIVE_TEST_WAITING) return refuse(cat, "no test data waits on this drive");
+            if (bd_drive_test_unreadable(cat, id) != BD_OK) return die(cat, "cannot record the drive test");
+            if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "failed"); J_END(); }
+            else printf("\"%s\" is recorded as failing the drive test: its copies do not count and nothing is backed up to it\n",
+                        label);
+        } else {
+            if (g_json) {
+                J_OBJ(NULL);
+                j_str("drive", label);
+                j_str("drive_test", drive_test_name(ti.state));
+                j_bool("failed", ti.failed);
+                j_int("written_ms", ti.written_ms);
+                j_int("bytes_written", ti.bytes_written);
+                j_int("tested_ms", ti.tested_ms);
+                j_int("bytes_tested", ti.bytes_tested);
+                j_int("bytes_good", ti.bytes_good);
+                j_int("bytes_bad", ti.bytes_bad);
+                j_int("first_bad_at", ti.first_bad_at);
+                j_bool("write_failed", ti.write_failed);
+                j_bool("unreadable", ti.unreadable);
+                j_int("files_on_drive", ti.files_on_drive);
+                J_END();
+            } else {
+                if (ti.state == BD_DRIVE_TEST_NONE) printf("\"%s\" was never tested (drive-test <catalog> <root> write)\n", label);
+                if (ti.state == BD_DRIVE_TEST_WAITING) {
+                    human_bytes(ti.bytes_written, a, sizeof(a));
+                    printf("\"%s\": %s of test data waits to be read back", label, a);
+                    print_when(", written ", ti.written_ms);
+                    printf(":\n  unplug it, plug it in again and run drive-test <catalog> <root> read\n");
+                }
+                if (ti.tested_ms) {
+                    human_bytes(ti.bytes_tested, a, sizeof(a));
+                    human_bytes(ti.bytes_bad, b, sizeof(b));
+                    printf("\"%s\" %s the drive test", label, ti.failed ? "FAILED" : "passed");
+                    print_when(" ", ti.tested_ms);
+                    if (!ti.failed) printf(": all %s of test data read back as written\n", a);
+                    else if (ti.unreadable) printf(": after it was plugged in again its test data could not be read\n");
+                    else if (ti.write_failed) printf(": it refused the test data\n");
+                    else printf(": %s of the %s of test data read back wrong or not at all\n", b, a);
+                    if (ti.failed) puts("  it holds less than it says: its copies do not count and nothing is backed up to it");
+                }
+                if (ti.files_on_drive && ti.state != BD_DRIVE_TEST_WAITING)
+                    printf("%lld test files are still on it: drive-test <catalog> <root> remove takes them off\n",
+                           (long long)ti.files_on_drive);
+            }
+            if (ti.failed) problems = 1;
+        }
+        if (*step) save = 1;
     } else if (strcmp(cmd, "compress") == 0) {
         if (npos < 1 || (npos >= 2 && strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
             usage();
@@ -3751,6 +3978,12 @@ static int run(int argc, char **argv)
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot read the drives");
         if (!sc.shown && !g_json) puts("no drives yet (drive <catalog> <root> <label> sets one up)");
+        bd_set_progress sets[16];
+        int n = 0;
+        if (!g_json && !only && sc.shown && bd_backup_sets(cat, sets, 16, &n) == BD_OK) {
+            puts("Full copies");
+            print_sets(sets, n < 16 ? n : 16);
+        }
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
         int64_t rows = 0;

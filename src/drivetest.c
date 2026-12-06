@@ -28,6 +28,16 @@ int64_t bd_test_drive_test_file_bytes = 0;
 #define SECTOR 512
 #define CHUNK (1024 * 1024)
 #define FILE_BYTES ((int64_t)1024 * 1024 * 1024)
+#define MB ((int64_t)1024 * 1024) /* as Explorer counts them */
+
+/* "171.3 MB", as Explorer counts them. */
+static const char *size_text(int64_t n, char *out, size_t cap)
+{
+    if (n >= 1024 * MB) snprintf(out, cap, "%.1f GB", (double)n / (double)(1024 * MB));
+    else if (n >= MB) snprintf(out, cap, "%.1f MB", (double)n / (double)MB);
+    else snprintf(out, cap, "%.1f KB", (double)n / 1024.0);
+    return out;
+}
 
 static int64_t file_bytes_now(void)
 {
@@ -309,7 +319,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         free(root);
         return s;
     }
-    bd_logf(log, log_ctx, "writing %lld MB of test data in %lld files to %s", (long long)(plan / 1000000), (long long)nfiles, dir);
+    char sz[32], sz2[32];
+    bd_logf(log, log_ctx, "writing %s of test data in %lld files to %s", size_text(plan, sz, sizeof(sz)), (long long)nfiles, dir);
     bd_progress_begin(cat, "test write", nfiles, plan);
     int64_t job = bd_job_start(cat, "drive test", media_id);
     int gone = 0, cancelled = 0;
@@ -379,8 +390,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         /* What it wrote stays recorded, to be read back or removed. */
         s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was written");
     } else if (stats->write_failed) {
-        bd_logf(log, log_ctx, "the drive refused the test data after %lld MB: it failed the test",
-                (long long)(stats->bytes_written / 1000000));
+        bd_logf(log, log_ctx, "the drive refused the test data after %s: it failed the test",
+                size_text(stats->bytes_written, sz, sizeof(sz)));
         s = record_result(cat, media_id, 0, "write", plan, stats->bytes_written, plan - stats->bytes_written,
                           stats->bytes_written);
         remove_test_files(dir, &old, &stats->files_left);
@@ -390,10 +401,10 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         s = bd_fail(cat, BD_ERR_IO, "the drive was full before any test data could be written");
     } else {
         if (stats->full_early)
-            bd_logf(log, log_ctx, "the drive was full after %lld MB of the %lld MB it had free: the test goes on with what fits",
-                    (long long)(stats->bytes_written / 1000000), (long long)(plan / 1000000));
-        bd_logf(log, log_ctx, "test data written: %lld MB in %lld files; unplug the drive, plug it in again and read it back",
-                (long long)(stats->bytes_written / 1000000), (long long)stats->files);
+            bd_logf(log, log_ctx, "the drive was full after %s of the %s it had free: the test goes on with what fits",
+                    size_text(stats->bytes_written, sz, sizeof(sz)), size_text(plan, sz2, sizeof(sz2)));
+        bd_logf(log, log_ctx, "test data written: %s in %lld files; unplug the drive, plug it in again and read it back",
+                size_text(stats->bytes_written, sz, sizeof(sz)), (long long)stats->files);
     }
     bd_job_finish(cat, job,
                   s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK || stats->write_failed ? "failed" : "done", stats->files,
@@ -426,7 +437,8 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
     }
     int64_t nfiles = (written + fb - 1) / fb;
     stats->bytes_planned = written;
-    bd_logf(log, log_ctx, "reading back %lld MB of test data in %lld files", (long long)(written / 1000000), (long long)nfiles);
+    char sz[32], sz2[32], sz3[32];
+    bd_logf(log, log_ctx, "reading back %s of test data in %lld files", size_text(written, sz, sizeof(sz)), (long long)nfiles);
     bd_progress_begin(cat, "test read", nfiles, written);
     int64_t job = bd_job_start(cat, "drive test", media_id);
     int gone = 0, cancelled = 0;
@@ -500,14 +512,14 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
                           stats->bytes_bad, stats->first_bad_at);
         if (s == BD_OK) {
             if (stats->passed)
-                bd_logf(log, log_ctx, "the drive passed the test: all %lld MB of test data read back as written",
-                        (long long)(written / 1000000));
+                bd_logf(log, log_ctx, "the drive passed the test: all %s of test data read back as written",
+                        size_text(written, sz, sizeof(sz)));
             else
                 bd_logf(log, log_ctx,
-                        "the drive failed the test: %lld MB of the %lld MB of test data read back wrong or not at all, the first"
-                        " at %lld MB; it holds less than it says, and its copies do not count",
-                        (long long)((stats->bytes_bad + 999999) / 1000000), (long long)(written / 1000000),
-                        (long long)(stats->first_bad_at / 1000000));
+                        "the drive failed the test: %s of the %s of test data read back wrong or not at all, the first"
+                        " %s into it; it holds less than it says, and its copies do not count",
+                        size_text(stats->bytes_bad, sz, sizeof(sz)), size_text(written, sz2, sizeof(sz2)),
+                        size_text(stats->first_bad_at, sz3, sizeof(sz3)));
             int64_t removed = 0;
             remove_test_files(dir, &removed, &stats->files_left);
             if (stats->files_left)

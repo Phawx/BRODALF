@@ -62,6 +62,7 @@ typedef struct {
     sqlite3_stmt *held, *last;
     int rows;
     bd_catalog *key_cat; /* set when the sheet holds a new recovery key */
+    int key_new;         /* ... one not kept in the database yet: no drive has it */
 } sheet_ctx;
 
 static int drive_row(void *ctx, const bd_media_info *m)
@@ -82,8 +83,15 @@ static int drive_row(void *ctx, const bd_media_info *m)
     /* Which drives' copies of the database open with the key on this sheet:
      * the others open with the key or passphrase of when they were written,
      * until their next backup. */
-    int has = c->key_cat ? bd_media_copy_has_key(c->key_cat, m->media_id, 1) : -1;
-    if (has == 1) fputs("<br><small>its database copy has this key</small>", f);
+    int has = c->key_cat && !c->key_new ? bd_media_copy_has_key(c->key_cat, m->media_id, 1) : -1;
+    /* A new key, not kept yet: the drives plugged in now get it as soon as
+     * it is (bd_catalog_new_recovery_sheet's callers copy the database to
+     * them), the others at their next backup. */
+    if (c->key_cat && c->key_new)
+        fputs(m->connected ? "<br><small>its database copy gets this key as this sheet is made</small>"
+                           : "<br><small>its database copy does not have this key yet: back up to it once</small>",
+              f);
+    else if (has == 1) fputs("<br><small>its database copy has this key</small>", f);
     else if (has == 0) fputs("<br><small>its database copy does not have this key yet: back up to it once</small>", f);
     fputs("</td><td>", f);
     if (m->location && *m->location) put_html(f, m->location);
@@ -153,11 +161,11 @@ static const char STYLE[] =
     ".foot{color:#666;font-size:12px;margin-top:24px}"
     "@media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}";
 
-bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key)
+static bd_status write_sheet(bd_catalog *cat, const char *path, const char *recovery_key, int key_new)
 {
     FILE *f = bd_fopen(path, "wb");
     if (!f) return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL};
+    sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL, key_new};
     sqlite3_prepare_v2(cat->db,
                        "SELECT s.name, COUNT(*), COALESCE(SUM(v.size),0) FROM copies k"
                        " JOIN versions v ON v.id=k.version_id JOIN nodes n ON n.id=v.node_id JOIN sources s ON s.id=n.source_id"
@@ -206,11 +214,17 @@ bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char 
           "<li>Files deleted from this PC are still there, mixed in with the rest.</li>"
           "<li>A copy ending in <b>.bdenc</b> is sealed: only BRODALF can open it, with the passphrase or the "
           "recovery key.</li></ul>\n"
-          "<p>So copy the folders off as they are, then open the newest list next to them, "
-          "<b>newest-copies-r&lt;number&gt;.txt</b> (the highest number is the newest). It names every file whose "
-          "newest copy on that drive is somewhere else, and where that copy is: take that copy instead. "
-          "An encrypted drive, or one that hides names, can be read only with BRODALF, so keep a copy of its "
-          "installer with this sheet.</p>\n",
+          "<p>So copy the folders off as they are, then open the list next to them whose number is that of the newest "
+          "copy of the database there: <b>newest-copies-r&lt;number&gt;.txt</b> beside "
+          "<b>catalog-r&lt;number&gt;.brodalf</b>. It names every file whose newest copy on that drive is somewhere "
+          "else, and where that copy is: take that copy instead. When the newest copy of the database has no list "
+          "beside it, the list could not be written then, and an older list misses what was backed up since. "
+          "Beside each list, <b>checksums-r&lt;number&gt;.txt</b> has the checksum of every copy that is not "
+          "sealed: <b>b3sum --check checksums-r&lt;number&gt;.txt</b>, run in that folder, checks them.</p>\n"
+          "<p>An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy of "
+          "BRODALF itself in its <b>BRODALF</b> folder, named for its version: <b>brodalf-&lt;version&gt;.exe</b> and "
+          "<b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from the drive, or copy it to any Windows PC, to "
+          "recover the database and restore without installing anything.</p>\n",
           f);
 
     if (encrypted) {
@@ -254,5 +268,22 @@ bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char 
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     if (s != BD_OK) bd_remove(path);
+    return s;
+}
+
+bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key)
+{
+    return write_sheet(cat, path, recovery_key, 0);
+}
+
+bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE])
+{
+    /* Written down first: a key kept before its sheet is written would
+     * replace the old one with a key that no sheet holds, when the sheet
+     * then cannot be written. */
+    bd_status s = bd_catalog_new_recovery_key(cat, out);
+    if (s == BD_OK) s = write_sheet(cat, path, out, 1);
+    if (s == BD_OK && (s = bd_catalog_keep_recovery_key(cat, out)) != BD_OK) bd_remove(path); /* its key opens nothing */
+    if (s != BD_OK) memset(out, 0, BD_RECOVERY_KEY_SIZE);
     return s;
 }

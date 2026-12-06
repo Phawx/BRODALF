@@ -146,6 +146,11 @@ static int plain_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     plain_scan *p = ctx;
     if (st->is_dir || st->is_link) return 0;
+    /* A plain drive's own lists name its plain copies, which are there to
+     * read anyway (newest.c): nothing of the catalog the drive does not
+     * show. */
+    const char *name = strrchr(rel, '/') ? strrchr(rel, '/') + 1 : rel;
+    if (bd_newest_list_name(name) || bd_checksum_list_name(name)) return 0;
     char *path = bd_sprintf("%s/%s", p->root, rel);
     FILE *f = path ? bd_fopen(path, "rb") : NULL;
     if (f) {

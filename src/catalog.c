@@ -187,7 +187,19 @@ static const char *SCHEMA_SQL =
     "  why INTEGER NOT NULL,"
     "  found_ms INTEGER NOT NULL,"
     "  root TEXT,"
-    "  other_root TEXT);";
+    "  other_root TEXT);"
+    /* This database's own saves (meta save_id), the last SAVE_HISTORY of
+     * them: a copy of the database on a drive whose save id is not here
+     * was saved by another copy of this database (media.c), whatever its
+     * revision. Earlier versions of BRODALF do not know this table and
+     * leave it be. */
+    "CREATE TABLE IF NOT EXISTS save_ids("
+    "  save_id TEXT PRIMARY KEY,"
+    "  revision INTEGER NOT NULL,"
+    "  saved_ms INTEGER NOT NULL);";
+
+/* How many of its own saves a database remembers (save_ids). */
+#define SAVE_HISTORY 2048
 
 static void put_u32(unsigned char *p, uint32_t v)
 {
@@ -564,6 +576,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
     if (bd_exec(cat, "UPDATE jobs SET status='stopped' WHERE status='running' AND finished_ms IS NULL") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     if (sqlite3_changes(cat->db) > 0) cat->open_upgraded = 1;
+    /* The save this database is: one saved by an older BRODALF, or before
+     * save_ids was kept, is not in its history yet. Nothing to save for it:
+     * the next open adds it again. */
+    if (bd_exec(cat, "INSERT OR IGNORE INTO save_ids(save_id, revision, saved_ms)"
+                     " SELECT m.value, COALESCE((SELECT CAST(r.value AS INTEGER) FROM meta r WHERE r.key='revision'),0),"
+                     " COALESCE((SELECT CAST(t.value AS INTEGER) FROM meta t WHERE t.key='saved_ms'),0)"
+                     " FROM meta m WHERE m.key='save_id' AND m.value<>''") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
     int now_cookie = schema_cookie(cat);
     if (cookie < 0 || now_cookie != cookie) cat->open_upgraded = 1;
     if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS connected(media_id INTEGER PRIMARY KEY, root TEXT NOT NULL);"
@@ -945,6 +965,19 @@ bd_status bd_catalog_save(bd_catalog *cat)
     bd_uuid_v4(id);
     snprintf(when, sizeof(when), "%lld", (long long)bd_now_ms());
     if (meta_set(cat, "save_id", id) != 0 || meta_set(cat, "saved_ms", when) != 0) return bd_fail_db(cat, "count the save");
+    /* ... and kept among its own saves (save_ids), the oldest forgotten. */
+    sqlite3_stmt *h;
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO save_ids(save_id, revision, saved_ms) VALUES(?,?,?)", -1, &h, NULL) !=
+        SQLITE_OK)
+        return bd_fail_db(cat, "count the save");
+    sqlite3_bind_text(h, 1, id, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(h, 2, atoll(v));
+    sqlite3_bind_int64(h, 3, atoll(when));
+    int hrc = sqlite3_step(h);
+    sqlite3_finalize(h);
+    if (hrc != SQLITE_DONE ||
+        bd_exec(cat, "DELETE FROM save_ids WHERE rowid <= (SELECT MAX(rowid) FROM save_ids) - " BD_STR(SAVE_HISTORY)) != 0)
+        return bd_fail_db(cat, "count the save");
     /* What the snapshot will hold: a change made from here on (another
      * thread) keeps the catalog unsaved. */
     int64_t at = cat->changes;
@@ -1285,6 +1318,48 @@ bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *ke
     image_free(&image);
     if (s == BD_OK && !found) s = BD_ERR_NOT_FOUND;
     return s;
+}
+
+int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision)
+{
+    sqlite3_stmt *q;
+    int own = -1;
+    if (!save_id || !*save_id ||
+        sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM save_ids WHERE save_id=?1), (SELECT MIN(revision) FROM save_ids)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_text(q, 1, save_id, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        if (sqlite3_column_int(q, 0)) own = 1;
+        /* Every save of this database from the oldest it remembers on is
+         * in the list: one at or after that revision that is not was made
+         * by another copy of it. Before that, it cannot tell. */
+        else if (sqlite3_column_type(q, 1) != SQLITE_NULL && revision >= sqlite3_column_int64(q, 1)) own = 0;
+    }
+    sqlite3_finalize(q);
+    return own;
+}
+
+bd_status bd_catalog_check_sound(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    /* SQLite's own check of the database's structure, without matching
+     * each index against its table: about a second for a million files. */
+    sqlite3_stmt *q;
+    char first[300] = "";
+    int ok = 0, rc = SQLITE_ERROR;
+    if (sqlite3_prepare_v2(cat->db, "PRAGMA main.quick_check(4)", -1, &q, NULL) == SQLITE_OK) {
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            const char *t = (const char *)sqlite3_column_text(q, 0);
+            if (t && strcmp(t, "ok") == 0) ok = 1;
+            else if (t && !first[0] && strncmp(t, "*** ", 4) != 0) snprintf(first, sizeof(first), "%s", t);
+        }
+        sqlite3_finalize(q);
+    }
+    if (rc != SQLITE_DONE) ok = 0;
+    if (!ok && !first[0]) snprintf(first, sizeof(first), "%s", sqlite3_errmsg(cat->db));
+    if (ok) return BD_OK;
+    return bd_fail(cat, BD_ERR_FORMAT, "the database is damaged inside (SQLite's check found: %s)", first);
 }
 
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)

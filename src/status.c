@@ -121,7 +121,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
     char *root = bd_connected_root(cat, media_id);
     bd_drive_catalog dc;
-    if (root && bd_media_catalog_compare(cat, media_id, &dc) == BD_OK) {
+    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
         if (dc.revision > out->catalog_revision) {
             out->catalog_revision = dc.revision;
             out->catalog_written_ms = dc.written_ms;

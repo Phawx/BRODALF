@@ -312,6 +312,11 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt);
  * the same revision. 0 / "" for a database last saved by an older BRODALF. */
 int bd_catalog_save_id(bd_catalog *cat, char *out, size_t cap);
 int64_t bd_catalog_saved_ms(bd_catalog *cat);
+/* Whether the save save_id (a copy's meta save_id) of that revision was
+ * made by this database or one it was saved from (its save_ids): 1 yes, 0
+ * no: another copy of this database made it, -1 it cannot tell (the
+ * revision is older than the saves it remembers). */
+int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision);
 
 /* Keep in media_catalog what became of the copies of the database put on
  * the drives (bd_catalog_copy_to_media) since the last call (media.c). A
@@ -323,6 +328,9 @@ void bd_media_record_catalog_copies(bd_catalog *cat);
  * read with the open database's key. BD_ERR_NOT_FOUND when the copy has
  * no such value. */
 bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap);
+/* bd_media_catalog_compare from the names and times of the copies alone:
+ * other_copy is always 0 (media.c). */
+bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);
 
 /* Encrypted copies on a drive carry this suffix. */
 #define BD_SEALED_SUFFIX ".bdenc"
@@ -343,6 +351,25 @@ int bd_media_hides_names(bd_catalog *cat, int64_t media_id, uint8_t out[32]);
 bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
 /* 1 for such a list's name (or its temp name). */
 int bd_newest_list_name(const char *name);
+/* checksums-r<revision>[-<tag>].txt beside it: every plain good copy on the
+ * drive with its BLAKE3 checksum, as b3sum --check reads it. The same
+ * drives and names as the list; never overwritten. */
+bd_status bd_checksum_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
+int bd_checksum_list_name(const char *name);
+/* BRODALF itself (brodalf.exe and brodalf-cli.exe from the running
+ * program's folder) in the drive's BRODALF folder as brodalf-<version>.exe
+ * and brodalf-cli-<version>.exe, when that version is not there yet, so the
+ * drive can be recovered and restored from without installing anything.
+ * Only when the running program is one of them; never overwritten. */
+bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id);
+/* Tests only: the folder taken for the running program's (NULL: its own). */
+extern const char *bd_test_app_dir;
+/* What a backup leaves free on the drive: the space kept for the database's
+ * copies (bd_reserve_bytes), the next lists on a plain drive, BRODALF
+ * itself when this version is not there yet, and the newest copy of every
+ * other database backed up to the same drive, which puts a new one there at
+ * its next backup. */
+int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id);
 
 /* Media root directory for this catalog: <root>/BRODALF/<uuid>. */
 char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);

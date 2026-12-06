@@ -889,30 +889,17 @@ int bd_catalog_has_recovery_key(bd_catalog *cat)
     return bd_catalog_recovery_block(cat, block) == 0;
 }
 
-bd_status bd_catalog_make_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE])
+bd_status bd_catalog_new_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE])
 {
     out[0] = '\0';
     if (!bd_catalog_has_passphrase(cat)) return bd_fail(cat, BD_ERR_INVALID, "set a passphrase first");
     if (!cat->have_key) return bd_fail(cat, BD_ERR_PASSPHRASE, "unlock the catalog with its passphrase first");
-    uint8_t r[RECOVERY_CHARS], block[BD_KEY_BLOCK];
+    uint8_t r[RECOVERY_CHARS];
     char norm[RECOVERY_CHARS + 1];
     if (bd_random_bytes(r, sizeof(r)) != 0) return bd_fail(cat, BD_ERR_IO, "the system could not supply random numbers");
     for (int i = 0; i < RECOVERY_CHARS; i++) norm[i] = RECOVERY_ALPHABET[r[i] & 31]; /* 256 is a multiple of 32: no bias */
     norm[RECOVERY_CHARS] = '\0';
     crypto_wipe(r, sizeof(r));
-    int mk = make_key_block(norm, cat->key, block);
-    if (mk != 0) {
-        crypto_wipe(norm, sizeof(norm));
-        return mk == -4 ? bd_fail(cat, BD_ERR_IO, "the system could not supply random numbers")
-                        : bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key");
-    }
-    char hex[BD_KEY_BLOCK * 2 + 1];
-    to_hex(block, BD_KEY_BLOCK, hex);
-    if (bd_setting_set(cat, "recovery_block", hex) != 0) {
-        crypto_wipe(norm, sizeof(norm));
-        return bd_fail_db(cat, "store the recovery key");
-    }
-    note_key_change(cat, "recovery_key_rev");
     size_t j = 0;
     for (int i = 0; i < RECOVERY_CHARS; i++) {
         if (i && i % RECOVERY_GROUP == 0) out[j++] = '-';
@@ -921,6 +908,33 @@ bd_status bd_catalog_make_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY
     out[j] = '\0';
     crypto_wipe(norm, sizeof(norm));
     return BD_OK;
+}
+
+bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key)
+{
+    if (!bd_catalog_has_passphrase(cat)) return bd_fail(cat, BD_ERR_INVALID, "set a passphrase first");
+    if (!cat->have_key) return bd_fail(cat, BD_ERR_PASSPHRASE, "unlock the catalog with its passphrase first");
+    uint8_t block[BD_KEY_BLOCK];
+    char norm[RECOVERY_CHARS + 1];
+    if (recovery_normalize(recovery_key, norm) != 0) return bd_fail(cat, BD_ERR_INVALID, "that is not a recovery key");
+    int mk = make_key_block(norm, cat->key, block);
+    crypto_wipe(norm, sizeof(norm));
+    if (mk != 0)
+        return mk == -4 ? bd_fail(cat, BD_ERR_IO, "the system could not supply random numbers")
+                        : bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key");
+    char hex[BD_KEY_BLOCK * 2 + 1];
+    to_hex(block, BD_KEY_BLOCK, hex);
+    if (bd_setting_set(cat, "recovery_block", hex) != 0) return bd_fail_db(cat, "store the recovery key");
+    note_key_change(cat, "recovery_key_rev");
+    return BD_OK;
+}
+
+bd_status bd_catalog_make_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE])
+{
+    bd_status s = bd_catalog_new_recovery_key(cat, out);
+    if (s == BD_OK) s = bd_catalog_keep_recovery_key(cat, out);
+    if (s != BD_OK) crypto_wipe(out, BD_RECOVERY_KEY_SIZE);
+    return s;
 }
 
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)

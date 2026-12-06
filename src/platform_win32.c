@@ -1000,6 +1000,17 @@ int bd_temp_dir(char *out, size_t out_len)
     return 0;
 }
 
+char *bd_program_path(void)
+{
+    DWORD cap = 32768;
+    wchar_t *w = malloc(cap * sizeof(wchar_t));
+    if (!w) return NULL;
+    DWORD n = GetModuleFileNameW(NULL, w, cap);
+    char *s = n > 0 && n < cap ? to_utf8(w) : NULL;
+    free(w);
+    return s;
+}
+
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
 {
     wchar_t *w = unprefix_unc(to_wide(path));

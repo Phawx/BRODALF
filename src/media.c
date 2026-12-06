@@ -1438,7 +1438,53 @@ static int compare_cb(void *ctx, const bd_catalog_copy_info *info)
     return 0;
 }
 
-bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out)
+static int64_t recorded_copy_revision(bd_catalog *cat, int64_t media_id);
+
+/* Who saved the drive's newest copy of the database, dc: 1 the open
+ * database or one it was saved from, 0 another copy of it, -1 it cannot be
+ * told. What the database records says first: it put a copy of that
+ * revision or a later one there (records travel with the database, so its
+ * earlier saves' are there too). Past that, the copy's save id is read
+ * (once a session for each copy) and looked for among the database's own
+ * saves. */
+static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate)
+{
+    /* Two copies of that revision: the records cannot say which is whose. */
+    int64_t rec = separate ? 0 : recorded_copy_revision(cat, media_id);
+    if (rec > 0 && dc->revision <= rec) return 1;
+    sqlite3_stmt *q;
+    int own = -2;
+    bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS copy_origin(path TEXT PRIMARY KEY, written_ms INTEGER NOT NULL,"
+                 " own INTEGER NOT NULL);");
+    if (sqlite3_prepare_v2(cat->db, "SELECT own FROM temp.copy_origin WHERE path=? AND written_ms=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, dc->written_ms);
+        if (sqlite3_step(q) == SQLITE_ROW) own = sqlite3_column_int(q, 0);
+        sqlite3_finalize(q);
+    }
+    if (own != -2) return own;
+    char theirs[40], mine[40];
+    char keep[sizeof(cat->err)];
+    memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
+    bd_status s = bd_catalog_copy_meta(cat, dc->path, "save_id", theirs, sizeof(theirs));
+    memcpy(cat->err, keep, sizeof(keep));
+    if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, encrypted and locked, or unreadable */
+    else if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, theirs) == 0) own = 1;
+    else own = bd_catalog_own_save(cat, theirs, dc->revision);
+    /* Locked: the answer may change once the passphrase is entered. */
+    if (s != BD_ERR_PASSPHRASE &&
+        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own) VALUES(?,?,?)", -1, &q, NULL) ==
+            SQLITE_OK) {
+        sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, dc->written_ms);
+        sqlite3_bind_int(q, 3, own);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    return own;
+}
+
+static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out, int origin)
 {
     memset(out, 0, sizeof(*out));
     out->revision = -1;
@@ -1458,8 +1504,22 @@ bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_c
     if (out->path) {
         out->newer = out->revision > out->open_revision;
         out->separate = c.at_newest > 1;
+        /* Not the open database's own, whatever its number: a copy recovered
+         * from an older drive passes a newer drive's revision after a few
+         * saves, and its number no longer tells. */
+        if (origin) out->other_copy = newest_copy_origin(cat, media_id, out, out->separate) == 0;
     }
     return BD_OK;
+}
+
+bd_status bd_media_catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out)
+{
+    return catalog_compare(cat, media_id, out, 1);
+}
+
+bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out)
+{
+    return catalog_compare(cat, media_id, out, 0);
 }
 
 int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision)
@@ -1549,10 +1609,9 @@ static int wrote_revision(bd_catalog *cat, int64_t media_id, int64_t rev)
     return yes;
 }
 
-/* The newest revision of the database known to be on the drive: put there
- * this session or recorded before, or, on a drive plugged in now, read
- * from the names of the copies there. 0 when none is known. */
-static int64_t known_copy_revision(bd_catalog *cat, int64_t media_id)
+/* The newest revision of the database this database (or one it was saved
+ * from) put on the drive: this session or recorded before. 0 when none. */
+static int64_t recorded_copy_revision(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
     int64_t rev = 0;
@@ -1565,9 +1624,18 @@ static int64_t known_copy_revision(bd_catalog *cat, int64_t media_id)
         if (sqlite3_step(q) == SQLITE_ROW) rev = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
+    return rev;
+}
+
+/* The newest revision of the database known to be on the drive: put there
+ * this session or recorded before, or, on a drive plugged in now, read
+ * from the names of the copies there. 0 when none is known. */
+static int64_t known_copy_revision(bd_catalog *cat, int64_t media_id)
+{
+    int64_t rev = recorded_copy_revision(cat, media_id);
     char *root = bd_connected_root(cat, media_id);
     bd_drive_catalog dc;
-    if (root && bd_media_catalog_compare(cat, media_id, &dc) == BD_OK) {
+    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
         if (dc.revision > rev) rev = dc.revision;
         free(dc.path);
     }
@@ -1584,15 +1652,55 @@ int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
     return rev >= since;
 }
 
+/* Drives whose last copy of the database this session went on without
+ * its list of newest copies beside it. */
+#define LIST_FAILED_TABLE "CREATE TEMP TABLE IF NOT EXISTS list_failed(media_id INTEGER PRIMARY KEY);"
+
+static void note_list_result(bd_catalog *cat, int64_t media_id, int ok)
+{
+    sqlite3_stmt *q;
+    bd_exec(cat, LIST_FAILED_TABLE);
+    if (sqlite3_prepare_v2(cat->db, ok ? "DELETE FROM temp.list_failed WHERE media_id=?" : "INSERT OR IGNORE INTO temp.list_failed(media_id) VALUES(?)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+int bd_media_list_failed(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int failed = 0;
+    bd_exec(cat, LIST_FAILED_TABLE);
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.list_failed WHERE media_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    failed = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return failed;
+}
+
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
     /* What the copies put on the drives were is no change to save as a
      * new revision of its own: it goes with the next save. */
     int only_noted = cat->copies_noted_at && cat->changes == cat->copies_noted_at && cat->saved_changes != cat->changes;
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
+    /* A database damaged inside is not put on a drive: the copies there
+     * stay the last good ones, to recover from. */
+    int damaged = 0;
+    if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) {
+        char why[sizeof(cat->err)];
+        snprintf(why, sizeof(why), "%s", cat->err);
+        s = bd_fail(cat, BD_ERR_FORMAT,
+                    "the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
+                    "they are. Recover the database from the newest copy on a drive (%s)",
+                    why);
+        damaged = 1;
+    }
     char name[64] = "";
     if (s == BD_OK) s = put_catalog_copy(cat, media_id, name, sizeof(name));
-    if (s == BD_ERR_FORMAT) {
+    if (s == BD_ERR_FORMAT && !damaged) {
         /* It did not read back right: once more, as the next revision. The
          * bad copy stays (nothing on a drive is overwritten); Recover tries
          * an older one when the newest will not open. */
@@ -1606,11 +1714,23 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     bd_media_record_catalog_copies(cat);
     if (s == BD_OK) {
         /* Beside it, the plain list of where each file's newest copy is on
-         * the drive (newest.c). It only helps: a list that cannot be
-         * written leaves the database copy as good as it was. */
+         * the drive (newest.c). Without it the newest list there is an
+         * older one, which misses what this backup copied: a problem for
+         * the drive, as a failed copy is, until a backup writes one. */
+        bd_status ls = bd_newest_list_to_media(cat, media_id, name[0] ? name : NULL);
+        note_list_result(cat, media_id, ls == BD_OK);
+        if (ls != BD_OK) {
+            bd_applog("ERROR: %s", bd_catalog_error(cat));
+            s = ls;
+        }
+        /* The checksums of the copies there, and BRODALF itself: they only
+         * help, so one that cannot be written is logged and nothing more. */
         char keep[sizeof(cat->err)];
         memcpy(keep, cat->err, sizeof(keep));
-        if (bd_newest_list_to_media(cat, media_id, name[0] ? name : NULL) != BD_OK) memcpy(cat->err, keep, sizeof(keep));
+        if (ls == BD_OK && bd_checksum_list_to_media(cat, media_id, name[0] ? name : NULL) != BD_OK)
+            bd_applog("%s", bd_catalog_error(cat));
+        if (bd_app_to_media(cat, media_id) != BD_OK) bd_applog("%s", bd_catalog_error(cat));
+        memcpy(cat->err, keep, sizeof(keep));
     }
     return s;
 }

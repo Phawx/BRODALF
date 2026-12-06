@@ -178,6 +178,9 @@ int main(int argc, char **argv)
 
     REQUIRE_OK(bd_catalog_save(cat), cat);
     timed("save the database");
+    /* Before every database copy to a drive, and on each copy Recover opens. */
+    REQUIRE_OK(bd_catalog_check_sound(cat), cat);
+    timed("check the database's structure");
 
     /* The list of newest copies beside the database copy (newest.c). */
     REQUIRE_OK(bd_catalog_copy_to_media(cat, blue), cat);
@@ -190,6 +193,9 @@ int main(int argc, char **argv)
     timed("drive status, Blue");
     REQUIRE_OK(bd_media_status_get(cat, red, &ms), cat);
     timed("drive status, Red");
+
+    CHECK(bd_media_keep_free(cat, red) > bd_reserve_bytes(cat));
+    timed("room kept free on Red");
 
     bd_backup_preview_info pv;
     REQUIRE_OK(bd_backup_preview(cat, red, 0, &pv), cat);

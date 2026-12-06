@@ -23,7 +23,9 @@ it. Encryption is optional, per drive or per folder (see below).
 The owner's answers of 2026-11-25 to 178 yes/no questions (kept with the
 project as `brodalf-answers.md`) set what 0.7.0 and later do. Three rules from them
 shape everything below: nothing on a drive is ever overwritten, moved or
-deleted; nothing is dropped from the database without the user's say; and
+deleted (BRODALF's own scratch files aside: half-written `.brodalf-tmp`
+files, removed on a yes, and the drive test's test files, which the owner
+said on 2026-12-06 can always be deleted); nothing is dropped from the database without the user's say; and
 nothing starts by itself except the scan when a database opens.
 
 ## Flow
@@ -325,7 +327,13 @@ encrypted drive set up so, since 0.9.0): then each part of the copies'
 paths below `<catalog id>`, `<root name>` and `.versions` included, is 24
 letters and digits (see Encryption), while `BRODALF.media` and the
 database copies keep their names. Nothing on a drive is ever
-overwritten, moved or deleted (answers 95 and 97). A version goes to the
+overwritten, moved or deleted (answers 95 and 97), except BRODALF's own
+scratch files: half-written `.brodalf-tmp` files, removed on a yes, and
+the drive test's files (`test-00001.bin` and on, in
+`BRODALF/<catalog id>-drive-test`), removed with their folder once read
+back or when the user removes the test data. Answer 67 says BRODALF
+deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
+"Anything that is "test" can be deleted". A version goes to the
 file's usual path when nothing is there; otherwise (an older version's copy,
 a damaged copy, or a file BRODALF did not write) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if

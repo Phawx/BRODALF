@@ -305,7 +305,10 @@ If nothing has been scanned yet, it offers to scan first; if you stop a
 scan, it says that a backup now works from what the scans so far found, and
 asks you to scan again when you can.
 
-Nothing on a drive is ever overwritten, moved or deleted. Files go under
+Nothing on a drive is ever overwritten, moved or deleted, apart from
+BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
+stopped copy leaves (removed only when you say so) and the drive test's
+test files (see Testing a drive). Files go under
 `BRODALF\<database id>\<backup root>\<path>`. When a file changes, the new
 version goes alongside the old copy, under `.versions\<backup root>\...\`
 as `name.v2.ext`, `name.v3.ext` and so on. Each copy is written under a

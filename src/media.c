@@ -352,7 +352,7 @@ void bd_refresh_uncounted(bd_catalog *cat)
 {
     bd_exec(cat, "DELETE FROM temp.uncounted;"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT m.id, 1 FROM media m WHERE m.kind='drive'"
-                 " AND EXISTS(SELECT 1 FROM temp.root_disks rd WHERE " BD_SQL_HW_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
+                 " AND EXISTS(SELECT 1 FROM root_disks rd WHERE " BD_SQL_HW_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT h.media_id, 2 FROM media_hardware h"
                  " WHERE h.health='failing';"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;");
@@ -1049,6 +1049,16 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n,
     }
     free(dir);
     free(root);
+}
+
+bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes)
+{
+    int64_t cn = 0, cb = 0;
+    if (!bd_media_present(cat, media_id)) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
+    leftovers(cat, media_id, 0, &cn, &cb);
+    if (n) *n = cn;
+    if (bytes) *bytes = cb;
+    return BD_OK;
 }
 
 bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *removed)

@@ -520,7 +520,11 @@ folder inside a root (or holding one) is refused whichever way it is
 reached. A root can be **stopped** (right-click
 it): it is not scanned or backed up any more, but its files stay in the
 database and their copies still restore. **Back up this root again** resumes
-it. If a root moves somewhere BRODALF does not find it by its files,
+it. A root on a USB disk or network share that is often unplugged can
+**Wait for its disk or network share** (right-click it): while it is not
+there, scans skip it without asking, nothing in it is marked deleted, and
+it is never looked for anywhere else. This stays on, also after the disk
+is back, until you turn it off the same way. If a root moves somewhere BRODALF does not find it by its files,
 **Tools > Change where a backup root is** records the new place in the database; nothing on
 the drives moves. To back up a different set of folders, make another
 database: any number of databases can cover the same folders, each on its
@@ -711,17 +715,24 @@ brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read 
 
 brodalf-cli backup  family.brodalf --plugged          # every drive of the catalog that is plugged in
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
-brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it
+brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there
 brodalf-cli recover E:\ D:\new.brodalf --recovery-key  # open the copy with the recovery key
 brodalf-cli passphrase family.brodalf --drive E:\ --drive F:\   # change it, and put copies with it on E: and F:
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --wiped "Blue WD 4TB"   # wiped: the same drive again
 brodalf-cli drive family.brodalf E:\ "Green 2TB" --new         # not the drive it looks like: a new one
+brodalf-cli old-versions family.brodalf               # the files whose older versions take the most space
+brodalf-cli leftovers family.brodalf E:\ --remove      # remove half-written files a stopped copy left (only those)
+brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives share the name: the one with ID 3
 ```
 
 The command line starts nothing by itself: each command runs once, when you
-run it (it does not scan on open, unlike the app). Ctrl+C stops a long one
+run it (it does not scan on open, unlike the app). What the last scan found
+out is kept in the database: which drives are on the same disk as your
+files and which cloud files changed on another device, so `need`,
+`at-risk` and `status` count as the scan did, in a later command too. So is
+which files another program kept writing while a backup copied them. Ctrl+C stops a long one
 between files and keeps what it finished. `--json` prints a command's result
 as JSON.
 
@@ -736,7 +747,16 @@ and the Task Scheduler: 0 done, 1 an error, 2 done with problems to look
 at, 3 stopped with Ctrl+C, 4 not possible now and nothing done (the drive
 is not plugged in, or the catalog is open elsewhere), 5 many files changed
 at once and nothing was backed up (look at them, then use
-`--accept-changes`). Run it with no arguments for the full list.
+`--accept-changes`). A scan also ends with 2 when cloud files changed on
+another device or links lead outside the backup roots, and `need` and
+`at-risk` when a backup root has never finished a scan, since their files
+are not counted yet. Run it with no arguments for the full list.
+
+Two drives may share a name from before names had to differ. `drives`
+then shows each one's ID, and `--id` with the name says which one is
+meant; a command that changes a drive (`drive-lost`, `drive-found`,
+`drive-rename`, `drive-location`, `place-limit`, `drive --wiped`) does
+nothing until it is told.
 
 ## Layout
 
@@ -772,7 +792,7 @@ at once and nothing was backed up (look at them, then use
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
-| `tests/cli_*.cmake` | The command line: exit codes and the flows |
+| `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand) |
 | `tools/ui-screenshots/` | Drives the window app through its tabs, menus and dialogs on the Windows CI runner |
 | `installer/brodalf.nsi` | The NSIS installer |

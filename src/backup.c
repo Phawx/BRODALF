@@ -683,13 +683,15 @@ drop:
     return 0;
 }
 
-/* A file changed while it was being copied: how many times now. */
+/* A file changed while it was being copied: how many times now, in this
+ * backup and earlier ones (kept in the catalog, so a backup from the
+ * command line, a run of its own, knows it too). */
 static int note_copy_changed(bd_catalog *cat, const char *path)
 {
     sqlite3_stmt *q;
     int times = 1;
     if (sqlite3_prepare_v2(cat->db,
-                           "INSERT INTO temp.copy_changed(path, times) VALUES(?1,1)"
+                           "INSERT INTO copy_changed(path, times) VALUES(?1,1)"
                            " ON CONFLICT(path) DO UPDATE SET times=times+1 RETURNING times",
                            -1, &q, NULL) != SQLITE_OK)
         return times;
@@ -697,6 +699,28 @@ static int note_copy_changed(bd_catalog *cat, const char *path)
     if (sqlite3_step(q) == SQLITE_ROW) times = sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
     return times;
+}
+
+/* Whether any file changed while it was copied, in a backup before. */
+static int any_copy_changed(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int any = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM copy_changed)", -1, &q, NULL) != SQLITE_OK) return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) any = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return any;
+}
+
+/* The file was copied as it was read: a change during an earlier copy of
+ * it no longer counts toward "another program keeps writing it". */
+static void forget_copy_changed(bd_catalog *cat, const char *path)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM copy_changed WHERE path=?", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_text(q, 1, path, -1, SQLITE_STATIC);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
 }
 
 /* The copy is written (rc and failed from bd_hash_copy_multi): give it the
@@ -1351,6 +1375,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
          * in groups (at most SYNC_BYTES of data) before they are renamed and
          * recorded. */
         int in_txn = bd_exec(cat, "BEGIN") == 0;
+        int changed_before = any_copy_changed(cat);
         for (size_t i = 0; i < ni; i++) {
             /* Stopping: what is written so far is still finished below. */
             if (bd_cancelled(cat)) { cancelled = 1; break; }
@@ -1487,6 +1512,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (r == 2) cancelled = 1;
                 if (r == 0 && dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
                 if (r != 1) continue;
+                if (changed_before && !in_use_noted) {
+                    forget_copy_changed(cat, ps[j]->orig);
+                    changed_before = any_copy_changed(cat);
+                }
                 pending_copy *p = ps[j];
                 if (d->space_free >= 0) d->space_free -= room_taken(d, p->bytes);
                 if (d->budget >= 0) d->budget -= p->bytes + (p->sealed ? p->bytes / 1024 + 4096 : 0);

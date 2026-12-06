@@ -443,8 +443,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
 bd_status bd_source_accept_gone(bd_catalog *cat, int64_t source_id);
 /* The backup root is on a disk that is usually unplugged, or on a network
  * share that is often out of reach (on: 1): while it cannot be found,
- * scans skip it quietly (bd_scan_stats.roots_waiting).
- * The first scan that finds it again ends the wait. Kept in the catalog. */
+ * scans skip it quietly (bd_scan_stats.roots_waiting), and it is never
+ * pointed at another folder by its files. A scan that finds it scans it as
+ * usual; the wait stays, for the next time, until it is ended (on: 0).
+ * Kept in the catalog. */
 bd_status bd_source_wait_for_disk(bd_catalog *cat, int64_t source_id, int on);
 
 /* The links (symbolic links, junctions) the last scan found in the backup
@@ -643,6 +645,9 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
  * on every system, as the drive may be read on Windows. -1 on error. */
 #define BD_LONG_PATH 259
 int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root);
+/* Count the half-written files bd_media_check counts in leftovers, on a
+ * connected drive, without checking its copies. */
+bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
 /* Remove the half-written files bd_media_check counted in leftovers: only
  * BRODALF's own .brodalf-tmp files in its folder on the drive, never a
  * copy. *removed is how many went. */
@@ -1351,7 +1356,8 @@ typedef struct {
      * the disk is failing; 3 its ID turned up on another disk too, as when
      * it is cloned (bd_media_suspect), until a check of every copy on it.
      * 0 they count. As last read: a drive's disk when it was last plugged
-     * in, a root's disk at the first scan since the catalog was opened. */
+     * in, a root's disk at the last scan that found the root (kept in the
+     * catalog, so a later run knows it without scanning). */
     int uncounted;
     /* Another drive on the same physical disk (two partitions of one disk):
      * its label, "" if none. Copies on both count as one. */

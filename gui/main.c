@@ -217,6 +217,7 @@ enum {
     ID_CTX_OPEN_VERSION,
     ID_CTX_STAR,
     ID_CTX_ENCRYPT,
+    ID_CTX_WAIT_DISK,
     ID_MENU_SET_PASS = 910,
     ID_MENU_ENCRYPT_CATALOG,
     ID_MENU_LOCK,
@@ -4409,7 +4410,7 @@ static void rebuild_tree(void)
             r->name = widen(l.names[i]);
             r->missing = l.items[i].missing;
             r->emptied = l.items[i].missing && l.items[i].files_gone > 0;
-            r->waiting = l.items[i].missing && l.items[i].wait_for_disk;
+            r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone;
             r->inactive = !l.items[i].active;
             r->size = l.items[i].bytes_total;
             r->files_total = l.items[i].files_total;
@@ -5131,7 +5132,7 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
     if (!s->active) return 0;
     f->n_roots++;
     if (s->last_scan_ms > f->last_scan_ms) f->last_scan_ms = s->last_scan_ms;
-    if (s->missing && s->wait_for_disk) f->n_waiting++;
+    if (s->missing && s->wait_for_disk && !s->files_gone) f->n_waiting++;
     else if (s->missing) {
         if (f->n_missing < 4) {
             wchar_t *w = widen(s->name ? s->name : "");
@@ -10312,9 +10313,10 @@ static void ask_missing_roots(void)
     int changed = 0, saved = 0;
     for (int i = 0; i < l.n; i++) {
         const source_place *sp = &l.items[i];
-        /* A root waiting for its disk is not asked about; an almost empty
-         * one is, though its folder is there. */
-        if (!sp->active || !sp->missing || sp->waiting || (is_folder(sp->path) && !sp->gone)) continue;
+        /* A root waiting for its disk is not asked about while it is not
+         * there; an almost empty one is, though its folder is there (and
+         * though it waits: the wait is for its disk, not other files). */
+        if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
         int r = relocate_source(sp);
         if (r == 1 || r == 3) changed = 1;
         else if (r == 2) restore_selection(1, sp->id);
@@ -12649,7 +12651,7 @@ static void node_menu(node_ref *r, int x, int y)
     bd_list_sources(g_cat, collect_source, &l);
     char *root_path = NULL;
     wchar_t root_name[300] = L"";
-    int active = 1, missing = 0;
+    int active = 1, missing = 0, waits = 0;
     for (int i = 0; i < l.n; i++) {
         if (l.items[i].source_id == r->source_id) {
             root_path = xstrdup(l.paths[i]);
@@ -12658,6 +12660,7 @@ static void node_menu(node_ref *r, int x, int y)
             free(w);
             active = l.items[i].active;
             missing = l.items[i].missing;
+            waits = l.items[i].wait_for_disk;
         }
         free(l.names[i]);
         free(l.paths[i]);
@@ -12688,6 +12691,9 @@ static void node_menu(node_ref *r, int x, int y)
                     active ? T(L"Stop backing up this root...") : T(L"Back up this root again"));
         AppendMenuW(m, MF_STRING, ID_CTX_ROOT_SKIP, T(L"What to leave out in this root..."));
         AppendMenuW(m, MF_STRING, ID_CTX_RELOCATE, T(L"Change where it is..."));
+        /* Stays on until turned off here: a scan that finds the root again
+         * leaves it on, for the next time its disk is unplugged. */
+        AppendMenuW(m, MF_STRING | (waits ? MF_CHECKED : 0), ID_CTX_WAIT_DISK, T(L"Wait for its disk or network share"));
     }
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, g_main, NULL);
     DestroyMenu(m);
@@ -12735,6 +12741,18 @@ static void node_menu(node_ref *r, int x, int y)
         cmd_skip(r->source_id, root_name);
     } else if (cmd == ID_CTX_RELOCATE) {
         cmd_relocate_one(r->source_id);
+    } else if (cmd == ID_CTX_WAIT_DISK) {
+        if (bd_source_wait_for_disk(g_cat, r->source_id, !waits) == BD_OK && ui_save() == BD_OK) {
+            wchar_t line[600];
+            swprintf(line, 600, waits ? T(L"Backup root \"%ls\" no longer waits for its disk: when a scan cannot find it, BRODALF asks "
+                                         L"where it is.")
+                                      : T(L"Backup root \"%ls\" waits for its disk or network share: while it is not there, scans "
+                                         L"skip it without asking and BRODALF does not look for it anywhere else. Nothing in it is "
+                                         L"marked deleted."),
+                     root_name);
+            log_append(line);
+            rebuild_tree();
+        }
     }
     free(root_path);
 }

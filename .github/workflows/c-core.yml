@@ -115,6 +115,15 @@ jobs:
           vssadmin list writers | Select-Object -First 40
           Get-WinEvent -FilterHashtable @{ LogName = "Application"; ProviderName = "VSS" } -MaxEvents 8 -ErrorAction SilentlyContinue |
             Format-List TimeCreated, Id, LevelDisplayName, Message
+      # How long a scan, a backup, a check and a restore take, of 20,000
+      # small files and of 1 GB in big files, in the job's summary, so a
+      # change that makes one slower shows on the next push.
+      - name: Benchmark
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          if [ -x build/Release/bench_many.exe ]; then b=build/Release/bench_many.exe; else b=build/bench_many; fi
+          "$b" 20000 1024
       - name: Upload the Windows app
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4

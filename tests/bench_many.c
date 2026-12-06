@@ -1,8 +1,11 @@
-/* Many files: how long a scan, a second scan, a moved folder, a backup and
- * a check take, and that every number comes out right. The file count is
- * the first argument (default 20000); "bench_many 1000000" tries a million.
- * Run by ctest with a small count so it stays quick; run it by hand for
- * the big numbers. */
+/* Many files: how long a scan, a second scan, a moved folder, a backup, a
+ * check and a restore take, and that every number comes out right. The
+ * file count is the first argument (default 20000); "bench_many 1000000"
+ * tries a million. A second argument, in MB, also times big files (256 MB
+ * each, of data that does not compress) through a scan, a backup, a check
+ * and a restore: "bench_many 20000 1024". Run by ctest with a small count
+ * so it stays quick, by CI with the numbers above (in the job's summary),
+ * and by hand for the big numbers. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -49,6 +52,7 @@ static void quiet(void *ctx, const char *msg)
 }
 
 static int64_t t0;
+static FILE *summary; /* GITHUB_STEP_SUMMARY, when set */
 
 static void lap(const char *what, int64_t files)
 {
@@ -56,7 +60,89 @@ static void lap(const char *what, int64_t files)
     double rate = ms > 0 ? (double)files * 1000.0 / (double)ms : 0.0;
     printf("%-28s %8lld ms  %10.0f files/s\n", what, (long long)ms, rate);
     fflush(stdout);
+    if (summary) fprintf(summary, "| %s | %lld ms | %.0f files/s |\n", what, (long long)ms, rate);
     t0 = bd_now_ms();
+}
+
+static void lap_mb(const char *what, int64_t bytes)
+{
+    int64_t ms = bd_now_ms() - t0;
+    double rate = ms > 0 ? (double)bytes / (1024.0 * 1024.0) * 1000.0 / (double)ms : 0.0;
+    printf("%-28s %8lld ms  %10.0f MB/s\n", what, (long long)ms, rate);
+    fflush(stdout);
+    if (summary) fprintf(summary, "| %s | %lld ms | %.0f MB/s |\n", what, (long long)ms, rate);
+    t0 = bd_now_ms();
+}
+
+/* Big files of data that does not compress, timed through each step. */
+static void big_files(long mb)
+{
+    const int64_t each = (int64_t)256 * 1024 * 1024;
+    int64_t total = (int64_t)mb * 1024 * 1024;
+    int k = (int)((total + each - 1) / each);
+    if (k < 1) k = 1;
+    total = 0;
+    bd_mkdirs(at("big/Root"));
+    size_t cap = 4 * 1024 * 1024;
+    uint64_t *buf = malloc(cap);
+    if (!buf) exit(1);
+    uint64_t x = 0x9E3779B97F4A7C15ull;
+    t0 = bd_now_ms();
+    for (int i = 0; i < k; i++) {
+        char rel[64];
+        snprintf(rel, sizeof(rel), "big/Root/big%02d.bin", i);
+        FILE *f = bd_fopen(at(rel), "wb");
+        if (!f) exit(1);
+        int64_t left = (int64_t)mb * 1024 * 1024 - (int64_t)i * each;
+        if (left > each) left = each;
+        while (left > 0) {
+            for (size_t j = 0; j < cap / 8; j++) {
+                x ^= x << 13;
+                x ^= x >> 7;
+                x ^= x << 17;
+                buf[j] = x;
+            }
+            size_t w = left < (int64_t)cap ? (size_t)left : cap;
+            if (fwrite(buf, 1, w, f) != w) exit(1);
+            left -= (int64_t)w;
+            total += (int64_t)w;
+        }
+        fclose(f);
+    }
+    free(buf);
+    lap_mb("write the big files", total);
+
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("big.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("big/Root"), &src), cat);
+    bd_scan_stats ss;
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    lap_mb("big files: scan", total);
+    CHECK(ss.files_new == k && ss.errors == 0);
+
+    bd_mkdirs(at("bigdrive"));
+    REQUIRE_OK(bd_media_init(cat, at("bigdrive"), "Big", 0, &drive), cat);
+    bd_backup_stats bs;
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    lap_mb("big files: back up", total);
+    CHECK(bs.files_copied == k && bs.files_failed == 0);
+
+    bd_check_stats cs;
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    lap_mb("big files: check", total);
+    CHECK(cs.copies == k && cs.ok == k);
+
+    bd_restore_stats rs;
+    memset(&rs, 0, sizeof(rs));
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_restore(cat, src, "", at("bigback"), &rs, quiet, NULL), cat);
+    lap_mb("big files: restore", total);
+    CHECK(rs.files_restored == k && rs.files_failed == 0);
+    bd_catalog_close(cat);
 }
 
 /* The test folders all sit on one disk; tests not about disks treat every
@@ -72,7 +158,10 @@ int main(int argc, char **argv)
 {
     bd_test_hw_read = no_disk_known;
     long n = argc > 1 ? atol(argv[1]) : 20000;
+    long big_mb = argc > 2 ? atol(argv[2]) : 0;
     if (n < 100) n = 100;
+    const char *sum_path = getenv("GITHUB_STEP_SUMMARY");
+    if (sum_path && *sum_path) summary = fopen(sum_path, "a");
     char tmp[512], id[37];
     bd_temp_dir(tmp, sizeof(tmp));
     bd_uuid_v4(id);
@@ -80,6 +169,8 @@ int main(int argc, char **argv)
     for (char *p = base; *p; p++) if (*p == '\\') *p = '/';
     bd_mkdirs(base);
     printf("%ld files in %s\n", n, base);
+    if (summary) fprintf(summary, "### Benchmark: %ld files%s\n\n| Step | Time | Rate |\n|---|---|---|\n", n,
+                         big_mb > 0 ? " and big files" : "");
 
     /* 100 files to a folder, 100 folders to a folder above that. */
     t0 = bd_now_ms();
@@ -166,7 +257,16 @@ int main(int argc, char **argv)
     lap("files short of the target", n);
     CHECK(rk.files_at_risk == n);
 
+    bd_restore_stats rs;
+    memset(&rs, 0, sizeof(rs));
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_restore(cat, src, "", at("restored"), &rs, quiet, NULL), cat);
+    lap("restore everything", n);
+    CHECK(rs.files_restored == n && rs.files_failed == 0);
+
     bd_catalog_close(cat);
+    if (big_mb > 0) big_files(big_mb);
+    if (summary) fputs("\n", summary);
     remove_tree(base);
     bd_stat_t gone;
     CHECK(bd_stat(base, &gone) != 0);

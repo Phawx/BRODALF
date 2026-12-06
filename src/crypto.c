@@ -219,10 +219,40 @@ void bd_open_end(bd_opener *o)
     free(o);
 }
 
+static int all_zero(const unsigned char *p, size_t n)
+{
+    return n == 0 || (p[0] == 0 && memcmp(p, p + 1, n - 1) == 0);
+}
+
 int bd_sink_write(bd_sink *k, const void *data, size_t n)
 {
     if (k->sealer) return bd_seal_write(k->sealer, data, n);
-    return out_write(data, n, k->file) == n ? 0 : -2;
+    if (!k->holes) return out_write(data, n, k->file) == n ? 0 : -2;
+    const unsigned char *p = data;
+    while (n > 0) {
+        size_t take = BD_HOLE_UNIT - (size_t)(k->pos % BD_HOLE_UNIT);
+        if (take > n) take = n;
+        if (take == BD_HOLE_UNIT && all_zero(p, take)) {
+            k->skip += (int64_t)take; /* a hole */
+        } else {
+            if (k->skip && bd_file_skip(k->file, k->skip) != 0) return -2;
+            k->skip = 0;
+            if (out_write(p, take, k->file) != take) return -2;
+        }
+        k->pos += (int64_t)take;
+        p += take;
+        n -= take;
+    }
+    return 0;
+}
+
+/* A hole at the end gets its length from a last zero written after it. */
+int bd_sink_end(bd_sink *k)
+{
+    if (!k->skip) return 0;
+    int rc = bd_file_skip(k->file, k->skip - 1) == 0 && out_write("", 1, k->file) == 1 ? 0 : -2;
+    k->skip = 0;
+    return rc;
 }
 
 long bd_source_read(bd_source *k, void *buf, size_t cap)
@@ -342,14 +372,14 @@ static long read_block(bd_source *src, unsigned char *b, size_t cap)
     return (long)got;
 }
 
-int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
-                 char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
+static int hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key, int holes,
+                     char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
     FILE *f = bd_fopen(path, "rb");
     if (!f) return -1;
     unsigned char *buf = malloc(COPY_BUF);
     bd_source src = {f, NULL};
-    bd_sink dst = {copy_to, NULL};
+    bd_sink dst = {copy_to, NULL, holes && !dst_key, 0, 0};
     int rc = 0, werr = 0; /* werr: errno of a write that failed, given back in errno */
     if (!buf) rc = -1;
     if (!rc && src_key && !(src.opener = bd_open_begin(f, src_key))) rc = -3;
@@ -380,6 +410,7 @@ int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const 
     /* A failed write was of an earlier block than any failed read, so it is
      * what the serial loop would have stopped at. */
     if (piped && pipe_finish(&pipe) != 0) { rc = -2; werr = errno; }
+    if (copy_to && !rc && bd_sink_end(&dst) != 0) { rc = -2; werr = errno; }
     if (dst.sealer && bd_seal_end(dst.sealer) != 0 && !rc) { rc = -2; werr = errno; }
     bd_open_end(src.opener);
     if (buf) { crypto_wipe(buf, high); free(buf); }
@@ -397,6 +428,12 @@ int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const 
     hex_out[BD_HASH_HEX_LEN] = '\0';
     if (size_out) *size_out = total;
     return 0;
+}
+
+int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
+                 char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
+{
+    return hash_copy(path, src_key, copy_to, dst_key, 0, hex_out, size_out);
 }
 
 /* ---- One read, several copies ------------------------------------------- */
@@ -523,10 +560,16 @@ static void multi_push(multi_pipe *p, size_t n)
 int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, int n,
                        char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed)
 {
+    return bd_hash_copy_many(path, copy_to, dst_keys, NULL, n, hex_out, sizes, failed);
+}
+
+int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
+                      char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed)
+{
     if (n < 1 || n > MULTI_MAX) return -1;
     for (int i = 0; i < n; i++) { failed[i] = 0; sizes[i] = 0; }
     if (n == 1) {
-        int rc = bd_hash_copy(path, NULL, copy_to[0], dst_keys[0], hex_out, &sizes[0]);
+        int rc = hash_copy(path, NULL, copy_to[0], dst_keys[0], holes && holes[0], hex_out, &sizes[0]);
         if (rc == -2) { failed[0] = 1; return -2; }
         return rc;
     }
@@ -539,6 +582,8 @@ int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *co
     for (int i = 0; i < n; i++) {
         dst[i].file = copy_to[i];
         dst[i].sealer = NULL;
+        dst[i].holes = holes && holes[i] && !dst_keys[i];
+        dst[i].pos = dst[i].skip = 0;
         if (!rc && dst_keys[i] && !(dst[i].sealer = bd_seal_begin(copy_to[i], dst_keys[i]))) failed[i] = 1;
     }
     blake3_hasher h;
@@ -571,6 +616,7 @@ int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *co
     if (piped) multi_finish(&pipe, failed);
     int left = 0;
     for (int i = 0; i < n; i++) {
+        if (!rc && !failed[i] && bd_sink_end(&dst[i]) != 0) failed[i] = 1;
         if (dst[i].sealer && bd_seal_end(dst[i].sealer) != 0) failed[i] = 1;
         if (!failed[i]) { sizes[i] = total; left++; }
     }

@@ -33,6 +33,7 @@ typedef struct {
 /* Holes in files (bd_stat_t.sparse) under 1 MiB in all are not counted:
  * a copy of such a file is written whole. */
 #define BD_HOLES_MIN (1024 * 1024)
+#define BD_HOLES_MIN_SQL "1048576" /* the same, for SQL */
 
 /* How many bytes of the file at path are data, not holes; -1 if it cannot
  * be told (or the file cannot be opened). */

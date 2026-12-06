@@ -723,6 +723,11 @@ typedef struct {
      * names (a restore makes them from the database) or an extra place
      * (it holds starred files only). */
     int64_t folders_made;
+    /* Of files_copied, files Windows encrypts (EFS) whose copy here is not
+     * encrypted: on a drive that is not encrypted, outside folders set to
+     * be encrypted (bd_encrypt_path_set). Anyone who has the drive can read
+     * them. */
+    int64_t files_efs_plain;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -1226,6 +1231,15 @@ typedef struct {
      * 1 never read, 2 changed in the cloud since its last backup, so the
      * newest version is not backed up (bd_risk_info.online_only). */
     int online_only;
+    /* Files: the last scan found Windows encrypts it (EFS), so its copies
+     * on a drive that is not encrypted are not encrypted, unless it is in
+     * a folder set to be encrypted. */
+    int efs;
+    /* Files with holes (empty ranges that take no room, as in a virtual
+     * disk): how much of it is data, as the last scan found it; -1 when it
+     * has none. Its copies leave the holes out where the drive keeps them
+     * (not on FAT32 or exFAT). */
+    int64_t data_bytes;
 } bd_node_info;
 
 typedef struct {
@@ -1450,6 +1464,13 @@ typedef struct {
     int64_t bytes_per_second;    /* how fast this PC encrypts (bd_crypto_speed) */
 } bd_encrypt_stats;
 bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out);
+
+/* Files Windows itself encrypts (EFS), as the last scans found them: live
+ * files of the backup roots still backed up (source_id 0: all of them).
+ * not_sealed: of those, the ones outside folders set to be encrypted
+ * (bd_encrypt_path_set), whose copies on a drive that is not encrypted
+ * are not encrypted, so anyone who has the drive can read them. */
+bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64_t *not_sealed);
 
 /* How many bytes a second this PC encrypts, measured once (about a
  * quarter of a second) and then remembered. Encrypting runs beside the

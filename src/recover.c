@@ -78,6 +78,18 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
             sqlite3_finalize(d);
         }
     }
+    /* Likewise what a scan found about them (file_traits): found again there. */
+    if (s == BD_OK) {
+        sqlite3_stmt *d;
+        if (sqlite3_prepare_v2(cat->db, "DELETE FROM file_traits WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?)",
+                               -1, &d, NULL) != SQLITE_OK) {
+            s = bd_fail_db(cat, "change the folder");
+        } else {
+            sqlite3_bind_int64(d, 1, source_id);
+            if (sqlite3_step(d) != SQLITE_DONE) s = bd_fail_db(cat, "change the folder");
+            sqlite3_finalize(d);
+        }
+    }
     if (s == BD_OK) {
         char key[48];
         snprintf(key, sizeof(key), "moved_from.%lld", (long long)source_id);

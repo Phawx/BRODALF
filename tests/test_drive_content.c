@@ -311,6 +311,213 @@ static void test_empty_folders(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Files with holes --------------------------------------------------------- */
+
+#define MIB (1024 * 1024)
+
+/* A file of size bytes that is data only in a few places: what is never
+ * written is a hole where the file system keeps them. */
+static void write_holey(const char *path, int64_t size)
+{
+    FILE *f = bd_fopen(path, "wb");
+    if (!f) { fprintf(stderr, "cannot write %s\n", path); exit(1); }
+    char block[100000];
+    memset(block, 'A', sizeof(block));
+    fwrite(block, 1, sizeof(block), f);
+    bd_file_skip(f, 16 * MIB - (int64_t)sizeof(block));
+    memset(block, 'B', sizeof(block));
+    fwrite(block, 1, sizeof(block), f);
+    /* Zeros to the end, the last one written. */
+    bd_file_skip(f, size - 16 * MIB - (int64_t)sizeof(block) - 1);
+    fputc(0, f);
+    fclose(f);
+}
+
+static void hash_of(const char *path, char out[BD_HASH_HEX_LEN + 1])
+{
+    int64_t n = 0;
+    if (bd_hash_file(path, NULL, out, &n) != 0) out[0] = '\0';
+}
+
+typedef struct { int64_t data; int efs; int found; const char *name; } node_find;
+
+static int find_cb(void *ctx, const bd_node_info *n)
+{
+    node_find *f = ctx;
+    if (strcmp(n->name, f->name) == 0) {
+        f->found = 1;
+        f->data = n->data_bytes;
+        f->efs = n->efs;
+    }
+    return 0;
+}
+
+static node_find find_file(bd_catalog *cat, int64_t src, const char *name)
+{
+    node_find f = {0, 0, 0, name};
+    bd_list_children(cat, src, 0, find_cb, &f);
+    return f;
+}
+
+static void test_holes(void)
+{
+    bd_mkdirs(at("ho/Disk"));
+    write_holey(at("ho/Disk/disk.img"), 32 * MIB);
+    /* Zeros written as zeros: no holes, so the copy has none either. */
+    char *zeros = calloc(1, 2 * MIB);
+    FILE *f = bd_fopen(at("ho/Disk/zeros.bin"), "wb");
+    fwrite(zeros, 1, 2 * MIB, f);
+    fclose(f);
+    free(zeros);
+    int64_t src_data = bd_file_data_bytes(at("ho/Disk/disk.img"));
+    if (src_data < 0 || src_data > 4 * MIB) {
+        printf("this file system keeps no holes: the hole checks are skipped\n");
+        return;
+    }
+    for (const char *d = "ABCDE"; *d; d++) {
+        char rel[32];
+        snprintf(rel, sizeof(rel), "ho/%c", *d);
+        bd_mkdirs(at(rel));
+    }
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("ho/db.brodalf"), &cat), NULL);
+    int64_t src, a, b, c, d2, e;
+    REQUIRE_OK(bd_source_add(cat, at("ho/Disk"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    /* The scan keeps how much of it is data. */
+    node_find nf = find_file(cat, src, "disk.img");
+    CHECK(nf.found && nf.data >= 200000 && nf.data <= 4 * MIB); /* 0.15.0: no such fact */
+    CHECK(find_file(cat, src, "zeros.bin").data == -1);
+    char want[BD_HASH_HEX_LEN + 1], got[BD_HASH_HEX_LEN + 1];
+    hash_of(at("ho/Disk/disk.img"), want);
+
+    /* Copied with its holes: the same contents, little room. */
+    REQUIRE_OK(bd_media_init(cat, at("ho/A"), "A", 0, &a), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    const char *copy = on(cat, "ho/A", "Disk/disk.img");
+    bd_stat_t st;
+    CHECK(bd_stat(copy, &st) == 0 && st.size == 32 * MIB);
+    hash_of(copy, got);
+    CHECK(strcmp(got, want) == 0);
+    int64_t copy_data = bd_file_data_bytes(copy);
+    CHECK(copy_data >= 0 && copy_data <= 4 * MIB); /* 0.15.0: 32 MiB */
+    CHECK(bd_file_data_bytes(on(cat, "ho/A", "Disk/zeros.bin")) >= 2 * MIB - 65536);
+
+    /* Whether it fits is weighed by the room it takes: 8 MiB free is room
+     * enough for it on a drive that keeps holes. */
+    REQUIRE_OK(bd_media_init(cat, at("ho/B"), "B", 0, &b), cat);
+    bd_test_free_bytes = 8 * MIB;
+    bd_backup_preview_info pv;
+    REQUIRE_OK(bd_backup_preview(cat, b, 0, &pv), cat);
+    CHECK(pv.bytes_short == 0); /* 0.15.0: about 26 MiB short */
+    REQUIRE_OK(bd_backup(cat, b, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.files_no_room == 0 && bs.files_bigger_than_drives == 0); /* 0.15.0: did not fit */
+    int64_t on_b = bd_file_data_bytes(on(cat, "ho/B", "Disk/disk.img"));
+    CHECK(on_b >= 0 && on_b <= 4 * MIB);
+
+    /* exFAT (and FAT32) keep no holes: there it takes its full size, so it
+     * does not fit in 8 MiB. */
+    REQUIRE_OK(bd_media_init(cat, at("ho/C"), "C", 0, &c), cat);
+    bd_test_fs_name = "exFAT";
+    REQUIRE_OK(bd_backup_preview(cat, c, 0, &pv), cat);
+    CHECK(pv.bytes_short > 20 * MIB);
+    REQUIRE_OK(bd_backup(cat, c, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.files_no_room == 1);
+    CHECK(!exists(on(cat, "ho/C", "Disk/disk.img")));
+    bd_test_fs_name = NULL;
+    bd_test_free_bytes = -1;
+
+    /* Read once, written to two drives at once: both keep the holes. */
+    REQUIRE_OK(bd_media_init(cat, at("ho/D"), "D", 0, &d2), cat);
+    REQUIRE_OK(bd_media_init(cat, at("ho/E"), "E", 0, &e), cat);
+    int64_t both[2] = {d2, e};
+    bd_backup_stats two[2];
+    REQUIRE_OK(bd_backup_many(cat, both, 2, 0, two, quiet, NULL), cat);
+    CHECK(two[0].files_copied == 2 && two[1].files_copied == 2);
+    for (int k = 0; k < 2; k++) {
+        const char *cp = on(cat, k ? "ho/E" : "ho/D", "Disk/disk.img");
+        hash_of(cp, got);
+        CHECK(strcmp(got, want) == 0);
+        int64_t data = bd_file_data_bytes(cp);
+        CHECK(data >= 0 && data <= 4 * MIB);
+    }
+
+    /* Restored from a copy with holes: every byte as it was. */
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("ho/out"), &rs, quiet, NULL), cat);
+    hash_of(at("ho/out/disk.img"), got);
+    CHECK(rs.files_restored == 2 && strcmp(got, want) == 0);
+    bd_catalog_close(cat);
+}
+
+/* ---- Files Windows encrypts (EFS) --------------------------------------------- */
+
+static void test_efs(void)
+{
+    write_file(at("efs/Docs/secret.doc"), "encrypted by Windows");
+    write_file(at("efs/Docs/plain.txt"), "not encrypted");
+    write_file(at("efs/Docs/Locked/vault.doc"), "encrypted by Windows, in a folder BRODALF encrypts");
+    bd_mkdirs(at("efs/Plain"));
+    bd_mkdirs(at("efs/Sealed"));
+    bd_test_efs = ".doc";
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("efs/db.brodalf"), &cat), NULL);
+    int64_t src, plain, sealed;
+    REQUIRE_OK(bd_source_add(cat, at("efs/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    /* The scan notes it, and says how many there are. */
+    int64_t files = -1, not_sealed = -1;
+    REQUIRE_OK(bd_efs_files(cat, 0, &files, &not_sealed), cat);
+    CHECK(files == 2 && not_sealed == 2);
+    node_find nf = find_file(cat, src, "secret.doc");
+    CHECK(nf.found && nf.efs == 1);
+    CHECK(find_file(cat, src, "plain.txt").efs == 0);
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, "drive content passphrase"), cat);
+    REQUIRE_OK(bd_encrypt_path_set(cat, src, "Locked", 1), cat);
+    REQUIRE_OK(bd_efs_files(cat, src, &files, &not_sealed), cat);
+    CHECK(files == 2 && not_sealed == 1);
+
+    /* A plain copy of one is counted; a sealed one is not. */
+    REQUIRE_OK(bd_media_init(cat, at("efs/Plain"), "Plain", 0, &plain), cat);
+    REQUIRE_OK(bd_media_init(cat, at("efs/Sealed"), "Sealed", BD_MEDIA_ENCRYPTED, &sealed), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, plain, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 3 && bs.files_efs_plain == 1);
+    REQUIRE_OK(bd_backup(cat, sealed, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 3 && bs.files_efs_plain == 0);
+
+    /* Read by a Windows user it is not encrypted for: why it cannot be
+     * read is said, by the scan and by the backup. */
+    bd_test_efs_unreadable = 1;
+    bd_sleep_ms(40);
+    write_file(at("efs/Docs/secret.doc"), "encrypted by Windows, changed");
+    write_file(at("efs/Docs/new.doc"), "a new one");
+    log_count why = {"Windows encrypts it, so only the Windows user it is encrypted for can read it", 0};
+    REQUIRE_OK(bd_scan(cat, &ss, count_log, &why), cat);
+    CHECK(why.n == 2 && ss.errors == 2); /* 0.15.0: "cannot read" and nothing more */
+    why.n = 0;
+    int64_t other;
+    bd_mkdirs(at("efs/Other"));
+    REQUIRE_OK(bd_media_init(cat, at("efs/Other"), "Other", 0, &other), cat);
+    REQUIRE_OK(bd_backup(cat, other, 0, &bs, count_log, &why), cat);
+    /* secret.doc changed since the scan, so it is read again first;
+     * vault.doc is read as it is copied. */
+    CHECK(bs.files_failed == 2 && bs.files_copied == 1 && why.n == 2);
+    bd_test_efs_unreadable = 0;
+
+    /* No longer encrypted by Windows: no longer counted. */
+    bd_test_efs = NULL;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_efs_files(cat, 0, &files, &not_sealed), cat);
+    CHECK(files == 0 && not_sealed == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM file_traits") == 0);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -323,6 +530,8 @@ int main(void)
 
     test_skip_defaults_reach_saved_lists();
     test_empty_folders();
+    test_holes();
+    test_efs();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

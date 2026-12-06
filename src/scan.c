@@ -1113,6 +1113,13 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
 int bd_test_scan_workers = 0;
 const char *bd_test_online_only = NULL;
 int bd_test_no_change_time = 0;
+const char *bd_test_efs = NULL;
+int bd_test_efs_unreadable = 0;
+
+char *bd_test_efs_read_path(const char *path, int efs)
+{
+    return efs && bd_test_efs_unreadable ? bd_sprintf("%s.not-this-user", path) : NULL;
+}
 
 static int bd_rel_ends_with(const char *rel, const char *tail)
 {
@@ -1130,6 +1137,7 @@ typedef struct {
     int64_t node_id, old_version, size, mtime_ns, btime_ns;
     int64_t ctime_ns, old_ctime; /* its change time now (0: not known), and as kept (had_ctime) */
     int had_ctime;
+    int efs; /* Windows encrypts it (EFS) */
     char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot: the hash on record */
     /* From the worker. */
     int done, rc, in_use;
@@ -1164,7 +1172,7 @@ typedef struct {
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_damaged, *clear_damaged;
-    sqlite3_stmt *note_online, *note_link, *set_ctime;
+    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
@@ -1290,6 +1298,55 @@ static int note_ctime(scan_ctx *c, int64_t node_id, int64_t ctime_ns)
     return 0;
 }
 
+/* What file_traits holds for a file: had, whether it has a row. */
+typedef struct {
+    int had, efs;
+    int64_t size, data; /* data -1: none kept */
+} traits_row;
+
+static void read_traits(sqlite3_stmt *q, int col, traits_row *t)
+{
+    t->had = sqlite3_column_type(q, col) != SQLITE_NULL;
+    t->efs = sqlite3_column_int(q, col + 1);
+    t->size = sqlite3_column_int64(q, col + 2);
+    t->data = sqlite3_column_type(q, col + 3) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, col + 3);
+}
+
+/* Keep what matters when the file is copied (file_traits): whether Windows
+ * encrypts it, and for a file that may have holes how much of it is data.
+ * That is measured when the file is new or changed, or none is kept for
+ * it at this size; a file with no holes has no row. 0, or -1 (db_error
+ * set) on a database error. */
+static int note_traits(scan_ctx *c, int64_t node_id, const char *rel, const bd_stat_t *st, const traits_row *was, int changed,
+                       int efs)
+{
+    int64_t data = -1;
+    if (st->sparse) {
+        if (!changed && was->had && was->size == st->size && was->data >= 0) {
+            data = was->data;
+        } else {
+            char *full = bd_path_join(c->root, rel);
+            data = full ? bd_file_data_bytes(full) : -1;
+            free(full);
+            if (data > st->size) data = st->size;
+        }
+    }
+    int want = efs || data >= 0;
+    if (want && was->had && was->efs == efs && was->size == st->size && was->data == data) return 0;
+    if (!want && !was->had) return 0;
+    sqlite3_stmt *q = want ? c->set_traits : c->clear_traits;
+    sqlite3_reset(q);
+    sqlite3_bind_int64(q, 1, node_id);
+    if (want) {
+        sqlite3_bind_int(q, 2, efs);
+        sqlite3_bind_int64(q, 3, st->size);
+        if (data >= 0) sqlite3_bind_int64(q, 4, data);
+        else sqlite3_bind_null(q, 4);
+    }
+    if (sqlite3_step(q) != SQLITE_DONE) { c->db_error = 1; return -1; }
+    return 0;
+}
+
 /* Record one hashed file, as the scan always did. Frees the job's strings. */
 static void apply_hash(scan_ctx *c, hash_job *j)
 {
@@ -1303,7 +1360,13 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     }
     if (j->rc != 0) {
         c->stats->errors++;
-        bd_logf(c->log, c->log_ctx, "cannot read %s; keeping what the catalog already knows", j->rel);
+        if (j->efs)
+            bd_logf(c->log, c->log_ctx,
+                    "cannot read %s: Windows encrypts it, so only the Windows user it is encrypted for can read it; keeping what "
+                    "the catalog already knows",
+                    j->rel);
+        else
+            bd_logf(c->log, c->log_ctx, "cannot read %s; keeping what the catalog already knows", j->rel);
         goto done;
     }
     c->stats->bytes_hashed += j->hashed;
@@ -1745,7 +1808,9 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     int64_t node_id = 0, old_size = -1, old_mtime = -1, old_version = 0, old_ctime = 0;
     int was_deleted = 0, had_ctime = 0;
     char old_hash[BD_HASH_HEX_LEN + 1] = "";
+    traits_row traits = {0, 0, 0, -1};
     if (sqlite3_step(c->find_node) == SQLITE_ROW) {
+        read_traits(c->find_node, 7, &traits);
         node_id = sqlite3_column_int64(c->find_node, 0);
         old_size = sqlite3_column_int64(c->find_node, 1);
         old_mtime = sqlite3_column_int64(c->find_node, 2);
@@ -1765,6 +1830,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_bind_text(c->find_case, 2, key, -1, SQLITE_TRANSIENT);
         sqlite3_bind_int64(c->find_case, 3, c->scan_ms);
         if (sqlite3_step(c->find_case) == SQLITE_ROW) {
+            read_traits(c->find_case, 7, &traits);
             node_id = sqlite3_column_int64(c->find_case, 0);
             old_size = sqlite3_column_int64(c->find_case, 1);
             old_mtime = sqlite3_column_int64(c->find_case, 2);
@@ -1824,6 +1890,14 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     int is_new = old_size < 0 || !old_version; /* no version yet: first read now */
     int bitrot = 0;
     int64_t ctime_ns = bd_test_no_change_time ? 0 : st->ctime_ns;
+    /* What matters when it is copied, kept for it; a cloud file not on
+     * this PC is left as it was. */
+    int online = st->online_only || (bd_test_online_only && bd_rel_ends_with(rel, bd_test_online_only));
+    int efs = st->efs || (bd_test_efs && bd_rel_ends_with(rel, bd_test_efs));
+    if (!online) {
+        int changed = is_new || old_size != st->size || old_mtime != st->mtime_ns || (ctime_ns && had_ctime && old_ctime != ctime_ns);
+        if (note_traits(c, node_id, rel, st, &traits, changed, efs) != 0) return 1;
+    }
     if (!is_new && old_version && old_size == st->size && old_mtime == st->mtime_ns) {
         /* The same size and modified time. If its change time moved, the
          * contents may have changed with the modified time put back (some
@@ -1879,7 +1953,9 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     }
     /* A file in use is read from its shadow copy, when the user had one taken. */
     j.path = bd_substitute_for(c->cat, j.full);
+    if (!j.path) j.path = bd_test_efs_read_path(j.full, efs);
     if (!j.path) j.path = j.full;
+    j.efs = efs;
     j.is_new = is_new;
     j.was_deleted = was_deleted;
     j.node_id = node_id;
@@ -2131,15 +2207,19 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.pool = pool;
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
-        {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns FROM nodes n"
+        {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns,"
+                       " tr.node_id, tr.efs, tr.size, tr.data_bytes FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_change_times t ON t.node_id=n.id"
+                       " LEFT JOIN file_traits tr ON tr.node_id=n.id"
                        " WHERE n.source_id=? AND n.rel_path=?"},
         {&c.find_parent, "SELECT id FROM nodes WHERE source_id=? AND rel_path=?"},
         {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns)"
                          " VALUES(?,?,?,?,?,?,?,?)"},
         /* The same name in other letter case, not seen yet in this scan. */
-        {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns FROM nodes n"
+        {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns,"
+                       " tr.node_id, tr.efs, tr.size, tr.data_bytes FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_change_times t ON t.node_id=n.id"
+                       " LEFT JOIN file_traits tr ON tr.node_id=n.id"
                        " WHERE n.source_id=? AND n.rel_fold=? AND n.last_seen_ms<? ORDER BY n.deleted, n.id LIMIT 1"},
         {&c.rename_node, "UPDATE nodes SET rel_path=?, name=? WHERE id=?"},
         {&c.touch_node, "UPDATE nodes SET parent_id=?, is_dir=?, last_seen_ms=?, deleted=0, deleted_ack=0,"
@@ -2160,6 +2240,9 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "INSERT INTO file_change_times(node_id, ctime_ns) VALUES(?1,?2)"
                        " ON CONFLICT(node_id) DO UPDATE SET ctime_ns=excluded.ctime_ns"},
+        {&c.set_traits, "INSERT INTO file_traits(node_id, efs, size, data_bytes) VALUES(?1,?2,?3,?4)"
+                        " ON CONFLICT(node_id) DO UPDATE SET efs=excluded.efs, size=excluded.size, data_bytes=excluded.data_bytes"},
+        {&c.clear_traits, "DELETE FROM file_traits WHERE node_id=?"},
     };
     bd_status s = BD_OK;
     size_t n = sizeof(stmts) / sizeof(stmts[0]);

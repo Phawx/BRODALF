@@ -185,8 +185,10 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            "   AND " NAMED_DRIVE " ORDER BY m.label COLLATE NOCASE)),"
                            " CASE WHEN n.is_dir THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id AND d.parent_id=n.id"
                            "   AND d.is_dir=1) ELSE 0 END,"
-                           " COALESCE((SELECT o.changed+1 FROM temp.online_only o WHERE o.node_id=n.id),0)"
-                           " FROM nodes n WHERE n.source_id=? AND n.parent_id IS ?"
+                           " COALESCE((SELECT o.changed+1 FROM temp.online_only o WHERE o.node_id=n.id),0),"
+                           " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
+                           "  THEN t.data_bytes ELSE -1 END"
+                           " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=? AND n.parent_id IS ?"
                            " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "list folder");
@@ -228,6 +230,8 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
 
         info.subfolders = sqlite3_column_int64(q, 18);
         info.online_only = sqlite3_column_int(q, 19);
+        info.efs = sqlite3_column_int(q, 20);
+        info.data_bytes = sqlite3_column_int64(q, 21);
         info.mtime_ns = sqlite3_column_int64(q, info.is_dir ? 13 : 14);
         if (!info.mtime_ns) info.mtime_ns = sqlite3_column_int64(q, 13);
         char *label_copy = NULL, *all = NULL, *plugged = NULL;

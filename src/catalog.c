@@ -157,6 +157,18 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS file_change_times("
     "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
     "  ctime_ns INTEGER NOT NULL);"
+    /* What the last scan found about a file that matters when it is
+     * copied, for files where it found something: efs 1 when Windows
+     * encrypts the file itself (EFS), whose copies on a drive that is not
+     * encrypted are then not encrypted; data_bytes, for a file that may
+     * have holes (empty ranges that take no room, as in a virtual disk),
+     * how much of it is data, measured when it was size bytes. Earlier
+     * versions of BRODALF do not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS file_traits("
+    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
+    "  efs INTEGER NOT NULL DEFAULT 0,"
+    "  size INTEGER NOT NULL DEFAULT 0,"
+    "  data_bytes INTEGER);"
     /* Files a bit-rot scan found changed while their size and time were
      * not, until the user accepts the change or a scan finds the file
      * right again. version_id is the version on record when it was found:
@@ -858,7 +870,7 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     sqlite3_int64 image_len = 0;
     bd_status status = BD_OK;
     FILE *out = NULL;
-    bd_sink sink = {NULL, NULL};
+    bd_sink sink = {NULL, NULL, 0, 0, 0};
     if ((!cat->in_memory && !snapshot) || !saving) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
 
     if (cat->in_memory) {

@@ -320,6 +320,13 @@ gets whatever it is missing, so a big folder spreads across as many drives
 as it needs. At the end of every backup, a copy of the database goes onto
 the drive as `catalog-r<revision>.brodalf`, next to the older ones.
 
+A file that is mostly empty space that takes no room (a virtual machine's
+disk, some databases: a *sparse* file) keeps that empty space out of its
+plain copies too, on drives that allow it, and whether it fits is weighed
+by the room it really takes. FAT32 and exFAT drives cannot leave space out,
+so there it takes its full size. Its checksum is of every byte, and it
+reads and restores the same either way.
+
 ![Drive full](docs/images/gui-drive-full.png)
 
 ### Backing up to several drives at once
@@ -601,6 +608,15 @@ more space.
 
 **Write the passphrase down somewhere safe.** Without it, nobody can read the
 encrypted copies, including you.
+
+**Files Windows encrypts** (a file or folder with *Encrypt contents to
+secure data* ticked in its properties) are readable only by you on this
+PC, but their copies on a drive that is not encrypted are plain files that
+anyone with the drive can read. A scan finds them, the file's details say
+so, and a scan and a backup say how many there are; set their folders to
+be encrypted by BRODALF to keep their copies encrypted too. Only the
+Windows user a file is encrypted for can read it, so a scan or backup run
+as another user says that this is why it cannot read the file.
 
 **Hiding names** is a choice for an encrypted drive or extra place, made
 when it is set up: tick **Also hide the names of the files and folders on

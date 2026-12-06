@@ -1344,6 +1344,11 @@ static void test_cancel(void)
     bd_restore_stats rs;
     CHECK(bd_restore(cat, src, "", at("cx/out"), &rs, quiet, NULL) == BD_ERR_CANCELLED && ca.fired);
     CHECK(!exists(at("cx/out/big.bin")) && !exists(at("cx/out/big.bin" BD_TMP_MARKER)));
+    /* The files written before the stop were flushed and took their
+     * names: none is left as a temp file. */
+    tmp_count oc = {0, 0};
+    bd_walk(at("cx/out"), count_tmp, NULL, &oc);
+    CHECK(oc.tmp == 0 && oc.files == rs.files_restored);
     bd_catalog_set_progress(cat, NULL, NULL);
     REQUIRE_OK(bd_restore(cat, src, "", at("cx/out"), &rs, quiet, NULL), cat);
     CHECK(rs.files_failed == 0 && rs.files_restored + rs.files_already_there == 41);
@@ -1352,6 +1357,70 @@ static void test_cancel(void)
           bd_hash_file(at("cx/Src/big.bin"), NULL, want, NULL) == 0 && strcmp(back, want) == 0);
     bd_catalog_close(cat);
     free(data);
+}
+
+/* A restore flushes the files it writes in groups, not one by one: each
+ * takes its name only after its group is on the disk. Many files, over
+ * several groups, all come back right; one stopped between files leaves
+ * every file it wrote under its own name and no temp file; the same
+ * restore again finds them there. */
+static void test_restore_groups(void)
+{
+    char name[64], text[96];
+    const int N = 700;
+    for (int i = 0; i < N; i++) {
+        snprintf(name, sizeof(name), "rg/Src/d%d/f%03d.txt", i % 7, i);
+        snprintf(text, sizeof(text), "file %d, of a restore flushed in groups", i);
+        write_file(at(name), text);
+    }
+    bd_mkdirs(at("rg/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("rg/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("rg/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("rg/drive"), "Groups", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == N);
+
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("rg/all"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == N && rs.files_failed == 0 && rs.files_conflict == 0);
+    tmp_count tc = {0, 0};
+    bd_walk(at("rg/all"), count_tmp, NULL, &tc);
+    CHECK(tc.tmp == 0 && tc.files == N);
+    int same = 0;
+    for (int i = 0; i < N; i++) {
+        char from[64];
+        snprintf(name, sizeof(name), "rg/all/d%d/f%03d.txt", i % 7, i);
+        snprintf(from, sizeof(from), "rg/Src/d%d/f%03d.txt", i % 7, i);
+        char a[BD_HASH_HEX_LEN + 1], b[BD_HASH_HEX_LEN + 1];
+        if (bd_hash_file(at(name), NULL, a, NULL) == 0 && bd_hash_file(at(from), NULL, b, NULL) == 0 && strcmp(a, b) == 0)
+            same++;
+    }
+    CHECK(same == N);
+    REQUIRE_OK(bd_restore(cat, src, "", at("rg/all"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 0 && rs.files_already_there == N);
+
+    /* Stopped between files, in the middle of a group. */
+    cancel_at ca;
+    memset(&ca, 0, sizeof(ca));
+    ca.cat = cat;
+    ca.phase = "restore";
+    ca.after_files = 300;
+    bd_catalog_set_progress(cat, cancel_progress, &ca);
+    CHECK(bd_restore(cat, src, "", at("rg/part"), &rs, quiet, NULL) == BD_ERR_CANCELLED && ca.fired);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    CHECK(rs.files_restored >= 300 && rs.files_restored < N && rs.files_failed == 0);
+    tmp_count pc = {0, 0};
+    bd_walk(at("rg/part"), count_tmp, NULL, &pc);
+    CHECK(pc.tmp == 0 && pc.files == rs.files_restored);
+    int64_t first = rs.files_restored;
+    REQUIRE_OK(bd_restore(cat, src, "", at("rg/part"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_already_there == first && rs.files_restored == N - first && rs.files_failed == 0);
+    bd_catalog_close(cat);
 }
 
 static void set_time(const char *path, int64_t ns)
@@ -3611,6 +3680,7 @@ int main(void)
     test_big_copy();
     test_parallel_scan();
     test_cancel();
+    test_restore_groups();
     test_case_rename();
     test_compression();
     test_reserved_source_names();

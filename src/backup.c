@@ -224,13 +224,14 @@ int bd_test_dest_read_only = 0;
 
 /* Copy src (size bytes) to a temp file next to dest while hashing; keep
  * the temp file only if the hash matches. src_key decrypts the source,
- * dst_key encrypts the copy. Returns 0 and sets *tmp_out on success, 1 on
+ * dst_key encrypts the copy. sync: flushed to the disk before it is
+ * closed; otherwise the caller flushes it (restore_settle). Returns 0 and sets *tmp_out on success, 1 on
  * hash mismatch or a damaged encrypted source, -1 when the source cannot
  * be read, -2 when dest's folder cannot be written (*werr: the errno that
  * says why, 0 when the system did not say), -4 if the job was stopped
  * (the temp file is removed in every case but success). */
 static int copy_verified(const char *src, const uint8_t *src_key, const char *dest, const uint8_t *dst_key,
-                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, char **tmp_out,
+                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync, char **tmp_out,
                          int64_t *bytes, int *werr)
 {
     *tmp_out = NULL;
@@ -262,7 +263,7 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
      * them is still restored. */
     if (rc == 0 && mtime_ns > 0) bd_set_times(out, mtime_ns, btime_ns);
     errno = 0;
-    if (rc == 0 && bd_fsync(out) != 0) { rc = -2; *werr = errno; }
+    if (rc == 0 && sync && bd_fsync(out) != 0) { rc = -2; *werr = errno; }
     errno = 0;
     if (fclose(out) != 0 && rc == 0) { rc = -2; *werr = errno; }
     if (rc == 0 && strcmp(hash, expected) != 0) rc = 1;
@@ -2162,7 +2163,18 @@ typedef struct {
     int64_t version_id, size, mtime, btime;
     const char *hash, *source_name, *rel;
     int64_t node_id; /* 0: only this version counts in telling offline from never backed up */
+    int older, newer_had_copies; /* an older version stands in for the newest (bd_restore_ex) */
+    const char *when;            /* when that older version was seen, or NULL */
 } restore_file_item;
+
+/* A file written and checked under its temp name, waiting for the flush
+ * of its group before it takes its name (restore_settle). */
+typedef struct {
+    char *tmp, *target, *dest; /* target: dest, or the name beside it */
+    char *hash, *source_name, *rel, *when, *label;
+    int64_t version_id, node_id, size, mtime, bytes;
+    int beside, older, newer_had_copies;
+} restore_pending;
 
 typedef struct {
     int64_t node_id, version_id, size, mtime_ns, ctime_ns;
@@ -2183,6 +2195,10 @@ typedef struct {
     char day[16];              /* the day the restore started, for a name beside another file */
     int64_t max_file;          /* the biggest file the file system there holds, or -1 */
     int stop_errno;            /* the restore stopped, nothing can be written there: why */
+    int grouped;               /* files are flushed in groups (restore_settle), not one by one */
+    restore_pending *pending;  /* written, waiting for their group's flush */
+    size_t npending, cappending;
+    int64_t pending_bytes;
 } restore_run;
 
 /* Is the file at dest (st) known to be the version restored: an earlier
@@ -2381,6 +2397,156 @@ static char *find_beside(const restore_run *r, const restore_file_item *it, cons
     return NULL;
 }
 
+/* Give a file written and checked under its temp name its own name, and
+ * count it. 0 done; 2 something else appeared there meanwhile (left alone
+ * and listed); -2 it cannot be written there (*werr: why). The temp file
+ * is gone after, in every case. */
+static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pending *p, bd_restore_stats *stats,
+                             bd_log_fn log, void *log_ctx, int *werr)
+{
+    errno = 0;
+    if (bd_rename_noreplace(p->tmp, p->target) != 0) {
+        *werr = errno;
+        bd_remove(p->tmp);
+        bd_stat_t now;
+        if (bd_stat(p->target, &now) == 0) {
+            stats->files_conflict++;
+            note_conflict(cat, p->version_id, p->source_name, p->rel, p->target, p->size, p->mtime, &now);
+            return 2;
+        }
+        return -2;
+    }
+    stats->files_restored++;
+    stats->bytes_restored += p->bytes;
+    if (p->beside) {
+        stats->files_beside++;
+        bd_logf(log, log_ctx, "another file is already at %s, so it was restored beside it as %s", p->dest, p->target);
+    } else {
+        restore_file_item it;
+        memset(&it, 0, sizeof(it));
+        it.version_id = p->version_id;
+        it.node_id = p->node_id;
+        note_checked(r, &it, p->target);
+    }
+    if (p->label) bd_logf(log, log_ctx, "restored %s from the copy on \"%s\"", p->target, p->label);
+    if (p->older) {
+        stats->files_older_version++;
+        bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", p->dest, p->when ? p->when : "before",
+                p->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
+    }
+    return 0;
+}
+
+static void restore_pending_free(restore_pending *p)
+{
+    free(p->tmp);
+    free(p->target);
+    free(p->dest);
+    free(p->hash);
+    free(p->source_name);
+    free(p->rel);
+    free(p->when);
+    free(p->label);
+    memset(p, 0, sizeof(*p));
+}
+
+static char *dup_or_null(const char *s, int *nomem)
+{
+    char *d = s ? bd_strdup(s) : NULL;
+    if (s && !d) *nomem = 1;
+    return d;
+}
+
+/* Keep a copy of p (whose strings belong to the caller) until its group is
+ * flushed. -1: out of memory, nothing kept. */
+static int pending_push(restore_run *r, const restore_pending *p)
+{
+    if (r->npending == r->cappending) {
+        size_t n = r->cappending ? r->cappending * 2 : 64;
+        restore_pending *v = realloc(r->pending, n * sizeof(*v));
+        if (!v) return -1;
+        r->pending = v;
+        r->cappending = n;
+    }
+    int nomem = 0;
+    restore_pending q = *p;
+    q.tmp = dup_or_null(p->tmp, &nomem);
+    q.target = dup_or_null(p->target, &nomem);
+    q.dest = dup_or_null(p->dest, &nomem);
+    q.hash = dup_or_null(p->hash, &nomem);
+    q.source_name = dup_or_null(p->source_name, &nomem);
+    q.rel = dup_or_null(p->rel, &nomem);
+    q.when = dup_or_null(p->when, &nomem);
+    q.label = dup_or_null(p->label, &nomem);
+    if (nomem) {
+        restore_pending_free(&q);
+        return -1;
+    }
+    r->pending[r->npending++] = q;
+    r->pending_bytes += p->size;
+    return 0;
+}
+
+/* Is the group of files waiting for their flush big enough to flush? */
+static int pending_full(const restore_run *r)
+{
+    return r->npending >= BATCH || r->pending_bytes >= SYNC_BYTES;
+}
+
+/* Flush the files written and checked since the last flush, all at once,
+ * then give each its own name, in the order they were written. Flushing
+ * many small files together instead of one by one is much faster, and no
+ * file takes its name before its data is on the disk: until then it is
+ * only a temp file, which the next run of the same restore writes again.
+ * 0 go on; 3 nothing can be written where the files go (r->stop_errno
+ * says why): the restore stops. */
+static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    size_t n = r->npending;
+    if (!n) return 0;
+    char **paths = malloc(n * sizeof(*paths));
+    int *failed = calloc(n, sizeof(*failed));
+    if (paths && failed) {
+        for (size_t i = 0; i < n; i++) paths[i] = r->pending[i].tmp;
+        bd_fsync_paths(paths, n, failed);
+    } else if (failed) {
+        for (size_t i = 0; i < n; i++) bd_fsync_paths(&r->pending[i].tmp, 1, &failed[i]);
+    }
+    int result = 0;
+    for (size_t i = 0; i < n; i++) {
+        restore_pending *p = &r->pending[i];
+        int w = 0, rc;
+        if (!failed || failed[i]) {
+            /* Its data may not be on the disk: it does not take its name. */
+            bd_remove(p->tmp);
+            w = EIO;
+            rc = -2;
+        } else {
+            rc = restore_take_name(cat, r, p, stats, log, log_ctx, &w);
+        }
+        if (rc == -2) {
+            stats->files_failed++;
+            stats->files_cannot_write++;
+            char buf[64];
+            bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", p->target, dest_error_text(w, buf, sizeof(buf)));
+            int w2 = 0;
+            if (!result && (disk_full(w) || w == EROFS)) {
+                r->stop_errno = w;
+                result = 3;
+            } else if (!result && !dest_writable(r->dest_root, &w2)) {
+                r->stop_errno = w2 ? w2 : w;
+                result = 3;
+            }
+        }
+        restore_pending_free(p);
+    }
+    free(paths);
+    free(failed);
+    r->npending = 0;
+    r->pending_bytes = 0;
+    return result;
+}
+
 typedef struct {
     char *rel, *label;
     int64_t copy_id, media_id;
@@ -2501,36 +2667,32 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         int64_t bytes = 0;
         int got = r->store ? bd_store_fetch(r->store, c->rel, &src, &src_temp) : -1;
         if (got == 0) {
-            rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime, &tmp,
-                               &bytes, &w);
+            rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime,
+                               !r->grouped, &tmp, &bytes, &w);
             if (rc == 0) {
-                errno = 0;
-                if (bd_rename_noreplace(tmp, target) != 0) {
-                    w = errno;
-                    bd_remove(tmp);
-                    bd_stat_t now;
-                    if (bd_stat(target, &now) == 0) {
-                        stats->files_conflict++;
-                        note_conflict(cat, it->version_id, it->source_name, it->rel, target, it->size, it->mtime, &now);
-                        rc = 2;
-                    } else {
+                restore_pending p = {tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
+                                     (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
+                                     it->node_id, it->size, it->mtime, bytes, beside != NULL, it->older,
+                                     it->newer_had_copies};
+                if (r->grouped && pending_push(r, &p) == 0) {
+                    rc = 5; /* named and counted when its group is flushed */
+                } else {
+                    /* Not grouped, or no memory to wait: flushed now. */
+                    int failed = 0;
+                    if (r->grouped) bd_fsync_paths(&tmp, 1, &failed);
+                    if (failed) {
+                        bd_remove(tmp);
+                        w = EIO;
                         rc = -2;
+                    } else {
+                        rc = restore_take_name(cat, r, &p, stats, log, log_ctx, &w);
                     }
                 }
             }
         }
         bd_store_release(src, src_temp);
         free(tmp);
-        if (rc == 0) {
-            stats->files_restored++;
-            stats->bytes_restored += bytes;
-            if (beside) {
-                stats->files_beside++;
-                bd_logf(log, log_ctx, "another file is already at %s, so it was restored beside it as %s", dest, target);
-            } else {
-                note_checked(r, it, target);
-            }
-            if (tried > 1) bd_logf(log, log_ctx, "restored %s from the copy on \"%s\"", target, c->label);
+        if (rc == 0 || rc == 5) {
             done = 1;
         } else if (rc == -4) {
             result = 1; /* stopped; the half-written temp file is gone */
@@ -2687,6 +2849,16 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
         if (txn) bd_exec(cat, dropped < 0 ? "ROLLBACK" : "COMMIT");
     }
     bd_copy_marks_free(&r->marks);
+    /* Files written but never flushed (the restore failed on the way):
+     * only temp files, removed. */
+    for (size_t i = 0; i < r->npending; i++) {
+        bd_remove(r->pending[i].tmp);
+        restore_pending_free(&r->pending[i]);
+    }
+    free(r->pending);
+    r->pending = NULL;
+    r->npending = r->cappending = 0;
+    r->pending_bytes = 0;
     checked_flush(cat, r);
     sqlite3_finalize(r->find);
     sqlite3_finalize(r->any);
@@ -2747,6 +2919,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_status s = place ? restore_run_begin(cat, &run, dest_root, opts, place) : BD_ERR_NOMEM;
     free(place);
     if (s != BD_OK) goto done;
+    run.grouped = 1;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
@@ -2838,19 +3011,18 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             }
             bd_report_file(cat, files_seen++, it->rel, it->size);
             if (!it->version_id || !it->hash) { stats->files_no_copy++; free(dest); continue; }
-            restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel, it->id};
-            int64_t restored_before = stats->files_restored;
+            restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
+                                    it->id, it->older, it->newer_had_copies, it->when};
             int r = restore_file(cat, &run, &rf, dest, stats, log, log_ctx);
             if (r == 1) cancelled = 1;
             else if (r == 2) gone = 1;
             else if (r == 3) full = 1;
-            if (it->older && stats->files_restored > restored_before) {
-                stats->files_older_version++;
-                bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, it->when ? it->when : "before",
-                        it->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
-            }
             free(dest);
+            if (!full && pending_full(&run) && restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
         }
+        /* What was written is flushed and named, also when the restore
+         * stops here. */
+        if (restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
         for (size_t i = 0; i < n; i++) {
             free(items[i].rel);
             free(items[i].source_name);
@@ -2916,6 +3088,8 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     rf.rel = (const char *)sqlite3_column_text(q, 4);
     rf.source_name = (const char *)sqlite3_column_text(q, 5);
     rf.node_id = 0;
+    rf.older = rf.newer_had_copies = 0;
+    rf.when = NULL;
     if (!rf.rel || !bd_stored_path_safe(rf.rel)) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "not restored: the path stored for \"%s\" could lead outside the folder you chose",

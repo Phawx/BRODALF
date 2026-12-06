@@ -1364,6 +1364,104 @@ static void test_cancel(void)
  * several groups, all come back right; one stopped between files leaves
  * every file it wrote under its own name and no temp file; the same
  * restore again finds them there. */
+/* A rescan that finds a file where it was and as it was leaves its row as it
+ * is; files gone are still found gone, and keep when they were last seen. */
+static int64_t rq_rows(bd_catalog *cat, const char *fmt, int64_t a)
+{
+    char sql[256];
+    snprintf(sql, sizeof(sql), fmt, (long long)a);
+    return count_rows(cat, sql);
+}
+
+/* Rows written to the catalog itself (not its temporary tables). */
+typedef struct { int rows, nodes; } rq_writes;
+static void rq_hook(void *ctx, int op, const char *db, const char *table, sqlite3_int64 row)
+{
+    rq_writes *w = ctx;
+    (void)op;
+    (void)row;
+    if (strcmp(db, "main") != 0) return;
+    w->rows++;
+    if (!strcmp(table, "nodes")) w->nodes++;
+}
+
+static void test_rescan_quiet(void)
+{
+    char name[64];
+    for (int i = 0; i < 30; i++) {
+        snprintf(name, sizeof(name), "rq/Src/%s/f%02d.txt", i % 3 ? "sub" : "top", i);
+        write_file(at(name), name);
+    }
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("rq/c.brodalf"), &cat), NULL);
+    int64_t src;
+    REQUIRE_OK(bd_source_add(cat, at("rq/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    int64_t first = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    int64_t nodes = count_rows(cat, "SELECT COUNT(*) FROM nodes");
+    CHECK(first > 0 && nodes == 32);
+
+    /* Nothing changed: no row written, nothing deleted. */
+    rq_writes w = {0, 0};
+    sqlite3_update_hook(cat->db, rq_hook, &w);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    sqlite3_update_hook(cat->db, NULL, NULL);
+    int64_t second = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    CHECK(second > first && ss.files_seen == 30 && ss.files_new == 0 && ss.files_changed == 0);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE last_seen_ms=%lld AND deleted=0", first) == nodes);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
+    /* The root's scan time and the job's record: no file's row. */
+    CHECK(w.nodes == 0 && w.rows <= 6);
+
+    /* One gone: deleted, and last seen by the scan before. */
+    CHECK(bd_remove(at("rq/Src/sub/f01.txt")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    int64_t third = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    CHECK(third > second);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 1);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND rel_path='sub/f01.txt' AND last_seen_ms=%lld", second) == 1);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND last_seen_ms=%lld", first) == nodes - 1);
+
+    /* Back again: found, with this scan's time. */
+    write_file(at("rq/Src/sub/f01.txt"), "rq/Src/sub/f01.txt");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    int64_t fourth = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted<>0") == 0);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f01.txt' AND last_seen_ms=%lld", fourth) == 1);
+
+    /* A folder gone with its files: all deleted, last seen by the scan before. */
+    for (int i = 0; i < 30; i += 3) {
+        snprintf(name, sizeof(name), "rq/Src/top/f%02d.txt", i);
+        CHECK(bd_remove(at(name)) == 0);
+    }
+    CHECK(bd_rmdir_empty(at("rq/Src/top")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND last_seen_ms=%lld", fourth) == 11);
+    int64_t fifth = count_rows(cat, "SELECT last_scan_ms FROM sources");
+
+    /* Stopped part way, then gone: the stopped scan marks nothing deleted
+     * and the files it saw get its time; the next one finds the rest. */
+    CHECK(bd_remove(at("rq/Src/sub/f29.txt")) == 0);
+    cancel_at ca;
+    memset(&ca, 0, sizeof(ca));
+    ca.cat = cat;
+    ca.phase = "scan";
+    ca.after_files = 5;
+    bd_catalog_set_progress(cat, cancel_progress, &ca);
+    CHECK(bd_scan(cat, &ss, quiet, NULL) == BD_ERR_CANCELLED && ca.fired);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 11);
+    CHECK(count_rows(cat, "SELECT last_scan_ms FROM sources") == fifth);
+    int64_t stopped = count_rows(cat, "SELECT MAX(last_seen_ms) FROM nodes");
+    CHECK(stopped > fifth && rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE last_seen_ms=%lld", stopped) >= 5);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 12);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=0 AND is_dir=0") == 19);
+    CHECK(rq_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='sub/f29.txt' AND deleted=1 AND last_seen_ms=%lld", fifth) == 1);
+    bd_catalog_close(cat);
+}
+
 static void test_restore_groups(void)
 {
     char name[64], text[96];
@@ -3681,6 +3779,7 @@ int main(void)
     test_parallel_scan();
     test_cancel();
     test_restore_groups();
+    test_rescan_quiet();
     test_case_rename();
     test_compression();
     test_reserved_source_names();

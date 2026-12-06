@@ -634,8 +634,8 @@ static void test_damaged_database(void)
     char bad[64];
     snprintf(bad, sizeof(bad), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat) + 5);
     REQUIRE_OK(bd_catalog_save_to(cat, in_folder(cat, at("i10/A"), bad), 1), cat);
-    bd_catalog_close(cat);
     copies_seen now = copies_on(cat, at("i10/A"));
+    bd_catalog_close(cat);
     CHECK(now.n == before.n + 1 && strstr(now.paths[0], bad) != NULL);
     REQUIRE_OK(bd_catalog_recover(now.paths[0], at("i10/r1.brodalf")), NULL);
     bd_catalog *r1;

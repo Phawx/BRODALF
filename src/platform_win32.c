@@ -523,15 +523,21 @@ static HANDLE open_for_flush(const char *path)
     return h;
 }
 
-int bd_fsync_paths(char **paths, size_t n, int *failed)
+static flush_ex_fn get_flush_ex(void)
 {
     static flush_ex_fn flush_ex;
-    static int looked;
+    static volatile LONG looked;
     if (!looked) {
         HMODULE nt = GetModuleHandleW(L"ntdll.dll");
         flush_ex = nt ? (flush_ex_fn)(void (*)(void))GetProcAddress(nt, "NtFlushBuffersFileEx") : NULL;
-        looked = 1;
+        InterlockedExchange(&looked, 1);
     }
+    return flush_ex;
+}
+
+int bd_fsync_paths(char **paths, size_t n, int *failed)
+{
+    flush_ex_fn flush_ex = get_flush_ex();
     int bad = 0;
     size_t last_light = n; /* the last file written out without a cache flush */
     for (size_t i = 0; i < n; i++) {
@@ -559,6 +565,135 @@ int bd_fsync_paths(char **paths, size_t n, int *failed)
         bad = 0;
         for (size_t i = 0; i < n; i++) { failed[i] = 1; bad++; }
     }
+    return bad;
+}
+
+/* Can the new names of a group of files on the volume of h go to the disk
+ * with one flush? On NTFS and ReFS every change to names is written to the
+ * volume's log in order, so writing the log out up to the last rename
+ * writes out every rename before it, and a full flush (FlushFileBuffers)
+ * does that and has the disk write out its cache. FAT and exFAT keep no
+ * log, and a network share is up to the server: there each file is renamed
+ * written through, as before. */
+static int names_in_one_flush(HANDLE h, const char *path)
+{
+    if ((path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/')) return 0;
+    if (path[0] && path[1] == ':') {
+        wchar_t root[4] = {(wchar_t)(unsigned char)path[0], L':', L'\\', 0};
+        if (GetDriveTypeW(root) == DRIVE_REMOTE) return 0;
+    }
+    wchar_t fs[MAX_PATH + 1];
+    if (!GetVolumeInformationByHandleW(h, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return 0;
+    return _wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"ReFS") == 0;
+}
+
+/* Rename the open file h to path, never over a file there, without
+ * waiting on the disk. 0 done, 1 something is at path, -1 other error. */
+static int rename_open_file(HANDLE h, const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    size_t len = wcslen(w);
+    size_t size = sizeof(FILE_RENAME_INFO) + len * sizeof(wchar_t);
+    FILE_RENAME_INFO *ri = calloc(1, size); /* ReplaceIfExists FALSE, no RootDirectory */
+    if (!ri) {
+        free(w);
+        return -1;
+    }
+    ri->FileNameLength = (DWORD)(len * sizeof(wchar_t));
+    memcpy(ri->FileName, w, (len + 1) * sizeof(wchar_t));
+    BOOL ok = SetFileInformationByHandle(h, FileRenameInfo, ri, (DWORD)size);
+    DWORD e = ok ? 0 : GetLastError();
+    free(ri);
+    free(w);
+    if (ok) return 0;
+    return e == ERROR_ALREADY_EXISTS || e == ERROR_FILE_EXISTS ? 1 : -1;
+}
+
+/* The old way: renamed written through, the call returning when the new
+ * name is on the disk. 0, 1 something is at to, -1. */
+static int rename_written_through(const char *from, const char *to)
+{
+    bd_stat_t st;
+    if (bd_stat(to, &st) == 0) return 1;
+    if (do_move(from, to, MOVEFILE_WRITE_THROUGH) == 0) return 0;
+    return bd_stat(to, &st) == 0 ? 1 : -1;
+}
+
+int bd_settle_files(char **from, char **to, size_t n, int *result)
+{
+    if (n == 0) return 0;
+    flush_ex_fn flush_ex = get_flush_ex();
+    HANDLE *h = malloc(n * sizeof(*h));
+    if (!h) {
+        /* No memory to keep the files open: one at a time, as before. */
+        int bad = 0;
+        for (size_t i = 0; i < n; i++) {
+            int failed = 0;
+            bd_fsync_paths(&from[i], 1, &failed);
+            result[i] = failed ? -1 : rename_written_through(from[i], to[i]);
+            bad += result[i] != 0;
+        }
+        return bad;
+    }
+    /* 1. The data of each, written out without the disk's cache flush
+     * where there are more, then one full flush. The files stay open for
+     * their renames. */
+    size_t last = n;
+    for (size_t i = 0; i < n; i++) {
+        result[i] = -1;
+        wchar_t *w = to_wide(from[i]);
+        h[i] = w ? CreateFileW(w, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                 : INVALID_HANDLE_VALUE;
+        free(w);
+        if (h[i] == INVALID_HANDLE_VALUE) continue;
+        bd_io_status io;
+        memset(&io, 0, sizeof(io));
+        int light = flush_ex && n > 1 && flush_ex(h[i], BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
+        if (!light && !FlushFileBuffers(h[i])) {
+            CloseHandle(h[i]);
+            h[i] = INVALID_HANDLE_VALUE;
+            continue;
+        }
+        result[i] = 0;
+        if (light) last = i;
+    }
+    if (last < n && !FlushFileBuffers(h[last])) {
+        for (size_t i = 0; i < n; i++) {
+            if (h[i] != INVALID_HANDLE_VALUE) CloseHandle(h[i]);
+            result[i] = -1;
+        }
+        free(h);
+        return (int)n;
+    }
+    /* 2. The names. Where one flush can do it they are renamed without
+     * waiting on the disk; a file renamed so stays open (h[i]). */
+    int grouped = -1;
+    size_t last_named = n;
+    for (size_t i = 0; i < n; i++) {
+        if (h[i] == INVALID_HANDLE_VALUE) continue;
+        if (grouped < 0) grouped = names_in_one_flush(h[i], to[i]);
+        int rc = grouped ? rename_open_file(h[i], to[i]) : -1;
+        if (rc == 0) {
+            last_named = i;
+            continue;
+        }
+        CloseHandle(h[i]);
+        h[i] = INVALID_HANDLE_VALUE;
+        result[i] = rc == 1 ? 1 : rename_written_through(from[i], to[i]);
+    }
+    /* 3. One full flush for all the names renamed without waiting. */
+    int names_ok = last_named == n || FlushFileBuffers(h[last_named]);
+    int bad = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (h[i] != INVALID_HANDLE_VALUE) {
+            CloseHandle(h[i]);
+            if (!names_ok) result[i] = -2;
+        }
+        bad += result[i] != 0;
+    }
+    free(h);
     return bad;
 }
 

@@ -815,10 +815,28 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
 }
 
 /* The copy's data is on the drive: give it its name and record it. */
-static void backup_finish(bd_catalog *cat, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
+/* A copy that has its own name on the drive: record it. */
+static void backup_record(bd_catalog *cat, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
                           void *log_ctx)
 {
     const backup_item *it = p->it;
+    const char *shown = store->hide_names ? p->orig : p->dest_rel;
+    bd_remote_stat new_st;
+    if (store->ops->stat(store, p->dest_rel, &new_st) != 0 ||
+        record_copy(cat, it->version_id, store->media_id, p->dest_rel, &new_st, p->sealed) != 0) {
+        stats->files_failed++;
+        bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(cat->db));
+        return;
+    }
+    stats->files_copied++;
+    stats->bytes_copied += p->bytes;
+    if (it->efs && !p->sealed) stats->files_efs_plain++;
+    if (p->alongside) stats->copies_alongside++;
+}
+
+static void backup_finish(bd_catalog *cat, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
+                          void *log_ctx)
+{
     const char *dest_rel = p->dest_rel, *tmp_rel = p->tmp_rel;
     const char *shown = store->hide_names ? p->orig : dest_rel; /* hidden names mean nothing to the user */
     bd_remote_stat new_st;
@@ -844,16 +862,7 @@ static void backup_finish(bd_catalog *cat, bd_store *store, pending_copy *p, bd_
         store->ops->remove(store, tmp_rel);
         return;
     }
-    if (store->ops->stat(store, dest_rel, &new_st) != 0 ||
-        record_copy(cat, it->version_id, store->media_id, dest_rel, &new_st, p->sealed) != 0) {
-        stats->files_failed++;
-        bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(cat->db));
-        return;
-    }
-    stats->files_copied++;
-    stats->bytes_copied += p->bytes;
-    if (it->efs && !p->sealed) stats->files_efs_plain++;
-    if (p->alongside) stats->copies_alongside++;
+    backup_record(cat, store, p, stats, log, log_ctx);
 }
 
 /* Sync a group of written copies, then rename each into place and record
@@ -864,6 +873,34 @@ static void sync_group(bd_catalog *cat, bd_store *store, pending_copy *group, si
                        bd_log_fn log, void *log_ctx)
 {
     if (n == 0) return;
+    /* A drive: the store flushes the data, renames and flushes the names,
+     * the group at once (bd_settle_files); then each is recorded. */
+    char *from[BATCH], *to[BATCH];
+    int res[BATCH];
+    for (size_t i = 0; i < n; i++) {
+        from[i] = group[i].tmp_rel;
+        to[i] = group[i].dest_rel;
+    }
+    if (store->ops->settle && store->ops->settle(store, from, to, n, res) == 0) {
+        for (size_t i = 0; i < n; i++) {
+            pending_copy *p = &group[i];
+            const char *shown = store->hide_names ? p->orig : p->dest_rel;
+            if (res[i] == 0) {
+                backup_record(cat, store, p, stats, log, log_ctx);
+            } else {
+                stats->files_failed++;
+                if (res[i] == 1)
+                    bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
+                else if (res[i] == -2)
+                    bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
+                else
+                    bd_logf(log, log_ctx, "cannot write the copy of %s to the drive", p->orig);
+                if (res[i] != -2) store->ops->remove(store, p->tmp_rel);
+            }
+            pending_free(p);
+        }
+        return;
+    }
     char *paths[BATCH];
     int failed[BATCH];
     for (size_t i = 0; i < n; i++) paths[i] = group[i].local_tmp;
@@ -2397,25 +2434,9 @@ static char *find_beside(const restore_run *r, const restore_file_item *it, cons
     return NULL;
 }
 
-/* Give a file written and checked under its temp name its own name, and
- * count it. 0 done; 2 something else appeared there meanwhile (left alone
- * and listed); -2 it cannot be written there (*werr: why). The temp file
- * is gone after, in every case. */
-static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pending *p, bd_restore_stats *stats,
-                             bd_log_fn log, void *log_ctx, int *werr)
+/* Count a file restored: it has its own name now, on the disk. */
+static void restore_count(restore_run *r, const restore_pending *p, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    errno = 0;
-    if (bd_rename_noreplace(p->tmp, p->target) != 0) {
-        *werr = errno;
-        bd_remove(p->tmp);
-        bd_stat_t now;
-        if (bd_stat(p->target, &now) == 0) {
-            stats->files_conflict++;
-            note_conflict(cat, p->version_id, p->source_name, p->rel, p->target, p->size, p->mtime, &now);
-            return 2;
-        }
-        return -2;
-    }
     stats->files_restored++;
     stats->bytes_restored += p->bytes;
     if (p->beside) {
@@ -2434,6 +2455,34 @@ static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pend
         bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", p->dest, p->when ? p->when : "before",
                 p->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
     }
+}
+
+/* Something else turned up at the file's name while it was written: the
+ * temp file goes, the other is left alone and listed. 2. */
+static int restore_beaten(bd_catalog *cat, const restore_pending *p, bd_restore_stats *stats)
+{
+    bd_remove(p->tmp);
+    bd_stat_t now;
+    if (bd_stat(p->target, &now) != 0) return -2;
+    stats->files_conflict++;
+    note_conflict(cat, p->version_id, p->source_name, p->rel, p->target, p->size, p->mtime, &now);
+    return 2;
+}
+
+/* Give a file written, checked and flushed under its temp name its own
+ * name, and count it. 0 done; 2 something else appeared there meanwhile
+ * (left alone and listed); -2 it cannot be written there (*werr: why).
+ * The temp file is gone after, in every case. */
+static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pending *p, bd_restore_stats *stats,
+                             bd_log_fn log, void *log_ctx, int *werr)
+{
+    errno = 0;
+    if (bd_rename_noreplace(p->tmp, p->target) != 0) {
+        *werr = errno;
+        int rc = restore_beaten(cat, p, stats);
+        return rc;
+    }
+    restore_count(r, p, stats, log, log_ctx);
     return 0;
 }
 
@@ -2504,25 +2553,40 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
 {
     size_t n = r->npending;
     if (!n) return 0;
-    char **paths = malloc(n * sizeof(*paths));
-    int *failed = calloc(n, sizeof(*failed));
-    if (paths && failed) {
-        for (size_t i = 0; i < n; i++) paths[i] = r->pending[i].tmp;
-        bd_fsync_paths(paths, n, failed);
-    } else if (failed) {
-        for (size_t i = 0; i < n; i++) bd_fsync_paths(&r->pending[i].tmp, 1, &failed[i]);
+    char **from = malloc(n * sizeof(*from)), **to = malloc(n * sizeof(*to));
+    int *res = malloc(n * sizeof(*res));
+    if (from && to && res) {
+        for (size_t i = 0; i < n; i++) {
+            from[i] = r->pending[i].tmp;
+            to[i] = r->pending[i].target;
+        }
+        bd_settle_files(from, to, n, res);
+    } else if (res) {
+        /* No memory for the group: one by one. */
+        for (size_t i = 0; i < n; i++) {
+            int failed = 0;
+            bd_fsync_paths(&r->pending[i].tmp, 1, &failed);
+            res[i] = failed ? -1 : 9; /* 9: renamed below */
+        }
     }
     int result = 0;
     for (size_t i = 0; i < n; i++) {
         restore_pending *p = &r->pending[i];
-        int w = 0, rc;
-        if (!failed || failed[i]) {
-            /* Its data may not be on the disk: it does not take its name. */
-            bd_remove(p->tmp);
-            w = EIO;
-            rc = -2;
-        } else {
+        int w = EIO, rc;
+        int got = res ? res[i] : -1;
+        if (got == 9) {
             rc = restore_take_name(cat, r, p, stats, log, log_ctx, &w);
+        } else if (got == 0) {
+            restore_count(r, p, stats, log, log_ctx);
+            rc = 0;
+        } else if (got == 1) {
+            rc = restore_beaten(cat, p, stats);
+        } else {
+            /* Its data or its name may not be on the disk. A temp file
+             * goes; one that has its name already stays, and the next run
+             * compares it. */
+            if (got != -2) bd_remove(p->tmp);
+            rc = -2;
         }
         if (rc == -2) {
             stats->files_failed++;
@@ -2540,8 +2604,9 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
         }
         restore_pending_free(p);
     }
-    free(paths);
-    free(failed);
+    free(from);
+    free(to);
+    free(res);
     r->npending = 0;
     r->pending_bytes = 0;
     return result;

@@ -256,49 +256,62 @@ void bd_job_power_begin(int low) { (void)low; }
 void bd_job_power_end(void) {}
 void bd_thread_low_priority(void) {}
 
+/* Many files on one file system: one syncfs writes them all out, names
+ * and folders included, and has the disk write out its cache, where an
+ * fsync each would wait on the disk once per file. A file that is not
+ * there fails; a syncfs that fails fails them all. -1 when it does not
+ * apply (few files, or more than one file system, or not Linux): nothing
+ * was done for the files that are there. Otherwise how many failed. */
+static int one_syncfs(char **paths, size_t n, int *failed)
+{
+#if defined(__linux__)
+    if (n <= 8) return -1;
+    dev_t dev = 0;
+    int have_dev = 0, same = 1, fd0 = -1;
+    for (size_t i = 0; i < n; i++) {
+        char *p = dup_native(paths[i]);
+        struct stat sb;
+        failed[i] = !p || stat(p, &sb) != 0 || !S_ISREG(sb.st_mode);
+        if (!failed[i]) {
+            if (!have_dev) {
+                dev = sb.st_dev;
+                have_dev = 1;
+                fd0 = open(p, O_RDONLY | O_CLOEXEC);
+            } else if (sb.st_dev != dev) {
+                same = 0;
+            }
+        }
+        free(p);
+    }
+    int bad = 0;
+    if (!have_dev) {
+        for (size_t i = 0; i < n; i++) bad += failed[i];
+        return bad;
+    }
+    if (!same || fd0 < 0) {
+        if (fd0 >= 0) close(fd0);
+        return -1;
+    }
+    int rc = syncfs(fd0);
+    if (close(fd0) != 0) rc = -1;
+    for (size_t i = 0; i < n; i++) {
+        if (rc != 0) failed[i] = 1;
+        bad += failed[i];
+    }
+    return bad;
+#else
+    (void)paths;
+    (void)n;
+    (void)failed;
+    return -1;
+#endif
+}
+
 int bd_fsync_paths(char **paths, size_t n, int *failed)
 {
-    int bad = 0;
-#if defined(__linux__)
-    /* Many files on one file system: one syncfs writes them all out, and
-     * has the disk write out its cache, where an fsync each would wait on
-     * the disk once per file. A file that is not there fails; a syncfs that
-     * fails fails them all; files on more than one file system get an
-     * fsync each, as below. */
-    if (n > 8) {
-        dev_t dev = 0;
-        int have_dev = 0, same = 1, fd0 = -1;
-        for (size_t i = 0; i < n; i++) {
-            char *p = dup_native(paths[i]);
-            struct stat sb;
-            failed[i] = !p || stat(p, &sb) != 0 || !S_ISREG(sb.st_mode);
-            if (!failed[i]) {
-                if (!have_dev) {
-                    dev = sb.st_dev;
-                    have_dev = 1;
-                    fd0 = open(p, O_RDONLY | O_CLOEXEC);
-                } else if (sb.st_dev != dev) {
-                    same = 0;
-                }
-            }
-            free(p);
-        }
-        if (same && fd0 >= 0) {
-            int rc = syncfs(fd0);
-            if (close(fd0) != 0) rc = -1;
-            for (size_t i = 0; i < n; i++) {
-                if (rc != 0) failed[i] = 1;
-                bad += failed[i];
-            }
-            return bad;
-        }
-        if (fd0 >= 0) close(fd0);
-        if (!have_dev) {
-            for (size_t i = 0; i < n; i++) bad += failed[i];
-            return bad;
-        }
-    }
-#endif
+    int bad = one_syncfs(paths, n, failed);
+    if (bad >= 0) return bad;
+    bad = 0;
     for (size_t i = 0; i < n; i++) {
         char *p = dup_native(paths[i]);
         int fd = p ? open(p, O_WRONLY) : -1;
@@ -320,6 +333,83 @@ int bd_fsync_dir(const char *path)
     int rc = fsync(fd);
     close(fd);
     return rc == 0 ? 0 : -1;
+}
+
+/* The folder part of a path, in a new string ("/a/b" for "/a/b/c"). */
+static char *parent_of(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    if (!slash) return strdup(".");
+    if (slash == path) return strdup("/");
+    char *d = malloc((size_t)(slash - path) + 1);
+    if (d) {
+        memcpy(d, path, (size_t)(slash - path));
+        d[slash - path] = '\0';
+    }
+    return d;
+}
+
+int bd_settle_files(char **from, char **to, size_t n, int *result)
+{
+    if (n == 0) return 0;
+    int *failed = calloc(n, sizeof(*failed));
+    if (!failed) return -1;
+    bd_fsync_paths(from, n, failed);
+    size_t renamed = 0;
+    for (size_t i = 0; i < n; i++) {
+        result[i] = -1;
+        if (failed[i]) continue;
+        char *b = dup_native(to[i]);
+        struct stat sb;
+        if (b && lstat(b, &sb) == 0) result[i] = 1;
+        else if (bd_rename_noreplace(from[i], to[i]) == 0) { result[i] = 0; renamed++; }
+        else if (b && lstat(b, &sb) == 0) result[i] = 1;
+        free(b);
+    }
+    free(failed);
+    /* The new names: one syncfs for many on one file system, else an fsync
+     * of each folder that got one. */
+    if (renamed) {
+        int ok = 0;
+        int tried = 0;
+        char **done = malloc(renamed * sizeof(*done));
+        int *f2 = calloc(renamed, sizeof(*f2));
+        if (done && f2) {
+            size_t k = 0;
+            for (size_t i = 0; i < n; i++) if (result[i] == 0) done[k++] = to[i];
+            int bad = one_syncfs(done, k, f2);
+            tried = bad >= 0;
+            ok = bad == 0;
+        }
+        free(done);
+        free(f2);
+        if (!tried) {
+            ok = 1;
+            char *last = NULL;
+            for (size_t i = 0; i < n; i++) {
+                if (result[i] != 0) continue;
+                char *native = dup_native(to[i]);
+                char *dir = native ? parent_of(native) : NULL;
+                free(native);
+                if (dir && (!last || strcmp(dir, last) != 0)) {
+                    int fd = open(dir, O_RDONLY | O_DIRECTORY);
+                    if (fd < 0 || fsync(fd) != 0) ok = 0;
+                    if (fd >= 0) close(fd);
+                    free(last);
+                    last = dir;
+                } else {
+                    free(dir);
+                }
+                if (!dir) ok = 0;
+            }
+            free(last);
+        }
+        if (!ok)
+            for (size_t i = 0; i < n; i++) if (result[i] == 0) result[i] = -2;
+    }
+    int bad = 0;
+    for (size_t i = 0; i < n; i++) bad += result[i] != 0;
+    return bad;
 }
 
 int bd_create_exclusive(const char *path)

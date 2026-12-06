@@ -77,6 +77,17 @@ static int exists(const char *path)
     return bd_stat(path, &st) == 0;
 }
 
+static int file_equals(const char *path, const char *text)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return 0;
+    char buf[256];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return strcmp(buf, text) == 0;
+}
+
 static void quiet(void *ctx, const char *msg)
 {
     (void)ctx;
@@ -903,6 +914,42 @@ static void test_mkdirs_and_flush(void)
     for (int i = 0; i < 12; i++) CHECK(failed[i] == (i == 5));
     CHECK(bd_fsync_paths(paths, 3, failed) == 0);
     for (int i = 0; i < 12; i++) free(paths[i]);
+
+    /* A group given its names at once: one whose name is taken keeps its
+     * temp name, one that is not there is not renamed, the rest are,
+     * with their contents. */
+    char *from[12], *to[12];
+    int result[12];
+    for (int i = 0; i < 12; i++) {
+        char rel[48];
+        snprintf(rel, sizeof(rel), "a/s/%s/f%02d.tmp", i % 2 ? "odd" : "even", i);
+        from[i] = bd_strdup(at(rel));
+        snprintf(rel, sizeof(rel), "a/s/%s/f%02d.txt", i % 2 ? "odd" : "even", i);
+        to[i] = bd_strdup(at(rel));
+        char text[32];
+        snprintf(text, sizeof(text), "settled %d", i);
+        if (i != 7) write_file(from[i], text);
+    }
+    write_file(to[3], "already here");
+    CHECK(bd_settle_files(from, to, 12, result) == 2);
+    for (int i = 0; i < 12; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "settled %d", i);
+        if (i == 3) {
+            CHECK(result[i] == 1 && file_equals(to[i], "already here") && file_equals(from[i], text));
+        } else if (i == 7) {
+            CHECK(result[i] == -1 && !exists(to[i]));
+        } else {
+            CHECK(result[i] == 0 && file_equals(to[i], text) && !exists(from[i]));
+        }
+    }
+    /* One alone, too. */
+    write_file(from[7], "settled 7");
+    CHECK(bd_settle_files(&from[7], &to[7], 1, &result[7]) == 0 && result[7] == 0 && file_equals(to[7], "settled 7"));
+    for (int i = 0; i < 12; i++) {
+        free(from[i]);
+        free(to[i]);
+    }
 }
 
 int main(int argc, char **argv)

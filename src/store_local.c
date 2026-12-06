@@ -144,8 +144,79 @@ static void l_close(bd_store *s)
     if (l) { free(l->root); free(l->dir); free(l); }
 }
 
+/* The folder part of path, or NULL. */
+static char *parent_dir(const char *path)
+{
+    char *p = bd_strdup(path);
+    if (!p) return NULL;
+    char *slash = strrchr(p, '/');
+    char *bslash = strrchr(p, '\\');
+    if (bslash && (!slash || bslash > slash)) slash = bslash;
+    if (slash) *slash = '\0';
+    return p;
+}
+
+static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
+{
+    char **a = calloc(n, sizeof(*a)), **b = calloc(n, sizeof(*b));
+    char **ga = calloc(n, sizeof(*ga)), **gb = calloc(n, sizeof(*gb));
+    int *gr = calloc(n, sizeof(*gr));
+    size_t *at = calloc(n, sizeof(*at));
+    int rc = -1;
+    if (!a || !b || !ga || !gb || !gr || !at) goto out;
+    rc = 0;
+    /* The folders above each new name, made once per folder. */
+    char *ready = NULL;
+    size_t k = 0;
+    for (size_t i = 0; i < n; i++) {
+        result[i] = -1;
+        a[i] = full(s, from[i]);
+        b[i] = full(s, to[i]);
+        if (!a[i] || !b[i]) continue;
+        char *dir = parent_dir(b[i]);
+        int ok = dir && ready && strcmp(dir, ready) == 0;
+        if (dir && !ok && ensure_parent(s, b[i]) == 0) {
+            free(ready);
+            ready = dir;
+            dir = NULL;
+            ok = 1;
+        }
+        free(dir);
+        if (!ok) continue;
+        ga[k] = a[i];
+        gb[k] = b[i];
+        at[k++] = i;
+    }
+    free(ready);
+    bd_settle_files(ga, gb, k, gr);
+    for (size_t j = 0; j < k; j++) {
+        size_t i = at[j];
+        result[i] = gr[j];
+        if (gr[j] != 0) continue;
+        /* Renamed within its folder (a copy's temp name is beside its own
+         * name): no folder was left empty. */
+        char *da = parent_dir(a[i]), *db = parent_dir(b[i]);
+        if (da && db && strcmp(da, db) != 0) drop_empty_parents(s, a[i]);
+        free(da);
+        free(db);
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (result[i] < 0 && result[i] != -2) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from[i], to[i]);
+        free(a[i]);
+        free(b[i]);
+    }
+out:
+    free(a);
+    free(b);
+    free(ga);
+    free(gb);
+    free(gr);
+    free(at);
+    return rc;
+}
+
 static const bd_store_ops local_ops = {l_stat, l_local_path, l_download, l_staging_path, l_upload,
-                                       l_move, l_remove, l_space, l_close};
+                                       l_move, l_remove, l_space, l_close, l_settle};
 
 bd_store *bd_store_local(bd_catalog *cat, int64_t media_id, const char *root)
 {

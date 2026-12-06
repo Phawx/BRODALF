@@ -143,8 +143,19 @@ int bd_fsync_paths(char **paths, size_t n, int *failed);
 void bd_drop_cached(const char *path);
 
 /* Make renames and new names in a folder durable: fsync on the folder on
- * POSIX; a no-op on Windows, where renames are written through. */
+ * POSIX; a no-op on Windows, where bd_rename_* write through. */
 int bd_fsync_dir(const char *path);
+
+/* Give a group of closed files, all on one drive, their own names: first
+ * their data goes to the disk (as bd_fsync_paths), then each from[i] is
+ * renamed to[i] (never over a file there), then the new names go to the
+ * disk, with as few waits on the disk as the system allows: no name is
+ * taken before the data is on the disk, and none is reported before it
+ * lasts. result[i]: 0 renamed and on the disk; 1 to[i] is there already
+ * (from[i] is left as it is); -1 not renamed (its data could not be
+ * written out, or the rename failed; from[i] is left); -2 renamed, but
+ * the disk did not confirm the name. Returns how many are not 0. */
+int bd_settle_files(char **from, char **to, size_t n, int *result);
 
 /* Create a file that must not already exist (used for lock files).
  * 0 on success, 1 if it already exists, -1 on other errors. */

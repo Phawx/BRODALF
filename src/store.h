@@ -33,6 +33,12 @@ typedef struct {
     /* 0 or -1. */
     int (*space)(bd_store *s, int64_t *total, int64_t *free_bytes);
     void (*close)(bd_store *s);
+    /* Optional (NULL: upload and move one by one). Give a group of files
+     * written under from[i] their names to[i], as bd_settle_files: their
+     * data on the disk first, then the names, never over a file there.
+     * result[i] as bd_settle_files gives it. 0, or -1 when nothing was
+     * done (out of memory). */
+    int (*settle)(bd_store *s, char **from, char **to, size_t n, int *result);
 } bd_store_ops;
 
 struct bd_store {

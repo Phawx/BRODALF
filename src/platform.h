@@ -107,6 +107,16 @@ int bd_rmdir_empty(const char *path);
 
 FILE *bd_fopen(const char *path, const char *mode);
 
+/* Are a and b one file (two names that lead to it: on a drive that
+ * ignores letter case, Makefile and makefile)? 1 yes, 0 no, -1 cannot
+ * tell (one is not there, or the system did not say). */
+int bd_same_file(const char *a, const char *b);
+
+/* A file made new for writing ("wb"), never one already there: NULL with
+ * errno EEXIST when something has the name (on a drive that ignores
+ * letter case, also a name that differs only in case). */
+FILE *bd_fopen_new(const char *path);
+
 /* Flush stdio buffers and force the data to stable storage. 0 on success. */
 int bd_fsync(FILE *f);
 
@@ -128,8 +138,9 @@ void bd_thread_low_priority(void);
 /* Force closed files' data to stable storage (each is opened again for
  * that), all on one drive, with as few device cache flushes as the OS
  * allows: on Windows each file is written out without one and a single
- * full flush ends the group. failed[i] is set for each file that could not
- * be synced; returns how many. */
+ * full flush ends the group (one for each volume they are on). failed[i]:
+ * 0 synced, else why it could not be (an errno value, EIO when the system
+ * gave none); returns how many could not. */
 int bd_fsync_paths(char **paths, size_t n, int *failed);
 
 /* Ask the system to forget what it still holds in memory of the closed
@@ -146,7 +157,7 @@ void bd_drop_cached(const char *path);
  * POSIX; a no-op on Windows, where bd_rename_* write through. */
 int bd_fsync_dir(const char *path);
 
-/* Give a group of closed files, all on one drive, their own names: first
+/* Give a group of closed files their own names: first
  * their data goes to the disk (as bd_fsync_paths), then each from[i] is
  * renamed to[i] (never over a file there), then the new names go to the
  * disk, with as few waits on the disk as the system allows: no name is
@@ -154,8 +165,11 @@ int bd_fsync_dir(const char *path);
  * lasts. result[i]: 0 renamed and on the disk; 1 to[i] is there already
  * (from[i] is left as it is); -1 not renamed (its data could not be
  * written out, or the rename failed; from[i] is left); -2 renamed, but
- * the disk did not confirm the name. Returns how many are not 0. */
-int bd_settle_files(char **from, char **to, size_t n, int *result);
+ * the disk did not confirm the name. err (NULL, or n of them): for each
+ * -1, why (an errno value; ENOSPC when the disk is full). Every result is
+ * set, also when memory runs out. Returns how many are not 0. Files on
+ * more than one drive are flushed drive by drive. */
+int bd_settle_files(char **from, char **to, size_t n, int *result, int *err);
 
 /* Create a file that must not already exist (used for lock files).
  * 0 on success, 1 if it already exists, -1 on other errors. */

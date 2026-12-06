@@ -9,6 +9,7 @@
 #include "test_tree.h"
 #include "test_spawn.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -911,7 +912,7 @@ static void test_mkdirs_and_flush(void)
     }
     int bad = bd_fsync_paths(paths, 12, failed);
     CHECK(bad == 1);
-    for (int i = 0; i < 12; i++) CHECK(failed[i] == (i == 5));
+    for (int i = 0; i < 12; i++) CHECK(i == 5 ? failed[i] == ENOENT : failed[i] == 0);
     CHECK(bd_fsync_paths(paths, 3, failed) == 0);
     for (int i = 0; i < 12; i++) free(paths[i]);
 
@@ -931,21 +932,22 @@ static void test_mkdirs_and_flush(void)
         if (i != 7) write_file(from[i], text);
     }
     write_file(to[3], "already here");
-    CHECK(bd_settle_files(from, to, 12, result) == 2);
+    int why[12];
+    CHECK(bd_settle_files(from, to, 12, result, why) == 2);
     for (int i = 0; i < 12; i++) {
         char text[32];
         snprintf(text, sizeof(text), "settled %d", i);
         if (i == 3) {
             CHECK(result[i] == 1 && file_equals(to[i], "already here") && file_equals(from[i], text));
         } else if (i == 7) {
-            CHECK(result[i] == -1 && !exists(to[i]));
+            CHECK(result[i] == -1 && why[i] == ENOENT && !exists(to[i]));
         } else {
             CHECK(result[i] == 0 && file_equals(to[i], text) && !exists(from[i]));
         }
     }
     /* One alone, too. */
     write_file(from[7], "settled 7");
-    CHECK(bd_settle_files(&from[7], &to[7], 1, &result[7]) == 0 && result[7] == 0 && file_equals(to[7], "settled 7"));
+    CHECK(bd_settle_files(&from[7], &to[7], 1, &result[7], NULL) == 0 && result[7] == 0 && file_equals(to[7], "settled 7"));
     for (int i = 0; i < 12; i++) {
         free(from[i]);
         free(to[i]);

@@ -12,8 +12,10 @@
 #include <bcrypt.h>
 #include "blake3.h"
 #include <io.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <process.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -344,12 +346,16 @@ int bd_mkdirs(const char *path)
     return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : -1;
 }
 
+static int win_errno(DWORD e);
+
 static int do_move(const char *from, const char *to, DWORD flags)
 {
     wchar_t *a = to_wide(from), *b = to_wide(to);
     BOOL ok = (a && b) ? MoveFileExW(a, b, flags) : FALSE;
+    DWORD e = ok ? 0 : (a && b) ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
     free(a);
     free(b);
+    if (!ok) errno = win_errno(e);
     return ok ? 0 : -1;
 }
 
@@ -424,6 +430,63 @@ FILE *bd_fopen(const char *path, const char *mode)
     return f;
 }
 
+/* A file's identity: its volume and its ID there (128 bits where the
+ * system has them, as on ReFS). 0 when unknown. */
+static int file_identity(const char *path, ULONGLONG *vol, BYTE id[16])
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return 0;
+    HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    FILE_ID_INFO fi;
+    int ok = 0;
+    memset(id, 0, 16);
+    if (GetFileInformationByHandleEx(h, FileIdInfo, &fi, sizeof(fi))) {
+        *vol = fi.VolumeSerialNumber;
+        memcpy(id, &fi.FileId, 16);
+        ok = 1;
+    } else {
+        BY_HANDLE_FILE_INFORMATION bi;
+        if (GetFileInformationByHandle(h, &bi)) {
+            *vol = bi.dwVolumeSerialNumber;
+            memcpy(id, &bi.nFileIndexLow, 4);
+            memcpy(id + 4, &bi.nFileIndexHigh, 4);
+            ok = 1;
+        }
+    }
+    CloseHandle(h);
+    return ok;
+}
+
+int bd_same_file(const char *a, const char *b)
+{
+    ULONGLONG va, vb;
+    BYTE ia[16], ib[16];
+    if (!file_identity(a, &va, ia) || !file_identity(b, &vb, ib)) return -1;
+    return va == vb && memcmp(ia, ib, 16) == 0;
+}
+
+FILE *bd_fopen_new(const char *path)
+{
+    t_in_use = 0;
+    wchar_t *w = to_wide(path);
+    if (!w) return NULL;
+    /* The C library sets errno (EEXIST when the name is taken). */
+    int fd = _wopen(w, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE);
+    if (fd < 0) t_in_use = GetLastError() == ERROR_SHARING_VIOLATION;
+    free(w);
+    if (fd < 0) return NULL;
+    FILE *f = _fdopen(fd, "wb");
+    if (!f) {
+        int e = errno;
+        _close(fd);
+        errno = e;
+    }
+    return f;
+}
+
 int bd_fsync(FILE *f)
 {
     if (fflush(f) != 0) return -1;
@@ -482,9 +545,11 @@ int bd_set_times(FILE *f, int64_t mtime_ns, int64_t btime_ns)
  * programs. Counted, since a scan's helper threads and nested jobs share
  * the one process-wide setting. */
 static volatile LONG power_depth = 0;
+static volatile LONG job_low = 0; /* the running job steps aside: so do its helper threads */
 
 void bd_job_power_begin(int low)
 {
+    InterlockedExchange(&job_low, low ? 1 : 0);
     if (InterlockedIncrement(&power_depth) == 1)
         SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED);
     if (low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
@@ -535,36 +600,106 @@ static flush_ex_fn get_flush_ex(void)
     return flush_ex;
 }
 
+/* An errno value for a Windows error, never 0. */
+static int win_errno(DWORD e)
+{
+    switch (e) {
+    case ERROR_DISK_FULL:
+    case ERROR_HANDLE_DISK_FULL: return ENOSPC;
+    case ERROR_WRITE_PROTECT: return EROFS;
+    case ERROR_ACCESS_DENIED:
+    case ERROR_SHARING_VIOLATION:
+    case ERROR_LOCK_VIOLATION: return EACCES;
+    case ERROR_FILE_NOT_FOUND:
+    case ERROR_PATH_NOT_FOUND: return ENOENT;
+    case ERROR_ALREADY_EXISTS:
+    case ERROR_FILE_EXISTS: return EEXIST;
+    case ERROR_FILENAME_EXCED_RANGE: return ENAMETOOLONG;
+    case ERROR_NOT_ENOUGH_MEMORY:
+    case ERROR_OUTOFMEMORY: return ENOMEM;
+    default: return EIO;
+    }
+}
+
+/* The volume a file is on, for flushing a group volume by volume: one full
+ * flush has only its own volume's disk write out its cache. 0 when unknown
+ * (that file then gets a full flush of its own). */
+static DWORD volume_of(HANDLE h)
+{
+    BY_HANDLE_FILE_INFORMATION fi;
+    if (!GetFileInformationByHandle(h, &fi)) return 0;
+    return fi.dwVolumeSerialNumber ? fi.dwVolumeSerialNumber : 0;
+}
+
+/* The volumes of a group, each with the last file of the group on it that
+ * still waits for that volume's full flush. */
+typedef struct { DWORD serial; size_t last; } vol_last;
+
+static void note_volume(vol_last *v, size_t *nv, DWORD serial, size_t i)
+{
+    for (size_t k = 0; k < *nv; k++)
+        if (v[k].serial == serial) {
+            v[k].last = i;
+            return;
+        }
+    v[*nv].serial = serial;
+    v[*nv].last = i;
+    (*nv)++;
+}
+
 int bd_fsync_paths(char **paths, size_t n, int *failed)
 {
     flush_ex_fn flush_ex = get_flush_ex();
     int bad = 0;
-    size_t last_light = n; /* the last file written out without a cache flush */
+    DWORD *vol = n > 1 ? calloc(n, sizeof(*vol)) : NULL;
+    vol_last *vl = vol ? calloc(n, sizeof(*vl)) : NULL;
+    size_t nv = 0;
     for (size_t i = 0; i < n; i++) {
         HANDLE h = open_for_flush(paths[i]);
         BOOL ok = h != INVALID_HANDLE_VALUE;
+        DWORD e = ok ? 0 : GetLastError();
         int light = 0;
         if (ok) {
+            DWORD serial = vl ? volume_of(h) : 0;
             bd_io_status io;
             memset(&io, 0, sizeof(io));
-            light = flush_ex && n > 1 && flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
-            if (!light) ok = FlushFileBuffers(h);
-            if (!CloseHandle(h)) ok = FALSE;
+            light = serial && flush_ex && flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
+            if (!light && !FlushFileBuffers(h)) {
+                ok = FALSE;
+                e = GetLastError();
+            }
+            if (!CloseHandle(h) && ok) {
+                ok = FALSE;
+                e = GetLastError();
+            }
+            if (ok && light) {
+                vol[i] = serial;
+                note_volume(vl, &nv, serial, i);
+            }
         }
-        failed[i] = !ok;
-        bad += failed[i];
-        if (ok && light) last_light = i;
+        failed[i] = ok ? 0 : win_errno(e);
+        bad += !ok;
     }
-    if (last_light == n) return bad;
-    /* One full flush makes the drive write out its cache, and with it every
-     * file above. If it fails, none of them counts as synced. */
-    HANDLE h = open_for_flush(paths[last_light]);
-    BOOL ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
-    if (h != INVALID_HANDLE_VALUE && !CloseHandle(h)) ok = FALSE;
-    if (!ok) {
-        bad = 0;
-        for (size_t i = 0; i < n; i++) { failed[i] = 1; bad++; }
+    /* One full flush on each volume makes its disk write out its cache,
+     * and with it every file above on that volume. If it fails, none of
+     * them counts as synced. */
+    for (size_t k = 0; k < nv; k++) {
+        HANDLE h = open_for_flush(paths[vl[k].last]);
+        BOOL ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
+        DWORD e = ok ? 0 : GetLastError();
+        if (h != INVALID_HANDLE_VALUE && !CloseHandle(h) && ok) {
+            ok = FALSE;
+            e = GetLastError();
+        }
+        if (ok) continue;
+        for (size_t i = 0; i < n; i++)
+            if (vol[i] == vl[k].serial && !failed[i]) {
+                failed[i] = win_errno(e);
+                bad++;
+            }
     }
+    free(vol);
+    free(vl);
     return bad;
 }
 
@@ -588,9 +723,11 @@ static int names_in_one_flush(HANDLE h, const char *path)
 }
 
 /* Rename the open file h to path, never over a file there, without
- * waiting on the disk. 0 done, 1 something is at path, -1 other error. */
-static int rename_open_file(HANDLE h, const char *path)
+ * waiting on the disk. 0 done, 1 something is at path, -1 other error
+ * (*e: why). */
+static int rename_open_file(HANDLE h, const char *path, DWORD *e)
 {
+    *e = ERROR_NOT_ENOUGH_MEMORY;
     wchar_t *w = to_wide(path);
     if (!w) return -1;
     size_t len = wcslen(w);
@@ -603,97 +740,214 @@ static int rename_open_file(HANDLE h, const char *path)
     ri->FileNameLength = (DWORD)(len * sizeof(wchar_t));
     memcpy(ri->FileName, w, (len + 1) * sizeof(wchar_t));
     BOOL ok = SetFileInformationByHandle(h, FileRenameInfo, ri, (DWORD)size);
-    DWORD e = ok ? 0 : GetLastError();
+    *e = ok ? 0 : GetLastError();
     free(ri);
     free(w);
     if (ok) return 0;
-    return e == ERROR_ALREADY_EXISTS || e == ERROR_FILE_EXISTS ? 1 : -1;
+    return *e == ERROR_ALREADY_EXISTS || *e == ERROR_FILE_EXISTS ? 1 : -1;
 }
 
 /* The old way: renamed written through, the call returning when the new
- * name is on the disk. 0, 1 something is at to, -1. */
-static int rename_written_through(const char *from, const char *to)
+ * name is on the disk. 0, 1 something is at to, -1 (*e: why). */
+static int rename_written_through(const char *from, const char *to, int *e)
 {
     bd_stat_t st;
+    *e = 0;
     if (bd_stat(to, &st) == 0) return 1;
-    if (do_move(from, to, MOVEFILE_WRITE_THROUGH) == 0) return 0;
-    return bd_stat(to, &st) == 0 ? 1 : -1;
+    wchar_t *a = to_wide(from), *b = to_wide(to);
+    BOOL ok = (a && b) ? MoveFileExW(a, b, MOVEFILE_WRITE_THROUGH) : FALSE;
+    DWORD why = ok ? 0 : (a && b) ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
+    free(a);
+    free(b);
+    if (ok) return 0;
+    if (bd_stat(to, &st) == 0) return 1;
+    *e = win_errno(why);
+    return -1;
 }
 
-int bd_settle_files(char **from, char **to, size_t n, int *result)
+/* Step 1 of bd_settle_files, shared by a few threads: file i is opened
+ * (h[i]) and its data written out; lit[i] when that was without the disk's
+ * cache flush, which the volume's one full flush then does. */
+enum { SETTLE_THREADS = 8 };
+typedef struct {
+    char **from;
+    size_t n;
+    flush_ex_fn flush_ex;
+    HANDLE *h;
+    DWORD *vol;
+    int *result, *err, *lit;
+    volatile LONG next;
+} settle_open;
+
+static void settle_open_one(settle_open *s, size_t i)
 {
+    wchar_t *w = to_wide(s->from[i]);
+    HANDLE h = w ? CreateFileW(w, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                 : INVALID_HANDLE_VALUE;
+    DWORD e = w ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
+    free(w);
+    s->h[i] = INVALID_HANDLE_VALUE;
+    if (h == INVALID_HANDLE_VALUE) {
+        if (s->err) s->err[i] = win_errno(e);
+        return;
+    }
+    DWORD serial = s->n > 1 ? volume_of(h) : 0;
+    bd_io_status io;
+    memset(&io, 0, sizeof(io));
+    int light = serial && s->flush_ex && s->flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
+    if (!light && !FlushFileBuffers(h)) {
+        if (s->err) s->err[i] = win_errno(GetLastError());
+        CloseHandle(h);
+        return;
+    }
+    s->h[i] = h;
+    s->vol[i] = serial;
+    s->result[i] = 0;
+    if (s->err) s->err[i] = 0;
+    if (light) s->lit[i] = 1;
+}
+
+static DWORD WINAPI settle_open_worker(LPVOID arg)
+{
+    settle_open *s = arg;
+    for (;;) {
+        LONG i = InterlockedIncrement(&s->next) - 1;
+        if (i < 0 || (size_t)i >= s->n) break;
+        settle_open_one(s, (size_t)i);
+    }
+    return 0;
+}
+
+static DWORD WINAPI settle_open_thread(LPVOID arg)
+{
+    if (job_low) SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
+    return settle_open_worker(arg);
+}
+
+/* Which of a group's volumes can take their new names in one flush
+ * (names_in_one_flush), asked once per volume. */
+typedef struct { DWORD serial; int grouped; size_t last_named; } vol_names;
+
+int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
+{
+    for (size_t i = 0; i < n; i++) {
+        result[i] = -1;
+        if (err) err[i] = ENOMEM;
+    }
     if (n == 0) return 0;
     flush_ex_fn flush_ex = get_flush_ex();
     HANDLE *h = malloc(n * sizeof(*h));
-    if (!h) {
+    DWORD *vol = calloc(n, sizeof(*vol));
+    vol_last *vl = calloc(n, sizeof(*vl));
+    vol_names *vn = calloc(n, sizeof(*vn));
+    if (!h || !vol || !vl || !vn) {
+        free(h);
+        free(vol);
+        free(vl);
+        free(vn);
         /* No memory to keep the files open: one at a time, as before. */
         int bad = 0;
         for (size_t i = 0; i < n; i++) {
-            int failed = 0;
+            int failed = 0, e = 0;
             bd_fsync_paths(&from[i], 1, &failed);
-            result[i] = failed ? -1 : rename_written_through(from[i], to[i]);
+            result[i] = failed ? -1 : rename_written_through(from[i], to[i], &e);
+            if (err) err[i] = failed ? failed : e;
             bad += result[i] != 0;
         }
         return bad;
     }
     /* 1. The data of each, written out without the disk's cache flush
-     * where there are more, then one full flush. The files stay open for
-     * their renames. */
-    size_t last = n;
-    for (size_t i = 0; i < n; i++) {
-        result[i] = -1;
-        wchar_t *w = to_wide(from[i]);
-        h[i] = w ? CreateFileW(w, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
-                 : INVALID_HANDLE_VALUE;
-        free(w);
-        if (h[i] == INVALID_HANDLE_VALUE) continue;
-        bd_io_status io;
-        memset(&io, 0, sizeof(io));
-        int light = flush_ex && n > 1 && flush_ex(h[i], BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
-        if (!light && !FlushFileBuffers(h[i])) {
+     * where there are more, then one full flush on each volume. The files
+     * stay open for their renames. Each write-out waits on the disk, so a
+     * few threads share them: the disk takes several at once. */
+    settle_open so;
+    memset(&so, 0, sizeof(so));
+    so.from = from;
+    so.n = n;
+    so.flush_ex = flush_ex;
+    so.h = h;
+    so.vol = vol;
+    so.result = result;
+    so.err = err;
+    so.lit = calloc(n, sizeof(*so.lit));
+    if (!so.lit) so.flush_ex = NULL; /* each gets a full flush of its own */
+    HANDLE workers[SETTLE_THREADS];
+    int nw = 0;
+    for (size_t want = n / 16; nw < SETTLE_THREADS && (size_t)nw < want; nw++) {
+        workers[nw] = CreateThread(NULL, 0, settle_open_thread, &so, 0, NULL);
+        if (!workers[nw]) break;
+    }
+    settle_open_worker(&so);
+    if (nw) WaitForMultipleObjects((DWORD)nw, workers, TRUE, INFINITE);
+    for (int t = 0; t < nw; t++) CloseHandle(workers[t]);
+    size_t nv = 0;
+    for (size_t i = 0; i < n; i++)
+        if (so.lit && so.lit[i]) note_volume(vl, &nv, vol[i], i);
+    free(so.lit);
+    for (size_t k = 0; k < nv; k++) {
+        if (FlushFileBuffers(h[vl[k].last])) continue;
+        int e = win_errno(GetLastError());
+        for (size_t i = 0; i < n; i++) {
+            if (h[i] == INVALID_HANDLE_VALUE || vol[i] != vl[k].serial) continue;
             CloseHandle(h[i]);
             h[i] = INVALID_HANDLE_VALUE;
-            continue;
-        }
-        result[i] = 0;
-        if (light) last = i;
-    }
-    if (last < n && !FlushFileBuffers(h[last])) {
-        for (size_t i = 0; i < n; i++) {
-            if (h[i] != INVALID_HANDLE_VALUE) CloseHandle(h[i]);
             result[i] = -1;
+            if (err) err[i] = e;
         }
-        free(h);
-        return (int)n;
     }
     /* 2. The names. Where one flush can do it they are renamed without
-     * waiting on the disk; a file renamed so stays open (h[i]). */
-    int grouped = -1;
-    size_t last_named = n;
+     * waiting on the disk; a file renamed so stays open (h[i]). Each volume
+     * is asked once whether it can: a group may span an NTFS disk and a
+     * FAT one (a drive mounted in a folder). A file whose volume is not
+     * known is renamed written through. */
+    size_t nn = 0;
     for (size_t i = 0; i < n; i++) {
         if (h[i] == INVALID_HANDLE_VALUE) continue;
-        if (grouped < 0) grouped = names_in_one_flush(h[i], to[i]);
-        int rc = grouped ? rename_open_file(h[i], to[i]) : -1;
+        vol_names *v = NULL;
+        if (vol[i]) {
+            for (size_t k = 0; k < nn && !v; k++)
+                if (vn[k].serial == vol[i]) v = &vn[k];
+            if (!v) {
+                v = &vn[nn++];
+                v->serial = vol[i];
+                v->grouped = names_in_one_flush(h[i], to[i]);
+                v->last_named = n;
+            }
+        }
+        DWORD re = 0;
+        int rc = v && v->grouped ? rename_open_file(h[i], to[i], &re) : -1;
         if (rc == 0) {
-            last_named = i;
+            v->last_named = i;
             continue;
         }
         CloseHandle(h[i]);
         h[i] = INVALID_HANDLE_VALUE;
-        result[i] = rc == 1 ? 1 : rename_written_through(from[i], to[i]);
+        int e = 0;
+        result[i] = rc == 1 ? 1 : rename_written_through(from[i], to[i], &e);
+        if (err) err[i] = e;
     }
-    /* 3. One full flush for all the names renamed without waiting. */
-    int names_ok = last_named == n || FlushFileBuffers(h[last_named]);
+    /* 3. One full flush on each volume for the names renamed there without
+     * waiting. */
     int bad = 0;
-    for (size_t i = 0; i < n; i++) {
-        if (h[i] != INVALID_HANDLE_VALUE) {
+    for (size_t k = 0; k < nn; k++) {
+        if (vn[k].last_named == n) continue;
+        int names_ok = FlushFileBuffers(h[vn[k].last_named]) != 0;
+        for (size_t i = 0; i < n; i++) {
+            if (h[i] == INVALID_HANDLE_VALUE || vol[i] != vn[k].serial) continue;
             CloseHandle(h[i]);
+            h[i] = INVALID_HANDLE_VALUE;
             if (!names_ok) result[i] = -2;
         }
+    }
+    for (size_t i = 0; i < n; i++) {
+        if (h[i] != INVALID_HANDLE_VALUE) CloseHandle(h[i]); /* not reached: every open one is on a volume above */
         bad += result[i] != 0;
     }
     free(h);
+    free(vol);
+    free(vl);
+    free(vn);
     return bad;
 }
 

@@ -188,7 +188,7 @@ static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
         at[k++] = i;
     }
     free(ready);
-    bd_settle_files(ga, gb, k, gr);
+    bd_settle_files(ga, gb, k, gr, NULL);
     for (size_t j = 0; j < k; j++) {
         size_t i = at[j];
         result[i] = gr[j];

@@ -222,6 +222,72 @@ static int record_copy(bd_catalog *cat, int64_t version_id, int64_t media_id, co
 int64_t bd_test_dest_room = -1;
 int bd_test_dest_read_only = 0;
 
+/* The temp files of this run that wait, written, for their group's flush:
+ * is_waiting(ctx, path) is 1 when the file at path is one of them (or it
+ * cannot tell), else 0. */
+typedef struct {
+    int (*is_waiting)(const void *ctx, const char *path);
+    const void *ctx;
+} temp_waiting;
+
+/* Something has a temp file's name. A temp file left by a copy that
+ * stopped before (as at a power cut or an unplugged drive) is BRODALF's own
+ * and goes, as it was always written over. One of this run's, waiting under
+ * a name that differs only in letter case, stays. 1: it was a leftover and
+ * is gone. */
+static int clear_leftover(const char *path, const temp_waiting *w)
+{
+    bd_stat_t st;
+    if (bd_stat(path, &st) != 0 || !st.is_file || st.is_link) return 0;
+    if (w && w->is_waiting && w->is_waiting(w->ctx, path)) return 0;
+    return bd_remove(path) == 0;
+}
+
+/* The name of the n-th temp file tried for dest: dest.brodalf-tmp, then
+ * dest.1.brodalf-tmp and on. */
+static char *temp_name(const char *dest, int n)
+{
+    return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, dest, n) : bd_sprintf("%s" BD_TMP_MARKER, dest);
+}
+
+/* A temp file of BRODALF's own beside dest, made new: never one already
+ * there. Copies written in a group wait under their temp names until the
+ * group is flushed, and where names ignore letter case (Windows, exFAT,
+ * macOS) Makefile and makefile would share one: the second would write
+ * over the first's copy, which would then be counted as the first file.
+ * *tmp_out: its path; NULL with errno ENOMEM when out of memory. */
+static FILE *new_temp(const char *dest, const temp_waiting *w, char **tmp_out)
+{
+    *tmp_out = NULL;
+    int cleared = 0;
+    for (int i = 0; i < 1000; i++) {
+        char *tmp = temp_name(dest, i);
+        if (!tmp) {
+            errno = ENOMEM;
+            return NULL;
+        }
+        errno = 0;
+        FILE *f = bd_fopen_new(tmp);
+        if (!f && errno == EEXIST && !cleared && clear_leftover(tmp, w)) {
+            cleared = 1;
+            errno = 0;
+            f = bd_fopen_new(tmp);
+        }
+        if (f) {
+            *tmp_out = tmp;
+            return f;
+        }
+        int e = errno;
+        free(tmp);
+        if (e != EEXIST) {
+            errno = e;
+            return NULL;
+        }
+    }
+    errno = EEXIST;
+    return NULL;
+}
+
 /* Copy src (size bytes) to a temp file next to dest while hashing; keep
  * the temp file only if the hash matches. src_key decrypts the source,
  * dst_key encrypts the copy. sync: flushed to the disk before it is
@@ -231,22 +297,24 @@ int bd_test_dest_read_only = 0;
  * says why, 0 when the system did not say), -4 if the job was stopped
  * (the temp file is removed in every case but success). */
 static int copy_verified(const char *src, const uint8_t *src_key, const char *dest, const uint8_t *dst_key,
-                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync, char **tmp_out,
-                         int64_t *bytes, int *werr)
+                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync,
+                         const temp_waiting *waiting, char **tmp_out, int64_t *bytes, int *werr)
 {
     *tmp_out = NULL;
     *werr = 0;
-    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, dest);
-    if (!tmp) return -1;
     errno = 0;
     if (bd_test_dest_read_only || ensure_parent_dir(dest) != 0) {
         *werr = bd_test_dest_read_only ? EROFS : errno;
-        free(tmp);
         return -2;
     }
+    char *tmp = NULL;
     errno = 0;
-    FILE *out = bd_fopen(tmp, "wb");
-    if (!out) { *werr = errno; free(tmp); return -2; }
+    FILE *out = new_temp(dest, waiting, &tmp);
+    if (!out) {
+        if (errno == ENOMEM) return -1;
+        *werr = errno;
+        return -2;
+    }
     char hash[BD_HASH_HEX_LEN + 1];
     int rc;
     if (bd_test_dest_room >= 0 && size > bd_test_dest_room) {
@@ -594,7 +662,8 @@ static int missing_copy_back(bd_catalog *cat, bd_store *store, const backup_item
  * found gone from the drive is added to marks, to be recorded as missing
  * once the backup ends with the drive still there. */
 static int dest_prepare(bd_catalog *cat, bd_store *store, const uint8_t *key, backup_item *it, pending_copy *p,
-                        bd_copy_marks *marks, bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
+                        const temp_waiting *waiting, bd_copy_marks *marks, bd_backup_stats *stats, bd_log_fn log,
+                        void *log_ctx)
 {
     int64_t media_id = store->media_id;
     memset(p, 0, sizeof(*p));
@@ -697,9 +766,25 @@ static int dest_prepare(bd_catalog *cat, bd_store *store, const uint8_t *key, ba
             goto drop;
         }
     }
-    p->tmp_rel = bd_sprintf("%s" BD_TMP_MARKER, p->dest_rel);
-    if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel)) ||
-        !(p->out = bd_fopen(p->local_tmp, "wb"))) {
+    /* Made new, never one already there (see new_temp): a file whose name
+     * differs only in letter case may wait in this group. */
+    int cleared = 0;
+    for (int i = 0; i < 1000 && !p->out; i++) {
+        free(p->tmp_rel);
+        free(p->local_tmp);
+        p->local_tmp = NULL;
+        p->tmp_rel = temp_name(p->dest_rel, i);
+        if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) break;
+        errno = 0;
+        p->out = bd_fopen_new(p->local_tmp);
+        if (!p->out && errno == EEXIST && !cleared && clear_leftover(p->local_tmp, waiting)) {
+            cleared = 1;
+            errno = 0;
+            p->out = bd_fopen_new(p->local_tmp);
+        }
+        if (!p->out && errno != EEXIST) break;
+    }
+    if (!p->out) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, store->err[0] ? ": " : "", store->err);
         goto drop;
@@ -1089,6 +1174,15 @@ typedef struct {
     int too_big_said;
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
 } backup_dest;
+
+/* temp_waiting for a drive: the copies in its group not yet flushed. */
+static int dest_temp_waiting(const void *ctx, const char *path)
+{
+    const backup_dest *d = ctx;
+    for (size_t i = 0; i < d->ng; i++)
+        if (d->group[i].local_tmp && bd_same_file(path, d->group[i].local_tmp) != 0) return 1;
+    return 0;
+}
 
 /* The empty folders of the backup roots (?1: one root, 0 all) backed up
  * now: folders the last scan found with nothing in them that is backed
@@ -1646,7 +1740,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 }
                 pending_copy *p = &d->group[d->ng];
                 int64_t failed_before = stats[k].files_failed;
-                if (!dest_prepare(cat, d->store, key, it, p, &d->marks, &stats[k], log, log_ctx)) {
+                temp_waiting waiting = {dest_temp_waiting, d};
+                if (!dest_prepare(cat, d->store, key, it, p, &waiting, &d->marks, &stats[k], log, log_ctx)) {
                     if (dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
                     continue;
                 }
@@ -2486,6 +2581,15 @@ static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pend
     return 0;
 }
 
+/* temp_waiting for a restore: the files in its group not yet flushed. */
+static int restore_temp_waiting(const void *ctx, const char *path)
+{
+    const restore_run *r = ctx;
+    for (size_t i = 0; i < r->npending; i++)
+        if (bd_same_file(path, r->pending[i].tmp) != 0) return 1;
+    return 0;
+}
+
 static void restore_pending_free(restore_pending *p)
 {
     free(p->tmp);
@@ -2554,26 +2658,27 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
     size_t n = r->npending;
     if (!n) return 0;
     char **from = malloc(n * sizeof(*from)), **to = malloc(n * sizeof(*to));
-    int *res = malloc(n * sizeof(*res));
-    if (from && to && res) {
+    int *res = malloc(n * sizeof(*res)), *why = malloc(n * sizeof(*why));
+    if (from && to && res && why) {
         for (size_t i = 0; i < n; i++) {
             from[i] = r->pending[i].tmp;
             to[i] = r->pending[i].target;
         }
-        bd_settle_files(from, to, n, res);
-    } else if (res) {
+        bd_settle_files(from, to, n, res, why);
+    } else if (res && why) {
         /* No memory for the group: one by one. */
         for (size_t i = 0; i < n; i++) {
             int failed = 0;
             bd_fsync_paths(&r->pending[i].tmp, 1, &failed);
             res[i] = failed ? -1 : 9; /* 9: renamed below */
+            why[i] = failed;
         }
     }
     int result = 0;
     for (size_t i = 0; i < n; i++) {
         restore_pending *p = &r->pending[i];
-        int w = EIO, rc;
-        int got = res ? res[i] : -1;
+        int got = res && why ? res[i] : -1;
+        int w = res && why ? why[i] : ENOMEM, rc;
         if (got == 9) {
             rc = restore_take_name(cat, r, p, stats, log, log_ctx, &w);
         } else if (got == 0) {
@@ -2581,14 +2686,28 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
             rc = 0;
         } else if (got == 1) {
             rc = restore_beaten(cat, p, stats);
-        } else {
-            /* Its data or its name may not be on the disk. A temp file
-             * goes; one that has its name already stays, and the next run
+        } else if (got == -2) {
+            /* It has its name, but the disk did not say the name lasts. It
+             * stays, and is not counted: the next run of the same restore
              * compares it. */
-            if (got != -2) bd_remove(p->tmp);
+            stats->files_failed++;
+            stats->files_cannot_write++;
+            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+            w = EIO;
+            rc = 3;
+        } else {
+            /* Its data may not be on the disk: the temp file goes. */
+            bd_remove(p->tmp);
             rc = -2;
         }
-        if (rc == -2) {
+        if (!w) w = EIO;
+        if (rc == 3) {
+            int w2 = 0;
+            if (!result && !dest_writable(r->dest_root, &w2)) {
+                r->stop_errno = w2 ? w2 : w;
+                result = 3;
+            }
+        } else if (rc == -2) {
             stats->files_failed++;
             stats->files_cannot_write++;
             char buf[64];
@@ -2607,6 +2726,7 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
     free(from);
     free(to);
     free(res);
+    free(why);
     r->npending = 0;
     r->pending_bytes = 0;
     return result;
@@ -2732,8 +2852,9 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         int64_t bytes = 0;
         int got = r->store ? bd_store_fetch(r->store, c->rel, &src, &src_temp) : -1;
         if (got == 0) {
+            temp_waiting waiting = {restore_temp_waiting, r};
             rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime,
-                               !r->grouped, &tmp, &bytes, &w);
+                               !r->grouped, &waiting, &tmp, &bytes, &w);
             if (rc == 0) {
                 restore_pending p = {tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
                                      (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
@@ -2747,7 +2868,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                     if (r->grouped) bd_fsync_paths(&tmp, 1, &failed);
                     if (failed) {
                         bd_remove(tmp);
-                        w = EIO;
+                        w = failed;
                         rc = -2;
                     } else {
                         rc = restore_take_name(cat, r, &p, stats, log, log_ctx, &w);

@@ -15,6 +15,7 @@
 #include <sys/resource.h>
 #include <sys/statvfs.h>
 #ifdef __linux__
+#include <sys/utsname.h>
 #include <sys/vfs.h>
 #endif
 #include <sys/time.h>
@@ -214,6 +215,32 @@ FILE *bd_fopen(const char *path, const char *mode)
     return f;
 }
 
+int bd_same_file(const char *a, const char *b)
+{
+    char *pa = dup_native(a), *pb = dup_native(b);
+    struct stat sa, sb;
+    int rc = pa && pb && stat(pa, &sa) == 0 && stat(pb, &sb) == 0 ? (sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino) : -1;
+    free(pa);
+    free(pb);
+    return rc;
+}
+
+FILE *bd_fopen_new(const char *path)
+{
+    char *p = dup_native(path);
+    if (!p) return NULL;
+    int fd = open(p, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0666);
+    free(p);
+    if (fd < 0) return NULL;
+    FILE *f = fdopen(fd, "wb");
+    if (!f) {
+        int e = errno;
+        close(fd);
+        errno = e;
+    }
+    return f;
+}
+
 int bd_fsync(FILE *f)
 {
     if (fflush(f) != 0) return -1;
@@ -256,12 +283,44 @@ void bd_job_power_begin(int low) { (void)low; }
 void bd_job_power_end(void) {}
 void bd_thread_low_priority(void) {}
 
+#if defined(__linux__)
+/* Does syncfs on the file system of fd do what an fsync of each file would?
+ * Only where it also has the disk write out its cache and reports a write
+ * that failed: ext4, XFS and btrfs, on Linux 5.8 or later (before 5.8,
+ * syncfs said nothing of errors). Not FAT, exFAT or NTFS through FUSE,
+ * whose syncfs leaves the disk's cache, or the FUSE program, as they are. */
+static int syncfs_trusted(int fd)
+{
+    static int kernel_ok = -1;
+    if (kernel_ok < 0) {
+        struct utsname u;
+        int major = 0, minor = 0;
+        kernel_ok = uname(&u) == 0 && sscanf(u.release, "%d.%d", &major, &minor) == 2 &&
+                    (major > 5 || (major == 5 && minor >= 8));
+    }
+    if (!kernel_ok) return 0;
+    struct statfs sf;
+    if (fstatfs(fd, &sf) != 0) return 0;
+    unsigned long t = (unsigned long)sf.f_type;
+    return t == 0xEF53ul         /* EXT4_SUPER_MAGIC (ext2, ext3 and ext4) */
+           || t == 0x58465342ul  /* XFS_SUPER_MAGIC */
+           || t == 0x9123683Eul; /* BTRFS_SUPER_MAGIC */
+}
+#endif
+
+/* Why the last call failed, never 0. */
+static int why(void)
+{
+    return errno ? errno : EIO;
+}
+
 /* Many files on one file system: one syncfs writes them all out, names
  * and folders included, and has the disk write out its cache, where an
  * fsync each would wait on the disk once per file. A file that is not
  * there fails; a syncfs that fails fails them all. -1 when it does not
- * apply (few files, or more than one file system, or not Linux): nothing
- * was done for the files that are there. Otherwise how many failed. */
+ * apply (few files, more than one file system, one whose syncfs cannot be
+ * trusted, or not Linux): nothing was done for the files that are there.
+ * Otherwise how many failed; failed[i]: 0, or why (an errno value). */
 static int one_syncfs(char **paths, size_t n, int *failed)
 {
 #if defined(__linux__)
@@ -271,7 +330,8 @@ static int one_syncfs(char **paths, size_t n, int *failed)
     for (size_t i = 0; i < n; i++) {
         char *p = dup_native(paths[i]);
         struct stat sb;
-        failed[i] = !p || stat(p, &sb) != 0 || !S_ISREG(sb.st_mode);
+        errno = 0;
+        failed[i] = !p ? ENOMEM : stat(p, &sb) != 0 ? why() : !S_ISREG(sb.st_mode) ? EISDIR : 0;
         if (!failed[i]) {
             if (!have_dev) {
                 dev = sb.st_dev;
@@ -285,18 +345,20 @@ static int one_syncfs(char **paths, size_t n, int *failed)
     }
     int bad = 0;
     if (!have_dev) {
-        for (size_t i = 0; i < n; i++) bad += failed[i];
+        for (size_t i = 0; i < n; i++) bad += failed[i] != 0;
         return bad;
     }
-    if (!same || fd0 < 0) {
+    if (!same || fd0 < 0 || !syncfs_trusted(fd0)) {
         if (fd0 >= 0) close(fd0);
         return -1;
     }
+    errno = 0;
     int rc = syncfs(fd0);
-    if (close(fd0) != 0) rc = -1;
+    int e = rc != 0 ? why() : 0;
+    if (close(fd0) != 0 && !e) e = why();
     for (size_t i = 0; i < n; i++) {
-        if (rc != 0) failed[i] = 1;
-        bad += failed[i];
+        if (e && !failed[i]) failed[i] = e;
+        bad += failed[i] != 0;
     }
     return bad;
 #else
@@ -314,12 +376,14 @@ int bd_fsync_paths(char **paths, size_t n, int *failed)
     bad = 0;
     for (size_t i = 0; i < n; i++) {
         char *p = dup_native(paths[i]);
-        int fd = p ? open(p, O_WRONLY) : -1;
+        errno = 0;
+        int fd = p ? open(p, O_WRONLY | O_CLOEXEC) : -1;
+        int e = !p ? ENOMEM : fd < 0 ? why() : 0;
         free(p);
-        int rc = fd < 0 ? -1 : fsync(fd);
-        if (fd >= 0 && close(fd) != 0) rc = -1;
-        failed[i] = rc != 0;
-        bad += failed[i];
+        if (fd >= 0 && fsync(fd) != 0) e = why();
+        if (fd >= 0 && close(fd) != 0 && !e) e = why();
+        failed[i] = e;
+        bad += e != 0;
     }
     return bad;
 }
@@ -349,21 +413,30 @@ static char *parent_of(const char *path)
     return d;
 }
 
-int bd_settle_files(char **from, char **to, size_t n, int *result)
+int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
 {
+    for (size_t i = 0; i < n; i++) {
+        result[i] = -1;
+        if (err) err[i] = ENOMEM;
+    }
     if (n == 0) return 0;
     int *failed = calloc(n, sizeof(*failed));
-    if (!failed) return -1;
+    if (!failed) return (int)n;
     bd_fsync_paths(from, n, failed);
     size_t renamed = 0;
     for (size_t i = 0; i < n; i++) {
-        result[i] = -1;
+        if (err) err[i] = failed[i];
         if (failed[i]) continue;
         char *b = dup_native(to[i]);
         struct stat sb;
+        errno = 0;
         if (b && lstat(b, &sb) == 0) result[i] = 1;
         else if (bd_rename_noreplace(from[i], to[i]) == 0) { result[i] = 0; renamed++; }
-        else if (b && lstat(b, &sb) == 0) result[i] = 1;
+        else {
+            int e = why();
+            if (b && lstat(b, &sb) == 0) result[i] = 1;
+            else if (err) err[i] = e;
+        }
         free(b);
     }
     free(failed);

@@ -16,6 +16,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 #endif
 
 static int failures = 0;
@@ -1603,6 +1604,66 @@ static void test_restore_groups(void)
     REQUIRE_OK(bd_restore(cat, src, "", at("rg/part"), &rs, quiet, NULL), cat);
     CHECK(rs.files_already_there == first && rs.files_restored == N - first && rs.files_failed == 0);
     bd_catalog_close(cat);
+}
+
+/* Where names ignore letter case (Windows, exFAT, macOS), Makefile and
+ * makefile in one folder are one name on the drive or where files are
+ * restored. Copies in a group wait under temp names until the group is
+ * flushed, so the two must not share a temp file: the second would write
+ * over the first's copy, which would then be counted as the first file.
+ * Two folder names that lead to one folder (a link here, as it cannot be
+ * made with case on this file system) give the same collision. */
+static void test_case_collide(void)
+{
+#ifndef _WIN32
+    write_file(at("cc/Src/a/f.txt"), "the first file");
+    write_file(at("cc/Src/b/f.txt"), "the second, another");
+    bd_mkdirs(at("cc/drive"));
+    bd_mkdirs(at("cc/plain"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("cc/c.brodalf"), &cat), NULL);
+    int64_t src, drive, plain;
+    REQUIRE_OK(bd_source_add(cat, at("cc/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("cc/drive"), "Case", 0, &drive), cat);
+    REQUIRE_OK(bd_media_init(cat, at("cc/plain"), "Plain", 0, &plain), cat);
+
+    /* On the drive: b is a, as Makefile is makefile. */
+    char dir[1200];
+    snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s/Src/a", bd_catalog_uuid(cat));
+    CHECK(bd_mkdirs(at(dir)) == 0);
+    snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s/Src/b", bd_catalog_uuid(cat));
+    CHECK(symlink("a", at(dir)) == 0);
+    bd_backup_stats bs;
+    bd_backup(cat, drive, 0, &bs, quiet, NULL);
+    CHECK(bs.files_copied == 1 && bs.files_failed == 1);
+    snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s/Src/a/f.txt", bd_catalog_uuid(cat));
+    CHECK(file_equals(at(dir), "the first file"));
+    snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s", bd_catalog_uuid(cat));
+    tmp_count tc = {0, 0};
+    bd_walk(at(dir), count_tmp, NULL, &tc);
+    CHECK(tc.tmp == 0);
+    /* What was recorded is what is there. */
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.copies == 1 && cs.ok == 1 && cs.bad == 0);
+
+    /* Restored where b is a: the first takes the name; the second finds a
+     * file there and is listed, never written over it or into its place. */
+    REQUIRE_OK(bd_backup(cat, plain, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2);
+    CHECK(bd_mkdirs(at("cc/out/a")) == 0);
+    CHECK(symlink("a", at("cc/out/b")) == 0);
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("cc/out"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 1 && rs.files_conflict == 1 && rs.files_failed == 0);
+    CHECK(file_equals(at("cc/out/a/f.txt"), "the first file"));
+    tmp_count oc = {0, 0};
+    bd_walk(at("cc/out"), count_tmp, NULL, &oc);
+    CHECK(oc.tmp == 0);
+    bd_catalog_close(cat);
+#endif
 }
 
 static void set_time(const char *path, int64_t ns)
@@ -3864,6 +3925,7 @@ int main(void)
     test_cancel();
     test_restore_groups();
     test_rescan_quiet();
+    test_case_collide();
     test_walbuf();
     test_case_rename();
     test_compression();

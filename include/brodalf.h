@@ -97,6 +97,14 @@ bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, v
  * is locked (it was not read). An encrypted copy is read with cat's key. */
 bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path);
 
+/* SQLite's own check of the open database's structure (PRAGMA
+ * quick_check), a fraction of a second for 100,000 files: BD_OK when it is
+ * sound, BD_ERR_FORMAT when it is damaged inside (bd_catalog_error says
+ * what the check found). A database copy is put on a drive only after it
+ * passes (bd_catalog_copy_to_media); Recover checks the copy it opened and
+ * goes on to the next older one when it does not pass. */
+bd_status bd_catalog_check_sound(bd_catalog *cat);
+
 /* 1 if path is a copy of a catalog on a backup drive: named like one
  * (catalog-r<revision>.brodalf, catalog-backup.brodalf) or inside a
  * BRODALF/<catalog id> folder. Opening it would save over it, so it is
@@ -153,6 +161,18 @@ bd_status bd_catalog_unlock(bd_catalog *cat, const char *passphrase);
  * key itself. Changing the passphrase keeps it working. */
 #define BD_RECOVERY_KEY_SIZE 36
 bd_status bd_catalog_make_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE]);
+/* The same in two steps, so the key can be written down before it counts:
+ * a new key, held only in out, then kept in the database in place of the
+ * old one (it opens the database from then on). */
+bd_status bd_catalog_new_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE]);
+bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key);
+/* A new recovery key on a new recovery sheet at path, in that order: the
+ * key is made, the sheet is written with it, and only then is the key kept
+ * in place of the old one, so the database never holds a key that no sheet
+ * has. When the sheet cannot be written nothing changes: the old key, if
+ * any, still works. out gets the key, to show. Put a copy of the database
+ * on the drives afterwards (bd_catalog_copy_to_media), so they get it. */
+bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* Case, dashes and spaces do not matter. BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key);
@@ -712,6 +732,15 @@ typedef struct {
     /* Good copies on the drive, of this backup and earlier ones, whose full
      * path there is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
+    /* 1 when the copy of the database went on the drive (catalog_revision)
+     * but the list of newest copies beside it could not be written: the
+     * newest list there is an older one, which misses this backup, until
+     * the next backup writes one. A problem to show as a failed file is. */
+    int newest_list_failed;
+    /* 1 with catalog_copy_failed when the database on the PC is damaged
+     * inside (bd_catalog_check_sound), which is why it was not copied: the
+     * fix is to recover it from a drive, not to back up again. */
+    int catalog_damaged;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -882,15 +911,29 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
  * BRODALF/<catalog-uuid>/catalog-r<revision>.brodalf, unless that revision
  * is already there. Older revisions on the drive are never overwritten.
  * The copy is encrypted when the catalog file or the drive is. Done after
- * every backup and when a drive is set up. */
+ * every backup and when a drive is set up.
+ *
+ * A database that fails bd_catalog_check_sound is not copied (BD_ERR_FORMAT):
+ * the copies on the drive stay the last good ones. On a plain drive the
+ * list of newest copies and the list of checksums go beside the copy, and
+ * on every drive BRODALF itself goes into its BRODALF folder (newest.c);
+ * one of those two that cannot be written is only logged. When the copy
+ * went on but its list of newest copies could not be written, it fails too
+ * (BD_ERR_IO), and bd_media_list_failed says so: the newest list on the
+ * drive is then an older one, until a backup writes one. */
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id);
+/* 1 if the last bd_catalog_copy_to_media to the drive this session put
+ * the copy of the database there but could not write the list of newest
+ * copies beside it. */
+int bd_media_list_failed(bd_catalog *cat, int64_t media_id);
 
 /* The newest copy of the database on a connected drive, next to the open
- * database. Read from the names and file times of the copies there; the
- * copies themselves are not opened. When two copies of one database were
- * used separately and both reached the same revision, the second goes
- * beside the first as catalog-r<revision>-<8 letters and digits>.brodalf:
- * nothing is overwritten, nothing is skipped. */
+ * database. Read from the names and file times of the copies there; a copy
+ * is opened only to tell who made it, when the open database's records do
+ * not say (other_copy). When two copies of one database were used
+ * separately and both reached the same revision, the second goes beside
+ * the first as catalog-r<revision>-<8 letters and digits>.brodalf: nothing
+ * is overwritten, nothing is skipped. */
 typedef struct {
     int64_t revision;     /* the newest copy's revision; -1 when the drive has none */
     int64_t written_ms;   /* when that copy was written to the drive */
@@ -898,6 +941,11 @@ typedef struct {
     int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
+    int other_copy;       /* 1: the newest copy was not saved by the open database or one it was saved from,
+                             whatever its revision: another copy of this database was used apart from this one
+                             (one recovered from an older drive, say) and backed up to this drive. 0 when it
+                             is the open database's own, or when that cannot be told (a copy from BRODALF
+                             0.14.0 or older, an encrypted copy while the passphrase is not entered). */
     int64_t open_revision;  /* the open database's revision, and when it was saved (0 if not known) */
     int64_t open_saved_ms;
 } bd_drive_catalog;

@@ -470,6 +470,19 @@ int bd_temp_dir(char *out, size_t out_len)
     return 0;
 }
 
+char *bd_program_path(void)
+{
+#ifdef __linux__
+    char buf[4096];
+    ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
+    if (n <= 0 || (size_t)n >= sizeof(buf) - 1) return NULL;
+    buf[n] = '\0';
+    return strdup(buf);
+#else
+    return NULL;
+#endif
+}
+
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
 {
     struct statvfs sv;

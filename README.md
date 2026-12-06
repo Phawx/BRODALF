@@ -110,7 +110,9 @@ database** and **New database** work: every other button, the tabs and the
 - **Recover the database from a backup drive...**: when you do not have
   the database file. BRODALF looks on every drive for its database copies, offers the
   newest, and asks where to save it. Plug a backup drive in first, or point
-  it at a folder.
+  it at a folder. A copy that does not open, or that SQLite's own check
+  finds damaged inside, is passed over for the next older one, on that
+  drive or another one plugged in, and BRODALF says which it opened.
 
 Opening a database starts a scan of the backup roots straight away. **That
 scan is the one thing BRODALF starts by itself**, because a backup is only
@@ -299,8 +301,21 @@ drive usable without BRODALF, every database copy on a plain drive gets a
 plain text list beside it, `newest-copies-r<revision>.txt`, naming each
 file whose newest copy on that drive is somewhere else and where that copy
 is (and which copies are sealed `.bdenc` files). Like the database copies,
-a new list is written each time and none is ever written over. Encrypted
-drives, and drives that hide names, get no list.
+a new list is written each time and none is ever written over: use the one
+whose number is that of the newest database copy. A list that cannot be
+written is a problem for that drive, as a database copy that cannot be
+written is: the backup says so, and the next backup writes one. Beside
+each list, `checksums-r<revision>.txt` holds every copy on the drive that
+is not sealed with its BLAKE3 checksum, in the form `b3sum --check`
+reads, so the copies can be checked without BRODALF too. Encrypted drives,
+and drives that hide names, get neither list.
+
+Every drive also gets BRODALF itself, in its `BRODALF` folder:
+`brodalf-<version>.exe` and `brodalf-cli-<version>.exe`, copied from the
+folder BRODALF runs from, once for each version and never over a file
+that is there. With them, a drive can be recovered and restored from on
+any Windows PC without installing anything. A copy that cannot be written
+does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
 changed at once, BRODALF stops and asks first, since that is what
@@ -312,10 +327,16 @@ drive stay as they are.
 
 A backup never fills a drive to the last byte: it leaves room for the
 database's own copies (512 MB by default; **Settings > Space kept free on
-each drive for the database's copies**). Files that don't fit wait for another drive, and each drive
+each drive for the database's copies**), and on top of that for the lists
+beside them, for BRODALF itself when this version is not on the drive
+yet, and for the next copy of every other database backed up to the same
+drive (as big as its newest copy there). Files that don't fit wait for another drive, and each drive
 gets whatever it is missing, so a big folder spreads across as many drives
 as it needs. At the end of every backup, a copy of the database goes onto
-the drive as `catalog-r<revision>.brodalf`, next to the older ones.
+the drive as `catalog-r<revision>.brodalf`, next to the older ones, once
+SQLite's own check of the database finds it sound. A database damaged
+inside is not copied: the copies on the drive stay the last good ones, and
+the backup says so, so you can recover from one of them.
 
 ![Drive full](docs/images/gui-drive-full.png)
 
@@ -576,7 +597,9 @@ far their encrypted copies got and what it costs in time. The tab also changes t
 forget it until it is needed, makes a new recovery key and prints the
 recovery sheet (**File > Print a recovery sheet**), which lists your drives
 and a recovery key that opens your encrypted copies if the passphrase is
-lost.
+lost. A new key is written on the sheet first and replaces the old one
+only once the sheet is saved, so a sheet that cannot be written leaves the
+old key working.
 
 Wherever BRODALF asks for the passphrase, it says under the field when it
 is not right, and **Show** shows what you typed. A new passphrase is ticked

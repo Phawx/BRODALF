@@ -2962,13 +2962,15 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0;
+            no_catalog = 0, no_list = 0, damaged = 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
         if (bs[i].files_need_passphrase > need_key) need_key = bs[i].files_need_passphrase;
         if (bs[i].roots_left_out > roots_out) roots_out = bs[i].roots_left_out;
         j->many_copied[i] = bs[i].files_copied;
         no_catalog += bs[i].catalog_copy_failed;
+        no_list += bs[i].newest_list_failed;
+        damaged |= bs[i].catalog_damaged;
         copied += bs[i].files_copied;
         bytes += bs[i].bytes_copied;
         failed += bs[i].files_failed;
@@ -2988,6 +2990,11 @@ static bd_status run_backup_many(job *j)
                                   L"Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
+        if (bs[i].newest_list_failed) {
+            swprintf(line, 700, T(L"%ls: the list of where each file's newest copy is could not be written to it, so the list there "
+                                  L"misses this backup. Back up to it again to put one there."), name);
+            post_text(WM_APP_LOG, line);
+        }
     }
     int drives = j->n_many - j->many_places;
     wchar_t what[160];
@@ -3000,11 +3007,20 @@ static bd_status run_backup_many(job *j)
     swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %lld failed."), what,
              s == BD_ERR_CANCELLED ? T(L"stopped") : T(L"done"), parallel ? T(L"all at once") : T(L"one after another"), (long long)copied, size,
              (long long)failed);
-    j->n_problems = j->n_tell = failed + no_room + no_catalog;
-    if (no_catalog)
+    j->n_problems = j->n_tell = failed + no_room + no_catalog + no_list;
+    if (damaged)
+        say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
+                 L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
+    else if (no_catalog)
         say(j, TN(no_catalog, L" The database could not be copied to %lld drive: back up to it again to put one there.",
                   L" The database could not be copied to %lld drives: back up to them again to put one there."),
             (long long)no_catalog);
+    if (no_list)
+        say(j, TN(no_list, L" The list of where each file's newest copy is could not be written to %lld drive: back up to it again "
+                           L"to put one there.",
+                  L" The list of where each file's newest copy is could not be written to %lld drives: back up to them again "
+                  L"to put one there."),
+            (long long)no_list);
     if (alongside)
         say(j, T(L" %lld went alongside an older copy (under .versions): nothing there was overwritten."), (long long)alongside);
     if (no_room) {
@@ -3184,12 +3200,18 @@ static DWORD WINAPI worker(LPVOID arg)
             j->bytes_no_room = full > 0 ? full_bytes : 0;
             j->bigger = bs.files_bigger_than_drives;
             j->in_use = bs.files_in_use;
-            if (bs.catalog_copy_failed)
+            if (bs.catalog_damaged)
+                say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
+                         L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
+            else if (bs.catalog_copy_failed)
                 say(j, T(L" The database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                          L"back up to it again to put one there."));
+            if (bs.newest_list_failed)
+                say(j, T(L" The list of where each file's newest copy is could not be written to the drive, so the list there "
+                         L"misses this backup: back up to it again to put one there."));
             /* What did not fit gets its own question after the backup. */
-            j->n_problems = bs.files_failed + bs.files_no_room + bs.catalog_copy_failed;
-            j->n_tell = bs.files_failed + bs.catalog_copy_failed;
+            j->n_problems = bs.files_failed + bs.files_no_room + bs.catalog_copy_failed + bs.newest_list_failed;
+            j->n_tell = bs.files_failed + bs.catalog_copy_failed + bs.newest_list_failed;
         }
         break;
     }
@@ -9133,7 +9155,7 @@ static int offer_drive_database(int64_t id)
     if (dbcopy_offered(id)) return 0;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK) return 0;
-    if (!dc.newer && !dc.separate) {
+    if (!dc.newer && !dc.separate && !dc.other_copy) {
         free(dc.path);
         return 0;
     }
@@ -9143,12 +9165,19 @@ static int offer_drive_database(int64_t id)
     media_name(id, name, 600);
     format_time_ms(dc.written_ms, written, 64);
     format_time_ms(dc.open_saved_ms, saved, 64);
-    if (dc.newer) {
+    if (dc.newer || dc.other_copy) {
         swprintf(content, 2000, T(L"%ls holds a newer copy of this database: revision %lld, written to the drive %ls. The open database "
                                 L"is revision %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
                                 L"drive that missed the last backups. Then backups made since are only in the drive's copy, and a "
                                 L"restore from the open one misses them."),
                  name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
+        if (dc.other_copy) /* whatever its revision: its number does not tell */
+            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: revision %lld, written to the "
+                                    L"drive %ls. The open database is revision %lld, saved %ls.\n\nAnother copy of this database "
+                                    L"was used and backed up to this drive, for example the one used before the open one was "
+                                    L"recovered from an older drive. Backups made with that copy are only in the drive's copy, and a "
+                                    L"restore from the open one misses them."),
+                     name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.separate)
             wcsncat(content, T(L"\n\nThe drive also holds two different copies of that revision: two copies of this database were used "
                                L"separately."), 1999 - wcslen(content));
@@ -9165,7 +9194,8 @@ static int offer_drive_database(int64_t id)
         tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
         tc.pszWindowTitle = APP_NAME;
         tc.pszMainIcon = TD_WARNING_ICON;
-        tc.pszMainInstruction = T(L"This drive has a newer database: recover from it?");
+        tc.pszMainInstruction = dc.other_copy ? T(L"This drive has another copy of this database: recover from it?")
+                                              : T(L"This drive has a newer database: recover from it?");
         tc.pszContent = content;
         tc.cButtons = 2;
         tc.pButtons = b;
@@ -9932,39 +9962,39 @@ static void cmd_sheet(int with_key)
         if (choice == 2) break;
     }
 
-    int had_key = 0;
-    if (with_key) {
-        had_key = bd_catalog_has_recovery_key(g_cat);
-        SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
-        bd_status s = bd_catalog_make_recovery_key(g_cat, key);
-        if (s == BD_OK) s = bd_catalog_save(g_cat);
-        if (s != BD_OK) {
-            SecureZeroMemory(key, sizeof(key));
-            wchar_t *e = widen(bd_catalog_error(g_cat));
-            report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not make a recovery key."));
-            free(e);
-            return;
-        }
-        /* The database copies on the drives plugged in now get the key too,
-         * before the sheet says which drives have it; the others at their
-         * next backup. */
-        int failed = 0;
-        copy_db_to_plugged(&failed);
-        log_append(T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."));
-    }
-
+    int had_key = with_key && bd_catalog_has_recovery_key(g_cat);
+    if (with_key) SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    /* With a new key, the sheet is written first and the key replaces the
+     * old one only once it is on the sheet: a sheet that cannot be written
+     * changes nothing. */
     char *p8 = narrow(path);
-    bd_status s = p8 ? bd_write_recovery_sheet(g_cat, p8, key[0] ? key : NULL) : BD_ERR_NOMEM;
+    bd_status s = !p8 ? BD_ERR_NOMEM : with_key ? bd_catalog_new_recovery_sheet(g_cat, p8, key) : bd_write_recovery_sheet(g_cat, p8, NULL);
     free(p8);
-    SecureZeroMemory(key, sizeof(key));
     if (s != BD_OK) {
+        SecureZeroMemory(key, sizeof(key));
         wchar_t *e = widen(bd_catalog_error(g_cat));
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not write the recovery sheet."));
         free(e);
         if (with_key)
-            MessageBoxW(g_main, T(L"The new recovery key was not saved anywhere, so it cannot be used. Make the sheet again "
-                                L"to get one."), APP_NAME, MB_ICONINFORMATION);
+            MessageBoxW(g_main, had_key ? T(L"No new recovery key was made: the key on your last sheet still works. Make the sheet "
+                                            L"again to get a new one.")
+                                        : T(L"No recovery key was made. Make the sheet again to get one."),
+                        APP_NAME, MB_ICONINFORMATION);
         return;
+    }
+    if (with_key) {
+        SecureZeroMemory(key, sizeof(key));
+        s = bd_catalog_save(g_cat);
+        if (s != BD_OK) {
+            wchar_t *e = widen(bd_catalog_error(g_cat));
+            report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not save the database."));
+            free(e);
+        }
+        /* The database copies on the drives plugged in now get the key too;
+         * the others at their next backup. */
+        int failed = 0;
+        copy_db_to_plugged(&failed);
+        log_append(T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."));
     }
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
     if (with_key)
@@ -20342,6 +20372,16 @@ static int recover_copy(const char *path)
             s = open_maybe_encrypted(d8, &nc);
             g_pass_wrong_hint = NULL;
             if (s != BD_OK) DeleteFileW(dest); /* only the copy just made; the drive's is untouched */
+        }
+        if (s == BD_OK && bd_catalog_check_sound(nc) != BD_OK) {
+            /* It opened, but SQLite's own check finds it damaged inside: the
+             * next older one. */
+            bd_applog("the catalog copy %s is damaged: %s", rp.paths[i], bd_catalog_error(nc));
+            bd_catalog_close(nc);
+            nc = NULL;
+            DeleteFileW(dest);
+            s = BD_ERR_FORMAT;
+            continue;
         }
         if (s == BD_OK) {
             used = i;

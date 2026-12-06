@@ -10,9 +10,14 @@
  * and where that copy is. Like the database copies, a new one is written
  * every time and none is ever overwritten.
  *
- * Drives that are encrypted or hide names get none: their copies can be
+ * Beside it goes checksums-r<N>.txt, every plain copy on the drive with
+ * its BLAKE3 checksum in the form b3sum --check reads, so the copies can be
+ * checked without BRODALF too.
+ *
+ * Drives that are encrypted or hide names get neither: their copies can be
  * read only with BRODALF, and on a drive that hides names a list of names
- * would undo the hiding. */
+ * would undo the hiding. Every drive gets BRODALF itself instead, in its
+ * BRODALF folder, named for its version (bd_app_to_media). */
 #include "store.h"
 
 #include <stdio.h>
@@ -20,15 +25,21 @@
 #include <string.h>
 #include <time.h>
 
+#ifndef BRODALF_VERSION
+#define BRODALF_VERSION "0.0.0"
+#endif
+
 #define LIST_PREFIX "newest-copies-r"
+#define SUMS_PREFIX "checksums-r"
 #define LIST_SUFFIX ".txt"
 
-int bd_newest_list_name(const char *name)
+/* prefix, r<digits>[-<tag>], .txt: the lists beside the database copies. */
+static int list_name_as(const char *name, const char *prefix)
 {
-    size_t a = strlen(LIST_PREFIX), b = strlen(LIST_SUFFIX), n = strlen(name), tl = strlen(BD_TMP_MARKER), k;
+    size_t a = strlen(prefix), b = strlen(LIST_SUFFIX), n = strlen(name), tl = strlen(BD_TMP_MARKER), k;
     if (n > tl && strcmp(name + n - tl, BD_TMP_MARKER) == 0) n -= tl;
     if (n <= a + b) return 0;
-    for (k = 0; k < a; k++) if ((name[k] | 0x20) != LIST_PREFIX[k]) return 0;
+    for (k = 0; k < a; k++) if ((name[k] | 0x20) != prefix[k]) return 0;
     for (k = 0; k < b; k++) if ((name[n - b + k] | 0x20) != LIST_SUFFIX[k]) return 0;
     /* r<digits>, then perhaps "-" and letters and digits, to go with a
      * database copy whose name has such a tag. */
@@ -42,6 +53,16 @@ int bd_newest_list_name(const char *name)
         else return 0;
     }
     return digits > 0 && (!dash || tag > 0);
+}
+
+int bd_newest_list_name(const char *name)
+{
+    return list_name_as(name, LIST_PREFIX);
+}
+
+int bd_checksum_list_name(const char *name)
+{
+    return list_name_as(name, SUMS_PREFIX);
 }
 
 static void put_time(FILE *f, int64_t ms)
@@ -281,8 +302,11 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
           "- A copy ending in .bdenc is sealed: only BRODALF can open it, with the passphrase or the recovery key.\r\n"
           "- Files deleted from the PC are still on the drive, mixed in with the rest. They are listed after\r\n"
           "  each backup root's other files.\r\n"
-          "- Every backup writes a new list next to its copy of the database: use the list with the highest\r\n"
-          "  number.\r\n"
+          "- Every backup writes a new list next to its copy of the database: use the list whose number is\r\n"
+          "  that of the newest copy of the database here (catalog-r<number>.brodalf). If that copy has no\r\n"
+          "  list, the list could not be written: an older list misses what was backed up after it.\r\n"
+          "- checksums-r<number>.txt beside it has every copy here that is not sealed, with its checksum. To\r\n"
+          "  check them without BRODALF, run  b3sum --check checksums-r<number>.txt  in this folder.\r\n"
           "\r\n"
           "Each line is the file in its backup root, a tab, its newest copy here (starting from this folder),\r\n"
           "a tab, and what it is.\r\n",
@@ -294,20 +318,86 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
     return s;
 }
 
-bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name)
+/* One line of b3sum's check format, "<checksum>  <path>". A path with a
+ * backslash or a line break in it is written as b3sum writes one: the line
+ * starts with a backslash, and those are written \\, \n and \r. */
+static void put_sum_line(FILE *f, const char *hash, const char *path)
+{
+    int escaped = strpbrk(path, "\\\n\r") != NULL;
+    if (escaped) fputc('\\', f);
+    fputs(hash, f);
+    fputs("  ", f);
+    for (const char *p = path; *p; p++) {
+        if (escaped && *p == '\\') fputs("\\\\", f);
+        else if (escaped && *p == '\n') fputs("\\n", f);
+        else if (escaped && *p == '\r') fputs("\\r", f);
+        else fputc(*p, f);
+    }
+    fputc('\n', f);
+}
+
+/* Every good copy on the drive that is not sealed, with its checksum: the
+ * whole file is lines b3sum --check reads (it takes no other lines), the
+ * paths starting from the folder the list is in. */
+static bd_status write_checksums(bd_catalog *cat, int64_t media_id, const char *label, const char *catalog_name, const char *path)
+{
+    (void)label;
+    (void)catalog_name;
+    FILE *f = bd_fopen(path, "wb");
+    if (!f) return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    bd_status s = BD_OK;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT v.hash, k.path_on_media FROM copies k JOIN versions v ON v.id=k.version_id"
+                           " WHERE k.media_id=? AND k.state='ok' AND k.encrypted=0 ORDER BY k.path_on_media",
+                           -1, &q, NULL) != SQLITE_OK)
+        s = bd_fail_db(cat, "list the copies' checksums");
+    else {
+        sqlite3_bind_int64(q, 1, media_id);
+        int rc;
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+            const char *hash = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
+            if (hash && rel && strlen(hash) == 64) put_sum_line(f, hash, rel);
+        }
+        if (rc != SQLITE_DONE) s = bd_fail_db(cat, "list the copies' checksums");
+        sqlite3_finalize(q);
+    }
+    fflush(f);
+    if (s == BD_OK && (ferror(f) || bd_fsync(f) != 0)) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    if (fclose(f) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    return s;
+}
+
+typedef bd_status (*list_writer)(bd_catalog *cat, int64_t media_id, const char *label, const char *catalog_name, const char *path);
+
+/* 1 if the drive is plain (not encrypted, names not hidden), with its
+ * label in *label (free it); 0 if not; -1 on an error. */
+static int plain_drive(bd_catalog *cat, int64_t media_id, char **label)
 {
     sqlite3_stmt *q;
-    int skip = 1;
-    char *label = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT encrypted, hide_names, label FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "find drive");
+    int plain = 0;
+    *label = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT encrypted, hide_names, label FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK) {
+        bd_fail_db(cat, "find drive");
+        return -1;
+    }
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
-        skip = sqlite3_column_int(q, 0) != 0 || sqlite3_column_int(q, 1) != 0;
-        label = bd_strdup((const char *)sqlite3_column_text(q, 2));
+        plain = sqlite3_column_int(q, 0) == 0 && sqlite3_column_int(q, 1) == 0;
+        *label = bd_strdup((const char *)sqlite3_column_text(q, 2));
     }
     sqlite3_finalize(q);
-    if (skip) { free(label); return BD_OK; }
+    return plain;
+}
+
+/* Writes a list named prefix, the revision (and tag) of its database copy,
+ * and .txt beside that copy, unless it is there already. */
+static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix, const char *what, list_writer write,
+                          const char *catalog_name)
+{
+    char *label = NULL;
+    int plain = plain_drive(cat, media_id, &label);
+    if (plain <= 0) { free(label); return plain < 0 ? BD_ERR_DB : BD_OK; }
 
     bd_store *store = bd_store_open(cat, media_id);
     if (!store) { free(label); return BD_ERR_NOT_FOUND; }
@@ -315,29 +405,34 @@ bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char 
     /* Named as its copy of the database is, catalog-r<revision>[-<tag>]
      * .brodalf: a copy put beside another of the same revision (media.c)
      * gets a list of its own beside the other's. */
-    char rel[96], tmp[128], plain[64];
-    snprintf(plain, sizeof(plain), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat));
-    const char *cn = catalog_name ? catalog_name : plain;
+    char rel[96], tmp[128], plain_name[64];
+    snprintf(plain_name, sizeof(plain_name), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat));
+    const char *cn = catalog_name ? catalog_name : plain_name;
     size_t cl = strlen(cn), pl = strlen("catalog-r"), sl = strlen(".brodalf");
     if (cl > pl + sl && strncmp(cn, "catalog-r", pl) == 0 && strcmp(cn + cl - sl, ".brodalf") == 0 && cl - pl - sl < 40)
-        snprintf(rel, sizeof(rel), LIST_PREFIX "%.*s" LIST_SUFFIX, (int)(cl - pl - sl), cn + pl);
+        snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
     else
-        snprintf(rel, sizeof(rel), LIST_PREFIX "%08lld" LIST_SUFFIX, (long long)bd_catalog_revision(cat));
+        snprintf(rel, sizeof(rel), "%s%08lld" LIST_SUFFIX, prefix, (long long)bd_catalog_revision(cat));
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     bd_remote_stat st;
     int there = store->ops->stat(store, rel, &st);
     /* Already there: this revision's list was written before (the same
      * database, so the same list). Never written over. */
-    if (there < 0) s = bd_fail(cat, BD_ERR_IO, "cannot write the list of newest copies: %s", store->err);
+    if (there < 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
     char *staged = there == 1 ? store->ops->staging_path(store, tmp) : NULL;
-    if (there == 1 && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write the list of newest copies: %s", store->err);
+    if (there == 1 && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
     if (staged) {
-        s = write_file(cat, media_id, label, cn, staged);
+        s = write(cat, media_id, label, cn, staged);
+        if (s != BD_OK) {
+            char why[sizeof(cat->err)];
+            snprintf(why, sizeof(why), "%s", cat->err);
+            s = bd_fail(cat, s, "cannot write %s (%s)", what, why);
+        }
         if (s == BD_OK && store->ops->upload(store, staged, tmp, &st) != 0)
-            s = bd_fail(cat, BD_ERR_IO, "cannot write the list of newest copies: %s", store->err);
+            s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
         /* Not replacing: a list that turned up meanwhile stays. */
         if (s == BD_OK && store->ops->move(store, tmp, rel, 0) < 0)
-            s = bd_fail(cat, BD_ERR_IO, "cannot write the list of newest copies: %s", store->err);
+            s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
         store->ops->remove(store, tmp);
         if (s != BD_OK) bd_remove(staged);
         free(staged);
@@ -345,4 +440,200 @@ bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char 
     bd_store_close(store);
     free(label);
     return s;
+}
+
+bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name)
+{
+    return put_list(cat, media_id, LIST_PREFIX, "the list of newest copies", write_file, catalog_name);
+}
+
+bd_status bd_checksum_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name)
+{
+    return put_list(cat, media_id, SUMS_PREFIX, "the list of checksums", write_checksums, catalog_name);
+}
+
+/* ---- BRODALF itself on the drive ---------------------------------------- */
+
+const char *bd_test_app_dir = NULL;
+
+#ifdef _WIN32
+#define EXE_SUFFIX ".exe"
+#else
+#define EXE_SUFFIX ""
+#endif
+
+/* BRODALF's two programs, as they are named where it is installed. */
+static const char *const APP_NAMES[] = {"brodalf", "brodalf-cli"};
+#define N_APP_NAMES (sizeof(APP_NAMES) / sizeof(APP_NAMES[0]))
+
+/* The folder the running program is in, when it is one of BRODALF's own;
+ * NULL for any other program (a test, say), which has nothing to copy. */
+static char *app_dir(void)
+{
+    if (bd_test_app_dir) return bd_strdup(bd_test_app_dir);
+    char *exe = bd_program_path();
+    if (!exe) return NULL;
+    char *name = exe + strlen(exe);
+    while (name > exe && name[-1] != '/' && name[-1] != '\\') name--;
+    int ours = 0;
+    for (size_t i = 0; i < N_APP_NAMES && !ours && name > exe; i++) {
+        char want[64];
+        snprintf(want, sizeof(want), "%s" EXE_SUFFIX, APP_NAMES[i]);
+        size_t k = 0;
+        while (want[k] && name[k] && (name[k] | 0x20) == want[k]) k++;
+        ours = !want[k] && !name[k];
+    }
+    if (!ours) { free(exe); return NULL; }
+    name[-1] = '\0';
+    return exe;
+}
+
+/* What the copy of program i is named on the drive: brodalf-<version>.exe. */
+static char *app_name_on_drive(size_t i)
+{
+    return bd_sprintf("%s-%s" EXE_SUFFIX, APP_NAMES[i], BRODALF_VERSION);
+}
+
+/* Copy from to the new file to, through a temp name: never over a file. */
+static int copy_new_file(const char *from, const char *to)
+{
+    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, to);
+    if (!tmp) return -1;
+    bd_remove(tmp); /* half-written by an earlier copy that stopped: BRODALF's own */
+    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(tmp, "wb") : NULL;
+    int bad = !in || !out;
+    char buf[65536];
+    size_t n;
+    while (!bad && (n = fread(buf, 1, sizeof(buf), in)) > 0)
+        if (fwrite(buf, 1, n, out) != n) bad = 1;
+    if (in && ferror(in)) bad = 1;
+    if (out) {
+        if (fflush(out) != 0 || ferror(out) || bd_fsync(out) != 0) bad = 1;
+        if (fclose(out) != 0) bad = 1;
+    }
+    if (in) fclose(in);
+    if (!bad && bd_rename_noreplace(tmp, to) != 0) bad = 1;
+    if (bad) bd_remove(tmp);
+    free(tmp);
+    return bad ? -1 : 0;
+}
+
+bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
+{
+    char *dir = app_dir();
+    if (!dir) return BD_OK;
+    char *root = bd_connected_root(cat, media_id);
+    char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
+    bd_status s = top ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not plugged in");
+    for (size_t i = 0; s == BD_OK && i < N_APP_NAMES; i++) {
+        char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
+        char *from = exe ? bd_path_join(dir, exe) : NULL;
+        char *name = app_name_on_drive(i);
+        char *to = name ? bd_path_join(top, name) : NULL;
+        bd_stat_t st;
+        /* Copied only when that version is not there yet: never written over. */
+        if (from && to && bd_stat(from, &st) == 0 && st.is_file && bd_stat(to, &st) != 0 && copy_new_file(from, to) != 0)
+            s = bd_fail(cat, BD_ERR_IO, "cannot copy %s to %s", from, to);
+        free(exe);
+        free(from);
+        free(name);
+        free(to);
+    }
+    free(top);
+    free(root);
+    free(dir);
+    return s;
+}
+
+/* ---- Room kept free on a drive ------------------------------------------- */
+
+typedef struct { char **names; size_t n, cap; } dir_names;
+
+static int db_dirs_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    dir_names *d = ctx;
+    if (!st->is_dir) return 0;
+    if (rel[0] != '.' && !strchr(rel, '/') && d->n < 256) {
+        if (d->n == d->cap) {
+            size_t cap = d->cap ? d->cap * 2 : 8;
+            char **g = realloc(d->names, cap * sizeof(*g));
+            if (!g) return BD_WALK_SKIP;
+            d->names = g;
+            d->cap = cap;
+        }
+        if ((d->names[d->n] = bd_strdup(rel)) != NULL) d->n++;
+    }
+    return BD_WALK_SKIP;
+}
+
+static int newest_size_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    bd_stat_t st;
+    if (bd_stat(info->path, &st) == 0 && st.is_file) *(int64_t *)ctx = st.size;
+    return 1; /* the newest is enough */
+}
+
+static void walk_quiet(void *ctx, const char *path, const char *message)
+{
+    (void)ctx;
+    (void)path;
+    (void)message;
+}
+
+int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
+{
+    int64_t keep = bd_reserve_bytes(cat);
+    sqlite3_stmt *q;
+    char *label = NULL;
+    /* The two lists the next database copy gets on a plain drive, about as
+     * big as they can be: every file in the newest list (two paths and what
+     * it is), every plain copy here and every file not copied yet in the
+     * checksum list. */
+    if (plain_drive(cat, media_id, &label) == 1 &&
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT (SELECT COALESCE(SUM(3*LENGTH(rel_path)+200),0) FROM nodes WHERE is_dir=0),"
+                           " (SELECT COALESCE(SUM(LENGTH(path_on_media)+68),0) FROM copies WHERE media_id=? AND state='ok' AND encrypted=0)",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) keep += sqlite3_column_int64(q, 0) + sqlite3_column_int64(q, 1);
+        sqlite3_finalize(q);
+    }
+    free(label);
+    char *root = bd_connected_root(cat, media_id);
+    char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
+    /* BRODALF itself, when this version is not on the drive yet. */
+    char *dir = app_dir();
+    for (size_t i = 0; dir && i < N_APP_NAMES; i++) {
+        char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
+        char *from = exe ? bd_path_join(dir, exe) : NULL;
+        char *name = app_name_on_drive(i);
+        char *to = name && top ? bd_path_join(top, name) : NULL;
+        bd_stat_t st, there;
+        if (from && bd_stat(from, &st) == 0 && st.is_file && !(to && bd_stat(to, &there) == 0)) keep += st.size;
+        free(exe);
+        free(from);
+        free(name);
+        free(to);
+    }
+    free(dir);
+    /* Other databases backed up to the same drive: each puts a new copy of
+     * itself there at its next backup, about as big as its newest one. */
+    if (top) {
+        dir_names d = {NULL, 0, 0};
+        bd_walk(top, db_dirs_cb, walk_quiet, &d);
+        for (size_t i = 0; i < d.n; i++) {
+            if (strcmp(d.names[i], cat->uuid) != 0) {
+                char *sub = bd_path_join(top, d.names[i]);
+                int64_t size = 0;
+                if (sub) bd_find_catalog_revisions(sub, newest_size_cb, &size);
+                keep += size;
+                free(sub);
+            }
+            free(d.names[i]);
+        }
+        free(d.names);
+    }
+    free(top);
+    free(root);
+    return keep;
 }

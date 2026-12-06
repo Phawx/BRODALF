@@ -900,7 +900,14 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
     char written[32], saved[32];
     format_day(dc.written_ms, written, sizeof(written));
     format_day(dc.open_saved_ms, saved, sizeof(saved));
-    if (dc.newer)
+    if (dc.other_copy)
+        fprintf(msg_out(), "note: drive \"%s\" has a copy of this database that the open one did not save: revision %lld, "
+                           "written %s; the open one is revision %lld, saved %s. Another copy of this database was used and "
+                           "backed up to that drive, and backups made with it are only in the drive's copy. To use that copy "
+                           "instead: brodalf-cli recover %s <new catalog>\n",
+                label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
+                target);
+    else if (dc.newer)
         fprintf(msg_out(), "note: drive \"%s\" has a newer copy of this database: revision %lld, written %s; the open one is "
                            "revision %lld, saved %s. If the open one is an older copy, recover from the drive instead: "
                            "brodalf-cli recover %s <new catalog>\n",
@@ -2132,6 +2139,15 @@ static int cmd_recover(int argc, char **argv)
         } else if (s == BD_OK) {
             s = bd_catalog_open(dest, &cat);
         }
+        /* It opened, but may be damaged inside: SQLite's own check first. */
+        if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) {
+            fprintf(stderr, "brodalf: revision %lld (%s) is damaged: %s\n", (long long)t->revision, t->path, bd_catalog_error(cat));
+            bd_catalog_close(cat);
+            cat = NULL;
+            remove_made(dest);
+            s = BD_ERR_FORMAT;
+            continue;
+        }
         if (s == BD_OK) { used = t; break; }
         cat = NULL;
         fprintf(stderr, "brodalf: revision %lld (%s) does not open: %s\n", (long long)t->revision, t->path, bd_open_error());
@@ -2342,6 +2358,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("roots_left_out", bs->roots_left_out);
         j_int("catalog_revision", bs->catalog_revision);
         j_bool("catalog_copy_failed", bs->catalog_copy_failed);
+        j_bool("newest_list_failed", bs->newest_list_failed);
+        j_bool("catalog_damaged", bs->catalog_damaged);
         j_int("long_paths", bs->long_paths);
         report_in_use(cat, bs->files_in_use);
         J_END();
@@ -2389,9 +2407,15 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         printf("%lld file%s in folders set to be encrypted wait%s for the passphrase: back up again with it to copy %s\n",
                (long long)bs->files_need_passphrase, bs->files_need_passphrase == 1 ? "" : "s",
                bs->files_need_passphrase == 1 ? "s" : "", bs->files_need_passphrase == 1 ? "it" : "them");
-    if (bs->catalog_copy_failed)
+    if (bs->catalog_damaged)
+        printf("the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
+               "they were. Recover it from a drive: brodalf-cli recover <drive> <new catalog>\n");
+    else if (bs->catalog_copy_failed)
         printf("the database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                "back up to it again to put one there\n");
+    if (bs->newest_list_failed)
+        printf("the list of where each file's newest copy is could not be written to the drive, so the list there misses "
+               "this backup: back up to it again to put one there\n");
 }
 
 /* ---- Commands ------------------------------------------------------------ */
@@ -2400,7 +2424,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
  * passphrase: exit 2. */
 static int backup_problems(const bd_backup_stats *bs)
 {
-    return bs->files_failed > 0 || bs->files_no_room > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed;
+    return bs->files_failed > 0 || bs->files_no_room > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed ||
+           bs->newest_list_failed;
 }
 
 /* Roots left out that are a problem to look at: not those set to wait for
@@ -3248,16 +3273,16 @@ static int run(int argc, char **argv)
                     return 1;
                 }
             }
-            if (bd_catalog_make_recovery_key(cat, key) != BD_OK) return die(cat, "cannot make a recovery key");
+            /* With --sheet the sheet is written first, and the key replaces
+             * the old one only once it is on it: a sheet that cannot be
+             * written changes nothing. */
+            if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK)
+                return die(cat, "cannot write the recovery sheet, so no recovery key was made (an earlier one still works)");
+            if (!sheet && bd_catalog_make_recovery_key(cat, key) != BD_OK) return die(cat, "cannot make a recovery key");
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
-        }
-        if (sheet && bd_write_recovery_sheet(cat, sheet, key[0] ? key : NULL) != BD_OK) {
-            /* The key is made and kept: show it, so it is not lost. */
-            if (make && !g_json) printf("recovery key: %s\n", key);
-            memset(key, 0, sizeof(key));
-            if (make && bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+        } else if (sheet && bd_write_recovery_sheet(cat, sheet, NULL) != BD_OK) {
             return die(cat, "cannot write the recovery sheet");
         }
         if (g_json) {

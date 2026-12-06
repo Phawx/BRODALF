@@ -182,6 +182,9 @@ void bd_sleep_ms(int ms);
 
 /* Writes the system temp directory (no trailing separator). 0 on success. */
 int bd_temp_dir(char *out, size_t out_len);
+/* The full path of the running program, or NULL when it cannot be told
+ * (caller frees). */
+char *bd_program_path(void);
 
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes);
 /* The allocation unit of the file system holding path: the least room a

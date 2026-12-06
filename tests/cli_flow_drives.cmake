@@ -99,7 +99,7 @@ has("a sheet with a key" "away from the drives and the PC")
 lacks("a sheet with a key" "with your drives")
 file(READ "${WORK}/away/sheet.html" sheet)
 set(OUT "${sheet}")
-has("the sheet" "its database copy has this key")
+has("the sheet" "its database copy gets this key as this sheet is made")
 has("the sheet" "does not have this key yet")
 
 # ---- D9: a drive marked lost says what it takes from older versions ---------

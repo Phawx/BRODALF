@@ -1047,7 +1047,8 @@ typedef struct { int files, tmp; } tmp_count;
 static int count_tmp(void *ctx, const char *rel, const bd_stat_t *st)
 {
     tmp_count *t = ctx;
-    if (st->is_file && strncmp(rel, "catalog-r", 9) != 0 && !bd_newest_list_name(rel)) t->files++; /* the catalog's own copies and lists aside */
+    if (st->is_file && strncmp(rel, "catalog-r", 9) != 0 && !bd_newest_list_name(rel) && !bd_checksum_list_name(rel))
+        t->files++; /* the catalog's own copies and lists aside */
     if (strstr(rel, BD_TMP_MARKER)) t->tmp++;
     return 0;
 }
@@ -2184,7 +2185,8 @@ static void test_bitrot_and_sizes(void)
     CHECK(bd_option_set(cat, "low_priority", 2) == BD_ERR_INVALID);
     bd_backup_preview_info pv;
     REQUIRE_OK(bd_backup_preview(cat, drive, 0, &pv), cat);
-    CHECK(pv.reserve_bytes == (int64_t)256 * 1024 * 1024);
+    /* ... and a little more for the lists beside each database copy. */
+    CHECK(pv.reserve_bytes >= (int64_t)256 * 1024 * 1024 && pv.reserve_bytes < (int64_t)257 * 1024 * 1024);
 
     /* A changed file shows how far into it the copy is. */
     size_t len = (size_t)3 * 1024 * 1024 + 5;

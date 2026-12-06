@@ -1241,13 +1241,14 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         d->cluster = bd_test_cluster_bytes > 0 ? bd_test_cluster_bytes
                      : bd_test_free_bytes >= 0 || !root ? 0 : bd_fs_cluster_bytes(root);
         free(root);
-        /* How much fits, leaving the reserve free for the catalog's copies.
-         * Unknown space means no limit. */
+        /* How much fits, leaving the reserve free for the catalog's copies
+         * and what goes beside them (bd_media_keep_free). Unknown space
+         * means no limit. */
         int64_t space_total = 0;
         if (bd_test_free_bytes >= 0) d->space_free = bd_test_free_bytes;
         else if (d->store->ops->space(d->store, &space_total, &d->space_free) != 0) d->space_free = -1;
         else {
-            d->reserve = bd_reserve_bytes(cat);
+            d->reserve = bd_media_keep_free(cat, d->media_id);
             bd_media_note_space(cat, d->media_id, space_total, d->space_free, "before backup");
         }
     }
@@ -1578,6 +1579,18 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         if (d->gone) continue;
         if (bd_catalog_copy_to_media(cat, d->media_id) == BD_OK) {
             stats[k].catalog_revision = bd_catalog_revision(cat);
+        } else if (bd_media_list_failed(cat, d->media_id)) {
+            /* The copy is there, its list of newest copies is not. */
+            stats[k].catalog_revision = bd_catalog_revision(cat);
+            stats[k].newest_list_failed = 1;
+            if (n > 1)
+                bd_logf(log, log_ctx, "the list of where each file's newest copy is could not be written to \"%s\", so the "
+                                      "newest list there misses this backup: %s",
+                        d->label, bd_catalog_error(cat));
+            else
+                bd_logf(log, log_ctx, "the list of where each file's newest copy is could not be written to the drive, so the "
+                                      "newest list there misses this backup: %s",
+                        bd_catalog_error(cat));
         } else {
             stats[k].catalog_copy_failed = 1;
             if (n > 1)
@@ -1586,6 +1599,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             else
                 bd_logf(log, log_ctx, "the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %s",
                         bd_catalog_error(cat));
+            /* Damaged inside: backing up again does not help, recovering does. */
+            if (bd_catalog_check_sound(cat) != BD_OK) stats[k].catalog_damaged = 1;
         }
         stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
         bd_log_long_paths(log, log_ctx, stats[k].long_paths, n > 1 ? d->label : NULL);
@@ -1747,7 +1762,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     bd_store_close(store);
     free(root);
     out->free_bytes = free_bytes;
-    out->reserve_bytes = bd_test_free_bytes >= 0 ? 0 : bd_reserve_bytes(cat);
+    out->reserve_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
     /* Files too big for the file system never fit, whatever the room; the
      * rest is weighed against the room. */
     out->bytes_short = out->bytes_too_big;

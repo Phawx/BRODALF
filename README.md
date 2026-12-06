@@ -134,6 +134,11 @@ a backup to it would copy right now, or that it is up to date, and how
 your extra places stand. Under them, one bar per full copy of your backup
 roots: copy 1 is done when every file has at least one good copy, copy 2
 when every file has two, and so on up to the number of copies you want.
+Each bar has two shades: solid for copies already read back from the drive
+by a check, striped and lighter for copies written but not read back yet
+(their checksums were right as they were written). A written copy counts
+toward its full copy either way; pointing at a bar says how many of each
+there are, and **Check drive** turns the striped part solid.
 
 The rest of the window is six tabs. BRODALF opens on the tab you used
 last, and **View** lists them too.
@@ -390,7 +395,9 @@ and how much of it is used, and asks whether to set it up as a backup
 drive: **Set it up as a backup drive**, **Not now**, or **Never ask about
 this drive**. Setting it up asks for a name (the disk's own label to start
 with) and where it is kept, then makes BRODALF's own folder on it, touches
-nothing else on the disk and backs up to it. Whether the drive is encrypted
+nothing else on the disk and backs up to it. For a whole drive it first asks
+whether to test the drive (below): **Test it first** or **Back up without
+testing**. Whether the drive is encrypted
 is chosen then and cannot be changed later. **Settings > Ask again about
 the drives you said never to ask about** (shown when there are any) undoes
 **Never ask**.
@@ -433,6 +440,27 @@ BRODALF offers to take it as the same drive, its old copies marked missing
 (on the command line, `drive ... --wiped NAME`).
 Drive names are kept unique.
 
+**Testing a drive** checks that it holds what it says. Some drives, mostly
+cheap USB sticks and memory cards, say they are bigger than they are and
+quietly lose what goes past their real size. The test is offered when a
+whole drive is set up and from the drive's menu (**Test the drive**), and
+never starts by itself. It fills the drive's free space, less what BRODALF
+keeps free there, with test data: BRODALF's own files in a folder of its
+own on the drive, never copies of your files, and not encrypted, so it
+needs no passphrase. Then you unplug the drive and plug it in again, and
+BRODALF offers to read the test data back and compare it; after the replug
+what is read comes from the drive itself, not from what Windows or the
+drive kept in memory. Afterwards BRODALF deletes its own test files and
+their folder, and nothing else; **Remove the test data** in the drive's
+menu does the same without reading them back. Both steps can be stopped,
+and on a big drive the test takes hours. While test data waits to be read
+back, nothing is backed up to the drive. A drive that fails (it refuses the
+test data, reads it back wrong, or no longer shows up as itself once
+plugged in again) is marked **Failed the drive test**: its copies stop
+counting and nothing more is backed up to it, until it passes a new test.
+On a drive that holds less than it says, the test data can overwrite what
+was on it already, so test a drive before you rely on it.
+
 **Compressing a drive** is optional and never starts by itself. **Compress
 the copies on it** (a drive's menu, or **Compress copies** on the Local
 backups tab) turns on Windows' own file compression for BRODALF's folder on
@@ -458,9 +486,12 @@ When a plugged-in drive's oldest check is older than **Settings > A
 plugged-in drive offers a check of its copies** (every 6 months by default), BRODALF
 offers a check. A copy never checked since it was written comes due a
 week after it was written. After a backup, **Check what was just
-written** reads just those copies; Windows may still hold some of them in
-memory, so unplug the drive and plug it in again first to read them from
-the drive itself. A copy found damaged is written again by the next backup
+written** reads just those copies. Before reading a copy, a check asks
+Windows to drop what it still holds of that file in memory, so the read goes
+to the drive; the drive's own cache can still answer, so unplugging the
+drive and plugging it in again first is best. A copy a check read back and
+found good counts as **read back**, solid in the full-copy bars. A copy
+found damaged is written again by the next backup
 to that drive, alongside the damaged one.
 
 ### Deleted, damaged and in-use files
@@ -643,7 +674,7 @@ brodalf-cli tree  family.brodalf                      # everything greyed out
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --location "Box 3"
 brodalf-cli preview family.brodalf E:\                # what a backup would copy, doing none of it
 brodalf-cli backup family.brodalf E:\
-brodalf-cli sets   family.brodalf                     # progress toward each full copy
+brodalf-cli sets   family.brodalf                     # progress toward each full copy, read back or only written
 brodalf-cli tree  family.brodalf --drive E:\          # backed-up files light up
 brodalf-cli versions family.brodalf Pictures "2024/IMG_0412.jpg" --drive E:\
 brodalf-cli check family.brodalf E:\                  # read every copy back
@@ -655,6 +686,8 @@ brodalf-cli drive family.brodalf F:\ "Red Vault" --encrypt --location "Label A"
 brodalf-cli drives family.brodalf                     # make, model, serial, health, where kept
 brodalf-cli status family.brodalf                     # where each drive stands
 brodalf-cli drive-lost family.brodalf "Red Vault" broken   # its copies stop counting
+brodalf-cli drive-test family.brodalf E:\ write        # fill its free space with test data
+brodalf-cli drive-test family.brodalf E:\ read         # after unplugging it and plugging it in again
 brodalf-cli encrypt-catalog family.brodalf on
 brodalf-cli passphrase family.brodalf                 # change it
 
@@ -1335,9 +1368,12 @@ limits of the new work:
   hides.
 - Reading each copy back straight after writing it is left out: Windows
   would usually serve the read from its cache, so it would not prove the
-  drive holds the data. The read-back offer after a backup says to unplug
-  and replug the drive first; Check drive's read back on a later day does
-  prove it.
+  drive holds the data. A check asks Windows to drop each file from its
+  cache before reading it, which Windows does not always manage (when
+  another program has the file open, say), and the drive's own cache is out
+  of its reach. The read-back offer after a backup says to unplug and
+  replug the drive first; Check drive's read back on a later day does
+  prove it. Until a copy is read back, the full-copy bars show it striped.
 - An encrypted database is kept in memory while it is open, never on the
   disk unencrypted, but Windows may still write memory to its page file,
   or to `hiberfil.sys` when the PC hibernates. BitLocker on the system

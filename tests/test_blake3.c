@@ -106,6 +106,78 @@ static void check_simd_paths(const uint8_t *data)
     printf("SIMD degree in use: %u\n", (unsigned)blake3_simd_degree());
 }
 
+static int same_bytes(const char *path, const uint8_t *data, size_t len)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return 0;
+    uint8_t *got = malloc(len + 1);
+    size_t n = got ? fread(got, 1, len + 1, f) : 0;
+    fclose(f);
+    int ok = got && n == len && memcmp(got, data, len) == 0;
+    free(got);
+    return ok;
+}
+
+/* A file is first read into a small buffer and, when it fills that, into
+ * big blocks, and a big copy is written by a second thread: around each of
+ * those sizes the checksum, a plain copy, two copies at once and a sealed
+ * copy (read back through its key) must all come out the same. */
+static void check_copy_sizes(const char *tmp, const char *id)
+{
+    const size_t K = 1024, M = 1024 * 1024;
+    const size_t sizes[] = {64 * K - 1, 64 * K, 64 * K + 1, M - 1, M, M + 64 * K, M + 64 * K + 1, 5 * M + 64 * K + 3};
+    size_t max = 5 * M + 64 * K + 3;
+    uint8_t *data = malloc(max);
+    char *src = bd_sprintf("%s/brodalf-sizes-%.8s.bin", tmp, id);
+    char *c1 = bd_sprintf("%s/brodalf-sizes-%.8s.c1", tmp, id);
+    char *c2 = bd_sprintf("%s/brodalf-sizes-%.8s.c2", tmp, id);
+    char *sealed = bd_sprintf("%s/brodalf-sizes-%.8s.sealed", tmp, id);
+    CHECK(data && src && c1 && c2 && sealed);
+    if (!data || !src || !c1 || !c2 || !sealed) goto out;
+    for (size_t i = 0; i < max; i++) data[i] = (uint8_t)(i * 31 + (i >> 13));
+    uint8_t key[32];
+    for (int i = 0; i < 32; i++) key[i] = (uint8_t)(i * 9 + 1);
+    for (size_t k = 0; k < sizeof(sizes) / sizeof(sizes[0]); k++) {
+        size_t len = sizes[k];
+        char want[65], got[BD_HASH_HEX_LEN + 1];
+        hash_hex(data, len, len, want);
+        FILE *f = bd_fopen(src, "wb");
+        CHECK(f && fwrite(data, 1, len, f) == len);
+        if (f) fclose(f);
+        int64_t size = -1;
+        CHECK(bd_hash_file(src, NULL, got, &size) == 0 && size == (int64_t)len && strcmp(got, want) == 0);
+
+        f = bd_fopen(c1, "wb");
+        CHECK(f && bd_hash_copy(src, NULL, f, NULL, got, &size) == 0 && strcmp(got, want) == 0);
+        if (f) fclose(f);
+        CHECK(same_bytes(c1, data, len));
+
+        FILE *outs[2] = {bd_fopen(c1, "wb"), bd_fopen(c2, "wb")};
+        const uint8_t *keys[2] = {NULL, NULL};
+        int64_t got_sizes[2];
+        int failed[2];
+        CHECK(outs[0] && outs[1] && bd_hash_copy_many(src, outs, keys, NULL, 2, got, got_sizes, failed) == 0);
+        CHECK(strcmp(got, want) == 0 && !failed[0] && !failed[1] && got_sizes[0] == (int64_t)len);
+        for (int i = 0; i < 2; i++) if (outs[i]) fclose(outs[i]);
+        CHECK(same_bytes(c1, data, len) && same_bytes(c2, data, len));
+
+        f = bd_fopen(sealed, "wb");
+        CHECK(f && bd_hash_copy(src, NULL, f, key, got, &size) == 0 && strcmp(got, want) == 0);
+        if (f) fclose(f);
+        CHECK(bd_hash_copy(sealed, key, NULL, NULL, got, &size) == 0 && size == (int64_t)len && strcmp(got, want) == 0);
+    }
+    bd_remove(src);
+    bd_remove(c1);
+    bd_remove(c2);
+    bd_remove(sealed);
+out:
+    free(data);
+    free(src);
+    free(c1);
+    free(c2);
+    free(sealed);
+}
+
 int main(void)
 {
     size_t max = 102400;
@@ -143,6 +215,7 @@ int main(void)
     }
     if (file) bd_remove(file);
     free(file);
+    check_copy_sizes(tmp, id);
 
     uint8_t *chunks = malloc(16 * BLAKE3_CHUNK_LEN);
     if (!chunks) return 1;

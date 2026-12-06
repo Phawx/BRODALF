@@ -266,6 +266,24 @@ long bd_source_read(bd_source *k, void *buf, size_t cap)
 /* ---- Hash while copying ------------------------------------------------ */
 
 enum { COPY_BUF = 1 << 20, COPY_RING = 3, COPY_THREAD_AFTER = 4 };
+/* A file is first read into a buffer of SMALL_BUF; one that fills it gets
+ * one of COPY_BUF. Most files are small, and a buffer of 1 MiB comes from
+ * the system each time (on Windows a fresh mapping, given back on free):
+ * for many small files that cost more than reading them. */
+enum { SMALL_BUF = 64 * 1024 };
+
+/* buf (holding at most *high bytes used) traded for one of COPY_BUF; kept
+ * as it is when there is no memory for that. */
+static void grow_buf(unsigned char **buf, size_t *cap, size_t *high)
+{
+    unsigned char *big = malloc(COPY_BUF);
+    if (!big) return;
+    crypto_wipe(*buf, *high);
+    free(*buf);
+    *buf = big;
+    *cap = COPY_BUF;
+    *high = 0;
+}
 
 /* For a big copy, a writer thread writes (and seals) one block while this
  * thread reads and hashes the next. Blocks go through a ring of buffers in
@@ -377,7 +395,8 @@ static int hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, co
 {
     FILE *f = bd_fopen(path, "rb");
     if (!f) return -1;
-    unsigned char *buf = malloc(COPY_BUF);
+    size_t cap = SMALL_BUF;
+    unsigned char *buf = malloc(cap);
     bd_source src = {f, NULL};
     bd_sink dst = {copy_to, NULL, holes && !dst_key, 0, 0};
     int rc = 0, werr = 0; /* werr: errno of a write that failed, given back in errno */
@@ -395,17 +414,20 @@ static int hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, co
         if (bd_cancel_pending()) { rc = -4; break; }
         unsigned char *b = piped ? pipe_slot(&pipe) : buf;
         if (!b) break; /* the writer failed; pipe_finish says so */
-        long n = read_block(&src, b, COPY_BUF);
+        long n = read_block(&src, b, b == buf ? cap : COPY_BUF);
         if (n < 0) { rc = (int)n; break; }
         if (n == 0) break;
         if (b == buf && (size_t)n > high) high = (size_t)n;
         blake3_hasher_update(&h, b, (size_t)n);
         total += n;
         bd_io_tick(n);
-        if (!copy_to) continue;
         if (piped) { pipe_push(&pipe, (size_t)n); continue; }
-        if (bd_sink_write(&dst, b, (size_t)n) != 0) { rc = -2; werr = errno; break; }
-        if (++blocks == COPY_THREAD_AFTER && n == COPY_BUF && pipe_start(&pipe, &dst) == 0) piped = 1;
+        if (copy_to && bd_sink_write(&dst, b, (size_t)n) != 0) { rc = -2; werr = errno; break; }
+        if (cap < COPY_BUF) {
+            if ((size_t)n == cap) grow_buf(&buf, &cap, &high);
+            continue;
+        }
+        if (copy_to && ++blocks == COPY_THREAD_AFTER && n == COPY_BUF && pipe_start(&pipe, &dst) == 0) piped = 1;
     }
     /* A failed write was of an earlier block than any failed read, so it is
      * what the serial loop would have stopped at. */
@@ -575,7 +597,8 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
     }
     FILE *f = bd_fopen(path, "rb");
     if (!f) return -1;
-    unsigned char *buf = malloc(COPY_BUF);
+    size_t cap = SMALL_BUF;
+    unsigned char *buf = malloc(cap);
     bd_sink dst[MULTI_MAX];
     bd_source src = {f, NULL};
     int rc = buf ? 0 : -1;
@@ -596,7 +619,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
         if (bd_cancel_pending()) { rc = -4; break; }
         unsigned char *b = piped ? multi_slot(&pipe) : buf;
         if (!b) break; /* every writer failed */
-        long got = read_block(&src, b, COPY_BUF);
+        long got = read_block(&src, b, b == buf ? cap : COPY_BUF);
         if (got < 0) { rc = (int)got; break; }
         if (got == 0) break;
         if (b == buf && (size_t)got > high) high = (size_t)got;
@@ -611,6 +634,10 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
             else left++;
         }
         if (!left) break;
+        if (cap < COPY_BUF) {
+            if ((size_t)got == cap) grow_buf(&buf, &cap, &high);
+            continue;
+        }
         if (++blocks == COPY_THREAD_AFTER && got == COPY_BUF && multi_start(&pipe, dst, n, failed) == 0) piped = 1;
     }
     if (piped) multi_finish(&pipe, failed);

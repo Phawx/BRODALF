@@ -964,8 +964,9 @@ static void menu_keyed(HMENU m, UINT id, const wchar_t *label, int ctrl, int shi
 /* BRODALF follows Windows' "Choose your app mode" (Settings > Personalization
  * > Colors) unless the person picks Light or Dark under View > Appearance;
  * that choice is kept for this user in the registry. Dark covers the main
- * window, its tabs, lists, menus and BRODALF's own dialogs. Message boxes
- * and the question dialogs Windows draws itself stay light: Windows has no
+ * window, its tabs, lists, menus and BRODALF's own dialogs, and its
+ * questions: Windows draws task dialogs light only, so in dark mode BRODALF
+ * draws them itself (task_dialog). Message boxes stay light: Windows has no
  * dark version of them. High contrast always uses the system's colours.
  *
  * Windows has no documented way to make a classic desktop program dark:
@@ -1794,6 +1795,688 @@ static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
 struct figures;
 static struct figures *read_figures(void);
+/* ---- Task dialogs in the dark ------------------------------------------------
+ *
+ * Windows draws its task dialogs (TaskDialogIndirect: the questions whose
+ * buttons say what they do) light whatever the app's mode, and has no way
+ * to make them dark. In dark mode BRODALF draws the same dialog itself, as
+ * a plain dialog painted like its own: the same words, icon, buttons,
+ * command links, details and tick box, the same keys (Enter, Esc, Tab,
+ * Space), and the same notifications to the same callbacks (created,
+ * timer, button and tick box clicked, destroyed) and messages from them
+ * (click a button, turn one on or off, tick the box). Light mode, high
+ * contrast, anything it does not draw (radio buttons, a footer, a progress
+ * bar, links in the text, an icon of the program's own) and any failure
+ * get Windows' own task dialog, as before. The screenshot driver knows it
+ * by its "BrodalfTaskDialog" property. */
+static COLORREF ui_card(void);
+static COLORREF ui_border(void);
+static COLORREF ui_sub(void);
+
+enum { TD_ID_CHECK = 0x7F00, TD_ID_EXPANDO = 0x7F01, TD_ID_MAIN = 0x7F02, TD_ID_TEXT = 0x7F03, TD_ID_MORE = 0x7F04 };
+#define TD_MAX_BUTTONS 24
+#define TD_FAILED (-2)
+/* As a static control with SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL draws
+ * its text, and as a command link's is drawn here. */
+#define TD_SFLAGS (DT_LEFT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX | DT_EDITCONTROL)
+#define TD_LFLAGS (DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL)
+
+typedef struct {
+    const TASKDIALOGCONFIG *tc;
+    int n;                            /* buttons, in the order Windows shows them */
+    int id[TD_MAX_BUTTONS];
+    const wchar_t *text[TD_MAX_BUTTONS];
+    int link[TD_MAX_BUTTONS];         /* a command link in the body, else a push button in the footer */
+    int arrows, expanded, verified, cancel_ok, scroll, created, done, width, footer_y;
+    HFONT f_main, f_link;
+    HBRUSH br_body;
+    HICON icon;
+    int icon_own;
+    DWORD since; /* what TDN_TIMER counts from */
+} td_state;
+
+static int td_has(const td_state *st, int id)
+{
+    for (int i = 0; i < st->n; i++)
+        if (st->id[i] == id) return 1;
+    return 0;
+}
+
+static int td_add(td_state *st, int id, const wchar_t *text, int link)
+{
+    if (st->n >= TD_MAX_BUTTONS || (id >= TD_ID_CHECK && id <= TD_ID_MORE) || td_has(st, id)) return 0;
+    st->id[st->n] = id;
+    st->text[st->n] = text;
+    st->link[st->n] = link;
+    st->n++;
+    return 1;
+}
+
+/* 1 if this dialog can draw everything tc asks for. */
+static int td_setup(td_state *st, const TASKDIALOGCONFIG *tc)
+{
+    const DWORD known = TDF_ALLOW_DIALOG_CANCELLATION | TDF_USE_COMMAND_LINKS | TDF_USE_COMMAND_LINKS_NO_ICON |
+                        TDF_EXPANDED_BY_DEFAULT | TDF_VERIFICATION_FLAG_CHECKED | TDF_CALLBACK_TIMER |
+                        TDF_POSITION_RELATIVE_TO_WINDOW | TDF_SIZE_TO_CONTENT;
+    static const struct { DWORD flag; int id; const wchar_t *text; } common[] = {
+        {TDCBF_OK_BUTTON, IDOK, N_(L"OK")},           {TDCBF_YES_BUTTON, IDYES, N_(L"Yes")},
+        {TDCBF_NO_BUTTON, IDNO, N_(L"No")},           {TDCBF_CANCEL_BUTTON, IDCANCEL, N_(L"Cancel")},
+        {TDCBF_CLOSE_BUTTON, IDCLOSE, N_(L"Close")},
+    };
+    if (!tc || tc->cbSize != sizeof(*tc) || (tc->dwFlags & ~known)) return 0;
+    if (tc->dwCommonButtons & ~(DWORD)(TDCBF_OK_BUTTON | TDCBF_YES_BUTTON | TDCBF_NO_BUTTON | TDCBF_CANCEL_BUTTON | TDCBF_CLOSE_BUTTON))
+        return 0;
+    if (tc->cRadioButtons || tc->pszFooter || tc->cxWidth) return 0;
+    PCWSTR icon = tc->pszMainIcon;
+    if (icon && icon != TD_WARNING_ICON && icon != TD_ERROR_ICON && icon != TD_INFORMATION_ICON) return 0;
+    PCWSTR texts[] = {tc->pszWindowTitle, tc->pszMainInstruction, tc->pszContent, tc->pszVerificationText,
+                      tc->pszExpandedInformation, tc->pszExpandedControlText, tc->pszCollapsedControlText};
+    for (size_t i = 0; i < sizeof(texts) / sizeof(texts[0]); i++)
+        if (texts[i] && IS_INTRESOURCE(texts[i])) return 0; /* a string resource */
+    if (tc->pszExpandedInformation && (!tc->pszExpandedControlText || !tc->pszCollapsedControlText)) return 0;
+    if (tc->cButtons && !tc->pButtons) return 0;
+    st->tc = tc;
+    int links = (tc->dwFlags & (TDF_USE_COMMAND_LINKS | TDF_USE_COMMAND_LINKS_NO_ICON)) != 0;
+    st->arrows = !(tc->dwFlags & TDF_USE_COMMAND_LINKS_NO_ICON);
+    for (UINT i = 0; i < tc->cButtons; i++) {
+        const TASKDIALOG_BUTTON *b = &tc->pButtons[i];
+        if (!b->pszButtonText || IS_INTRESOURCE(b->pszButtonText)) return 0;
+        if (!td_add(st, b->nButtonID, b->pszButtonText, links)) return 0;
+    }
+    for (size_t i = 0; i < sizeof(common) / sizeof(common[0]); i++)
+        if ((tc->dwCommonButtons & common[i].flag) && !td_add(st, common[i].id, T(common[i].text), 0)) return 0;
+    if (!st->n && !td_add(st, IDOK, T(L"OK"), 0)) return 0; /* as Windows: OK when there is no button */
+    st->expanded = (tc->dwFlags & TDF_EXPANDED_BY_DEFAULT) != 0;
+    st->verified = (tc->dwFlags & TDF_VERIFICATION_FLAG_CHECKED) != 0;
+    st->cancel_ok = (tc->dwFlags & TDF_ALLOW_DIALOG_CANCELLATION) || td_has(st, IDCANCEL);
+    return 1;
+}
+
+static HRESULT td_notify(HWND dlg, td_state *st, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (!st->tc->pfCallback) return S_OK;
+    return st->tc->pfCallback(dlg, msg, wp, lp, st->tc->lpCallbackData);
+}
+
+/* A button pressed (or a click asked for): the callback may keep the
+ * dialog up, as with Windows' own. */
+static void td_click(HWND dlg, td_state *st, int id)
+{
+    if (st->done) return;
+    if (td_notify(dlg, st, TDN_BUTTON_CLICKED, (WPARAM)id, 0) == S_FALSE) return;
+    st->done = 1;
+    KillTimer(dlg, 1);
+    EndDialog(dlg, id);
+}
+
+static int td_text_h(HDC dc, HFONT f, const wchar_t *s, int w, UINT flags)
+{
+    RECT r = {0, 0, w, 0};
+    HGDIOBJ o = SelectObject(dc, f);
+    DrawTextW(dc, s, -1, &r, flags | DT_CALCRECT);
+    SelectObject(dc, o);
+    return r.bottom - r.top;
+}
+
+static int td_text_w(HDC dc, HFONT f, const wchar_t *s)
+{
+    RECT r = {0, 0, 0, 0};
+    HGDIOBJ o = SelectObject(dc, f);
+    DrawTextW(dc, s, -1, &r, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+    SelectObject(dc, o);
+    return r.right - r.left;
+}
+
+/* A command link: an arrow, its first line larger, the rest under it in
+ * grey; w is the whole link's width. */
+static int td_link_h(HDC dc, const td_state *st, const wchar_t *text, int w)
+{
+    wchar_t buf[1024];
+    swprintf(buf, 1024, L"%ls", text);
+    wchar_t *note = wcschr(buf, L'\n');
+    if (note) *note++ = 0;
+    int tw = w - S(32) - S(12);
+    int h = td_text_h(dc, st->f_link, buf, tw, TD_LFLAGS);
+    if (note && note[0]) h += S(2) + td_text_h(dc, g_font, note, tw, TD_LFLAGS);
+    return h + 2 * S(10);
+}
+
+static void td_link_paint(HWND h, HDC dc)
+{
+    td_state *st = (td_state *)GetWindowLongPtrW(GetParent(h), DWLP_USER);
+    RECT rc;
+    GetClientRect(h, &rc);
+    LRESULT bs = SendMessageW(h, BM_GETSTATE, 0, 0);
+    int on = IsWindowEnabled(h), pushed = on && (bs & BST_PUSHED), hot = on && (GetPropW(h, L"BrodalfHot") || (bs & BST_HOT));
+    HBRUSH under = CreateSolidBrush(ui_card());
+    FillRect(dc, &rc, under);
+    DeleteObject(under);
+    if (hot || pushed) {
+        HBRUSH face = CreateSolidBrush(pushed ? RGB(70, 70, 70) : RGB(56, 56, 56));
+        HGDIOBJ ob = SelectObject(dc, face), op = SelectObject(dc, GetStockObject(NULL_PEN));
+        RoundRect(dc, rc.left, rc.top, rc.right + 1, rc.bottom + 1, S(8), S(8));
+        SelectObject(dc, ob);
+        SelectObject(dc, op);
+        DeleteObject(face);
+    }
+    wchar_t text[1024];
+    GetWindowTextW(h, text, 1024);
+    wchar_t *note = wcschr(text, L'\n');
+    if (note) *note++ = 0;
+    UINT flags = TD_LFLAGS;
+    if (SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEACCEL) flags |= DT_HIDEPREFIX;
+    HFONT ft = st && st->f_link ? st->f_link : g_font;
+    RECT tr = {rc.left + S(32), rc.top + S(10), rc.right - S(12), rc.bottom - S(10)};
+    RECT calc = tr;
+    HGDIOBJ of = SelectObject(dc, ft);
+    DrawTextW(dc, text, -1, &calc, flags | DT_CALCRECT);
+    SetBkMode(dc, TRANSPARENT);
+    if (!st || st->arrows) {
+        RECT ar = {rc.left + S(10), tr.top, tr.left, tr.bottom};
+        SetTextColor(dc, on ? ui_link() : RGB(110, 110, 110));
+        DrawTextW(dc, L"\x2192", 1, &ar, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
+    }
+    SetTextColor(dc, on ? DARK_TEXT : RGB(110, 110, 110));
+    DrawTextW(dc, text, -1, &tr, flags);
+    if (note && note[0]) {
+        SelectObject(dc, g_font);
+        RECT nr = {tr.left, calc.bottom + S(2), tr.right, tr.bottom};
+        SetTextColor(dc, on ? ui_sub() : RGB(100, 100, 100));
+        DrawTextW(dc, note, -1, &nr, flags);
+    }
+    SelectObject(dc, of);
+    if (GetFocus() == h && !(SendMessageW(h, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS)) {
+        HPEN pen = CreatePen(PS_SOLID, 1, RGB(200, 200, 200));
+        HGDIOBJ op = SelectObject(dc, pen), ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+        RoundRect(dc, rc.left + S(1), rc.top + S(1), rc.right - S(1), rc.bottom - S(1), S(6), S(6));
+        SelectObject(dc, op);
+        SelectObject(dc, ob);
+        DeleteObject(pen);
+    }
+}
+
+static LRESULT CALLBACK td_link_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)ref;
+    switch (msg) {
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        td_link_paint(h, dc);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_PRINTCLIENT:
+        td_link_paint(h, (HDC)wp);
+        return 0;
+    case WM_MOUSEMOVE:
+        if (!GetPropW(h, L"BrodalfHot")) {
+            TRACKMOUSEEVENT t;
+            memset(&t, 0, sizeof(t));
+            t.cbSize = sizeof(t);
+            t.dwFlags = TME_LEAVE;
+            t.hwndTrack = h;
+            TrackMouseEvent(&t);
+            SetPropW(h, L"BrodalfHot", (HANDLE)1);
+            InvalidateRect(h, NULL, FALSE);
+        }
+        break;
+    case WM_MOUSELEAVE:
+        RemovePropW(h, L"BrodalfHot");
+        InvalidateRect(h, NULL, FALSE);
+        break;
+    case WM_NCDESTROY:
+        RemovePropW(h, L"BrodalfHot");
+        RemovePropW(h, L"BrodalfLink");
+        RemoveWindowSubclass(h, td_link_proc, id);
+        break;
+    case WM_LBUTTONDOWN:
+    case WM_LBUTTONUP:
+    case WM_KEYDOWN:
+    case WM_KEYUP:
+    case WM_SETFOCUS:
+    case WM_KILLFOCUS:
+    case WM_ENABLE:
+    case WM_SETTEXT:
+    case WM_UPDATEUISTATE:
+    case WM_CAPTURECHANGED:
+    case BM_SETSTATE:
+    case BM_SETSTYLE:
+    case BM_CLICK: {
+        /* The button may paint itself as it handles these: paint over it. */
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (IsWindow(h)) RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
+        return r;
+    }
+    }
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+/* The content as a label, or, when the dialog would not fit on the screen
+ * otherwise, as a read-only text box that scrolls. */
+static void td_content(HWND dlg, td_state *st, int scroll)
+{
+    const wchar_t *text = st->tc->pszContent;
+    if (!text || !text[0]) return;
+    HWND old = GetDlgItem(dlg, TD_ID_TEXT);
+    if (old && st->scroll == scroll) return;
+    if (old) DestroyWindow(old);
+    HWND h;
+    if (scroll) {
+        size_t n = wcslen(text), lines = 0;
+        for (size_t i = 0; i < n; i++)
+            if (text[i] == L'\n') lines++;
+        wchar_t *crlf = malloc((n + lines + 1) * sizeof(wchar_t)); /* a text box breaks lines at \r\n */
+        if (crlf) {
+            size_t k = 0;
+            for (size_t i = 0; i < n; i++) {
+                if (text[i] == L'\n' && (i == 0 || text[i - 1] != L'\r')) crlf[k++] = L'\r';
+                crlf[k++] = text[i];
+            }
+            crlf[k] = 0;
+        }
+        h = CreateWindowExW(0, WC_EDITW, crlf ? crlf : text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | ES_MULTILINE | ES_READONLY,
+                            0, 0, 0, 0, dlg, (HMENU)(INT_PTR)TD_ID_TEXT, g_inst, NULL);
+        free(crlf);
+        if (h) {
+            SendMessageW(h, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+            if (p_allow_dark_window) p_allow_dark_window(h, TRUE);
+            SetWindowTheme(h, L"DarkMode_Explorer", NULL);
+        }
+    } else {
+        h = CreateWindowExW(0, WC_STATICW, text, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL, 0, 0, 0, 0, dlg,
+                            (HMENU)(INT_PTR)TD_ID_TEXT, g_inst, NULL);
+    }
+    st->scroll = scroll;
+    if (!h) return;
+    SendMessageW(h, WM_SETFONT, (WPARAM)g_font, FALSE);
+    HWND main_text = GetDlgItem(dlg, TD_ID_MAIN); /* the tab order follows the order on the screen */
+    SetWindowPos(h, main_text ? main_text : HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+static void td_move(HWND dlg, int id, int x, int y, int w, int h)
+{
+    HWND c = GetDlgItem(dlg, id);
+    if (c) MoveWindow(c, x, y, w, h, FALSE);
+}
+
+/* Size the dialog to its words and put everything in place: the body
+ * (icon, main instruction, content, details, command links) on the card
+ * colour, the footer (details button, tick box, buttons) under a line.
+ * first: also choose its width and centre it, as Windows does. */
+static void td_layout(HWND dlg, td_state *st, int first)
+{
+    const TASKDIALOGCONFIG *tc = st->tc;
+    HWND parent = tc->hwndParent && IsWindow(tc->hwndParent) ? tc->hwndParent : NULL;
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    GetMonitorInfoW(MonitorFromWindow(first && parent ? parent : dlg, MONITOR_DEFAULTTONEAREST), &mi);
+    RECT work = mi.rcWork, wr, cr;
+    GetWindowRect(dlg, &wr);
+    GetClientRect(dlg, &cr);
+    int fw = (wr.right - wr.left) - cr.right, fh = (wr.bottom - wr.top) - cr.bottom;
+    const wchar_t *main_text = tc->pszMainInstruction && tc->pszMainInstruction[0] ? tc->pszMainInstruction : NULL;
+    const wchar_t *content = tc->pszContent && tc->pszContent[0] ? tc->pszContent : NULL;
+    const wchar_t *more = tc->pszExpandedInformation && tc->pszExpandedInformation[0] ? tc->pszExpandedInformation : NULL;
+    const wchar_t *check = tc->pszVerificationText && tc->pszVerificationText[0] ? tc->pszVerificationText : NULL;
+    HDC dc = GetDC(dlg);
+    HGDIOBJ of = SelectObject(dc, g_font);
+    TEXTMETRICW tm;
+    GetTextMetricsW(dc, &tm);
+    SelectObject(dc, of);
+    int m = S(24), bh = tm.tmHeight + S(12), gap = S(8);
+    if (bh < S(28)) bh = S(28);
+    /* The footer's push buttons, in the order Windows shows them, against its right edge. */
+    int bw[TD_MAX_BUTTONS], row = 0, n_push = 0, n_links = 0;
+    for (int i = 0; i < st->n; i++) {
+        if (st->link[i]) {
+            n_links++;
+            continue;
+        }
+        bw[i] = td_text_w(dc, g_font, st->text[i]) + S(32);
+        if (bw[i] < S(84)) bw[i] = S(84);
+        row += (n_push ? gap : 0) + bw[i];
+        n_push++;
+    }
+    int ew = 0;
+    if (more) {
+        int a = td_text_w(dc, g_font, tc->pszCollapsedControlText), b = td_text_w(dc, g_font, tc->pszExpandedControlText);
+        ew = (a > b ? a : b) + S(32);
+    }
+    if (first) {
+        int wide = (content && wcslen(content) > 360) || n_links >= 4;
+        for (int i = 0; i < st->n; i++)
+            if (wcslen(st->text[i]) > 120) wide = 1;
+        int w = wide ? S(540) : S(460);
+        if (w < 2 * m + row) w = 2 * m + row;
+        if (w < 2 * m + ew) w = 2 * m + ew;
+        int most = (work.right - work.left) - fw - S(32);
+        if (w > most) w = most;
+        st->width = w;
+    }
+    int W = st->width;
+    int cw = 0, ch = 0;
+    if (check) {
+        int box = S(14) + S(6) + S(4);
+        cw = box + td_text_w(dc, g_font, check);
+        if (cw > W - 2 * m) cw = W - 2 * m;
+        ch = td_text_h(dc, g_font, check, cw - box, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+        if (ch < bh) ch = bh;
+    }
+    int left = ew + (ew && cw ? S(16) : 0) + cw;
+    int one_row = !left || !n_push || left + S(24) + row <= W - 2 * m;
+    int left_h = ch > bh ? ch : bh; /* the tick box may take two lines */
+    int foot = 0;
+    if (n_push || left) foot = one_row ? S(14) + left_h + S(14) : S(14) + left_h + S(10) + bh + S(14);
+    /* The body. */
+    int tx = m + (st->icon ? S(32) + S(16) : 0), tw = W - tx - m;
+    int lx = tx - S(12), lw = W - lx - S(16);
+    int h_main = main_text ? td_text_h(dc, st->f_main, main_text, tw, TD_SFLAGS) + S(2) : 0;
+    int h_text = content ? td_text_h(dc, g_font, content, tw, TD_SFLAGS) + S(2) : 0;
+    int h_more = more && st->expanded ? td_text_h(dc, g_font, more, tw, TD_SFLAGS) + S(2) : 0;
+    int lh[TD_MAX_BUTTONS], h_links = 0;
+    for (int i = 0; i < st->n; i++)
+        if (st->link[i]) {
+            lh[i] = td_link_h(dc, st, st->text[i], lw);
+            h_links += (h_links ? S(2) : 0) + lh[i];
+        }
+    int max_h = (work.bottom - work.top) - fh - S(24);
+    int y_main = 0, y_text = 0, y_more = 0, y_links = 0, body = 0, scroll = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        int y = S(20), any = 0;
+        if (main_text) {
+            y_main = y;
+            y += h_main;
+            any = 1;
+        }
+        if (content) {
+            if (any) y += S(10);
+            y_text = y;
+            y += h_text;
+            any = 1;
+        }
+        if (h_more) {
+            if (any) y += S(12);
+            y_more = y;
+            y += h_more;
+            any = 1;
+        }
+        if (h_links) {
+            if (any) y += S(16);
+            y_links = y;
+            y += h_links;
+        }
+        body = y + S(22);
+        if (st->icon && body < S(20) + S(32) + S(22)) body = S(20) + S(32) + S(22);
+        if (pass || !content || body + foot <= max_h) break;
+        /* Too tall for the screen: the content scrolls. */
+        int cut = body + foot - max_h;
+        h_text = h_text - cut > S(80) ? h_text - cut : (h_text < S(80) ? h_text : S(80));
+        scroll = 1;
+    }
+    ReleaseDC(dlg, dc);
+    td_content(dlg, st, scroll);
+    td_move(dlg, TD_ID_MAIN, tx, y_main, tw, h_main);
+    td_move(dlg, TD_ID_TEXT, tx, y_text, tw, h_text);
+    HWND more_text = GetDlgItem(dlg, TD_ID_MORE);
+    if (more_text) {
+        if (h_more) MoveWindow(more_text, tx, y_more, tw, h_more, FALSE);
+        ShowWindow(more_text, h_more ? SW_SHOWNA : SW_HIDE);
+    }
+    int y = y_links;
+    for (int i = 0; i < st->n; i++)
+        if (st->link[i]) {
+            td_move(dlg, st->id[i], lx, y, lw, lh[i]);
+            y += lh[i] + S(2);
+        }
+    st->footer_y = body;
+    int fy = body + S(14);
+    int ly = fy, by = one_row ? fy + (left_h - bh) / 2 : fy + left_h + S(10);
+    if (ew) td_move(dlg, TD_ID_EXPANDO, m, ly + (left_h - bh) / 2, ew, bh);
+    if (cw) td_move(dlg, TD_ID_CHECK, m + (ew ? ew + S(16) : 0), ly + (left_h - ch) / 2, cw, ch);
+    int x = W - m - row;
+    for (int i = 0; i < st->n; i++)
+        if (!st->link[i]) {
+            td_move(dlg, st->id[i], x, by, bw[i], bh);
+            x += bw[i] + gap;
+        }
+    int ww = W + fw, wh = body + foot + fh, wx = wr.left, wy = wr.top;
+    if (first) {
+        RECT around = work;
+        if ((tc->dwFlags & TDF_POSITION_RELATIVE_TO_WINDOW) && parent && !IsIconic(parent)) GetWindowRect(parent, &around);
+        wx = around.left + ((around.right - around.left) - ww) / 2;
+        wy = around.top + ((around.bottom - around.top) - wh) / 2;
+    }
+    if (wx + ww > work.right) wx = work.right - ww;
+    if (wx < work.left) wx = work.left;
+    if (wy + wh > work.bottom) wy = work.bottom - wh;
+    if (wy < work.top) wy = work.top;
+    SetWindowPos(dlg, NULL, wx, wy, ww, wh, SWP_NOZORDER | SWP_NOACTIVATE);
+    RedrawWindow(dlg, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+static HWND td_control(HWND dlg, const wchar_t *cls, const wchar_t *text, DWORD style, int id, HFONT font)
+{
+    HWND h = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style, 0, 0, 0, 0, dlg, (HMENU)(INT_PTR)id, g_inst, NULL);
+    if (h) SendMessageW(h, WM_SETFONT, (WPARAM)font, FALSE);
+    return h;
+}
+
+/* WM_INITDIALOG: everything made, laid out and given the focus. 0 if
+ * something could not be made (Windows' own task dialog is shown then). */
+static int td_build(HWND dlg, td_state *st)
+{
+    const TASKDIALOGCONFIG *tc = st->tc;
+    SetPropW(dlg, L"BrodalfTaskDialog", (HANDLE)1);
+    SetWindowTextW(dlg, tc->pszWindowTitle ? tc->pszWindowTitle : APP_NAME);
+    if (p_allow_dark_window) p_allow_dark_window(dlg, TRUE);
+    theme_title_bar(dlg);
+    if (!st->cancel_ok) EnableMenuItem(GetSystemMenu(dlg, FALSE), SC_CLOSE, MF_BYCOMMAND | MF_GRAYED);
+    LOGFONTW lf;
+    if (!GetObjectW(g_font, sizeof(lf), &lf)) return 0;
+    LONG base = lf.lfHeight;
+    lf.lfHeight = MulDiv(base, 4, 3);
+    lf.lfWeight = FW_SEMIBOLD;
+    st->f_main = CreateFontIndirectW(&lf);
+    lf.lfHeight = MulDiv(base, 6, 5);
+    lf.lfWeight = FW_NORMAL;
+    st->f_link = CreateFontIndirectW(&lf);
+    st->br_body = CreateSolidBrush(ui_card());
+    if (!st->f_main || !st->f_link || !st->br_body) return 0;
+    if (tc->pszMainIcon) {
+        PCWSTR sys = tc->pszMainIcon == TD_WARNING_ICON ? IDI_WARNING : tc->pszMainIcon == TD_ERROR_ICON ? IDI_ERROR : IDI_INFORMATION;
+        if (SUCCEEDED(LoadIconWithScaleDown(NULL, sys, S(32), S(32), &st->icon))) st->icon_own = 1;
+        else st->icon = LoadIconW(NULL, sys);
+    }
+    const DWORD label = SS_LEFT | SS_NOPREFIX | SS_EDITCONTROL;
+    if (tc->pszMainInstruction && tc->pszMainInstruction[0] &&
+        !td_control(dlg, WC_STATICW, tc->pszMainInstruction, label, TD_ID_MAIN, st->f_main))
+        return 0;
+    if (tc->pszExpandedInformation && tc->pszExpandedInformation[0]) {
+        HWND h = td_control(dlg, WC_STATICW, tc->pszExpandedInformation, label, TD_ID_MORE, g_font);
+        if (!h) return 0;
+    }
+    /* In the order Tab goes through them: command links, details, tick box, buttons. */
+    for (int i = 0; i < st->n; i++) {
+        if (!st->link[i]) continue;
+        HWND h = td_control(dlg, WC_BUTTONW, st->text[i], WS_TABSTOP | BS_PUSHBUTTON | BS_MULTILINE, st->id[i], g_font);
+        if (!h) return 0;
+        SetPropW(h, L"BrodalfLink", (HANDLE)1);
+        if (p_allow_dark_window) p_allow_dark_window(h, TRUE);
+        SetWindowTheme(h, L"DarkMode_Explorer", NULL);
+        SetWindowSubclass(h, td_link_proc, 1, 0);
+    }
+    if (tc->pszExpandedInformation && tc->pszExpandedInformation[0]) {
+        HWND h = td_control(dlg, WC_BUTTONW, st->expanded ? tc->pszExpandedControlText : tc->pszCollapsedControlText,
+                            WS_TABSTOP | BS_PUSHBUTTON, TD_ID_EXPANDO, g_font);
+        if (!h) return 0;
+        theme_control(h);
+    }
+    if (tc->pszVerificationText && tc->pszVerificationText[0]) {
+        HWND h = td_control(dlg, WC_BUTTONW, tc->pszVerificationText, WS_TABSTOP | BS_AUTOCHECKBOX | BS_MULTILINE, TD_ID_CHECK, g_font);
+        if (!h) return 0;
+        SendMessageW(h, BM_SETCHECK, st->verified ? BST_CHECKED : BST_UNCHECKED, 0);
+        theme_control(h);
+    }
+    for (int i = 0; i < st->n; i++) {
+        if (st->link[i]) continue;
+        HWND h = td_control(dlg, WC_BUTTONW, st->text[i], WS_TABSTOP | BS_PUSHBUTTON, st->id[i], g_font);
+        if (!h) return 0;
+        theme_control(h);
+    }
+    SetWindowPos(dlg, NULL, 0, 0, S(400), S(300), SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE); /* to read its frame */
+    td_layout(dlg, st, 1);
+    if (tc->pszContent && tc->pszContent[0] && !GetDlgItem(dlg, TD_ID_TEXT)) return 0;
+    int def = td_has(st, tc->nDefaultButton) ? tc->nDefaultButton : st->id[0];
+    SendMessageW(dlg, DM_SETDEFID, (WPARAM)def, 0);
+    SetFocus(GetDlgItem(dlg, def));
+    if (tc->dwFlags & TDF_CALLBACK_TIMER) {
+        st->since = GetTickCount();
+        SetTimer(dlg, 1, 200, NULL);
+    }
+    st->created = 1;
+    td_notify(dlg, st, TDN_DIALOG_CONSTRUCTED, 0, 0);
+    td_notify(dlg, st, TDN_CREATED, 0, 0);
+    return 1;
+}
+
+static INT_PTR CALLBACK td_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
+{
+    td_state *st = (td_state *)GetWindowLongPtrW(dlg, DWLP_USER);
+    if (msg == WM_INITDIALOG) {
+        st = (td_state *)lp;
+        SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)st);
+        if (!td_build(dlg, st)) {
+            st->done = 1;
+            EndDialog(dlg, TD_FAILED); /* before it is shown */
+        }
+        return FALSE; /* the focus is set */
+    }
+    if (!st) return FALSE;
+    switch (msg) {
+    case WM_ERASEBKGND: {
+        HDC dc = (HDC)wp;
+        RECT rc, body;
+        GetClientRect(dlg, &rc);
+        body = rc;
+        if (st->footer_y < rc.bottom) body.bottom = st->footer_y;
+        FillRect(dc, &body, st->br_body);
+        if (st->footer_y < rc.bottom) {
+            RECT foot = rc, line = rc;
+            foot.top = st->footer_y;
+            FillRect(dc, &foot, g_br_bg);
+            line.top = st->footer_y;
+            line.bottom = line.top + 1;
+            HBRUSH b = CreateSolidBrush(ui_border());
+            FillRect(dc, &line, b);
+            DeleteObject(b);
+        }
+        SetWindowLongPtrW(dlg, DWLP_MSGRESULT, 1);
+        return TRUE;
+    }
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(dlg, &ps);
+        if (st->icon) DrawIconEx(dc, S(24), S(20), st->icon, S(32), S(32), 0, NULL, DI_NORMAL);
+        EndPaint(dlg, &ps);
+        return TRUE;
+    }
+    case WM_CTLCOLORSTATIC: {
+        HDC dc = (HDC)wp;
+        SetTextColor(dc, DARK_TEXT);
+        SetBkColor(dc, ui_card());
+        return (INT_PTR)st->br_body;
+    }
+    case WM_CTLCOLORBTN: {
+        HDC dc = (HDC)wp;
+        int link = GetPropW((HWND)lp, L"BrodalfLink") != NULL;
+        SetTextColor(dc, DARK_TEXT);
+        SetBkColor(dc, link ? ui_card() : DARK_BG);
+        return (INT_PTR)(link ? st->br_body : g_br_bg);
+    }
+    case WM_CTLCOLORDLG:
+        return (INT_PTR)g_br_bg;
+    case WM_TIMER:
+        if (wp == 1 && !st->done) {
+            DWORD now = GetTickCount();
+            if (td_notify(dlg, st, TDN_TIMER, (WPARAM)(now - st->since), 0) == S_FALSE) st->since = now;
+        }
+        return TRUE;
+    case WM_COMMAND: {
+        int id = LOWORD(wp);
+        if (HIWORD(wp) != BN_CLICKED) return FALSE;
+        if (id == TD_ID_CHECK) {
+            st->verified = IsDlgButtonChecked(dlg, TD_ID_CHECK) == BST_CHECKED;
+            td_notify(dlg, st, TDN_VERIFICATION_CLICKED, (WPARAM)st->verified, 0);
+        } else if (id == TD_ID_EXPANDO) {
+            st->expanded = !st->expanded;
+            SetDlgItemTextW(dlg, TD_ID_EXPANDO, st->expanded ? st->tc->pszExpandedControlText : st->tc->pszCollapsedControlText);
+            td_layout(dlg, st, 0);
+            td_notify(dlg, st, TDN_EXPANDO_BUTTON_CLICKED, (WPARAM)st->expanded, 0);
+        } else if (id == IDCANCEL) { /* Esc, the close box, or Cancel */
+            if (st->cancel_ok) td_click(dlg, st, IDCANCEL);
+        } else if (td_has(st, id)) {
+            td_click(dlg, st, id);
+        }
+        return TRUE;
+    }
+    case TDM_CLICK_BUTTON: /* as Windows' own: any ID closes it, unless the callback says no */
+        td_click(dlg, st, (int)wp);
+        return TRUE;
+    case TDM_ENABLE_BUTTON:
+        if (td_has(st, (int)wp)) EnableWindow(GetDlgItem(dlg, (int)wp), lp != 0);
+        return TRUE;
+    case TDM_CLICK_VERIFICATION: {
+        HWND c = GetDlgItem(dlg, TD_ID_CHECK);
+        if (c) {
+            SendMessageW(c, BM_SETCHECK, wp ? BST_CHECKED : BST_UNCHECKED, 0);
+            st->verified = wp != 0;
+            td_notify(dlg, st, TDN_VERIFICATION_CLICKED, (WPARAM)st->verified, 0);
+            if (lp) SetFocus(c);
+        }
+        return TRUE;
+    }
+    case WM_DESTROY:
+        KillTimer(dlg, 1);
+        if (st->created) td_notify(dlg, st, TDN_DESTROYED, 0, 0);
+        RemovePropW(dlg, L"BrodalfTaskDialog");
+        return FALSE;
+    }
+    return FALSE;
+}
+
+/* TaskDialogIndirect, dark in dark mode: see above. */
+static HRESULT task_dialog(const TASKDIALOGCONFIG *tc, int *button, int *radio, BOOL *verified)
+{
+    if (g_dark && !g_hc && g_font && g_br_bg) {
+        td_state st;
+        memset(&st, 0, sizeof(st));
+        if (td_setup(&st, tc)) {
+            /* An empty dialog: no controls, no size, no title; td_build
+             * makes the rest. A template must start on a DWORD boundary. */
+            DWORD tpl[8];
+            memset(tpl, 0, sizeof(tpl));
+            DLGTEMPLATE *t = (DLGTEMPLATE *)tpl;
+            t->style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
+            INT_PTR r = DialogBoxIndirectParamW(g_inst, t, tc->hwndParent, td_proc, (LPARAM)&st);
+            if (st.f_main) DeleteObject(st.f_main);
+            if (st.f_link) DeleteObject(st.f_link);
+            if (st.br_body) DeleteObject(st.br_body);
+            if (st.icon && st.icon_own) DestroyIcon(st.icon);
+            if (r != -1 && r != TD_FAILED) {
+                if (button) *button = (int)r;
+                if (radio) *radio = 0;
+                if (verified) *verified = st.verified;
+                return S_OK;
+            }
+        }
+    }
+    return TaskDialogIndirect(tc, button, radio, verified);
+}
+
 /* ---- Questions ------------------------------------------------------------ */
 
 /* A yes-or-no question as a task dialog. A first or last paragraph that is
@@ -1844,7 +2527,7 @@ static int ask_verbs(HWND owner, const wchar_t *text, UINT flags, const wchar_t 
     tc.pButtons = b;
     tc.nDefaultButton = (flags & MB_DEFMASK) == MB_DEFBUTTON2 ? IDNO : IDYES;
     int pressed = IDNO;
-    HRESULT hr = TaskDialogIndirect(&tc, &pressed, NULL, NULL);
+    HRESULT hr = task_dialog(&tc, &pressed, NULL, NULL);
     free(copy);
     if (FAILED(hr)) return MessageBoxW(owner, text, APP_NAME, flags);
     return pressed == IDYES ? IDYES : IDNO;
@@ -3869,7 +4552,7 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     tc.pButtons = b;
     tc.nDefaultButton = IDCLOSE;
     int pressed = IDCLOSE;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
     else if (pressed == 660) show_app_log(owner);
 }
 
@@ -7599,7 +8282,7 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     tc.pButtons = b;
     tc.nDefaultButton = 650;
     int pressed = IDCLOSE;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed != 650) return;
     if (g_n_report) cmd_table(TABLE_REPORT);
     else show_app_log(g_main);
@@ -8368,7 +9051,7 @@ static void check_drive(int64_t id)
     tc.pButtons = b;
     tc.nDefaultButton = 611;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 611) enqueue_check(id);
     else if (pressed == 612) enqueue_verify(id);
 }
@@ -8607,7 +9290,7 @@ static void backup_previewed(job *p)
         tc.pButtons = btn;
         tc.nDefaultButton = pv.mass_change ? 622 : 621;
         int pressed = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(t.p);
         if (pressed == 620) { enqueue(b); return; }
         if (pressed == 621) {
@@ -9080,7 +9763,7 @@ static int locked_message(const wchar_t *root, int64_t id)
     tc.pfCallback = locked_cb;
     tc.lpCallbackData = (LONG_PTR)&w;
     int pressed = IDCLOSE;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) MessageBoxW(g_main, head, APP_NAME, MB_ICONINFORMATION);
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(g_main, head, APP_NAME, MB_ICONINFORMATION);
     if (!w.unlocked && still_locked(&w) == 0) w.unlocked = 1; /* unlocked as it was closed */
     free(root8);
     if (w.unlocked && towupper(root[0]) >= L'C' && towupper(root[0]) <= L'Z') g_locked &= ~(1u << (towupper(root[0]) - L'A'));
@@ -9167,7 +9850,7 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 662;
     int pressed = 662;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 1;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
     if (pressed == 661) {
         g_not_wiped_id = id;
         wchar_t line[900];
@@ -9243,7 +9926,7 @@ static int offer_other_database(const wchar_t *root, const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 670;
     int pressed = 672;
-    if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) {
+    if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL))) {
         if (pressed == 670) recover_copy(o.path);
         else if (pressed == 671) add_disk_at(xstrdup(root8));
     }
@@ -9297,7 +9980,7 @@ static void offer_new_disk(const wchar_t *root)
     tc.pButtons = b;
     tc.nDefaultButton = 641;
     int pressed = 641;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 642) disk_ignore(serial);
     else if (pressed == 640) add_disk_at(narrow(root));
 }
@@ -9400,7 +10083,7 @@ static int offer_drive_database(int64_t id)
         tc.pButtons = b;
         tc.nDefaultButton = 4201;
         int pressed = 4201;
-        if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path);
+        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path);
     } else {
         swprintf(content, 2000, T(L"%ls holds two different copies of this database at revision %lld: two copies of it were used "
                                 L"separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups "
@@ -9488,7 +10171,7 @@ static void offer_suspect_check(int64_t id)
     tc.cButtons = 2;
     tc.pButtons = b;
     int pressed = 4205;
-    if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) && pressed == 4204) enqueue_check(id);
+    if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4204) enqueue_check(id);
 }
 
 /* Drives marked found this time BRODALF runs while not plugged in: a check
@@ -9540,7 +10223,7 @@ static void offer_found_check(int64_t id)
     tc.pButtons = b;
     tc.nDefaultButton = 4210;
     int pressed = 4211;
-    if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) && pressed == 4210) enqueue_check(id);
+    if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4210) enqueue_check(id);
 }
 
 static void after_drives(job *j)
@@ -10185,7 +10868,7 @@ static int ask_sheet_in_root(const char *root)
     tc.pButtons = b;
     tc.nDefaultButton = 4202;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 1;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
     return pressed == 4202 ? 1 : pressed == 4203 ? 2 : 0;
 }
 
@@ -10211,7 +10894,7 @@ static void cmd_sheet(int with_key)
         tc.cButtons = 2;
         tc.pButtons = b;
         int pressed = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) || (pressed != 600 && pressed != 601)) return;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 600 && pressed != 601)) return;
         with_key = pressed == 600;
     }
     if (with_key && !unlock_ui(T(L"Enter the passphrase to make a recovery key."))) return;
@@ -10516,7 +11199,7 @@ static int relocate_source(const source_place *sp)
         tc.cButtons = (UINT)n;
         tc.pButtons = b;
         int pressed = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 0;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
 
         wchar_t *chosen = NULL;
         if (pressed == PLACE_RESTORE) return 2;
@@ -10648,7 +11331,7 @@ static void ask_old_places(void)
         tc.cButtons = 3;
         tc.pButtons = b;
         int pressed = IDCANCEL;
-        if (SUCCEEDED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) {
+        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL))) {
             if (pressed == PLACE_FOUND) {
                 if (bd_source_relocate(g_cat, sp->id, old) == BD_OK) {
                     wchar_t line[MAX_PATH * 4 + 128];
@@ -11103,7 +11786,7 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     tc.pButtons = b;
     tc.nDefaultButton = 4209;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
     if (pressed == 4209) return 0;
     int k = pressed - 4206;
     if (k < 0 || k >= n || !o[k].found) return -1;
@@ -11268,7 +11951,7 @@ static int ask_in_the_way(int64_t n, const char *dest)
     tc.pButtons = b;
     tc.nDefaultButton = RB_LEAVE;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 1;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
     return pressed == RB_LEAVE ? 1 : pressed == RB_BESIDE ? 2 : 0;
 }
 
@@ -11429,7 +12112,7 @@ static void cmd_restore(void)
         tc.cButtons = 2;
         tc.pButtons = b;
         int pressed = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
         if (pressed == 630) { continue_restore(); return; }
         if (pressed != 631) return;
     }
@@ -11856,7 +12539,7 @@ static void restore_conflict(int row)
     tc.pButtons = b;
     tc.nDefaultButton = RB_BESIDE_ONE;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == RB_BESIDE_ONE) {
         /* Into the folder the file there is in. */
         wchar_t *folder = _wcsdup(c->dest);
@@ -12406,7 +13089,7 @@ static int confirm_checked(const wchar_t *question, const wchar_t *content, cons
     tc.nDefaultButton = IDCANCEL;
     tc.pfCallback = confirm_checked_cb;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 0;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
     return pressed == IDYES;
 }
 
@@ -12478,7 +13161,7 @@ static void mark_lost_ui(const drive_snap *d)
         pc.cButtons = 2;
         pc.pButtons = pb;
         int pp = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&pc, &pp, NULL, NULL)) || (pp != 650 && pp != 651)) return;
+        if (FAILED(task_dialog(&pc, &pp, NULL, NULL)) || (pp != 650 && pp != 651)) return;
         if (bd_media_mark_lost(g_cat, d->id, pp == 651 ? "broken" : "lost") != BD_OK) {
             wchar_t *e = widen(bd_catalog_error(g_cat));
             MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
@@ -12514,7 +13197,7 @@ static void mark_lost_ui(const drive_snap *d)
     tc.cButtons = 2;
     tc.pButtons = b;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL)) || (pressed != 650 && pressed != 651)) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 650 && pressed != 651)) return;
     const char *why = pressed == 651 ? "broken" : "lost";
     const wchar_t *wwhy = pressed == 651 ? T(L"broken") : T(L"lost");
     sets_snap before = read_sets();
@@ -16269,7 +16952,7 @@ static void backup_all_previewed(job *p)
         tc.pButtons = btn;
         tc.nDefaultButton = 622;
         int pressed = IDCANCEL;
-        if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(q.p);
         if (pressed == 622) {
             if (show_changed_as(first_changed, T(L"Back up to every plugged-in drive"))) {
@@ -20006,7 +20689,7 @@ static int ask_database_choice(const wchar_t *last, const wchar_t *missing)
     tc.cButtons = (UINT)n;
     tc.pButtons = buttons;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCANCEL;
     return pressed;
 }
 
@@ -20215,7 +20898,7 @@ static int damaged_database(const wchar_t *path, const wchar_t *why)
     tc.cButtons = 2;
     tc.pButtons = b;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCANCEL;
     return pressed;
 }
 
@@ -20535,7 +21218,7 @@ static int ask_where_found(void)
     tc.pButtons = b;
     tc.nDefaultButton = FOUND_AGAIN;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCANCEL;
     return pressed;
 }
 
@@ -20574,7 +21257,7 @@ static int pick_found(const found_list *l)
     tc.cButtons = (UINT)l->n;
     tc.pButtons = b;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return -1;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return -1;
     return pressed >= 400 && pressed < 400 + l->n ? pressed - 400 : -1;
 }
 

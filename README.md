@@ -235,8 +235,11 @@ restore just that version or open its copy on the drive.
 mode is set), **Light** or **Dark**. Dark covers the title bar, menus, tabs,
 lists, the tree, text boxes, buttons, tick boxes and choices (drawn with a
 blue tick or dot, greyed flat when they can't be changed), the status bar
-and BRODALF's own dialogs. Message boxes and Windows' own question dialogs stay light. With
-high contrast on, BRODALF always uses the high-contrast colours.
+and BRODALF's own dialogs. Its questions (the ones whose buttons say what
+they do) are dark too: Windows only draws them light, so in dark mode
+BRODALF draws them itself, with the same words, buttons and keys, and falls
+back to Windows' own where it can't. Message boxes stay light. With high
+contrast on, BRODALF always uses the high-contrast colours.
 
 **View > Language** is **Like Windows** (its display language), English,
 Deutsch or Español, and takes effect the next time BRODALF opens. The

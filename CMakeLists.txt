@@ -103,7 +103,8 @@ add_library(brodalf_core STATIC
     src/shadow.c
     src/sheet.c
     src/status.c
-    src/util.c)
+    src/util.c
+    src/walbuf.c)
 target_include_directories(brodalf_core PUBLIC include PRIVATE src)
 target_link_libraries(brodalf_core PUBLIC brodalf_sqlite brodalf_blake3 brodalf_zstd brodalf_monocypher)
 target_compile_definitions(brodalf_core PRIVATE

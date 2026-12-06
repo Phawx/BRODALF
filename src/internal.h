@@ -54,6 +54,9 @@ struct bd_catalog {
 /* Record an error message on the catalog and return status. */
 bd_status bd_fail(bd_catalog *cat, bd_status status, const char *fmt, ...);
 bd_status bd_fail_db(bd_catalog *cat, const char *what);
+/* The name of the SQLite layer that writes a working copy's log in large
+ * pieces (walbuf.c), or NULL for SQLite's own. */
+const char *bd_walbuf_vfs(void);
 void bd_logf(bd_log_fn log, void *ctx, const char *fmt, ...);
 /* Says how many copies on a drive have a full path over BD_LONG_PATH
  * characters (bd_media_long_paths), if any; label names the drive when a
@@ -133,6 +136,9 @@ extern int64_t bd_test_save_every_ms;
 /* Tests only: an encrypted catalog is unpacked to the temp folder as 0.10.1
  * and earlier did, to write and read files the way they did. */
 extern int bd_test_work_on_disk;
+/* Tests and the benchmark: a working copy opened as before 0.16, with
+ * SQLite's own page cache and its log written page by page (walbuf.c off). */
+extern int bd_test_plain_sqlite;
 /* Tests only: every drive's file system has this name, and with
  * bd_test_fat_limit > 0 a FAT drive holds files up to that many bytes
  * (instead of 4 GiB less one). */

@@ -37,6 +37,7 @@
 #define BD_STR(x) BD_STR2(x)
 
 int bd_test_work_on_disk = 0;
+int bd_test_plain_sqlite = 0;
 
 static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);"
@@ -535,6 +536,15 @@ static void image_not_wal(unsigned char *image, sqlite3_int64 len)
  * out (it does not compact the database as VACUUM INTO does) compress to
  * almost nothing. Its journal is in memory by itself. */
 #define MEMORY_PRAGMAS "PRAGMA main.secure_delete=ON;"
+/* A working copy on disk: a log (WAL) synced when it is copied into the
+ * database, not at every commit. Up to 64 MB of its pages are kept in
+ * memory (SQLite keeps 2 MB on its own): a scan or backup changes many
+ * pages in one transaction, and with too few kept, SQLite writes them to
+ * the log before the commit, then writes them again, then reads all of
+ * that back to fix the log's checksums (for 20,000 new files, three
+ * times the calls). */
+#define WORK_PRAGMAS "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
+#define WORK_CACHE " PRAGMA cache_size=-65536;"
 
 /* Open the working database: the working copy in the temp folder, or, when
  * image is set, that unpacked database in memory (SQLite takes it over,
@@ -553,7 +563,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
             return bd_fail_db(cat, "cannot open the database in memory");
         cat->in_memory = 1;
         if (lift_memory_limit(cat) != 0) return bd_fail_db(cat, "cannot open the database in memory");
-    } else if (sqlite3_open_v2(cat->work_path, &cat->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
+    } else if (sqlite3_open_v2(cat->work_path, &cat->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+                               bd_test_plain_sqlite ? NULL : bd_walbuf_vfs()) != SQLITE_OK) {
         return bd_fail_db(cat, "cannot open working database");
     }
     sqlite3_busy_timeout(cat->db, 5000);
@@ -563,7 +574,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
      * conflicts), sorting and temporary indexes. Set before the first TEMP
      * table, as changing it later would drop them. */
     if (bd_exec(cat, "PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY;") != 0 ||
-        bd_exec(cat, cat->in_memory ? MEMORY_PRAGMAS : "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;") != 0)
+        bd_exec(cat, cat->in_memory ? MEMORY_PRAGMAS : bd_test_plain_sqlite ? WORK_PRAGMAS : WORK_PRAGMAS WORK_CACHE) != 0)
         return bd_fail_db(cat, "cannot configure database");
     /* What opening changes is saved with the next save; when it changes
      * nothing (the fix-ups below find nothing to fix), the catalog counts

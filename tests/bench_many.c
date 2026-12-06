@@ -269,6 +269,19 @@ int main(int argc, char **argv)
     CHECK(rs.files_restored == n && rs.files_failed == 0);
 
     bd_catalog_close(cat);
+
+    /* The same first scan, of a catalog opened as before 0.16: what its
+     * page cache and log written in large pieces save on this machine. */
+    bd_test_plain_sqlite = 1;
+    REQUIRE_OK(bd_catalog_create(at("plain.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_source_add(cat, at("src/Root"), &src), cat);
+    t0 = bd_now_ms();
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    lap("first scan, as before 0.16", n);
+    CHECK(ss.files_new == n && ss.errors == 0);
+    bd_catalog_close(cat);
+    bd_test_plain_sqlite = 0;
+
     if (big_mb > 0) big_files(big_mb);
     if (summary) fputs("\n", summary);
     remove_tree(base);

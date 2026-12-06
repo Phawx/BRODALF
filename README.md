@@ -430,7 +430,13 @@ A drive whose disk looks different from the one set up (another serial
 number or size) is asked about before its copies count. A drive that was
 wiped or reformatted keeps its name and place when it is set up again:
 BRODALF offers to take it as the same drive, its old copies marked missing
-(on the command line, `drive ... --wiped NAME`).
+(on the command line, `drive ... --wiped NAME`). A drive plugged in while
+BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
+nothing on it can be read, so the window says "Blue WD is locked by
+BitLocker: unlock it in Explorer", watches for the unlock while that
+message is up (and when you come back to BRODALF after closing it), and
+then reads the drive as if just plugged in. The command line says the same
+and does nothing with it (exit code 4), and no copy on it is marked missing.
 Drive names are kept unique.
 
 **Compressing a drive** is optional and never starts by itself. **Compress

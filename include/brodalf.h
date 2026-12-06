@@ -974,6 +974,17 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
  * new file: BD_ERR_EXISTS if one is there), so it keeps its name and
  * place; and it is recorded as plugged in at root. */
 bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root);
+/* A disk locked by BitLocker (Windows) is plugged in, but nothing on it can
+ * be read until it is unlocked in Explorer, so it cannot be told whether it
+ * is one of the drives, let alone whether it was wiped: bd_media_connect,
+ * bd_media_init, bd_media_match_disk and bd_media_erased refuse it
+ * (BD_ERR_NOT_FOUND, saying it is locked) and bd_media_maybe_erased finds
+ * nothing. 1 if the disk at root is locked, with *media_id (may be NULL)
+ * the known drive it most likely is (its model, serial number and size
+ * match, or it was last plugged in at root) or 0 if that cannot be told;
+ * 0 if it is not locked, and always elsewhere than Windows. Changes
+ * nothing. */
+int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
 typedef struct {
     int64_t files_restored;

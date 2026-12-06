@@ -158,6 +158,9 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 void bd_refresh_uncounted(bd_catalog *cat);
 /* For tests: stands in for bd_drive_hw_read when set. */
 extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
+/* bd_volume_locked, or for tests bd_test_volume_locked when set. */
+extern int (*bd_test_volume_locked)(const char *root);
+int bd_root_locked(const char *root);
 /* For tests: called on each catalog copy just written to a drive. */
 extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: a copy can still be restored from (its drive is not lost or broken),

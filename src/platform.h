@@ -201,6 +201,11 @@ int bd_fs_can_compress(const char *path);
  * cannot be told. Elsewhere than Windows only Linux tells, and only "FAT"
  * (which may be FAT32 or older), "exFAT" or "other". */
 int bd_fs_name(const char *path, char *out, size_t cap);
+/* 1 if the volume holding path is locked by BitLocker: plugged in, but
+ * nothing on it can be read until it is unlocked (in Explorer, with its
+ * password or recovery key). 0 if not, or if it cannot be told; always 0
+ * elsewhere than Windows. */
+int bd_volume_locked(const char *path);
 int bd_fs_compressed(const char *path);
 int bd_fs_set_compressed(const char *path, int on);
 int64_t bd_fs_size_on_disk(const char *path);

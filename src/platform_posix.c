@@ -515,6 +515,12 @@ int bd_fs_name(const char *path, char *out, size_t cap)
 #endif
 }
 
+int bd_volume_locked(const char *path)
+{
+    (void)path;
+    return 0;
+}
+
 int bd_fs_can_compress(const char *path)
 {
     (void)path;

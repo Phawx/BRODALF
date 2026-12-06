@@ -1710,6 +1710,9 @@ typedef struct job {
     DWORD arrived;      /* drives: the drive letters Windows said arrived */
     wchar_t other[8][4]; /* drives: of those, disks that are not BRODALF drives */
     int n_other;
+    wchar_t locked[8][4]; /* drives: disks BitLocker keeps locked (just plugged in, or known drives) */
+    int64_t locked_id[8]; /* and the drive each most likely is (0: none of them) */
+    int n_locked;
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int64_t then_backup; /* scan: then back up to this drive */
@@ -2834,6 +2837,11 @@ static void run_drives(job *j)
         int64_t id;
         if (is_brodalf_drive(root)) {
             if (try_connect(j, root, &id)) found++;
+        } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || (j->arrived & (1u << i)))) {
+            /* Locked by BitLocker: nothing on it can be read, so it is
+             * neither a new disk nor a drive that was wiped. */
+            wcscpy(j->locked[j->n_locked], wroot);
+            j->locked_id[j->n_locked++] = id;
         } else if ((j->arrived & (1u << i)) && j->n_other < 8 && (type == DRIVE_REMOVABLE || type == DRIVE_FIXED)) {
             /* A disk that was just plugged in and is not one of this
              * catalog's drives: offer to set it up. */
@@ -8973,6 +8981,146 @@ static void disk_ignore(const wchar_t *serial)
 static void add_disk_at(char *root);
 static int recover_copy(const char *path);
 
+/* Drive letters seen locked by BitLocker. When BRODALF is switched back
+ * to (from Explorer, where one was unlocked, say), those unlocked since
+ * are read as if just plugged in. */
+static DWORD g_locked;
+
+static void look_at_unlocked(void)
+{
+    if (!g_locked || !g_cat) return;
+    DWORD present = GetLogicalDrives(), back = 0;
+    for (int i = 2; i < 26; i++) {
+        if (!(g_locked & (1u << i))) continue;
+        char root[4] = {(char)('A' + i), ':', '\\', 0};
+        if (!(present & (1u << i))) g_locked &= ~(1u << i); /* unplugged */
+        else if (!bd_media_locked(g_cat, root, NULL)) {
+            g_locked &= ~(1u << i);
+            back |= 1u << i;
+        }
+    }
+    if (!back) return;
+    job *dj = new_job(JOB_DRIVES);
+    if (!dj) return;
+    dj->plugged_in = 1;
+    dj->arrived = back;
+    enqueue(dj);
+}
+
+typedef struct { const char *root8; const wchar_t *root; int unlocked; } locked_wait;
+
+/* 1 still locked, 0 unlocked, -1 unplugged. */
+static int still_locked(const locked_wait *w)
+{
+    int bit = towupper(w->root[0]) - L'A';
+    if (bit < 0 || bit > 25 || !(GetLogicalDrives() & (1u << bit))) return -1;
+    return bd_media_locked(g_cat, w->root8, NULL) ? 1 : 0;
+}
+
+static HRESULT CALLBACK locked_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    locked_wait *w = (locked_wait *)ref;
+    (void)lp;
+    if (msg == TDN_TIMER && wp >= 1000) { /* once a second while the message is up */
+        int now = still_locked(w);
+        if (now <= 0) {
+            w->unlocked = now == 0;
+            PostMessageW(h, TDM_CLICK_BUTTON, IDCLOSE, 0);
+        }
+        return S_FALSE; /* count the next second from now */
+    }
+    if (msg == TDN_BUTTON_CLICKED && wp == 670) {
+        ShellExecuteW(h, L"open", w->root, NULL, NULL, SW_SHOWNORMAL); /* Explorer asks for its password */
+        return S_FALSE; /* the message stays up until it is unlocked */
+    }
+    return S_OK;
+}
+
+/* A disk at root (a drive letter) that BitLocker keeps locked: id the
+ * drive it most likely is, or 0. Said as it is, never asked whether it was
+ * wiped: nothing on it can be read. While the message is up BRODALF looks
+ * once a second, and the message closes once it is unlocked. 1 if it was. */
+static int locked_message(const wchar_t *root, int64_t id)
+{
+    char *root8 = narrow(root);
+    if (!root8) return 0;
+    if (towupper(root[0]) >= L'C' && towupper(root[0]) <= L'Z') g_locked |= 1u << (towupper(root[0]) - L'A');
+    wchar_t name[600] = L"", head[900], content[900];
+    media_one o;
+    memset(&o, 0, sizeof(o));
+    o.id = id;
+    if (id) bd_list_media(g_cat, media_one_cb, &o);
+    if (o.found) {
+        drive_name(o.label, o.location, name, 600);
+        swprintf(head, 900, T(L"%ls is locked by BitLocker: unlock it in Explorer"), name);
+        swprintf(content, 900, T(L"It is plugged in at %ls, but BRODALF cannot read anything on it until it is unlocked. Its copies "
+                                 L"are not touched. Unlock it with its password or recovery key, and BRODALF reads it as soon as it is."),
+                 root);
+    } else {
+        swprintf(head, 900, T(L"The disk at %ls is locked by BitLocker: unlock it in Explorer"), root);
+        wcscpy(content, T(L"BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or recovery key, "
+                          L"and BRODALF looks at it as soon as it is."));
+    }
+    TASKDIALOG_BUTTON b[1] = {{670, T(L"Unlock it in Explorer\nExplorer asks for its password or recovery key.")}};
+    locked_wait w = {root8, root, 0};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER;
+    tc.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_INFORMATION_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = 1;
+    tc.pButtons = b;
+    tc.nDefaultButton = IDCLOSE;
+    tc.pfCallback = locked_cb;
+    tc.lpCallbackData = (LONG_PTR)&w;
+    int pressed = IDCLOSE;
+    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) MessageBoxW(g_main, head, APP_NAME, MB_ICONINFORMATION);
+    if (!w.unlocked && still_locked(&w) == 0) w.unlocked = 1; /* unlocked as it was closed */
+    free(root8);
+    if (w.unlocked && towupper(root[0]) >= L'C' && towupper(root[0]) <= L'Z') g_locked &= ~(1u << (towupper(root[0]) - L'A'));
+    return w.unlocked;
+}
+
+/* Locked disks a look for drives found: one just plugged in is said in a
+ * message (and read once it is unlocked); a known drive that was plugged
+ * in already is said in the log, once. */
+static void after_locked(const job *j)
+{
+    for (int i = 0; i < j->n_locked; i++) {
+        const wchar_t *root = j->locked[i];
+        int bit = towupper(root[0]) - L'A';
+        if (bit < 2 || bit > 25) continue;
+        if (j->arrived & (1u << bit)) {
+            if (locked_message(root, j->locked_id[i])) {
+                job *dj = new_job(JOB_DRIVES); /* read it now, as if just plugged in */
+                if (dj) {
+                    dj->plugged_in = 1;
+                    dj->arrived = 1u << bit;
+                    enqueue(dj);
+                }
+            }
+        } else if (!(g_locked & (1u << bit))) {
+            g_locked |= 1u << bit;
+            media_one o;
+            memset(&o, 0, sizeof(o));
+            o.id = j->locked_id[i];
+            bd_list_media(g_cat, media_one_cb, &o);
+            if (!o.found) continue;
+            wchar_t name[600], line[1200];
+            drive_name(o.label, o.location, name, 600);
+            swprintf(line, 1200, T(L"%ls is plugged in at %ls but locked by BitLocker: unlock it in Explorer, then come back to BRODALF."),
+                     name, root);
+            log_append(line);
+        }
+    }
+}
+
 /* The disk is the physical disk of one of the drives (its model, serial
  * number and size match) but has no BRODALF folder: most likely that drive,
  * wiped or reformatted. 1 if the user answered, 0 to ask as for any disk. */
@@ -9451,6 +9599,7 @@ static void after_drives(job *j)
                             L"it is opened again.)"), name, since);
         if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Check it now"), T(L"Not now")) == IDYES) enqueue_check(due[i]);
     }
+    after_locked(j);
     for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
 }
 
@@ -10979,6 +11128,15 @@ static void add_disk_at(char *root)
     if (!j) { free(root); return; }
     {
         j->root = root;
+        int64_t lid = 0;
+        if (bd_media_locked(g_cat, j->root, &lid)) {
+            /* Nothing on it can be read: neither set up nor asked about, until it is unlocked. */
+            wchar_t *w = widen(j->root), letter[4] = L"";
+            if (w && w[0] && w[1] == L':') swprintf(letter, 4, L"%lc:\\", w[0]);
+            int unlocked = letter[0] && locked_message(letter, lid);
+            free(w);
+            if (!unlocked) { job_free(j); return; }
+        }
         if (!is_brodalf_drive(j->root)) {
             wchar_t *w = widen(j->root), vname[MAX_PATH + 1] = L"";
             const wchar_t *slash = w ? wcsrchr(w, L'\\') : NULL;
@@ -19076,7 +19234,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == WA_INACTIVE) {
             HWND f = GetFocus();
             if (f && IsChild(hwnd, f)) g_focus = f;
-        }
+        } else
+            look_at_unlocked(); /* a drive unlocked in Explorer meanwhile */
         break; /* activating it sets the focus on the window: WM_SETFOCUS passes it on */
     case WM_SETFOCUS: {
         HWND f = usable(g_focus) ? g_focus : usable(g_focus_job) && !g_busy ? g_focus_job : NULL;
@@ -19658,6 +19817,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) {
             DEV_BROADCAST_HDR *hdr = (DEV_BROADCAST_HDR *)lp;
             if (hdr && hdr->dbch_devicetype == DBT_DEVTYP_VOLUME && g_cat) {
+                if (wp == DBT_DEVICEREMOVECOMPLETE) g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
                 job *dj = new_job(JOB_DRIVES);
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;
@@ -19921,6 +20081,7 @@ static void close_database(void)
     g_n_dbcopy_offered = 0;
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
+    g_locked = 0;
     g_n_found_check = 0;
     g_gone_new = 0;
     SetWindowTextW(g_search, L"");

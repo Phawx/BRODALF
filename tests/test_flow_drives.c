@@ -827,6 +827,78 @@ static void test_wiped_drive_set_up_again(void)
     bd_catalog_close(cat);
 }
 
+/* ---- A drive locked by BitLocker ---------------------------------------------- */
+
+/* Stands in for asking Windows: a folder whose path holds this is on a
+ * volume BitLocker keeps locked. */
+static const char *locked_mark;
+
+static int fake_locked(const char *root)
+{
+    return locked_mark && strstr(root, locked_mark) != NULL;
+}
+
+/* Plugged in locked, a drive reads like a wiped one (its hardware matches,
+ * its BRODALF folder cannot be read). It is said to be locked, never
+ * offered as wiped, and nothing marks its copies missing. */
+static void test_locked_drive(void)
+{
+    bd_catalog *cat;
+    bd_mkdirs(at("d11"));
+    REQUIRE_OK(bd_catalog_create(at("d11/db.brodalf"), &cat), NULL);
+    make_files("d11-src/Docs", 3, "d11");
+    int64_t src, blue, plain, id = -1, ids[8];
+    bd_scan_stats ss;
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_source_add(cat, at("d11-src/Docs"), &src), cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    bd_mkdirs(at("d11/disk-ORIG-blue"));
+    REQUIRE_OK(bd_media_init(cat, at("d11/disk-ORIG-blue"), "Blue WD", 0, &blue), cat);
+    REQUIRE_OK(bd_backup(cat, blue, 0, &bs, quiet, NULL), cat);
+    bd_mkdirs(at("d11/plainstick"));
+    REQUIRE_OK(bd_media_init(cat, at("d11/plainstick"), "Plain", 0, &plain), cat);
+    bd_media_disconnect(cat, blue);
+    bd_media_disconnect(cat, plain);
+    set_seen_days_ago(cat, blue, BD_AWAY_DAYS + 10);
+    CHECK(no_copy(cat) == 0);
+
+    /* The same disk, locked: nothing on it can be read. Unlocked, it would
+     * be taken for Blue WD wiped. */
+    bd_mkdirs(at("d11/disk-ORIG-LOCKED"));
+    CHECK(bd_media_locked(cat, at("d11/disk-ORIG-LOCKED"), &id) == 0 && id == 0);
+    CHECK(bd_media_match_disk(cat, at("d11/disk-ORIG-LOCKED"), &id) == BD_OK && id == blue);
+    locked_mark = "LOCKED";
+    CHECK(bd_media_locked(cat, at("d11/disk-ORIG-LOCKED"), &id) == 1 && id == blue);
+    CHECK(bd_media_locked(cat, at("d11/disk-ORIG-LOCKED"), NULL) == 1);
+    CHECK(bd_media_match_disk(cat, at("d11/disk-ORIG-LOCKED"), &id) == BD_ERR_NOT_FOUND && id == 0);
+    CHECK(strstr(bd_catalog_error(cat), "\"Blue WD\"") && strstr(bd_catalog_error(cat), "locked by BitLocker"));
+    CHECK(bd_media_maybe_erased(cat, at("d11/disk-ORIG-LOCKED"), "Blue WD", ids, 8) == 0);
+    CHECK(bd_media_erased(cat, blue, at("d11/disk-ORIG-LOCKED")) == BD_ERR_NOT_FOUND);
+    CHECK(strstr(bd_catalog_error(cat), "locked by BitLocker") != NULL);
+    CHECK(no_copy(cat) == 0); /* its copies still count */
+    CHECK(bd_media_connect(cat, at("d11/disk-ORIG-LOCKED"), &id, quiet, NULL) == BD_ERR_NOT_FOUND);
+    CHECK(strstr(bd_catalog_error(cat), "\"Blue WD\"") && strstr(bd_catalog_error(cat), "unlock it"));
+    CHECK(bd_media_init(cat, at("d11/disk-ORIG-LOCKED"), "New", 0, &id) == BD_ERR_NOT_FOUND);
+    bd_stat_t st;
+    CHECK(bd_stat(at("d11/disk-ORIG-LOCKED/BRODALF"), &st) != 0); /* nothing was written */
+
+    /* A disk that says nothing about itself: the drive last plugged in there. */
+    locked_mark = "plainstick";
+    CHECK(bd_media_locked(cat, at("d11/plainstick"), &id) == 1 && id == plain);
+    /* A disk that is none of the drives. */
+    locked_mark = "other";
+    bd_mkdirs(at("d11/other"));
+    CHECK(bd_media_locked(cat, at("d11/other"), &id) == 1 && id == 0);
+    CHECK(bd_media_match_disk(cat, at("d11/other"), &id) == BD_ERR_NOT_FOUND);
+    CHECK(strstr(bd_catalog_error(cat), "the disk at") && strstr(bd_catalog_error(cat), "locked by BitLocker"));
+
+    /* Unlocked, it connects as it always did. */
+    locked_mark = NULL;
+    REQUIRE_OK(bd_media_connect(cat, at("d11/disk-ORIG-blue"), &id, quiet, NULL), cat);
+    CHECK(id == blue && no_copy(cat) == 0);
+    bd_catalog_close(cat);
+}
+
 /* ---- R12: copies whose full path on the drive is long ---------------------- */
 
 static void test_long_paths_counted(void)
@@ -989,6 +1061,7 @@ int main(void)
     printf("working in %s\n", base);
     /* The same on every system: no real disk is read. */
     bd_test_hw_read = fake_hw;
+    bd_test_volume_locked = fake_locked;
 
     test_two_copies_same_revision();
     test_backup_stops_early();
@@ -997,6 +1070,7 @@ int main(void)
     test_cloned_drive();
     test_lost_drive_takes_old_versions();
     test_wiped_drive_set_up_again();
+    test_locked_drive();
     test_long_paths_counted();
     test_drive_found_elsewhere();
     test_drive_names_not_shared();

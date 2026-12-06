@@ -27,6 +27,18 @@ is tested. It also fixes shadow copies, which failed in every Windows
 build of 0.14.0. What is left for a real PC is in
 [Open items](#open-items-what-still-needs-trying-on-a-real-windows-pc).
 
+Since 0.15.0, `master` (not released yet, still numbered 0.15.0) fixes
+what a review of 0.15.0 found (`reviews/still-missing-0.15.0.md` in the
+project's files). The worst: on a big database every backup took minutes
+before it copied anything (20,000 files: 74 s, now 7 s), and folder lists
+and searches slowed the same way; a test with 100,000 files now times
+them. Also: copies are shaded until they are read back, and a drive can
+be tested for its real size; empty folders, files' holes and files
+Windows encrypts are backed up and said; a drive BitLocker keeps locked
+is said to be locked; the window's questions are dark in dark mode and no
+longer freeze it on a big database; and the command line's exit codes
+and shared drive names are fixed.
+
 0.14.0 (2026-11-27) took any set of folders as backup roots.
 A folder typed from the current folder is kept as a full path, the command
 line takes any number of folders at once, and one folder reached two ways
@@ -855,6 +867,8 @@ nothing until it is told.
 | `tests/test_memory.c` | An encrypted database is never on the disk unencrypted |
 | `tests/test_blake3.c` | Checksum test vectors |
 | `tests/test_gaps.c`, `tests/test_flow_*.c` | The gaps found in 0.11.0, and the flows walked in 0.15.0 |
+| `tests/test_still_missing.c`, `tests/test_read_back.c`, `tests/test_drive_content.c` | What the review of 0.15.0 found |
+| `tests/test_big.c` | A 100,000-file database: whole-database steps must stay quick |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand) |
@@ -1193,7 +1207,10 @@ which describes the current implementation.
   `flow_restore`, `flow_cli`; `flow_tests` (real disk details),
   `flow_shadow` (shadow copies), `windows_volumes` (Windows only: FAT32,
   exFAT, long paths, a share); the command line: `cli_exit_codes`,
-  `cli_flow`, `cli_flow_drives`, `cli_restore`; `many_files`; and
+  `cli_flow`, `cli_flow_drives`, `cli_restore`; `many_files`;
+  `big_database` (100,000 files: every whole-database step a backup or
+  the window takes must stay under 10 s); the review of 0.15.0:
+  `still_missing`, `read_back`, `drive_content`; and
   `version_match` (the window app's version in `gui/brodalf.rc` and
   `gui/brodalf.manifest` is the one in `CMakeLists.txt`). A check
   that cannot be set up says "not tried", and fails on CI.
@@ -1301,9 +1318,21 @@ prompts and menus in a real console, and `--plugged` with real drive
 letters; USB drives plugged in and pulled while BRODALF is open; the
 administrator prompt for the shadow-copy helper; the installer; and every
 new dialog in the three languages, with the keyboard, a screen reader,
-high DPI and a second monitor. The CI screenshots show two small faults:
-the list in the "back up to every drive" question indents its first line
-more than the rest, and the task dialogs stay light in dark mode.
+high DPI and a second monitor. The two small faults the CI screenshots
+showed in 0.15.0 are fixed on `master`: the list in the "back up to every
+drive" question no longer indents its first line more than the rest, and
+the questions are dark in dark mode (the dark ones show only in the
+screenshot run started by hand).
+
+Since 0.15.0 (on `master`, built by CI and tested on Linux, none of it on
+a real PC yet): a drive locked by BitLocker plugged in, unlocked in
+Explorer, and plugged in already when BRODALF opens; the questions in
+dark mode, in the three languages, with the keyboard and a screen reader;
+a file encrypted by Windows (EFS) in a backup root, read by its own user
+and by another; a sparse file on NTFS backed up with its holes left out
+of the copy, and restored; the drive test on a real USB stick and on one that holds less than
+it says; and the window on a database of 100,000 files or more, with
+nothing freezing while a backup is worked out.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified

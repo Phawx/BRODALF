@@ -1332,19 +1332,32 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     the note the registry keeps after a Windows shutdown is not told again
     for it. The drive is found by its ID (`bd_job_cut.media_id`, looked
     up in the database as the marker is read); only when the database does
-    not know that ID (an older copy of it) by the name it had, and then
-    only when no other drive has that name.
+    not know that ID (an older copy of it) by the name it had, ignoring
+    case, and then only when no other drive has that name. Opening another
+    database tells that database's own job cut short, if it has one.
   - A restore is kept as the one that waits (`bd_restore_pending_set`) and
     saved before it starts, so a power cut during it leaves it to continue.
+    The database keeps one waiting restore: while one waits, another
+    restore runs without being kept, and never writes over the record of
+    the one that waits; the log says so, and to continue that one first.
   - A save that fails is never "kept". At a job's end the job panel says
     "..., but not saved yet" with Save now; a save in the background asks
     Try again or Not now. A decision that changes what counts or how copies
-    are written (a drive lost or broken, a failed drive test, a folder
-    encrypted or not, a root no longer backed up) is saved on the UI thread,
-    with "Saving..." in the status bar, before the log says it is done.
+    are written (a drive lost, found again or broken, a failed drive test,
+    a folder encrypted or not, a root no longer backed up) is saved on the
+    UI thread, with "Saving..." in the status bar, before the log says it
+    is done.
     Marking a drive lost and encrypting a folder work out what they mean
     with the change made and take it back at once, before asking, so a
     shutdown while the question is up saves nothing.
+  - A save the disk did not confirm (`BD_ERR_NOT_CONFIRMED`: the save
+    reached its place, but the disk did not confirm that it lasts) is
+    neither a failed save nor a done one. It is said as its own thing everywhere a save
+    is reported: "The disk did not confirm the save", the job panel's
+    "..., but the save is not confirmed", what was done is in the database
+    file but a power cut soon could still lose it. The question offers Try
+    again ("saving again tries to make it last") and, as BRODALF or the
+    database closes, closing anyway. Nothing is taken back for it.
   - Closing BRODALF, or opening or making another database, saves first;
     if that fails the window stays unless the person says to close without
     saving. A failed save as a database closes is written down.
@@ -1363,10 +1376,36 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     not saved yet holds back backups and compression until it is. The CLI's
     `passphrase`, `recovery-key` and `encrypt-catalog` put the snapshot back
     the same way when the save fails, then close the catalog unsaved.
+    A key change whose save the disk did not confirm is already in the
+    file, so the snapshot is never put back and the sheet never removed,
+    then or after a later Try again that fails: the window says the new
+    passphrase or key opens the file, to keep both passphrases or both
+    sheets until a save is confirmed, and a first passphrase holds back
+    backups and compression until then.
+  - A new recovery sheet is removed only if it is still the very file
+    written: its volume serial number and file index are noted as it is
+    written; to remove it, the path is opened for delete without following
+    a link (`FILE_FLAG_OPEN_REPARSE_POINT`), the handle's numbers are
+    compared, and the file is deleted through that handle
+    (`FileDispositionInfo`). Any other file there is left as it is, and
+    the window says where the sheet was and that its key opens nothing.
   - `%TEMP%\brodalf-shadow-<process>` folders left by a BRODALF that no
     longer runs are offered for removal on the warnings bar; only a folder
     laid out as BRODALF makes it is offered, and only its own files are
-    deleted.
+    deleted. Removal goes by handles, not paths: each folder is opened
+    without following a link and checked to be where it should be
+    (`GetFinalPathNameByHandleW`), each entry is opened relative to its
+    folder's handle (`NtCreateFile` with `RootDirectory` and
+    `FILE_OPEN_REPARSE_POINT`), listed from that handle, and deleted
+    through its own handle. A folder swapped for a link meanwhile, or one
+    that holds anything BRODALF does not make there, stops the removal,
+    and a message names it and says to look at it first.
+  - Text formatted into a fixed buffer goes through one wrapper
+    (`swprintf` and `vswprintf` are defined to it): msvcrt leaves a buffer
+    unended when the text does not fit, so the wrapper always ends it and
+    ends a cut text with an ellipsis. Report lines (`wadd`) are sized from
+    their text, and a question about a drive with a path in it has room
+    for the whole path.
 - Drives: on startup and on `WM_DEVICECHANGE`, drives that disappeared are
   disconnected and every drive letter with a `BRODALF.media` for this
   database is connected (read only: identity, free space, health data). A
@@ -1379,8 +1418,20 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   `bd_media_init` or `bd_media_erased`, `BD_ERR_NOT_FOUND` from
   `bd_media_connect`), asks whether to move the file aside; only on a yes
   is it moved (`bd_media_id_set_aside`: renamed, kept as
-  `BRODALF.media.damaged`), and the disk is then set up from the start, as
-  a new drive or as the drive it was, wiped. A job that stops because a
+  `BRODALF.media.damaged`). The disk still has this database's folder with
+  its copies, so it is then asked about as a disk with that folder but no
+  ID file, the same question a disk gets whose ID file is simply missing:
+  which drive is it? Only drives that could be it are listed: those
+  `bd_media_maybe_erased` names, and drives not plugged in, not lost and
+  not secondary, with the disk's name, or within 2% of its size or of the
+  same hardware size, with no serial number that differs, and whose last
+  place holds no ID file. For a drive there are three choices: it is that
+  drive with its copies (`bd_media_id_rewrite`: the ID file is written
+  back, its copies keep counting, each due for a read back, and "Read back
+  now" is offered, never started by itself), it is that drive but wiped (its copies
+  stop counting, asked twice, as for a wiped disk), or it is another disk,
+  set up as a new drive (the copies in the folder stay, counting for no
+  drive). Cancel leaves the disk as it is. A job that stops because a
   drive was unplugged or stopped answering (`BD_ERR_DRIVE_GONE`,
   compressing included) says so in the job panel, as in its message.
 

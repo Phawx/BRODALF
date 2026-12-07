@@ -536,14 +536,21 @@ static void image_not_wal(unsigned char *image, sqlite3_int64 len)
  * out (it does not compact the database as VACUUM INTO does) compress to
  * almost nothing. Its journal is in memory by itself. */
 #define MEMORY_PRAGMAS "PRAGMA main.secure_delete=ON;"
-/* A working copy on disk: a log (WAL) synced when it is copied into the
- * database, not at every commit. Up to 64 MB of its pages are kept in
+/* A working copy on disk: a log (WAL), never synced. Nothing of BRODALF's
+ * lasts in it: it is unpacked from the .brodalf when the catalog opens,
+ * what lasts is the .brodalf a save writes (and flushes), and after a
+ * crash or a power cut the next BRODALF deletes the working copy left
+ * behind (remove_stale_work_files) and unpacks the .brodalf again. So a
+ * flush of it only waits on the disk: with synchronous=NORMAL, each time
+ * the log was copied into the database (every 4 MB of it), two full
+ * flushes of the system's disk. If BRODALF itself stops, what it wrote is
+ * in the system's cache and the file is whole. Up to 64 MB of its pages are kept in
  * memory (SQLite keeps 2 MB on its own): a scan or backup changes many
  * pages in one transaction, and with too few kept, SQLite writes them to
  * the log before the commit, then writes them again, then reads all of
  * that back to fix the log's checksums (for 20,000 new files, three
  * times the calls). */
-#define WORK_PRAGMAS "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;"
+#define WORK_PRAGMAS "PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;"
 #define WORK_CACHE " PRAGMA cache_size=-65536;"
 
 /* Open the working database: the working copy in the temp folder, or, when

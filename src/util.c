@@ -311,3 +311,134 @@ const char *bd_node_state_name(bd_node_state s)
     }
     return "unknown";
 }
+
+/* ---- A few threads for files read or written one by one ---------------- */
+
+struct bd_pool {
+    bd_mutex *m;
+    bd_cond *work, *done;
+    bd_thread *threads[BD_POOL_MAX];
+    int helpers, low, stop;
+    /* The round being run: fn(ctx, i) for each i < n. */
+    void (*fn)(void *ctx, size_t i);
+    void *ctx;
+    size_t n, next, finished;
+    int64_t ticked;      /* bytes the helpers read since the caller last passed them on */
+};
+
+/* Bytes read on a helper: passed on by the caller when the round ends (a
+ * round is small, so the progress shown does not lag). Waking the caller
+ * for each file cost more than the files did. */
+static void pool_tick_in(void *ctx, int64_t bytes)
+{
+    bd_pool *p = ctx;
+    bd_mutex_lock(p->m);
+    p->ticked += bytes;
+    bd_mutex_unlock(p->m);
+}
+
+static void pool_helper(void *arg)
+{
+    bd_pool *p = arg;
+    if (p->low) bd_thread_low_priority();
+    bd_io_redirect(pool_tick_in, p);
+    bd_mutex_lock(p->m);
+    for (;;) {
+        while (!p->stop && p->next >= p->n) bd_cond_wait(p->work, p->m);
+        if (p->stop) break;
+        size_t i = p->next++;
+        bd_mutex_unlock(p->m);
+        p->fn(p->ctx, i);
+        bd_mutex_lock(p->m);
+        if (++p->finished == p->n) bd_cond_signal(p->done);
+    }
+    bd_mutex_unlock(p->m);
+    bd_io_redirect(NULL, NULL);
+}
+
+bd_pool *bd_pool_new(int threads, int low)
+{
+    bd_pool *p = calloc(1, sizeof(*p));
+    if (!p) return NULL;
+    int helpers = threads - 1;
+    if (helpers > BD_POOL_MAX) helpers = BD_POOL_MAX;
+    p->low = low;
+    if (helpers > 0) {
+        p->m = bd_mutex_new();
+        p->work = bd_cond_new();
+        p->done = bd_cond_new();
+        if (p->m && p->work && p->done)
+            while (p->helpers < helpers && (p->threads[p->helpers] = bd_thread_start(pool_helper, p)) != NULL) p->helpers++;
+    }
+    if (!p->helpers) {
+        /* None could start: everything runs on the caller's thread. */
+        if (p->work) bd_cond_free(p->work);
+        if (p->done) bd_cond_free(p->done);
+        if (p->m) bd_mutex_free(p->m);
+        p->m = NULL;
+        p->work = p->done = NULL;
+    }
+    return p;
+}
+
+int bd_pool_threads(const bd_pool *p)
+{
+    return p ? p->helpers + 1 : 1;
+}
+
+void bd_pool_run(bd_pool *p, size_t n, void (*fn)(void *ctx, size_t i), void *ctx)
+{
+    if (!p || !p->helpers || n < 2) {
+        for (size_t i = 0; i < n; i++) fn(ctx, i);
+        return;
+    }
+    bd_mutex_lock(p->m);
+    p->fn = fn;
+    p->ctx = ctx;
+    p->next = p->finished = 0;
+    p->n = n;
+    bd_cond_broadcast(p->work);
+    for (;;) {
+        /* The caller takes its share too, and passes the helpers' bytes on
+         * to the progress shown (bd_io_tick from its own thread). */
+        if (p->next < p->n) {
+            size_t i = p->next++;
+            bd_mutex_unlock(p->m);
+            fn(ctx, i);
+            bd_mutex_lock(p->m);
+            p->finished++;
+            continue;
+        }
+        if (p->finished == p->n) break;
+        bd_cond_wait(p->done, p->m);
+    }
+    /* No helper takes anything more from this round. */
+    p->n = p->next = p->finished = 0;
+    int64_t ticked = p->ticked;
+    p->ticked = 0;
+    bd_mutex_unlock(p->m);
+    if (ticked) bd_io_tick(ticked);
+}
+
+void bd_pool_free(bd_pool *p)
+{
+    if (!p) return;
+    if (p->helpers) {
+        bd_mutex_lock(p->m);
+        p->stop = 1;
+        bd_cond_broadcast(p->work);
+        bd_mutex_unlock(p->m);
+        for (int i = 0; i < p->helpers; i++) bd_thread_join(p->threads[i]);
+        bd_cond_free(p->work);
+        bd_cond_free(p->done);
+        bd_mutex_free(p->m);
+    }
+    free(p);
+}
+
+int bd_pool_size_for_files(void)
+{
+    int cpus = bd_cpu_count();
+    int t = cpus < 1 ? 1 : cpus;
+    return t > 4 ? 4 : t;
+}

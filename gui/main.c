@@ -1726,6 +1726,9 @@ typedef struct job {
     wchar_t locked[8][4]; /* drives: disks BitLocker keeps locked (just plugged in, or known drives) */
     int64_t locked_id[8]; /* and the drive each most likely is (0: none of them) */
     int n_locked;
+    char *damaged_id[8]; /* drives: places whose drive ID file for this database is damaged (bd_media_id_damaged) */
+    int n_damaged_id;
+    int id_damaged;     /* backup, drive test: the disk at root was not set up or used, as its drive ID file is damaged */
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
@@ -1818,6 +1821,8 @@ typedef struct preview_read {
 } preview_read;
 
 static void start_backup(job *b, int offer_scan);
+static int damaged_id_ui(const char *root8);
+static void add_disk_at(char *root);
 static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
 struct figures;
@@ -2965,6 +2970,7 @@ static void job_free(job *j)
     free(j->location);
     free(j->rel);
     free(j->dest);
+    for (int i = 0; i < j->n_damaged_id; i++) free(j->damaged_id[i]);
     for (int i = 0; i < j->n_picks; i++) {
         free(j->pick_rel[i]);
         if (j->pick_dest) free(j->pick_dest[i]);
@@ -3618,6 +3624,18 @@ static int id_in(const id_list *l, int64_t id)
     return 0;
 }
 
+/* A place that holds a drive ID file for this database that could not be
+ * connected: when the file is damaged (bd_media_id_damaged), noted for
+ * after_drives, which says so and offers to set the disk up again. */
+static void note_damaged_id(job *j, const char *root)
+{
+    if (j->n_damaged_id >= 8 || bd_media_id_damaged(g_cat, root) != 1) return;
+    for (int i = 0; i < j->n_damaged_id; i++)
+        if (_stricmp(j->damaged_id[i], root) == 0) return;
+    char *r = xstrdup(root);
+    if (r) j->damaged_id[j->n_damaged_id++] = r;
+}
+
 static void run_drives(job *j)
 {
     int found = 0;
@@ -3640,7 +3658,10 @@ static void run_drives(job *j)
             int known = 0;
             for (int k = 0; k < was.n && !(j->arrived & (1u << i)); k++)
                 if (was.roots[k] && _stricmp(was.roots[k], root) == 0) known = 1;
-            if (!known && try_connect(j, root, &id)) found++;
+            if (!known) {
+                if (try_connect(j, root, &id)) found++;
+                else note_damaged_id(j, root);
+            }
         } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || (j->arrived & (1u << i)))) {
             /* Locked by BitLocker: nothing on it can be read, so it is
              * neither a new disk nor a drive that was wiped. */
@@ -3651,6 +3672,7 @@ static void run_drives(job *j)
              * catalog's drives: offer to set it up. */
             if (!is_brodalf_drive_soon(root)) wcscpy(j->other[j->n_other++], wroot);
             else if (try_connect(j, root, &id)) found++;
+            else note_damaged_id(j, root);
         }
     }
     /* Then folders and shares used as storage, where they were last seen. */
@@ -3660,13 +3682,17 @@ static void run_drives(job *j)
     bd_list_media_light(g_cat, offline_root_cb, &l);
     for (int i = 0; i < l.n; i++) {
         int64_t id;
-        if (l.roots[i] && is_brodalf_drive(l.roots[i]) && try_connect(j, l.roots[i], &id)) found++;
+        if (l.roots[i] && is_brodalf_drive(l.roots[i])) {
+            if (try_connect(j, l.roots[i], &id)) found++;
+            else note_damaged_id(j, l.roots[i]);
+        }
         free(l.roots[i]);
     }
     /* A folder the user chose (Find it elsewhere...). */
     if (j->root && is_brodalf_drive(j->root)) {
         int64_t id;
         if (try_connect(j, j->root, &id)) found++;
+        else note_damaged_id(j, j->root);
     }
     /* A folder not where it was last, such as on a NAS whose drive letter
      * changed: the same folder on the other letters. */
@@ -4001,6 +4027,9 @@ static DWORD WINAPI worker(LPVOID arg)
             }
         }
         else if (!id) s = try_connect(j, j->root, &id) ? BD_OK : BD_ERR_NOT_FOUND;
+        /* Not set up, nor used: its drive ID file is damaged. Said, with
+         * the way on, as the job ends. */
+        if ((s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) && j->root && bd_media_id_damaged(g_cat, j->root) == 1) j->id_damaged = 1;
         if (s == BD_OK && g_stopping) s = BD_ERR_CANCELLED;
         if (s == BD_OK) {
             bd_backup_stats bs;
@@ -4144,6 +4173,8 @@ static DWORD WINAPI worker(LPVOID arg)
                 free(j->label);
                 j->label = NULL; /* a retry must not set it up again */
                 j->media_id = id;
+            } else if (s == BD_ERR_FORMAT && bd_media_id_damaged(g_cat, j->root) == 1) {
+                j->id_damaged = 1;
             }
         }
         if (s == BD_OK && g_stopping) s = BD_ERR_CANCELLED;
@@ -4385,6 +4416,12 @@ static DWORD WINAPI worker(LPVOID arg)
                                                                    : T(L"Stopped. The test data stays on the drive, to be read back later."));
     } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
+    } else if (s != BD_OK && j->id_damaged) {
+        wchar_t *w = widen(j->root);
+        swprintf(j->summary, SUMMARY_LEN, T(L"The drive ID file on %ls (BRODALF.media) is damaged, so BRODALF cannot tell which drive "
+                                            L"this disk is. Nothing was changed."),
+                 w ? w : L"");
+        free(w);
     } else if (s != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped: %ls"), e ? e : T(L"unknown error"));
@@ -10026,7 +10063,16 @@ static void start_backup(job *b, int offer_scan)
     if (b->label) { enqueue(b); return; } /* a new drive: there is nothing on it yet */
     if (!b->media_id && b->root) {
         int64_t id = 0;
-        if (bd_media_connect(g_cat, b->root, &id, NULL, NULL) != BD_OK || !id) {
+        bd_status cs = bd_media_connect(g_cat, b->root, &id, NULL, NULL);
+        if (cs != BD_OK && bd_media_id_damaged(g_cat, b->root) == 1) {
+            /* Its drive ID file is damaged: set up again on a yes. */
+            char *r = xstrdup(b->root);
+            job_free(b);
+            if (damaged_id_ui(r) > 0) add_disk_at(r);
+            else free(r);
+            return;
+        }
+        if (cs != BD_OK || !id) {
             wchar_t *e = widen(bd_catalog_error(g_cat)), m[1200];
             swprintf(m, 1200, T(L"BRODALF could not use that drive: %ls"), e && *e ? e : T(L"it is not a BRODALF drive for this database."));
             MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
@@ -10535,7 +10581,6 @@ static void disk_ignore(const wchar_t *serial)
     RegCloseKey(k);
 }
 
-static void add_disk_at(char *root);
 static int recover_copy(const char *path);
 
 /* Drive letters seen locked by BitLocker. When BRODALF is switched back
@@ -10680,6 +10725,65 @@ static void after_locked(const job *j)
 /* The drive the user said a disk is not, wiped (offer_erased_drive), so
  * setting the disk up does not ask about it again. */
 static int64_t g_not_wiped_id;
+
+/* The drive ID file (BRODALF.media) at root is there for this database but
+ * damaged (bd_media_id_damaged): cut short as it was written, or spoiled,
+ * so which drive the disk is cannot be told and it is neither used nor set
+ * up. Said, and on a yes the file is moved aside (bd_media_id_set_aside:
+ * renamed and kept, never deleted), so the disk can be set up again, as a
+ * new drive or as the drive it was. 1 moved aside, 0 no damaged file
+ * there, -1 not moved (Not now, or it could not be: said). */
+static int damaged_id_ui(const char *root8)
+{
+    if (!root8 || bd_media_id_damaged(g_cat, root8) != 1) return 0;
+    wchar_t *w = widen(root8), head[800], content[2000];
+    swprintf(head, 800, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
+    swprintf(content, 2000, L"%ls",
+             T(L"BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is "
+               L"damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive "
+               L"this is, and does not use the disk.\n\nTo set the disk up again, BRODALF first moves the damaged file aside, as "
+               L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say whether the "
+               L"disk is one of your drives or a new one."));
+    TASKDIALOG_BUTTON b[2] = {
+        {4340, T(L"Move it aside and set the disk up again\nThe file is renamed and kept. The copies on the disk stay where they are.")},
+        {4341, T(L"Not now\nThe disk is left as it is.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4341;
+    int pressed = 4341;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed != 4340) {
+        free(w);
+        return -1;
+    }
+    char *aside = NULL;
+    if (bd_media_id_set_aside(g_cat, root8, &aside) != BD_OK) {
+        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1600];
+        swprintf(msg, 1600, T(L"The damaged drive ID file on %ls could not be moved aside, so the disk was not set up: %ls"), w ? w : L"",
+                 e && *e ? e : T(L"unknown error"));
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        free(e);
+        free(w);
+        return -1;
+    }
+    wchar_t *a = widen(aside), line[1600];
+    swprintf(line, 1600, T(L"The damaged drive ID file on %ls was moved aside, and kept, as %ls."), w ? w : L"", a ? a : L"");
+    log_append(line);
+    free(a);
+    free(aside);
+    free(w);
+    return 1;
+}
 
 static int offer_erased_drive(const wchar_t *root, const char *root8)
 {
@@ -11130,6 +11234,40 @@ static int unknown_is_tested_drive(const wchar_t *root)
     return yes;
 }
 
+/* Places whose damaged drive ID file was said this time BRODALF runs. */
+static char *g_damaged_told[16];
+static int g_n_damaged_told;
+
+/* Disks a look for drives found with a damaged drive ID file for this
+ * database: one just plugged in is asked about (moved aside on a yes and
+ * set up again); one plugged in already is said in the log, once. */
+static void after_damaged_id(const job *j)
+{
+    for (int i = 0; i < j->n_damaged_id; i++) {
+        const char *root = j->damaged_id[i];
+        int bit = (root[0] >= 'A' && root[0] <= 'Z') || (root[0] >= 'a' && root[0] <= 'z') ? (root[0] & 0x1f) - 1 : -1;
+        int arrived = bit >= 2 && bit <= 25 && strlen(root) <= 3 && (j->arrived & (1u << bit));
+        int told = 0;
+        for (int k = 0; k < g_n_damaged_told; k++)
+            if (_stricmp(g_damaged_told[k], root) == 0) told = 1;
+        if (told && !arrived) continue;
+        if (!told && g_n_damaged_told < 16) {
+            char *r = xstrdup(root);
+            if (r) g_damaged_told[g_n_damaged_told++] = r;
+        }
+        wchar_t *w = widen(root), line[1200];
+        swprintf(line, 1200, T(L"The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use "
+                               L"the disk again, choose Set up an external or removable drive... and pick it."),
+                 w ? w : L"");
+        free(w);
+        log_append(line);
+        if (!arrived) continue;
+        char *r = xstrdup(root);
+        if (damaged_id_ui(r) > 0) add_disk_at(r);
+        else free(r);
+    }
+}
+
 static void after_drives(job *j)
 {
     int64_t waiting[16];
@@ -11180,6 +11318,7 @@ static void after_drives(job *j)
     /* A drive due for a check is not asked about: the warnings say so,
      * with Check, and can be closed. */
     after_locked(j);
+    after_damaged_id(j);
     if (j->n_other == 1 && unknown_is_tested_drive(j->other[0])) return;
     for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
 }
@@ -12756,6 +12895,9 @@ static void add_disk_at(char *root)
             free(w);
             if (!unlocked) { job_free(j); return; }
         }
+        /* A damaged drive ID file: moved aside on a yes, and the disk set
+         * up as one with none. */
+        if (is_brodalf_drive(j->root) && damaged_id_ui(j->root) < 0) { job_free(j); return; }
         if (!is_brodalf_drive(j->root)) {
             wchar_t *w = widen(j->root), vname[MAX_PATH + 1] = L"";
             const wchar_t *slash = w ? wcsrchr(w, L'\\') : NULL;
@@ -22195,7 +22337,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             jp_restore();
             if (!j->scan_saves) jp_saved();
         } else
-            jp_result(j, headline, stopped, !stopped && j->status != BD_OK && job_drive_gone(j));
+            jp_result(j, headline, stopped, !stopped && j->status != BD_OK && (j->status == BD_ERR_DRIVE_GONE || job_drive_gone(j)));
         status_state(L"");
         log_append(line);
         if (j->n_report && (j->n_problems > 0 || j->status != BD_OK)) {
@@ -22255,6 +22397,12 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* The folder chosen is full or cannot be written: the
                  * message says which, and why. Nothing went wrong in BRODALF. */
                 MessageBoxW(hwnd, j->summary, APP_NAME, MB_ICONWARNING);
+            } else if (j->id_damaged && j->status != BD_OK && j->root) {
+                /* Its drive ID file is damaged: moved aside on a yes, and
+                 * the disk set up again from the start. */
+                char *r = xstrdup(j->root);
+                if (damaged_id_ui(r) > 0) add_disk_at(r);
+                else free(r);
             } else if (j->status != BD_OK && j->status != BD_ERR_PASSPHRASE) {
                 report_status(hwnd, j->status, job_drive_gone(j), j->summary);
             } else if (j->status == BD_OK && j->n_tell > 0) {
@@ -22573,6 +22721,8 @@ static void close_database(void)
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
     g_locked = 0;
+    for (int i = 0; i < g_n_damaged_told; i++) free(g_damaged_told[i]);
+    g_n_damaged_told = 0;
     g_n_found_check = 0;
     g_gone_new = 0;
     SetWindowTextW(g_search, L"");

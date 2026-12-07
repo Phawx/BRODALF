@@ -1284,6 +1284,17 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   database is connected (read only: identity, free space, health data). A
   drive due for a check offers one, once a session; a disk BRODALF does not
   know offers to be set up. Nothing is started without the user.
+  A `BRODALF.media` for this database that is damaged
+  (`bd_media_id_damaged`) leaves the disk unused: the log says so once a
+  session, and a disk just plugged in is asked about. Setting such a disk
+  up, or a backup or a setup that stops at it (`BD_ERR_FORMAT` from
+  `bd_media_init` or `bd_media_erased`, `BD_ERR_NOT_FOUND` from
+  `bd_media_connect`), asks whether to move the file aside; only on a yes
+  is it moved (`bd_media_id_set_aside`: renamed, kept as
+  `BRODALF.media.damaged`), and the disk is then set up from the start, as
+  a new drive or as the drive it was, wiped. A job that stops because a
+  drive was unplugged or stopped answering (`BD_ERR_DRIVE_GONE`,
+  compressing included) says so in the job panel, as in its message.
 
 ## Installer
 

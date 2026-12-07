@@ -20467,7 +20467,7 @@ static void end_session(void)
     }
     /* With a dialog open its code still holds the database: only save. */
     if (g_ui_depth) {
-        if (g_cat) bd_catalog_save(g_cat);
+        if (g_cat) bd_catalog_save_all(g_cat);
     } else {
         close_database();
     }
@@ -21341,7 +21341,7 @@ static void close_database(void)
     if (!g_cat) return;
     search_join();
     goal_join();
-    bd_catalog_save(g_cat);
+    bd_catalog_save_all(g_cat);
     bd_catalog_close(g_cat);
     g_cat = NULL;
     g_cat_path[0] = 0;
@@ -21386,6 +21386,9 @@ static int count_source(void *ctx, const bd_source_info *info) { (void)info; ((c
  * the backup works from where things are now. */
 static void database_opened(const wchar_t *path, int created, int recovered)
 {
+    /* Open for long: a scan that finds nothing changed is no save of its
+     * own; what it notes is saved with the next save, or on closing. */
+    bd_catalog_defer_bookkeeping(g_cat, 1);
     wcsncpy(g_cat_path, path, MAX_PATH * 2 - 1);
     g_cat_path[MAX_PATH * 2 - 1] = 0;
     reg_set_last(path);
@@ -22300,7 +22303,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (g_cat) {
         search_join();
         goal_join();
-        bd_catalog_save(g_cat);
+        bd_catalog_save_all(g_cat);
         bd_catalog_close(g_cat);
     }
     CoUninitialize();

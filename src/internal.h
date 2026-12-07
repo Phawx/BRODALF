@@ -53,7 +53,21 @@ struct bd_catalog {
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
     size_t n_disks_seen;
+    /* With defer_bookkeeping (bd_catalog_defer_bookkeeping), a commit that
+     * wrote only bookkeeping (bd_commit_bookkeeping) is no change to save
+     * of its own: quiet_changes counts those, quiet_saved is what it was
+     * at the last save that worked; quiet_total is what
+     * sqlite3_total_changes64 must be for the commit under way to be one
+     * (-1: none is). */
+    int defer_bookkeeping;
+    int64_t quiet_changes, quiet_saved, quiet_total;
 };
+
+/* Commit the open transaction. When the catalog defers bookkeeping and
+ * sqlite3_total_changes64 is still total (the caller's count once it wrote
+ * its bookkeeping and nothing else), the commit is no change to save of its
+ * own; it goes with the next save (bd_catalog_save_all). 0, or -1. */
+int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
 
 /* Record an error message on the catalog and return status. */
 bd_status bd_fail(bd_catalog *cat, bd_status status, const char *fmt, ...);

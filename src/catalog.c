@@ -363,6 +363,7 @@ static bd_catalog *catalog_alloc(const char *path)
 {
     bd_catalog *cat = calloc(1, sizeof(*cat));
     if (!cat) return NULL;
+    cat->quiet_total = -1;
     /* The master key stays out of the swap file. */
     bd_secret_lock(cat->key, sizeof(cat->key));
     cat->path = bd_strdup(path);
@@ -499,8 +500,19 @@ static int fill_path_keys(bd_catalog *cat)
 static int on_commit(void *ctx)
 {
     bd_catalog *cat = ctx;
-    if (sqlite3_txn_state(cat->db, "main") == SQLITE_TXN_WRITE) cat->changes++;
+    if (sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) return 0;
+    /* Only bookkeeping, and nothing written since it was counted. */
+    if (cat->quiet_total >= 0 && sqlite3_total_changes64(cat->db) == cat->quiet_total) cat->quiet_changes++;
+    else cat->changes++;
     return 0;
+}
+
+int bd_commit_bookkeeping(bd_catalog *cat, int64_t total)
+{
+    cat->quiet_total = cat->defer_bookkeeping ? total : -1;
+    int rc = bd_exec(cat, "COMMIT");
+    cat->quiet_total = -1;
+    return rc;
 }
 
 static int schema_cookie(bd_catalog *cat)
@@ -1027,6 +1039,18 @@ void bd_catalog_mark_changed(bd_catalog *cat)
     if (cat) cat->changes++;
 }
 
+void bd_catalog_defer_bookkeeping(bd_catalog *cat, int on)
+{
+    if (cat) cat->defer_bookkeeping = on != 0;
+}
+
+bd_status bd_catalog_save_all(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    if (cat->quiet_changes != cat->quiet_saved && !bd_catalog_unsaved(cat)) bd_catalog_mark_changed(cat);
+    return bd_catalog_save(cat);
+}
+
 /* Every save is a new revision, so copies of the catalog on the drives
  * can be told apart and the newest found. A save with nothing to save does
  * nothing: no new revision, no rewrite of the file. */
@@ -1060,9 +1084,12 @@ bd_status bd_catalog_save(bd_catalog *cat)
         return bd_fail_db(cat, "count the save");
     /* What the snapshot will hold: a change made from here on (another
      * thread) keeps the catalog unsaved. */
-    int64_t at = cat->changes;
+    int64_t at = cat->changes, quiet_at = cat->quiet_changes;
     bd_status s = bd_catalog_save_to(cat, cat->path, bd_catalog_file_encrypted(cat));
-    if (s == BD_OK) cat->saved_changes = at;
+    if (s == BD_OK) {
+        cat->saved_changes = at;
+        cat->quiet_saved = quiet_at;
+    }
     return s;
 }
 

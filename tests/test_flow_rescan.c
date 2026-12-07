@@ -160,6 +160,109 @@ static void test_root_disk_read_once(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Part 3, 1c: a rescan that finds nothing changed ----------------------- */
+
+typedef struct { int64_t id, last_scan_ms; } scan_time;
+
+static int scan_time_cb(void *ctx, const bd_source_info *s)
+{
+    scan_time *t = ctx;
+    if (s->source_id == t->id) t->last_scan_ms = s->last_scan_ms;
+    return 0;
+}
+
+static int64_t last_scan_of(bd_catalog *cat, int64_t id)
+{
+    scan_time t = {id, -1};
+    bd_list_sources(cat, scan_time_cb, &t);
+    return t.last_scan_ms;
+}
+
+static void test_unchanged_rescan_saves_nothing(void)
+{
+    make_files("quiet/Docs", 5, "quiet");
+    write_file(at("quiet/Docs/cloud.txt"), "kept in the cloud");
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("quiet/db.brodalf"), &cat), NULL);
+    int64_t src;
+    REQUIRE_OK(bd_source_add(cat, at("quiet/Docs"), &src), cat);
+    bd_scan_stats ss;
+    bd_test_online_only = "cloud.txt";
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 5 && ss.files_online_only == 1);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    int64_t revision = bd_catalog_revision(cat);
+    int64_t saved_scan = last_scan_of(cat, src);
+
+    /* As a program does that keeps it open (the window app). */
+    bd_catalog_defer_bookkeeping(cat, 1);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 0 && ss.files_changed == 0 && ss.files_deleted == 0 && ss.files_online_only == 1);
+    CHECK(!bd_catalog_unsaved(cat)); /* 0.16.0: 1, every scan was saved */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(bd_catalog_revision(cat) == revision);
+    /* What it noted is there while the catalog is open. */
+    int64_t noted = last_scan_of(cat, src);
+    CHECK(noted > saved_scan);
+
+    /* A crash now loses only that: the file says the root was last
+     * scanned when it was last saved, never later than it was. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat); /* as a crash: closed without saving */
+    REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
+    CHECK(last_scan_of(cat, src) == saved_scan);
+    CHECK(bd_catalog_revision(cat) == revision);
+
+    /* Scanned again with nothing changed, then a change: the next save
+     * writes both. */
+    bd_catalog_defer_bookkeeping(cat, 1);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(!bd_catalog_unsaved(cat));
+    noted = last_scan_of(cat, src);
+    CHECK(noted > saved_scan);
+    write_file(at("quiet/Docs/new.txt"), "a new file");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 1);
+    CHECK(bd_catalog_unsaved(cat));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    noted = last_scan_of(cat, src);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
+    CHECK(last_scan_of(cat, src) == noted);
+
+    /* Nothing changed again, then closed as the window app closes: saved. */
+    bd_catalog_defer_bookkeeping(cat, 1);
+    revision = bd_catalog_revision(cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(!bd_catalog_unsaved(cat));
+    noted = last_scan_of(cat, src);
+    REQUIRE_OK(bd_catalog_save_all(cat), cat);
+    CHECK(bd_catalog_revision(cat) == revision + 1);
+    REQUIRE_OK(bd_catalog_save_all(cat), cat);
+    CHECK(bd_catalog_revision(cat) == revision + 1); /* nothing more to save */
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("quiet/db.brodalf"), &cat), NULL);
+    CHECK(last_scan_of(cat, src) == noted);
+
+    /* A root's first scan is a change, even with no files in it. */
+    bd_catalog_defer_bookkeeping(cat, 1);
+    bd_mkdirs(at("quiet/Empty"));
+    int64_t empty;
+    REQUIRE_OK(bd_source_add(cat, at("quiet/Empty"), &empty), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(last_scan_of(cat, empty) > 0);
+    CHECK(bd_catalog_unsaved(cat));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    /* Without bd_catalog_defer_bookkeeping (the command line), every
+     * scan is saved as before. */
+    bd_catalog_defer_bookkeeping(cat, 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(bd_catalog_unsaved(cat));
+    bd_test_online_only = NULL;
+    bd_catalog_close(cat);
+}
+
 static int no_disk(const char *root, bd_drive_hw *hw)
 {
     (void)root;
@@ -180,6 +283,7 @@ int main(void)
     bd_test_hw_read = no_disk;
 
     test_root_disk_read_once();
+    test_unchanged_rescan_saves_nothing();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

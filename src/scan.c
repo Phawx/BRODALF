@@ -2531,6 +2531,19 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     if (s == BD_OK) s = mark_gone(&c, &gl);
     if (s == BD_OK && drop_online(&c, 0) != 0) s = bd_fail_db(cat, "record scan results");
+    /* The scan changed nothing in the catalog for this root: when it was
+     * scanned is bookkeeping, no change to save of its own
+     * (bd_catalog_defer_bookkeeping). Not so for a root's first scan, or
+     * for one that finishes a stopped scan. */
+    int64_t quiet = -1;
+    if (s == BD_OK && !resumed && sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) {
+        sqlite3_stmt *lq;
+        if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(last_scan_ms,0) FROM sources WHERE id=?", -1, &lq, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(lq, 1, source_id);
+            if (sqlite3_step(lq) == SQLITE_ROW && sqlite3_column_int64(lq, 0) > 0) quiet = sqlite3_total_changes64(cat->db);
+            sqlite3_finalize(lq);
+        }
+    }
     if (s == BD_OK) {
         sqlite3_stmt *u;
         if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET last_scan_ms=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
@@ -2541,7 +2554,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
         if (resumed && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
-    if (s == BD_OK && bd_exec(cat, "COMMIT") != 0) s = bd_fail_db(cat, "commit scan");
+    if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 1 ? quiet + 1 : -1;
+    if (s == BD_OK && (quiet >= 0 ? bd_commit_bookkeeping(cat, quiet) : bd_exec(cat, "COMMIT")) != 0) s = bd_fail_db(cat, "commit scan");
     if (s != BD_OK) bd_exec(cat, "ROLLBACK");
 
 done:
@@ -2973,7 +2987,14 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         free(old);
     }
     note_root_disks(cat, list, len);
+    /* The scan's own record is bookkeeping: saved with the scan's changes,
+     * when it has any (bd_catalog_defer_bookkeeping). */
+    int began = bd_exec(cat, "BEGIN") == 0;
     int64_t job = bd_job_start(cat, bitrot ? "bit-rot scan" : "scan", 0);
+    if (began && bd_commit_bookkeeping(cat, sqlite3_total_changes64(cat->db)) != 0) {
+        bd_exec(cat, "ROLLBACK");
+        job = 0;
+    }
 
     bd_status s = BD_OK;
     char *patterns = bd_skip_list_get(cat);
@@ -3038,8 +3059,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 (long long)stats->roots_missing);
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
+    began = bd_exec(cat, "BEGIN") == 0;
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->errors ? "partial" : "done",
                   stats->files_seen, stats->errors, stats->bytes_hashed);
+    if (began && bd_commit_bookkeeping(cat, sqlite3_total_changes64(cat->db)) != 0) bd_exec(cat, "ROLLBACK");
     return s;
 }
 

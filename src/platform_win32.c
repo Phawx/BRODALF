@@ -789,6 +789,23 @@ static uint64_t volume_of_ex(HANDLE h, int *kind)
     return known ? ((uint64_t)dev << 32) | fi.dwVolumeSerialNumber : 0;
 }
 
+/* The Windows error for an NTSTATUS, as the system maps it (a disk full,
+ * write-protected or gone says so, as FlushFileBuffers would); an I/O
+ * error where it has none. */
+typedef ULONG (WINAPI *status_error_fn)(LONG);
+static DWORD error_of_status(LONG st)
+{
+    static status_error_fn to_error;
+    static volatile LONG looked;
+    if (!looked) {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        to_error = nt ? (status_error_fn)(void (*)(void))GetProcAddress(nt, "RtlNtStatusToDosError") : NULL;
+        InterlockedExchange(&looked, 1);
+    }
+    DWORD e = to_error ? to_error(st) : ERROR_MR_MID_NOT_FOUND;
+    return e && e != ERROR_MR_MID_NOT_FOUND ? e : ERROR_IO_DEVICE;
+}
+
 /* The data of the file of h written out without the disk's cache flush
  * (only on VOL_LOGGED): 1 done; 0 the system does not do that (Windows 7,
  * or a driver that does not know the flag: a full flush must do it); -1
@@ -809,7 +826,7 @@ static int light_flush(HANDLE h, flush_ex_fn flush_ex, DWORD *e)
     case 0xC0000002UL: /* STATUS_NOT_IMPLEMENTED */
         return 0;
     }
-    *e = (ULONG)st == 0xC000007FUL /* STATUS_DISK_FULL */ ? ERROR_DISK_FULL : ERROR_IO_DEVICE;
+    *e = error_of_status(st);
     return -1;
 }
 
@@ -845,6 +862,12 @@ static new_folders *nf_list;            /* never freed: one per volume */
 static volatile LONG nf_waiting;        /* volumes with folders made and not flushed */
 static volatile LONG nf_making;         /* bd_mkdirs making folders, not yet noted */
 static volatile LONG nf_lost;           /* folders made whose volume could not be noted */
+typedef struct lost_folder {
+    struct lost_folder *next;
+    wchar_t *path;
+} lost_folder;
+static lost_folder *nf_lost_list;       /* those of nf_lost to look at again; the rest stay */
+static SRWLOCK nf_retry = SRWLOCK_INIT; /* one look again at a time */
 static volatile LONG nf_count[3];       /* flushes done, not supported, failed */
 
 void bd_test_folder_flushes(long *done, long *unsupported, long *failed)
@@ -910,30 +933,56 @@ static wchar_t *top_folder_of(HANDLE h)
     return top;
 }
 
-/* bd_mkdirs made folders, the last of them at w: note its volume, unless
- * that keeps its own log of new names (VOL_LOGGED) or is on the network.
- * 0, or -1 when the folder cannot be looked at (errno set): it then does
- * not count as made. But it is there, and bd_mkdirs in another thread, or
- * the next call for it, finds it and puts files in it with nothing noted:
- * so it is counted as lost (nf_lost), and from then on nothing counts on
- * a volume whose new folders are flushed apart from its names
- * (settle_new_folders fails), since that folder may be on it. A volume
- * flushed whole after its names (FAT, exFAT) still counts: that flush
- * makes every folder on it last, noted or not. */
-static int note_new_folder(const wchar_t *w)
+/* Note the volume of w, a folder made new, unless that keeps its own log
+ * of new names (VOL_LOGGED) or is on the network: 0 noted, or nothing to
+ * note; 1 it is not there, nor any folder above it (the drive is gone:
+ * nothing in it can count); -1 it cannot be looked at (errno set). A
+ * folder gone already, as when another thread removed it, empty, after a
+ * move (drop_empty_parents), may have had folders made with it above it
+ * that are still there, on the same volume: the nearest one there is
+ * looked at instead. */
+static int note_folder(const wchar_t *w)
 {
     if (_wcsnicmp(w, L"\\\\?\\UNC\\", 8) == 0) return 0;
     if (_wcsnicmp(w, L"\\\\?\\", 4) == 0 && w[4] && w[5] == L':') {
         wchar_t root[4] = {w[4], L':', L'\\', 0};
         if (GetDriveTypeW(root) == DRIVE_REMOTE) return 0;
     }
-    HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        errno = win_errno(GetLastError());
-        InterlockedIncrement(&nf_lost);
+    wchar_t *at = _wcsdup(w);
+    if (!at) {
+        errno = ENOMEM;
         return -1;
     }
+    size_t keep = _wcsnicmp(at, L"\\\\?\\", 4) == 0 && at[4] && at[5] == L':' && at[6] == L'\\' ? 7 : 0;
+    HANDLE h;
+    for (;;) {
+        h = CreateFileW(at, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                        OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+        if (h != INVALID_HANDLE_VALUE) break;
+        DWORD e = GetLastError();
+        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND && e != ERROR_INVALID_DRIVE) {
+            free(at);
+            errno = win_errno(e);
+            return -1;
+        }
+        /* One folder up: within the drive's top folder, or the current
+         * folder last for a relative path. */
+        wchar_t *cut;
+        if (keep) {
+            if (wcslen(at) <= keep) break;
+            cut = wcsrchr(at + keep, L'\\');
+            if (cut) *cut = L'\0';
+            else at[keep] = L'\0';
+        } else if ((cut = wcsrchr(at, L'\\')) != NULL && cut != at) {
+            *cut = L'\0';
+        } else if (wcscmp(at, L".") != 0) {
+            wcscpy(at, L".");
+        } else {
+            break;
+        }
+    }
+    free(at);
+    if (h == INVALID_HANDLE_VALUE) return 1;
     int kind;
     uint64_t vol = volume_of_ex(h, &kind);
     if (kind == VOL_LOGGED || kind == VOL_SHARE) {
@@ -947,7 +996,6 @@ static int note_new_folder(const wchar_t *w)
     wchar_t *top = v ? NULL : top_folder_of(h);
     CloseHandle(h);
     if (!v && !top) {
-        InterlockedIncrement(&nf_lost);
         errno = EIO;
         return -1;
     }
@@ -967,11 +1015,76 @@ static int note_new_folder(const wchar_t *w)
     ReleaseSRWLockExclusive(&nf_lock);
     free(top);
     if (!v) {
-        InterlockedIncrement(&nf_lost);
         errno = ENOMEM;
         return -1;
     }
     return 0;
+}
+
+/* bd_mkdirs made folders, the last of them at w: note its volume
+ * (note_folder). 0, or -1 when the folder cannot be looked at (errno
+ * set): it then does not count as made. But it is there, and bd_mkdirs in
+ * another thread, or the next call for it, finds it and puts files in it
+ * with nothing noted: so it is counted as lost (nf_lost), and until it is
+ * looked at again and noted, or found gone (settle_new_folders, each
+ * time), nothing counts on a volume whose new folders are flushed apart
+ * from its names, since that folder may be on it. A volume flushed whole
+ * after its names (FAT, exFAT) still counts: that flush makes every folder
+ * on it last, noted or not. Lost with no memory to keep its path, it stays
+ * lost for good. */
+static int note_new_folder(const wchar_t *w)
+{
+    if (note_folder(w) >= 0) return 0;
+    int saved = errno;
+    lost_folder *f = malloc(sizeof(*f));
+    wchar_t *copy = f ? _wcsdup(w) : NULL;
+    AcquireSRWLockExclusive(&nf_lock);
+    InterlockedIncrement(&nf_lost);
+    if (copy) {
+        f->path = copy;
+        f->next = nf_lost_list;
+        nf_lost_list = f;
+        f = NULL;
+    }
+    ReleaseSRWLockExclusive(&nf_lock);
+    free(f);
+    errno = saved;
+    return -1;
+}
+
+/* The folders lost (nf_lost) looked at again: each one noted now, or gone
+ * with every folder above it, no longer stops anything. 1 if any is still
+ * lost. */
+static int lost_folders_left(void)
+{
+    if (InterlockedCompareExchange(&nf_lost, 0, 0) == 0) return 0;
+    AcquireSRWLockExclusive(&nf_retry);
+    AcquireSRWLockExclusive(&nf_lock);
+    lost_folder *look = nf_lost_list, *keep = NULL;
+    nf_lost_list = NULL;
+    ReleaseSRWLockExclusive(&nf_lock);
+    while (look) {
+        lost_folder *f = look;
+        look = f->next;
+        if (note_folder(f->path) < 0) {
+            f->next = keep;
+            keep = f;
+            continue;
+        }
+        InterlockedDecrement(&nf_lost);
+        free(f->path);
+        free(f);
+    }
+    AcquireSRWLockExclusive(&nf_lock);
+    while (keep) {
+        lost_folder *f = keep;
+        keep = f->next;
+        f->next = nf_lost_list;
+        nf_lost_list = f;
+    }
+    ReleaseSRWLockExclusive(&nf_lock);
+    ReleaseSRWLockExclusive(&nf_retry);
+    return InterlockedCompareExchange(&nf_lost, 0, 0) != 0;
 }
 
 /* Flush the volume whole through its top folder: 0 done; 1 the drive does
@@ -1028,14 +1141,21 @@ static int flush_fat_volume(HANDLE h, uint64_t volume)
  * lasts: the volume is flushed once, unless a flush that began after they
  * were made has done it (another thread's, waited for). 0 nothing waits
  * now; 1 a drive does not do it (as before); -1 a flush failed, or a
- * folder made could not be noted (nf_lost) and may be on the volume. */
+ * folder made could not be noted (nf_lost) and, looked at again, still
+ * cannot be, so may be on the volume. */
 static int settle_new_folders(uint64_t volume)
 {
     if (!folders_waiting()) return 0;
-    if (InterlockedCompareExchange(&nf_lost, 0, 0) != 0) return -1;
+    if (lost_folders_left()) return -1;
     int result = 0;
     AcquireSRWLockExclusive(&nf_lock);
     while (InterlockedCompareExchange(&nf_making, 0, 0) != 0) SleepConditionVariableSRW(&nf_changed, &nf_lock, INFINITE, 0);
+    /* Lost by a bd_mkdirs waited for just now: another thread may have
+     * put a file in it already. Looked at again next time. */
+    if (InterlockedCompareExchange(&nf_lost, 0, 0) != 0) {
+        ReleaseSRWLockExclusive(&nf_lock);
+        return -1;
+    }
     for (new_folders *v = nf_list; v; v = v->next) {
         if (volume && !same_volume(v->volume, volume)) continue;
         LONG64 want = v->made;

@@ -1711,6 +1711,9 @@ typedef struct job {
     int plugged_in;     /* drives: Windows said a drive was plugged in */
     int startup;        /* drives: the first look when BRODALF opens */
     int scan_saves;     /* drives: the scan queued behind it saves and reads the figures (as a database opens) */
+    int changed_only;   /* drives: Windows said a drive came or went: drives plugged in already, at the
+                           same letter, and not among those that arrived, are not read again */
+    int unchanged;      /* drives, changed_only: no drive came or went and nothing was written */
     DWORD arrived;      /* drives: the drive letters Windows said arrived */
     wchar_t other[8][4]; /* drives: of those, disks that are not BRODALF drives */
     int n_other;
@@ -3507,6 +3510,15 @@ static int offline_root_cb(void *ctx, const bd_media_info *info)
     return 0;
 }
 
+/* Where the drives plugged in now are. */
+static int connected_root_cb(void *ctx, const bd_media_info *info)
+{
+    root_list *l = ctx;
+    if (info->connected && strcmp(info->kind, "drive") == 0 && info->last_root && info->last_root[0] && l->n < 256)
+        l->roots[l->n++] = xstrdup(info->last_root);
+    return 0;
+}
+
 typedef struct { int64_t ids[64]; int n; } id_list;
 
 /* Drives not plugged in whose place is a folder, not a whole drive (on a
@@ -3544,7 +3556,9 @@ static void run_drives(job *j)
 {
     int found = 0;
     id_list before = {{0}, 0}, after = {{0}, 0};
-    bd_list_media(g_cat, connected_drive_cb, &before);
+    bd_list_media_light(g_cat, connected_drive_cb, &before);
+    root_list was = {{0}, 0};
+    if (j->changed_only) bd_list_media_light(g_cat, connected_root_cb, &was);
     /* Drive letters first: a drive may come back under a different letter. */
     DWORD mask = GetLogicalDrives();
     for (int i = 2; i < 26; i++) { /* skip A: and B: */
@@ -3555,7 +3569,12 @@ static void run_drives(job *j)
         if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN || type == DRIVE_CDROM) continue;
         int64_t id;
         if (is_brodalf_drive(root)) {
-            if (try_connect(j, root, &id)) found++;
+            /* Plugged in already, here, and not what Windows said arrived:
+             * it was read when it was plugged in. */
+            int known = 0;
+            for (int k = 0; k < was.n && !(j->arrived & (1u << i)); k++)
+                if (was.roots[k] && _stricmp(was.roots[k], root) == 0) known = 1;
+            if (!known && try_connect(j, root, &id)) found++;
         } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || (j->arrived & (1u << i)))) {
             /* Locked by BitLocker: nothing on it can be read, so it is
              * neither a new disk nor a drive that was wiped. */
@@ -3568,9 +3587,10 @@ static void run_drives(job *j)
         }
     }
     /* Then folders and shares used as storage, where they were last seen. */
+    for (int k = 0; k < was.n; k++) free(was.roots[k]);
     root_list l;
     l.n = 0;
-    bd_list_media(g_cat, offline_root_cb, &l);
+    bd_list_media_light(g_cat, offline_root_cb, &l);
     for (int i = 0; i < l.n; i++) {
         int64_t id;
         if (l.roots[i] && is_brodalf_drive(l.roots[i]) && try_connect(j, l.roots[i], &id)) found++;
@@ -3585,7 +3605,7 @@ static void run_drives(job *j)
      * changed: the same folder on the other letters. */
     {
         id_list away = {{0}, 0};
-        bd_list_media(g_cat, offline_folder_cb, &away);
+        bd_list_media_light(g_cat, offline_folder_cb, &away);
         for (int i = 0; i < away.n; i++) {
             char *at = bd_media_find_elsewhere(g_cat, away.ids[i], job_log, j);
             int64_t id;
@@ -3593,12 +3613,12 @@ static void run_drives(job *j)
             free(at);
         }
     }
-    bd_list_media(g_cat, connected_drive_cb, &after);
+    bd_list_media_light(g_cat, connected_drive_cb, &after);
     for (int i = 0; i < after.n && j->n_new < 16; i++)
         if (!id_in(&before, after.ids[i])) j->new_ids[j->n_new++] = after.ids[i];
     (void)found;
     int plugged = 0;
-    bd_list_media(g_cat, count_plugged_cb, &plugged);
+    bd_list_media_light(g_cat, count_plugged_cb, &plugged);
     swprintf(j->summary, SUMMARY_LEN, plugged ? TN(plugged, L"%d backup drive is plugged in.", L"%d backup drives are plugged in.") : T(L"No backup drive is plugged in."),
              plugged);
 }
@@ -3616,22 +3636,28 @@ static int snapshot_cb(void *ctx, const bd_media_info *info)
     return 0;
 }
 
-/* Drop connected drives whose BRODALF folder is gone (drive unplugged). */
-static void forget_missing_drives(void)
+/* Drop connected drives whose BRODALF folder is gone (drive unplugged).
+ * How many were dropped. */
+static int forget_missing_drives(void)
 {
     media_snapshot s;
     s.n = 0;
-    bd_list_media(g_cat, snapshot_cb, &s);
+    int gone = 0;
+    bd_list_media_light(g_cat, snapshot_cb, &s);
     for (int i = 0; i < s.n; i++) {
         char path[1024];
         snprintf(path, sizeof(path), "%s%sBRODALF\\%s\\BRODALF.media", s.roots[i] ? s.roots[i] : "",
                  (s.roots[i] && s.roots[i][0] && s.roots[i][strlen(s.roots[i]) - 1] == '\\') ? "" : "\\",
                  bd_catalog_uuid(g_cat));
         wchar_t *w = widen(path);
-        if (!w || GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) bd_media_disconnect(g_cat, s.ids[i]);
+        if (!w || GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) {
+            bd_media_disconnect(g_cat, s.ids[i]);
+            gone++;
+        }
         free(w);
         free(s.roots[i]);
     }
+    return gone;
 }
 
 static int conflict_cb(void *ctx, const bd_conflict_info *c)
@@ -3799,10 +3825,15 @@ static DWORD WINAPI worker(LPVOID arg)
     wchar_t size[64];
 
     switch (j->kind) {
-    case JOB_DRIVES:
-        forget_missing_drives();
+    case JOB_DRIVES: {
+        int64_t changes = bd_catalog_changes(g_cat);
+        int gone = forget_missing_drives();
         run_drives(j);
+        /* Nothing to read again for the window: the figures stay. */
+        j->unchanged = j->changed_only && !gone && !j->n_new && bd_catalog_changes(g_cat) == changes;
+        if (j->unchanged) j->skip_figures = 1;
         break;
+    }
     case JOB_SCAN: {
         bd_scan_stats st;
         bd_scan_opts so;
@@ -4469,6 +4500,7 @@ static void enqueue(job *j)
             if (q->kind == JOB_DRIVES) {
                 q->plugged_in |= j->plugged_in;
                 q->arrived |= j->arrived;
+                q->changed_only &= j->changed_only;
                 job_free(j);
                 return;
             }
@@ -20995,6 +21027,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * answered, the buttons stay disabled and nothing new starts. */
         g_ui_depth++;
         InterlockedExchange(&g_busy, 0);
+        /* A drive came or went, yet nothing changed: the window stays as it
+         * is, unless the questions below change something. */
+        int64_t unchanged = j->unchanged && g_cat ? bd_catalog_changes(g_cat) : -1;
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
@@ -21023,7 +21058,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         update_drives_label();
-        rebuild_tree();
+        if (!j->unchanged) rebuild_tree();
         show_detail();
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
@@ -21102,7 +21137,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         set_busy(0);
         update_drives_label();
-        refresh_pages();
+        if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
+            if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
+        } else
+            refresh_pages();
         start_next_job();
         return 0;
     }
@@ -21115,6 +21153,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;
                     if (dj->plugged_in) dj->arrived = ((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
+                    dj->changed_only = 1;
                     enqueue(dj);
                 }
             }

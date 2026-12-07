@@ -109,6 +109,21 @@ static char *in_folder(bd_catalog *cat, const char *root, const char *name)
     return buf[i];
 }
 
+/* The list to use with the database copy of revision rev: the one named
+ * prefix<number>.txt with the highest number not above rev, in out; 0 if
+ * there is none. */
+static int list_for(bd_catalog *cat, const char *root, const char *prefix, int64_t rev, char *out, size_t cap)
+{
+    for (int64_t r = rev; r > 0; r--) {
+        char name[128];
+        snprintf(name, sizeof(name), "%s%08lld.txt", prefix, (long long)r);
+        snprintf(out, cap, "%s", in_folder(cat, root, name));
+        if (exists(out)) return 1;
+    }
+    out[0] = '\0';
+    return 0;
+}
+
 typedef struct { char paths[32][2048]; int n; } copies_seen;
 
 static int revs_cb(void *ctx, const bd_catalog_copy_info *c)
@@ -248,8 +263,8 @@ static void test_list_not_written(void)
     char name[128];
     snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
     char *text = slurp(in_folder(cat, at("i3/A"), name));
-    /* Which list to use: the one that goes with the newest database copy. */
-    CHECK(strstr(text, "use the list whose number is") != NULL && strstr(text, "highest") == NULL);
+    /* Which list to use: the newest one up to the newest database copy. */
+    CHECK(strstr(text, "use the list with the highest number that is not above that of the newest copy") != NULL);
     free(text);
 
     /* The list cannot be written: the copy of the database goes on, and the
@@ -476,14 +491,17 @@ static void test_app_and_checksums(void)
     REQUIRE_OK(bd_backup(cat, h, 0, &bs, quiet, NULL), cat);
 
     /* A list of checksums beside the list of newest copies, on the plain
-     * drive only, that b3sum --check would read and that checks out. */
+     * drive only, that b3sum --check would read and that checks out. This
+     * backup put nothing new on P, so it wrote neither: the ones before it
+     * still hold. */
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
-    char name[128];
+    char name[128], sums[2048], newest[2048];
     snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
-    char *sums = in_folder(cat, at("i9/P"), name);
-    CHECK(exists(sums));
+    CHECK(!exists(in_folder(cat, at("i9/P"), name)));
     snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)bs.catalog_revision);
-    CHECK(exists(in_folder(cat, at("i9/P"), name)));
+    CHECK(!exists(in_folder(cat, at("i9/P"), name)));
+    CHECK(list_for(cat, at("i9/P"), "checksums-r", bs.catalog_revision, sums, sizeof(sums)));
+    CHECK(list_for(cat, at("i9/P"), "newest-copies-r", bs.catalog_revision, newest, sizeof(newest)));
     char dir[2048];
     snprintf(dir, sizeof(dir), "%s", in_folder(cat, at("i9/P"), ""));
     int64_t copies = 0;
@@ -497,12 +515,15 @@ static void test_app_and_checksums(void)
     int sums_ok = check_sums(dir, sums);
     CHECK(copies >= 5 && sums_ok == copies);
     if (sums_ok != copies) fprintf(stderr, "  %d of %lld copies in %s\n", sums_ok, (long long)copies, sums);
-    /* Never written over. */
+    /* Never written over: a backup that put something new on P writes
+     * new ones beside them. */
     int64_t was = size_of(sums);
     write_file(at("i9-src/Docs/sub/another.txt"), "another file");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, p, 0, &bs, quiet, NULL), cat);
     CHECK(size_of(sums) == was);
+    snprintf(name, sizeof(name), "checksums-r%08lld.txt", (long long)bs.catalog_revision);
+    CHECK(size_of(in_folder(cat, at("i9/P"), name)) > was);
     CHECK(!file_starting(in_folder(cat, at("i9/E"), ""), "checksums-r")[0]);
     CHECK(!file_starting(in_folder(cat, at("i9/H"), ""), "checksums-r")[0]);
 

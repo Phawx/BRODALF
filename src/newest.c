@@ -7,12 +7,14 @@
  * sealed .bdenc, and deleted files are mixed in with the rest. So every
  * database copy gets a plain text file beside it, newest-copies-r<N>.txt,
  * naming each file whose newest copy on that drive is not in its own place,
- * and where that copy is. Like the database copies, a new one is written
- * every time and none is ever overwritten.
+ * and where that copy is. Like the database copies, none is ever
+ * overwritten; a new one is written only when what it says changed since
+ * the newest one there, which otherwise goes with the new database copy too
+ * (the list to use has the highest number not above the copy's).
  *
  * Beside it goes checksums-r<N>.txt, every plain copy on the drive with
  * its BLAKE3 checksum in the form b3sum --check reads, so the copies can be
- * checked without BRODALF too.
+ * checked without BRODALF too; it too is written only when it changed.
  *
  * Drives that are encrypted or hide names get neither: their copies can be
  * read only with BRODALF, and on a drive that hides names a list of names
@@ -290,9 +292,9 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
     put_path(f, cat->uuid);
     fprintf(f, ", revision %lld, written ", (long long)bd_catalog_revision(cat));
     put_time(f, bd_now_ms());
-    fputs(".\r\nIt goes with the copy of the database beside it named ", f);
+    fputs(".\r\nIt was written with the copy of the database beside it named ", f);
     put_path(f, catalog_name);
-    fputs(".\r\n\r\n"
+    fputs(", and goes with\r\nlater copies too until a list with a higher number is written.\r\n\r\n"
           "To get your files back without BRODALF, copy each backup root's folder off this drive as it is.\r\n"
           "Those folders hold the first copy made of each file. Every file named below has its newest copy\r\n"
           "on this drive somewhere else: take that copy instead, and give it the name in the first column.\r\n"
@@ -302,18 +304,19 @@ static bd_status write_file(bd_catalog *cat, int64_t media_id, const char *label
           "- A copy ending in .bdenc is sealed: only BRODALF can open it, with the passphrase or the recovery key.\r\n"
           "- Files deleted from the PC are still on the drive, mixed in with the rest. They are listed after\r\n"
           "  each backup root's other files.\r\n"
-          "- Every backup writes a new list next to its copy of the database: use the list whose number is\r\n"
-          "  that of the newest copy of the database here (catalog-r<number>.brodalf). If that copy has no\r\n"
-          "  list, the list could not be written: an older list misses what was backed up after it.\r\n"
-          "- checksums-r<number>.txt beside it has every copy here that is not sealed, with its checksum. To\r\n"
-          "  check them without BRODALF, run  b3sum --check checksums-r<number>.txt  in this folder.\r\n"
+          "- A backup writes a new list next to its copy of the database when what the list says changed:\r\n"
+          "  use the list with the highest number that is not above that of the newest copy of the database\r\n"
+          "  here (catalog-r<number>.brodalf). A list that could not be written is a problem BRODALF shows\r\n"
+          "  for the drive until a backup writes one: until then the newest list misses what was backed up.\r\n"
+          "- checksums-r<number>.txt has every copy here that is not sealed, with its checksum: use the one\r\n"
+          "  with the highest number in the same way. To check the copies without BRODALF, run\r\n"
+          "  b3sum --check checksums-r<number>.txt  in this folder.\r\n"
           "\r\n"
           "Each line is the file in its backup root, a tab, its newest copy here (starting from this folder),\r\n"
           "a tab, and what it is.\r\n",
           f);
     bd_status s = write_list(cat, media_id, f);
-    fflush(f);
-    if (s == BD_OK && (ferror(f) || bd_fsync(f) != 0)) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    if (s == BD_OK && (fflush(f) != 0 || ferror(f))) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     if (fclose(f) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     return s;
 }
@@ -362,8 +365,7 @@ static bd_status write_checksums(bd_catalog *cat, int64_t media_id, const char *
         if (rc != SQLITE_DONE) s = bd_fail_db(cat, "list the copies' checksums");
         sqlite3_finalize(q);
     }
-    fflush(f);
-    if (s == BD_OK && (ferror(f) || bd_fsync(f) != 0)) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    if (s == BD_OK && (fflush(f) != 0 || ferror(f))) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     if (fclose(f) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     return s;
 }
@@ -390,10 +392,105 @@ static int plain_drive(bd_catalog *cat, int64_t media_id, char **label)
     return plain;
 }
 
+/* A file's bytes copied to to, flushed to the disk. 0 or -1. */
+static int copy_flushed(const char *from, const char *to)
+{
+    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
+    int bad = !in || !out;
+    char buf[65536];
+    size_t n;
+    while (!bad && (n = fread(buf, 1, sizeof(buf), in)) > 0)
+        if (fwrite(buf, 1, n, out) != n) bad = 1;
+    if (in && ferror(in)) bad = 1;
+    if (out) {
+        if (fflush(out) != 0 || ferror(out) || bd_fsync(out) != 0) bad = 1;
+        if (fclose(out) != 0) bad = 1;
+    }
+    if (in) fclose(in);
+    return bad ? -1 : 0;
+}
+
+/* 1 when the two files hold the same bytes after the first skip lines of
+ * each. */
+static int same_after(const char *a, const char *b, int skip)
+{
+    FILE *x = bd_fopen(a, "rb"), *y = x ? bd_fopen(b, "rb") : NULL;
+    char *p = x && y ? malloc(2 * 65536) : NULL;
+    int same = p != NULL;
+    for (int i = 0; same && i < skip; i++) {
+        int c, d;
+        while ((c = fgetc(x)) != EOF && c != '\n') {}
+        while ((d = fgetc(y)) != EOF && d != '\n') {}
+        if (c == EOF || d == EOF) same = 0;
+    }
+    while (same) {
+        size_t n = fread(p, 1, 65536, x), m = fread(p + 65536, 1, 65536, y);
+        if (n != m || memcmp(p, p + 65536, n) != 0) same = 0;
+        else if (n == 0) break;
+    }
+    if (same && (ferror(x) || ferror(y))) same = 0;
+    free(p);
+    if (y) fclose(y);
+    if (x) fclose(x);
+    return same;
+}
+
+/* The list named prefix<number>.txt (no tag) with the highest number below
+ * the one looked for. */
+typedef struct { const char *prefix; int64_t below, best; char *name; } list_before;
+
+static int list_before_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    list_before *l = ctx;
+    if (st->is_dir) return BD_WALK_SKIP;
+    size_t pl = strlen(l->prefix), sl = strlen(LIST_SUFFIX), n = strlen(rel);
+    if (!st->is_file || n <= pl + sl || n - pl - sl > 18 || strncmp(rel, l->prefix, pl) != 0 ||
+        strcmp(rel + n - sl, LIST_SUFFIX) != 0)
+        return 0;
+    int64_t num = 0;
+    for (size_t k = pl; k < n - sl; k++) {
+        if (rel[k] < '0' || rel[k] > '9') return 0;
+        num = num * 10 + (rel[k] - '0');
+    }
+    if (num < l->below && num > l->best) {
+        char *keep = bd_strdup(rel);
+        if (keep) { free(l->name); l->name = keep; l->best = num; }
+    }
+    return 0;
+}
+
+static void walk_quiet(void *ctx, const char *path, const char *message);
+
+/* 1 when the list made (a file on this PC) says what the newest list on the
+ * drive from before revision rev says, its first skip lines aside (which
+ * revision, written when, beside which copy of the database). */
+static int as_list_before(bd_catalog *cat, bd_store *store, int64_t media_id, const char *prefix, int64_t rev, int skip,
+                          const char *made)
+{
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+    list_before l = {prefix, rev, 0, NULL};
+    if (dir) bd_walk(dir, list_before_cb, walk_quiet, &l);
+    int same = 0;
+    char *path = NULL;
+    int is_temp = 0;
+    if (l.name && bd_store_fetch(store, l.name, &path, &is_temp) == 0) {
+        same = same_after(made, path, skip);
+        bd_store_release(path, is_temp);
+    }
+    free(l.name);
+    free(dir);
+    free(root);
+    return same;
+}
+
 /* Writes a list named prefix, the revision (and tag) of its database copy,
- * and .txt beside that copy, unless it is there already. */
+ * and .txt beside that copy, unless it is there already, or it would say
+ * what the newest list there before it says (its first skip lines aside):
+ * that one goes with this copy of the database too. Nothing on the drive is
+ * written over. */
 static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix, const char *what, list_writer write,
-                          const char *catalog_name)
+                          int skip, const char *catalog_name)
 {
     char *label = NULL;
     int plain = plain_drive(cat, media_id, &label);
@@ -405,29 +502,42 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     /* Named as its copy of the database is, catalog-r<revision>[-<tag>]
      * .brodalf: a copy put beside another of the same revision (media.c)
      * gets a list of its own beside the other's. */
-    char rel[96], tmp[128], plain_name[64];
-    snprintf(plain_name, sizeof(plain_name), "catalog-r%08lld.brodalf", (long long)bd_catalog_revision(cat));
+    char rel[96], tmp[128], plain_name[64], plain_rel[96];
+    int64_t rev = bd_catalog_revision(cat);
+    snprintf(plain_name, sizeof(plain_name), "catalog-r%08lld.brodalf", (long long)rev);
+    snprintf(plain_rel, sizeof(plain_rel), "%s%08lld" LIST_SUFFIX, prefix, (long long)rev);
     const char *cn = catalog_name ? catalog_name : plain_name;
     size_t cl = strlen(cn), pl = strlen("catalog-r"), sl = strlen(".brodalf");
     if (cl > pl + sl && strncmp(cn, "catalog-r", pl) == 0 && strcmp(cn + cl - sl, ".brodalf") == 0 && cl - pl - sl < 40)
         snprintf(rel, sizeof(rel), "%s%.*s" LIST_SUFFIX, prefix, (int)(cl - pl - sl), cn + pl);
     else
-        snprintf(rel, sizeof(rel), "%s%08lld" LIST_SUFFIX, prefix, (long long)bd_catalog_revision(cat));
+        snprintf(rel, sizeof(rel), "%s", plain_rel);
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     bd_remote_stat st;
     int there = store->ops->stat(store, rel, &st);
     /* Already there: this revision's list was written before (the same
      * database, so the same list). Never written over. */
     if (there < 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
-    char *staged = there == 1 ? store->ops->staging_path(store, tmp) : NULL;
-    if (there == 1 && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
-    if (staged) {
-        s = write(cat, media_id, label, cn, staged);
+    /* Made on this PC first, to be held against the list before it. */
+    char *made = there == 1 ? bd_temp_file("list") : NULL;
+    if (there == 1 && !made) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    if (made) {
+        s = write(cat, media_id, label, cn, made);
         if (s != BD_OK) {
             char why[sizeof(cat->err)];
             snprintf(why, sizeof(why), "%s", cat->err);
             s = bd_fail(cat, s, "cannot write %s (%s)", what, why);
         }
+    }
+    /* Nothing it says changed since the newest list there: that one still
+     * holds, and the lists are read as going with every database copy up to
+     * the next list. A copy beside another of the same revision always gets
+     * its own. */
+    int same = s == BD_OK && made && strcmp(rel, plain_rel) == 0 && as_list_before(cat, store, media_id, prefix, rev, skip, made);
+    char *staged = s == BD_OK && made && !same ? store->ops->staging_path(store, tmp) : NULL;
+    if (s == BD_OK && made && !same && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
+    if (staged) {
+        if (copy_flushed(made, staged) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: cannot write %s", what, staged);
         if (s == BD_OK && store->ops->upload(store, staged, tmp, &st) != 0)
             s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
         /* Not replacing: a list that turned up meanwhile stays. */
@@ -437,6 +547,8 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
         if (s != BD_OK) bd_remove(staged);
         free(staged);
     }
+    if (made) bd_remove(made);
+    free(made);
     bd_store_close(store);
     free(label);
     return s;
@@ -444,12 +556,14 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
 
 bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name)
 {
-    return put_list(cat, media_id, LIST_PREFIX, "the list of newest copies", write_file, catalog_name);
+    /* Its first lines say which revision it is, when it was written and
+     * beside which copy of the database: no change of what it says. */
+    return put_list(cat, media_id, LIST_PREFIX, "the list of newest copies", write_file, 5, catalog_name);
 }
 
 bd_status bd_checksum_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name)
 {
-    return put_list(cat, media_id, SUMS_PREFIX, "the list of checksums", write_checksums, catalog_name);
+    return put_list(cat, media_id, SUMS_PREFIX, "the list of checksums", write_checksums, 0, catalog_name);
 }
 
 /* ---- BRODALF itself on the drive ---------------------------------------- */

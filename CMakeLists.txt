@@ -222,6 +222,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_still_missing PRIVATE brodalf_core)
     target_include_directories(test_still_missing PRIVATE src)
     add_test(NAME still_missing COMMAND test_still_missing)
+    # The database's saves and its copies and lists on the drives.
+    add_executable(test_catalog_saves tests/test_catalog_saves.c)
+    target_link_libraries(test_catalog_saves PRIVATE brodalf_core)
+    target_include_directories(test_catalog_saves PRIVATE src)
+    add_test(NAME catalog_saves COMMAND test_catalog_saves)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -279,6 +284,9 @@ if(BRODALF_BUILD_TESTS)
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
     set_tests_properties(still_missing PROPERTIES
+                         FIXTURES_REQUIRED brodalf_test_tmp
+                         ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
+    set_tests_properties(catalog_saves PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

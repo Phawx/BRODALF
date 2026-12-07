@@ -825,6 +825,16 @@ done:
     return status;
 }
 
+/* How hard a save packs the database. At 100,000 files level 1 took 0.4 s
+ * of each save and level 9 1.7 s, for a file under 5% bigger (16.9 MB
+ * against 16.1 MB; level 3: 0.7 s, 16.7 MB). Packing alone, of a database
+ * the command line made of 100,000 files: 0.1 s against 1.0 s, 15.2 MB
+ * against 14.3 MB; of 20,000 files 2.9 MB against 2.1 MB, as level 9 then
+ * still reaches back from an index to its table. Levels 2 to 6 pack no
+ * smaller than 1. Unpacking takes the same time at any level, and every
+ * zstd reader, older BRODALFs' included, opens a file packed at any level. */
+#define CATALOG_ZSTD_LEVEL 1
+
 /* Pack the snapshot file at in_path, or, with in_path NULL, the image of
  * an in-memory database. */
 static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigned char *image, sqlite3_int64 image_len,
@@ -838,7 +848,7 @@ static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigne
     bd_status status = BD_OK;
     sqlite3_int64 pos = 0;
     if (!cctx || !ibuf || !obuf) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
-    ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, 9);
+    ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, CATALOG_ZSTD_LEVEL);
     ZSTD_CCtx_setParameter(cctx, ZSTD_c_checksumFlag, 1);
     /* Recorded in the frame, so opening knows how much memory it needs.
      * Every zstd reader takes it; older BRODALFs ignore it. */
@@ -1006,6 +1016,35 @@ done:
     return status;
 }
 
+int bd_catalog_saved_as(bd_catalog *cat, int encrypt)
+{
+    return cat && cat->db && !bd_catalog_unsaved(cat) && bd_catalog_file_needs_passphrase(cat->path) == (encrypt != 0);
+}
+
+bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
+{
+    FILE *in = bd_fopen(cat->path, "rb");
+    if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
+    FILE *out = bd_fopen(dest, "wb");
+    if (!out) {
+        fclose(in);
+        return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    }
+    size_t cap = (size_t)1 << 20;
+    unsigned char *buf = malloc(cap);
+    bd_status s = buf ? BD_OK : bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    size_t n;
+    while (s == BD_OK && (n = fread(buf, 1, cap, in)) > 0)
+        if (fwrite(buf, 1, n, out) != n) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    if (s == BD_OK && ferror(in)) s = bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
+    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", dest);
+    if (fclose(out) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    fclose(in);
+    free(buf);
+    if (s != BD_OK) bd_remove(dest);
+    return s;
+}
+
 int64_t bd_catalog_revision(bd_catalog *cat)
 {
     char v[32];
@@ -1059,8 +1098,26 @@ bd_status bd_catalog_save(bd_catalog *cat)
      * thread) keeps the catalog unsaved. */
     int64_t at = cat->changes;
     bd_status s = bd_catalog_save_to(cat, cat->path, bd_catalog_file_encrypted(cat));
-    if (s == BD_OK) cat->saved_changes = at;
+    if (s == BD_OK) {
+        cat->saved_changes = at;
+        cat->failure_noted = 0;
+    }
     return s;
+}
+
+void bd_catalog_noted(bd_catalog *cat, int64_t before)
+{
+    int saved = before == cat->saved_changes || (cat->noted_at && before == cat->noted_at);
+    cat->noted_at = saved ? cat->changes : 0;
+}
+
+bd_status bd_catalog_save_changes(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    bd_media_record_catalog_copies(cat);
+    bd_stat_t st;
+    if (cat->noted_at && cat->changes == cat->noted_at && !cat->failure_noted && bd_stat(cat->path, &st) == 0) return BD_OK;
+    return bd_catalog_save(cat);
 }
 
 bd_status bd_catalog_create(const char *path, bd_catalog **out)

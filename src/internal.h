@@ -49,6 +49,11 @@ struct bd_catalog {
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
     int64_t copies_noted_at;
+    /* The same for every such note and for the readings taken as a drive
+     * is plugged in (bd_catalog_noted): while nothing else changed,
+     * bd_catalog_save_changes has nothing it needs to save. */
+    int64_t noted_at;
+    int failure_noted; /* a failed copy of the database is noted, not yet saved */
 };
 
 /* Record an error message on the catalog and return status. */
@@ -338,6 +343,19 @@ char *bd_substitute_for(bd_catalog *cat, const char *path);
 
 /* Save a copy of the catalog to dest, encrypted or not. */
 bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt);
+/* Copy the catalog's file as the last save left it to dest, flushed: what
+ * bd_catalog_save_to would write when nothing changed since that save and
+ * encrypt is as that file is (bd_catalog_saved_as). BD_ERR_NOT_FOUND when
+ * the file cannot be read, BD_ERR_IO when dest cannot be written (dest is
+ * then removed). */
+bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest);
+/* 1 when nothing changed since the last save and the file it wrote is
+ * encrypted or not as encrypt says, so bd_catalog_copy_saved gives what
+ * bd_catalog_save_to(cat, dest, encrypt) would. */
+int bd_catalog_saved_as(bd_catalog *cat, int encrypt);
+/* What changed since before (cat->changes then) is only notes and readings
+ * (bd_catalog_save_changes): call right after writing them. */
+void bd_catalog_noted(bd_catalog *cat, int64_t before);
 
 /* Which save the open database is, and when it was made (catalog.c): set
  * by every save, so two copies of one database used separately differ at
@@ -379,13 +397,16 @@ int bd_media_hides_names(bd_catalog *cat, int64_t media_id, uint8_t out[32]);
  * naming each file whose newest copy there is not in its own place. Plain
  * drives only; nothing on the drive is overwritten. catalog_name is the
  * name of that copy (catalog-r<revision>[-<tag>].brodalf), or NULL for the
- * plain one; the list is named the same way. */
+ * plain one; the list is named the same way. A plain one that would say
+ * what the newest list before it there says (its first lines aside) is not
+ * written: that one goes with this copy too. */
 bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
 /* 1 for such a list's name (or its temp name). */
 int bd_newest_list_name(const char *name);
 /* checksums-r<revision>[-<tag>].txt beside it: every plain good copy on the
  * drive with its BLAKE3 checksum, as b3sum --check reads it. The same
- * drives and names as the list; never overwritten. */
+ * drives and names as the list, and not written when the same as the one
+ * before it in the same way; never overwritten. */
 bd_status bd_checksum_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
 int bd_checksum_list_name(const char *name);
 /* BRODALF itself (brodalf.exe and brodalf-cli.exe from the running

@@ -371,8 +371,13 @@ line per file whose newest good copy on the drive is not at
 an older version when the newest is not on this drive), then the root's
 deleted files with copies there, and a count of its files with no copy on
 the drive. It is written like the database copy (temp name, then a rename
-that never replaces), skipped when that revision's list is there, and a
-failure to write it is not an error. Root names matching the list's name
+that never replaces), skipped when that revision's list is there or when,
+made on the PC first, it says what the newest untagged list there before
+it says (its first five lines aside: revision, date, database copy), and a
+failure to write it is not an error. `checksums-r<revision>.txt` is
+skipped the same way, when it is the same as the one before it. So the
+list that goes with a database copy is the one with the highest number not
+above it. Root names matching the list's name
 are escaped like other reserved names.
 
 Files stay browsable without BRODALF, unless the drive hides names (an
@@ -985,7 +990,13 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - The detail panel lists every version and each copy: drive, state, last
   checked, size and path on the drive.
 - Scan, backup, check and restore run one at a time on a worker thread, which
-  reports progress and saves the catalog after each job. The tree is
+  reports progress and saves the catalog after each job
+  (`bd_catalog_save_changes`), unless all that changed is the note of which
+  copy of the database went on which drive, or what plugging a drive in read
+  off it (where it is, its free space, its health figures): those go with
+  the next save, or the one as the database closes, and if the PC loses
+  power first the drives still hold their copies. A copy that failed, a new
+  disk, failing health or a clone are always saved. The tree is
   refreshed when a job ends and cannot be expanded while one runs, since the
   catalog belongs to the worker then. The reverse holds too: while the UI
   thread is in a command or in what follows a job (its end-of-job prompts),

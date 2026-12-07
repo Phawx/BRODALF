@@ -21,7 +21,9 @@
  * folders new there: each must flush the volume whole through its top
  * folder before what is in them counts, and a flush the drive does not do
  * or that fails fails the test, which so says whether that flush works on
- * FAT32 and exFAT; a restore onto NTFS flushes none. A file of 4 GiB
+ * FAT32 and exFAT; a restore onto NTFS flushes none. A backup into folders
+ * already there flushes the volume whole too, at least twice: once for its
+ * group's data, once for the names written through. A file of 4 GiB
  * planned out of a FAT32 drive, never written, but not out of an exFAT
  * one. A path near 260 characters whose copy on the drive and restore are
  * longer. A backup root on the share found, then missing when the share
@@ -354,6 +356,24 @@ static void test_volume(const char *label, const char *root, const char *want_fs
     char *here_doc = bd_sprintf("%s/doc.txt", here);
     CHECK(file_equals(here_doc, "a document with its own modified time"));
     CHECK(ns_abs(time_of(here_doc) - t_doc) <= time_step);
+
+    /* Two files added where their folder's copy is already on the drive:
+     * no folder made new, and still the volume is flushed whole, for the
+     * group's data and then for its names, which were renamed written
+     * through and are counted only once the disk has written out its
+     * cache. */
+    write_file(at("Src/small/later1.txt"), "added later");
+    write_file(at("Src/small/later2.txt"), "added later too");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 2);
+    flushes_since(&fl, root, "what came between");
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    got = flushes_since(&fl, root, "a backup into folders already there");
+    CHECK(got.done >= 2 && got.unsupported == 0 && got.failed == 0);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    char *copy_later = bd_sprintf("%s/small/later2.txt", dir);
+    CHECK(file_equals(copy_later, "added later too"));
+    free(copy_later);
     bd_catalog_close(cat);
 
     /* A backup root on the volume, backed up to an NTFS folder and restored. */

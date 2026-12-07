@@ -641,6 +641,46 @@ static void test_jobs_cut(void)
 #endif
 }
 
+/* ---- 4: a recovery sheet is there whole or not at all ---------------------- */
+
+static void test_sheet(void)
+{
+    bd_catalog *cat = new_database("s/db.brodalf", "s-src/Docs", 2);
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
+    const char *sheet = held("s/sheet.html");
+    /* A sheet printed before, and a file that happens to have the temp
+     * file's name: the first is replaced only once the new sheet is whole,
+     * the second never touched. */
+    write_file(sheet, "an older sheet");
+    write_file(at("s/sheet.html.brodalf-tmp"), "someone's own file");
+    char key[BD_RECOVERY_KEY_SIZE];
+    REQUIRE_OK(bd_catalog_new_recovery_sheet(cat, sheet, key), cat);
+    CHECK(bd_catalog_has_recovery_key(cat));
+    size_t n;
+    char *text = (char *)slurp(sheet, &n);
+    CHECK(text && strstr(text, "BRODALF recovery sheet") != NULL && strstr(text, "</html>") != NULL);
+    CHECK(text && key[0] && strstr(text, key) != NULL);
+    free(text);
+    text = (char *)slurp(at("s/sheet.html.brodalf-tmp"), &n);
+    CHECK(text && strcmp(text, "someone's own file") == 0);
+    free(text);
+    CHECK(!exists(at("s/sheet.html.1.brodalf-tmp")));
+    /* One that cannot be written: nothing is left, the key stays the one
+     * the sheet above holds. */
+    char key2[BD_RECOVERY_KEY_SIZE];
+    CHECK(bd_catalog_new_recovery_sheet(cat, at("s/no such folder/sheet.html"), key2) == BD_ERR_IO);
+    CHECK(key2[0] == '\0');
+    CHECK(!exists(at("s/no such folder")));
+    REQUIRE_OK(bd_catalog_unlock_recovery(cat, key), cat);
+    /* Written again over itself: whole, and no temp file left. */
+    REQUIRE_OK(bd_write_recovery_sheet(cat, sheet, NULL), cat);
+    text = (char *)slurp(sheet, &n);
+    CHECK(text && strstr(text, "</html>") != NULL);
+    free(text);
+    CHECK(!exists(at("s/sheet.html.1.brodalf-tmp")));
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -654,6 +694,7 @@ int main(void)
     test_damaged();
     test_cut_short_save();
     test_jobs_cut();
+    test_sheet();
 
     remove_tree(base);
     if (failures) {

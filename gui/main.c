@@ -5266,6 +5266,10 @@ static int collect_source(void *ctx, const bd_source_info *info)
 }
 
 static int g_tree_building; /* rebuild_tree is at work: what the tree selects meanwhile fills nothing */
+/* Drive letters that hold a backup root, as rebuild_tree last listed
+ * them: a disk plugged in or out there changes what the tree and the
+ * figures show of the root, whether or not it holds a BRODALF drive. */
+static DWORD g_root_letters;
 static void fill_files(const node_ref *folder, int64_t select_node);
 static void show_detail(void);
 static node_ref *files_selected(void);
@@ -5295,6 +5299,12 @@ static void rebuild_tree(void)
     TreeView_DeleteAllItems(g_tree);
     source_list l = {0};
     bd_list_sources(g_cat, collect_source, &l);
+    g_root_letters = 0;
+    for (int i = 0; i < l.n; i++) {
+        const char *p = l.paths[i];
+        if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
+            g_root_letters |= 1u << ((p[0] & ~0x20) - 'A');
+    }
     for (int i = 0; i < l.n; i++) {
         node_ref *r = calloc(1, sizeof(node_ref));
         if (r) {
@@ -21153,7 +21163,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;
                     if (dj->plugged_in) dj->arrived = ((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
-                    dj->changed_only = 1;
+                    /* A disk that holds a backup root: everything is read again. */
+                    dj->changed_only = !(((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters);
                     enqueue(dj);
                 }
             }

@@ -1769,6 +1769,7 @@ typedef struct job {
     int skip_figures;   /* another job is waiting: it reads the figures after it */
     int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
     int next_rows;      /* whether the tab showed: then its rows are read with the figures */
+    int64_t changes;    /* bd_catalog_changes as the job started */
     /* refresh: what a backup would copy, read for a command that asks about
      * it first, so a big database does not freeze the window; then the
      * command carries on with it once the job is done. */
@@ -4384,6 +4385,7 @@ static void start_next_job(void)
     j->next = NULL;
     j->next_media = g_next_media;
     j->next_rows = g_tab == TAB_NEXT;
+    j->changes = bd_catalog_changes(g_cat);
     InterlockedExchange(&g_stopping, 0);
     g_running_kind = j->kind;
     set_busy(1);
@@ -21114,9 +21116,16 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 return 0;
             }
             set_busy(0);
-            update_drives_label();
-            show_detail();
-            refresh_pages();
+            if (j->pr && g_cat && bd_catalog_changes(g_cat) == j->changes) {
+                /* Only what a backup would copy was read, and nothing
+                 * changed: the window stays as it is. */
+                show_detail();
+                if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
+            } else {
+                update_drives_label();
+                show_detail();
+                refresh_pages();
+            }
             /* What a command read first: the command carries on with it. */
             if (j->then && g_cat) {
                 g_ui_depth++; /* a job it asks for starts once it is done */

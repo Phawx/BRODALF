@@ -1333,6 +1333,11 @@ int bd_restore_dest_check(bd_catalog *cat, int64_t source_id, const char *dest, 
  * there is overwritten either way. */
 bd_status bd_restore_room(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                           const bd_restore_opts *opts, int64_t version_id, int64_t *bytes_needed, int64_t *bytes_free);
+/* The free space bd_restore_room gives as bytes_free for path, without
+ * planning the restore: for a caller that has the bytes needed from its
+ * own plan (the step bytes of bd_restore_plan_counts with the same
+ * arguments add up to bytes_needed). */
+int64_t bd_free_space_at(const char *path);
 
 /* ---- Ghost tree queries ---------------------------------------------- */
 
@@ -1522,11 +1527,31 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *out);
 typedef int (*bd_media_fn)(void *ctx, const bd_media_info *info);
 bd_status bd_list_media(bd_catalog *cat, bd_media_fn fn, void *ctx);
 
+/* One drive's row, as bd_list_media gives it; BD_ERR_NOT_FOUND if the
+ * catalog has no such drive. totals 0 skips the sums over its copies, which
+ * on a big catalog take most of the time: copies, bytes_held,
+ * oldest_check_ms and oldest_unread_ms are then 0 and check_due 0. */
+bd_status bd_media_get(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx);
+
+/* Every drive's row as bd_list_media gives it, without those sums (as
+ * bd_media_get with totals 0), for a caller that needs only their names
+ * and states. */
+bd_status bd_list_media_light(bd_catalog *cat, bd_media_fn fn, void *ctx);
+
 typedef int (*bd_source_fn)(void *ctx, const bd_source_info *info);
 typedef int (*bd_node_fn)(void *ctx, const bd_node_info *info);
 typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
 
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
+
+/* How many backup roots the catalog has, without the totals that
+ * bd_list_sources works out for each. */
+bd_status bd_count_sources(bd_catalog *cat, int64_t *count);
+
+/* A number that grows with every change written to the catalog (as
+ * bd_catalog_unsaved counts them); the same number twice means nothing was
+ * written in between. Which drives are plugged in is not a change. */
+int64_t bd_catalog_changes(bd_catalog *cat);
 
 /* Children of a folder; parent_node_id 0 lists the top of the source.
  * Folders come first, then files, each sorted by name. */

@@ -96,6 +96,8 @@ static int count_help(void *ctx, const bd_risk_help *i) { (void)i; ++*(int64_t *
 static int count_deleted(void *ctx, const bd_deleted_info *i) { (void)i; ++*(int64_t *)ctx; return 0; }
 static int count_node(void *ctx, const bd_node_info *i) { (void)i; ++*(int64_t *)ctx; return 0; }
 static int count_search(void *ctx, const bd_search_info *i) { (void)i; ++*(int64_t *)ctx; return 0; }
+static int count_media(void *ctx, const bd_media_info *i) { ++*(int64_t *)ctx; return i == NULL; }
+static int count_source(void *ctx, const bd_source_info *i) { (void)i; ++*(int64_t *)ctx; return 0; }
 static int count_impact(void *ctx, int64_t media_id, const char *label, int64_t items)
 {
     (void)media_id;
@@ -194,6 +196,32 @@ int main(int argc, char **argv)
     REQUIRE_OK(bd_media_status_get(cat, red, &ms), cat);
     timed("drive status, Red");
 
+    /* The drives table and Settings need every drive with its totals; the
+     * window's other places need one drive's name and state, or only how
+     * many roots there are. */
+    int64_t rows = 0;
+    REQUIRE_OK(bd_list_media(cat, count_media, &rows), cat);
+    timed("every drive, with totals");
+    CHECK(rows == 2);
+    rows = 0;
+    REQUIRE_OK(bd_list_media_light(cat, count_media, &rows), cat);
+    timed("every drive, no totals");
+    CHECK(rows == 2);
+    rows = 0;
+    REQUIRE_OK(bd_media_get(cat, red, 1, count_media, &rows), cat);
+    timed("Red alone, with totals");
+    rows = 0;
+    REQUIRE_OK(bd_media_get(cat, red, 0, count_media, &rows), cat);
+    timed("Red alone, no totals");
+    CHECK(rows == 1);
+    rows = 0;
+    REQUIRE_OK(bd_list_sources(cat, count_source, &rows), cat);
+    timed("every root, with totals");
+    int64_t roots = 0;
+    REQUIRE_OK(bd_count_sources(cat, &roots), cat);
+    timed("how many roots");
+    CHECK(rows == 1 && roots == 1);
+
     CHECK(bd_media_keep_free(cat, red) > bd_reserve_bytes(cat));
     timed("room kept free on Red");
 
@@ -214,6 +242,18 @@ int main(int argc, char **argv)
     int64_t count = 0, total = 0;
     REQUIRE_OK(bd_list_pending(cat, red, 0, count_pending, &count, &total), cat);
     timed("files a backup to Red would copy");
+    /* The Next backup tab: its 2,000 rows, then counted in all only when
+     * the list is cut. */
+    count = 0;
+    REQUIRE_OK(bd_list_pending(cat, red, 2000, count_pending, &count, NULL), cat);
+    timed("2,000 of them, not counted");
+    CHECK(count == 2000);
+    count = total = 0;
+    REQUIRE_OK(bd_list_pending(cat, 0, 2000, count_pending, &count, &total), cat);
+    timed("2,000 short of copies, counted");
+    count = 0;
+    REQUIRE_OK(bd_list_pending(cat, 0, 2000, count_pending, &count, NULL), cat);
+    timed("2,000 short of copies, not counted");
     count = 0;
     REQUIRE_OK(bd_list_changed_on_media(cat, 0, count_changed, &count), cat);
     timed("files changed on every drive");

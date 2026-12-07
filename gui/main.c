@@ -1698,6 +1698,8 @@ typedef struct {
     int64_t version_id; /* what it was going to put there */
 } conflict_row;
 
+static int64_t g_next_media; /* the Next backup tab's drive (see there) */
+
 typedef struct job {
     job_kind kind;
     int64_t media_id;   /* backup/check: a connected drive, or 0 with root */
@@ -1710,6 +1712,10 @@ typedef struct job {
     char *dest;         /* restore */
     int plugged_in;     /* drives: Windows said a drive was plugged in */
     int startup;        /* drives: the first look when BRODALF opens */
+    int scan_saves;     /* drives: the scan queued behind it saves and reads the figures (as a database opens) */
+    int changed_only;   /* drives: Windows said a drive came or went: drives plugged in already, at the
+                           same letter, and not among those that arrived, are not read again */
+    int unchanged;      /* drives, changed_only: no drive came or went and nothing was written */
     DWORD arrived;      /* drives: the drive letters Windows said arrived */
     wchar_t other[8][4]; /* drives: of those, disks that are not BRODALF drives */
     int n_other;
@@ -1718,6 +1724,7 @@ typedef struct job {
     int n_locked;
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
+    int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
     int64_t then_backup; /* scan: then back up to this drive */
     int then_all;       /* scan: then back up to every plugged-in drive */
     int64_t new_ids[16]; /* drives: drives connected by this job */
@@ -1761,6 +1768,13 @@ typedef struct job {
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
+    int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
+    int next_rows;      /* whether the tab showed: then its rows are read with the figures */
+    int64_t changes;    /* bd_catalog_changes as the job started */
+    int from_ok;        /* restore: from, the drives it restores from, as the dialog's plan found them, */
+    wchar_t from[300];
+    int64_t from_changes; /* with bd_catalog_changes and */
+    unsigned from_plugged; /* the drives plugged in (plugged_hash) then */
     /* refresh: what a backup would copy, read for a command that asks about
      * it first, so a big database does not freeze the window; then the
      * command carries on with it once the job is done. */
@@ -1800,7 +1814,7 @@ static void start_backup(job *b, int offer_scan);
 static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
 struct figures;
-static struct figures *read_figures(void);
+static struct figures *read_figures(int64_t next_media, int next_rows);
 /* ---- Task dialogs in the dark ------------------------------------------------
  *
  * Windows draws its task dialogs (TaskDialogIndirect: the questions whose
@@ -2834,7 +2848,7 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN };
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
 static int g_jp_act[2];
@@ -3403,6 +3417,20 @@ static void format_left(int64_t bytes_left, double rate, wchar_t *out, size_t n)
 
 typedef struct { wchar_t names[300]; int n; } restore_from;
 
+static int plugged_cb(void *ctx, const bd_media_info *m)
+{
+    if (m->connected) *(unsigned *)ctx = *(unsigned *)ctx * 31u + (unsigned)m->media_id * 2654435761u + 1u;
+    return 0;
+}
+
+/* Which drives are plugged in, hashed: the same number while none comes or goes. */
+static unsigned plugged_hash(void)
+{
+    unsigned h = 0;
+    if (g_cat) bd_list_media_light(g_cat, plugged_cb, &h);
+    return h;
+}
+
 static int restore_from_cb(void *ctx, const bd_restore_step *st)
 {
     restore_from *rf = ctx;
@@ -3506,6 +3534,15 @@ static int offline_root_cb(void *ctx, const bd_media_info *info)
     return 0;
 }
 
+/* Where the drives plugged in now are. */
+static int connected_root_cb(void *ctx, const bd_media_info *info)
+{
+    root_list *l = ctx;
+    if (info->connected && strcmp(info->kind, "drive") == 0 && info->last_root && info->last_root[0] && l->n < 256)
+        l->roots[l->n++] = xstrdup(info->last_root);
+    return 0;
+}
+
 typedef struct { int64_t ids[64]; int n; } id_list;
 
 /* Drives not plugged in whose place is a folder, not a whole drive (on a
@@ -3543,7 +3580,9 @@ static void run_drives(job *j)
 {
     int found = 0;
     id_list before = {{0}, 0}, after = {{0}, 0};
-    bd_list_media(g_cat, connected_drive_cb, &before);
+    bd_list_media_light(g_cat, connected_drive_cb, &before);
+    root_list was = {{0}, 0};
+    if (j->changed_only) bd_list_media_light(g_cat, connected_root_cb, &was);
     /* Drive letters first: a drive may come back under a different letter. */
     DWORD mask = GetLogicalDrives();
     for (int i = 2; i < 26; i++) { /* skip A: and B: */
@@ -3554,7 +3593,12 @@ static void run_drives(job *j)
         if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN || type == DRIVE_CDROM) continue;
         int64_t id;
         if (is_brodalf_drive(root)) {
-            if (try_connect(j, root, &id)) found++;
+            /* Plugged in already, here, and not what Windows said arrived:
+             * it was read when it was plugged in. */
+            int known = 0;
+            for (int k = 0; k < was.n && !(j->arrived & (1u << i)); k++)
+                if (was.roots[k] && _stricmp(was.roots[k], root) == 0) known = 1;
+            if (!known && try_connect(j, root, &id)) found++;
         } else if (j->n_locked < 8 && bd_media_locked(g_cat, root, &id) && (id || (j->arrived & (1u << i)))) {
             /* Locked by BitLocker: nothing on it can be read, so it is
              * neither a new disk nor a drive that was wiped. */
@@ -3567,9 +3611,10 @@ static void run_drives(job *j)
         }
     }
     /* Then folders and shares used as storage, where they were last seen. */
+    for (int k = 0; k < was.n; k++) free(was.roots[k]);
     root_list l;
     l.n = 0;
-    bd_list_media(g_cat, offline_root_cb, &l);
+    bd_list_media_light(g_cat, offline_root_cb, &l);
     for (int i = 0; i < l.n; i++) {
         int64_t id;
         if (l.roots[i] && is_brodalf_drive(l.roots[i]) && try_connect(j, l.roots[i], &id)) found++;
@@ -3584,7 +3629,7 @@ static void run_drives(job *j)
      * changed: the same folder on the other letters. */
     {
         id_list away = {{0}, 0};
-        bd_list_media(g_cat, offline_folder_cb, &away);
+        bd_list_media_light(g_cat, offline_folder_cb, &away);
         for (int i = 0; i < away.n; i++) {
             char *at = bd_media_find_elsewhere(g_cat, away.ids[i], job_log, j);
             int64_t id;
@@ -3592,12 +3637,12 @@ static void run_drives(job *j)
             free(at);
         }
     }
-    bd_list_media(g_cat, connected_drive_cb, &after);
+    bd_list_media_light(g_cat, connected_drive_cb, &after);
     for (int i = 0; i < after.n && j->n_new < 16; i++)
         if (!id_in(&before, after.ids[i])) j->new_ids[j->n_new++] = after.ids[i];
     (void)found;
     int plugged = 0;
-    bd_list_media(g_cat, count_plugged_cb, &plugged);
+    bd_list_media_light(g_cat, count_plugged_cb, &plugged);
     swprintf(j->summary, SUMMARY_LEN, plugged ? TN(plugged, L"%d backup drive is plugged in.", L"%d backup drives are plugged in.") : T(L"No backup drive is plugged in."),
              plugged);
 }
@@ -3615,22 +3660,28 @@ static int snapshot_cb(void *ctx, const bd_media_info *info)
     return 0;
 }
 
-/* Drop connected drives whose BRODALF folder is gone (drive unplugged). */
-static void forget_missing_drives(void)
+/* Drop connected drives whose BRODALF folder is gone (drive unplugged).
+ * How many were dropped. */
+static int forget_missing_drives(void)
 {
     media_snapshot s;
     s.n = 0;
-    bd_list_media(g_cat, snapshot_cb, &s);
+    int gone = 0;
+    bd_list_media_light(g_cat, snapshot_cb, &s);
     for (int i = 0; i < s.n; i++) {
         char path[1024];
         snprintf(path, sizeof(path), "%s%sBRODALF\\%s\\BRODALF.media", s.roots[i] ? s.roots[i] : "",
                  (s.roots[i] && s.roots[i][0] && s.roots[i][strlen(s.roots[i]) - 1] == '\\') ? "" : "\\",
                  bd_catalog_uuid(g_cat));
         wchar_t *w = widen(path);
-        if (!w || GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) bd_media_disconnect(g_cat, s.ids[i]);
+        if (!w || GetFileAttributesW(w) == INVALID_FILE_ATTRIBUTES) {
+            bd_media_disconnect(g_cat, s.ids[i]);
+            gone++;
+        }
         free(w);
         free(s.roots[i]);
     }
+    return gone;
 }
 
 static int conflict_cb(void *ctx, const bd_conflict_info *c)
@@ -3798,10 +3849,15 @@ static DWORD WINAPI worker(LPVOID arg)
     wchar_t size[64];
 
     switch (j->kind) {
-    case JOB_DRIVES:
-        forget_missing_drives();
+    case JOB_DRIVES: {
+        int64_t changes = bd_catalog_changes(g_cat);
+        int gone = forget_missing_drives();
         run_drives(j);
+        /* Nothing to read again for the window: the figures stay. */
+        j->unchanged = j->changed_only && !gone && !j->n_new && bd_catalog_changes(g_cat) == changes;
+        if (j->unchanged) j->skip_figures = 1;
         break;
+    }
     case JOB_SCAN: {
         bd_scan_stats st;
         bd_scan_opts so;
@@ -4125,11 +4181,19 @@ static DWORD WINAPI worker(LPVOID arg)
         {
             restore_from rf;
             memset(&rf, 0, sizeof(rf));
-            if (!j->version_id && !j->n_picks)
-                bd_restore_plan_ex(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
-            for (int i = 0; i < j->n_picks; i++)
-                bd_restore_plan_ex(g_cat, j->pick_src[i], j->pick_rel[i] ? j->pick_rel[i] : "",
-                                   j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
+            /* The drives the dialog's plan named, while no drive came or
+             * went and nothing changed since: planning again checks every
+             * file where it goes, which on a big restore takes a while. */
+            if (j->from_ok && !j->version_id && bd_catalog_changes(g_cat) == j->from_changes && plugged_hash() == j->from_plugged) {
+                swprintf(rf.names, 300, L"%ls", j->from);
+            } else {
+                if (!j->version_id && !j->n_picks)
+                    bd_restore_plan_ex(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
+                for (int i = 0; i < j->n_picks; i++)
+                    bd_restore_plan_ex(g_cat, j->pick_src[i], j->pick_rel[i] ? j->pick_rel[i] : "",
+                                       j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &ro, restore_from_cb, &rf, NULL,
+                                       NULL);
+            }
             wchar_t *dw = widen(j->dest);
             if (rf.names[0]) swprintf(g_job_dest, 400, T(L"Restoring from %ls into %ls"), rf.names, dw ? dw : L"");
             else swprintf(g_job_dest, 400, T(L"Restoring into %ls"), dw ? dw : L"");
@@ -4242,8 +4306,11 @@ static DWORD WINAPI worker(LPVOID arg)
     /* Which database copies went on which drives, and what plugging a
      * drive in read off it, go with the next save or the one as the
      * database closes: the copies on the drives are of the database as it
-     * is saved. */
-    if (bd_catalog_save_changes(g_cat) != BD_OK) {
+     * is saved. As a database opens, the drives job leaves the save and the
+     * figures to the scan queued behind it, which saves after every job
+     * anyway; if that scan is dropped (Stop), a save takes its place
+     * (stop_job). */
+    if (!j->scan_saves && bd_catalog_save_changes(g_cat) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         if (j->status == BD_OK) {
             j->status = BD_ERR_IO;
@@ -4258,9 +4325,9 @@ static DWORD WINAPI worker(LPVOID arg)
     /* What the window shows of the drives and files, read now while the
      * catalog is still the worker's. A refresh keeps the bar and its line
      * for the job before it. */
-    if (!j->skip_figures && !g_session_end) {
+    if (!j->skip_figures && !j->scan_saves && !g_session_end) {
         if (j->kind != JOB_REFRESH) post_busy_text(T(L"Updating the figures for your drives and files..."));
-        j->figs = read_figures();
+        j->figs = read_figures(j->next_media, j->next_rows);
     }
     PostMessageW(g_main, WM_APP_DONE, 0, (LPARAM)j);
     return 0;
@@ -4268,6 +4335,7 @@ static DWORD WINAPI worker(LPVOID arg)
 
 static void update_menus(void);
 static void layout(void);
+static job *new_job(job_kind kind);
 
 static int g_refocus; /* Stop had the focus when it was hidden */
 
@@ -4351,6 +4419,9 @@ static void start_next_job(void)
     job *j = g_queue;
     g_queue = j->next;
     j->next = NULL;
+    j->next_media = g_next_media;
+    j->next_rows = g_tab == TAB_NEXT;
+    j->changes = bd_catalog_changes(g_cat);
     InterlockedExchange(&g_stopping, 0);
     g_running_kind = j->kind;
     set_busy(1);
@@ -4420,6 +4491,7 @@ static void stop_job(void)
     /* A change waiting to be saved is still saved; a backup waiting for
      * what it would copy is dropped with the other jobs. */
     job *keep = NULL, **kept = &keep;
+    int save = 0;
     while (g_queue) {
         job *q = g_queue;
         g_queue = q->next;
@@ -4428,9 +4500,13 @@ static void stop_job(void)
             q->skip_figures = 0; /* the job that would have read them is gone */
             *kept = q;
             kept = &q->next;
-        } else
+        } else {
+            save |= q->saves_for;
             job_free(q);
+        }
     }
+    /* The drives job before a scan dropped here left its save to it. */
+    if (save && !keep) keep = new_job(JOB_REFRESH);
     g_queue = keep;
     if (focus_now() == g_stop) g_refocus = 1;
     EnableWindow(g_stop, FALSE);
@@ -4468,6 +4544,7 @@ static void enqueue(job *j)
             if (q->kind == JOB_DRIVES) {
                 q->plugged_in |= j->plugged_in;
                 q->arrived |= j->arrived;
+                q->changed_only &= j->changed_only;
                 job_free(j);
                 return;
             }
@@ -4477,6 +4554,7 @@ static void enqueue(job *j)
             if (q->kind == JOB_SCAN && q->bitrot >= j->bitrot) {
                 if (j->then_backup && !q->then_backup) q->then_backup = j->then_backup;
                 q->after_open |= j->after_open;
+                q->saves_for |= j->saves_for;
                 q->then_all |= j->then_all;
                 q->from_shadow |= j->from_shadow;
                 q->in_use_only &= j->in_use_only; /* a whole scan reads the files in use too */
@@ -5233,6 +5311,10 @@ static int collect_source(void *ctx, const bd_source_info *info)
 }
 
 static int g_tree_building; /* rebuild_tree is at work: what the tree selects meanwhile fills nothing */
+/* Drive letters that hold a backup root, as rebuild_tree last listed
+ * them: a disk plugged in or out there changes what the tree and the
+ * figures show of the root, whether or not it holds a BRODALF drive. */
+static DWORD g_root_letters;
 static void fill_files(const node_ref *folder, int64_t select_node);
 static void show_detail(void);
 static node_ref *files_selected(void);
@@ -5262,6 +5344,12 @@ static void rebuild_tree(void)
     TreeView_DeleteAllItems(g_tree);
     source_list l = {0};
     bd_list_sources(g_cat, collect_source, &l);
+    g_root_letters = 0;
+    for (int i = 0; i < l.n; i++) {
+        const char *p = l.paths[i];
+        if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
+            g_root_letters |= 1u << ((p[0] & ~0x20) - 'A');
+    }
     for (int i = 0; i < l.n; i++) {
         node_ref *r = calloc(1, sizeof(node_ref));
         if (r) {
@@ -5939,6 +6027,22 @@ static const drive_snap *find_drive(const drive_list *l, int64_t id)
     return NULL;
 }
 
+/* One drive alone, where the whole list is not needed: none if there is no
+ * such drive. totals 0 when its copies, bytes held and oldest check are
+ * not used (they are then 0, see bd_media_get). */
+static drive_list load_drive(int64_t id, int totals)
+{
+    drive_list l = {NULL, 0, 0};
+    if (id > 0) bd_media_get(g_cat, id, totals, drive_snap_cb, &l);
+    return l;
+}
+
+/* Adds drive id to l, without its totals, unless l has it already. */
+static void add_drive_light(drive_list *l, int64_t id)
+{
+    if (id > 0 && !find_drive(l, id)) bd_media_get(g_cat, id, 0, drive_snap_cb, l);
+}
+
 /* ---- Figures for the window ----------------------------------------------
  *
  * What a backup to each plugged-in drive would copy, where each drive and
@@ -5978,7 +6082,19 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
+    /* The Next backup tab's rows, for the drive it showed as the job
+     * started (pend_media, 0 any drive), read when the catalog was as
+     * changes says (bd_catalog_changes): the tab shows them while both
+     * still hold, rather than reading them again itself. pend_total is how
+     * many there are in all, counted only when NEXT_ROWS cut the list. */
+    int64_t changes;
+    int has_pend;
+    int64_t pend_media, pend_total;
+    bd_pending_info *pend;
+    int n_pend, cap_pend;
 } figures;
+
+#define NEXT_ROWS 2000 /* the Next backup tab's rows at most */
 
 /* The full copies, read during a backup (post_live_sets). */
 typedef struct {
@@ -6018,8 +6134,9 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
     return 0;
 }
 
-/* On the worker thread: which drives each full copy is on, by name. */
-static void read_set_names(wchar_t (*on)[160], const drive_list *dl, bd_set_drive *sd, int *nsd)
+/* On the worker thread: which drives each full copy is on, by name. With
+ * add, a drive dl does not have is added to it, without its totals. */
+static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_drive *sd, int *nsd)
 {
     for (int i = 0; i < MAX_SET_BARS; i++) on[i][0] = 0;
     int n = 0;
@@ -6027,6 +6144,7 @@ static void read_set_names(wchar_t (*on)[160], const drive_list *dl, bd_set_driv
     if (bd_backup_set_drives(g_cat, sd, 96, &n) != BD_OK) return;
     if (n > 96) n = 96;
     *nsd = n;
+    for (int i = 0; add && i < n; i++) add_drive_light(dl, sd[i].media_id);
     for (int k = 1; k <= MAX_SET_BARS; k++) {
         int total = 0, seen = 0;
         for (int i = 0; i < n; i++)
@@ -6047,17 +6165,44 @@ static void read_set_names(wchar_t (*on)[160], const drive_list *dl, bd_set_driv
 }
 
 static figures *g_figs; /* the window's: the last ones read */
+static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
 
 static void figures_free(figures *f)
 {
     if (!f) return;
     free(f->dl.items);
     free(f->d);
+    for (int i = 0; i < f->n_pend; i++) {
+        free((char *)f->pend[i].source_name);
+        free((char *)f->pend[i].rel_path);
+    }
+    free(f->pend);
     free(f);
 }
 
-/* On the worker thread, with the catalog its own. */
-static figures *read_figures(void)
+/* A Next backup row, kept with the figures. */
+static int pend_keep_cb(void *ctx, const bd_pending_info *p)
+{
+    figures *f = ctx;
+    if (f->n_pend == f->cap_pend) {
+        int cap = f->cap_pend ? f->cap_pend * 2 : 256;
+        bd_pending_info *grown = realloc(f->pend, sizeof(*grown) * (size_t)cap);
+        if (!grown) return f->has_pend = 0, 1;
+        f->pend = grown;
+        f->cap_pend = cap;
+    }
+    bd_pending_info *k = &f->pend[f->n_pend];
+    *k = *p;
+    k->source_name = xstrdup(p->source_name ? p->source_name : "");
+    k->rel_path = xstrdup(p->rel_path ? p->rel_path : "");
+    f->n_pend++;
+    if (!k->source_name || !k->rel_path) return f->has_pend = 0, 1;
+    return 0;
+}
+
+/* On the worker thread, with the catalog its own. next_rows: also the
+ * Next backup tab's rows, for next_media. */
+static figures *read_figures(int64_t next_media, int next_rows)
 {
     figures *f = calloc(1, sizeof(*f));
     if (!f) return NULL;
@@ -6083,31 +6228,43 @@ static figures *read_figures(void)
     }
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
     f->has_sets = bd_backup_sets(g_cat, f->sets, MAX_SET_BARS, &f->n_sets) == BD_OK;
-    if (f->has_sets) read_set_names(f->set_on, &f->dl, f->sd, &f->nsd);
+    if (f->has_sets) read_set_names(f->set_on, &f->dl, 0, f->sd, &f->nsd);
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     bd_list_sources(g_cat, fig_source_cb, f);
+    f->pend_media = next_media;
+    f->has_pend = next_rows;
+    if (f->has_pend && bd_list_pending(g_cat, next_media, NEXT_ROWS, pend_keep_cb, f, NULL) != BD_OK) f->has_pend = 0;
+    if (f->has_pend && f->n_pend >= NEXT_ROWS && bd_list_pending(g_cat, next_media, NEXT_ROWS, NULL, NULL, &f->pend_total) != BD_OK)
+        f->has_pend = 0;
+    f->changes = bd_catalog_changes(g_cat);
     return f;
 }
 
 /* On the worker thread, during a backup, right after copies were recorded:
- * the full copies as they are now, for the bars. Read at most once a
- * second, since a backup of many small files records often. */
+ * the full copies as they are now, for the bars. On a big catalog reading
+ * them takes a while (about 0.7 s at 100,000 files), and the backup waits
+ * for it, so they are read again only after twenty times as long as the
+ * last read took, and at least a second apart: the bars cost the backup
+ * about a twentieth of its time at most. The figures read at the end of
+ * the job have them exact. */
 static void post_live_sets(void)
 {
-    static ULONGLONG last;
-    ULONGLONG now = GetTickCount64();
-    if (last && now - last < 1000) return;
-    last = now;
+    static ULONGLONG next;
+    ULONGLONG start = GetTickCount64();
+    if (start < next) return;
+    next = start + 1000;
     sets_msg *m = calloc(1, sizeof(*m));
     if (!m) return;
     if (bd_backup_sets(g_cat, m->sets, MAX_SET_BARS, &m->n) != BD_OK) {
         free(m);
         return;
     }
-    drive_list dl = load_drives();
-    read_set_names(m->on, &dl, m->sd, &m->nsd);
+    drive_list dl = {NULL, 0, 0};
+    read_set_names(m->on, &dl, 1, m->sd, &m->nsd);
     free(dl.items);
+    ULONGLONG end = GetTickCount64(), took = end - start;
+    if (took * 20 > 1000) next = end + took * 20;
     if (!PostMessageW(g_main, WM_APP_SETS, 0, (LPARAM)m)) free(m);
 }
 
@@ -6671,7 +6828,9 @@ static void show_detail(void)
     if (!r->is_dir) {
         copy_list cl = {NULL, 0, 0};
         bd_list_copies(g_cat, r->node_id, copy_snap_cb, &cl);
-        drive_list dl = load_drives();
+        /* The drives its copies are on: their names and where they are. */
+        drive_list dl = {NULL, 0, 0};
+        for (int i = 0; i < cl.n; i++) add_drive_light(&dl, cl.items[i].c.media_id);
         int versions = 0, current = 0;
         for (int i = 0; i < cl.n; i++) {
             if (cl.items[i].c.version_no > versions) versions = cl.items[i].c.version_no;
@@ -8375,7 +8534,7 @@ static int show_changed_known(int64_t media_id, int everywhere)
     /* A new drive holds too few files to compare: the changes since their
      * copies on any drive were made, as the warning counted them. */
     g_table_everywhere = everywhere;
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(media_id, 0);
     const drive_snap *d = find_drive(&dl, media_id);
     if (d && d->connected && !d->lost_ms && !test_holds(d)) { /* not plugged in: nothing to back up to now */
         wchar_t *w = widen(d->label);
@@ -9089,14 +9248,22 @@ static int media_one_cb(void *ctx, const bd_media_info *m)
     return 1;
 }
 
+/* One drive's row into o; totals 0 when only its name and state are
+ * needed (its copies, bytes held and oldest check are then 0 and check_due
+ * 0, see bd_media_get). o->found 0 if there is no such drive. */
+static void media_get(int64_t id, int totals, media_one *o)
+{
+    memset(o, 0, sizeof(*o));
+    o->id = id;
+    if (id > 0) bd_media_get(g_cat, id, totals, media_one_cb, o);
+}
+
 /* A drive's name alone, for a progress line ("Blue WD 4TB"), and whether
  * it is an extra place. On the worker thread. */
 static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     wchar_t *w = widen(o.found ? o.label : "?");
     swprintf(out, cap, L"%ls", w ? w : L"?");
     free(w);
@@ -9258,9 +9425,7 @@ static void offer_read_back(const job *j)
     int n = 0;
     for (int i = 0; i < g_n_readback; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = g_readback_ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(g_readback_ids[i], 0, &o);
         if (!o.found || !o.info.connected || o.info.lost_ms) continue;
         wchar_t name[600];
         drive_name(o.label, o.location, name, 600);
@@ -9297,9 +9462,7 @@ static void read_back_new(void)
     show_read_back(0);
     for (int i = 0; i < n; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(ids[i], 0, &o);
         if (!o.found || !o.info.connected) continue;
         /* An encrypted drive needs the passphrase: asked once. */
         if (media_encryption(ids[i]).encrypted &&
@@ -9325,9 +9488,7 @@ static void read_back_new(void)
 static void check_drive(int64_t id)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return;
     wchar_t name[600], content[1400], since[64], verify[400];
     drive_name(o.label, o.location, name, 600);
@@ -9428,9 +9589,7 @@ static int restore_wants_passphrase(const job *j)
 static void media_name(int64_t id, wchar_t *out, size_t cap)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     drive_name(o.found ? o.label : "the drive", o.found ? o.location : "", out, cap);
 }
 
@@ -9488,9 +9647,7 @@ static void start_backup(job *b, int offer_scan)
     wchar_t name[600];
     media_name(b->media_id, name, 600);
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = b->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(b->media_id, 0, &o);
     if (o.found && o.info.lost_ms) {
         wchar_t m[1000];
         swprintf(m, 1000, T(L"%ls is marked %ls, so nothing is backed up to it. If it is back and working, open Drives..., choose it "
@@ -9512,9 +9669,7 @@ static void backup_previewed(job *p)
     wchar_t name[600];
     media_name(b->media_id, name, 600);
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = b->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(b->media_id, 0, &o);
     for (int first = 1;; first = 0) {
         /* Asked again: what it copies now, read on the worker again. */
         if (!first) { backup_preview_later(b, offer_scan, asked_key, pr->changes_ok); return; }
@@ -9729,11 +9884,21 @@ static void after_backup(job *j)
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
 }
 
-typedef struct { wtext t; int n; int any_offline; int64_t ids[64]; int nid; } plan_text;
+typedef struct {
+    wtext t;
+    int n;
+    int any_offline;
+    int64_t ids[64];
+    int nid;
+    int64_t bytes;    /* what the files restored take (as bd_restore_room counts them) */
+    restore_from rf;  /* the plugged-in drives it restores from, by name */
+} plan_text;
 
 static int plan_text_cb(void *ctx, const bd_restore_step *st)
 {
     plan_text *p = ctx;
+    p->bytes += st->bytes;
+    restore_from_cb(&p->rf, st);
     wchar_t name[600], size[64];
     drive_name(st->label, st->location, name, 600);
     format_bytes(st->bytes, size, 64);
@@ -9933,7 +10098,8 @@ static void continue_restore(void)
 static void advise_new_drives(const job *j)
 {
     if (!j->n_new) return;
-    drive_list dl = load_drives();
+    drive_list dl = {NULL, 0, 0};
+    for (int i = 0; i < j->n_new; i++) add_drive_light(&dl, j->new_ids[i]);
     for (int i = 0; i < j->n_new; i++) {
         const drive_snap *d = find_drive(&dl, j->new_ids[i]);
         const wchar_t *advice = d ? replace_advice(d) : NULL;
@@ -10045,9 +10211,7 @@ static int locked_message(const wchar_t *root, int64_t id)
     if (towupper(root[0]) >= L'C' && towupper(root[0]) <= L'Z') g_locked |= 1u << (towupper(root[0]) - L'A');
     wchar_t name[600] = L"", head[900], content[900];
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    if (id) bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     if (o.found) {
         drive_name(o.label, o.location, name, 600);
         swprintf(head, 900, T(L"%ls is locked by BitLocker: unlock it in Explorer"), name);
@@ -10106,9 +10270,7 @@ static void after_locked(const job *j)
         } else if (!(g_locked & (1u << bit))) {
             g_locked |= 1u << bit;
             media_one o;
-            memset(&o, 0, sizeof(o));
-            o.id = j->locked_id[i];
-            bd_list_media(g_cat, media_one_cb, &o);
+            media_get(j->locked_id[i], 0, &o);
             if (!o.found) continue;
             wchar_t name[600], line[1200];
             drive_name(o.label, o.location, name, 600);
@@ -10131,9 +10293,7 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     int64_t id = 0;
     if (bd_media_match_disk(g_cat, root8, &id) != BD_OK || !id) return 0;
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return 0;
     wchar_t name[600], head[800], content[1600];
     drive_name(o.label, o.location, name, 600);
@@ -10305,9 +10465,7 @@ static void offer_new_disk(const wchar_t *root)
 static void offer_leftovers(job *j)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = j->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(j->media_id, 0, &o);
     wchar_t name[600], msg[1400];
     drive_name(o.found ? o.label : "", o.found ? o.location : "", name, 600);
     swprintf(msg, 1400, TN(j->leftovers, L"Remove the half-written file BRODALF left on %ls?\n\nA copy to it stopped partway, "
@@ -10325,18 +10483,6 @@ static void offer_leftovers(job *j)
                  (long long)removed);
         log_append(line);
     }
-}
-
-/* Drives offered a check this time BRODALF runs: offered once each. */
-static int64_t g_check_offered[64];
-static int g_n_check_offered;
-
-static int check_offered(int64_t id)
-{
-    for (int i = 0; i < g_n_check_offered; i++)
-        if (g_check_offered[i] == id) return 1;
-    if (g_n_check_offered < 64) g_check_offered[g_n_check_offered++] = id;
-    return 0;
 }
 
 /* Drives whose copy of the database was offered or warned about this
@@ -10452,11 +10598,8 @@ static void offer_suspect_check(int64_t id)
         return;
     }
     if (g_n_suspect_offered < 64) g_suspect_offered[g_n_suspect_offered++] = id;
-    check_offered(id); /* this asks about a check already */
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     wchar_t name[600], main_text[800], content[2400];
     drive_name(o.label, o.location, name, 600);
     wchar_t *r = widen(root), *w = widen(other);
@@ -10507,11 +10650,8 @@ static int g_n_found_check;
 static void offer_found_check(int64_t id)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return;
-    check_offered(id); /* the check due is asked about here */
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     wchar_t name[600], main_text[800], when[96], last[600], content[1800];
@@ -10596,13 +10736,11 @@ static int unknown_is_tested_drive(const wchar_t *root)
 
 static void after_drives(job *j)
 {
-    int64_t due[16], waiting[16];
-    int n_due = 0, n_waiting = 0;
+    int64_t waiting[16];
+    int n_waiting = 0;
     for (int i = 0; i < j->n_new; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = j->new_ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(j->new_ids[i], 0, &o);
         if (!o.found) continue;
         wchar_t name[600], line[1400];
         drive_name(o.label, o.location, name, 600);
@@ -10613,8 +10751,6 @@ static void after_drives(job *j)
                           L"choose it and press Found it."), 1399 - wcslen(line));
         else if (o.info.drive_test == BD_DRIVE_TEST_WAITING && !o.info.secondary && n_waiting < 16)
             waiting[n_waiting++] = o.id; /* its test data first; a check can wait */
-        else if (o.info.check_due && n_due < 16)
-            due[n_due++] = o.id;
         if (g_pending.active && pending_needs(o.id))
             wcsncat(line, T(L" It holds files for the restore that is waiting: press Restore... to continue it."), 1399 - wcslen(line));
         log_append(line);
@@ -10645,20 +10781,8 @@ static void after_drives(job *j)
         swprintf(msg, 1200, T(L"%ls is plugged in again, and its test data waits to be read back.\n\nRead it back now?"), name);
         if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Read it back now"), T(L"Not now")) == IDYES) enqueue_test(waiting[i], 2);
     }
-    for (int i = 0; i < n_due; i++) {
-        if (check_offered(due[i])) continue;
-        media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = due[i];
-        bd_list_media(g_cat, media_one_cb, &o);
-        wchar_t name[600], since[64], msg[1200];
-        drive_name(o.label, o.location, name, 600);
-        format_time_ms(o.info.oldest_check_ms, since, 64);
-        swprintf(msg, 1200, T(L"%ls is due for a check: some of its copies have not been checked since %ls.\n\n"
-                            L"Check every copy on it now? It changes nothing on the drive. (No: BRODALF does not ask again until "
-                            L"it is opened again.)"), name, since);
-        if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Check it now"), T(L"Not now")) == IDYES) enqueue_check(due[i]);
-    }
+    /* A drive due for a check is not asked about: the warnings say so,
+     * with Check, and can be closed. */
     after_locked(j);
     if (j->n_other == 1 && unknown_is_tested_drive(j->other[0])) return;
     for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
@@ -12119,9 +12243,7 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     TASKDIALOG_BUTTON b[4];
     int nb = 0;
     for (int i = 0; i < n; i++) {
-        memset(&o[i], 0, sizeof(o[i]));
-        o[i].id = ids[i];
-        bd_list_media(g_cat, media_one_cb, &o[i]);
+        media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
         wchar_t seen[96], size[64] = L"", line[400];
         drive_name(o[i].label, o[i].location, name[i], 600);
@@ -12266,18 +12388,11 @@ static void cmd_check(void)
 }
 
 /* How many backup roots the database has. */
-static int count_roots_cb(void *ctx, const bd_source_info *s)
-{
-    (void)s;
-    (*(int *)ctx)++;
-    return 0;
-}
-
 static int root_count(void)
 {
-    int n = 0;
-    bd_list_sources(g_cat, count_roots_cb, &n);
-    return n;
+    int64_t n = 0;
+    bd_count_sources(g_cat, &n);
+    return (int)n;
 }
 
 /* Before a restore into dest: a backup root, or a drive's copies, is said
@@ -12458,7 +12573,9 @@ static void restore_selection(int whole, int64_t source_id)
         if (!go) { free(p.t.p); free(dest); return; }
     }
     free(p.t.p);
-    if (!restore_room_ok(r->source_id, rel, dest, &ro, 0)) { free(dest); return; }
+    /* Whether it fits, from the plan above rather than a plan of its own
+     * (bd_restore_room). */
+    if (!restore_fits(p.bytes, bd_free_space_at(dest), dest)) { free(dest); return; }
     job *j = new_job(JOB_RESTORE);
     if (!j) { free(dest); return; }
     j->source_id = r->source_id;
@@ -12466,6 +12583,10 @@ static void restore_selection(int whole, int64_t source_id)
     j->dest = dest;
     j->with_deleted = ro.with_deleted;
     j->keep_both = ro.keep_both;
+    j->from_ok = 1;
+    swprintf(j->from, 300, L"%ls", p.rf.names);
+    j->from_changes = bd_catalog_changes(g_cat);
+    j->from_plugged = plugged_hash();
     /* A whole root, restored because it could not be found. */
     j->offer_root = whole ? source_id : 0;
     forget_pending();
@@ -12732,12 +12853,21 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
-/* Sums the plan of several restores by drive. */
-typedef struct { int64_t id[64], files[64], bytes[64]; int connected[64]; wchar_t name[64][300]; int n, other; } del_plan;
+/* Sums the plan of several restores by drive; all_bytes and rf as in plan_text. */
+typedef struct {
+    int64_t id[64], files[64], bytes[64];
+    int connected[64];
+    wchar_t name[64][300];
+    int n, other;
+    int64_t all_bytes;
+    restore_from rf;
+} del_plan;
 
 static int del_plan_cb(void *ctx, const bd_restore_step *st)
 {
     del_plan *p = ctx;
+    p->all_bytes += st->bytes;
+    restore_from_cb(&p->rf, st);
     int i = 0;
     while (i < p->n && p->id[i] != st->media_id) i++;
     if (i == p->n) {
@@ -12832,20 +12962,19 @@ static void cmd_deleted(void)
         if (!go) goto out;
     }
     {
-        int64_t need = 0, freeb = -1;
-        for (int i = 0; i < n; i++) {
-            int64_t one = 0, f = -1;
-            char *d = pick_dest(dest, picks[i].root, several);
-            if (d && bd_restore_room(g_cat, picks[i].source_id, picks[i].rel, d, &ro, 0, &one, &f) == BD_OK) {
-                need += one;
-                if (freeb < 0) freeb = f;
-            }
-            free(d);
-        }
-        if (!restore_fits(need, freeb, dest)) goto out;
+        /* Whether it fits, from the plan above (bd_restore_room would plan
+         * each again). */
+        char *d = pick_dest(dest, picks[0].root, several);
+        int64_t freeb = d ? bd_free_space_at(d) : -1;
+        free(d);
+        if (!restore_fits(p->all_bytes, freeb, dest)) goto out;
     }
     job *j = new_job(JOB_RESTORE);
     if (!j) goto out;
+    j->from_ok = 1;
+    swprintf(j->from, 300, L"%ls", p->rf.names);
+    j->from_changes = bd_catalog_changes(g_cat);
+    j->from_plugged = plugged_hash();
     j->pick_src = calloc((size_t)n, sizeof(int64_t));
     j->pick_rel = calloc((size_t)n, sizeof(char *));
     j->pick_dest = calloc((size_t)n, sizeof(char *));
@@ -13680,7 +13809,7 @@ static void mark_found_ui(const drive_snap *d)
 /* The drive details dialog: name, where it is kept, lost or found. */
 static void edit_drive(int64_t id)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 1);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     g_edit_drive = d;
@@ -13894,7 +14023,7 @@ static void drive_test_ui(const drive_snap *d)
 
 static void drive_action(int64_t id, int action)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 1);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     if (action == 0 && !d->lost_ms && d->drive_test == BD_DRIVE_TEST_WAITING) {
@@ -14500,11 +14629,11 @@ static void search_fit_cols(void)
     ListView_SetColumnWidth(g_results, HC_WHERE, LVSCW_AUTOSIZE_USEHEADER);
 }
 
-/* While a job has the database (the scan when it opens, say), a search
- * runs on a thread of its own: the database answers it between the job's
- * own steps, as it stands then (bd_search), and the window does not wait.
- * Its results come back as WM_APP_SEARCH. One runs at a time; typing more
- * meanwhile runs the newest text once it is done. */
+/* A search runs on a thread of its own, so the window does not wait for
+ * it, with a job running or not: the database answers it as one step
+ * (bd_search), between a job's own steps while one runs, as it stands
+ * then. Its results come back as WM_APP_SEARCH. One runs at a time; typing
+ * more meanwhile runs the newest text once it is done. */
 typedef struct {
     int64_t node_id, source_id, size, mtime_ns;
     int is_dir;
@@ -14585,18 +14714,20 @@ static void search_join(void)
     g_search_thread = NULL;
 }
 
-static void search_start(const char *text)
+/* 1 if the search is under way on its thread. */
+static int search_start(const char *text)
 {
     search_run *s = calloc(1, sizeof(search_run));
     if (s) s->text = xstrdup(text);
     if (!s || !s->text) {
         search_run_free(s);
-        return;
+        return 0;
     }
     s->gen = InterlockedIncrement(&g_search_gen);
     s->cat = g_cat;
     g_search_thread = CreateThread(NULL, 0, search_thread, s, 0, NULL);
     if (!g_search_thread) search_run_free(s);
+    return g_search_thread != NULL;
 }
 
 /* What was found, said in the details, and the results shown in place of
@@ -14677,7 +14808,7 @@ static void run_search(void)
     GetWindowTextW(g_search, text, 256);
     const wchar_t *p = text;
     while (*p == L' ') p++;
-    if (*p && g_busy && g_search_thread) {
+    if (*p && g_search_thread) {
         /* One is still looking: it stops, and the newest text is
          * searched for once it has. */
         InterlockedIncrement(&g_search_gen);
@@ -14699,18 +14830,19 @@ static void run_search(void)
         return;
     }
     char *u = narrow(text);
-    if (g_busy) {
-        /* The job has the database: search it on a thread of its own. */
+    if ((u && search_start(u)) || g_busy) {
+        /* Its results come when it is done; with no thread for it, when
+         * the job is (its end searches again). */
         search_note(T(L"Searching..."));
         SendMessageW(g_results, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(g_results, NULL, TRUE);
         ShowWindow(g_files, SW_HIDE);
         ShowWindow(g_files_info, SW_HIDE);
         ShowWindow(g_results, SW_SHOW);
-        if (u && !g_search_thread) search_start(u);
         free(u);
         return;
     }
+    /* No thread could be made: search here. */
     if (u) bd_search(g_cat, u, 500, search_cb, NULL);
     free(u);
     search_show(p);
@@ -15450,7 +15582,6 @@ static void mark_name(const bd_mark_info *m, wchar_t *out, size_t cap)
 
 /* Next backup ---------------------------------------------------------- */
 
-#define NEXT_ROWS 2000
 #define MAX_COPY_COLS 8
 typedef struct { HWND lv; int sets, drive, goal_copies, goal_places; } next_fill;
 
@@ -15508,9 +15639,38 @@ static int left_out_line_cb(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
+/* What the Next backup tab shows comes from these: while none of them
+ * changes, filling it again would show the same, so it is not. */
+typedef struct {
+    bd_catalog *cat;
+    int64_t changes, media;
+    unsigned figs_gen, plugged; /* plugged: the drives plugged in, hashed */
+    int unlocked, day;          /* day: "today at" and "yesterday at" change at midnight */
+} next_key;
+static next_key g_next_shown;
+
+static void next_key_now(next_key *k)
+{
+    memset(k, 0, sizeof(*k));
+    k->cat = g_cat;
+    if (!g_cat) return;
+    k->changes = bd_catalog_changes(g_cat);
+    k->media = g_next_media;
+    k->figs_gen = g_figs_gen;
+    k->unlocked = bd_catalog_is_unlocked(g_cat);
+    k->plugged = plugged_hash();
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    k->day = now.wYear * 10000 + now.wMonth * 100 + now.wDay;
+}
+
 static void fill_next(void)
 {
     HWND combo = CTL(ID_NEXT_FOR), lv = CTL(ID_NEXT_LIST), ed = CTL(ID_NEXT_TEXT);
+    next_key key;
+    next_key_now(&key);
+    if (g_cat && memcmp(&key, &g_next_shown, sizeof(key)) == 0) return;
+    memset(&g_next_shown, 0, sizeof(g_next_shown));
     g_filling++;
     SendMessageW(combo, CB_RESETCONTENT, 0, 0);
     SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
@@ -15530,7 +15690,8 @@ static void fill_next(void)
     tg.copies = 2;
     tg.places = 2;
     bd_target_get(g_cat, &tg);
-    drive_list dl = load_drives();
+    drive_list dl = {NULL, 0, 0};
+    bd_list_media_light(g_cat, drive_snap_cb, &dl); /* names and states: no totals */
     {
         wchar_t any[200];
         swprintf(any, 200, T(L"Any drive: every file short of %d copies in %d places"), tg.copies, tg.places);
@@ -15732,7 +15893,15 @@ static void fill_next(void)
 
     next_fill f = {lv, sets, drive, tg.copies, tg.places};
     int64_t total = 0;
-    bd_list_pending(g_cat, g_next_media, NEXT_ROWS, next_row_cb, &f, &total);
+    /* The rows read with the figures, while the catalog is as it was then;
+     * else read now, and counted in all only when the list is cut. */
+    if (g_figs && g_figs->has_pend && g_figs->pend_media == g_next_media && g_figs->changes == key.changes) {
+        for (int i = 0; i < g_figs->n_pend; i++) next_row_cb(&f, &g_figs->pend[i]);
+        total = g_figs->pend_total;
+    } else {
+        bd_list_pending(g_cat, g_next_media, NEXT_ROWS, next_row_cb, &f, NULL);
+        if (g_next_nrows >= NEXT_ROWS) bd_list_pending(g_cat, g_next_media, NEXT_ROWS, NULL, NULL, &total);
+    }
     if (total > g_next_nrows)
         wadd(&t, T(L"\r\nThe list shows the first %d of %lld files, by backup root and path."), g_next_nrows, (long long)total);
     set_edit_text(ed, t.p ? t.p : L"");
@@ -15740,6 +15909,8 @@ static void fill_next(void)
     SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(lv, NULL, TRUE);
     g_filling--;
+    /* g_next_media may have changed above (the drive chosen is gone). */
+    next_key_now(&g_next_shown);
     /* The text box is as tall as its lines: more room for the list. */
     if (next_text_lines() != g_next_text_lines) layout_pages();
 }
@@ -16233,7 +16404,7 @@ static void local_detail(void)
                                        L"folder on one."));
         return;
     }
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(g_local_rows[r].id, 1);
     const drive_snap *d = find_drive(&dl, g_local_rows[r].id);
     if (d) {
         wtext t = {NULL, 0, 0};
@@ -17282,7 +17453,7 @@ static void cmd_add_place(void)
 
 static void cmd_place_limit(int64_t id)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 0);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     wchar_t *l = widen(d->label);
@@ -19307,6 +19478,14 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
     } else if (stopped) {
         g_jp_state = JP_STOPPED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_stop_title[k]));
+        if (j->kind == JOB_SCAN) {
+            /* What a stopped scan leaves, said here, where it can be closed. */
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls",
+                     T(L"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far "
+                       L"found. Scan again when you can."));
+            g_jp_act[0] = JA_SCAN;
+            SetWindowTextW(g_jp_btn[0], T(L"Scan now"));
+        }
     } else if (j->status != BD_OK) {
         g_jp_state = JP_FAILED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_fail_title[k]));
@@ -19364,6 +19543,9 @@ static void jp_action(int k)
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_OPEN_DEST:
         if (g_jp_dest[0]) show_in_explorer(g_jp_dest);
+        break;
+    case JA_SCAN:
+        if (g_cat) enqueue(new_job(JOB_SCAN));
         break;
     }
 }
@@ -20923,6 +21105,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_SETS: {
         sets_msg *m = (sets_msg *)lp;
         if (!g_figs) g_figs = calloc(1, sizeof(*g_figs));
+        g_figs_gen++;
         if (g_figs && g_cat) {
             g_figs->has_sets = 1;
             g_figs->n_sets = m->n;
@@ -20956,6 +21139,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             figures_free(g_figs);
             g_figs = j->figs;
             j->figs = NULL;
+            g_figs_gen++;
         }
         if (j->kind == JOB_REFRESH) {
             /* A change was saved: the figures are new, the tree is as it was. */
@@ -20978,9 +21162,16 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 return 0;
             }
             set_busy(0);
-            update_drives_label();
-            show_detail();
-            refresh_pages();
+            if (j->pr && g_cat && bd_catalog_changes(g_cat) == j->changes) {
+                /* Only what a backup would copy was read, and nothing
+                 * changed: the window stays as it is. */
+                show_detail();
+                if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
+            } else {
+                update_drives_label();
+                show_detail();
+                refresh_pages();
+            }
             /* What a command read first: the command carries on with it. */
             if (j->then && g_cat) {
                 g_ui_depth++; /* a job it asks for starts once it is done */
@@ -20999,6 +21190,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * answered, the buttons stay disabled and nothing new starts. */
         g_ui_depth++;
         InterlockedExchange(&g_busy, 0);
+        /* A drive came or went, yet nothing changed: the window stays as it
+         * is, unless the questions below change something. */
+        int64_t unchanged = j->unchanged && g_cat ? bd_catalog_changes(g_cat) : -1;
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
@@ -21027,18 +21221,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         update_drives_label();
-        rebuild_tree();
+        if (!j->unchanged) rebuild_tree();
         show_detail();
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
         if (stopping) {
-            /* Nothing follows a job the user stopped, but a stopped scan
-             * leaves the backup working from what the last scans found. */
-            if (j->kind == JOB_SCAN)
-                MessageBoxW(hwnd, T(L"The scan was stopped before it finished, so BRODALF may not know about every new or changed "
-                                  L"file yet. A backup now copies what the scans so far found.\n\nScan again when you can, so your "
-                                  L"backups are as up to date as possible."),
-                            APP_NAME, MB_ICONINFORMATION);
+            /* Nothing follows a job the user stopped. What a stopped scan
+             * leaves the backup working from, the job panel says (jp_result). */
         } else {
             if (j->status == BD_ERR_PASSPHRASE && (j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY) &&
                 unlock_ui(T(L"Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the "
@@ -21106,7 +21295,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         set_busy(0);
         update_drives_label();
-        refresh_pages();
+        if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
+            if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
+        } else
+            refresh_pages();
         start_next_job();
         return 0;
     }
@@ -21119,6 +21311,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;
                     if (dj->plugged_in) dj->arrived = ((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
+                    /* A disk that holds a backup root: everything is read again. */
+                    dj->changed_only = !(((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters);
                     enqueue(dj);
                 }
             }
@@ -21361,6 +21555,7 @@ static void close_database(void)
     g_cat_path[0] = 0;
     figures_free(g_figs);
     g_figs = NULL;
+    g_figs_gen++;
     while (g_queue) {
         job *n = g_queue->next;
         job_free(g_queue);
@@ -21374,7 +21569,6 @@ static void close_database(void)
     g_n_conflicts = 0;
     g_last_restore[0] = 0;
     g_sb_state[0] = 0;
-    g_n_check_offered = 0;
     g_n_dbcopy_offered = 0;
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
@@ -21391,9 +21585,6 @@ static void close_database(void)
     show_read_back(0);
     set_busy(0);
 }
-
-typedef struct { int n; } count_ctx;
-static int count_source(void *ctx, const bd_source_info *info) { (void)info; ((count_ctx *)ctx)->n++; return 0; }
 
 /* A database is open: show it, look for its drives, and scan its backup
  * roots, as the user asked: opening a database always starts a scan, so
@@ -21433,8 +21624,8 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     rebuild_tree();
     show_detail();
     refresh_pages();
-    count_ctx c = {0};
-    bd_list_sources(g_cat, count_source, &c);
+    int64_t roots = 0;
+    bd_count_sources(g_cat, &roots);
     if (recovered)
         log_append(T(L"Database recovered from a backup drive. Scanning your backup roots to see whether they are on this PC "
                    L"and what changed since that copy was saved."));
@@ -21481,13 +21672,15 @@ static void database_opened(const wchar_t *path, int created, int recovered)
         free(h);
         free(holder);
     }
-    job *d = new_job(JOB_DRIVES);
+    job *d = new_job(JOB_DRIVES), *s = roots > 0 ? new_job(JOB_SCAN) : NULL;
     if (d) {
         d->startup = 1;
+        /* The scan right after it saves and reads the figures: once is
+         * enough, and the figures before the scan would soon be old. */
+        if (s) d->scan_saves = s->saves_for = 1;
         enqueue(d);
     }
-    if (c.n > 0) {
-        job *s = new_job(JOB_SCAN);
+    if (roots > 0) {
         if (s) {
             s->after_open = 1;
             enqueue(s);

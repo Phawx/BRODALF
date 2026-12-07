@@ -14,7 +14,11 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #else
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 #endif
@@ -33,6 +37,8 @@
 #define LOG_TAIL (32 * 1024)
 
 static char *g_log_path;
+static FILE *g_log;          /* the app log, kept open between lines */
+static bd_mutex *g_log_lock; /* a line is written whole, by one thread at a time */
 
 const char *bd_version(void)
 {
@@ -164,19 +170,80 @@ static char *dir_of(const char *path)
 
 /* ---- App log ----------------------------------------------------------- */
 
+/* Open the app log to add lines to it. On Windows it is shared for reading,
+ * writing and deleting, so other programs can read it while it is open and
+ * another BRODALF can move it to .old. */
+static FILE *log_open(const char *path)
+{
+    FILE *f = NULL;
+#ifdef _WIN32
+    int n = MultiByteToWideChar(CP_UTF8, 0, path, -1, NULL, 0);
+    wchar_t *w = n > 0 ? malloc((size_t)n * sizeof(wchar_t)) : NULL;
+    if (!w) return NULL;
+    MultiByteToWideChar(CP_UTF8, 0, path, -1, w, n);
+    for (wchar_t *c = w; *c; c++)
+        if (*c == L'/') *c = L'\\';
+    HANDLE h = CreateFileW(w, FILE_APPEND_DATA | FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                           NULL);
+    free(w);
+    int fd = h == INVALID_HANDLE_VALUE ? -1 : _open_osfhandle((intptr_t)h, _O_APPEND);
+    if (fd >= 0 && !(f = _fdopen(fd, "ab"))) _close(fd);
+    else if (fd < 0 && h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    /* A path CreateFileW does not take as it is (a long one): as before. */
+    if (!f) f = bd_fopen(path, "ab");
+#else
+    f = bd_fopen(path, "ab");
+    if (f) fcntl(fileno(f), F_SETFD, FD_CLOEXEC);
+#endif
+    /* Room for a whole line, so each goes to the file in one write. */
+    if (f) setvbuf(f, NULL, _IOFBF, 16384);
+    return f;
+}
+
+/* Whether the open log is still the file at path (another BRODALF may have
+ * moved it to .old, or it was deleted), and that file's size. */
+static int log_still_there(FILE *f, const char *path, int64_t *size)
+{
+#ifdef _WIN32
+    bd_stat_t st;
+    if (bd_stat(path, &st) != 0) return 0;
+    *size = st.size;
+    /* The same file is the same size, whoever wrote to it last. */
+    LARGE_INTEGER mine;
+    HANDLE h = (HANDLE)_get_osfhandle(_fileno(f));
+    return h != INVALID_HANDLE_VALUE && GetFileSizeEx(h, &mine) && mine.QuadPart == st.size;
+#else
+    struct stat mine, there;
+    if (stat(path, &there) != 0 || fstat(fileno(f), &mine) != 0) return 0;
+    *size = (int64_t)there.st_size;
+    return mine.st_dev == there.st_dev && mine.st_ino == there.st_ino;
+#endif
+}
+
 bd_status bd_applog_open(const char *path)
 {
+    if (!g_log_lock) g_log_lock = bd_mutex_new();
+    if (g_log_lock) bd_mutex_lock(g_log_lock);
+    if (g_log) fclose(g_log);
+    g_log = NULL;
     free(g_log_path);
     g_log_path = NULL;
-    if (!path || !*path) return BD_OK;
-    char *dir = dir_of(path);
-    if (dir && dir[0]) bd_mkdirs(dir);
-    free(dir);
-    FILE *f = bd_fopen(path, "ab");
-    if (!f) return BD_ERR_IO;
-    fclose(f);
-    g_log_path = bd_strdup(path);
-    return g_log_path ? BD_OK : BD_ERR_NOMEM;
+    bd_status s = BD_OK;
+    if (path && *path) {
+        char *dir = dir_of(path);
+        if (dir && dir[0]) bd_mkdirs(dir);
+        free(dir);
+        g_log = log_open(path);
+        if (!g_log) s = BD_ERR_IO;
+        else if (!(g_log_path = bd_strdup(path))) s = BD_ERR_NOMEM;
+        if (s != BD_OK && g_log) {
+            fclose(g_log);
+            g_log = NULL;
+        }
+    }
+    if (g_log_lock) bd_mutex_unlock(g_log_lock);
+    return s;
 }
 
 const char *bd_applog_path(void)
@@ -187,34 +254,46 @@ const char *bd_applog_path(void)
 void bd_applog(const char *fmt, ...)
 {
     if (!g_log_path) return;
-    bd_stat_t st;
-    if (bd_stat(g_log_path, &st) == 0 && st.size > LOG_LIMIT) {
+    if (g_log_lock) bd_mutex_lock(g_log_lock);
+    /* Kept open; looked at each line, as the file may have been moved or
+     * deleted meanwhile, and moved to .old here once it is big. */
+    int64_t size = 0;
+    if (g_log && !log_still_there(g_log, g_log_path, &size)) {
+        fclose(g_log);
+        g_log = NULL;
+    }
+    if (g_log && size > LOG_LIMIT) {
+        fclose(g_log);
+        g_log = NULL;
         char *old = bd_sprintf("%s.old", g_log_path);
         if (old) bd_rename_replace(g_log_path, old);
         free(old);
     }
-    FILE *f = bd_fopen(g_log_path, "ab");
-    if (!f) return;
-    time_t now = time(NULL);
-    struct tm tm;
+    if (!g_log) g_log = log_open(g_log_path);
+    FILE *f = g_log;
+    if (f) {
+        time_t now = time(NULL);
+        struct tm tm;
 #ifdef _WIN32
-    localtime_s(&tm, &now);
+        localtime_s(&tm, &now);
 #else
-    localtime_r(&now, &tm);
+        localtime_r(&now, &tm);
 #endif
-    char stamp[32];
-    strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &tm);
-    fprintf(f, "%s  ", stamp);
-    va_list ap;
-    va_start(ap, fmt);
-    vfprintf(f, fmt, ap);
-    va_end(ap);
+        char stamp[32];
+        strftime(stamp, sizeof(stamp), "%Y-%m-%d %H:%M:%S", &tm);
+        fprintf(f, "%s  ", stamp);
+        va_list ap;
+        va_start(ap, fmt);
+        vfprintf(f, fmt, ap);
+        va_end(ap);
 #ifdef _WIN32
-    fputs("\r\n", f);
+        fputs("\r\n", f);
 #else
-    fputc('\n', f);
+        fputc('\n', f);
 #endif
-    fclose(f);
+        fflush(f);
+    }
+    if (g_log_lock) bd_mutex_unlock(g_log_lock);
 }
 
 /* The last LOG_TAIL bytes of the log, starting at a whole line. */

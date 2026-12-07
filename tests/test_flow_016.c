@@ -175,6 +175,88 @@ static void test_restore_hidden_names(void)
     bd_catalog_close(cat);
 }
 
+static char *slurp(const char *path)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *buf = malloc((size_t)n + 1);
+    size_t got = buf ? fread(buf, 1, (size_t)n, f) : 0;
+    fclose(f);
+    if (buf) buf[got] = '\0';
+    return buf;
+}
+
+static int64_t lines_in(const char *path, const char *with)
+{
+    char *text = slurp(path);
+    int64_t n = 0;
+    for (char *p = text; p && (p = strstr(p, with)) != NULL; p += strlen(with)) n++;
+    free(text);
+    return n;
+}
+
+static void log_lines(void *ctx, size_t i)
+{
+    (void)ctx;
+    for (int k = 0; k < 250; k++) bd_applog("task %d line %d of the threads", (int)i, k);
+}
+
+/* The app log is kept open between lines instead of opened and closed for
+ * each (0.16.0), and still: is read by others as it is written, moves to
+ * .old past 1 MB, follows another BRODALF that moved it to .old or a file
+ * deleted under it, and takes whole lines from several threads. */
+static void test_app_log(void)
+{
+    bd_mkdirs(at("log"));
+    const char *path = at("log/app.log");
+    char old[2100];
+    snprintf(old, sizeof(old), "%s.old", path);
+    REQUIRE_OK(bd_applog_open(path), NULL);
+    bd_applog("first line");
+    CHECK(lines_in(path, "first line") == 1); /* on the disk at once */
+
+    /* Another BRODALF moved it to .old: the next line starts a new log. */
+    CHECK(bd_rename_replace(path, old) == 0);
+    bd_applog("after the move");
+    CHECK(lines_in(path, "after the move") == 1);
+    CHECK(lines_in(old, "after the move") == 0 && lines_in(old, "first line") == 1);
+
+    /* Deleted under it: made again. */
+    CHECK(bd_remove(path) == 0);
+    bd_applog("after the delete");
+    CHECK(lines_in(path, "after the delete") == 1);
+
+    /* Past 1 MB it moves to .old itself, and goes on in a new file. */
+    char line[200];
+    memset(line, 'x', 150);
+    line[150] = '\0';
+    for (int i = 0; i < 8000; i++) bd_applog("filler %s", line);
+    bd_applog("after the limit");
+    bd_stat_t st;
+    CHECK(bd_stat(path, &st) == 0 && st.size < 1024 * 1024);
+    CHECK(lines_in(path, "after the limit") == 1);
+    CHECK(bd_stat(old, &st) == 0 && st.size > 1024 * 1024);
+    CHECK(lines_in(path, "filler") + lines_in(old, "filler") == 8000);
+
+    /* Whole lines from several threads at once. */
+    REQUIRE_OK(bd_applog_open(at("log/threads.log")), NULL);
+    bd_pool *pool = bd_pool_new(4, 0);
+    bd_pool_run(pool, 8, log_lines, NULL);
+    bd_pool_free(pool);
+    CHECK(lines_in(at("log/threads.log"), " of the threads") == 8 * 250);
+    char *text = slurp(at("log/threads.log"));
+    int64_t newlines = 0;
+    for (char *c = text; c && *c; c++) newlines += *c == '\n';
+    CHECK(newlines == 8 * 250);
+    free(text);
+    REQUIRE_OK(bd_applog_open(NULL), NULL);
+    bd_applog("not written anywhere");
+    CHECK(lines_in(at("log/threads.log"), "not written") == 0);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -188,6 +270,7 @@ int main(void)
 
     test_check_asks_once();
     test_restore_hidden_names();
+    test_app_log();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

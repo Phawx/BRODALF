@@ -489,7 +489,9 @@ int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, con
 void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t done, int64_t failed, int64_t bytes)
 {
     bd_job_power_end();
-    bd_jobs_running_remove(cat, job_id);
+    /* Nothing of what the job did waits to be saved: its marker's removal
+     * lasts at once. Otherwise the next save makes it last (jobcut.c). */
+    bd_jobs_running_remove(cat, job_id, !bd_catalog_unsaved(cat));
     sqlite3_stmt *u;
     if (!job_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) != SQLITE_OK)
         return;

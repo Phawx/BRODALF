@@ -169,28 +169,33 @@ static void note_failure(bd_catalog *cat, int removing)
                   cat->job_path);
 }
 
-/* The folder is not flushed after the marker goes, on purpose. A job ends
- * (bd_job_finish) before the catalog that has what it did is saved, and
- * that save, in the same folder, makes the removal last with it (POSIX:
- * the save's rename flushes the folder; Windows: NTFS's log or the FAT
- * volume flushed whole). A flush here would make it last before that
- * save: a power cut in between would lose what the job did and also the
- * one thing that says so. Where no save follows (it failed), a cut soon
- * after may leave the marker, and the next open says the job was cut
- * short, which for what was not saved it was. */
-static void remove_marker(bd_catalog *cat)
+/* The folder is not flushed after the marker goes while what the job did
+ * waits to be saved, on purpose. Such a job ends (bd_job_finish) before
+ * the catalog that has what it did is saved, and that save, in the same
+ * folder, makes the removal last with it (POSIX: the save's rename
+ * flushes the folder; Windows: NTFS's log or the FAT volume flushed
+ * whole). A flush here would make it last before that save: a power cut
+ * in between would lose what the job did and also the one thing that
+ * says so. Where no save follows (it failed), a cut soon after may leave
+ * the marker, and the next open says the job was cut short, which for
+ * what was not saved it was. A job whose results were saved before it
+ * ended, or that changed nothing (made_last), has no save to wait for:
+ * its marker's removal is made to last at once, or a cut could bring the
+ * marker back and the next open say a job that finished was cut short. */
+static void remove_marker(bd_catalog *cat, int made_last)
 {
     bd_stat_t st;
     if (bd_remove(cat->job_path) != 0 && bd_stat(cat->job_path, &st) == 0) note_failure(cat, 1);
+    else if (made_last) bd_removal_lasts(cat->job_path);
 }
 
 /* Write the marker as it is to be now, or remove it when it names no job.
  * Under the lock. */
-static void write_marker(bd_catalog *cat)
+static void write_marker(bd_catalog *cat, int made_last)
 {
     if (!cat->job_path) return;
     if (!cat->n_jobs_running && !cat->n_jobs_cut) {
-        remove_marker(cat);
+        remove_marker(cat, made_last);
         return;
     }
     size_t len = 0;
@@ -245,14 +250,14 @@ void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int6
     if (more) {
         cat->jobs_running = more;
         cat->jobs_running[cat->n_jobs_running++] = r;
-        write_marker(cat);
+        write_marker(cat, 0);
     } else {
         note_failure(cat, 0);
     }
     jobs_unlock(cat);
 }
 
-void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id)
+void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last)
 {
     if (!cat) return;
     jobs_lock(cat);
@@ -260,7 +265,7 @@ void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id)
         if (cat->jobs_running[i].id != job_id) continue;
         memmove(&cat->jobs_running[i], &cat->jobs_running[i + 1], (cat->n_jobs_running - i - 1) * sizeof(cat->jobs_running[0]));
         cat->n_jobs_running--;
-        write_marker(cat);
+        write_marker(cat, made_last);
         break;
     }
     jobs_unlock(cat);
@@ -360,6 +365,6 @@ void bd_catalog_job_cut_seen(bd_catalog *cat)
     free(cat->jobs_cut);
     cat->jobs_cut = NULL;
     cat->n_jobs_cut = 0;
-    write_marker(cat);
+    write_marker(cat, 0);
     jobs_unlock(cat);
 }

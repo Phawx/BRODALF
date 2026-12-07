@@ -566,6 +566,20 @@ int bd_fsync_dir(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
+long bd_test_removals_made_last = 0;
+
+int bd_removal_lasts(const char *path)
+{
+    bd_test_removals_made_last++;
+    char *p = dup_native(path), *dir = p ? parent_of(p) : NULL;
+    int e = dir ? fsync_folder(dir) : ENOMEM;
+    free(dir);
+    free(p);
+    if (e == EINVAL || e == ENOTSUP || e == EOPNOTSUPP || e == ENOSYS) return 1;
+    if (e) errno = e;
+    return e ? -1 : 0;
+}
+
 int bd_fsync_volume(const char *path)
 {
     (void)path; /* bd_fsync_dir writes out any folder, whoever made it */

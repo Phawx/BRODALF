@@ -1108,6 +1108,41 @@ static int flush_parent_folder(const wchar_t *w)
     return ok ? 0 : -1;
 }
 
+long bd_test_removals_made_last = 0;
+
+int bd_removal_lasts(const char *path)
+{
+    InterlockedIncrement(&bd_test_removals_made_last);
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    /* The folder it was in, to learn its volume. */
+    size_t len = wcslen(w);
+    while (len > 0 && w[len - 1] != L'\\' && w[len - 1] != L'/') len--;
+    wchar_t *dir = len ? malloc(sizeof(wchar_t) * (len + 1)) : NULL;
+    if (dir) {
+        memcpy(dir, w, sizeof(wchar_t) * len);
+        dir[len] = L'\0';
+        /* "\\?\X:\" keeps its last backslash: the top folder. */
+        if (len > 1 && !(len >= 3 && dir[len - 2] == L':')) dir[len - 1] = L'\0';
+    }
+    HANDLE h = dir ? CreateFileW(dir, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                                 OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                   : INVALID_HANDLE_VALUE;
+    free(dir);
+    int rc = -1;
+    if (h != INVALID_HANDLE_VALUE) {
+        int kind;
+        uint64_t vol = volume_of_ex(h, &kind);
+        if (kind == VOL_SHARE) rc = 0;
+        else if (kind == VOL_FAT) rc = flush_fat_volume(h, vol);
+        else rc = flush_parent_folder(w);
+        CloseHandle(h);
+    }
+    free(w);
+    if (rc < 0) errno = EIO;
+    return rc;
+}
+
 /* After a rename written through to path (bd_rename_replace,
  * bd_rename_noreplace): names_last, through a handle to the file (or
  * folder) by its new name. One that cannot be opened to write (read-only,

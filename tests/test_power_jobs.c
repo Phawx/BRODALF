@@ -177,7 +177,11 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_media_init(cat, at("dt/drive"), "Stick", 0, &drive), cat);
     bd_backup_stats bs;
+    /* A job whose results wait to be saved leaves its marker's removal to
+     * that save. */
+    long removals = bd_test_removals_made_last;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bd_test_removals_made_last == removals && !there(at("dt/c.brodalf.job")));
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_test_free_bytes = 3 * 1024 * 1024 + 4096;
     bd_test_drive_test_file_bytes = 1024 * 1024;
@@ -196,9 +200,13 @@ static void test_drive_test_cut(void)
     CHECK(saved_test_state(at("dt/after-write.brodalf"), drive, &written) == BD_DRIVE_TEST_WAITING &&
           written == st.bytes_written && written > 0);
 
-    /* The read back: the result is saved while the test files are still there. */
+    /* The read back: the result is saved while the test files are still
+     * there. Saved before the job ends, so the marker's removal is made to
+     * last at once: no save comes after to do it. */
     snap_at r = {"the drive passed", at("dt/c.brodalf"), at("dt/at-result.brodalf"), test_dir, 0, 0};
+    removals = bd_test_removals_made_last;
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, snap_log, &r), cat);
+    CHECK(bd_test_removals_made_last == removals + 1 && !there(at("dt/c.brodalf.job")));
     CHECK(st.passed && !st.data_gone && st.files_left == 0);
     CHECK(r.taken && r.files_then == 4);
     CHECK(saved_test_state(at("dt/at-result.brodalf"), drive, NULL) == BD_DRIVE_TEST_PASSED);

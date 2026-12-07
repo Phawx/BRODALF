@@ -529,7 +529,10 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
  * lock is held; bd_jobs_free as it is freed (the marker stays). */
 void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,
                          int64_t started_ms);
-void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id);
+/* made_last: nothing of what the job did waits to be saved, so a marker
+ * removed is made to last at once (bd_removal_lasts); otherwise the next
+ * save makes its removal last with what the job did (jobcut.c). */
+void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last);
 void bd_jobs_read(bd_catalog *cat);
 void bd_jobs_free(bd_catalog *cat);
 

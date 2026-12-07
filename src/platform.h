@@ -192,6 +192,13 @@ FILE *bd_fopen_uncached(const char *path);
  * after) makes this fail from then on, in this run, on any such volume
  * but FAT and exFAT, whose flush covers every folder on them. */
 int bd_fsync_dir(const char *path);
+/* Make the removal of the file at path (gone now) last: POSIX fsyncs the
+ * folder it was in. Windows flushes that folder (NTFS writes out its log
+ * with it), or on FAT and exFAT the volume whole; a share is the server's
+ * to keep. 0 done, 1 the drive does not do that, -1 it failed. */
+int bd_removal_lasts(const char *path);
+/* Tests: how many bd_removal_lasts calls were made. */
+extern long bd_test_removals_made_last;
 /* Make every folder on the volume holding path last, whoever made it: a
  * run that was stopped (a crash, the program killed) before its folders
  * were written out included, which bd_fsync_dir on Windows does not know

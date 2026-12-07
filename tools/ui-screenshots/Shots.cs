@@ -770,7 +770,9 @@ static class Shots {
 
     // Start BRODALF on a database (or none), capture what it says on the
     // way in, close what it asks. It must say something (asked).
-    static void OpenAndCapture(string name, string arg, string lastDb, bool asks) {
+    static void OpenAndCapture(string name, string arg, string lastDb, bool asks) { OpenAndCapture(name, arg, lastDb, asks, null); }
+
+    static void OpenAndCapture(string name, string arg, string lastDb, bool asks, Action then) {
         Registry("0", lastDb);
         Start(arg);
         Stopwatch sw = Stopwatch.StartNew();
@@ -787,6 +789,7 @@ static class Shots {
         if (asks && n == 0) Fail("BRODALF said nothing when " + name.Replace('-', ' '));
         WaitIdle(name, 30000);
         Shot(main, name + "-the-window-after");
+        if (then != null) then();
         Stop();
     }
 
@@ -1107,6 +1110,29 @@ static class Shots {
             MenuBar("no-database-", 1);
         });
 
+        // 1a. The very first start: no database used before. The question
+        //     it asks, then Create a new database from it.
+        Phase("first-run", delegate {
+            Registry("0");
+            using (RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\BRODALF")) k.DeleteValue("LastCatalog", false);
+            Start(null);
+            IntPtr d = WaitDialog(20000, IntPtr.Zero);
+            if (d == IntPtr.Zero) { Fail("no start-up question on the first start"); return; }
+            Shot(d, "first-run-which-database");
+            ShotTogether(main, d, "first-run-which-database-over-the-window");
+            ClickTask(d, Id("CHOICE_NEW"));
+            if (!WaitGone(d, 3000)) Fail("the first-run question did not close with Create a new database");
+            d = WaitDialog(8000, IntPtr.Zero);
+            if (d == IntPtr.Zero) Fail("no dialog came from Create a new database on the first start");
+            for (int i = 1; i <= 3 && d != IntPtr.Zero; i++) {
+                Shot(d, i == 1 ? "first-run-create-a-new-database" : "first-run-create-a-new-database-then-" + i);
+                Dismiss(d);
+                d = WaitDialog(2000, IntPtr.Zero);
+            }
+            WaitIdle("first-run", 20000);
+            Shot(main, "first-run-the-window-after");
+        });
+
         // 1b. What goes wrong on the way in: the last database was moved
         //     away, a database file that is damaged.
         Phase("error-last-database-moved-away", delegate {
@@ -1140,7 +1166,7 @@ static class Shots {
         string moved = projects + " (moved)";
         Phase("a-backup-root-is-missing", delegate {
             if (Directory.Exists(projects)) Directory.Move(projects, moved);
-            OpenAndCapture("error-a-backup-root-is-missing", db, db, true);
+            OpenAndCapture("error-a-backup-root-is-missing", db, db, true, delegate { WarnButtons("a-backup-root-is-missing"); });
         });
         try { if (Directory.Exists(moved)) Directory.Move(moved, projects); } catch (Exception e) { Fail("could not put back " + projects + ": " + e.Message); }
 
@@ -1148,6 +1174,9 @@ static class Shots {
         //    plugged in (as on a new PC): everything is faded, and each file
         //    says which drives hold it. Then the red drive is plugged in.
         NoLocalData();
+
+        // 6. A new disk set up the whole way: named, tested, backed up to.
+        Phase("set-up-a-new-disk", SetUpNewDisk);
     }
 
     static void SampleDatabase() {
@@ -1170,6 +1199,8 @@ static class Shots {
         } else Fail("no search box");
         if (TreeSelect("Documents", "Letters")) ContextMenu("tab-1-right-click-a-folder", "ID_TREE", "SysTreeView32");
         if (Select("Photos", "2023", "Holiday", "IMG_0001")) ContextMenu("tab-1-right-click-a-changed-file", "ID_FILES", "SysListView32");
+        if (TreeSelect("Documents")) ContextMenu("tab-1-right-click-a-backup-root", "ID_TREE", "SysTreeView32");
+        if (Select("Documents", "Letters", "Car insurance")) ContextMenu("tab-1-right-click-a-deleted-file", "ID_FILES", "SysListView32");
         Tab(0);
         string[] tabs = tabNames;
         for (int i = 1; i < 6; i++) {
@@ -1188,11 +1219,21 @@ static class Shots {
         N.SetWindowPos(main, IntPtr.Zero, full.Left, full.Top, full.Width, full.Height, 0x0004 | 0x0010);
         Tab(0);
         Thread.Sleep(500);
+        // The log under the window hidden, then shown again.
+        if (Visible("ID_BTN_LOGTOGGLE")) {
+            ClickNow("ID_BTN_LOGTOGGLE");
+            Thread.Sleep(800);
+            Shot(main, "tab-1-log-hidden");
+            ClickNow("ID_BTN_LOGTOGGLE");
+            Thread.Sleep(800);
+        } else Log("no Show/Hide the log button to press");
 
         MenuBar("", 0);
         DialogStep("button-settings", "ID_BTN_SECURITY", true);
         ButtonMenu("button-drives", "ID_BTN_DRIVES", false);
         ButtonMenu("button-drives-first", "ID_BTN_DRIVES", false, "button-drives-a-drive-s-details");
+        // Each drive's own menu, inside the Drives... menu.
+        ButtonMenu("button-drives-each-drive", "ID_BTN_DRIVES", true);
         ButtonMenu("button-back-up", "ID_BTN_BACKUP", false);
         ButtonMenu("button-check-drive", "ID_BTN_CHECK", false);
 
@@ -1258,6 +1299,7 @@ static class Shots {
         DialogStep("tab-5-encrypt-the-database-file", "ID_ENC_CATALOG", true);
         DialogStep("tab-5-set-up-an-encrypted-drive", "ID_ENC_DRIVE", true);
         DialogStep("tab-5-encrypt-a-folder", "ID_ENC_PICK", true);
+        if (ListSelect("ID_ENC_LIST", null)) DialogStep("tab-5-stop-encrypting-it", "ID_ENC_REMOVE", true);
         WrongPassphrase();
         ChangePassphrase();
         Tab(5);
@@ -1296,6 +1338,9 @@ static class Shots {
 
         // Then a backup to every plugged-in drive, to show the window while a job runs.
         BackupAll();
+        // The button beside the bar that reads back what the backup just wrote.
+        if (Visible("ID_BTN_READBACK")) JobStep("read-back-what-was-just-written", delegate { Click("ID_BTN_READBACK"); });
+        else Log("no Check what was just written button after the backup");
 
         // A full check of the red drive, now that it holds more, to see one running.
         Tab(2);
@@ -1315,6 +1360,160 @@ static class Shots {
 
         // A bit-rot scan, to show a scan running.
         JobStep("bit-rot-scan", delegate { Command("ID_M_BITROT"); });
+
+        // A scan for changes, started with Scan now.
+        JobStep("scan-now", delegate { Click("ID_BTN_SCAN"); });
+
+        // The passphrase forgotten until it is needed: what the Encryption tab says then.
+        Tab(4);
+        if (Visible("ID_ENC_LOCK")) {
+            Step("forget-the-passphrase", delegate {
+                Click("ID_ENC_LOCK");
+                IntPtr d = WaitDialog(3000, IntPtr.Zero);
+                if (d != IntPtr.Zero) { Shot(d, "tab-5-forget-the-passphrase-question"); Dismiss(d); }
+                WaitIdle("after-forget-the-passphrase", 20000);
+                Shot(main, "tab-5-passphrase-forgotten");
+            });
+        } else Log("no Forget the passphrase button to press");
+        Tab(0);
+    }
+
+    // A button that is there, shown and not greyed (no failure if not).
+    static bool Visible(string id) {
+        WaitIdle("before-" + Slug(id), 30000);
+        IntPtr b = Control(Id(id), null);
+        return b != IntPtr.Zero && N.IsWindowVisible(b) && N.IsWindowEnabled(b);
+    }
+
+    // The buttons on the warnings above the tabs, each pressed in turn:
+    // what each opens is captured and closed with Cancel or No; a job it
+    // starts is let run.
+    static void WarnButtons(string prefix) {
+        int first = Id("ID_WARN_BTN0");
+        for (int i = 0; i < 12; i++) {
+            WaitIdle(prefix + "-warning-buttons", 60000);
+            IntPtr b = Control(first + i, "Button");
+            if (b == IntPtr.Zero || !N.IsWindowVisible(b) || !N.IsWindowEnabled(b)) continue;
+            string name = prefix + "-warning-button-" + Slug(Text(b).Replace("&", "")).Trim('-');
+            int id = first + i;
+            Step(name, delegate {
+                Foreground(main);
+                Post(main, WM_COMMAND, id, b);
+                Stopwatch sw = Stopwatch.StartNew();
+                IntPtr d = IntPtr.Zero;
+                while (sw.ElapsedMilliseconds < 5000 && d == IntPtr.Zero && Windows("#32768").Count == 0 && !Busy()) {
+                    Thread.Sleep(150);
+                    d = TopDialog();
+                }
+                if (Windows("#32768").Count > 0) { ShotWithMenus(name); CloseMenus(); }
+                d = TopDialog();
+                for (int k = 1; k <= 3 && d != IntPtr.Zero; k++) {
+                    Thread.Sleep(500);
+                    d = TopDialog();
+                    if (d == IntPtr.Zero) break;
+                    Shot(d, k == 1 ? name : name + "-then-" + k);
+                    Dismiss(d);
+                    d = WaitDialog(2000, IntPtr.Zero);
+                }
+                if (Busy()) { Shot(main, name + "-running"); WaitIdle(name, 120000); }
+                Shot(main, name + "-after");
+            }, CloseMenus);
+        }
+    }
+
+    // A flow of questions and jobs, as a person goes through it: each
+    // question is captured and answered with the next of answers (a button
+    // ID; IDYES says yes to a message box or to a task dialog that offers
+    // it), a passphrase box gets the passphrase, and the window is
+    // captured while each job runs. The first required answers must all be
+    // asked for; it ends once they were and nothing happened for a few
+    // seconds, or after seconds.
+    static void Flow(string name, int[] answers, int required, int seconds) {
+        Stopwatch sw = Stopwatch.StartNew(), calm = Stopwatch.StartNew(), ping = Stopwatch.StartNew(), job = new Stopwatch();
+        long[] at = { 300, 3000, 9000 };
+        int k = 0, n = 0, runShots = 0;
+        bool wasBusy = false;
+        while (sw.ElapsedMilliseconds < seconds * 1000L) {
+            Alive(name);
+            if (ping.ElapsedMilliseconds > 1000) { Responsive(name); ping.Restart(); }
+            IntPtr d = TopDialog();
+            if (d != IntPtr.Zero) {
+                Thread.Sleep(600);
+                d = TopDialog();
+                if (d == IntPtr.Zero) continue;
+                n++;
+                if (IsPassphrase(d)) {
+                    Shot(d, name + "-" + n + "-passphrase");
+                    SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
+                    Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+                } else if (k < answers.Length) {
+                    Shot(d, name + "-" + n + "-question");
+                    int id = answers[k++];
+                    if (IsTaskDialog(d)) ClickTask(d, id);
+                    else if (id == IDYES) Yes(d, true);
+                    else Post(d, WM_COMMAND, id, IntPtr.Zero);
+                } else {
+                    Shot(d, name + "-" + n + "-message");
+                    Dismiss(d);
+                }
+                if (!WaitGone(d, 5000)) Fail(name + ": a dialog did not close when answered");
+                calm.Restart();
+                continue;
+            }
+            bool busy = Busy();
+            if (busy && !wasBusy) { job.Restart(); runShots = 0; }
+            wasBusy = busy;
+            if (busy) {
+                calm.Restart();
+                if (runShots < at.Length && job.ElapsedMilliseconds >= at[runShots]) {
+                    runShots++;
+                    Shot(main, name + "-" + (++n) + "-running");
+                }
+            } else if (calm.ElapsedMilliseconds > 3500 && k >= required) break;
+            Thread.Sleep(100);
+        }
+        if (k < required) Fail(name + ": only " + k + " of the " + required + " questions it should ask came");
+        WaitIdle(name + "-end", 60000);
+        Shot(main, name + "-" + (++n) + "-finished");
+    }
+
+    // A disk BRODALF has never seen plugged in, and set up the whole way:
+    // named, tested (written, read back), then backed up to.
+    static void SetUpNewDisk() {
+        Registry("2");
+        Start(db);
+        WaitIdle("set-up-new-disk-on-opening", 90000);
+        Foreground(main);
+        Tab(2);
+        Diskpart("attach-new.txt");
+        IntPtr q = WaitDialog(30000, IntPtr.Zero);
+        if (q == IntPtr.Zero) { Fail("no question when a new disk was plugged in"); return; }
+        Shot(q, "set-up-new-disk-1-plugged-in");
+        ClickTask(q, 640); // Set it up as a backup drive
+        if (!WaitGone(q, 3000)) { Fail("the new disk question did not close with Set it up"); return; }
+        IntPtr label = WaitDialog(8000, IntPtr.Zero);
+        if (label == IntPtr.Zero) { Fail("no dialog to name the new disk after Set it up"); return; }
+        Shot(label, "set-up-new-disk-2-name-it");
+        IntPtr nameBox = N.GetDlgItem(label, Id("IDC_LABEL_EDIT")), where = N.GetDlgItem(label, Id("IDC_LABEL_LOCATION"));
+        if (nameBox != IntPtr.Zero) SetText(nameBox, "Green"); else Fail("the naming dialog has no name box");
+        if (where != IntPtr.Zero) SetText(where, "Kitchen drawer");
+        Thread.Sleep(400);
+        Shot(label, "set-up-new-disk-3-named");
+        Post(label, WM_COMMAND, IDOK, IntPtr.Zero);
+        if (!WaitGone(label, 5000)) { Fail("the naming dialog did not close with OK"); return; }
+        // Test it first (4330), read it back now (yes), back up now (yes),
+        // and, if a backup warning comes, back up anyway (620).
+        Flow("set-up-new-disk-4", new int[] { 4330, IDYES, IDYES, 620 }, 3, 420);
+        Tab(2);
+        Shot(main, "set-up-new-disk-5-local-backups");
+        if (ListSelect("ID_LOCAL_LIST", "Green")) Shot(main, "set-up-new-disk-6-green-selected");
+        ButtonMenu("set-up-new-disk-7-button-drives-each-drive", "ID_BTN_DRIVES", true);
+        Plug("detach-new.txt", @"N:\", false);
+        Thread.Sleep(2000);
+        WaitIdle("set-up-new-disk-unplugged", 30000);
+        Tab(2);
+        Shot(main, "set-up-new-disk-8-unplugged");
+        Tab(0);
     }
 
     // What the first restore of Photos put in dest: every photo, in the

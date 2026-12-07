@@ -396,7 +396,10 @@ drive. When the test folder, or every one of its files, is gone from a
 drive that is plugged in, or none was recorded as written (a cut during
 the write), there is nothing to read back: `bd_drive_test_read` says the
 test data is gone, test it again (`BD_ERR_NOT_FOUND`, `data_gone`), and
-forgets the test, so the drive is as before it.
+forgets the test, so the drive is as before it. The window app says so
+as no failure (the job panel: "The test data is gone from the drive")
+and asks whether to write the test data again; the command line says to
+run `drive-test ... write` again.
 
 ## Layout on a drive
 

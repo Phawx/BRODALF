@@ -4160,18 +4160,35 @@ static DWORD WINAPI worker(LPVOID arg)
             s = bd_drive_test_read(g_cat, id, &j->test, job_log, j);
             format_bytes(j->test.bytes_bad, size, 64);
             format_bytes(j->test.bytes_planned, total, 64);
-            if (j->test.passed)
-                swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name, total);
-            else
-                swprintf(j->summary, SUMMARY_LEN, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not at all. "
-                                                    L"Its copies do not count, and nothing is backed up to it."),
-                         name, size, total);
-            if (j->test.files_left)
-                say(j, TN(j->test.files_left, L" %lld test file could not be removed from it.", L" %lld test files could not be removed from it."),
-                    (long long)j->test.files_left);
-            else
-                say(j, T(L" Its test files were removed."));
-            j->n_problems = !j->test.passed;
+            if (s == BD_ERR_NOT_FOUND && j->test.data_gone) {
+                /* Nothing to read back is no failure of the drive: the
+                 * test is forgotten, and the drive can be tested again,
+                 * on a yes (after_test). */
+                s = BD_OK;
+                swprintf(j->summary, SUMMARY_LEN, T(L"The test data is gone from %ls, so there was nothing to read back. The drive did "
+                                                    L"not fail: the test is forgotten. Test the drive again."),
+                         name);
+                if (j->test.files_left)
+                    say(j, TN(j->test.files_left, L" %lld test file could not be removed from it.",
+                              L" %lld test files could not be removed from it."),
+                        (long long)j->test.files_left);
+                j->n_problems = 0;
+            } else {
+                if (j->test.passed)
+                    swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name,
+                             total);
+                else
+                    swprintf(j->summary, SUMMARY_LEN, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not "
+                                                        L"at all. Its copies do not count, and nothing is backed up to it."),
+                             name, size, total);
+                if (j->test.files_left)
+                    say(j, TN(j->test.files_left, L" %lld test file could not be removed from it.",
+                              L" %lld test files could not be removed from it."),
+                        (long long)j->test.files_left);
+                else
+                    say(j, T(L" Its test files were removed."));
+                j->n_problems = !j->test.passed;
+            }
         } else {
             s = bd_drive_test_write(g_cat, id, &j->test, job_log, j);
             format_bytes(j->test.bytes_written, size, 64);
@@ -9746,6 +9763,26 @@ static void after_test(const job *j)
         swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: Test the drive... in its menu removes them.",
                                L" %lld of its test files could not be removed: Test the drive... in its menu removes them."),
                  (long long)j->test.files_left);
+    if (j->test.data_gone) {
+        /* Nothing was read back: no result, and the test is forgotten.
+         * Writing the test data again is offered, never started. */
+        media_one o;
+        media_get(j->media_id, 0, &o);
+        if (!o.found || !o.info.connected) {
+            swprintf(msg, 2400, T(L"The test data is gone from %ls, so there was nothing to read back. The drive did not fail, and the "
+                                  L"test is forgotten. Plug the drive in and test it again from its menu under Local backups.%ls"),
+                     name, left);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+            return;
+        }
+        swprintf(msg, 2400, T(L"The test data is gone from %ls, so there was nothing to read back. It was removed, or a power cut came "
+                              L"while it was written. The drive did not fail, and the test is forgotten, so the drive should be tested "
+                              L"again.%ls\n\nWrite the test data again now? It fills the free space on the drive, and on a big drive "
+                              L"this takes hours."),
+                 name, left);
+        if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Test it again"), T(L"Not now")) == IDYES) enqueue_test(j->media_id, 1);
+        return;
+    }
     if (!j->test.passed) {
         swprintf(msg, 2400, T(L"%ls failed the drive test: %ls of the %ls of test data read back wrong or not at all. It holds less "
                               L"than it says, or loses what is written to it. Its copies do not count, and nothing is backed up "
@@ -20407,6 +20444,10 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
                                           L"Scan finished, but %d backup roots cannot be found"), g_figs->n_missing);
         g_jp_act[0] = JA_REPORTS;
         SetWindowTextW(g_jp_btn[0], T(L"Show what went wrong"));
+    } else if (j->kind == JOB_TEST && j->test.data_gone) {
+        /* No failure, but not a test done either: the summary says so. */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"The test data is gone from the drive"));
     } else if (j->n_problems > 0) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));

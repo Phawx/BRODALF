@@ -3989,8 +3989,10 @@ static int run(int argc, char **argv)
             }
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
             if (s == BD_ERR_NOT_FOUND && st.data_gone) {
-                /* Nothing to read back: the test is forgotten (and saved),
-                 * nothing is said of the drive. */
+                /* Nothing to read back: the test is forgotten (and saved;
+                 * saved again here if that save failed), nothing is said
+                 * of the drive. */
+                if (bd_catalog_save_changes(cat) != BD_OK) return die(cat, "cannot save catalog, so the test is not forgotten yet");
                 if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "gone"); J_END(); }
                 else printf("The test data is gone from \"%s\", so there is nothing to read back; the test is forgotten.\n"
                             "Test it again: brodalf-cli drive-test <catalog> <root> write\n",

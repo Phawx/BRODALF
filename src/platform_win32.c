@@ -507,6 +507,17 @@ void bd_drop_cached(const char *path)
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
 }
 
+FILE *bd_fopen_uncached(const char *path)
+{
+    /* Two opens, as before: the cache is dropped only while no handle that
+     * uses it has the file open, so the handle without buffering comes
+     * first and is closed before the one that reads. Reading through it
+     * instead would need whole sectors read into memory aligned to them,
+     * which the hashing and the sealed-copy reader do not do. */
+    bd_drop_cached(path);
+    return bd_fopen(path, "rb");
+}
+
 int bd_set_mtime(FILE *f, int64_t mtime_ns)
 {
     if (fflush(f) != 0) return -1;

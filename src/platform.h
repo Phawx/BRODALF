@@ -152,6 +152,12 @@ int bd_fsync_paths(char **paths, size_t n, int *failed);
  * no other program has it open. The drive's own memory is not touched:
  * unplugging the drive empties that. */
 void bd_drop_cached(const char *path);
+/* Open the file at path to read it as the drive holds it: bd_fopen(path,
+ * "rb") with what the system cached of it dropped first, as bd_drop_cached
+ * does. POSIX drops it through the handle opened, so the file is opened
+ * once; Windows opens it a second time, without buffering, before the
+ * handle that reads it (see platform_win32.c). */
+FILE *bd_fopen_uncached(const char *path);
 
 /* Make renames and new names in a folder durable: fsync on the folder on
  * POSIX; a no-op on Windows, where bd_rename_* write through. */

@@ -1354,8 +1354,7 @@ static void check_read(void *ctx, size_t i)
              * it was written: a copy written just now counts as read back
              * only if the drive gives it back. */
             it->hashed = 1;
-            bd_drop_cached(path);
-            it->hrc = bd_hash_copy(path, it->sealed ? c->key : NULL, NULL, NULL, it->hash, NULL);
+            it->hrc = bd_hash_copy_fresh(path, it->sealed ? c->key : NULL, it->hash, NULL);
         }
     }
     free(path);

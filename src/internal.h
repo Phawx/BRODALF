@@ -83,6 +83,9 @@ int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN +
  * sealed with another key. After -2, errno says why the write failed. */
 int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                  char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
+/* bd_hash_copy with no copy made, of the file as the drive holds it: what
+ * the system cached of it is dropped first (bd_fopen_uncached). */
+int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
 
 /* Read a plain file once and write it to n copies at the same time (one
  * writer thread each for a big file), sealing copy i when dst_keys[i] is

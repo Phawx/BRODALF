@@ -1198,9 +1198,10 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max);
 /* The user said the disk at root is that drive, erased. Every copy
  * recorded on it is marked missing, so the files are backed up again and
- * those copies stop counting; its ID file is written back on the disk (a
- * new file: BD_ERR_EXISTS if one is there), so it keeps its name and
- * place; and it is recorded as plugged in at root. */
+ * those copies stop counting, and the catalog is saved so; only then is its
+ * ID file written back on the disk (a new file: BD_ERR_EXISTS if one is
+ * there), so it keeps its name and place; and it is recorded as plugged in
+ * at root. */
 bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root);
 /* A disk locked by BitLocker (Windows) is plugged in, but nothing on it can
  * be read until it is unlocked in Explorer, so it cannot be told whether it

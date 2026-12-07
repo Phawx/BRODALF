@@ -808,29 +808,44 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         free(path);
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog as \"%s\"", root, old.label);
     }
+    /* Every copy on it is marked missing, and the catalog saved so, before
+     * its ID file is written back: a power cut in between leaves a disk not
+     * known yet (set up again) whose copies do not count, never the drive
+     * known again with copies that count but are gone. */
+    sqlite3_stmt *u;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state='missing', last_quick_check_ms=?2 WHERE media_id=?1 AND state<>'missing'",
+                           -1, &u, NULL) != SQLITE_OK) {
+        free(path);
+        return bd_fail_db(cat, "mark the copies missing");
+    }
+    sqlite3_bind_int64(u, 1, media_id);
+    sqlite3_bind_int64(u, 2, bd_now_ms());
+    int rc = sqlite3_step(u);
+    sqlite3_finalize(u);
+    if (rc != SQLITE_DONE) {
+        free(path);
+        return bd_fail_db(cat, "mark the copies missing");
+    }
+    /* Nothing recorded on it counts that a backup has not put there again. */
+    clear_suspect(cat, media_id);
+    bd_status s = bd_catalog_save(cat);
+    if (s != BD_OK) {
+        char why[sizeof(cat->err)];
+        snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
+        free(path);
+        return bd_fail(cat, s, "the catalog could not be saved, so the drive ID file was not written back on %s: %s", root, why);
+    }
     char *dir = bd_media_catalog_dir(cat, root);
     int made = dir && bd_mkdirs(dir) == 0;
     free(dir);
     /* Never replaces a file: an ID file that is there already stops it. */
     if (!made || bd_media_file_write(path, &mf) != 0) {
         free(path);
-        return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
+        return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies stay marked missing", root);
     }
     free(path);
-    sqlite3_stmt *u;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state='missing', last_quick_check_ms=?2 WHERE media_id=?1 AND state<>'missing'",
-                           -1, &u, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "mark the copies missing");
-    sqlite3_bind_int64(u, 1, media_id);
-    sqlite3_bind_int64(u, 2, bd_now_ms());
-    int rc = sqlite3_step(u);
-    sqlite3_finalize(u);
-    if (rc != SQLITE_DONE) return bd_fail_db(cat, "mark the copies missing");
-    bd_status s = bd_media_record_connected(cat, media_id, root);
+    s = bd_media_record_connected(cat, media_id, root);
     if (s == BD_OK) read_hardware(cat, media_id, root, NULL, NULL);
-    /* Every copy on it is marked missing: nothing recorded on it counts
-     * that a backup has not put there again. */
-    if (s == BD_OK) clear_suspect(cat, media_id);
     return s;
 }
 

@@ -363,6 +363,12 @@ The GUI offers to set up a disk it does not know when one is plugged in
 (not the system disk); "Never ask about this disk" keeps the volume serial
 under `HKCU\Software\BRODALF\IgnoredDisks`.
 
+A disk the user says is a known drive, wiped or reformatted
+(`bd_media_erased`), has every copy recorded on it marked missing and the
+catalog saved so before its ID file is written back: a power cut in
+between leaves a disk not yet known again (set it up again), never the
+drive known again with copies that count but are gone.
+
 The drive test (`src/drivetest.c`: test data written, the drive plugged in
 again, read back) saves the catalog itself at each step where the drive
 changes for it, so a power cut never leaves a saved catalog that the drive

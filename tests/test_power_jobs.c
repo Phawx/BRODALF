@@ -408,6 +408,45 @@ static void test_restore_there_flushed(void)
     }
 }
 
+/* ---- A drive set up again, wiped -------------------------------------------- */
+
+/* A disk said to be a drive, wiped: its copies are marked missing and the
+ * catalog saved so before its ID file is written back. Before: the ID file
+ * was written first and nothing saved, so a cut after it left a catalog
+ * where the wiped drive's copies counted, on a disk known again as that
+ * drive (the audit's media_erased finding). */
+static void test_erased_saved_first(void)
+{
+    write_file(at("er/Src/a.txt"), "alpha");
+    write_file(at("er/Src/b.txt"), "bravo");
+    bd_mkdirs(at("er/drive"));
+    bd_mkdirs(at("er/wiped"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("er/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("er/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("er/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+
+    REQUIRE_OK(bd_catalog_open(at("er/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_erased(cat, drive, at("er/wiped")), cat);
+    /* A cut now: the catalog file as it is. */
+    CHECK(copy_file(at("er/c.brodalf"), at("er/cut.brodalf")));
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("er/cut.brodalf"), &cat), NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='missing'") == 2);
+    int64_t again = 0;
+    REQUIRE_OK(bd_media_connect(cat, at("er/wiped"), &again, quiet, NULL), cat);
+    CHECK(again == drive);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -422,6 +461,7 @@ int main(void)
     test_drive_test_cut();
     test_found_copies_flushed();
     test_restore_there_flushed();
+    test_erased_saved_first();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

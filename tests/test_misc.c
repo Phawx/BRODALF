@@ -147,6 +147,105 @@ static void test_drive_status(void)
     bd_catalog_close(u.cat);
 }
 
+/* One drive's row, kept to compare: the full list's and the lookup's. */
+typedef struct {
+    int64_t want, id, copies, bytes_held, oldest_check_ms, oldest_unread_ms, total_bytes, lost_ms;
+    int connected, encrypted, secondary, check_due, rows;
+    char label[64], root[256], lost_why[16];
+} media_snap;
+
+static int snap_one(void *ctx, const bd_media_info *m)
+{
+    media_snap *s = ctx;
+    s->rows++;
+    if (s->want && m->media_id != s->want) return 0;
+    s->id = m->media_id;
+    s->copies = m->copies;
+    s->bytes_held = m->bytes_held;
+    s->oldest_check_ms = m->oldest_check_ms;
+    s->oldest_unread_ms = m->oldest_unread_ms;
+    s->total_bytes = m->total_bytes;
+    s->lost_ms = m->lost_ms;
+    s->connected = m->connected;
+    s->encrypted = m->encrypted;
+    s->secondary = m->secondary;
+    s->check_due = m->check_due;
+    snprintf(s->label, sizeof(s->label), "%s", m->label);
+    snprintf(s->root, sizeof(s->root), "%s", m->last_root ? m->last_root : "");
+    snprintf(s->lost_why, sizeof(s->lost_why), "%s", m->lost_why);
+    return 0;
+}
+
+static int count_roots(void *ctx, const bd_source_info *i)
+{
+    (void)i;
+    ++*(int64_t *)ctx;
+    return 0;
+}
+
+/* One drive's row from bd_media_get is the full list's row for it; without
+ * the totals only the sums over its copies are left out. The number of
+ * roots is the length of the full list of roots. */
+static void test_one_drive_and_root_count(void)
+{
+    begin("one-drive");
+    write_file(at("src/a.txt"), "first");
+    write_file(at("src/b.txt"), "second");
+    setup u = make_setup();
+    bd_mkdirs(at("other"));
+    int64_t other;
+    REQUIRE_OK(bd_media_init(u.cat, at("other"), "Other", 0, &other), u.cat);
+    scan(u.cat);
+    backup(u.cat, u.drive);
+    REQUIRE_OK(bd_media_mark_lost(u.cat, other, "broken"), u.cat);
+
+    int64_t ids[2] = {u.drive, other};
+    for (int i = 0; i < 2; i++) {
+        media_snap all = {.want = ids[i]}, one = {.want = ids[i]}, light = {.want = ids[i]};
+        REQUIRE_OK(bd_list_media(u.cat, snap_one, &all), u.cat);
+        REQUIRE_OK(bd_media_get(u.cat, ids[i], 1, snap_one, &one), u.cat);
+        REQUIRE_OK(bd_media_get(u.cat, ids[i], 0, snap_one, &light), u.cat);
+        CHECK(all.rows == 2 && one.rows == 1 && light.rows == 1);
+        CHECK(one.id == ids[i] && light.id == ids[i]);
+        CHECK(strcmp(one.label, all.label) == 0 && strcmp(light.label, all.label) == 0);
+        CHECK(strcmp(one.root, all.root) == 0 && strcmp(light.root, all.root) == 0);
+        CHECK(strcmp(one.lost_why, all.lost_why) == 0 && strcmp(light.lost_why, all.lost_why) == 0);
+        CHECK(one.connected == all.connected && light.connected == all.connected);
+        CHECK(one.encrypted == all.encrypted && light.encrypted == all.encrypted);
+        CHECK(one.secondary == all.secondary && light.secondary == all.secondary);
+        CHECK(one.total_bytes == all.total_bytes && light.total_bytes == all.total_bytes);
+        CHECK(one.lost_ms == all.lost_ms && light.lost_ms == all.lost_ms);
+        CHECK(one.copies == all.copies && one.bytes_held == all.bytes_held);
+        CHECK(one.oldest_check_ms == all.oldest_check_ms && one.oldest_unread_ms == all.oldest_unread_ms);
+        CHECK(one.check_due == all.check_due);
+        CHECK(light.copies == 0 && light.bytes_held == 0 && light.oldest_check_ms == 0);
+        CHECK(light.oldest_unread_ms == 0 && light.check_due == 0);
+    }
+    media_snap d = {.want = u.drive};
+    REQUIRE_OK(bd_media_get(u.cat, u.drive, 1, snap_one, &d), u.cat);
+    CHECK(d.copies == 2 && d.bytes_held == 11 && d.oldest_unread_ms > 0);
+    media_snap lost = {.want = other};
+    REQUIRE_OK(bd_media_get(u.cat, other, 0, snap_one, &lost), u.cat);
+    CHECK(lost.lost_ms > 0 && strcmp(lost.lost_why, "broken") == 0);
+
+    media_snap none = {0};
+    CHECK(bd_media_get(u.cat, other + 1000, 1, snap_one, &none) == BD_ERR_NOT_FOUND && none.rows == 0);
+    CHECK(bd_media_get(u.cat, 0, 0, snap_one, &none) == BD_ERR_NOT_FOUND && none.rows == 0);
+
+    int64_t listed = 0, counted = -1;
+    REQUIRE_OK(bd_list_sources(u.cat, count_roots, &listed), u.cat);
+    REQUIRE_OK(bd_count_sources(u.cat, &counted), u.cat);
+    CHECK(listed == 1 && counted == 1);
+    bd_mkdirs(at("src2"));
+    int64_t src2;
+    REQUIRE_OK(bd_source_add(u.cat, at("src2"), &src2), u.cat);
+    listed = 0;
+    REQUIRE_OK(bd_list_sources(u.cat, count_roots, &listed), u.cat);
+    REQUIRE_OK(bd_count_sources(u.cat, &counted), u.cat);
+    CHECK(listed == 2 && counted == 2);
+    bd_catalog_close(u.cat);
+}
+
 static int count_changed(void *ctx, const bd_changed_info *c)
 {
     int *n = ctx;
@@ -972,6 +1071,7 @@ int main(int argc, char **argv)
 
     test_mkdirs_and_flush();
     test_drive_status();
+    test_one_drive_and_root_count();
     test_mass_change();
     test_save_only_changes();
     test_adopt_alongside();

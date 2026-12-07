@@ -363,6 +363,21 @@ The GUI offers to set up a disk it does not know when one is plugged in
 (not the system disk); "Never ask about this disk" keeps the volume serial
 under `HKCU\Software\BRODALF\IgnoredDisks`.
 
+The drive test (`src/drivetest.c`: test data written, the drive plugged in
+again, read back) saves the catalog itself at each step where the drive
+changes for it, so a power cut never leaves a saved catalog that the drive
+contradicts: a new test's seed, and that no earlier test waits, before its
+first test file is written (a catalog still waiting for the earlier test
+would read the new data with the old seed and fail a good drive); how much
+was written once it is; a result (read back, or the drive refusing the
+data) before its test files are removed; a test forgotten when its data is
+removed by hand. Only test data that reads back wrong or short fails a
+drive. When the test folder, or every one of its files, is gone from a
+drive that is plugged in, or none was recorded as written (a cut during
+the write), there is nothing to read back: `bd_drive_test_read` says the
+test data is gone, test it again (`BD_ERR_NOT_FOUND`, `data_gone`), and
+forgets the test, so the drive is as before it.
+
 ## Layout on a drive
 
 ```

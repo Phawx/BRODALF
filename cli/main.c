@@ -3784,6 +3784,17 @@ static int run(int argc, char **argv)
                 return 3;
             }
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_NOT_FOUND && st.data_gone) {
+                /* Nothing to read back: the test is forgotten (and saved),
+                 * nothing is said of the drive. */
+                if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "gone"); J_END(); }
+                else printf("The test data is gone from \"%s\", so there is nothing to read back; the test is forgotten.\n"
+                            "Test it again: brodalf-cli drive-test <catalog> <root> write\n",
+                            label);
+                g_cat = NULL;
+                bd_catalog_close(cat);
+                return 2;
+            }
             if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
             if (s != BD_OK) return die(cat, "cannot read the test data back");
             human_bytes(st.bytes_planned, a, sizeof(a));

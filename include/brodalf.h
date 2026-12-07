@@ -798,6 +798,9 @@ typedef struct {
     int write_failed;       /* write: the drive refused the data: the test failed */
     int passed;             /* read: every byte came back as written */
     int64_t files_left;     /* test files that could not be removed afterwards */
+    int data_gone;          /* read: the test data is gone from the drive (its folder or every file), or
+                               none was recorded as written: nothing was read back, the test is
+                               forgotten (BD_ERR_NOT_FOUND) and the drive can be tested again */
 } bd_drive_test_stats;
 
 typedef struct {
@@ -825,17 +828,26 @@ typedef struct {
  * test failed (write_failed) and the test data is removed.
  * BD_ERR_DRIVE_GONE if the drive goes during it: what is on it stays, to
  * be read back or removed. Then the drive waits to be read back
- * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then. */
+ * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then.
+ * The catalog is saved before the first test file is written and once
+ * they all are, so a power cut never leaves a saved catalog that reads
+ * this test's data with another test's seed. */
 bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Step two, on a drive whose test data waits, plugged in again: read it
- * back. Then the test data is removed (files_left: what could not be).
- * Stopped, or the drive goes: nothing is recorded, the test data stays,
- * to be read back again. */
+ * back. The result is recorded and the catalog saved, then the test data
+ * is removed (files_left: what could not be). Only test data that reads
+ * back wrong or short fails the drive: when its folder, or every one of
+ * its files, is gone from the drive (removed by hand, or a power cut
+ * during the write), or none was recorded as written, there is nothing to
+ * read back: BD_ERR_NOT_FOUND with data_gone set, the test is forgotten
+ * (the drive is as before it, an earlier result stays) and the person can
+ * test the drive again. Stopped, or the drive goes: nothing is recorded,
+ * the test data stays, to be read back again. */
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back
  * (only BRODALF's own test files and their folder): a test that waits is
- * forgotten. A test that passed or failed stays recorded. *removed: how
- * many files went. */
+ * forgotten, and the catalog saved. A test that passed or failed stays
+ * recorded. *removed: how many files went. */
 bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *removed);
 /* The drive whose test data waits could not be read at all after it was
  * plugged in again (it does not show up as a drive, or BRODALF cannot find

@@ -12151,6 +12151,139 @@ static int delete_if_same_file(const wchar_t *path, const file_ident *id)
     return r;
 }
 
+/* NtCreateFile, to open a name inside a folder that is already open (by
+ * its handle, not by a path), which Win32 cannot do. */
+typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } nt_ustr;
+typedef struct {
+    ULONG Length;
+    HANDLE RootDirectory;
+    nt_ustr *ObjectName;
+    ULONG Attributes;
+    PVOID SecurityDescriptor, SecurityQualityOfService;
+} nt_oattr;
+typedef struct {
+    union { LONG Status; PVOID Pointer; } u;
+    ULONG_PTR Information;
+} nt_iosb;
+typedef LONG(NTAPI *nt_create_file_fn)(PHANDLE, ACCESS_MASK, nt_oattr *, nt_iosb *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID,
+                                       ULONG);
+#define NT_OBJ_CASE_INSENSITIVE 0x40
+#define NT_FILE_OPEN 1
+#define NT_FILE_DIRECTORY_FILE 0x1
+#define NT_FILE_SYNCHRONOUS_IO_NONALERT 0x20
+#define NT_FILE_NON_DIRECTORY_FILE 0x40
+#define NT_FILE_OPEN_REPARSE_POINT 0x00200000
+#define NT_STATUS_OBJECT_NAME_NOT_FOUND ((LONG)0xC0000034L)
+
+/* Opens name (no path, just a name) inside the open folder dir as itself:
+ * a link there is opened as the link, not followed. folder: 1 it must be a
+ * folder, 0 a file. Others may still read and write it, but not rename or
+ * delete it while it is open. INVALID_HANDLE_VALUE when it cannot be
+ * opened; *absent then says it is not there. */
+static HANDLE open_in_folder(HANDLE dir, const wchar_t *name, int folder, ACCESS_MASK access, int *absent)
+{
+    static nt_create_file_fn create;
+    if (absent) *absent = 0;
+    if (!create) {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        create = nt ? (nt_create_file_fn)(void (*)(void))GetProcAddress(nt, "NtCreateFile") : NULL;
+    }
+    size_t n = wcslen(name);
+    if (!create || !n || n > 255 || wcschr(name, L'\\') || wcschr(name, L'/') || wcscmp(name, L".") == 0 || wcscmp(name, L"..") == 0)
+        return INVALID_HANDLE_VALUE;
+    nt_ustr u = {(USHORT)(n * sizeof(wchar_t)), (USHORT)(n * sizeof(wchar_t)), (PWSTR)name};
+    nt_oattr oa = {sizeof(nt_oattr), dir, &u, NT_OBJ_CASE_INSENSITIVE, NULL, NULL};
+    nt_iosb io;
+    memset(&io, 0, sizeof(io));
+    HANDLE h = NULL;
+    LONG st = create(&h, access | SYNCHRONIZE, &oa, &io, NULL, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NT_FILE_OPEN,
+                     (folder ? NT_FILE_DIRECTORY_FILE : NT_FILE_NON_DIRECTORY_FILE) | NT_FILE_SYNCHRONOUS_IO_NONALERT |
+                         NT_FILE_OPEN_REPARSE_POINT,
+                     NULL, 0);
+    if (st < 0 || !h) {
+        if (absent) *absent = st == NT_STATUS_OBJECT_NAME_NOT_FOUND;
+        return INVALID_HANDLE_VALUE;
+    }
+    return h;
+}
+
+/* The full path Windows gives for an open handle (long names, \\?\C:\...). */
+static int handle_path(HANDLE h, wchar_t *buf, DWORD cap)
+{
+    DWORD n = GetFinalPathNameByHandleW(h, buf, cap, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    return n > 0 && n < cap;
+}
+
+/* Is h a folder (folder 1) or a file (0), and not a link, at the path
+ * want (compared without regard to case)? */
+static int handle_is(HANDLE h, int folder, const wchar_t *want)
+{
+    BY_HANDLE_FILE_INFORMATION fi;
+    wchar_t got[1100];
+    if (!GetFileInformationByHandle(h, &fi) || (fi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+        !(fi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != !folder)
+        return 0;
+    return handle_path(h, got, 1100) && _wcsicmp(got, want) == 0;
+}
+
+/* What an open folder holds, read through its handle (not . and ..). */
+typedef struct {
+    wchar_t name[256];
+    DWORD attrs;
+} dir_entry;
+
+static int list_folder(HANDLE dir, dir_entry **out, int *count)
+{
+    *out = NULL;
+    *count = 0;
+    int cap = 0, first = 1;
+    size_t bufsize = 64 * 1024;
+    unsigned char *buf = malloc(bufsize);
+    if (!buf) return 0;
+    for (;;) {
+        if (!GetFileInformationByHandleEx(dir, first ? FileFullDirectoryRestartInfo : FileFullDirectoryInfo, buf, (DWORD)bufsize)) {
+            int done = GetLastError() == ERROR_NO_MORE_FILES;
+            free(buf);
+            if (!done) {
+                free(*out);
+                *out = NULL;
+                *count = 0;
+            }
+            return done;
+        }
+        first = 0;
+        for (unsigned char *p = buf;;) {
+            FILE_FULL_DIR_INFO *e = (FILE_FULL_DIR_INFO *)p;
+            size_t len = e->FileNameLength / sizeof(wchar_t);
+            int dot = (len == 1 && e->FileName[0] == L'.') || (len == 2 && e->FileName[0] == L'.' && e->FileName[1] == L'.');
+            if (!dot) {
+                if (len == 0 || len > 255) { /* not a name BRODALF makes: kept as an empty name, which matches nothing */
+                    len = 0;
+                }
+                if (*count == cap) {
+                    int nc = cap ? cap * 2 : 32;
+                    dir_entry *m = realloc(*out, sizeof(dir_entry) * (size_t)nc);
+                    if (!m) {
+                        free(buf);
+                        free(*out);
+                        *out = NULL;
+                        *count = 0;
+                        return 0;
+                    }
+                    *out = m;
+                    cap = nc;
+                }
+                dir_entry *d = &(*out)[(*count)++];
+                wmemcpy(d->name, e->FileName, len);
+                d->name[len] = 0;
+                d->attrs = e->FileAttributes;
+            }
+            if (!e->NextEntryOffset) break;
+            p += e->NextEntryOffset;
+        }
+    }
+}
+
 /* ---- Recovery sheet ---------------------------------------------------- */
 
 /* Write the recovery sheet and open it for printing. with_key: 1 always
@@ -14023,24 +14156,7 @@ static void in_use_free(in_use_list *l)
  * a scan or backup that met files in use, and the person says yes. */
 static wchar_t g_shadow_dir[MAX_PATH];
 
-/* Delete the files in dir (not in folders inside it) and dir itself. */
-static void remove_flat_dir(const wchar_t *dir)
-{
-    wchar_t pattern[MAX_PATH + 8];
-    swprintf(pattern, MAX_PATH + 8, L"%ls\\*", dir);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(pattern, &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            wchar_t f[MAX_PATH * 2];
-            swprintf(f, MAX_PATH * 2, L"%ls\\%ls", dir, fd.cFileName);
-            DeleteFileW(f);
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
-    RemoveDirectoryW(dir);
-}
+static int shadow_left_remove_folder(const wchar_t *dir);
 
 /* g_shadow_dir holds list.txt (written here) and out\, which the helper
  * makes itself so that only administrators can write to it. */
@@ -14054,10 +14170,14 @@ static void shadow_cleanup(void)
 {
     if (g_cat) bd_substitutes_clear(g_cat);
     if (!g_shadow_dir[0]) return;
-    wchar_t out[MAX_PATH + 8];
-    shadow_out_dir(out, MAX_PATH + 8);
-    remove_flat_dir(out);
-    remove_flat_dir(g_shadow_dir);
+    /* As a folder an earlier BRODALF left: only BRODALF's own files, each
+     * checked and deleted through a handle (shadow_left_remove_folder). A
+     * folder that is not removed whole is offered again after a restart. */
+    if (shadow_left_remove_folder(g_shadow_dir) <= 0) {
+        char *d8 = narrow(g_shadow_dir);
+        bd_applog("the shadow copy folder was not removed whole, or was not as BRODALF made it: %s", d8 ? d8 : "");
+        free(d8);
+    }
     g_shadow_dir[0] = 0;
 }
 
@@ -14070,10 +14190,14 @@ static void shadow_cleanup(void)
  * window offers to remove them, and removes nothing by itself. Only a
  * folder laid out as BRODALF makes it is offered (list.txt, and out\\ with
  * 1.bin, 2.bin... and result.txt, no links), and only those files are
- * deleted: anything else in it, and the folder is left alone. */
+ * deleted: anything else in it, and the folder is left alone. The folders
+ * are held open while their files are deleted, each file through its own
+ * handle once checked (shadow_left_remove_folder), so a folder swapped for
+ * a link meanwhile leads nowhere else. */
 static int g_shadow_left_n;          /* such folders found */
 static int64_t g_shadow_left_bytes;  /* what is in them */
 static wchar_t g_shadow_left_one[MAX_PATH]; /* the folder, when there is one */
+static wchar_t g_shadow_left_changed[MAX_PATH]; /* a folder not as BRODALF made it any more, found as it was being removed */
 
 /* The process number in the folder's name, as run_shadow writes it; 0 when
  * it is not such a name. */
@@ -14115,52 +14239,156 @@ static int shadow_left_name_ok(const wchar_t *f, int in_out)
     return _wcsicmp(d, L".bin") == 0;
 }
 
-/* 1 when dir holds only what BRODALF puts there (bytes: how much); with
- * remove, those files are deleted and the folders removed, and 1 means the
- * folder is gone. */
+/* Removes the folder dir, which shadow_left_folder found laid out as
+ * BRODALF makes it. dir and its out folder are each opened as themselves
+ * (a link is not followed) and held open for the whole removal, so they
+ * cannot be renamed, swapped for a link or deleted meanwhile; each is
+ * checked through its handle (a folder, not a link, at the path it should
+ * be at). What they hold is read through those handles and checked before
+ * anything is deleted; then each file is opened by its name inside its
+ * verified folder, checked (a plain file of that name) and deleted through
+ * its own handle; the folders go last, the same way. 1 when the folder is
+ * gone, 0 when Windows did not let all of it be deleted, -1 when something
+ * was not as BRODALF makes it, and nothing more was deleted. */
+static int shadow_left_remove_folder(const wchar_t *dir)
+{
+    const wchar_t *slash = wcsrchr(dir, L'\\');
+    if (!slash || !slash[1] || slash == dir) return -1;
+    wchar_t parent[MAX_PATH + 8], want[1100], want_out[1100], want_f[1100];
+    size_t pl = (size_t)(slash - dir);
+    if (pl >= MAX_PATH) return -1;
+    wmemcpy(parent, dir, pl);
+    parent[pl] = 0;
+    if (pl == 2 && parent[1] == L':') wcscat(parent, L"\\");
+    /* Where dir should be: in the temporary folder, as Windows finds it now. */
+    HANDLE hp = CreateFileW(parent, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                            FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (hp == INVALID_HANDLE_VALUE) return -1;
+    int ok = handle_path(hp, want, 1000);
+    CloseHandle(hp);
+    if (!ok) return -1;
+    size_t wl = wcslen(want);
+    if (wl && want[wl - 1] == L'\\') want[--wl] = 0;
+    if (swprintf(want + wl, 1100 - wl, L"\\%ls", slash + 1) < 0 || swprintf(want_out, 1100, L"%ls\\out", want) < 0) return -1;
+
+    HANDLE hd = CreateFileW(dir, FILE_LIST_DIRECTORY | DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (hd == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 1 : 0;
+    }
+    int r = 1, absent = 0, n_top = 0, n_out = 0;
+    dir_entry *top = NULL, *outs = NULL;
+    HANDLE ho = INVALID_HANDLE_VALUE;
+    if (!handle_is(hd, 1, want)) {
+        r = -1;
+        goto done;
+    }
+    ho = open_in_folder(hd, L"out", 1, FILE_LIST_DIRECTORY | DELETE | FILE_READ_ATTRIBUTES, &absent);
+    if (ho == INVALID_HANDLE_VALUE && !absent) {
+        r = 0;
+        goto done;
+    }
+    if (ho != INVALID_HANDLE_VALUE && !handle_is(ho, 1, want_out)) {
+        r = -1;
+        goto done;
+    }
+    /* Everything is checked before anything is deleted. */
+    if (!list_folder(hd, &top, &n_top) || (ho != INVALID_HANDLE_VALUE && !list_folder(ho, &outs, &n_out))) {
+        r = 0;
+        goto done;
+    }
+    for (int i = 0; i < n_top && r > 0; i++) {
+        int link = (top[i].attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0, folder = (top[i].attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (folder && !link && ho != INVALID_HANDLE_VALUE && _wcsicmp(top[i].name, L"out") == 0) continue;
+        if (link || folder || !shadow_left_name_ok(top[i].name, 0)) r = -1;
+    }
+    for (int i = 0; i < n_out && r > 0; i++)
+        if ((outs[i].attrs & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) || !shadow_left_name_ok(outs[i].name, 1)) r = -1;
+    if (r < 0) goto done;
+    /* The files, out's then dir's own: each opened inside its verified
+     * folder, checked, and deleted through its handle. */
+    for (int pass = 0; pass < 2 && r >= 0; pass++) {
+        HANDLE in = pass == 0 ? ho : hd;
+        dir_entry *list = pass == 0 ? outs : top;
+        int n = pass == 0 ? n_out : n_top;
+        const wchar_t *at = pass == 0 ? want_out : want;
+        if (in == INVALID_HANDLE_VALUE) continue;
+        for (int i = 0; i < n; i++) {
+            if (list[i].attrs & FILE_ATTRIBUTE_DIRECTORY) continue; /* out, which goes below */
+            int gone = 0;
+            HANDLE hf = open_in_folder(in, list[i].name, 0, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, &gone);
+            if (hf == INVALID_HANDLE_VALUE) {
+                if (!gone) r = 0; /* in use, or not allowed: left */
+                continue;
+            }
+            if (swprintf(want_f, 1100, L"%ls\\%ls", at, list[i].name) < 0 || !handle_is(hf, 0, want_f)) {
+                CloseHandle(hf);
+                r = -1;
+                break;
+            }
+            if (!delete_by_handle(hf)) r = 0;
+            CloseHandle(hf);
+        }
+    }
+    if (r < 0) goto done;
+    /* The folders last, out first; a folder that still holds something
+     * (a file left above, or one put there since) is not deleted. */
+    if (ho != INVALID_HANDLE_VALUE) {
+        if (!delete_by_handle(ho)) r = 0;
+        CloseHandle(ho);
+        ho = INVALID_HANDLE_VALUE;
+    }
+    if (r > 0 && !delete_by_handle(hd)) r = 0;
+done:
+    free(top);
+    free(outs);
+    if (ho != INVALID_HANDLE_VALUE) CloseHandle(ho);
+    CloseHandle(hd);
+    if (r > 0 && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) r = 0;
+    return r;
+}
+
+/* 1 when dir holds only what BRODALF puts there (bytes: how much). With
+ * remove, those files are deleted and the folders removed
+ * (shadow_left_remove_folder): 1 means the folder is gone, -1 that it was
+ * not as BRODALF made it any more, and was left. */
 static int shadow_left_folder(const wchar_t *dir, int remove, int64_t *bytes)
 {
+    if (remove) return shadow_left_remove_folder(dir);
     DWORD a = GetFileAttributesW(dir);
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || (a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     wchar_t out[MAX_PATH + 8];
     swprintf(out, MAX_PATH + 8, L"%ls\\out", dir);
-    for (int pass = 0; pass < (remove ? 2 : 1); pass++) {
-        /* pass 0: look; pass 1: delete what was looked at */
-        for (int in_out = 1; in_out >= 0; in_out--) {
-            const wchar_t *where = in_out ? out : dir;
-            wchar_t pattern[MAX_PATH + 16];
-            swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
-            WIN32_FIND_DATAW fd;
-            HANDLE h = FindFirstFileW(pattern, &fd);
-            if (h == INVALID_HANDLE_VALUE) {
-                if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
-                continue;
-            }
-            int ok = 1;
-            do {
-                if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
-                int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-                int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-                if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
-                if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
-                    ok = 0;
-                    break;
-                }
-                if (pass == 0 && bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
-                if (pass == 1) {
-                    wchar_t f[MAX_PATH * 2];
-                    swprintf(f, MAX_PATH * 2, L"%ls\\%ls", where, fd.cFileName);
-                    if (!DeleteFileW(f) && SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL)) DeleteFileW(f);
-                }
-            } while (FindNextFileW(h, &fd));
-            FindClose(h);
-            if (!ok) return 0;
-            if (pass == 1 && in_out) RemoveDirectoryW(out);
+    out[MAX_PATH + 7] = 0;
+    /* Looked at only: nothing is deleted here. */
+    for (int in_out = 1; in_out >= 0; in_out--) {
+        const wchar_t *where = in_out ? out : dir;
+        wchar_t pattern[MAX_PATH + 16];
+        swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
+        pattern[MAX_PATH + 15] = 0;
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW(pattern, &fd);
+        if (h == INVALID_HANDLE_VALUE) {
+            if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
+            continue;
         }
+        int ok = 1;
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
+            if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
+                ok = 0;
+                break;
+            }
+            if (bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+        if (!ok) return 0;
     }
-    if (!remove) return 1;
-    RemoveDirectoryW(dir);
-    return GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES;
+    return 1;
 }
 
 /* Look for such folders (remove: and remove them). How many are left. */
@@ -14172,6 +14400,7 @@ static int shadow_left_look(int remove)
     g_shadow_left_n = 0;
     g_shadow_left_bytes = 0;
     g_shadow_left_one[0] = 0;
+    if (remove) g_shadow_left_changed[0] = 0;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(pattern, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;
@@ -14183,11 +14412,19 @@ static int shadow_left_look(int remove)
         if (swprintf(dir, MAX_PATH, L"%ls%ls", tmp, fd.cFileName) < 0) continue;
         int64_t bytes = 0;
         if (!shadow_left_folder(dir, 0, &bytes)) continue;
-        if (remove && shadow_left_folder(dir, 1, NULL)) {
+        int removed = remove ? shadow_left_folder(dir, 1, NULL) : 0;
+        if (removed > 0) {
             char *d8 = narrow(dir);
             bd_applog("removed the shadow copy folder an earlier BRODALF left: %s", d8 ? d8 : "");
             free(d8);
             continue;
+        }
+        if (removed < 0) {
+            char *d8 = narrow(dir);
+            bd_applog("stopped removing the shadow copy folder an earlier BRODALF left, which was not as BRODALF made it any more: %s",
+                      d8 ? d8 : "");
+            free(d8);
+            wcscpy(g_shadow_left_changed, dir);
         }
         g_shadow_left_n++;
         g_shadow_left_bytes += bytes;
@@ -14224,6 +14461,13 @@ static void shadow_left_remove(void)
     if (!left) {
         format_bytes(before, size, 64);
         swprintf(msg, MAX_PATH + 600, T(L"Removed the copies of files in use that an earlier BRODALF left (%ls)."), size);
+    } else if (g_shadow_left_changed[0]) {
+        swprintf(msg, MAX_PATH + 600, T(L"BRODALF stopped removing the copies of files in use that an earlier BRODALF left in %ls: the "
+                                        L"folder was not as BRODALF made it any more, so nothing more in it was deleted. Look at it "
+                                        L"before you delete it yourself."),
+                 g_shadow_left_changed);
+        msg[MAX_PATH + 599] = 0;
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
     } else {
         swprintf(msg, MAX_PATH + 600, T(L"Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows "
                                         L"did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing "

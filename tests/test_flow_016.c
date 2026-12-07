@@ -257,6 +257,133 @@ static void test_app_log(void)
     CHECK(lines_in(at("log/threads.log"), "not written") == 0);
 }
 
+static int exists(const char *path)
+{
+    bd_stat_t st;
+    return bd_stat(path, &st) == 0;
+}
+
+static int holds(const char *path, const char *text)
+{
+    char *got = slurp(path);
+    int same = got && strcmp(got, text) == 0;
+    free(got);
+    return same;
+}
+
+static void make_old(const char *path)
+{
+    FILE *f = bd_fopen(path, "r+b");
+    if (f) {
+        bd_set_mtime(f, (bd_now_ms() - 2 * 3600 * 1000) * 1000000);
+        fclose(f);
+    }
+}
+
+/* A user's file named like a temp file (x.brodalf-tmp) is backed up and
+ * restored like any other, and neither it, its copy nor a file of that
+ * name where a restore writes is ever removed. 0.16.0 removed the copy
+ * on the drive when the file x came to be copied (its temp name), took a
+ * copy waiting under that name for the copy of x.brodalf-tmp when the two
+ * were the same, removed such a file where a restore wrote x, counted its
+ * copy as a leftover to remove, and emptied a file named
+ * brodalf-write-test.brodalf-tmp where a restore could not write. */
+static void test_temp_named_files(void)
+{
+    write_file(at("tn/Src/Docs/report.txt.brodalf-tmp"), "the user's own file, named like a temp file");
+    bd_mkdirs(at("tn/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("tn/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("tn/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("tn/drive"), "Drive", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.files_failed == 0);
+    char on[2048];
+    snprintf(on, sizeof(on), "tn/drive/BRODALF/%s/Src/Docs/report.txt.brodalf-tmp", bd_catalog_uuid(cat));
+    CHECK(holds(at(on), "the user's own file, named like a temp file"));
+
+    /* report.txt comes, whose temp name is that copy's name; and a pair
+     * the same inside, copied in one group. */
+    write_file(at("tn/Src/Docs/report.txt"), "the report");
+    write_file(at("tn/Src/Docs/memo.txt"), "the same words");
+    write_file(at("tn/Src/Docs/memo.txt.brodalf-tmp"), "the same words");
+    write_file(at("tn/Src/Docs/plan.txt"), "the plan");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 4 && bs.files_failed == 0);
+    CHECK(holds(at(on), "the user's own file, named like a temp file"));
+    char memo[2048];
+    snprintf(memo, sizeof(memo), "tn/drive/BRODALF/%s/Src/Docs/memo.txt.brodalf-tmp", bd_catalog_uuid(cat));
+    CHECK(holds(at(memo), "the same words"));
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.copies == 5 && cs.ok == 5 && cs.missing == 0 && cs.bad == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 5);
+
+    /* Old enough to be a leftover, the copies still are not one; a temp
+     * file left by a copy that stopped is, and only it goes. So does one
+     * the next backup finds at a temp name it wants. */
+    make_old(at(on));
+    char stale[2048], beside[2048], left[2048];
+    snprintf(stale, sizeof(stale), "tn/drive/BRODALF/%s/Src/Docs/stale.txt.brodalf-tmp", bd_catalog_uuid(cat));
+    snprintf(beside, sizeof(beside), "tn/drive/BRODALF/%s/.versions/Src/Docs/report.txt.v3.brodalf-tmp", bd_catalog_uuid(cat));
+    snprintf(left, sizeof(left), "tn/drive/BRODALF/%s/Src/Docs/new.txt.brodalf-tmp", bd_catalog_uuid(cat));
+    write_file(at(stale), "half of a file");
+    write_file(at(beside), "maybe a copy kept alongside, not recorded");
+    make_old(at(stale));
+    make_old(at(beside));
+    int64_t n = 0, bytes = 0;
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 1);
+    int64_t removed = 0;
+    REQUIRE_OK(bd_media_remove_leftovers(cat, drive, &removed), cat);
+    CHECK(removed == 1 && !exists(at(stale)));
+    CHECK(holds(at(on), "the user's own file, named like a temp file"));
+    CHECK(holds(at(beside), "maybe a copy kept alongside, not recorded"));
+    write_file(at(left), "half of a new file");
+    write_file(at("tn/Src/Docs/new.txt"), "a new file");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.files_failed == 0);
+    left[strlen(left) - strlen(".brodalf-tmp")] = '\0';
+    CHECK(holds(at(left), "a new file"));
+    strcat(left, ".brodalf-tmp");
+    CHECK(!exists(at(left)));
+
+    /* Restored where nothing is, every file comes back. */
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("tn/out1"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 6 && rs.files_failed == 0);
+    CHECK(holds(at("tn/out1/Docs/report.txt.brodalf-tmp"), "the user's own file, named like a temp file"));
+    CHECK(holds(at("tn/out1/Docs/report.txt"), "the report"));
+    CHECK(holds(at("tn/out1/Docs/memo.txt"), "the same words"));
+    CHECK(holds(at("tn/out1/Docs/memo.txt.brodalf-tmp"), "the same words"));
+
+    /* Where files of that name are already: they stay as they are. */
+    write_file(at("tn/out2/Docs/plan.txt.brodalf-tmp"), "a file of the user's where the restore writes");
+    write_file(at("tn/out2/Docs/report.txt.brodalf-tmp"), "another of the user's");
+    REQUIRE_OK(bd_restore(cat, src, "", at("tn/out2"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 5 && rs.files_conflict == 1 && rs.files_failed == 0);
+    CHECK(holds(at("tn/out2/Docs/plan.txt.brodalf-tmp"), "a file of the user's where the restore writes"));
+    CHECK(holds(at("tn/out2/Docs/report.txt.brodalf-tmp"), "another of the user's"));
+    CHECK(holds(at("tn/out2/Docs/plan.txt"), "the plan"));
+    CHECK(holds(at("tn/out2/Docs/report.txt"), "the report"));
+
+    /* Where a restore cannot write (a file where its folder goes), it
+     * tries a new file there: the user's of that name is left whole. */
+    write_file(at("tn/out3/Docs"), "a file where the folder would go");
+    write_file(at("tn/out3/brodalf-write-test.brodalf-tmp"), "the user's, again");
+    bd_restore(cat, src, "", at("tn/out3"), &rs, quiet, NULL);
+    CHECK(rs.files_restored == 0 && rs.files_failed > 0);
+    CHECK(holds(at("tn/out3/brodalf-write-test.brodalf-tmp"), "the user's, again"));
+    CHECK(!exists(at("tn/out3/brodalf-write-test.1.brodalf-tmp")));
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -271,6 +398,7 @@ int main(void)
     test_check_asks_once();
     test_restore_hidden_names();
     test_app_log();
+    test_temp_named_files();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

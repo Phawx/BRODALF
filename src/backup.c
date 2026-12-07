@@ -12,6 +12,7 @@
  * and named <name>.bdenc; names stay readable. */
 #include "store.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
@@ -154,7 +155,7 @@ static int ensure_parent_dir(const char *path)
  * once used, so none is left running between uses, and sql_end finalizes
  * them when the backup ends. What they do, and the transactions they run
  * in, are as before. */
-enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_COUNT };
+enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_NAMED, SQL_COUNT };
 
 static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_CLAIMED: path_claimed */
@@ -178,6 +179,8 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_AT_PATH: dest_prepare */
     "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
+    /* SQL_NAMED: leftover_ours */
+    "SELECT 1 FROM nodes WHERE name=? COLLATE NOCASE LIMIT 1",
 };
 
 typedef struct {
@@ -217,6 +220,23 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
     int taken = sqlite3_step(q) == SQLITE_ROW;
     sql_done(q);
     return taken;
+}
+
+/* Is the file at rel on the drive, named like a temp file, a temp file
+ * left by a copy that stopped (as at a power cut or an unplugged drive)?
+ * Not if a catalog row gives the path to a copy, nor if a file the
+ * catalog knows has its name (in any letter case): a user's file named
+ * x.brodalf-tmp is backed up like any other, and the copy there may be
+ * its copy, recorded or not. 1 if it is BRODALF's own. */
+static int leftover_ours(backup_sql *sq, int64_t media_id, const char *rel)
+{
+    if (path_claimed(sq, media_id, rel)) return 0;
+    sqlite3_stmt *q = sql_get(sq, SQL_NAMED);
+    if (!q) return 0;
+    sqlite3_bind_text(q, 1, bd_rel_basename(rel), -1, SQLITE_STATIC);
+    int named = sqlite3_step(q) == SQLITE_ROW;
+    sql_done(q);
+    return !named;
 }
 
 /* The path a copy has on the drive: as it is, or with the names hidden
@@ -281,16 +301,12 @@ typedef struct {
     const void *ctx;
 } temp_waiting;
 
-/* Something has a temp file's name. A temp file left by a copy that
- * stopped before (as at a power cut or an unplugged drive) is BRODALF's own
- * and goes, as it was always written over. One of this run's, waiting under
- * a name that differs only in letter case, stays. 1: it was a leftover and
- * is gone. */
-static int clear_leftover(const char *path, const temp_waiting *w)
+/* Remove a temp file left on a drive by a copy that stopped (dest_prepare
+ * tells it is one). 1: it is gone. */
+static int clear_leftover(const char *path)
 {
     bd_stat_t st;
     if (bd_stat(path, &st) != 0 || !st.is_file || st.is_link) return 0;
-    if (w && w->is_waiting && w->is_waiting(w->ctx, path)) return 0;
     return bd_remove(path) == 0;
 }
 
@@ -301,16 +317,29 @@ static char *temp_name(const char *dest, int n)
     return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, dest, n) : bd_sprintf("%s" BD_TMP_MARKER, dest);
 }
 
-/* A temp file of BRODALF's own beside dest, made new: never one already
- * there. Copies written in a group wait under their temp names until the
- * group is flushed, and where names ignore letter case (Windows, exFAT,
- * macOS) Makefile and makefile would share one: the second would write
- * over the first's copy, which would then be counted as the first file.
+/* Is the file at path named like a temp file (x.brodalf-tmp, in any
+ * letter case)? A user's file can be: its name may then be the very temp
+ * name another file's copy waits under. */
+static int temp_named(const char *path)
+{
+    size_t n = strlen(path), m = sizeof(BD_TMP_MARKER) - 1;
+    if (n <= m) return 0;
+    for (size_t k = 0; k < m; k++)
+        if (tolower((unsigned char)path[n - m + k]) != BD_TMP_MARKER[k]) return 0;
+    return 1;
+}
+
+/* A temp file of BRODALF's own beside dest where a restore writes, made
+ * new: never one already there, and nothing there is removed or written
+ * over: the next name is taken. A file with a temp file's name there may
+ * be one of this run's files waiting for its group's flush (where names
+ * ignore letter case, as on Windows, exFAT and macOS, Makefile and
+ * makefile would share one), a temp file left by a restore that stopped
+ * (as at a power cut), or a file of the user's named x.brodalf-tmp.
  * *tmp_out: its path; NULL with errno ENOMEM when out of memory. */
-static FILE *new_temp(const char *dest, const temp_waiting *w, char **tmp_out)
+static FILE *new_temp(const char *dest, char **tmp_out)
 {
     *tmp_out = NULL;
-    int cleared = 0;
     for (int i = 0; i < 1000; i++) {
         char *tmp = temp_name(dest, i);
         if (!tmp) {
@@ -319,11 +348,6 @@ static FILE *new_temp(const char *dest, const temp_waiting *w, char **tmp_out)
         }
         errno = 0;
         FILE *f = bd_fopen_new(tmp);
-        if (!f && errno == EEXIST && !cleared && clear_leftover(tmp, w)) {
-            cleared = 1;
-            errno = 0;
-            f = bd_fopen_new(tmp);
-        }
         if (f) {
             *tmp_out = tmp;
             return f;
@@ -349,7 +373,7 @@ static FILE *new_temp(const char *dest, const temp_waiting *w, char **tmp_out)
  * (the temp file is removed in every case but success). */
 static int copy_verified(const char *src, const uint8_t *src_key, const char *dest, const uint8_t *dst_key,
                          const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync,
-                         const temp_waiting *waiting, char **tmp_out, int64_t *bytes, int *werr)
+                         char **tmp_out, int64_t *bytes, int *werr)
 {
     *tmp_out = NULL;
     *werr = 0;
@@ -360,7 +384,7 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     }
     char *tmp = NULL;
     errno = 0;
-    FILE *out = new_temp(dest, waiting, &tmp);
+    FILE *out = new_temp(dest, &tmp);
     if (!out) {
         if (errno == ENOMEM) return -1;
         *werr = errno;
@@ -805,8 +829,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             goto drop;
         }
     }
-    /* Made new, never one already there (see new_temp): a file whose name
-     * differs only in letter case may wait in this group. */
+    /* Made new, never one already there (see new_temp). One there is
+     * removed only if it is a temp file left by a copy that stopped before,
+     * as it was always written over: not one of this run's copies waiting
+     * under a name that differs only in letter case, and not one the
+     * catalog may know as a copy (leftover_ours). */
     int cleared = 0;
     for (int i = 0; i < 1000 && !p->out; i++) {
         free(p->tmp_rel);
@@ -816,7 +843,8 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) break;
         errno = 0;
         p->out = bd_fopen_new(p->local_tmp);
-        if (!p->out && errno == EEXIST && !cleared && clear_leftover(p->local_tmp, waiting)) {
+        if (!p->out && errno == EEXIST && !cleared && !waiting->is_waiting(waiting->ctx, p->local_tmp) &&
+            leftover_ours(sq, media_id, p->tmp_rel) && clear_leftover(p->local_tmp)) {
             cleared = 1;
             errno = 0;
             p->out = bd_fopen_new(p->local_tmp);
@@ -1684,6 +1712,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         it->rel);
                 continue;
             }
+            int tmp_named = temp_named(it->rel);
             /* Which drives still need it. */
             int want[MAX_DESTS], nw = 0;
             for (int k = 0; k < n; k++) {
@@ -1742,6 +1771,17 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 const uint8_t *key = (d->encrypted || it->encrypt) ? cat->key : NULL;
                 int64_t need = copy_need(it, key != NULL), room = copy_room(d, it, key != NULL);
                 int fit = dest_fit(d, need, room);
+                /* A file named like a temp file may have the name that a copy
+                 * waiting in the group took as its temp, and its copy, once
+                 * there, the name the next one would take: the group is
+                 * flushed before it, and it is flushed on its own. */
+                if (tmp_named && d->ng) {
+                    dest_flush(&sql, d, n, log, log_ctx);
+                    if (d->gone) {
+                        gone = 1;
+                        continue;
+                    }
+                }
                 if (adopt_alongside(&sql, d->store, key, it, &stats[k])) continue;
                 if (fit == TOO_BIG_FOR_FS) {
                     /* Planned out: never read, never half written. */
@@ -1817,7 +1857,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (d->budget >= 0) d->budget -= p->bytes + (p->sealed ? p->bytes / 1024 + 4096 : 0);
                 d->group_bytes += p->bytes;
                 d->ng++;
-                if (d->group_bytes >= SYNC_BYTES || d->ng == BATCH) {
+                if (d->group_bytes >= SYNC_BYTES || d->ng == BATCH || tmp_named) {
                     dest_flush(&sql, d, n, log, log_ctx);
                     if (d->gone) gone = 1;
                 }
@@ -2496,11 +2536,16 @@ static int dest_writable(const char *dest_root, int *werr)
         return 0;
     }
     char *dir = nearest_folder(dest_root);
-    char *probe = dir ? bd_path_join(dir, "brodalf-write-test" BD_TMP_MARKER) : NULL;
+    char *base = dir ? bd_path_join(dir, "brodalf-write-test") : NULL;
     free(dir);
-    if (!probe) return 1; /* cannot tell */
+    if (!base) return 1; /* cannot tell */
+    /* Made new (never a file already there, which may be the user's), and
+     * only the file made here is removed. */
+    char *probe = NULL;
     errno = 0;
-    FILE *f = bd_fopen(probe, "wb");
+    FILE *f = new_temp(base, &probe);
+    free(base);
+    if (!f && errno == ENOMEM) return 1; /* cannot tell */
     int ok = f != NULL;
     if (!f) *werr = errno;
     if (f && fclose(f) != 0) {
@@ -2623,15 +2668,6 @@ static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pend
         return rc;
     }
     restore_count(r, p, stats, log, log_ctx);
-    return 0;
-}
-
-/* temp_waiting for a restore: the files in its group not yet flushed. */
-static int restore_temp_waiting(const void *ctx, const char *path)
-{
-    const restore_run *r = ctx;
-    for (size_t i = 0; i < r->npending; i++)
-        if (bd_same_file(path, r->pending[i].tmp) != 0) return 1;
     return 0;
 }
 
@@ -2898,9 +2934,8 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         int64_t bytes = 0;
         int got = r->store ? bd_store_fetch(r->store, c->rel, &src, &src_temp) : -1;
         if (got == 0) {
-            temp_waiting waiting = {restore_temp_waiting, r};
             rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime,
-                               !r->grouped, &waiting, &tmp, &bytes, &w);
+                               !r->grouped, &tmp, &bytes, &w);
             if (rc == 0) {
                 restore_pending p = {tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
                                      (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
@@ -3245,12 +3280,21 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             if (!it->version_id || !it->hash) { stats->files_no_copy++; free(dest); continue; }
             restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
                                     it->id, it->older, it->newer_had_copies, it->when};
+            /* A file named like a temp file may have the name that a file
+             * waiting in the group took as its temp: the group is flushed
+             * before it, and it is flushed on its own. */
+            int tmp_named = temp_named(dest);
+            if (tmp_named && restore_settle(cat, &run, stats, log, log_ctx) == 3) {
+                full = 1;
+                free(dest);
+                break;
+            }
             int r = restore_file(cat, &run, &rf, dest, stats, log, log_ctx);
             if (r == 1) cancelled = 1;
             else if (r == 2) gone = 1;
             else if (r == 3) full = 1;
             free(dest);
-            if (!full && pending_full(&run) && restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
+            if (!full && (pending_full(&run) || tmp_named) && restore_settle(cat, &run, stats, log, log_ctx) == 3) full = 1;
         }
         /* What was written is flushed and named, also when the restore
          * stops here. */

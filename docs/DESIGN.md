@@ -406,9 +406,18 @@ opened over one there: where names ignore letter case (Windows, exFAT,
 macOS) `Makefile` and `makefile` are one name, and a copy still waiting in
 its group under that temp name would be written over and then recorded as
 the other file. A name taken by a copy still waiting (`bd_same_file`) makes
-the next copy take `<path>.1.brodalf-tmp`, and so on; one left by a copy
-that stopped before (a power cut, an unplugged drive) is BRODALF's own and
-is removed and the name used, as it was always written over.
+the next copy take `<path>.1.brodalf-tmp`, and so on. On a drive, one left
+by a copy that stopped before (a power cut, an unplugged drive) is
+BRODALF's own and is removed and the name used, as it was always written
+over, but only when no copy row has that path and no file the catalog
+knows has that name: a user's file named `x.brodalf-tmp` is backed up
+like any other, and the file there may be its copy, recorded or not
+(`bd_media_remove_leftovers` leaves those too, and their copies kept
+alongside). Where a restore writes, nothing at a temp name is removed (it
+may be the user's own file); the next name is taken. A file named like a
+temp file is copied, or restored, in a group of its own, the group before
+it flushed first, so its name is never the temp name of a copy still
+waiting.
 
 Copies are flushed in groups (up to the 256 files of a batch or about
 64 MB) by `bd_settle_files`: every temp file of the group is written and

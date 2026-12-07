@@ -588,6 +588,112 @@ static void test_forgotten_tmp_named(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Compressing a drive ----------------------------------------------------- */
+
+/* Windows' file compression, as a list of the paths set compressed. */
+static char fake_on[64][1300];
+static int nfake_on, fake_calls, fake_pull_at;
+static const char *fake_snap_from, *fake_snap_to, *fake_idfile;
+
+static int fake_compressed(const char *path)
+{
+    for (int i = 0; i < nfake_on; i++)
+        if (strcmp(fake_on[i], path) == 0) return 1;
+    return 0;
+}
+
+static int fake_set_compressed(const char *path, int on)
+{
+    bd_stat_t st;
+    if (bd_stat(path, &st) == 0 && st.is_file) {
+        if (++fake_calls == 1 && fake_snap_from) CHECK(copy_file(fake_snap_from, fake_snap_to));
+        if (fake_pull_at && fake_calls == fake_pull_at) {
+            /* The drive is pulled out as this file is rewritten. */
+            char away[1400];
+            snprintf(away, sizeof(away), "%s.away", fake_idfile);
+            CHECK(bd_rename_noreplace(fake_idfile, away) == 0);
+            return -1;
+        }
+    }
+    for (int i = 0; i < nfake_on; i++)
+        if (strcmp(fake_on[i], path) == 0) {
+            if (!on) snprintf(fake_on[i], sizeof(fake_on[i]), "%s", fake_on[--nfake_on]);
+            return 0;
+        }
+    if (on && nfake_on < 64) snprintf(fake_on[nfake_on++], sizeof(fake_on[0]), "%s", path);
+    return 0;
+}
+
+/* Compressing a drive rewrites its copies: each one rewritten is due for a
+ * check (its read-back time cleared), saved so before any is rewritten;
+ * the files changed are flushed, one the drive does not confirm is said;
+ * when the drive goes it stops there (BD_ERR_DRIVE_GONE); the drive's ID
+ * file is left as it is. Before: nothing of this, so a power cut while a
+ * copy was rewritten could leave it torn while counted as read back, and
+ * a drive pulled out was only a long list of files that could not be. */
+static void test_compress_drive(void)
+{
+    write_file(at("cp/Src/a.txt"), "alpha alpha alpha");
+    write_file(at("cp/Src/b.txt"), "bravo bravo bravo");
+    write_file(at("cp/Src/c.txt"), "charlie charlie");
+    bd_mkdirs(at("cp/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("cp/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("cp/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("cp/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bd_exec(cat, "UPDATE copies SET last_full_check_ms=123") == 0);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    char idfile[1300];
+    snprintf(idfile, sizeof(idfile), "%s/cp/drive/BRODALF/%s/BRODALF.media", base, bd_catalog_uuid(cat));
+    fake_idfile = idfile;
+
+    bd_test_fs_compressed = fake_compressed;
+    bd_test_fs_set_compressed = fake_set_compressed;
+    int can = 0, on = 1;
+    const char *why = NULL;
+    REQUIRE_OK(bd_media_compression(cat, drive, &can, &on, &why), cat);
+    CHECK(can && !on && !why);
+
+    fake_snap_from = at("cp/c.brodalf");
+    fake_snap_to = at("cp/at-first.brodalf");
+    bd_compress_stats cs;
+    REQUIRE_OK(bd_media_set_compression(cat, drive, 1, &cs, quiet, NULL), cat);
+    CHECK(cs.changed >= 3 && cs.failed == 0);
+    CHECK(!fake_compressed(idfile));
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE last_full_check_ms IS NULL") == 3);
+    bd_catalog *then;
+    REQUIRE_OK(bd_catalog_open(at("cp/at-first.brodalf"), &then), NULL);
+    CHECK(count_rows(then, "SELECT COUNT(*) FROM copies WHERE last_full_check_ms IS NULL") == 3);
+    bd_catalog_close(then);
+    fake_snap_from = NULL;
+
+    /* Made whole again, the drive not confirming the flush. */
+    bd_test_compress_flush_errno = EIO;
+    log_kept lk = {""};
+    REQUIRE_OK(bd_media_set_compression(cat, drive, 0, &cs, keep_log, &lk), cat);
+    bd_test_compress_flush_errno = 0;
+    CHECK(cs.changed == 0 && cs.failed >= 3);
+    CHECK(strstr(lk.text, "did not confirm") != NULL);
+
+    /* Pulled out during it. */
+    fake_calls = 0;
+    fake_pull_at = 2;
+    CHECK(bd_media_set_compression(cat, drive, 1, &cs, quiet, NULL) == BD_ERR_DRIVE_GONE);
+    CHECK(fake_calls == 2);
+    fake_pull_at = 0;
+    char away[1400];
+    snprintf(away, sizeof(away), "%s.away", idfile);
+    CHECK(bd_rename_noreplace(away, idfile) == 0);
+    bd_test_fs_compressed = NULL;
+    bd_test_fs_set_compressed = NULL;
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -605,6 +711,7 @@ int main(void)
     test_erased_saved_first();
     test_damaged_id_file();
     test_forgotten_tmp_named();
+    test_compress_drive();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

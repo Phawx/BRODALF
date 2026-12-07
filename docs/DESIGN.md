@@ -796,6 +796,20 @@ encrypted drive's files whole again is allowed. `bd_media_compression`
 says whether it can be and is on. Window: a drive's menu and the Local
 backups tab; CLI: `brodalf-cli compress`.
 
+Changing a file's compression rewrites its data on the drive, which a
+power cut can tear. So the counting walk also clears the read-back time
+(`last_full_check_ms`) of every copy whose file is to change, and the
+catalog is saved before any is rewritten: each is then due for a check,
+which reads it. The files changed are flushed in groups (256 files or
+64 MB, `bd_fsync_paths`); one the drive does not confirm is said and
+counted as failed (its copy is due for a check already). When a file or a
+group cannot be done and the drive is no longer there (`bd_media_present`),
+it stops with `BD_ERR_DRIVE_GONE`. The drive's ID file is left as it is
+(tiny, and torn the drive could not be told). On Windows the flush opens
+each file to write, which a read-only copy refuses (counted as not
+confirmed); `bd_fs_set_compressed` flushing the file through its own handle
+before closing it would cover those too.
+
 ## Several drives at once
 
 `bd_backup` backs up to one drive. `bd_backup_many` (up to 16 connected

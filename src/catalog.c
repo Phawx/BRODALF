@@ -370,6 +370,8 @@ static bd_catalog *catalog_alloc(const char *path)
     bd_secret_lock(cat->key, sizeof(cat->key));
     cat->path = bd_strdup(path);
     cat->lock_path = bd_sprintf("%s.lock", path);
+    cat->job_path = bd_sprintf("%s.job", path); /* NULL: no marker of jobs running (jobcut.c) */
+    cat->jobs_lock = bd_mutex_new();            /* NULL: unlocked */
     char tmp[1024], id[37];
     bd_uuid_v4(id);
     if (bd_temp_dir(tmp, sizeof(tmp)) == 0) {
@@ -381,6 +383,7 @@ static bd_catalog *catalog_alloc(const char *path)
         free(cat->lock_path);
         free(cat->work_path);
         free(cat->owner_path);
+        bd_jobs_free(cat);
         bd_secret_unlock(cat->key, sizeof(cat->key));
         free(cat);
         return NULL;
@@ -422,6 +425,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     bd_secret_unlock(cat->key, sizeof(cat->key));
     remove_work_files(cat);
     if (owns_lock && cat->lock) bd_catalog_lock_release(cat->lock, cat->lock_path);
+    bd_jobs_free(cat);
     free(cat->path);
     free(cat->lock_path);
     free(cat->work_path);
@@ -1475,6 +1479,9 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
     if (s != BD_OK) return fail_open(cat, s, 1);
     /* The file holds what is open now, unless opening changed something. */
     if (!cat->open_upgraded) cat->saved_changes = cat->changes;
+    /* With the lock held, no other BRODALF runs a job on it: a marker of
+     * jobs running left beside it names jobs cut short. */
+    bd_jobs_read(cat);
     *out = cat;
     return BD_OK;
 }

@@ -187,19 +187,27 @@ const char *bd_catalog_open_note(const bd_catalog *cat);
  * beside the catalog file says so: it is written, and flushed, when the job
  * starts, and removed when the job ends, however it ends. Found when the
  * catalog opens, it means the job was cut short by a power cut, a crash, a
- * forced shutdown or the program being ended: nothing else leaves it. */
+ * forced shutdown or the program being ended: nothing else leaves it.
+ * Scans are not in it: a scan cut short is simply run again. Not being
+ * able to write the file never stops a job (it is logged, once). The
+ * file's format is in src/jobcut.c and docs/DESIGN.md. */
 typedef struct {
     char kind[24];         /* "backup", "restore", "check", "read back", "compress", "uncompress", "drive test" */
-    char media_uuid[64];   /* the drive's ID, "" for none (a restore names its drives in detail) */
+    char media_uuid[64];   /* the drive's ID, "" for none (a restore, which can read from several drives) */
     char media_label[128]; /* its name when the job started */
-    char detail[1024];     /* a restore: where it was writing; else "" */
+    char detail[1024];     /* a restore: the folder it was writing to; else "" */
     int64_t started_ms;
     int count;             /* jobs cut short (a backup to several drives at once is one per drive); *out is the first */
 } bd_job_cut;
 /* After opening: 1 and *out filled when a job on this catalog was cut
- * short, 0 when not. */
+ * short, 0 when not. The jobs stay told (in memory, and in the file, also
+ * when other jobs start and end meanwhile) until bd_catalog_job_cut_seen:
+ * closing the catalog without it leaves them for the next open. Safe to
+ * call from any thread. */
 int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out);
-/* Once the person has been told: forget it (the file is removed). */
+/* Once the person has been told: forget it (the file is removed, or
+ * rewritten when other jobs are running). Call it only where the person
+ * was told, not from a program that only reads the catalog. */
 void bd_catalog_job_cut_seen(bd_catalog *cat);
 const char *bd_catalog_uuid(const bd_catalog *cat);
 const char *bd_status_name(bd_status status);

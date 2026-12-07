@@ -88,6 +88,7 @@ add_library(brodalf_core STATIC
     src/crypto.c
     src/drive_hw.c
     src/drivetest.c
+    src/jobcut.c
     src/store_local.c
     src/marks.c
     src/media.c
@@ -232,7 +233,7 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_flow_rescan PRIVATE brodalf_core)
     target_include_directories(test_flow_rescan PRIVATE src)
     add_test(NAME flow_rescan COMMAND test_flow_rescan)
-    # Damaged catalogs and a save cut short.
+    # Damaged catalogs, a save cut short and jobs cut short (src/jobcut.c).
     add_executable(test_open_recovery tests/test_open_recovery.c)
     target_link_libraries(test_open_recovery PRIVATE brodalf_core)
     target_include_directories(test_open_recovery PRIVATE src)

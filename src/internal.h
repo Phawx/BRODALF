@@ -71,6 +71,17 @@ struct bd_catalog {
      * that the person should be told (bd_catalog_open_note). */
     int damaged;
     const char *open_note;
+    /* Jobs cut short (jobcut.c): the jobs running now that leave
+     * "<catalog file>.job" while they run, and those a marker left there
+     * said were cut short, until bd_catalog_job_cut_seen. Under jobs_lock
+     * (NULL if the system gave none: then unlocked). */
+    struct bd_job_running *jobs_running;
+    size_t n_jobs_running;
+    bd_job_cut *jobs_cut;
+    size_t n_jobs_cut;
+    struct bd_mutex *jobs_lock;
+    char *job_path;
+    int job_mark_logged; /* a marker that could not be written or removed was logged */
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -474,7 +485,25 @@ void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64
  * job runs the PC is kept from sleeping, and with the low_priority option
  * the thread runs at background priority (bd_job_power). */
 int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id);
+/* The same, with what the job works on beyond its drive, for the marker
+ * of jobs running (a restore: where it writes); NULL for nothing. */
+int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail);
 void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t done, int64_t failed, int64_t bytes);
+
+/* Jobs cut short (jobcut.c): "<catalog file>.job" names every job running
+ * on the catalog that writes or marks (not scans), so that one cut short by
+ * a power cut, a crash or the program being ended is told the next time
+ * the catalog opens (bd_catalog_job_cut). bd_job_start_ex and bd_job_finish
+ * call add and remove: the marker is written (to a temp file, flushed,
+ * renamed into place) as each starts, and rewritten or removed as each
+ * ends. A marker that cannot be written or removed never fails the job: it
+ * is logged, once. bd_jobs_read is called as the catalog opens, once its
+ * lock is held; bd_jobs_free as it is freed (the marker stays). */
+void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,
+                         int64_t started_ms);
+void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id);
+void bd_jobs_read(bd_catalog *cat);
+void bd_jobs_free(bd_catalog *cat);
 
 /* Files in use (scan.c): remember a file that could not be read because
  * another program has it open. */

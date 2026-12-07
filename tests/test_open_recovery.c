@@ -417,6 +417,230 @@ static void test_cut_short_save(void)
     free(enc);
 }
 
+/* ---- 3: jobs cut short ----------------------------------------------------- */
+
+typedef struct {
+    const char *marker;
+    const char *aside;
+    int calls, seen_marker, copied;
+} watch_ctx;
+
+/* During a job: the marker is there (and, when aside is set, a copy of it
+ * is kept there, as a power cut would leave it). */
+static void watch_marker(void *ctx, const bd_progress *p)
+{
+    (void)p;
+    watch_ctx *w = ctx;
+    w->calls++;
+    if (exists(w->marker)) {
+        w->seen_marker = 1;
+        if (w->aside && !w->copied) {
+            copy_file(w->marker, w->aside);
+            w->copied = 1;
+        }
+    }
+}
+
+/* The uuid the catalog gives a drive. */
+static char *media_uuid_of(bd_catalog *cat, int64_t media_id)
+{
+    static char out[64];
+    out[0] = '\0';
+    sqlite3_stmt *st = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid FROM media WHERE id=?", -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(st, 1, media_id);
+        if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0))
+            snprintf(out, sizeof(out), "%s", (const char *)sqlite3_column_text(st, 0));
+    }
+    sqlite3_finalize(st);
+    return out;
+}
+
+static void test_jobs_cut(void)
+{
+    bd_mkdirs(at("c/D"));
+    bd_mkdirs(at("c/E"));
+    bd_catalog *cat = new_database("c/db.brodalf", "c-src/Docs", 5);
+    int64_t d, e;
+    REQUIRE_OK(bd_media_init(cat, at("c/D"), "Drive D", 0, &d), cat);
+    REQUIRE_OK(bd_media_init(cat, at("c/E"), "Drive E", 0, &e), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    char d_uuid[64];
+    snprintf(d_uuid, sizeof(d_uuid), "%s", media_uuid_of(cat, d));
+    CHECK(d_uuid[0]);
+    const char *path = held("c/db.brodalf"), *marker = held("c/db.brodalf.job"), *aside = held("c/aside.job");
+    bd_job_cut jc;
+    CHECK(bd_catalog_job_cut(cat, &jc) == 0 && jc.count == 0 && !exists(marker));
+
+    /* A job running is in the marker, written before it starts. */
+    int64_t before = bd_now_ms();
+    int64_t j = bd_job_start(cat, "backup", d);
+    CHECK(exists(marker));
+    CHECK(!exists(at("c/db.brodalf.job.brodalf-tmp")));
+    size_t n;
+    char *text = (char *)slurp(marker, &n);
+    CHECK(text && strncmp(text, "BRODALF jobs running, format 1\n", 31) == 0);
+    CHECK(text && strstr(text, "\ncatalog\t") != NULL && strstr(text, bd_catalog_uuid(cat)) != NULL);
+    CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\tDrive D\t") != NULL);
+    free(text);
+    copy_file(marker, aside);
+    /* Ended: gone. */
+    bd_job_finish(cat, j, "done", 0, 0, 0);
+    CHECK(!exists(marker));
+    bd_catalog_close(cat);
+
+    /* Cut short: the marker stays. The next open tells it. */
+    copy_file(aside, marker);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1);
+    CHECK(strcmp(jc.kind, "backup") == 0 && jc.count == 1);
+    CHECK(strcmp(jc.media_label, "Drive D") == 0 && strcmp(jc.media_uuid, d_uuid) == 0);
+    CHECK(jc.detail[0] == '\0');
+    CHECK(jc.started_ms >= before && jc.started_ms <= bd_now_ms());
+    bd_catalog_close(cat);
+    /* An open that does not ask to forget it leaves it. */
+    CHECK(exists(marker));
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1);
+
+    /* A job that starts before it was seen keeps it in the marker, and it
+     * stays when that job ends. */
+    const char *odd = "c:\\restored\there\nand \\ there";
+    int64_t r = bd_job_start_ex(cat, "restore", 0, odd);
+    text = (char *)slurp(marker, &n);
+    CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\trestore\t") != NULL);
+    free(text);
+    copy_file(marker, aside);
+    bd_job_finish(cat, r, "done", 0, 0, 0);
+    CHECK(exists(marker));
+    text = (char *)slurp(marker, &n);
+    CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\trestore\t") == NULL);
+    free(text);
+    /* Seen: forgotten, and the file goes. */
+    bd_catalog_job_cut_seen(cat);
+    CHECK(!exists(marker));
+    CHECK(bd_catalog_job_cut(cat, &jc) == 0);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 0);
+    bd_catalog_close(cat);
+
+    /* Both of those cut short: the first first, the restore's destination
+     * as it was, odd characters and all. */
+    copy_file(aside, marker);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1 && jc.count == 2 && strcmp(jc.kind, "backup") == 0);
+    bd_catalog_job_cut_seen(cat);
+    bd_catalog_close(cat);
+    write_file(aside, "");
+    {
+        /* The restore alone. */
+        REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+        r = bd_job_start_ex(cat, "restore", 0, odd);
+        copy_file(marker, aside);
+        bd_job_finish(cat, r, "stopped", 0, 0, 0);
+        bd_catalog_close(cat);
+        copy_file(aside, marker);
+        REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+        CHECK(bd_catalog_job_cut(cat, &jc) == 1 && jc.count == 1);
+        CHECK(strcmp(jc.kind, "restore") == 0 && strcmp(jc.detail, odd) == 0);
+        CHECK(jc.media_uuid[0] == '\0' && jc.media_label[0] == '\0');
+        bd_catalog_job_cut_seen(cat);
+    }
+
+    /* A backup to two drives at once is a job for each. */
+    int64_t j1 = bd_job_start(cat, "backup", d), j2 = bd_job_start(cat, "backup", e);
+    copy_file(marker, aside);
+    bd_job_finish(cat, j1, "done", 0, 0, 0);
+    CHECK(exists(marker));
+    bd_job_finish(cat, j2, "done", 0, 0, 0);
+    CHECK(!exists(marker));
+    bd_catalog_close(cat);
+    copy_file(aside, marker);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1 && jc.count == 2 && strcmp(jc.media_label, "Drive D") == 0);
+    bd_catalog_job_cut_seen(cat);
+    CHECK(!exists(marker));
+
+    /* A scan leaves none; a real backup has one while it runs and none
+     * after; a check and a read back too. */
+    int64_t found;
+    REQUIRE_OK(bd_media_connect(cat, at("c/D"), &found, quiet, NULL), cat);
+    CHECK(found == d);
+    watch_ctx w = {marker, NULL, 0, 0, 0};
+    bd_catalog_set_progress(cat, watch_marker, &w);
+    write_file(at("c-src/Docs/new.txt"), "a new file");
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(w.calls > 0 && !w.seen_marker);
+    w.calls = 0;
+    w.aside = aside;
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, d, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied > 0);
+    CHECK(w.calls > 0 && w.seen_marker && w.copied);
+    CHECK(!exists(marker));
+    w.calls = w.seen_marker = w.copied = 0;
+    w.aside = NULL;
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_check(cat, d, &cs, quiet, NULL), cat);
+    CHECK(w.calls > 0 && w.seen_marker && !exists(marker));
+    w.calls = w.seen_marker = 0;
+    REQUIRE_OK(bd_media_verify(cat, d, 0, &cs, quiet, NULL), cat);
+    CHECK(w.calls > 0 && w.seen_marker && !exists(marker));
+    bd_catalog_set_progress(cat, NULL, NULL);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    /* The backup's marker, as a power cut during it leaves it. */
+    copy_file(aside, marker);
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "backup") == 0 && strcmp(jc.media_label, "Drive D") == 0);
+    bd_catalog_job_cut_seen(cat);
+    bd_catalog_close(cat);
+
+    /* A marker another catalog left at this path, or one that is not a
+     * marker at all, tells nothing (and is left be). */
+    write_file(marker, "BRODALF jobs running, format 1\ncatalog\t00000000-0000-4000-8000-000000000000\n"
+                       "job\t1700000000000\tbackup\t\tOld drive\t\n");
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 0);
+    bd_catalog_close(cat);
+    CHECK(exists(marker));
+    write_file(marker, "not a marker\njob\t1\tbackup\t\t\t\n");
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 0);
+    /* A job's own marker replaces it, and goes when the job ends. */
+    j = bd_job_start(cat, "check", d);
+    text = (char *)slurp(marker, &n);
+    CHECK(text && strncmp(text, "BRODALF jobs running", 20) == 0 && strstr(text, "\tcheck\t") != NULL);
+    free(text);
+    bd_job_finish(cat, j, "done", 0, 0, 0);
+    CHECK(!exists(marker));
+    bd_catalog_close(cat);
+
+#ifndef _WIN32
+    /* A real crash: the process ends in the middle of a job. */
+    fflush(NULL);
+    pid_t pid = fork();
+    if (pid == 0) {
+        bd_catalog *child = NULL;
+        if (bd_catalog_open(path, &child) != BD_OK) _exit(2);
+        bd_job_start(child, "drive test", e);
+        _exit(0);
+    }
+    int status = 0;
+    waitpid(pid, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    /* Elsewhere than Windows the lock a crash leaves is removed by hand. */
+    bd_remove(at("c/db.brodalf.lock"));
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "drive test") == 0 && strcmp(jc.media_label, "Drive E") == 0);
+    bd_catalog_job_cut_seen(cat);
+    bd_catalog_close(cat);
+    CHECK(!exists(marker));
+#endif
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -429,6 +653,7 @@ int main(void)
 
     test_damaged();
     test_cut_short_save();
+    test_jobs_cut();
 
     remove_tree(base);
     if (failures) {

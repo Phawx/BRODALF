@@ -5928,6 +5928,22 @@ static const drive_snap *find_drive(const drive_list *l, int64_t id)
     return NULL;
 }
 
+/* One drive alone, where the whole list is not needed: none if there is no
+ * such drive. totals 0 when its copies, bytes held and oldest check are
+ * not used (they are then 0, see bd_media_get). */
+static drive_list load_drive(int64_t id, int totals)
+{
+    drive_list l = {NULL, 0, 0};
+    if (id > 0) bd_media_get(g_cat, id, totals, drive_snap_cb, &l);
+    return l;
+}
+
+/* Adds drive id to l, without its totals, unless l has it already. */
+static void add_drive_light(drive_list *l, int64_t id)
+{
+    if (id > 0 && !find_drive(l, id)) bd_media_get(g_cat, id, 0, drive_snap_cb, l);
+}
+
 /* ---- Figures for the window ----------------------------------------------
  *
  * What a backup to each plugged-in drive would copy, where each drive and
@@ -6660,7 +6676,9 @@ static void show_detail(void)
     if (!r->is_dir) {
         copy_list cl = {NULL, 0, 0};
         bd_list_copies(g_cat, r->node_id, copy_snap_cb, &cl);
-        drive_list dl = load_drives();
+        /* The drives its copies are on: their names and where they are. */
+        drive_list dl = {NULL, 0, 0};
+        for (int i = 0; i < cl.n; i++) add_drive_light(&dl, cl.items[i].c.media_id);
         int versions = 0, current = 0;
         for (int i = 0; i < cl.n; i++) {
             if (cl.items[i].c.version_no > versions) versions = cl.items[i].c.version_no;
@@ -8364,7 +8382,7 @@ static int show_changed_known(int64_t media_id, int everywhere)
     /* A new drive holds too few files to compare: the changes since their
      * copies on any drive were made, as the warning counted them. */
     g_table_everywhere = everywhere;
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(media_id, 0);
     const drive_snap *d = find_drive(&dl, media_id);
     if (d && d->connected && !d->lost_ms && !test_holds(d)) { /* not plugged in: nothing to back up to now */
         wchar_t *w = widen(d->label);
@@ -9078,14 +9096,22 @@ static int media_one_cb(void *ctx, const bd_media_info *m)
     return 1;
 }
 
+/* One drive's row into o; totals 0 when only its name and state are
+ * needed (its copies, bytes held and oldest check are then 0 and check_due
+ * 0, see bd_media_get). o->found 0 if there is no such drive. */
+static void media_get(int64_t id, int totals, media_one *o)
+{
+    memset(o, 0, sizeof(*o));
+    o->id = id;
+    if (id > 0) bd_media_get(g_cat, id, totals, media_one_cb, o);
+}
+
 /* A drive's name alone, for a progress line ("Blue WD 4TB"), and whether
  * it is an extra place. On the worker thread. */
 static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     wchar_t *w = widen(o.found ? o.label : "?");
     swprintf(out, cap, L"%ls", w ? w : L"?");
     free(w);
@@ -9247,9 +9273,7 @@ static void offer_read_back(const job *j)
     int n = 0;
     for (int i = 0; i < g_n_readback; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = g_readback_ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(g_readback_ids[i], 0, &o);
         if (!o.found || !o.info.connected || o.info.lost_ms) continue;
         wchar_t name[600];
         drive_name(o.label, o.location, name, 600);
@@ -9286,9 +9310,7 @@ static void read_back_new(void)
     show_read_back(0);
     for (int i = 0; i < n; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(ids[i], 0, &o);
         if (!o.found || !o.info.connected) continue;
         /* An encrypted drive needs the passphrase: asked once. */
         if (media_encryption(ids[i]).encrypted &&
@@ -9314,9 +9336,7 @@ static void read_back_new(void)
 static void check_drive(int64_t id)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return;
     wchar_t name[600], content[1400], since[64], verify[400];
     drive_name(o.label, o.location, name, 600);
@@ -9417,9 +9437,7 @@ static int restore_wants_passphrase(const job *j)
 static void media_name(int64_t id, wchar_t *out, size_t cap)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     drive_name(o.found ? o.label : "the drive", o.found ? o.location : "", out, cap);
 }
 
@@ -9477,9 +9495,7 @@ static void start_backup(job *b, int offer_scan)
     wchar_t name[600];
     media_name(b->media_id, name, 600);
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = b->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(b->media_id, 0, &o);
     if (o.found && o.info.lost_ms) {
         wchar_t m[1000];
         swprintf(m, 1000, T(L"%ls is marked %ls, so nothing is backed up to it. If it is back and working, open Drives..., choose it "
@@ -9501,9 +9517,7 @@ static void backup_previewed(job *p)
     wchar_t name[600];
     media_name(b->media_id, name, 600);
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = b->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(b->media_id, 0, &o);
     for (int first = 1;; first = 0) {
         /* Asked again: what it copies now, read on the worker again. */
         if (!first) { backup_preview_later(b, offer_scan, asked_key, pr->changes_ok); return; }
@@ -9922,7 +9936,8 @@ static void continue_restore(void)
 static void advise_new_drives(const job *j)
 {
     if (!j->n_new) return;
-    drive_list dl = load_drives();
+    drive_list dl = {NULL, 0, 0};
+    for (int i = 0; i < j->n_new; i++) add_drive_light(&dl, j->new_ids[i]);
     for (int i = 0; i < j->n_new; i++) {
         const drive_snap *d = find_drive(&dl, j->new_ids[i]);
         const wchar_t *advice = d ? replace_advice(d) : NULL;
@@ -10034,9 +10049,7 @@ static int locked_message(const wchar_t *root, int64_t id)
     if (towupper(root[0]) >= L'C' && towupper(root[0]) <= L'Z') g_locked |= 1u << (towupper(root[0]) - L'A');
     wchar_t name[600] = L"", head[900], content[900];
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    if (id) bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     if (o.found) {
         drive_name(o.label, o.location, name, 600);
         swprintf(head, 900, T(L"%ls is locked by BitLocker: unlock it in Explorer"), name);
@@ -10095,9 +10108,7 @@ static void after_locked(const job *j)
         } else if (!(g_locked & (1u << bit))) {
             g_locked |= 1u << bit;
             media_one o;
-            memset(&o, 0, sizeof(o));
-            o.id = j->locked_id[i];
-            bd_list_media(g_cat, media_one_cb, &o);
+            media_get(j->locked_id[i], 0, &o);
             if (!o.found) continue;
             wchar_t name[600], line[1200];
             drive_name(o.label, o.location, name, 600);
@@ -10120,9 +10131,7 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     int64_t id = 0;
     if (bd_media_match_disk(g_cat, root8, &id) != BD_OK || !id) return 0;
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return 0;
     wchar_t name[600], head[800], content[1600];
     drive_name(o.label, o.location, name, 600);
@@ -10294,9 +10303,7 @@ static void offer_new_disk(const wchar_t *root)
 static void offer_leftovers(job *j)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = j->media_id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(j->media_id, 0, &o);
     wchar_t name[600], msg[1400];
     drive_name(o.found ? o.label : "", o.found ? o.location : "", name, 600);
     swprintf(msg, 1400, TN(j->leftovers, L"Remove the half-written file BRODALF left on %ls?\n\nA copy to it stopped partway, "
@@ -10443,9 +10450,7 @@ static void offer_suspect_check(int64_t id)
     if (g_n_suspect_offered < 64) g_suspect_offered[g_n_suspect_offered++] = id;
     check_offered(id); /* this asks about a check already */
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 0, &o);
     wchar_t name[600], main_text[800], content[2400];
     drive_name(o.label, o.location, name, 600);
     wchar_t *r = widen(root), *w = widen(other);
@@ -10496,9 +10501,7 @@ static int g_n_found_check;
 static void offer_found_check(int64_t id)
 {
     media_one o;
-    memset(&o, 0, sizeof(o));
-    o.id = id;
-    bd_list_media(g_cat, media_one_cb, &o);
+    media_get(id, 1, &o);
     if (!o.found) return;
     check_offered(id); /* the check due is asked about here */
     bd_media_status ms;
@@ -10589,9 +10592,7 @@ static void after_drives(job *j)
     int n_due = 0, n_waiting = 0;
     for (int i = 0; i < j->n_new; i++) {
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = j->new_ids[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(j->new_ids[i], 1, &o);
         if (!o.found) continue;
         wchar_t name[600], line[1400];
         drive_name(o.label, o.location, name, 600);
@@ -10637,9 +10638,7 @@ static void after_drives(job *j)
     for (int i = 0; i < n_due; i++) {
         if (check_offered(due[i])) continue;
         media_one o;
-        memset(&o, 0, sizeof(o));
-        o.id = due[i];
-        bd_list_media(g_cat, media_one_cb, &o);
+        media_get(due[i], 1, &o);
         wchar_t name[600], since[64], msg[1200];
         drive_name(o.label, o.location, name, 600);
         format_time_ms(o.info.oldest_check_ms, since, 64);
@@ -12108,9 +12107,7 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     TASKDIALOG_BUTTON b[4];
     int nb = 0;
     for (int i = 0; i < n; i++) {
-        memset(&o[i], 0, sizeof(o[i]));
-        o[i].id = ids[i];
-        bd_list_media(g_cat, media_one_cb, &o[i]);
+        media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
         wchar_t seen[96], size[64] = L"", line[400];
         drive_name(o[i].label, o[i].location, name[i], 600);
@@ -12255,18 +12252,11 @@ static void cmd_check(void)
 }
 
 /* How many backup roots the database has. */
-static int count_roots_cb(void *ctx, const bd_source_info *s)
-{
-    (void)s;
-    (*(int *)ctx)++;
-    return 0;
-}
-
 static int root_count(void)
 {
-    int n = 0;
-    bd_list_sources(g_cat, count_roots_cb, &n);
-    return n;
+    int64_t n = 0;
+    bd_count_sources(g_cat, &n);
+    return (int)n;
 }
 
 /* Before a restore into dest: a backup root, or a drive's copies, is said
@@ -13666,7 +13656,7 @@ static void mark_found_ui(const drive_snap *d)
 /* The drive details dialog: name, where it is kept, lost or found. */
 static void edit_drive(int64_t id)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 1);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     g_edit_drive = d;
@@ -13880,7 +13870,7 @@ static void drive_test_ui(const drive_snap *d)
 
 static void drive_action(int64_t id, int action)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 1);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     if (action == 0 && !d->lost_ms && d->drive_test == BD_DRIVE_TEST_WAITING) {
@@ -16219,7 +16209,7 @@ static void local_detail(void)
                                        L"folder on one."));
         return;
     }
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(g_local_rows[r].id, 1);
     const drive_snap *d = find_drive(&dl, g_local_rows[r].id);
     if (d) {
         wtext t = {NULL, 0, 0};
@@ -17268,7 +17258,7 @@ static void cmd_add_place(void)
 
 static void cmd_place_limit(int64_t id)
 {
-    drive_list dl = load_drives();
+    drive_list dl = load_drive(id, 0);
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     wchar_t *l = widen(d->label);
@@ -21378,9 +21368,6 @@ static void close_database(void)
     set_busy(0);
 }
 
-typedef struct { int n; } count_ctx;
-static int count_source(void *ctx, const bd_source_info *info) { (void)info; ((count_ctx *)ctx)->n++; return 0; }
-
 /* A database is open: show it, look for its drives, and scan its backup
  * roots, as the user asked: opening a database always starts a scan, so
  * the backup works from where things are now. */
@@ -21416,8 +21403,8 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     rebuild_tree();
     show_detail();
     refresh_pages();
-    count_ctx c = {0};
-    bd_list_sources(g_cat, count_source, &c);
+    int64_t roots = 0;
+    bd_count_sources(g_cat, &roots);
     if (recovered)
         log_append(T(L"Database recovered from a backup drive. Scanning your backup roots to see whether they are on this PC "
                    L"and what changed since that copy was saved."));
@@ -21469,7 +21456,7 @@ static void database_opened(const wchar_t *path, int created, int recovered)
         d->startup = 1;
         enqueue(d);
     }
-    if (c.n > 0) {
+    if (roots > 0) {
         job *s = new_job(JOB_SCAN);
         if (s) {
             s->after_open = 1;

@@ -901,6 +901,30 @@ Where the time went, and what changed (see the
 Nothing about what is kept changed: the catalog, the layout on the drive
 and the copies are as before, and a drive backed up by 0.15.0 carries on.
 
+### Since 0.16.0
+
+Measured on the same runners, 0.16.0 (10e907e) and the new code run one
+after the other in the same job, three times each, in two jobs:
+
+| 20,000 small files | Windows 0.16.0 | Windows now | Linux 0.16.0 | Linux now |
+| --- | ---: | ---: | ---: | ---: |
+| First scan | 0.93 to 1.74 s | 0.73 to 1.22 s | 0.55 to 0.71 s | 0.48 to 0.59 s |
+| Check the drive | 2.19 to 3.92 s | 0.74 to 1.43 s | 2.86 to 6.05 s | 1.06 to 1.79 s |
+
+- **A check read one copy at a time.** Now up to four threads read copies
+  back at once (64 files or 16 MB at a time), and what they find is taken
+  in order as before. A drive unplugged in the first few files is still
+  noticed after a few: the first rounds are of 1, 2, 4 ... files.
+- **The catalog's working copy waited on the disk.** SQLite flushed it
+  twice each time it moved its log into the file, though after a crash
+  BRODALF throws the working copy away and opens the saved `.brodalf`
+  again. It is no longer flushed; the save is, as before.
+- Backing up and restoring small files on the Windows runner take what
+  they took in 0.16.0 (about 25 s each): the runner's disk writing each
+  file out is the limit. Copying several files at once, and settling a
+  group on a thread of its own while the next one is copied, were both
+  tried and measured, and gained nothing there, so neither is in.
+
 ## Layout
 
 | Path | What |
@@ -939,6 +963,7 @@ and the copies are as before, and a drive backed up by 0.15.0 carries on.
 | `tests/test_big.c` | A 100,000-file database: whole-database steps must stay quick |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
+| `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
 | `tests/prof_win.c` | A sampling profiler for `bench_many` on Windows (`BRODALF_PROFILE=1`) |
 | `tools/ui-screenshots/` | Drives the window app through its tabs, menus and dialogs on the Windows CI runner |
@@ -1208,6 +1233,17 @@ on a local machine needs to pick the work up without the chat history.
   facts go in new tables, and 0.15.0's command-line tool was seen
   scanning, backing up, checking and restoring a database that 0.16.0
   saved, and the other way round.
+- After 0.16.0, not released yet (2026-12-07): a test that cuts the power
+  under BRODALF in a model (`power_cut`, see
+  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes)), run on every CI
+  push. It found two ways a power cut could lose what a backup had
+  counted, on Linux and macOS only (Windows writes its renames through
+  already); both are fixed. A check reads copies back a few at once (about
+  3x faster for small files), and the catalog's working copy no longer
+  waits on the disk (a first scan about a fifth faster). Copying small
+  files several at once, and settling a group while the next is copied,
+  were tried and left out: no gain on the Windows runner. No change to
+  the database format or to the drive's layout.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 
@@ -1296,8 +1332,11 @@ which describes the current implementation.
   `cli_flow`, `cli_flow_drives`, `cli_restore`; `many_files`;
   `big_database` (100,000 files: every whole-database step a backup or
   the window takes must stay under 10 s); the review of 0.15.0:
-  `still_missing`, `read_back`, `drive_content`; and
-  `version_match` (the window app's version in `gui/brodalf.rc` and
+  `still_missing`, `read_back`, `drive_content`; `power_cut` (Linux:
+  power cuts and kills in the middle of a backup, restore, check, a
+  drive's setup and a recovery, in a model of the disk, see
+  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes); about 7 minutes);
+  and `version_match` (the window app's version in `gui/brodalf.rc` and
   `gui/brodalf.manifest` is the one in `CMakeLists.txt`). A check
   that cannot be set up says "not tried", and fails on CI.
 - CI is `.github/workflows/c-core.yml`: on every push to any branch it

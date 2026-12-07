@@ -38,6 +38,41 @@
 #include "brodalf.h"
 #include "resource.h"
 
+/* Text formatted into a fixed buffer. Under msvcrt, swprintf and vswprintf
+ * hand over to _vsnwprintf, which leaves the buffer without its ending zero
+ * when the text does not fit. So every call in this file goes through
+ * these two: the buffer always ends, and a text cut short ends with an
+ * ellipsis, so the cut shows. They return the length written, or -1 when
+ * the text was cut, as before. The long texts whose last words matter are
+ * given room sized from their text (wadd, and the questions about a
+ * drive). */
+static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+{
+    if (!buf || cap == 0) return -1;
+    int r = vswprintf(buf, cap, fmt, ap);
+    if (r >= 0 && (size_t)r < cap) return r;
+    buf[cap - 1] = 0;
+    if (cap >= 3) {
+        size_t at = cap - 2;
+        if (buf[at - 1] >= 0xD800 && buf[at - 1] <= 0xDBFF) at--; /* not half a character */
+        buf[at] = 0x2026;
+        buf[at + 1] = 0;
+    }
+    return -1;
+}
+
+static int bd_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = bd_vswprintf(buf, cap, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+#define swprintf bd_swprintf
+#define vswprintf bd_vswprintf
+
 #define COUNT_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 #define APP_NAME L"BRODALF"
@@ -589,6 +624,20 @@ static wchar_t *widen(const char *s)
     if (n > 0) MultiByteToWideChar(CP_UTF8, 0, s, -1, w, n);
     else w[0] = 0;
     return w;
+}
+
+/* A buffer for a question with a path in it: room for its own text, at
+ * most a few hundred characters in any language (QUESTION_ROOM leaves
+ * plenty), and for the path, however long, so the question's end is never
+ * cut off. *cap gets its size; the caller frees it. NULL if there is no
+ * memory. */
+#define QUESTION_ROOM 2048
+static wchar_t *question_buf(size_t *cap, const wchar_t *path)
+{
+    *cap = QUESTION_ROOM + (path ? wcslen(path) : 0);
+    wchar_t *q = calloc(*cap, sizeof(wchar_t));
+    if (!q) *cap = 0;
+    return q;
 }
 
 static char *narrow(const wchar_t *w)
@@ -4343,7 +4392,6 @@ static DWORD WINAPI worker(LPVOID arg)
                                  : T(L"The database could not be saved before the restore, so a power cut during it would leave "
                                      L"nothing to continue from: %ls"),
                              e ? e : T(L"unknown error"));
-                    line[1199] = 0;
                     free(e);
                     post_text(WM_APP_LOG, line);
                 }
@@ -5021,7 +5069,6 @@ static int ask_save_failed_ex(HWND owner, bd_status s, const wchar_t *why, int c
                                       L"cut now would lose it. BRODALF tries again with your next change, and when it closes.");
     wchar_t content[2400];
     swprintf(content, 2400, L"%ls%ls%ls", why && *why ? why : L"", why && *why ? L"\n\n" : L"", what);
-    content[2399] = 0;
     TASKDIALOG_BUTTON b[2] = {
         {SAVE_RETRY, unconfirmed ? T(L"Try again\nSaving again tries to make it last.")
                                  : T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
@@ -5220,7 +5267,6 @@ static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wc
                 /* Could not be put back: as without a snapshot. */
                 wchar_t *w = widen(bd_catalog_error(g_cat)), m[1600];
                 swprintf(m, 1600, T(L"The change could not be taken back either (%ls): %ls"), w ? w : T(L"unknown error"), kept);
-                m[1599] = 0;
                 free(w);
                 log_append(m);
                 MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
@@ -6838,24 +6884,33 @@ static const drive_fig *fig_of(int64_t id)
 /* Growing wide-text buffer. */
 typedef struct { wchar_t *p; size_t len, cap; } wtext;
 
+/* Room is made for the whole line first, so a long one is never cut. */
 static void wadd(wtext *t, const wchar_t *fmt, ...)
 {
-    wchar_t line[2048];
-    va_list ap;
+    va_list ap, again;
     va_start(ap, fmt);
-    vswprintf(line, 2048, fmt, ap);
-    va_end(ap);
-    size_t n = wcslen(line);
+    va_copy(again, ap);
+    int need = _vscwprintf(fmt, again);
+    va_end(again);
+    if (need < 0) {
+        va_end(ap);
+        return;
+    }
+    size_t n = (size_t)need;
     if (t->len + n + 1 > t->cap) {
         size_t cap = t->cap ? t->cap * 2 : 4096;
         while (cap < t->len + n + 1) cap *= 2;
         wchar_t *grown = realloc(t->p, cap * sizeof(wchar_t));
-        if (!grown) return;
+        if (!grown) {
+            va_end(ap);
+            return;
+        }
         t->p = grown;
         t->cap = cap;
     }
-    wcscpy(t->p + t->len, line);
-    t->len += n;
+    vswprintf(t->p + t->len, n + 1, fmt, ap);
+    va_end(ap);
+    t->len += wcslen(t->p + t->len);
 }
 
 /* What the drive's own health data says about it, or NULL. */
@@ -10943,14 +10998,20 @@ static int64_t g_not_wiped_id;
 static int damaged_id_ui(const char *root8)
 {
     if (!root8 || bd_media_id_damaged(g_cat, root8) != 1) return 0;
-    wchar_t *w = widen(root8), head[800], content[2000];
-    swprintf(head, 800, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
-    swprintf(content, 2000, L"%ls",
+    wchar_t *w = widen(root8);
+    size_t cap;
+    wchar_t *head = question_buf(&cap, w);
+    if (!head) {
+        free(w);
+        return -1;
+    }
+    swprintf(head, cap, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
+    const wchar_t *content =
              T(L"BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is "
                L"damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive "
                L"this is, and does not use the disk.\n\nTo set the disk up again, BRODALF first moves the damaged file aside, as "
                L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say which of "
-               L"your drives the disk is, and its copies on it keep counting, or set it up as a new drive."));
+               L"your drives the disk is, and its copies on it keep counting, or set it up as a new drive.");
     TASKDIALOG_BUTTON b[2] = {
         {4340, T(L"Move it aside and set the disk up again\nThe file is renamed and kept. The copies on the disk stay where they are.")},
         {4341, T(L"Not now\nThe disk is left as it is.")},
@@ -10969,7 +11030,9 @@ static int damaged_id_ui(const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 4341;
     int pressed = 4341;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed != 4340) {
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(head);
+    if (FAILED(shown) || pressed != 4340) {
         free(w);
         return -1;
     }
@@ -10999,10 +11062,13 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     media_one o;
     media_get(id, 1, &o);
     if (!o.found) return 0;
-    wchar_t name[600], head[800], content[1600];
+    wchar_t name[600], head[800];
+    size_t cap;
+    wchar_t *content = question_buf(&cap, root);
+    if (!content) return 1;
     drive_name(o.label, o.location, name, 600);
     swprintf(head, 800, T(L"Is this %ls, wiped?"), name);
-    swprintf(content, 1600, TN(o.info.copies, L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
+    swprintf(content, cap, TN(o.info.copies, L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
                                               L"number and size. But BRODALF's folder on it is gone, so it was most likely reformatted or "
                                               L"erased, and the %lld copy BRODALF recorded on it is gone with it.",
                                L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
@@ -11029,7 +11095,9 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 662;
     int pressed = 662;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(content);
+    if (FAILED(shown)) return 1;
     if (pressed == 661) {
         g_not_wiped_id = id;
         wchar_t line[900];
@@ -13340,8 +13408,13 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     b[nb].nButtonID = 4209;
     b[nb].pszButtonText = T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.");
     nb++;
-    wchar_t content[1200];
-    swprintf(content, 1200, T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
+    size_t cap;
+    wchar_t *content = question_buf(&cap, w);
+    if (!content) {
+        free(w);
+        return -1;
+    }
+    swprintf(content, cap, T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
                               L"BRODALF recorded on it are gone, but they still count toward the copies you want until it is set up "
                               L"again as that drive. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else "
                               L"on the disk is touched."),
@@ -13362,7 +13435,9 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     tc.pButtons = b;
     tc.nDefaultButton = 4209;
     int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(content);
+    if (FAILED(shown) || pressed == IDCANCEL) return -1;
     if (pressed == 4209) return 0;
     int k = pressed - 4206;
     if (k < 0 || k >= n || !o[k].found) return -1;
@@ -13482,7 +13557,6 @@ static void id_rewrite_ui(int64_t id, const char *root8)
         else
             swprintf(msg, 2000, T(L"The disk at %ls was not set up again as %ls, and nothing was changed: %ls"), w ? w : L"", name,
                      e && *e ? e : T(L"unknown error"));
-        msg[1999] = 0;
         log_append(msg);
         if (s == BD_ERR_NOT_FOUND) MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         else report_status(g_main, s, 0, msg);
@@ -13498,7 +13572,6 @@ static void id_rewrite_ui(int64_t id, const char *root8)
                 L"%ls is known again at %ls: its drive ID file was written back. Its %lld copies keep counting, and each is due "
                 L"to be read back."),
              name, w ? w : L"", (long long)o.info.copies);
-    line[1999] = 0;
     log_append(line);
     if (s == BD_ERR_NOT_CONFIRMED) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
@@ -13518,7 +13591,6 @@ static void id_rewrite_ui(int64_t id, const char *root8)
                 L"Read back the %lld copies on %ls now?\n\nEach is read and compared with its checksum, to be sure it is still "
                 L"right. It changes nothing on the drive. On a big drive it takes a while."),
              (long long)o.info.copies, name);
-    q[1599] = 0;
     if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Read back now"), T(L"Not now")) != IDYES) {
         log_append(T(L"The copies were not read back now. Check drive... reads them when you choose."));
         return;
@@ -13544,7 +13616,6 @@ static int id_missing_choice(job *j, int64_t id, int aside)
     drive_name(o.label, o.location, name, 600);
     format_time_ms(o.info.last_seen_ms, seen, 96);
     swprintf(head, 800, T(L"Is this disk %ls?"), name);
-    head[799] = 0;
     swprintf(content, 2000,
              TN(o.info.copies, L"%ls\n\n%ls was last plugged in %ls, and holds %lld copy.",
                 L"%ls\n\n%ls was last plugged in %ls, and holds %lld copies."),
@@ -13553,7 +13624,6 @@ static int id_missing_choice(job *j, int64_t id, int aside)
                    : T(L"The disk has BRODALF's folder for this database, with the copies in it, but no drive ID file, so BRODALF "
                        L"cannot tell which drive the disk is."),
              name, seen, (long long)o.info.copies);
-    content[1999] = 0;
     TASKDIALOG_BUTTON b[3] = {
         {4360, T(L"It is that drive, with its copies\nIts drive ID file is written back. Its copies keep counting; each is due to be "
                  L"read back, which BRODALF then offers. Nothing else on the disk is touched.")},
@@ -13594,7 +13664,6 @@ static int id_missing_choice(job *j, int64_t id, int aside)
                            L"Mark the %lld copies on %ls missing?\n\nThey stop counting toward the copies you want, and the "
                            L"next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."),
              (long long)o.info.copies, name);
-    msg[1599] = 0;
     if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Mark them missing"), T(L"Cancel")) != IDYES) return -1;
     if (o.info.encrypted && !unlock_ui(T(L"Enter the passphrase to back up to an encrypted drive."))) return -1;
     /* That drive again: it keeps its own name, place and encryption. */
@@ -13635,7 +13704,6 @@ static int offer_id_missing(job *j, int aside)
         format_time_ms(o[i].info.last_seen_ms, seen, 96);
         swprintf(text[i], 1000, TN(o[i].info.copies, L"%ls\nLast plugged in %ls. It holds %lld copy.", L"%ls\nLast plugged in %ls. It holds %lld copies."),
                  name[i], seen, (long long)o[i].info.copies);
-        text[i][999] = 0;
         b[nb].nButtonID = 4370 + i;
         b[nb].pszButtonText = text[i];
         nb++;
@@ -13662,10 +13730,13 @@ static int offer_id_missing(job *j, int aside)
                        L"cannot tell which drive the disk is."),
              nb > 1 ? T(L" If it is one of these drives, choose it.")
                     : T(L" None of your drives that are not plugged in now could be it: none has its name or size."));
-    content[1599] = 0;
-    wchar_t head[800];
-    swprintf(head, 800, T(L"Which drive is the disk at %ls?"), w ? w : L"");
-    head[799] = 0;
+    size_t cap;
+    wchar_t *head = question_buf(&cap, w);
+    if (!head) {
+        free(w);
+        return -1;
+    }
+    swprintf(head, cap, T(L"Which drive is the disk at %ls?"), w ? w : L"");
     free(w);
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -13682,7 +13753,9 @@ static int offer_id_missing(job *j, int aside)
     tc.pButtons = b;
     tc.nDefaultButton = 4379;
     int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(head);
+    if (FAILED(shown) || pressed == IDCANCEL) return -1;
     if (pressed == 4379) return 0;
     int k = pressed - 4370;
     if (k < 0 || k >= n || !o[k].found) return -1;
@@ -15496,7 +15569,6 @@ static void mark_found_ui(const drive_snap *d)
     else
         swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
                             L"to be sure they are still good."), name);
-    line[799] = 0;
     /* Saved before it is said (save_decision); what follows only once it is. */
     if (!save_decision(line) || d->secondary) return;
     if (d->connected) offer_found_check(d->id);
@@ -18800,7 +18872,6 @@ static int save_or_say(bd_status s, const wchar_t *what)
     }
     wchar_t *e = widen(bd_catalog_error(g_cat)), m[1400];
     swprintf(m, 1400, L"%ls\n\n%ls", what, e && *e ? e : L"");
-    m[1399] = 0;
     MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
     free(e);
     return 0;
@@ -23681,7 +23752,6 @@ static void close_database(void)
                          L"cut soon could still lose what was done since the save before: %ls")
                      : T(L"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"),
                  e ? e : T(L"unknown error"));
-        msg[1199] = 0;
         free(e);
         log_append(msg);
     }

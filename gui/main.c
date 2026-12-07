@@ -2827,8 +2827,27 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 
 /* The warnings, under the header: each with a title, a sentence and up
  * to two buttons. */
-enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED };
+enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
+       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
+
+/* A job the database's last session left cut short by a power cut, a
+ * crash or a forced end (bd_catalog_job_cut), as found when the database
+ * opened. Its warning offers the step that makes sure of what it did,
+ * and starts nothing; it goes when closed, when its step is taken, or with
+ * the database. */
+enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST };
+static struct {
+    int active, kind, count;
+    int64_t media_id; /* the drive, when its name says which one it is; 0 not known */
+    int64_t started_ms;
+    wchar_t drive[300];         /* its name when the job started */
+    wchar_t where[MAX_PATH * 2]; /* a restore: where it was writing */
+    wchar_t key[80];
+} g_cut;
+static int g_cut_told;               /* told this session: the note after a shutdown is not told again for it */
+static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
+static void cut_warning(void);
 typedef struct {
     int tone, glyph;
     wchar_t title[200], text[900], btn[2][120], key[80];
@@ -7496,6 +7515,9 @@ static void update_drives_label(void)
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
             warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
         }
+        /* A job the last session left cut short, and a save that opening
+         * finished: told once, as the database opened. */
+        cut_warning();
         warn_sort();
     }
     header_refresh();
@@ -19194,6 +19216,318 @@ static void warn_tooltips(void)
     }
 }
 
+/* ---- A job cut short ----------------------------------------------------- */
+
+/* The drives whose copies not read back yet the cut job's warning offers
+ * to read back now: its drive, when it is known and plugged in; for a
+ * backup to several drives, or a drive whose name is not one drive's,
+ * every plugged-in drive that holds copies not read back yet. */
+static int cut_drives_to_read(int64_t *ids, int max)
+{
+    int n = 0;
+    if (g_cut.media_id && g_cut.count <= 1) {
+        media_one o;
+        media_get(g_cut.media_id, 0, &o);
+        if (o.found && o.info.connected && !o.info.lost_ms && max > 0) ids[n++] = g_cut.media_id;
+        return n;
+    }
+    drive_list dl = load_drives();
+    for (int i = 0; i < dl.n && n < max; i++) {
+        const drive_snap *d = &dl.items[i];
+        if (strcmp(d->kind, "drive") == 0 && d->connected && !d->lost_ms && d->oldest_unread_ms > 0) ids[n++] = d->id;
+    }
+    free(dl.items);
+    return n;
+}
+
+/* Its drive is plugged in now (and not marked lost). */
+static int cut_drive_here(void)
+{
+    if (!g_cut.media_id) return 0;
+    media_one o;
+    media_get(g_cut.media_id, 0, &o);
+    return o.found && o.info.connected && !o.info.lost_ms;
+}
+
+/* The restore that was cut short is the one that waits (Continue). */
+static int cut_restore_waits(void)
+{
+    if (g_cut.kind != CUT_RESTORE || !g_pending.active) return 0;
+    if (!g_cut.where[0]) return 1;
+    wchar_t *d = widen(g_pending.dest);
+    int same = d && _wcsicmp(d, g_cut.where) == 0;
+    free(d);
+    return same;
+}
+
+/* The cut job in words: what was cut short, and what makes sure of it,
+ * with the button for that step when it can be taken now. */
+static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, int *act, int64_t *arg, wchar_t *btn, size_t bcap,
+                      int offer)
+{
+    const wchar_t *d = g_cut.drive[0] ? g_cut.drive : NULL;
+    wchar_t when[96];
+    friendly_time(g_cut.started_ms, when, 96);
+    *act = WA_NONE;
+    *arg = 0;
+    btn[0] = 0;
+    int several = g_cut.kind == CUT_BACKUP && g_cut.count > 1;
+    switch (g_cut.kind) {
+    case CUT_BACKUP:
+        if (d && several)
+            swprintf(title, tcap, TN(g_cut.count - 1, L"A backup to %ls and %d more drive was cut short", L"A backup to %ls and %d more drives was cut short"),
+                     d, g_cut.count - 1);
+        else if (d) swprintf(title, tcap, T(L"A backup to %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A backup was cut short"));
+        break;
+    case CUT_RESTORE:
+        if (g_cut.where[0]) swprintf(title, tcap, T(L"A restore into %ls was cut short"), g_cut.where);
+        else swprintf(title, tcap, L"%ls", T(L"A restore was cut short"));
+        break;
+    case CUT_CHECK:
+        if (d) swprintf(title, tcap, T(L"A check of %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A check of a drive was cut short"));
+        break;
+    case CUT_READ_BACK:
+        if (d) swprintf(title, tcap, T(L"Reading back the copies on %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Reading back the copies on a drive was cut short"));
+        break;
+    case CUT_COMPRESS:
+    case CUT_UNCOMPRESS:
+        if (d) swprintf(title, tcap, g_cut.kind == CUT_COMPRESS ? T(L"Compressing the copies on %ls was cut short")
+                                                                : T(L"Making the copies on %ls whole again was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Changing the compression of a drive was cut short"));
+        break;
+    case CUT_TEST:
+        if (d) swprintf(title, tcap, T(L"The drive test of %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A drive test was cut short"));
+        break;
+    default:
+        swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
+        break;
+    }
+    swprintf(text, xcap, T(L"It started %ls and was stopped by a power cut, a crash or BRODALF being shut down. What it finished and "
+                           L"saved before then is kept."),
+             when);
+    size_t k = wcslen(text);
+    const wchar_t *plug = NULL;
+    switch (g_cut.kind) {
+    case CUT_BACKUP: {
+        int64_t ids[16];
+        swprintf(text + k, xcap - k, L"%ls",
+                 several ? T(L" Some drives lose what was written to them last when the power goes, so read back the copies on them that "
+                             L"were not read back yet.")
+                         : T(L" Some drives lose what was written to them last when the power goes, so read back the copies on it that "
+                             L"were not read back yet."));
+        if (cut_drives_to_read(ids, 16) > 0) {
+            *act = WA_CUT_READ_BACK;
+            swprintf(btn, bcap, L"%ls", T(L"Read back now"));
+        } else {
+            plug = several ? T(L" Plug them in to do that.") : T(L" Plug it in to do that.");
+        }
+        break;
+    }
+    case CUT_COMPRESS:
+    case CUT_UNCOMPRESS:
+        swprintf(text + k, xcap - k, L"%ls",
+                 T(L" Changing the compression rewrites the copies on the drive, and some drives lose what was written to them last when "
+                   L"the power goes, so check every copy on it."));
+        if (cut_drive_here()) {
+            *act = WA_CUT_CHECK;
+            swprintf(btn, bcap, L"%ls", T(L"Check it now"));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_CHECK:
+    case CUT_READ_BACK:
+        swprintf(text + k, xcap - k, L"%ls",
+                 g_cut.kind == CUT_CHECK ? T(L" Check it again to be sure of every copy on it.") : T(L" Read its copies back again to be sure of them."));
+        if (cut_drive_here()) {
+            *act = g_cut.kind == CUT_CHECK ? WA_CUT_CHECK : WA_CUT_VERIFY;
+            swprintf(btn, bcap, L"%ls", g_cut.kind == CUT_CHECK ? T(L"Check it again") : T(L"Read back again"));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_TEST:
+        swprintf(text + k, xcap - k, L"%ls", T(L" Its test did not finish: test it again."));
+        if (cut_drive_here()) {
+            *act = WA_CUT_TEST;
+            swprintf(btn, bcap, L"%ls", T(L"Test it again..."));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_RESTORE:
+        if (cut_restore_waits()) {
+            swprintf(text + k, xcap - k, L"%ls",
+                     T(L" It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is "
+                       L"overwritten."));
+            *act = WA_CUT_CONTINUE;
+            swprintf(btn, bcap, L"%ls", T(L"Continue the restore"));
+        } else {
+            swprintf(text + k, xcap - k, L"%ls",
+                     T(L" Restore it again to finish it. What is already restored stays as it is, and nothing is overwritten."));
+        }
+        break;
+    default:
+        break;
+    }
+    /* For the log, as the database opens: no drive is known to be
+     * plugged in yet, so nothing is said about plugging it in. */
+    if (!offer) {
+        *act = WA_NONE;
+        btn[0] = 0;
+        plug = NULL;
+    }
+    if (plug) {
+        k = wcslen(text);
+        swprintf(text + k, xcap - k, L"%ls", plug);
+    }
+    *arg = g_cut.media_id;
+}
+
+/* The warnings for a job cut short and for a save that opening finished
+ * (update_drives_label). */
+static void cut_warning(void)
+{
+    warn_item *w;
+    if (g_open_note[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"opennote")) != NULL) {
+        swprintf(w->title, 200, L"%ls", T(L"The last save was finished as the database opened"));
+        swprintf(w->text, 900, L"%ls",
+                 T(L"A power cut or a crash cut that save short. BRODALF checked what it had written and finished it. The log says more."));
+    }
+    if (!g_cut.active || (w = warn_add(TONE_WARN, GLYPH_BANG, g_cut.key)) == NULL) return;
+    int act;
+    int64_t arg;
+    wchar_t btn[120];
+    cut_words(w->title, 200, w->text, 900, &act, &arg, btn, 120, 1);
+    if (act != WA_NONE) warn_button(w, 0, act, arg, L"%ls", btn);
+}
+
+/* As a database opens: a save of it that opening finished, and a job its
+ * last session left cut short, each told once, in the log and in a
+ * warning. The job's record is then forgotten (bd_catalog_job_cut_seen);
+ * the warning stays until it is closed or its step is taken. */
+static void cut_check(void)
+{
+    memset(&g_cut, 0, sizeof(g_cut));
+    g_open_note[0] = 0;
+    const char *note = bd_catalog_open_note(g_cat);
+    if (note && *note) {
+        wchar_t *w = core_line(note), line[1400];
+        swprintf(g_open_note, 900, L"%ls", w ? w : L"");
+        free(w);
+        swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
+                               L"database opened: %ls"),
+                 g_open_note);
+        log_append(line);
+    }
+    bd_job_cut c;
+    memset(&c, 0, sizeof(c));
+    if (bd_catalog_job_cut(g_cat, &c) != 1) return;
+    c.kind[sizeof(c.kind) - 1] = 0;
+    c.media_label[sizeof(c.media_label) - 1] = 0;
+    c.detail[sizeof(c.detail) - 1] = 0;
+    static const struct { const char *name; int kind; } kinds[] = {
+        {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
+        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}};
+    g_cut.kind = CUT_OTHER;
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+        if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
+    g_cut.count = c.count > 0 ? c.count : 1;
+    g_cut.started_ms = c.started_ms;
+    /* The drive by its name: the job names it by its ID, which the window
+     * does not see, so only a name one drive has says which. */
+    if (c.media_label[0]) {
+        drive_list dl = load_drives();
+        int same = 0;
+        for (int i = 0; i < dl.n; i++)
+            if (strcmp(dl.items[i].label, c.media_label) == 0) {
+                if (!same++) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                }
+            }
+        free(dl.items);
+        if (same != 1) {
+            g_cut.media_id = 0;
+            wchar_t *w = widen(c.media_label);
+            swprintf(g_cut.drive, 300, L"%ls", w ? w : L"");
+            free(w);
+        }
+    }
+    if (g_cut.kind == CUT_RESTORE && c.detail[0]) {
+        wchar_t *w = widen(c.detail);
+        swprintf(g_cut.where, MAX_PATH * 2, L"%ls", w ? w : L"");
+        free(w);
+    }
+    swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
+    g_cut.active = 1;
+    g_cut_told = 1;
+    wchar_t title[700], text[1200], btn[120], line[2000];
+    int act;
+    int64_t arg;
+    cut_words(title, 700, text, 1200, &act, &arg, btn, 120, 0);
+    swprintf(line, 2000, L"%ls. %ls", title, text);
+    log_append(line);
+    {
+        char *u = narrow(line);
+        bd_applog("a job was cut short: %s (%s, started %lld)", u ? u : "", c.kind, (long long)c.started_ms);
+        free(u);
+    }
+    bd_catalog_job_cut_seen(g_cat);
+}
+
+static int queue_len(void)
+{
+    int n = 0;
+    for (job *q = g_queue; q; q = q->next) n++;
+    return n;
+}
+
+/* The cut job's warning offered a step, and it was pressed. Once it is
+ * queued, the warning has done its work. */
+static void cut_act(int act, int64_t arg)
+{
+    int before = queue_len();
+    switch (act) {
+    case WA_CUT_READ_BACK: {
+        int64_t ids[16];
+        int n = cut_drives_to_read(ids, 16), declined = 0;
+        for (int i = 0; i < n; i++) {
+            /* An encrypted drive needs the passphrase: asked once. */
+            if (media_encryption(ids[i]).encrypted &&
+                (declined || !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to read its copies.")))) {
+                declined = 1;
+                continue;
+            }
+            job *v = new_job(JOB_VERIFY);
+            if (!v) continue;
+            v->media_id = ids[i];
+            v->just_written = 1;
+            enqueue(v);
+        }
+        break;
+    }
+    case WA_CUT_CHECK: enqueue_check(arg); break;
+    case WA_CUT_VERIFY: enqueue_verify(arg); break;
+    case WA_CUT_TEST: {
+        drive_list dl = load_drive(arg, 1);
+        const drive_snap *d = find_drive(&dl, arg);
+        if (d) drive_test_ui(d);
+        free(dl.items);
+        break;
+    }
+    case WA_CUT_CONTINUE: continue_restore(); break;
+    }
+    if (queue_len() > before) {
+        g_cut.active = 0;
+        update_drives_label();
+    }
+}
+
 /* A warning's button was pressed. */
 static void warn_action(int row, int k)
 {
@@ -19201,6 +19535,11 @@ static void warn_action(int row, int k)
     const warn_item *w = &g_warns[g_warn_shown_idx[row]];
     int64_t arg = w->arg[k];
     switch (w->act[k]) {
+    case WA_CUT_READ_BACK:
+    case WA_CUT_CHECK:
+    case WA_CUT_VERIFY:
+    case WA_CUT_TEST:
+    case WA_CUT_CONTINUE: cut_act(w->act[k], arg); break;
     case WA_CHANGED: if (show_changed(arg)) back_up_changes(arg); break;
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case WA_NEXT_TAB:
@@ -20712,12 +21051,16 @@ static void end_session(void)
     ShutdownBlockReasonDestroy(g_main);
 }
 
-/* After a shutdown or sign-out cut a job short, the next start says so. */
+/* After a shutdown or sign-out cut a job short, the next start says so.
+ * Called once the database is open: when the job did not stop in time and
+ * Windows ended BRODALF, the database's own record of it (cut_check) has
+ * told it already, with what to do, and this note is not told again. */
 static void say_interrupted(void)
 {
     DWORD kind = 0, n = sizeof(kind);
     if (RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"Interrupted", RRF_RT_REG_DWORD, NULL, &kind, &n) != ERROR_SUCCESS) return;
     RegDeleteKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Interrupted");
+    if (g_cut_told) return;
     if (kind >= sizeof(g_job_doing) / sizeof(g_job_doing[0])) return;
     wchar_t text[600];
     swprintf(text, 600, T(L"Windows shut down or signed out while BRODALF was busy (%ls). BRODALF stopped it and kept what was done "
@@ -21610,6 +21953,8 @@ static void close_database(void)
     g_conflicts = NULL;
     g_n_conflicts = 0;
     g_last_restore[0] = 0;
+    memset(&g_cut, 0, sizeof(g_cut));
+    g_open_note[0] = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
     g_n_suspect_offered = 0;
@@ -21676,6 +22021,10 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     else
         log_append(T(L"Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed "
                    L"up until you press Back up."));
+    /* A job the last session left cut short, and a save that opening
+     * finished: told once, with what to do about it. */
+    cut_check();
+    if (g_cut.active || g_open_note[0]) update_drives_label();
     /* Lines BRODALF now leaves out by default, added to the saved list
      * as the database opened: said once. */
     int added = bd_skip_list_new_defaults(g_cat);
@@ -21690,7 +22039,9 @@ static void database_opened(const wchar_t *path, int created, int recovered)
                  added);
         log_append(line);
     }
-    if (g_pending.active) {
+    /* The restore that was cut short waits too, but for Continue, not for
+     * drives: the line about it says so. */
+    if (g_pending.active && !(g_cut.active && cut_restore_waits())) {
         wchar_t *d = widen(g_pending.dest), line[MAX_PATH * 2 + 300];
         swprintf(line, MAX_PATH * 2 + 300, T(L"A restore into %ls is still waiting for drives. Plug them in and press Continue on the "
                                              L"Restore tab."),
@@ -22534,13 +22885,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     ShowWindow(hwnd, show);
     UpdateWindow(hwnd);
     update_drives_label();
-    say_interrupted();
 
     /* A database named on the command line (a double-click) is tried
      * first; otherwise BRODALF asks which to use. With none open the
      * window stays, with only File and Help working. */
     g_ui_depth++;
     if (!(argc > 1 && argv[1][0] && try_open(argv[1]))) open_database_ui(0);
+    say_interrupted();
     g_ui_depth--;
     LocalFree(argv);
     start_next_job();

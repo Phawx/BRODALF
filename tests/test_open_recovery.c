@@ -495,6 +495,7 @@ static void test_jobs_cut(void)
     CHECK(bd_catalog_job_cut(cat, &jc) == 1);
     CHECK(strcmp(jc.kind, "backup") == 0 && jc.count == 1);
     CHECK(strcmp(jc.media_label, "Drive D") == 0 && strcmp(jc.media_uuid, d_uuid) == 0);
+    CHECK(jc.media_id == d); /* found by its ID, whatever it is called now */
     CHECK(jc.detail[0] == '\0');
     CHECK(jc.started_ms >= before && jc.started_ms <= bd_now_ms());
     bd_catalog_close(cat);
@@ -544,7 +545,7 @@ static void test_jobs_cut(void)
         REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
         CHECK(bd_catalog_job_cut(cat, &jc) == 1 && jc.count == 1);
         CHECK(strcmp(jc.kind, "restore") == 0 && strcmp(jc.detail, odd) == 0);
-        CHECK(jc.media_uuid[0] == '\0' && jc.media_label[0] == '\0');
+        CHECK(jc.media_uuid[0] == '\0' && jc.media_label[0] == '\0' && jc.media_id == 0);
         bd_catalog_job_cut_seen(cat);
     }
 
@@ -597,6 +598,22 @@ static void test_jobs_cut(void)
     CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "backup") == 0 && strcmp(jc.media_label, "Drive D") == 0);
     bd_catalog_job_cut_seen(cat);
     bd_catalog_close(cat);
+
+    /* A drive ID this catalog does not know (an older copy of it, say):
+     * no drive, only the name it had. */
+    {
+        char m[512];
+        REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+        snprintf(m, sizeof(m), "BRODALF jobs running, format 1\ncatalog\t%s\njob\t1700000000000\tcheck\t%s\tDrive D\t\n",
+                 bd_catalog_uuid(cat), "00000000-0000-4000-8000-0000000000aa");
+        bd_catalog_close(cat);
+        write_file(marker, m);
+        REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+        CHECK(bd_catalog_job_cut(cat, &jc) == 1 && jc.media_id == 0 && strcmp(jc.media_label, "Drive D") == 0);
+        bd_catalog_job_cut_seen(cat);
+        bd_catalog_close(cat);
+        CHECK(!exists(marker));
+    }
 
     /* A marker another catalog left at this path, or one that is not a
      * marker at all, tells nothing (and is left be). */

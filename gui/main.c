@@ -2851,7 +2851,7 @@ static int64_t g_gone_new; /* files gone from the backup roots since the user la
 enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST };
 static struct {
     int active, kind, count;
-    int64_t media_id; /* the drive, when its name says which one it is; 0 not known */
+    int64_t media_id; /* the drive (by its ID, or by a name only one drive has); 0 not known */
     int64_t started_ms;
     wchar_t drive[300];         /* its name when the job started */
     wchar_t where[MAX_PATH * 2]; /* a restore: where it was writing */
@@ -19919,7 +19919,7 @@ static void warn_tooltips(void)
 
 /* The drives whose copies not read back yet the cut job's warning offers
  * to read back now: its drive, when it is known and plugged in; for a
- * backup to several drives, or a drive whose name is not one drive's,
+ * backup to several drives, or a drive that cannot be told (cut_check),
  * every plugged-in drive that holds copies not read back yet. */
 static int cut_drives_to_read(int64_t *ids, int max)
 {
@@ -20137,12 +20137,19 @@ static void cut_check(void)
         if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
     g_cut.count = c.count > 0 ? c.count : 1;
     g_cut.started_ms = c.started_ms;
-    /* The drive by its name: the job names it by its ID, which the window
-     * does not see, so only a name one drive has says which. */
-    if (c.media_label[0]) {
+    /* The drive by its ID, as this database knows it (named as it is
+     * called now). Only when that is not known, by the name it had: then
+     * only a name one drive has says which. */
+    if (c.media_id > 0 || c.media_label[0]) {
         drive_list dl = load_drives();
         int same = 0;
-        for (int i = 0; i < dl.n; i++)
+        for (int i = 0; i < dl.n && c.media_id > 0; i++)
+            if (dl.items[i].id == c.media_id) {
+                g_cut.media_id = dl.items[i].id;
+                drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                same = 1;
+            }
+        for (int i = 0; i < dl.n && c.media_id <= 0; i++)
             if (strcmp(dl.items[i].label, c.media_label) == 0) {
                 if (!same++) {
                     g_cut.media_id = dl.items[i].id;

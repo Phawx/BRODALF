@@ -227,6 +227,7 @@ void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int6
             const char *label = (const char *)sqlite3_column_text(q, 1);
             snprintf(r.job.media_uuid, sizeof(r.job.media_uuid), "%s", uuid ? uuid : "");
             snprintf(r.job.media_label, sizeof(r.job.media_label), "%s", label ? label : "");
+            r.job.media_id = media_id;
         }
         sqlite3_finalize(q);
     }
@@ -293,6 +294,9 @@ void bd_jobs_read(bd_catalog *cat)
             get_field(&q, eol, j.media_label, sizeof(j.media_label));
             get_field(&q, eol, j.detail, sizeof(j.detail));
             j.started_ms = strtoll(when, NULL, 10);
+            /* The drive by its ID, which a name shared or changed since
+             * does not mislead. */
+            if (j.media_uuid[0]) j.media_id = bd_media_id_for_uuid(cat, j.media_uuid);
             bd_job_cut *more = j.kind[0] ? realloc(found, (nfound + 1) * sizeof(*more)) : NULL;
             if (more) {
                 found = more;

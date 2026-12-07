@@ -749,7 +749,8 @@ the sixth; a marker naming another catalog (one once at that path), or
 one that does not start with the first line, is left out and left be.
 
 As a catalog opens, once its lock is held, the marker gives
-`bd_catalog_job_cut`: the first job cut short and how many. They stay
+`bd_catalog_job_cut`: the first job cut short and how many, with the
+drive this catalog has under that drive ID (`media_id`, 0 when none). They stay
 told, and stay in the marker (written with the jobs running), until
 `bd_catalog_job_cut_seen`, so a job started before the person is told
 does not wipe them out. The command line says which job, when it
@@ -1252,8 +1253,10 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     restore. The button shows only while that drive is plugged in, and
     nothing starts by itself. `bd_catalog_job_cut_seen` marks it told, and
     the note the registry keeps after a Windows shutdown is not told again
-    for it. The record names the drive, not its id, so the drive is found
-    by its name, and only when no other drive has that name.
+    for it. The drive is found by its ID (`bd_job_cut.media_id`, looked
+    up in the database as the marker is read); only when the database does
+    not know that ID (an older copy of it) by the name it had, and then
+    only when no other drive has that name.
   - A restore is kept as the one that waits (`bd_restore_pending_set`) and
     saved before it starts, so a power cut during it leaves it to continue.
   - A save that fails is never "kept". At a job's end the job panel says

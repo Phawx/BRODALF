@@ -194,6 +194,8 @@ const char *bd_catalog_open_note(const bd_catalog *cat);
 typedef struct {
     char kind[24];         /* "backup", "restore", "check", "read back", "compress", "uncompress", "drive test" */
     char media_uuid[64];   /* the drive's ID, "" for none (a restore, which can read from several drives) */
+    int64_t media_id;      /* that drive in this catalog (bd_media_info.media_id), found by its ID as the marker
+                              is read; 0 when there is none or it is not known here (then go by media_label) */
     char media_label[128]; /* its name when the job started */
     char detail[1024];     /* a restore: the folder it was writing to; else "" */
     int64_t started_ms;

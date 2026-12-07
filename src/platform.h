@@ -94,10 +94,17 @@ int bd_stat_ex(const char *path, bd_stat_t *st);
 /* Create a directory and any missing parents. 0 on success. */
 int bd_mkdirs(const char *path);
 
-/* Rename, replacing the target if it exists. 0 on success. */
+/* Rename, replacing the target if it exists. 0 on success, and the new
+ * name then lasts: POSIX fsyncs the folders of both names. Windows renames
+ * written through, then on a volume of this PC flushes the file by its
+ * new name, which also has the disk write out its cache (on FAT and exFAT
+ * the volume is flushed whole instead, which also makes last the folders
+ * made new there); on a share that is the server's to keep. -1 with errno
+ * EIO when it was renamed but that flush failed. */
 int bd_rename_replace(const char *from, const char *to);
 
-/* Rename, failing if the target exists. 0 on success. */
+/* Rename, failing if the target exists. 0 on success, as
+ * bd_rename_replace. */
 int bd_rename_noreplace(const char *from, const char *to);
 
 int bd_remove(const char *path);
@@ -137,10 +144,16 @@ void bd_thread_low_priority(void);
 
 /* Force closed files' data to stable storage (each is opened again for
  * that), all on one drive, with as few device cache flushes as the OS
- * allows: on Windows each file is written out without one and a single
- * full flush ends the group (one for each volume they are on). failed[i]:
- * 0 synced, else why it could not be (an errno value, EIO when the system
- * gave none); returns how many could not. */
+ * allows. On Windows, for each volume the files are on (as the file's
+ * handle tells it, not its path): NTFS on a disk of this PC, each file
+ * written out without one and a single full flush ends the group; FAT,
+ * FAT32 and exFAT on a disk of this PC, the volume flushed whole once
+ * through its top folder (every file, every folder, the allocation table,
+ * then the disk's cache), or where the drive does not do that a full
+ * flush of each file; anything else (ReFS, a share, a file system not
+ * known), a full flush of each file. A group of one gets a full flush.
+ * failed[i]: 0 synced, else why it could not be (an errno value, EIO when
+ * the system gave none); returns how many could not. */
 int bd_fsync_paths(char **paths, size_t n, int *failed);
 
 /* Ask the system to forget what it still holds in memory of the closed
@@ -160,18 +173,23 @@ void bd_drop_cached(const char *path);
 FILE *bd_fopen_uncached(const char *path);
 
 /* Make renames and new names in a folder durable: fsync on the folder on
- * POSIX. On Windows, where bd_rename_* write through, only the folders
- * bd_mkdirs made new on a drive that keeps no log of them (FAT, exFAT)
- * wait: their volume is flushed whole, as bd_rename_* and
- * bd_settle_files do before they return. */
+ * POSIX. On Windows, where bd_rename_* and bd_settle_files make their new
+ * names last before they return, only the folders bd_mkdirs made new on
+ * a volume of this PC that keeps no log of them (any but NTFS on a disk)
+ * may wait: their volume is flushed whole through its top folder. A
+ * folder bd_mkdirs made but could not note (it could not be opened just
+ * after) makes this fail from then on, in this run, on any such volume
+ * but FAT and exFAT, whose flush covers every folder on them. */
 int bd_fsync_dir(const char *path);
 
-/* Tests: how often a volume was flushed whole through its top folder so
- * that the folders bd_mkdirs made on it last (Windows, local drives other
- * than NTFS and ReFS): done; not done by the drive (it says it cannot, so
- * the folders are left to it, as they always were); failed (then nothing in
- * them was counted). Always 0 elsewhere, where a folder is written out by
- * an fsync of the folder above it. */
+/* Tests: how often a volume was flushed whole through its top folder
+ * (Windows, volumes of this PC other than NTFS on a disk: on FAT and
+ * exFAT for each group's data and names, for bd_rename_*, and for the
+ * folders bd_mkdirs made; elsewhere for those folders): done; not done by
+ * the drive (it says it cannot: each file is then flushed on its own, and
+ * the folders are left to it, as they always were); failed (then nothing
+ * that waited for it was counted). Always 0 elsewhere, where a folder is
+ * written out by an fsync of the folder above it. */
 void bd_test_folder_flushes(long *done, long *unsupported, long *failed);
 
 /* Give a group of closed files their own names: first
@@ -185,7 +203,19 @@ void bd_test_folder_flushes(long *done, long *unsupported, long *failed);
  * the disk did not confirm the name. err (NULL, or n of them): for each
  * -1, why (an errno value; ENOSPC when the disk is full). Every result is
  * set, also when memory runs out. Returns how many are not 0. Files on
- * more than one drive are flushed drive by drive. */
+ * more than one drive are flushed drive by drive.
+ * On Windows, per volume: NTFS on a disk of this PC renames each through
+ * its open handle and one full flush writes the volume's log out to the
+ * last rename, every rename before it with it (NTFS writes its log in
+ * order), and has the disk write out its cache. Anywhere else each is
+ * renamed written through (MOVEFILE_WRITE_THROUGH); then on FAT, FAT32
+ * and exFAT the volume is flushed whole once, which also makes last the
+ * folders made new there, and on other volumes of this PC (ReFS, file
+ * systems not known) the last file renamed is flushed in full, for the
+ * disk to write out its cache (some USB bridges ignore the writes forced
+ * through it), and the folders made new there are flushed. On a share
+ * the names are the server's to keep. A flush that fails gives -2 for
+ * the files of its volume. */
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err);
 
 /* Create a file that must not already exist (used for lock files).

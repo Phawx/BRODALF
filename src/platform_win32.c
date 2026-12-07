@@ -303,7 +303,7 @@ int bd_stat(const char *path, bd_stat_t *st)
  * made new" below. */
 static int note_new_folder(const wchar_t *w);
 static void making_folders(int start);
-static int folders_last(const char *path);
+static int name_lasts(const char *path);
 
 int bd_mkdirs(const char *path)
 {
@@ -329,35 +329,41 @@ int bd_mkdirs(const char *path)
         int seps = 0;
         for (start = 2; start < len && seps < 2; start++) if (p[start] == '\\') seps++;
     }
-    int made = 0;
+    int rc = 0;
+    wchar_t *last = NULL; /* the last folder made */
     making_folders(1);
-    for (size_t i = start; i <= len; i++) {
+    for (size_t i = start; i <= len && rc == 0; i++) {
         if (p[i] != '\\' && p[i] != '\0') continue;
         char saved = p[i];
         p[i] = '\0';
         if (strlen(p) > 0) {
             wchar_t *w = to_wide(p);
-            if (!w) { making_folders(0); free(p); return -1; }
-            if (CreateDirectoryW(w, NULL)) {
-                made = 1;
+            if (!w) {
+                rc = -1;
+            } else if (CreateDirectoryW(w, NULL)) {
+                free(last);
+                last = w;
+                w = NULL;
             } else if (GetLastError() != ERROR_ALREADY_EXISTS) {
-                free(w);
-                making_folders(0);
-                free(p);
-                return -1;
+                rc = -1;
             }
             free(w);
         }
         p[i] = saved;
     }
-    /* As on other systems: a file where the folder would go is not one. */
-    whole = to_wide(p);
-    attr = whole ? GetFileAttributesW(whole) : INVALID_FILE_ATTRIBUTES;
-    int rc = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : -1;
-    /* Each folder made here is on the volume of the last one. */
-    if (rc == 0 && made && note_new_folder(whole) != 0) rc = -1;
+    if (rc == 0) {
+        /* As on other systems: a file where the folder would go is not one. */
+        whole = to_wide(p);
+        attr = whole ? GetFileAttributesW(whole) : INVALID_FILE_ATTRIBUTES;
+        free(whole);
+        rc = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : -1;
+    }
+    /* Each folder made here is on the volume of the last one. Noted also
+     * when what was asked for could not be made: another call may find
+     * the folders made and put files in them. */
+    if (last && note_new_folder(last) != 0) rc = -1;
     making_folders(0);
-    free(whole);
+    free(last);
     free(p);
     return rc;
 }
@@ -375,18 +381,19 @@ static int do_move(const char *from, const char *to, DWORD flags)
     return ok ? 0 : -1;
 }
 
-/* Written through, the new name lasts in its folder when the call
- * returns; a folder made new above it lasts too (folders_last). */
+/* Written through, and then flushed on this PC: the new name lasts when
+ * the call returns, and a folder made new above it lasts too
+ * (name_lasts). */
 int bd_rename_replace(const char *from, const char *to)
 {
     int rc = do_move(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    return rc == 0 ? folders_last(to) : rc;
+    return rc == 0 ? name_lasts(to) : rc;
 }
 
 int bd_rename_noreplace(const char *from, const char *to)
 {
     int rc = do_move(from, to, MOVEFILE_WRITE_THROUGH);
-    return rc == 0 ? folders_last(to) : rc;
+    return rc == 0 ? name_lasts(to) : rc;
 }
 
 int bd_remove(const char *path)
@@ -602,10 +609,15 @@ void bd_thread_low_priority(void)
 }
 
 /* NtFlushBuffersFileEx (Windows 8 and later) can write a file's data and
- * metadata to the drive without making the drive flush its own cache. */
+ * metadata to the drive without making the drive flush its own cache
+ * (FLUSH_FLAGS_NO_SYNC). NTFS documents that flag; other file systems may
+ * not know it, so it is used on NTFS alone (light_flush). */
 typedef struct { void *status; ULONG_PTR information; } bd_io_status;
 typedef LONG (WINAPI *flush_ex_fn)(HANDLE, ULONG, PVOID, ULONG, bd_io_status *);
 #define BD_FLUSH_FLAGS_NO_SYNC 0x00000002
+#ifndef FILE_SUPPORTS_USN_JOURNAL
+#define FILE_SUPPORTS_USN_JOURNAL 0x02000000
+#endif
 
 static HANDLE open_for_flush(const char *path)
 {
@@ -699,19 +711,53 @@ static size_t device_part(const wchar_t *nt, int *remote)
     return (size_t)(at - nt);
 }
 
+/* How data and names are made to last on a volume, told from a handle to
+ * a file on it, never from the path's text (a drive letter may lead to a
+ * share through a link). See "Layout on a drive" in docs/DESIGN.md.
+ * - VOL_LOGGED: NTFS on a disk of this PC (\Device\HarddiskVolume<n>,
+ *   saying it can keep an update sequence journal, as Windows' own NTFS
+ *   does). Its log holds every change to names, written out in order: a
+ *   full flush writes it out to the last change, every rename before it
+ *   with it, and has the disk write out its cache. Data: each file written
+ *   out without the disk's cache flush (FLUSH_FLAGS_NO_SYNC, which NTFS
+ *   documents), then one full flush.
+ * - VOL_FAT: FAT, FAT32 or exFAT on a disk of this PC: no log. The volume
+ *   is flushed whole through its top folder (flush_volume_top), which
+ *   writes out every file, every folder and the allocation table, then
+ *   the disk's cache: once for a group's data, once for its names, which
+ *   are renamed written through.
+ * - VOL_OTHER: any other file system on this PC, or one whose device is
+ *   not a disk volume or is not told: ReFS (that one flush makes every
+ *   rename before it last is not tested there), UDF, file systems of other
+ *   makers, a program that calls itself NTFS. Each file flushed in full,
+ *   renamed written through, then one full flush has the disk write out
+ *   its cache.
+ * - VOL_SHARE: on the network. Each file flushed in full and renamed
+ *   written through; what lasts after that is the server's to keep. */
+enum { VOL_LOGGED, VOL_FAT, VOL_OTHER, VOL_SHARE };
+
+static int fs_kind(HANDLE h, int disk)
+{
+    wchar_t fs[MAX_PATH + 1];
+    DWORD flags = 0;
+    if (!disk || !GetVolumeInformationByHandleW(h, NULL, 0, NULL, NULL, &flags, fs, MAX_PATH + 1)) return VOL_OTHER;
+    if (_wcsicmp(fs, L"NTFS") == 0) return flags & FILE_SUPPORTS_USN_JOURNAL ? VOL_LOGGED : VOL_OTHER;
+    if (_wcsicmp(fs, L"FAT") == 0 || _wcsicmp(fs, L"FAT32") == 0 || _wcsicmp(fs, L"exFAT") == 0) return VOL_FAT;
+    return VOL_OTHER;
+}
+
 /* The volume a file is on, for flushing a group volume by volume (one full
  * flush has only its own volume's disk write out its cache) and for the
  * folders made new on it: its serial number in the low 32 bits and, above
  * them, a hash of the device it is on as Windows names it (device_part),
  * since a volume cloned from another has the other's serial number too. A
  * hash of 0: the device was not told, the serial number alone. 0 when
- * unknown (that file then gets a full flush of its own). *remote (NULL to
- * leave out): it is on the network. */
-static uint64_t volume_of_ex(HANDLE h, int *remote)
+ * unknown (that file then is flushed on its own). *kind (NULL to leave
+ * out): what kind of volume it is (VOL_OTHER when that cannot be told). */
+static uint64_t volume_of_ex(HANDLE h, int *kind)
 {
-    if (remote) *remote = 0;
     BY_HANDLE_FILE_INFORMATION fi;
-    if (!GetFileInformationByHandle(h, &fi) || !fi.dwVolumeSerialNumber) return 0;
+    int known = GetFileInformationByHandle(h, &fi) && fi.dwVolumeSerialNumber;
     uint32_t dev = 0;
     wchar_t *nt = final_name(h, VOLUME_NAME_NT);
     int net = 0;
@@ -724,50 +770,57 @@ static uint64_t volume_of_ex(HANDLE h, int *remote)
         }
         if (!dev) dev = 1;
     }
+    /* A volume the volume manager made on a disk: \Device\HarddiskVolume5. */
+    int disk = !net && n > 22 && _wcsnicmp(nt, L"\\Device\\HarddiskVolume", 22) == 0;
     free(nt);
-    if (remote) *remote = net;
-    return ((uint64_t)dev << 32) | fi.dwVolumeSerialNumber;
+    if (kind) *kind = net ? VOL_SHARE : fs_kind(h, disk);
+    return known ? ((uint64_t)dev << 32) | fi.dwVolumeSerialNumber : 0;
 }
 
-static uint64_t volume_of(HANDLE h)
+/* The data of the file of h written out without the disk's cache flush
+ * (only on VOL_LOGGED): 1 done; 0 the system does not do that (Windows 7,
+ * or a driver that does not know the flag: a full flush must do it); -1
+ * it failed (*e: why). A failure is never followed by a full flush: if a
+ * write failed, what was cached of the file may be gone, and a full flush
+ * would find nothing to write and succeed. */
+static int light_flush(HANDLE h, flush_ex_fn flush_ex, DWORD *e)
 {
-    return volume_of_ex(h, NULL);
-}
-
-/* The volumes of a group, each with the last file of the group on it that
- * still waits for that volume's full flush. */
-typedef struct { uint64_t serial; size_t last; } vol_last;
-
-static void note_volume(vol_last *v, size_t *nv, uint64_t serial, size_t i)
-{
-    for (size_t k = 0; k < *nv; k++)
-        if (v[k].serial == serial) {
-            v[k].last = i;
-            return;
-        }
-    v[*nv].serial = serial;
-    v[*nv].last = i;
-    (*nv)++;
+    if (!flush_ex) return 0;
+    bd_io_status io;
+    memset(&io, 0, sizeof(io));
+    LONG st = flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io);
+    if (st >= 0) return 1;
+    switch ((ULONG)st) {
+    case 0xC000000DUL: /* STATUS_INVALID_PARAMETER */
+    case 0xC00000BBUL: /* STATUS_NOT_SUPPORTED */
+    case 0xC0000010UL: /* STATUS_INVALID_DEVICE_REQUEST */
+    case 0xC0000002UL: /* STATUS_NOT_IMPLEMENTED */
+        return 0;
+    }
+    *e = (ULONG)st == 0xC000007FUL /* STATUS_DISK_FULL */ ? ERROR_DISK_FULL : ERROR_IO_DEVICE;
+    return -1;
 }
 
 /* ---- Folders made new ----------------------------------------------------
  *
  * A file renamed written through, or flushed, has its own name written out
- * in its folder. On NTFS and ReFS a folder made new is in the volume's log,
- * written out in order with that. FAT and exFAT keep no log, and a flush of
- * a folder other than the top one does nothing there: the name of a folder
+ * in its folder. On NTFS a folder made new is in the volume's log, written
+ * out in order with that. FAT and exFAT keep no log, and a flush of a
+ * folder other than the top one does nothing there: the name of a folder
  * made new, in the folder above it, is written out only when the system
  * gets to it. A copy in that folder would count before it lasts. On those
- * drives (any local volume that is not NTFS or ReFS) bd_mkdirs notes the
- * volume; before anything in a new folder counts (bd_settle_files, the
- * renames, bd_fsync_dir) the volume is flushed whole, once, through a
- * handle to its top folder, which on FAT has the driver write out every
- * folder, the allocation table and the files, and the disk its cache, with
- * no administrator rights (a handle to the volume itself would need them).
- * A network share is the server's to keep. */
+ * drives (any volume of this PC that is not VOL_LOGGED) bd_mkdirs notes
+ * the volume; before anything in a new folder counts the volume is flushed
+ * whole through a handle to its top folder, which on FAT has the driver
+ * write out every folder, the allocation table and the files, and the
+ * disk its cache, with no administrator rights (a handle to the volume
+ * itself would need them). On FAT and exFAT that is the flush each group's
+ * renames get anyway (names_last), which so serves for the folders too;
+ * elsewhere it is one of its own (settle_new_folders, after the group's
+ * flush). A network share is the server's to keep. */
 typedef struct new_folders {
     struct new_folders *next;
-    uint64_t volume;  /* volume_of */
+    uint64_t volume;  /* volume_of_ex */
     wchar_t *top;     /* its top folder: \\?\Volume{...}\ */
     LONG64 made;      /* folders made on it, counted */
     LONG64 flushed;   /* made as it was when the last flush that worked began */
@@ -779,6 +832,7 @@ static CONDITION_VARIABLE nf_changed = CONDITION_VARIABLE_INIT;
 static new_folders *nf_list;            /* never freed: one per volume */
 static volatile LONG nf_waiting;        /* volumes with folders made and not flushed */
 static volatile LONG nf_making;         /* bd_mkdirs making folders, not yet noted */
+static volatile LONG nf_lost;           /* folders made whose volume could not be noted */
 static volatile LONG nf_count[3];       /* flushes done, not supported, failed */
 
 void bd_test_folder_flushes(long *done, long *unsupported, long *failed)
@@ -798,7 +852,8 @@ static int same_volume(uint64_t a, uint64_t b)
 /* Is any folder made new not flushed yet? Costs nothing when none is. */
 static int folders_waiting(void)
 {
-    return InterlockedCompareExchange(&nf_waiting, 0, 0) != 0 || InterlockedCompareExchange(&nf_making, 0, 0) != 0;
+    return InterlockedCompareExchange(&nf_waiting, 0, 0) != 0 || InterlockedCompareExchange(&nf_making, 0, 0) != 0 ||
+           InterlockedCompareExchange(&nf_lost, 0, 0) != 0;
 }
 
 /* bd_mkdirs starts (1) or ends (0) making folders. Until it has noted
@@ -844,9 +899,15 @@ static wchar_t *top_folder_of(HANDLE h)
 }
 
 /* bd_mkdirs made folders, the last of them at w: note its volume, unless
- * that keeps its own log of new names (NTFS, ReFS) or is on the network.
+ * that keeps its own log of new names (VOL_LOGGED) or is on the network.
  * 0, or -1 when the folder cannot be looked at (errno set): it then does
- * not count as made, since nothing in it could be known to last. */
+ * not count as made. But it is there, and bd_mkdirs in another thread, or
+ * the next call for it, finds it and puts files in it with nothing noted:
+ * so it is counted as lost (nf_lost), and from then on nothing counts on
+ * a volume whose new folders are flushed apart from its names
+ * (settle_new_folders fails), since that folder may be on it. A volume
+ * flushed whole after its names (FAT, exFAT) still counts: that flush
+ * makes every folder on it last, noted or not. */
 static int note_new_folder(const wchar_t *w)
 {
     if (_wcsnicmp(w, L"\\\\?\\UNC\\", 8) == 0) return 0;
@@ -858,17 +919,12 @@ static int note_new_folder(const wchar_t *w)
                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (h == INVALID_HANDLE_VALUE) {
         errno = win_errno(GetLastError());
+        InterlockedIncrement(&nf_lost);
         return -1;
     }
-    wchar_t fs[MAX_PATH + 1];
-    if (GetVolumeInformationByHandleW(h, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1) &&
-        (_wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"ReFS") == 0)) {
-        CloseHandle(h);
-        return 0;
-    }
-    int net = 0;
-    uint64_t vol = volume_of_ex(h, &net);
-    if (net) {
+    int kind;
+    uint64_t vol = volume_of_ex(h, &kind);
+    if (kind == VOL_LOGGED || kind == VOL_SHARE) {
         CloseHandle(h);
         return 0;
     }
@@ -879,6 +935,7 @@ static int note_new_folder(const wchar_t *w)
     wchar_t *top = v ? NULL : top_folder_of(h);
     CloseHandle(h);
     if (!v && !top) {
+        InterlockedIncrement(&nf_lost);
         errno = EIO;
         return -1;
     }
@@ -898,6 +955,7 @@ static int note_new_folder(const wchar_t *w)
     ReleaseSRWLockExclusive(&nf_lock);
     free(top);
     if (!v) {
+        InterlockedIncrement(&nf_lost);
         errno = ENOMEM;
         return -1;
     }
@@ -927,13 +985,42 @@ static int flush_volume_top(const wchar_t *top)
     return rc;
 }
 
+/* A FAT or exFAT volume (VOL_FAT), the one h is on, flushed whole now,
+ * as flush_volume_top: what that gives, 1 also when its top folder is not
+ * told. A flush that worked has also made last every folder made on the
+ * volume before it began: they no longer wait. */
+static int flush_fat_volume(HANDLE h, uint64_t volume)
+{
+    wchar_t *top = top_folder_of(h);
+    if (!top) return 1;
+    AcquireSRWLockShared(&nf_lock);
+    new_folders *v = nf_list;
+    while (v && !same_volume(v->volume, volume)) v = v->next;
+    LONG64 upto = v ? v->made : 0;
+    ReleaseSRWLockShared(&nf_lock);
+    int rc = flush_volume_top(top);
+    free(top);
+    if (rc == 0 && v) {
+        AcquireSRWLockExclusive(&nf_lock);
+        if (upto > v->flushed) {
+            if (v->flushed < v->made && upto >= v->made) InterlockedDecrement(&nf_waiting);
+            v->flushed = upto;
+        }
+        WakeAllConditionVariable(&nf_changed);
+        ReleaseSRWLockExclusive(&nf_lock);
+    }
+    return rc;
+}
+
 /* Every folder made on the volume (0: on any volume) before this call
  * lasts: the volume is flushed once, unless a flush that began after they
  * were made has done it (another thread's, waited for). 0 nothing waits
- * now; 1 a drive does not do it (as before); -1 a flush failed. */
+ * now; 1 a drive does not do it (as before); -1 a flush failed, or a
+ * folder made could not be noted (nf_lost) and may be on the volume. */
 static int settle_new_folders(uint64_t volume)
 {
     if (!folders_waiting()) return 0;
+    if (InterlockedCompareExchange(&nf_lost, 0, 0) != 0) return -1;
     int result = 0;
     AcquireSRWLockExclusive(&nf_lock);
     while (InterlockedCompareExchange(&nf_making, 0, 0) != 0) SleepConditionVariableSRW(&nf_changed, &nf_lock, INFINITE, 0);
@@ -968,100 +1055,46 @@ static int settle_new_folders(uint64_t volume)
     return result;
 }
 
-/* After a rename to path, or for a folder: every folder made on its volume
- * so far lasts (settle_new_folders). 0, or -1 (errno EIO) when the volume
- * could not be flushed. */
-static int folders_last(const char *path)
+/* Names given written through on a volume of this kind last, h a file or
+ * folder there: the disk writes out its cache, which a full flush of h
+ * has it do (with flush, h opened to write), and every folder made new on
+ * the volume lasts. On FAT and exFAT one flush of the volume whole does
+ * both, and is done also without flush when folders wait. Not on a share:
+ * the server keeps it. 0, or -1 when a flush failed. */
+static int names_last(HANDLE h, int flush, uint64_t volume, int kind)
 {
-    if (!folders_waiting()) return 0;
+    if (kind == VOL_SHARE) return 0;
+    if (kind == VOL_FAT && (flush || folders_waiting())) {
+        int whole = flush_fat_volume(h, volume);
+        if (whole <= 0) return whole;
+    }
+    if (flush && !FlushFileBuffers(h)) return -1;
+    return kind == VOL_LOGGED || settle_new_folders(volume) >= 0 ? 0 : -1;
+}
+
+/* After a rename written through to path (bd_rename_replace,
+ * bd_rename_noreplace): names_last, through a handle to the file (or
+ * folder) by its new name. One that cannot be opened to write fails,
+ * unless it is on a share. 0, or -1 (errno EIO). */
+static int name_lasts(const char *path)
+{
     wchar_t *w = to_wide(path);
-    HANDLE h = w ? CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
+    DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    HANDLE h = w ? CreateFileW(w, GENERIC_WRITE, share, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
                  : INVALID_HANDLE_VALUE;
+    int writable = h != INVALID_HANDLE_VALUE;
+    if (!writable && w) h = CreateFileW(w, FILE_READ_ATTRIBUTES, share, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     free(w);
-    uint64_t vol = 0; /* not known: every volume */
+    int rc = -1;
     if (h != INVALID_HANDLE_VALUE) {
-        vol = volume_of(h);
+        int kind;
+        uint64_t vol = volume_of_ex(h, &kind);
+        if (writable || kind == VOL_SHARE) rc = names_last(h, writable, vol, kind);
         CloseHandle(h);
     }
-    if (settle_new_folders(vol) >= 0) return 0;
+    if (rc == 0) return 0;
     errno = EIO;
     return -1;
-}
-
-int bd_fsync_paths(char **paths, size_t n, int *failed)
-{
-    flush_ex_fn flush_ex = get_flush_ex();
-    int bad = 0;
-    uint64_t *vol = n > 1 ? calloc(n, sizeof(*vol)) : NULL;
-    vol_last *vl = vol ? calloc(n, sizeof(*vl)) : NULL;
-    size_t nv = 0;
-    for (size_t i = 0; i < n; i++) {
-        HANDLE h = open_for_flush(paths[i]);
-        BOOL ok = h != INVALID_HANDLE_VALUE;
-        DWORD e = ok ? 0 : GetLastError();
-        int light = 0;
-        if (ok) {
-            uint64_t serial = vl ? volume_of(h) : 0;
-            bd_io_status io;
-            memset(&io, 0, sizeof(io));
-            light = serial && flush_ex && flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
-            if (!light && !FlushFileBuffers(h)) {
-                ok = FALSE;
-                e = GetLastError();
-            }
-            if (!CloseHandle(h) && ok) {
-                ok = FALSE;
-                e = GetLastError();
-            }
-            if (ok && light) {
-                vol[i] = serial;
-                note_volume(vl, &nv, serial, i);
-            }
-        }
-        failed[i] = ok ? 0 : win_errno(e);
-        bad += !ok;
-    }
-    /* One full flush on each volume makes its disk write out its cache,
-     * and with it every file above on that volume. If it fails, none of
-     * them counts as synced. */
-    for (size_t k = 0; k < nv; k++) {
-        HANDLE h = open_for_flush(paths[vl[k].last]);
-        BOOL ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
-        DWORD e = ok ? 0 : GetLastError();
-        if (h != INVALID_HANDLE_VALUE && !CloseHandle(h) && ok) {
-            ok = FALSE;
-            e = GetLastError();
-        }
-        if (ok) continue;
-        for (size_t i = 0; i < n; i++)
-            if (vol[i] == vl[k].serial && !failed[i]) {
-                failed[i] = win_errno(e);
-                bad++;
-            }
-    }
-    free(vol);
-    free(vl);
-    return bad;
-}
-
-/* Can the new names of a group of files on the volume of h go to the disk
- * with one flush? On NTFS and ReFS every change to names is written to the
- * volume's log in order, so writing the log out up to the last rename
- * writes out every rename before it, and a full flush (FlushFileBuffers)
- * does that and has the disk write out its cache. FAT and exFAT keep no
- * log, and a network share is up to the server: there each file is renamed
- * written through, as before. */
-static int names_in_one_flush(HANDLE h, const char *path)
-{
-    if ((path[0] == '\\' || path[0] == '/') && (path[1] == '\\' || path[1] == '/')) return 0;
-    if (path[0] && path[1] == ':') {
-        wchar_t root[4] = {(wchar_t)(unsigned char)path[0], L':', L'\\', 0};
-        if (GetDriveTypeW(root) == DRIVE_REMOTE) return 0;
-    }
-    wchar_t fs[MAX_PATH + 1];
-    if (!GetVolumeInformationByHandleW(h, NULL, 0, NULL, NULL, NULL, fs, MAX_PATH + 1)) return 0;
-    return _wcsicmp(fs, L"NTFS") == 0 || _wcsicmp(fs, L"ReFS") == 0;
 }
 
 /* Rename the open file h to path, never over a file there, without
@@ -1090,7 +1123,8 @@ static int rename_open_file(HANDLE h, const char *path, DWORD *e)
 }
 
 /* The old way: renamed written through, the call returning when the new
- * name is on the disk. 0, 1 something is at to, -1 (*e: why). */
+ * name is on the disk, or in its cache (names_last after). 0, 1 something
+ * is at to, -1 (*e: why). */
 static int rename_written_through(const char *from, const char *to, int *e)
 {
     bd_stat_t st;
@@ -1107,50 +1141,88 @@ static int rename_written_through(const char *from, const char *to, int *e)
     return -1;
 }
 
-/* Step 1 of bd_settle_files, shared by a few threads: file i is opened
- * (h[i]) and its data written out; lit[i] when that was without the disk's
- * cache flush, which the volume's one full flush then does. */
+/* The data of a group of files written out (bd_fsync_paths, and step 1 of
+ * bd_settle_files): each opened (h[i], kept open) and flushed as its
+ * volume allows (the kinds above), each volume's own flush at the end. A
+ * group of one, or a file whose volume is not known, gets a full flush of
+ * its own. Each write-out waits on the disk, so a few threads share them:
+ * the disk takes several at once. */
 enum { SETTLE_THREADS = 8 };
+enum { WAIT_NONE, WAIT_FULL, WAIT_WHOLE }; /* what a file's data waits for */
 typedef struct {
-    char **from;
+    char **paths;
     size_t n;
+    DWORD access;          /* each file is opened for this */
     flush_ex_fn flush_ex;
-    HANDLE *h;
-    uint64_t *vol, *key;
-    int want_keys; /* each file's volume (key) is wanted for folders made new on it */
-    int *result, *err, *lit;
+    HANDLE *h;             /* INVALID_HANDLE_VALUE when it failed: err[i] says why */
+    uint64_t *vol;         /* volume_of_ex, 0 not known */
+    int *kind;             /* VOL_... */
+    int *err;              /* 0, or an errno value */
+    unsigned char *wait;   /* WAIT_FULL: one full flush of the volume (after a light one); WAIT_WHOLE: the volume whole */
     volatile LONG next;
 } settle_open;
 
+static void settle_open_free(settle_open *s)
+{
+    free(s->h);
+    free(s->vol);
+    free(s->kind);
+    free(s->err);
+    free(s->wait);
+}
+
+/* 0, or -1 when memory runs out. */
+static int settle_open_init(settle_open *s, char **paths, size_t n, DWORD access)
+{
+    memset(s, 0, sizeof(*s));
+    s->paths = paths;
+    s->n = n;
+    s->access = access;
+    s->flush_ex = get_flush_ex();
+    s->h = malloc(n * sizeof(*s->h));
+    s->vol = calloc(n, sizeof(*s->vol));
+    s->kind = calloc(n, sizeof(*s->kind));
+    s->err = calloc(n, sizeof(*s->err));
+    s->wait = calloc(n, sizeof(*s->wait));
+    if (s->h && s->vol && s->kind && s->err && s->wait) return 0;
+    settle_open_free(s);
+    return -1;
+}
+
 static void settle_open_one(settle_open *s, size_t i)
 {
-    wchar_t *w = to_wide(s->from[i]);
-    HANDLE h = w ? CreateFileW(w, GENERIC_WRITE | DELETE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+    wchar_t *w = to_wide(s->paths[i]);
+    HANDLE h = w ? CreateFileW(w, s->access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
                  : INVALID_HANDLE_VALUE;
     DWORD e = w ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
     free(w);
     s->h[i] = INVALID_HANDLE_VALUE;
     if (h == INVALID_HANDLE_VALUE) {
-        if (s->err) s->err[i] = win_errno(e);
+        s->err[i] = win_errno(e);
         return;
     }
-    uint64_t key = s->n > 1 || s->want_keys ? volume_of(h) : 0;
-    uint64_t serial = s->n > 1 ? key : 0;
-    bd_io_status io;
-    memset(&io, 0, sizeof(io));
-    int light = serial && s->flush_ex && s->flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
-    if (!light && !FlushFileBuffers(h)) {
-        if (s->err) s->err[i] = win_errno(GetLastError());
+    int kind;
+    uint64_t vol = volume_of_ex(h, &kind);
+    int wait = WAIT_NONE, lit = 0;
+    if (s->n > 1 && vol && kind == VOL_FAT) wait = WAIT_WHOLE;
+    if (s->n > 1 && vol && kind == VOL_LOGGED) {
+        lit = light_flush(h, s->flush_ex, &e);
+        if (lit > 0) wait = WAIT_FULL;
+    }
+    if (lit >= 0 && !wait && !FlushFileBuffers(h)) {
+        e = GetLastError();
+        lit = -1;
+    }
+    if (lit < 0) {
+        s->err[i] = win_errno(e);
         CloseHandle(h);
         return;
     }
     s->h[i] = h;
-    s->vol[i] = serial;
-    s->key[i] = key;
-    s->result[i] = 0;
-    if (s->err) s->err[i] = 0;
-    if (light) s->lit[i] = 1;
+    s->vol[i] = vol;
+    s->kind[i] = kind;
+    s->wait[i] = (unsigned char)wait;
 }
 
 static DWORD WINAPI settle_open_worker(LPVOID arg)
@@ -1170,9 +1242,77 @@ static DWORD WINAPI settle_open_thread(LPVOID arg)
     return settle_open_worker(arg);
 }
 
-/* Which of a group's volumes can take their new names in one flush
- * (names_in_one_flush), asked once per volume. */
-typedef struct { uint64_t serial; int grouped; size_t last_named; } vol_names;
+static void settle_data(settle_open *s)
+{
+    HANDLE workers[SETTLE_THREADS];
+    int nw = 0;
+    for (size_t want = s->n / 16; nw < SETTLE_THREADS && (size_t)nw < want; nw++) {
+        workers[nw] = CreateThread(NULL, 0, settle_open_thread, s, 0, NULL);
+        if (!workers[nw]) break;
+    }
+    settle_open_worker(s);
+    if (nw) WaitForMultipleObjects((DWORD)nw, workers, TRUE, INFINITE);
+    for (int t = 0; t < nw; t++) CloseHandle(workers[t]);
+    /* One flush for each volume whose files wait: a full flush of its last
+     * file (NTFS), or the volume whole (FAT, exFAT); where the drive does
+     * not do that, a full flush of each file instead. If it fails, none
+     * of them counts as written out. */
+    for (size_t i = 0; i < s->n; i++) {
+        if (!s->wait[i]) continue;
+        int wait = s->wait[i];
+        uint64_t vol = s->vol[i];
+        size_t last = i;
+        for (size_t j = i + 1; j < s->n; j++)
+            if (s->wait[j] == wait && s->vol[j] == vol) last = j;
+        int rc; /* 0 done, 1 each file on its own, -1 failed */
+        DWORD e = ERROR_IO_DEVICE;
+        if (wait == WAIT_FULL) {
+            rc = FlushFileBuffers(s->h[last]) ? 0 : -1;
+            if (rc) e = GetLastError();
+        } else {
+            rc = flush_fat_volume(s->h[last], vol);
+        }
+        for (size_t j = i; j <= last; j++) {
+            if (s->wait[j] != wait || s->vol[j] != vol) continue;
+            s->wait[j] = WAIT_NONE;
+            if (rc == 0 || (rc == 1 && FlushFileBuffers(s->h[j]))) continue;
+            s->err[j] = win_errno(rc == 1 ? GetLastError() : e);
+            CloseHandle(s->h[j]);
+            s->h[j] = INVALID_HANDLE_VALUE;
+        }
+    }
+}
+
+int bd_fsync_paths(char **paths, size_t n, int *failed)
+{
+    if (n == 0) return 0;
+    settle_open s;
+    if (settle_open_init(&s, paths, n, GENERIC_WRITE) == 0) {
+        settle_data(&s);
+        for (size_t i = 0; i < n; i++) {
+            failed[i] = s.err[i];
+            if (s.h[i] != INVALID_HANDLE_VALUE && !CloseHandle(s.h[i]) && !failed[i]) failed[i] = win_errno(GetLastError());
+        }
+        settle_open_free(&s);
+    } else {
+        /* No memory to keep the files open: a full flush of each. */
+        for (size_t i = 0; i < n; i++) {
+            HANDLE h = open_for_flush(paths[i]);
+            BOOL ok = h != INVALID_HANDLE_VALUE && FlushFileBuffers(h);
+            DWORD e = ok ? 0 : GetLastError();
+            if (h != INVALID_HANDLE_VALUE && !CloseHandle(h) && ok) {
+                ok = FALSE;
+                e = GetLastError();
+            }
+            failed[i] = ok ? 0 : win_errno(e);
+        }
+    }
+    int bad = 0;
+    for (size_t i = 0; i < n; i++) bad += failed[i] != 0;
+    return bad;
+}
+
+enum { NAMED_OPEN = 1, NAMED_THROUGH = 2 }; /* how a file of bd_settle_files was renamed, waiting for the flush after */
 
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
 {
@@ -1181,146 +1321,110 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
         if (err) err[i] = ENOMEM;
     }
     if (n == 0) return 0;
-    flush_ex_fn flush_ex = get_flush_ex();
-    HANDLE *h = malloc(n * sizeof(*h));
-    uint64_t *vol = calloc(n, sizeof(*vol)), *key = calloc(n, sizeof(*key));
-    vol_last *vl = calloc(n, sizeof(*vl));
-    vol_names *vn = calloc(n, sizeof(*vn));
-    if (!h || !vol || !key || !vl || !vn) {
-        free(h);
-        free(vol);
-        free(key);
-        free(vl);
-        free(vn);
+    settle_open s;
+    if (settle_open_init(&s, from, n, GENERIC_WRITE | DELETE) != 0) {
         /* No memory to keep the files open: one at a time, as before. */
         int bad = 0;
         for (size_t i = 0; i < n; i++) {
             int failed = 0, e = 0;
             bd_fsync_paths(&from[i], 1, &failed);
             result[i] = failed ? -1 : rename_written_through(from[i], to[i], &e);
-            if (result[i] == 0 && folders_last(to[i]) != 0) result[i] = -2;
+            if (result[i] == 0 && name_lasts(to[i]) != 0) result[i] = -2;
             if (err) err[i] = failed ? failed : e;
             bad += result[i] != 0;
         }
         return bad;
     }
-    /* 1. The data of each, written out without the disk's cache flush
-     * where there are more, then one full flush on each volume. The files
-     * stay open for their renames. Each write-out waits on the disk, so a
-     * few threads share them: the disk takes several at once. */
-    settle_open so;
-    memset(&so, 0, sizeof(so));
-    so.from = from;
-    so.n = n;
-    so.flush_ex = flush_ex;
-    so.h = h;
-    so.vol = vol;
-    so.key = key;
-    /* Asked now, before the first file is opened: a folder these files are
-     * in was made before they were written. */
-    so.want_keys = folders_waiting();
-    so.result = result;
-    so.err = err;
-    so.lit = calloc(n, sizeof(*so.lit));
-    if (!so.lit) so.flush_ex = NULL; /* each gets a full flush of its own */
-    HANDLE workers[SETTLE_THREADS];
-    int nw = 0;
-    for (size_t want = n / 16; nw < SETTLE_THREADS && (size_t)nw < want; nw++) {
-        workers[nw] = CreateThread(NULL, 0, settle_open_thread, &so, 0, NULL);
-        if (!workers[nw]) break;
-    }
-    settle_open_worker(&so);
-    if (nw) WaitForMultipleObjects((DWORD)nw, workers, TRUE, INFINITE);
-    for (int t = 0; t < nw; t++) CloseHandle(workers[t]);
-    size_t nv = 0;
-    for (size_t i = 0; i < n; i++)
-        if (so.lit && so.lit[i]) note_volume(vl, &nv, vol[i], i);
-    free(so.lit);
-    for (size_t k = 0; k < nv; k++) {
-        if (FlushFileBuffers(h[vl[k].last])) continue;
-        int e = win_errno(GetLastError());
-        for (size_t i = 0; i < n; i++) {
-            if (h[i] == INVALID_HANDLE_VALUE || vol[i] != vl[k].serial) continue;
-            CloseHandle(h[i]);
-            h[i] = INVALID_HANDLE_VALUE;
-            result[i] = -1;
-            if (err) err[i] = e;
-        }
-    }
-    /* 2. The names. Where one flush can do it they are renamed without
-     * waiting on the disk; a file renamed so stays open (h[i]). Each volume
-     * is asked once whether it can: a group may span an NTFS disk and a
-     * FAT one (a drive mounted in a folder). A file whose volume is not
-     * known is renamed written through. */
-    size_t nn = 0;
+    /* 1. The data of each, then each volume's flush (settle_data). The
+     * files stay open for their renames. */
+    settle_data(&s);
+    /* 2. The names. On NTFS on a disk of this PC (VOL_LOGGED) they are
+     * renamed through their open handles without waiting on the disk; a
+     * file renamed so stays open (NAMED_OPEN). Everywhere else, or where
+     * that fails, written through (NAMED_THROUGH, except on a share). */
     for (size_t i = 0; i < n; i++) {
-        if (h[i] == INVALID_HANDLE_VALUE) continue;
-        vol_names *v = NULL;
-        if (vol[i]) {
-            for (size_t k = 0; k < nn && !v; k++)
-                if (vn[k].serial == vol[i]) v = &vn[k];
-            if (!v) {
-                v = &vn[nn++];
-                v->serial = vol[i];
-                v->grouped = names_in_one_flush(h[i], to[i]);
-                v->last_named = n;
-            }
-        }
-        DWORD re = 0;
-        int rc = v && v->grouped ? rename_open_file(h[i], to[i], &re) : -1;
-        if (rc == 0) {
-            v->last_named = i;
+        if (s.h[i] == INVALID_HANDLE_VALUE) {
+            if (err) err[i] = s.err[i];
             continue;
         }
-        CloseHandle(h[i]);
-        h[i] = INVALID_HANDLE_VALUE;
+        DWORD re = 0;
+        int rc = s.kind[i] == VOL_LOGGED && s.vol[i] ? rename_open_file(s.h[i], to[i], &re) : -1;
+        if (rc == 0) {
+            result[i] = 0;
+            if (err) err[i] = 0;
+            s.wait[i] = NAMED_OPEN;
+            continue;
+        }
+        CloseHandle(s.h[i]);
+        s.h[i] = INVALID_HANDLE_VALUE;
         int e = 0;
         result[i] = rc == 1 ? 1 : rename_written_through(from[i], to[i], &e);
         if (err) err[i] = e;
+        if (result[i] == 0 && s.kind[i] != VOL_SHARE) s.wait[i] = NAMED_THROUGH;
     }
-    /* 3. One full flush on each volume for the names renamed there without
-     * waiting. */
-    int bad = 0;
-    for (size_t k = 0; k < nn; k++) {
-        if (vn[k].last_named == n) continue;
-        int names_ok = FlushFileBuffers(h[vn[k].last_named]) != 0;
-        for (size_t i = 0; i < n; i++) {
-            if (h[i] == INVALID_HANDLE_VALUE || vol[i] != vn[k].serial) continue;
-            CloseHandle(h[i]);
-            h[i] = INVALID_HANDLE_VALUE;
-            if (!names_ok) result[i] = -2;
+    /* 3. The new names last: one flush for each volume, after its last
+     * rename. On NTFS a full flush of a file renamed there writes its log
+     * out to the last rename and has the disk write out its cache. Where
+     * they were written through, a flush has the disk write out its cache
+     * too, and the folders made new last (names_last: on FAT and exFAT
+     * the volume flushed whole does both). If it fails, the names it was
+     * to keep are not confirmed. A file whose volume is not known is
+     * flushed on its own. */
+    for (size_t i = 0; i < n; i++) {
+        if (!s.wait[i]) continue;
+        uint64_t vol = s.vol[i];
+        size_t last = i, open = n;
+        for (size_t j = i; j < n && (vol || j == i); j++) {
+            if (!s.wait[j] || s.vol[j] != vol) continue;
+            last = j;
+            if (s.wait[j] == NAMED_OPEN) open = j;
+        }
+        int ok;
+        if (open < n) {
+            ok = FlushFileBuffers(s.h[open]) != 0;
+        } else {
+            HANDLE h = open_for_flush(to[last]);
+            ok = h != INVALID_HANDLE_VALUE && names_last(h, 1, vol, s.kind[i]) == 0;
+            if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+        }
+        for (size_t j = i; j <= last; j++) {
+            if (!s.wait[j] || s.vol[j] != vol) continue;
+            s.wait[j] = 0;
+            if (s.h[j] != INVALID_HANDLE_VALUE) CloseHandle(s.h[j]);
+            s.h[j] = INVALID_HANDLE_VALUE;
+            if (!ok) result[j] = -2;
         }
     }
-    for (size_t i = 0; i < n; i++)
-        if (h[i] != INVALID_HANDLE_VALUE) CloseHandle(h[i]); /* not reached: every open one is on a volume above */
-    /* 4. Folders made new on a volume that keeps no log (FAT, exFAT): the
-     * new names above are in them, but their own names, in the folders
-     * above, last only once the volume is flushed whole. Once for each
-     * volume, before any file in them counts. */
-    for (size_t i = 0; so.want_keys && i < n; i++) {
-        if (result[i] != 0) continue;
-        size_t j = 0;
-        while (j < i && (result[j] != 0 || key[j] != key[i])) j++;
-        if (j < i) continue; /* that volume is done */
-        if (settle_new_folders(key[i]) >= 0) continue;
-        for (j = i; j < n; j++)
-            if (result[j] == 0 && key[j] == key[i]) result[j] = -2;
-    }
+    int bad = 0;
     for (size_t i = 0; i < n; i++) bad += result[i] != 0;
-    free(h);
-    free(vol);
-    free(key);
-    free(vl);
-    free(vn);
+    settle_open_free(&s);
     return bad;
 }
 
-/* MoveFileEx is called with MOVEFILE_WRITE_THROUGH: a new name in a folder
- * lasts already. What may wait is a folder made new on a volume that keeps
- * no log, and the folders above it (folders_last). */
+/* MoveFileEx is called with MOVEFILE_WRITE_THROUGH, and bd_rename_* and
+ * bd_settle_files flush after it: a new name in a folder lasts already.
+ * What may wait is a folder made new on a volume that keeps no log, and
+ * the folders above it. */
 int bd_fsync_dir(const char *path)
 {
-    return folders_last(path);
+    if (!folders_waiting()) return 0;
+    wchar_t *w = to_wide(path);
+    HANDLE h = w ? CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                 : INVALID_HANDLE_VALUE;
+    free(w);
+    int rc;
+    if (h != INVALID_HANDLE_VALUE) {
+        int kind;
+        uint64_t vol = volume_of_ex(h, &kind);
+        rc = names_last(h, 0, vol, kind);
+        CloseHandle(h);
+    } else {
+        rc = settle_new_folders(0) >= 0 ? 0 : -1; /* the volume not known: every volume */
+    }
+    if (rc == 0) return 0;
+    errno = EIO;
+    return -1;
 }
 
 int bd_create_exclusive(const char *path)

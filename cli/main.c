@@ -2517,6 +2517,17 @@ static int cmd_recover(int argc, char **argv)
         return refuse(NULL, "recover needs the drive (or the catalog copy) and where to keep the new catalog");
     const char *dest = pos[npos - 1];
     if (path_exists(dest)) return refuse(NULL, "there is already a file there: give a new name for the recovered catalog");
+    /* The whole last save of a catalog there, cut short before it got its
+     * name: the recovered catalog's first save would write over it. */
+    char cut[4200], why[9000];
+    snprintf(cut, sizeof(cut), "%s.saving", dest);
+    if (path_exists(cut)) {
+        snprintf(why, sizeof(why),
+                 "a save of a catalog at %s was cut short and left %s: open that catalog (any command does, such as "
+                 "status), which finishes the save, or give another name for the recovered catalog",
+                 dest, cut);
+        return refuse(NULL, why);
+    }
     copies_found f;
     memset(&f, 0, sizeof(f));
     f.want = opt(argc, argv, "--id");
@@ -2570,6 +2581,18 @@ static int cmd_recover(int argc, char **argv)
         if (i > 0 && !g_json)
             fprintf(msg_out(), "trying an older copy: revision %lld (%s)\n", (long long)t->revision, t->path);
         s = bd_catalog_recover(t->path, dest);
+        if (s == BD_ERR_EXISTS) {
+            /* A file, or a save cut short, turned up there meanwhile: not
+             * this command's, left alone. */
+            if (g_json) J_END();
+            free(f.tries);
+            return refuse(NULL, bd_open_error());
+        }
+        /* Made: what is at dest now is this command's (and only then is
+         * it removed when it does not open). Not confirmed: it is there,
+         * and is saved again below. */
+        int made = s == BD_OK || s == BD_ERR_NOT_CONFIRMED, unconfirmed = s == BD_ERR_NOT_CONFIRMED;
+        if (unconfirmed) s = BD_OK;
         if (s == BD_OK && bd_catalog_file_needs_passphrase(dest)) {
             if (!have_secret) {
                 if (g_recovery && !bd_catalog_file_has_recovery_key(dest)) {
@@ -2599,10 +2622,14 @@ static int cmd_recover(int argc, char **argv)
             s = BD_ERR_FORMAT;
             continue;
         }
-        if (s == BD_OK) { used = t; break; }
+        if (s == BD_OK) {
+            used = t;
+            if (unconfirmed) bd_catalog_mark_changed(cat);
+            break;
+        }
         cat = NULL;
         fprintf(stderr, "brodalf: revision %lld (%s) does not open: %s\n", (long long)t->revision, t->path, bd_open_error());
-        remove_made(dest);
+        if (made) remove_made(dest);
         /* The same secret again and again: it is wrong, not the copies. */
         if (s == BD_ERR_PASSPHRASE && ++wrong >= 3) break;
     }

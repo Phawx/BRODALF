@@ -1768,6 +1768,20 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);
         return BD_ERR_EXISTS;
     }
+    /* The whole last save of a database there, cut short before it got its
+     * name (bd_catalog_open finishes it): the first save of the recovered
+     * one would write over it, and that save would be lost. */
+    char *saving = bd_sprintf("%s.saving", dest_path);
+    if (!saving) return BD_ERR_NOMEM;
+    int left = bd_stat(saving, &st) == 0;
+    free(saving);
+    if (left) {
+        snprintf(g_open_error, sizeof(g_open_error),
+                 "a save of a database at %s was cut short and left %s.saving: open %s, which finishes that save, or "
+                 "recover to another file",
+                 dest_path, dest_path, dest_path);
+        return BD_ERR_EXISTS;
+    }
     FILE *in = bd_fopen(backup_path, "rb");
     if (!in) {
         snprintf(g_open_error, sizeof(g_open_error), "cannot open %s", backup_path);

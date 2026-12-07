@@ -2,7 +2,8 @@
 # as the catalog opens, kept by commands that only read (and with --json)
 # and forgotten once a command that changes the catalog has saved; a save
 # cut short before it got its name is finished when it is whole and left
-# alone when it is not; a damaged catalog file says how to recover it from
+# alone when it is not, and Recover does not make a catalog over it; a
+# damaged catalog file says how to recover it from
 # a drive, with no error report. Run as
 #   cmake -DCLI=<brodalf-cli> -DWORK=<empty folder to use> -P cli_after_cut.cmake
 # Everything it writes is under WORK, which is removed at the end.
@@ -126,6 +127,18 @@ has("${ERR}" "is not whole" "a save not whole")
 has("${ERR}" "brodalf-cli recover <drive> <new catalog file>" "a save not whole")
 there("${cat2}.saving" "a save not whole")
 gone("${cat2}" "a save not whole")
+# Recover does not make a catalog there: its first save would write over
+# that save. Nothing is touched; another name works.
+run(1 "recover over a save cut short" recover "${WORK}/drive" "${cat2}")
+has("${ERR}" "two.brodalf.saving" "recover over a save cut short")
+has("${ERR}" "another name" "recover over a save cut short")
+gone("${cat2}" "recover over a save cut short")
+file(READ "${cat2}.saving" left)
+if(NOT left STREQUAL "BRODALF")
+    bad("recover over a save cut short changed it: ${left}")
+endif()
+run(0 "recover to another name" recover "${WORK}/drive" "${WORK}/three.brodalf")
+there("${WORK}/three.brodalf" "recover to another name")
 
 # Damaged catalog files: how to recover, no error report.
 file(WRITE "${WORK}/cut.brodalf" "BRODALF")

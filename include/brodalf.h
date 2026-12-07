@@ -68,7 +68,12 @@ bd_status bd_catalog_open_with(const char *path, const char *passphrase, bd_cata
  * revision being the newest; drives written by 0.6.0 and older hold
  * catalog-backup.brodalf): copy it to dest_path,
  * which must not exist yet, then open dest_path as usual. Fails with
- * BD_ERR_FORMAT if backup_path is not a catalog; bd_open_error says why. */
+ * BD_ERR_FORMAT if backup_path is not a catalog; bd_open_error says why.
+ * BD_ERR_EXISTS also when "<dest_path>.saving" is there (a save of a
+ * database at dest_path cut short, which opening it finishes), as
+ * bd_catalog_create. BD_ERR_NOT_CONFIRMED: the copy is at dest_path but
+ * the disk did not confirm it lasts: open it, and save it (mark it
+ * changed) to write it again. */
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path);
 
 /* After opening a recovered catalog: look for paths in it that a restore

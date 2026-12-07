@@ -431,7 +431,7 @@ static int64_t revision_of(const char *path)
  * apart from one that failed (BD_ERR_NOT_CONFIRMED): the file holds it,
  * the catalog stays unsaved, and the next save writes it again. A save
  * left in .saving alone takes the file's name before a new save is made
- * over it. */
+ * over it; Recover leaves such a save alone. */
 static void test_save_not_confirmed(void)
 {
     bd_catalog *cat = new_database("n/db.brodalf", "n-src/Docs", 3);
@@ -462,6 +462,20 @@ static void test_save_not_confirmed(void)
     copy_file(path, at("n/now.brodalf"));
     CHECK(revision_of(at("n/now.brodalf")) == r0 + 3);
     bd_catalog_close(cat);
+
+    /* Recover leaves a save cut short at its place alone. */
+    const char *rec = held("n/rec.brodalf"), *rec_saving = held("n/rec.brodalf.saving");
+    copy_file(at("n/kept.brodalf"), rec_saving);
+    CHECK(bd_catalog_recover(at("n/now.brodalf"), rec) == BD_ERR_EXISTS);
+    CHECK(strstr(bd_open_error(), "rec.brodalf.saving") != NULL);
+    CHECK(!exists(rec) && same_bytes(rec_saving, at("n/kept.brodalf")));
+    /* Opening finishes that save; then there is a file to recover over:
+     * no more. */
+    REQUIRE_OK(bd_catalog_open(rec, &cat), NULL);
+    CHECK(bd_catalog_open_note(cat) != NULL);
+    bd_catalog_close(cat);
+    CHECK(exists(rec) && !exists(rec_saving));
+    CHECK(bd_catalog_recover(at("n/now.brodalf"), rec) == BD_ERR_EXISTS);
 
     /* A recovered copy the disk did not confirm: there, and it opens. */
     const char *rec2 = held("n/rec2.brodalf");

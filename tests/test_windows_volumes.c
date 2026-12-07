@@ -374,6 +374,40 @@ static void test_volume(const char *label, const char *root, const char *want_fs
     char *copy_later = bd_sprintf("%s/small/later2.txt", dir);
     CHECK(file_equals(copy_later, "added later too"));
     free(copy_later);
+
+    /* The volume flushed whole for folders whoever made them
+     * (bd_fsync_volume); an NTFS folder needs none. */
+    flushes_since(&fl, root, "what came between");
+    CHECK(bd_fsync_volume(dir) == 0);
+    got = flushes_since(&fl, root, "bd_fsync_volume");
+    CHECK(got.done == 1 && got.unsupported == 0 && got.failed == 0);
+    CHECK(bd_fsync_volume(at("Src")) == 0);
+    got = flushes_since(&fl, root, "bd_fsync_volume on NTFS");
+    CHECK(got.done == 0 && got.unsupported == 0 && got.failed == 0);
+
+    /* A copy a run that was stopped left unrecorded, in a folder it made:
+     * made here without BRODALF, so this run does not know of it. It is
+     * adopted, and recorded only after the volume was flushed whole. */
+    write_file(at("Src/adopt/a.txt"), "left by a run that was stopped");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 1);
+    char *adopt_dir = bd_sprintf("%s/adopt", dir), *adopt_copy = bd_sprintf("%s/adopt/a.txt", dir);
+    wchar_t *wadopt = wide(adopt_dir);
+    CHECK(wadopt && CreateDirectoryW(wadopt, NULL));
+    free(wadopt);
+    FILE *left = bd_fopen(adopt_copy, "wb");
+    CHECK(left != NULL);
+    if (left) {
+        fputs("left by a run that was stopped", left);
+        fclose(left);
+    }
+    flushes_since(&fl, root, "what came between");
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    got = flushes_since(&fl, root, "a backup that adopts a copy in a folder another run made");
+    CHECK(got.done >= 1 && got.unsupported == 0 && got.failed == 0);
+    CHECK(bs.files_copied == 0 && bs.files_already_there == 1 && bs.files_failed == 0);
+    free(adopt_dir);
+    free(adopt_copy);
     bd_catalog_close(cat);
 
     /* A backup root on the volume, backed up to an NTFS folder and restored. */

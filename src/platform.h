@@ -181,6 +181,17 @@ FILE *bd_fopen_uncached(const char *path);
  * after) makes this fail from then on, in this run, on any such volume
  * but FAT and exFAT, whose flush covers every folder on them. */
 int bd_fsync_dir(const char *path);
+/* Make every folder on the volume holding path last, whoever made it: a
+ * run that was stopped (a crash, the program killed) before its folders
+ * were written out included, which bd_fsync_dir on Windows does not know
+ * of. On Windows, a volume of this PC that keeps no log of new names (FAT,
+ * FAT32, exFAT, or any other but NTFS on a disk) is flushed whole through
+ * its top folder now; NTFS on a disk keeps them in its log, which a full
+ * flush of a file there writes out (bd_fsync_paths does one); a share is
+ * the server's to keep. Elsewhere it does nothing: bd_fsync_dir writes out
+ * any folder. 0 done (or nothing to do), 1 the drive does not do that (its
+ * folders are left to it, as they always were), -1 it failed (errno). */
+int bd_fsync_volume(const char *path);
 
 /* Tests: how often a volume was flushed whole through its top folder
  * (Windows, volumes of this PC other than NTFS on a disk: on FAT and

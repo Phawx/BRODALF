@@ -984,6 +984,14 @@ static void found_settle(backup_sql *sq, bd_store *store, found_list *found, bd_
         for (size_t j = 0; j < k; j++) failed[at[j]] = bd_test_found_flush_errno ? bd_test_found_flush_errno : got[j];
     }
     char *top = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
+    /* The folders above them may be ones a run that was stopped made
+     * (that is how a copy is left unrecorded), or ones put back moments
+     * ago: on Windows bd_fsync_dir knows only the folders this run made,
+     * so a volume that keeps no log of new names (FAT, exFAT) is flushed
+     * whole now (bd_fsync_volume). Elsewhere folders_up_last does it. */
+    if (k && top && bd_fsync_volume(top) < 0)
+        for (size_t i = 0; i < n; i++)
+            if (!failed[i]) failed[i] = EIO;
     folder_list done;
     memset(&done, 0, sizeof(done));
     for (size_t i = 0; i < n; i++) {
@@ -3120,6 +3128,11 @@ static void there_settle(restore_run *r, bd_restore_stats *stats, bd_log_fn log,
     }
     if (failed && bd_test_found_flush_errno)
         for (size_t i = 0; i < n; i++) failed[i] = bd_test_found_flush_errno;
+    /* The folders above them may be ones a restore that was stopped made:
+     * as found_settle, the volume flushed whole where it keeps no log. */
+    if (failed && r->dest_root[0] && bd_fsync_volume(r->dest_root) < 0)
+        for (size_t i = 0; i < n; i++)
+            if (!failed[i]) failed[i] = EIO;
     folder_list done;
     memset(&done, 0, sizeof(done));
     for (size_t i = 0; i < n; i++) {

@@ -548,6 +548,12 @@ int bd_fsync_dir(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
+int bd_fsync_volume(const char *path)
+{
+    (void)path; /* bd_fsync_dir writes out any folder, whoever made it */
+    return 0;
+}
+
 void bd_test_folder_flushes(long *done, long *unsupported, long *failed)
 {
     *done = *unsupported = *failed = 0;

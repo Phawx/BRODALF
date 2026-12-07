@@ -463,10 +463,18 @@ so it is recorded, or counts again, only once its data, its name and the
 folders above it are flushed, the found copies gathered and flushed in
 groups of up to 256 as a group's copies are; one the drive does not
 confirm is not recorded (and not counted as backed up), and the next backup
-finds it again. A restore does the same with a file it finds already where
-it goes: it counts once flushed (one that cannot be opened to write,
-read-only or in use, counts as it is), and one the disk does not confirm is
-counted as failed and compared again next time. A file whose size or time changed since the scan
+finds it again. The folders above a found copy were most likely made by
+the run that was stopped, which this run's own record of folders made new
+(Windows, below) does not hold, so before a group of found copies is
+recorded a volume that keeps no log of new names (FAT, exFAT, any but
+NTFS on a disk of this PC) is flushed whole once (`bd_fsync_volume`); on
+NTFS the full flush of the files writes out its log, folder names in it;
+elsewhere than Windows each folder up to the drive's folder is written out
+(`bd_fsync_dir`), whoever made it. A restore does the same with a file it finds already where
+it goes: it counts once flushed, the volume where it goes flushed whole
+the same way (one that cannot be opened to write, read-only or in use,
+counts as it is), and one the disk does not confirm is counted as failed
+and compared again next time. A file whose size or time changed since the scan
 is read again, and its new version is recorded and copied.
 
 Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
@@ -581,10 +589,13 @@ few waits on the disk as the system allows:
   counts on a volume whose new folders are flushed on their own (any but
   NTFS, FAT and exFAT), since that folder may be on it; on FAT and exFAT
   the volume flushed whole for every group and rename makes it last.
-  NTFS logs new folders and needs none of this.
+  NTFS logs new folders and needs none of this. Folders made by another
+  run (one that was stopped before they were written out) are not noted;
+  copies found in them are recorded only after `bd_fsync_volume` (above).
   `windows_volumes` checks on CI that a backup and a restore into new
-  folders on FAT32 and exFAT, and a backup into folders already there,
-  flush the volume whole, and that the flush works there.
+  folders on FAT32 and exFAT, a backup into folders already there, and a
+  backup that adopts a copy in a folder BRODALF did not make, flush the
+  volume whole, and that the flush works there.
   A group that spans volumes (a drive mounted in a folder) is flushed
   volume by volume, each its own way. Volumes are told apart by serial
   number and by the device Windows names (`\Device\HarddiskVolume5`, a

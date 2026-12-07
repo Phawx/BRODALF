@@ -1427,6 +1427,34 @@ int bd_fsync_dir(const char *path)
     return -1;
 }
 
+/* Folders an earlier run made and never wrote out are not in nf_list:
+ * only the volume flushed whole now makes them last. */
+int bd_fsync_volume(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    HANDLE h = w ? CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL)
+                 : INVALID_HANDLE_VALUE;
+    DWORD e = w ? GetLastError() : ERROR_NOT_ENOUGH_MEMORY;
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) {
+        errno = win_errno(e);
+        return -1;
+    }
+    int kind, rc = 0;
+    uint64_t vol = volume_of_ex(h, &kind);
+    if (kind == VOL_FAT) {
+        rc = flush_fat_volume(h, vol);
+    } else if (kind == VOL_OTHER) {
+        wchar_t *top = top_folder_of(h);
+        rc = top ? flush_volume_top(top) : 1;
+        free(top);
+    }
+    CloseHandle(h);
+    if (rc < 0) errno = EIO;
+    return rc;
+}
+
 int bd_create_exclusive(const char *path)
 {
     wchar_t *w = to_wide(path);

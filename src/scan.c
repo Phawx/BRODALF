@@ -1653,9 +1653,10 @@ static void find_own_files(scan_ctx *c)
     const bd_catalog *cat = c->cat;
     char *rk = root_key(c->root);
     if (!rk) return;
-    static const char *const side[] = {"", ".lock", ".saving", ".recovering"};
+    /* .job: the marker of jobs running (jobcut.c), and its temp name. */
+    static const char *const side[] = {"", ".lock", ".saving", ".recovering", ".job", ".job" BD_TMP_MARKER};
     static const char *const work[] = {"", "-wal", "-shm", "-journal", ".snapshot"};
-    char *cand[12];
+    char *cand[16];
     int n = 0;
     for (size_t i = 0; cat->path && i < sizeof(side) / sizeof(side[0]); i++) cand[n++] = bd_sprintf("%s%s", cat->path, side[i]);
     for (size_t i = 0; cat->work_path && i < sizeof(work) / sizeof(work[0]); i++) cand[n++] = bd_sprintf("%s%s", cat->work_path, work[i]);

@@ -1035,6 +1035,10 @@ static void test_database_in_root(void)
     REQUIRE_OK(bd_source_add(cat, at("inroot/Documents"), &src), cat);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     write_file(at("inroot/Documents/db.brodalf.saving"), "a save cut short");
+    /* The marker of jobs running and its temp name, as a job cut short
+     * leaves them (2026-12-07: recorded as the person's files before). */
+    write_file(at("inroot/Documents/db.brodalf.job"), "BRODALF jobs running, format 1\n");
+    write_file(at("inroot/Documents/db.brodalf.job.brodalf-tmp"), "BRODALF jobs");
     char *holder = bd_root_holding(cat, at("inroot/Documents/db.brodalf"));
     CHECK(holder && strstr(holder, "inroot/Documents"));
     free(holder);
@@ -1047,6 +1051,8 @@ static void test_database_in_root(void)
     CHECK(node_of(cat, src, "db.brodalf").state < 0);
     CHECK(node_of(cat, src, "db.brodalf.lock").state < 0);
     CHECK(node_of(cat, src, "db.brodalf.saving").state < 0);
+    CHECK(node_of(cat, src, "db.brodalf.job").state < 0);
+    CHECK(node_of(cat, src, "db.brodalf.job.brodalf-tmp").state < 0);
     REQUIRE_OK(bd_media_init(cat, at("inroot/drive"), "Blue", 0, &drive), cat);
     bd_backup_stats bs;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);

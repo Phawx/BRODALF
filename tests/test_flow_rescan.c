@@ -328,6 +328,88 @@ static void test_copy_between_stopped_scans_kept(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Part 4: a scan cut short by a crash ----------------------------------- */
+
+static int copy_file(const char *from, const char *to)
+{
+    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
+    char buf[65536];
+    size_t n;
+    int ok = in && out;
+    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) ok = fwrite(buf, 1, n, out) == n;
+    if (in) fclose(in);
+    if (out && fclose(out) != 0) ok = 0;
+    return ok ? 0 : -1;
+}
+
+/* What a crash leaves once the scan has read so many files: the .brodalf as
+ * last saved, copied aside. */
+typedef struct { bd_catalog *cat; int64_t after_files; const char *from, *to; int taken; } crash_at;
+
+static void crash_progress(void *ctx, const bd_progress *p)
+{
+    crash_at *c = ctx;
+    c->cat->progress_last_ms = 0; /* every file */
+    if (c->taken || p->done || strcmp(p->phase, "scan") != 0 || p->files_done < c->after_files) return;
+    c->taken = copy_file(c->from, c->to) == 0;
+}
+
+static void test_scan_saved_part_way(void)
+{
+    make_files("crash/Docs", 40, "crash");
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("crash/db.brodalf"), &cat), NULL);
+    int64_t src;
+    REQUIRE_OK(bd_source_add(cat, at("crash/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    int64_t first_scan = last_scan_of(cat, src);
+
+    /* 30 new files in a folder walked after the ones the catalog knows, and
+     * one known file deleted. A scan saving all the time is cut short (the
+     * file as it was then is kept aside) once it is half way through them. */
+    make_files("crash/Docs/later", 30, "later");
+    CHECK(remove(at("crash/Docs/f005.txt")) == 0);
+    bd_test_scan_workers = -1; /* in order, one at a time */
+    bd_test_scan_save_every_ms = -1; /* before every file */
+    crash_at ca = {cat, 39 + 15, at("crash/db.brodalf"), at("crash/after-crash.brodalf"), 0};
+    bd_catalog_set_progress(cat, crash_progress, &ca);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    CHECK(ca.taken);
+    CHECK(ss.files_new == 30 && ss.files_deleted == 1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM settings WHERE key LIKE 'scan_stopped.%'") == 0);
+    int64_t nodes = count_rows(cat, "SELECT COUNT(*) FROM nodes");
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+
+    /* What the crash left: some of the new files read (0.16.0: none, the
+     * scan saved nothing until it ended), nothing marked deleted, the root
+     * not counted as scanned, and the next scan told to go on. */
+    REQUIRE_OK(bd_catalog_open(at("crash/after-crash.brodalf"), &cat), NULL);
+    const char *read_later = "SELECT COUNT(*) FROM nodes WHERE rel_path LIKE 'later/%' AND current_version_id IS NOT NULL";
+    int64_t kept = count_rows(cat, read_later);
+    CHECK(kept >= 10 && kept < 30);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 0);
+    CHECK(last_scan_of(cat, src) == first_scan);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM settings WHERE key LIKE 'scan_stopped.%'") == 1);
+
+    /* Opened again, the scan goes on: the files read are not read again,
+     * the deleted one is marked, and no row is dropped. */
+    bd_test_scan_save_every_ms = 0;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 30 - kept && ss.files_deleted == 1 && ss.files_changed == 0);
+    CHECK(count_rows(cat, read_later) == 30);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1 AND rel_path='f005.txt'") == 1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes") == nodes);
+    CHECK(last_scan_of(cat, src) > first_scan);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM settings WHERE key LIKE 'scan_stopped.%'") == 0);
+    bd_test_scan_workers = 0;
+    bd_catalog_close(cat);
+}
+
 static int no_disk(const char *root, bd_drive_hw *hw)
 {
     (void)root;
@@ -350,6 +432,7 @@ int main(void)
     test_root_disk_read_once();
     test_unchanged_rescan_saves_nothing();
     test_copy_between_stopped_scans_kept();
+    test_scan_saved_part_way();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

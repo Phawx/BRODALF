@@ -1109,8 +1109,11 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
  * none. */
 #define HASH_SLOTS 64
 #define HASH_MAX_WORKERS 8
+/* How often a long scan saves what it read so far (scan_checkpoint). */
+#define SAVE_EVERY_MS (5 * 60 * 1000)
 
 int bd_test_scan_workers = 0;
+int64_t bd_test_scan_save_every_ms = 0;
 const char *bd_test_online_only = NULL;
 int bd_test_no_change_time = 0;
 const char *bd_test_efs = NULL;
@@ -1187,6 +1190,11 @@ typedef struct {
      * Forgotten when a folder's node is added or renamed. */
     char *parent_dir;
     int64_t parent_id;
+    /* Saving part way (scan_checkpoint). */
+    const char *stop_key;      /* the setting a stopped scan leaves */
+    int64_t seen_before;       /* stats->files_seen when this root began */
+    int64_t save_every, last_save_ms;
+    int checkpointed;          /* saved part way: stop_key is set */
 } scan_ctx;
 
 static void forget_parent(scan_ctx *c)
@@ -1802,10 +1810,69 @@ char *bd_path_link_target(const char *path)
     return bd_link_target(path, NULL);
 }
 
+static int seen_written(bd_catalog *cat, int64_t scan_ms);
+static int drop_online(scan_ctx *c, int walked);
+
+/* What a root's scan read so far may be kept (stopped, or saved part way)
+ * unless none of the files the catalog knows in it turned up: a folder
+ * like that may not be the root at all, and is left as the last full scan
+ * saw it. */
+static int partial_keepable(scan_ctx *c)
+{
+    int64_t known_seen = c->stats->files_seen - c->seen_before - c->inserted_files;
+    sqlite3_stmt *lq;
+    int64_t last_ms = 0, had_files = 0;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT COALESCE(last_scan_ms,0), EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=?1"
+                                       " AND n.is_dir=0 AND n.last_seen_ms<?2 AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s"
+                                       " WHERE s.node_id=n.id)) FROM sources WHERE id=?1",
+                           -1, &lq, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(lq, 1, c->source_id);
+        sqlite3_bind_int64(lq, 2, c->scan_ms);
+        if (sqlite3_step(lq) == SQLITE_ROW) {
+            last_ms = sqlite3_column_int64(lq, 0);
+            had_files = sqlite3_column_int64(lq, 1);
+        }
+        sqlite3_finalize(lq);
+    }
+    return !(last_ms > 0 && had_files && known_seen <= 0);
+}
+
+/* Every few minutes a long scan keeps what it read so far and saves the
+ * catalog, as a stopped scan keeps it: nothing is marked deleted and the
+ * root is not counted as scanned until the walk ends, and after a crash
+ * the next scan goes on from there (what was read is not read again). */
+static void scan_checkpoint(scan_ctx *c)
+{
+    c->last_save_ms = bd_now_ms();
+    /* The files with the workers are recorded first. */
+    pool_collect(c, c->pool->submitted, 1);
+    if (c->db_error || c->cancelled || !partial_keepable(c)) return;
+    sqlite3_stmt *open[] = {c->find_node, c->find_parent, c->find_case, c->find_version, c->next_version_no, c->find_online};
+    for (size_t i = 0; i < sizeof(open) / sizeof(open[0]); i++) sqlite3_reset(open[i]);
+    if (seen_written(c->cat, c->scan_ms) != 0 || drop_online(c, 1) != 0 || bd_setting_set(c->cat, c->stop_key, "1") != 0 ||
+        bd_exec(c->cat, "COMMIT") != 0) {
+        c->db_error = 1;
+        return;
+    }
+    c->checkpointed = 1;
+    if (bd_catalog_save(c->cat) == BD_OK)
+        bd_applog("scan of %s: the catalog was saved with the %lld files read so far", c->root,
+                  (long long)(c->stats->files_seen - c->seen_before));
+    else
+        bd_applog("scan of %s: the catalog could not be saved part way (it is saved at the end): %s", c->root,
+                  bd_catalog_error(c->cat));
+    if (bd_exec(c->cat, "BEGIN") != 0) c->db_error = 1;
+    c->last_save_ms = bd_now_ms();
+}
+
 static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
 {
     scan_ctx *c = ctx;
     if (bd_cancelled(c->cat)) { c->cancelled = 1; return 1; }
+    if (c->save_every < 0 || bd_now_ms() - c->last_save_ms >= c->save_every) {
+        scan_checkpoint(c);
+        if (c->db_error) return 1;
+    }
     if (st->is_link) {
         c->stats->skipped_links++;
         note_link(c, rel);
@@ -2341,6 +2408,10 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.log = log;
     c.log_ctx = log_ctx;
     c.pool = pool;
+    c.stop_key = stop_key;
+    c.seen_before = stats->files_seen;
+    c.save_every = bd_test_scan_save_every_ms ? bd_test_scan_save_every_ms : SAVE_EVERY_MS;
+    c.last_save_ms = bd_now_ms();
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
         {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns,"
@@ -2441,22 +2512,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
          * there (its files are not read again). A folder in which none of
          * the files the catalog knows turned up may not be the root at
          * all: that one is left as the last full scan saw it. */
-        int64_t seen = stats->files_seen - before.files_seen, known_seen = seen - c.inserted_files;
-        sqlite3_stmt *lq;
-        int64_t last_ms = 0, had_files = 0;
-        if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(last_scan_ms,0), EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=?1"
-                                        " AND n.is_dir=0 AND n.last_seen_ms<?2 AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s"
-                                        " WHERE s.node_id=n.id)) FROM sources WHERE id=?1",
-                               -1, &lq, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(lq, 1, source_id);
-            sqlite3_bind_int64(lq, 2, scan_ms);
-            if (sqlite3_step(lq) == SQLITE_ROW) {
-                last_ms = sqlite3_column_int64(lq, 0);
-                had_files = sqlite3_column_int64(lq, 1);
-            }
-            sqlite3_finalize(lq);
-        }
-        if (last_ms > 0 && had_files && known_seen <= 0) {
+        int64_t seen = stats->files_seen - before.files_seen;
+        if (!partial_keepable(&c)) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
         } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || bd_setting_set(cat, stop_key, "1") != 0 ||
@@ -2536,7 +2593,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
      * (bd_catalog_defer_bookkeeping). Not so for a root's first scan, or
      * for one that finishes a stopped scan. */
     int64_t quiet = -1;
-    if (s == BD_OK && !resumed && sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) {
+    if (s == BD_OK && !resumed && !c.checkpointed && sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) {
         sqlite3_stmt *lq;
         if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(last_scan_ms,0) FROM sources WHERE id=?", -1, &lq, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(lq, 1, source_id);
@@ -2552,7 +2609,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             sqlite3_step(u);
             sqlite3_finalize(u);
         }
-        if (resumed && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
+        if ((resumed || c.checkpointed) && bd_setting_del(cat, stop_key) != 0) s = bd_fail_db(cat, "record scan results");
     }
     if (quiet >= 0) quiet = sqlite3_total_changes64(cat->db) == quiet + 1 ? quiet + 1 : -1;
     if (s == BD_OK && (quiet >= 0 ? bd_commit_bookkeeping(cat, quiet) : bd_exec(cat, "COMMIT")) != 0) s = bd_fail_db(cat, "commit scan");

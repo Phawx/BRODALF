@@ -272,6 +272,17 @@ steps of a job is not lost when the next step clears the flag.
   `last_seen_ms` is written for those files only when a scan is stopped
   (the next one carries on from it); a file marked deleted gets the time of
   the last scan of its root that found it.
+- A long scan keeps what it has read every five minutes, as a stopped scan
+  does (`scan_checkpoint`): it commits, leaves the setting that tells the
+  next scan to carry on, and saves the catalog. Nothing is marked deleted
+  and the root is not counted as scanned until its walk ends, so after a
+  crash the next scan reads only what was not read yet and marks deleted
+  only what its own full walk did not find. A file such a scan found new
+  that was backed up or changed before the next scan is never taken for
+  another file moved (its version and copies stay). Moves across roots
+  are matched within one run only: after a crash, a file moved from one
+  root to another is copied again and the old one stays deleted with its
+  copies.
 - The working copy of a plain catalog is opened through a small SQLite
   file layer, `brodalf-walbuf` (`src/walbuf.c`), which gathers the log's
   writes (SQLite writes it one page, 4 KB, and one 24-byte frame header at

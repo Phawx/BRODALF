@@ -491,6 +491,27 @@ bd_status bd_media_get(bd_catalog *cat, int64_t media_id, int totals, bd_media_f
     return s;
 }
 
+/* As bd_restore_room reads it (free_at in backup.c). */
+int64_t bd_free_space_at(const char *path)
+{
+    if (bd_test_free_bytes >= 0) return bd_test_free_bytes;
+    char *p = path ? bd_strdup(path) : NULL;
+    int64_t total = 0, freeb = -1;
+    for (int tries = 0; p && *p && tries < 256; tries++) {
+        if (bd_disk_space(p, &total, &freeb) == 0) break;
+        freeb = -1;
+        size_t n = strlen(p);
+        while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\') && !(n == 3 && p[1] == ':')) p[--n] = '\0';
+        char *x = strrchr(p, '/'), *y = strrchr(p, '\\');
+        char *cut = !x ? y : !y ? x : x > y ? x : y;
+        if (!cut || cut[1] == '\0') break; /* the top, and it cannot be read */
+        if (cut == p || (cut == p + 2 && p[1] == ':')) cut[1] = '\0'; /* keep "/" or "C:\\" */
+        else *cut = '\0';
+    }
+    free(p);
+    return freeb;
+}
+
 /* Here rather than in catalog.c: only the window asks for it. */
 int64_t bd_catalog_changes(bd_catalog *cat)
 {

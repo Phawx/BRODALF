@@ -258,6 +258,46 @@ static void test_one_drive_and_root_count(void)
     bd_catalog_close(u.cat);
 }
 
+static int sum_step_bytes(void *ctx, const bd_restore_step *st)
+{
+    *(int64_t *)ctx += st->bytes;
+    return 0;
+}
+
+/* The window works out whether a restore fits from its own plan: the step
+ * bytes of the plan and bd_free_space_at, which are what bd_restore_room
+ * gives without planning again. */
+static void test_restore_room_from_plan(void)
+{
+    begin("restore-room");
+    write_file(at("src/a.txt"), "first");
+    write_file(at("src/sub/b.txt"), "second file");
+    setup u = make_setup();
+    scan(u.cat);
+    backup(u.cat, u.drive);
+    bd_mkdirs(at("dest"));
+    write_file(at("dest/a.txt"), "other"); /* in the way */
+    for (int keep_both = 0; keep_both < 2; keep_both++) {
+        bd_restore_opts ro;
+        memset(&ro, 0, sizeof(ro));
+        ro.keep_both = keep_both;
+        int64_t steps = 0, need = -1, freeb = 0;
+        bd_restore_counts rc;
+        REQUIRE_OK(bd_restore_plan_counts(u.cat, 0, "", at("dest"), &ro, sum_step_bytes, &steps, &rc), u.cat);
+        REQUIRE_OK(bd_restore_room(u.cat, 0, "", at("dest"), &ro, 0, &need, &freeb), u.cat);
+        CHECK(steps == need);
+        CHECK(keep_both ? need == 16 : need == 11);
+        bd_test_free_bytes = 12345;
+        REQUIRE_OK(bd_restore_room(u.cat, 0, "", at("dest"), &ro, 0, &need, &freeb), u.cat);
+        CHECK(freeb == 12345 && bd_free_space_at(at("dest")) == 12345);
+        bd_test_free_bytes = -1;
+    }
+    /* A folder not made yet: the free space of the nearest one above it. */
+    CHECK(bd_free_space_at(at("dest/not/yet")) > 0);
+    CHECK(bd_free_space_at(at("dest")) > 0);
+    bd_catalog_close(u.cat);
+}
+
 static int count_changed(void *ctx, const bd_changed_info *c)
 {
     int *n = ctx;
@@ -1084,6 +1124,7 @@ int main(int argc, char **argv)
     test_mkdirs_and_flush();
     test_drive_status();
     test_one_drive_and_root_count();
+    test_restore_room_from_plan();
     test_mass_change();
     test_save_only_changes();
     test_adopt_alongside();

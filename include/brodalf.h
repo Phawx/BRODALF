@@ -1308,6 +1308,11 @@ int bd_restore_dest_check(bd_catalog *cat, int64_t source_id, const char *dest, 
  * there is overwritten either way. */
 bd_status bd_restore_room(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                           const bd_restore_opts *opts, int64_t version_id, int64_t *bytes_needed, int64_t *bytes_free);
+/* The free space bd_restore_room gives as bytes_free for path, without
+ * planning the restore: for a caller that has the bytes needed from its
+ * own plan (the step bytes of bd_restore_plan_counts with the same
+ * arguments add up to bytes_needed). */
+int64_t bd_free_space_at(const char *path);
 
 /* ---- Ghost tree queries ---------------------------------------------- */
 

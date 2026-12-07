@@ -1772,6 +1772,13 @@ void bd_media_record_catalog_copies(bd_catalog *cat)
     }
     if (!any) return;
     int was_saved = cat->changes == cat->saved_changes || (cat->copies_noted_at && cat->changes == cat->copies_noted_at);
+    int64_t before = cat->changes;
+    /* A failed copy is saved even with nothing else to save: the drive's
+     * problem must not be forgotten (bd_catalog_save_changes). */
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.copy_result WHERE ok=0 LIMIT 1", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) cat->failure_noted = 1;
+        sqlite3_finalize(q);
+    }
     bd_exec(cat, "BEGIN;"
                  "INSERT OR IGNORE INTO media_catalog(media_id) SELECT media_id FROM temp.copy_result r"
                  " WHERE EXISTS(SELECT 1 FROM media m WHERE m.id=r.media_id);"
@@ -1788,6 +1795,7 @@ void bd_media_record_catalog_copies(bd_catalog *cat)
                  "COMMIT;");
     if (sqlite3_get_autocommit(cat->db) == 0) bd_exec(cat, "ROLLBACK");
     cat->copies_noted_at = was_saved ? cat->changes : 0;
+    bd_catalog_noted(cat, before);
 }
 
 /* This database put its copy of revision rev on the drive: this session,

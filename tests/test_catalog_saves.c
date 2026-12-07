@@ -1,6 +1,7 @@
 /* The database's saves and its copies on the drives (reviews/flow-critique-0.16.md,
  * part 3): a drive's copy of the database is the file the save just wrote,
- * copied as it is, when that is what it would be. */
+ * copied as it is, when that is what it would be; the note of which copy
+ * went where waits for the next save. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -205,6 +206,99 @@ static void test_copy_as_saved(void)
     bd_catalog_close(cat);
 }
 
+/* ---- 1e: the note of which copy went where waits for the next save ------- */
+
+static void spoil(const char *path)
+{
+    FILE *f = bd_fopen(path, "r+b");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, n / 2, SEEK_SET);
+    for (int i = 0; i < 8; i++) fputc(0x5A ^ i, f);
+    fclose(f);
+}
+
+static void test_note_waits(void)
+{
+    bd_mkdirs(at("n/A"));
+    bd_catalog *cat = new_database("n/db.brodalf", "n-src/Docs", 3);
+    int64_t a;
+    REQUIRE_OK(bd_media_init(cat, at("n/A"), "A", 0, &a), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    int64_t rev = bd_catalog_revision(cat);
+    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev);
+
+    /* The end of the job: all that is new is the note of the copy, so
+     * nothing is saved, and the file on the PC is the drive's copy. */
+    CHECK(bd_catalog_unsaved(cat));
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == rev);
+    CHECK(same_bytes(at("n/db.brodalf"), copy_of_revision(cat, at("n/A"))));
+    bd_media_status ms;
+    REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
+    CHECK(ms.catalog_revision == rev);
+
+    /* Lost, as when the PC loses power: the database is the one saved, and
+     * a backup to the drive goes on from it as before. */
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
+    CHECK(bd_catalog_revision(cat) == rev);
+    REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
+    write_file(at("n-src/Docs/new.txt"), "a new file");
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 1);
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == rev + 1);
+
+    /* Anything else is saved, the note with it. */
+    bd_target t;
+    bd_target_get(cat, &t);
+    t.copies++;
+    REQUIRE_OK(bd_target_set(cat, &t), cat);
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == rev + 2);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
+    CHECK(ms.catalog_revision == rev + 1 && !ms.catalog_failed_ms);
+
+    /* The note goes with the save as the database closes, too. */
+    REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
+    write_file(at("n-src/Docs/newer.txt"), "a newer file");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    CHECK(!bs.catalog_copy_failed && bs.catalog_revision == rev + 3);
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == rev + 3);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
+    CHECK(bd_catalog_revision(cat) == rev + 4);
+    CHECK(ms.catalog_revision == rev + 3 && !ms.catalog_failed_ms);
+
+    /* A copy that failed is saved at once: the drive's problem is not lost. */
+    REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
+    write_file(at("n-src/Docs/newest.txt"), "the newest file");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    bd_test_spoil_catalog_copy = spoil;
+    bd_backup(cat, a, 0, &bs, quiet, NULL);
+    bd_test_spoil_catalog_copy = NULL;
+    CHECK(bs.catalog_copy_failed);
+    int64_t failed_at = bd_catalog_revision(cat);
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == failed_at + 1);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_status_get(cat, a, &ms), cat);
+    CHECK(ms.catalog_failed_ms != 0);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -216,6 +310,7 @@ int main(void)
     bd_mkdirs(base);
 
     test_copy_as_saved();
+    test_note_waits();
 
     remove_tree(base);
     if (failures) {

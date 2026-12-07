@@ -1095,8 +1095,26 @@ bd_status bd_catalog_save(bd_catalog *cat)
      * thread) keeps the catalog unsaved. */
     int64_t at = cat->changes;
     bd_status s = bd_catalog_save_to(cat, cat->path, bd_catalog_file_encrypted(cat));
-    if (s == BD_OK) cat->saved_changes = at;
+    if (s == BD_OK) {
+        cat->saved_changes = at;
+        cat->failure_noted = 0;
+    }
     return s;
+}
+
+void bd_catalog_noted(bd_catalog *cat, int64_t before)
+{
+    int saved = before == cat->saved_changes || (cat->noted_at && before == cat->noted_at);
+    cat->noted_at = saved ? cat->changes : 0;
+}
+
+bd_status bd_catalog_save_changes(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    bd_media_record_catalog_copies(cat);
+    bd_stat_t st;
+    if (cat->noted_at && cat->changes == cat->noted_at && !cat->failure_noted && bd_stat(cat->path, &st) == 0) return BD_OK;
+    return bd_catalog_save(cat);
 }
 
 bd_status bd_catalog_create(const char *path, bd_catalog **out)

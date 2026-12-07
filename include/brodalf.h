@@ -156,6 +156,43 @@ void bd_catalog_close(bd_catalog *cat);
 const char *bd_catalog_error(const bd_catalog *cat);
 /* Why the last bd_catalog_create or bd_catalog_open failed. */
 const char *bd_open_error(void);
+/* After a bd_catalog_open, bd_catalog_open_with or bd_catalog_open_with_recovery
+ * that failed: 1 when it failed because the file itself is damaged or cut
+ * short (shorter than its header says, a header that is not BRODALF's, a
+ * stream that does not unpack or fails its check, a database inside that
+ * SQLite finds malformed or not a database, or an error reading the file),
+ * so the way back is a copy of it on a drive (bd_find_catalog_copies,
+ * bd_catalog_recover); 0 for any other reason (not there, open in another
+ * BRODALF, a wrong passphrase, a newer format, out of memory). */
+int bd_open_damaged(void);
+/* What opening the catalog did that the person should be told, or NULL:
+ * a save of it that a power cut or crash had cut short, finished (on a
+ * drive where replacing a file is not one step, FAT and exFAT, a cut can
+ * leave the catalog file gone and its whole new save beside it as
+ * "<file>.saving"; opening checks that save through and gives it the
+ * catalog's name, never over a file). */
+const char *bd_catalog_open_note(const bd_catalog *cat);
+
+/* ---- Jobs cut short ---------------------------------------------------
+ * While a job that writes or marks runs (a backup, a restore, a check, a
+ * read back, compressing a drive, the drive test), "<catalog file>.job"
+ * beside the catalog file says so: it is written, and flushed, when the job
+ * starts, and removed when the job ends, however it ends. Found when the
+ * catalog opens, it means the job was cut short by a power cut, a crash, a
+ * forced shutdown or the program being ended: nothing else leaves it. */
+typedef struct {
+    char kind[24];         /* "backup", "restore", "check", "read back", "compress", "uncompress", "drive test" */
+    char media_uuid[64];   /* the drive's ID, "" for none (a restore names its drives in detail) */
+    char media_label[128]; /* its name when the job started */
+    char detail[1024];     /* a restore: where it was writing; else "" */
+    int64_t started_ms;
+    int count;             /* jobs cut short (a backup to several drives at once is one per drive); *out is the first */
+} bd_job_cut;
+/* After opening: 1 and *out filled when a job on this catalog was cut
+ * short, 0 when not. */
+int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out);
+/* Once the person has been told: forget it (the file is removed). */
+void bd_catalog_job_cut_seen(bd_catalog *cat);
 const char *bd_catalog_uuid(const bd_catalog *cat);
 const char *bd_status_name(bd_status status);
 

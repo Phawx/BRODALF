@@ -1333,16 +1333,39 @@ static int same_letters(const char *a, const char *b, size_t n)
 }
 
 /* Could the file at rel be the copy of a file named like a temp file? */
+static int claimed_path(const leftover_walk *w, const char *rel)
+{
+    if (!w->claimed) return 1;
+    sqlite3_reset(w->claimed);
+    sqlite3_bind_text(w->claimed, 2, rel, -1, SQLITE_STATIC);
+    int taken = sqlite3_step(w->claimed) == SQLITE_ROW;
+    sqlite3_reset(w->claimed);
+    return taken;
+}
+
 static int maybe_copy(const leftover_walk *w, const char *rel)
 {
-    if (w->claimed) {
-        sqlite3_reset(w->claimed);
-        sqlite3_bind_text(w->claimed, 2, rel, -1, SQLITE_STATIC);
-        int taken = sqlite3_step(w->claimed) == SQLITE_ROW;
-        sqlite3_reset(w->claimed);
-        if (taken) return 1;
+    if (claimed_path(w, rel)) return 1;
+    if (bd_tmp_name_may_be_copy(bd_rel_basename(rel), w->names, w->nnames)) return 1;
+    /* The temp file of a copy the catalog counts that is not at its own
+     * name: the copy's rename did not last (a check puts it in place,
+     * check_copies): kept. */
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    char *dest = n > m ? bd_strdup(rel) : NULL;
+    int keep = 0;
+    if (dest) {
+        dest[n - m] = '\0';
+        if (claimed_path(w, dest)) {
+            char *p = bd_path_join(w->dir, dest);
+            bd_stat_t st;
+            keep = !p || bd_stat_ex(p, &st) != 0;
+            free(p);
+        }
+        free(dest);
+    } else if (n > m) {
+        keep = 1;
     }
-    return bd_tmp_name_may_be_copy(bd_rel_basename(rel), w->names, w->nnames);
+    return keep;
 }
 
 static int leftover_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -1623,6 +1646,48 @@ static void check_read(void *ctx, size_t i)
     free(path);
 }
 
+/* A copy the catalog counts is not at its name, rel, but its temp file is
+ * (rel.brodalf-tmp, the name it was written under): its rename into place
+ * did not last (a power cut where a folder's new entry was not written
+ * out). If that file is BRODALF's own (no copy row has its path, nor may
+ * it be the copy of a file named like a temp file) and reads back as this
+ * very version (expected), it takes its name now, never over a file, data
+ * and name flushed (bd_settle_files). 1 if so, with *st its stat there. */
+static int copy_from_temp(bd_catalog *cat, bd_store *store, int64_t media_id, const char *rel, const uint8_t *key,
+                          const char *expected, bd_remote_stat *st)
+{
+    if (!store->ops->local_path) return 0;
+    char *tmp_rel = bd_sprintf("%s" BD_TMP_MARKER, rel);
+    char *dest = store->ops->local_path(store, rel);
+    char *tmp = tmp_rel ? store->ops->local_path(store, tmp_rel) : NULL;
+    int ours = 0, done = 0;
+    bd_stat_t ts;
+    if (tmp && dest && bd_stat(tmp, &ts) == 0 && ts.is_file && !ts.is_link) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, media_id);
+            sqlite3_bind_text(q, 2, tmp_rel, -1, SQLITE_STATIC);
+            ours = sqlite3_step(q) == SQLITE_DONE;
+            sqlite3_finalize(q);
+        }
+        char **names = NULL;
+        size_t nn = 0;
+        if (ours && (bd_tmp_names_load(cat, &names, &nn) != 0 || bd_tmp_name_may_be_copy(bd_rel_basename(tmp_rel), names, nn)))
+            ours = 0;
+        bd_tmp_names_free(names, nn);
+    }
+    char hash[BD_HASH_HEX_LEN + 1];
+    if (ours && bd_hash_copy_fresh(tmp, key, hash, NULL) == 0 && strcmp(hash, expected) == 0) {
+        int res = -1, err = 0;
+        bd_settle_files(&tmp, &dest, 1, &res, &err);
+        done = res == 0 && store->ops->stat(store, rel, st) == 0;
+    }
+    free(tmp_rel);
+    free(dest);
+    free(tmp);
+    return done;
+}
+
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
                               bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -1802,6 +1867,18 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 continue;
             }
             int missing = found == 1 || got == 1;
+            if (missing && copy_from_temp(cat, store, media_id, it->rel, it->sealed ? cat->key : NULL, expected, &st)) {
+                stats->ok++;
+                bd_logf(log, log_ctx, "the copy was on the drive under its temp name (it had not taken its own name for good); "
+                                      "it has it now: %s", shown);
+                sqlite3_reset(u);
+                sqlite3_bind_int64(u, 1, st.mtime_ns);
+                sqlite3_bind_int64(u, 2, now);
+                sqlite3_bind_int64(u, 3, now);
+                sqlite3_bind_int64(u, 4, copy_id);
+                if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
+                continue;
+            }
             if (missing) { stats->missing++; bd_logf(log, log_ctx, "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, "damaged on drive: %s", shown); }
             if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {

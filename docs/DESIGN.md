@@ -487,7 +487,13 @@ names of forgotten files named like temp files are kept in `settings`
 (`kept_tmp_name:<name>`, `bd_tmp_names_keep_forgotten`) and still count as
 names the catalog knows (`bd_tmp_names_load`). One forgotten before these
 names were kept left none: a copy of it older than an hour can still be
-taken for a temp file. Where a restore writes, nothing at a temp name is removed (it
+taken for a temp file. A temp file at `<path>.brodalf-tmp` whose `<path>` a copy row names
+while nothing is there is kept too, by leftovers and by a backup: the
+copy's rename into place may not have lasted (a power cut where a
+folder's new entry was not written out), and a check, finding the copy
+missing, puts that file in place when it is BRODALF's own (as above) and
+reads back as that very version: renamed, never over a file, data and
+name flushed (`bd_settle_files`), and the copy counts as read back. Where a restore writes, nothing at a temp name is removed (it
 may be the user's own file); the next name is taken. A file named like a
 temp file is copied, or restored, in a group of its own, the group before
 it flushed first, so its name is never the temp name of a copy still

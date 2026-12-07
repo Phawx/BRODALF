@@ -514,8 +514,9 @@ static void test_damaged_id_file(void)
     REQUIRE_OK(bd_media_id_set_aside(cat, at("id/drive"), &aside), cat);
     CHECK(aside && strstr(aside, "BRODALF.media.damaged-2") != NULL && file_is(aside, "not an ID file at all"));
     free(aside);
-    snprintf(text, sizeof(text), "%s.damaged", idf);
-    CHECK(file_is(text, "brodalf_media=1\nmedia_uuid=1f0c"));
+    char first_aside[1400];
+    snprintf(first_aside, sizeof(first_aside), "%s.damaged", idf);
+    CHECK(file_is(first_aside, "brodalf_media=1\nmedia_uuid=1f0c"));
     REQUIRE_OK(bd_media_init(cat, at("id/drive"), "New one", 0, &other), cat);
     CHECK(other != drive);
     bd_catalog_close(cat);
@@ -694,6 +695,57 @@ static void test_compress_drive(void)
     bd_catalog_close(cat);
 }
 
+/* ---- A copy left under its temp name ----------------------------------------- */
+
+/* A copy the catalog counts, whose rename into place did not last (its
+ * data under the temp name it was written as): a check puts it in place,
+ * never over a file, and leftovers keep it until then; a temp file that
+ * is not this version is left alone and the copy is missing. Before: the
+ * copy was marked missing and its temp file, the only data, could be
+ * removed as a leftover. */
+static void test_copy_left_as_temp(void)
+{
+    write_file(at("lt/Src/a.txt"), "alpha");
+    write_file(at("lt/Src/b.txt"), "bravo");
+    bd_mkdirs(at("lt/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("lt/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("lt/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("lt/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    char a[1300], a_tmp[1400], b[1300], b_tmp[1400];
+    snprintf(a, sizeof(a), "%s/lt/drive/BRODALF/%s/Src/a.txt", base, bd_catalog_uuid(cat));
+    snprintf(a_tmp, sizeof(a_tmp), "%s.brodalf-tmp", a);
+    snprintf(b, sizeof(b), "%s/lt/drive/BRODALF/%s/Src/b.txt", base, bd_catalog_uuid(cat));
+    snprintf(b_tmp, sizeof(b_tmp), "%s.brodalf-tmp", b);
+    CHECK(bd_rename_noreplace(a, a_tmp) == 0);
+    set_old(a_tmp);
+    CHECK(bd_remove(b) == 0);
+    write_file(b_tmp, "not b at all");
+    set_old(b_tmp);
+
+    int64_t n = -1, bytes = -1;
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 0); /* both kept: a copy row names the place each was for */
+
+    bd_check_stats cs;
+    log_kept lk = {""};
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, keep_log, &lk), cat);
+    CHECK(cs.ok == 1 && cs.missing == 1);
+    CHECK(strstr(lk.text, "temp name") != NULL);
+    CHECK(file_is(a, "alpha") && !there(a_tmp));
+    CHECK(!there(b) && file_is(b_tmp, "not b at all"));
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 1);
+    /* Put in place, it is no leftover; b's stays kept while its row is there. */
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 0);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -712,6 +764,7 @@ int main(void)
     test_damaged_id_file();
     test_forgotten_tmp_named();
     test_compress_drive();
+    test_copy_left_as_temp();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

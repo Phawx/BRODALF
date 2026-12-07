@@ -234,13 +234,27 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
  * or not, forgotten since or not: bd_tmp_name_may_be_copy, which also
  * knows the names of such copies kept alongside). 1 if it is BRODALF's
  * own. */
-static int leftover_ours(backup_sql *sq, int64_t media_id, const char *rel)
+static int leftover_ours(backup_sql *sq, bd_store *store, const char *rel)
 {
+    int64_t media_id = store->media_id;
     if (path_claimed(sq, media_id, rel)) return 0;
     /* Read once a backup: almost always there are none. */
     if (!sq->tmp_named) sq->tmp_named = bd_tmp_names_load(sq->cat, &sq->tmp_names, &sq->ntmp_names) == 0 ? 1 : -1;
     if (sq->tmp_named < 0) return 0;
-    return !bd_tmp_name_may_be_copy(bd_rel_basename(rel), sq->tmp_names, sq->ntmp_names);
+    if (bd_tmp_name_may_be_copy(bd_rel_basename(rel), sq->tmp_names, sq->ntmp_names)) return 0;
+    /* The temp file of a copy a row names whose file is not at its name:
+     * its rename may not have lasted, and a check puts it in place. */
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    char *dest = n > m ? bd_strdup(rel) : NULL;
+    if (!dest) return 0;
+    dest[n - m] = '\0';
+    int ours = 1;
+    if (path_claimed(sq, media_id, dest)) {
+        bd_remote_stat st;
+        ours = store->ops->stat(store, dest, &st) == 0;
+    }
+    free(dest);
+    return ours;
 }
 
 /* The path a copy has on the drive: as it is, or with the names hidden
@@ -1144,7 +1158,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         errno = 0;
         p->out = bd_fopen_new(p->local_tmp);
         if (!p->out && errno == EEXIST && !cleared && !waiting->is_waiting(waiting->ctx, p->local_tmp) &&
-            leftover_ours(sq, media_id, p->tmp_rel) && clear_leftover(p->local_tmp)) {
+            leftover_ours(sq, store, p->tmp_rel) && clear_leftover(p->local_tmp)) {
             cleared = 1;
             errno = 0;
             p->out = bd_fopen_new(p->local_tmp);
@@ -1947,7 +1961,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */

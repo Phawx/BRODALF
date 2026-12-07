@@ -437,6 +437,27 @@ void bd_io_tick(int64_t bytes);
  * its byte counts to the thread running the job). NULL undoes it. */
 void bd_io_redirect(void (*fn)(void *ctx, int64_t bytes), void *ctx);
 
+/* A few threads that read or write files one by one (a check's reads, a
+ * backup's or a restore's copies of small files): the time each file costs
+ * the system (opening, closing, a virus scanner looking at it) is spent on
+ * several at once. bd_pool_run(p, n, fn, ctx) calls fn(ctx, i) once for
+ * each i < n, on the calling thread and the pool's helpers, and returns
+ * when every call has returned; the order the calls run in is not fixed,
+ * so fn touches only item i (never the catalog: the caller records the
+ * results, in order, after). Bytes the helpers read (bd_io_tick) are
+ * counted by the calling thread. threads: the calling thread and its
+ * helpers (1: none, everything runs on the caller); low: the helpers run
+ * at background priority. bd_pool_new gives NULL only out of memory, and
+ * bd_pool_run with a NULL pool runs everything on the caller. */
+enum { BD_POOL_MAX = 15 };
+typedef struct bd_pool bd_pool;
+bd_pool *bd_pool_new(int threads, int low);
+void bd_pool_run(bd_pool *p, size_t n, void (*fn)(void *ctx, size_t i), void *ctx);
+int bd_pool_threads(const bd_pool *p);
+void bd_pool_free(bd_pool *p);
+/* How many threads to read or write files with: up to 4, as the processors allow. */
+int bd_pool_size_for_files(void);
+
 /* Cancelling (bd_catalog_cancel). A job calls bd_cancel_reset when it starts
  * and bd_cancelled between files; bd_hash_copy checks between blocks. */
 void bd_cancel_reset(bd_catalog *cat);

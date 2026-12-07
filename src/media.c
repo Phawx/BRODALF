@@ -1286,6 +1286,78 @@ bd_status bd_media_verify_unread(bd_catalog *cat, int64_t media_id, bd_check_sta
     " c.media_id=?1 AND (?2=0 OR (?2=1 AND (c.state='missing' OR COALESCE(c.last_full_check_ms,0)<?3))" \
     " OR (?2=2 AND c.last_full_check_ms IS NULL))"
 
+/* A check reads this many copies at once at most (CHECK_AHEAD files, or
+ * about CHECK_AHEAD_BYTES), and a file over CHECK_SMALL on its own. */
+enum { CHECK_AHEAD = 64 };
+#define CHECK_AHEAD_BYTES (16 * 1024 * 1024)
+#define CHECK_SMALL (1024 * 1024)
+
+/* A copy a check reads back: what the catalog says, then what was found. */
+typedef struct {
+    int64_t copy_id, stored_size;
+    char *rel, *expected, *shown;
+    int sealed, locked; /* locked: sealed, and no passphrase: not read */
+    int found, got, hrc, hashed;
+    bd_remote_stat st;
+    char hash[BD_HASH_HEX_LEN + 1];
+    char err[300];
+} check_item;
+
+typedef struct {
+    bd_store *store;
+    const uint8_t *key;
+    check_item *items;
+    check_item big; /* a big file read in the next round */
+} check_reads;
+
+static void check_items_free(check_item *items, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        free(items[i].rel);
+        free(items[i].expected);
+        free(items[i].shown);
+        items[i].rel = items[i].expected = items[i].shown = NULL;
+    }
+}
+
+/* Read one copy back (on a pool thread: nothing here touches the catalog
+ * or the store's shared error text). */
+static void check_read(void *ctx, size_t i)
+{
+    check_reads *c = ctx;
+    check_item *it = &c->items[i];
+    it->found = it->got = it->hrc = it->hashed = 0;
+    it->hash[0] = it->err[0] = '\0';
+    if (it->locked) return;
+    char *path = c->store->ops->local_path(c->store, it->rel);
+    if (!path) {
+        it->found = -1;
+        snprintf(it->err, sizeof(it->err), "out of memory");
+        return;
+    }
+    bd_stat_t fs;
+    int rc = bd_stat_ex(path, &fs);
+    memset(&it->st, 0, sizeof(it->st));
+    if (rc < 0) {
+        it->found = -1;
+        snprintf(it->err, sizeof(it->err), "cannot look at %s", path);
+    } else if (rc != 0 || !fs.is_file) {
+        it->found = 1;
+    } else {
+        it->st.size = fs.size;
+        it->st.mtime_ns = fs.mtime_ns;
+        if (fs.size == it->stored_size) {
+            /* Read from the drive, not from what the PC kept of it when
+             * it was written: a copy written just now counts as read back
+             * only if the drive gives it back. */
+            it->hashed = 1;
+            bd_drop_cached(path);
+            it->hrc = bd_hash_copy(path, it->sealed ? c->key : NULL, NULL, NULL, it->hash, NULL);
+        }
+    }
+    free(path);
+}
+
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
                               bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -1343,86 +1415,135 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
      * the drive is still there then: a drive that drops out halfway leaves
      * every copy as it was. */
     bd_copy_marks marks = {NULL, 0, 0};
-    while (sqlite3_step(q) == SQLITE_ROW) {
-        if (bd_cancelled(cat)) { cancelled = 1; break; }
-        int64_t copy_id = sqlite3_column_int64(q, 0);
-        const char *rel = (const char *)sqlite3_column_text(q, 1);
-        int64_t stored_size = sqlite3_column_int64(q, 2);
-        const char *expected = (const char *)sqlite3_column_text(q, 4);
-        /* What the user knows the file as: on a drive that hides names the
-         * path there means nothing to them. */
-        const char *shown = hide ? (const char *)sqlite3_column_text(q, 7) : rel;
-        /* On a plain drive, copies of folders set to be encrypted are
-         * sealed one by one. Without the passphrase they are left as they
-         * were and counted as skipped. */
-        int sealed = encrypted || sqlite3_column_int(q, 6);
-        const uint8_t *key = sealed ? cat->key : NULL;
-        if (sealed && !cat->have_key) {
-            stats->copies++;
-            stats->skipped++;
-            if (stats->skipped == 1) bd_logf(log, log_ctx, "encrypted copies are skipped: enter the passphrase to check them too");
-            continue;
+    /* The copies are read back a few at once (check_read, on a pool of
+     * threads: small files cost the system more per file than per byte),
+     * then what was found is taken in the catalog's order, one by one, as
+     * if each had just been read. A big file is read on its own. The first
+     * rounds are small (1, 2, 4 ... files) so a drive that goes in the first
+     * few files is noticed after a few, as it was when they were read one
+     * at a time. */
+    check_item *items = calloc(CHECK_AHEAD, sizeof(*items));
+    bd_pool *pool = bd_pool_new(bd_pool_size_for_files(), bd_option_get(cat, "low_priority"));
+    check_reads cr;
+    memset(&cr, 0, sizeof(cr));
+    cr.store = store;
+    cr.key = cat->key;
+    cr.items = items;
+    int more = items != NULL, carry = 0;
+    size_t ahead = 1;
+    if (!items) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    while ((more || carry) && s == BD_OK) {
+        size_t ni = 0;
+        if (carry) {
+            /* The big file the last round stopped at: read on its own. */
+            items[0] = cr.big;
+            memset(&cr.big, 0, sizeof(cr.big));
+            carry = 0;
+            ni = 1;
+        } else {
+            int64_t chunk_bytes = 0;
+            while (ni < ahead && chunk_bytes < CHECK_AHEAD_BYTES) {
+                if (sqlite3_step(q) != SQLITE_ROW) { more = 0; break; }
+                check_item *it = &items[ni];
+                memset(it, 0, sizeof(*it));
+                it->copy_id = sqlite3_column_int64(q, 0);
+                it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
+                it->stored_size = sqlite3_column_int64(q, 2);
+                it->expected = bd_strdup((const char *)sqlite3_column_text(q, 4));
+                /* What the user knows the file as: on a drive that hides
+                 * names the path there means nothing to them. */
+                it->shown = bd_strdup((const char *)sqlite3_column_text(q, hide ? 7 : 1));
+                /* On a plain drive, copies of folders set to be encrypted
+                 * are sealed one by one. Without the passphrase they are
+                 * left as they were and counted as skipped. */
+                it->sealed = encrypted || sqlite3_column_int(q, 6);
+                it->locked = it->sealed && !cat->have_key;
+                ni++;
+                if (!it->rel || !it->expected || !it->shown) { s = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); break; }
+                if (it->stored_size > CHECK_SMALL && !it->locked) {
+                    if (ni == 1) break; /* alone */
+                    cr.big = *it; /* in the next round, on its own */
+                    memset(it, 0, sizeof(*it));
+                    ni--;
+                    carry = 1;
+                    break;
+                }
+                chunk_bytes += it->stored_size;
+            }
         }
-        stats->copies++;
-        bd_report_file(cat, stats->copies, shown, stored_size);
+        if (s != BD_OK) { check_items_free(items, ni); break; }
+        if (!ni) break;
+        if (bd_cancelled(cat)) { cancelled = 1; check_items_free(items, ni); break; }
+        bd_pool_run(pool, ni, check_read, &cr);
+        if (ahead < CHECK_AHEAD) ahead *= 2;
+        size_t i;
+        for (i = 0; i < ni; i++) {
+            check_item *it = &items[i];
+            if (bd_cancelled(cat)) { cancelled = 1; break; }
+            const char *expected = it->expected, *shown = it->shown;
+            int64_t copy_id = it->copy_id, stored_size = it->stored_size;
+            if (it->locked) {
+                stats->copies++;
+                stats->skipped++;
+                if (stats->skipped == 1) bd_logf(log, log_ctx, "encrypted copies are skipped: enter the passphrase to check them too");
+                continue;
+            }
+            stats->copies++;
+            bd_report_file(cat, stats->copies, shown, stored_size);
 
-        bd_remote_stat st;
-        int found = store->ops->stat(store, rel, &st);
-        int got = 0, hrc = 0, hashed = 0;
-        char hash[BD_HASH_HEX_LEN + 1] = "";
-        if (found == 0 && st.size == stored_size) {
-            char *path = NULL;
-            int is_temp = 0;
-            hashed = 1;
-            stats->rehashed++;
-            got = bd_store_fetch(store, rel, &path, &is_temp);
-            /* Read from the drive, not from what the PC kept of it when
-             * it was written: a copy written just now counts as read back
-             * only if the drive gives it back. */
-            if (got == 0 && !is_temp) bd_drop_cached(path);
-            if (got == 0) hrc = bd_hash_copy(path, key, NULL, NULL, hash, NULL);
-            bd_store_release(path, is_temp);
-            if (hrc == -4) {
-                /* Stopped halfway through reading it: leave it as it was. */
+            bd_remote_stat st = it->st;
+            int found = it->found;
+            int got = it->got, hrc = it->hrc, hashed = it->hashed;
+            const char *hash = it->hash;
+            if (hashed) {
+                stats->rehashed++;
+                if (hrc == -4) {
+                    /* Stopped halfway through reading it: leave it as it was. */
+                    stats->copies--;
+                    stats->rehashed--;
+                    cancelled = 1;
+                    break;
+                }
+            }
+            int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
+            if (!good && !bd_media_present(cat, media_id)) {
+                /* Not there, or not readable, because the drive itself went
+                 * (or another one is there now): not this copy's fault. */
                 stats->copies--;
-                stats->rehashed--;
-                cancelled = 1;
+                if (hashed) stats->rehashed--;
+                gone = 1;
+                break;
+            }
+            if (found < 0 || got < 0) {
+                /* Could not look: leave the copy as it was. */
+                bd_logf(log, log_ctx, "cannot check %s: %s", shown, it->err);
+                stats->skipped++;
+                continue;
+            }
+            if (good) {
+                stats->ok++;
+                sqlite3_reset(u);
+                sqlite3_bind_int64(u, 1, st.mtime_ns);
+                sqlite3_bind_int64(u, 2, now);
+                sqlite3_bind_int64(u, 3, now);
+                sqlite3_bind_int64(u, 4, copy_id);
+                if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
+                continue;
+            }
+            int missing = found == 1 || got == 1;
+            if (missing) { stats->missing++; bd_logf(log, log_ctx, "missing on drive: %s", shown); }
+            else { stats->bad++; bd_logf(log, log_ctx, "damaged on drive: %s", shown); }
+            if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
+                s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;
             }
         }
-        int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
-        if (!good && !bd_media_present(cat, media_id)) {
-            /* Not there, or not readable, because the drive itself went
-             * (or another one is there now): not this copy's fault. */
-            stats->copies--;
-            if (hashed) stats->rehashed--;
-            gone = 1;
-            break;
-        }
-        if (found < 0 || got < 0) {
-            /* Could not look: leave the copy as it was. */
-            bd_logf(log, log_ctx, "cannot check %s: %s", shown, store->err);
-            stats->skipped++;
-            continue;
-        }
-        if (good) {
-            stats->ok++;
-            sqlite3_reset(u);
-            sqlite3_bind_int64(u, 1, st.mtime_ns);
-            sqlite3_bind_int64(u, 2, now);
-            sqlite3_bind_int64(u, 3, now);
-            sqlite3_bind_int64(u, 4, copy_id);
-            if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
-            continue;
-        }
-        int missing = found == 1 || got == 1;
-        if (missing) { stats->missing++; bd_logf(log, log_ctx, "missing on drive: %s", shown); }
-        else { stats->bad++; bd_logf(log, log_ctx, "damaged on drive: %s", shown); }
-        if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
-            s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
-            break;
-        }
+        check_items_free(items, ni);
+        if (i < ni || cancelled || gone || s != BD_OK) break;
     }
+    if (carry) check_items_free(&cr.big, 1);
+    bd_pool_free(pool);
+    free(items);
     sqlite3_reset(q);
     if (s == BD_OK && !gone) {
         int64_t dropped = bd_copy_marks_apply(cat, &marks);

@@ -988,8 +988,11 @@ void bd_media_disconnect(bd_catalog *cat, int64_t media_id)
     sqlite3_finalize(d);
 }
 
+int64_t bd_test_presence_asks = 0;
+
 int bd_media_present(bd_catalog *cat, int64_t media_id)
 {
+    bd_test_presence_asks++;
     char *root = bd_connected_root(cat, media_id);
     char *path = NULL;
     int same = 0;
@@ -1476,6 +1479,11 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         if (bd_cancelled(cat)) { cancelled = 1; check_items_free(items, ni); break; }
         bd_pool_run(pool, ni, check_read, &cr);
         if (ahead < CHECK_AHEAD) ahead *= 2;
+        /* Whether the drive is still there is asked once a round, the first
+         * time a copy in it does not read back right: every copy of the
+         * round was read before that, so the answer holds for them all. A
+         * drive pulled after it is noticed in the next round. */
+        int present = -1;
         size_t i;
         for (i = 0; i < ni; i++) {
             check_item *it = &items[i];
@@ -1506,7 +1514,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 }
             }
             int good = hashed && got == 0 && hrc == 0 && strcmp(hash, expected) == 0;
-            if (!good && !bd_media_present(cat, media_id)) {
+            if (!good && present < 0) present = bd_media_present(cat, media_id);
+            if (!good && !present) {
                 /* Not there, or not readable, because the drive itself went
                  * (or another one is there now): not this copy's fault. */
                 stats->copies--;

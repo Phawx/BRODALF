@@ -1,0 +1,140 @@
+/* Core findings of the 0.16 flow review (reviews/flow-critique-0.16.md):
+ * each test fails on 0.16.0 (see the notes at each one). */
+#include "brodalf.h"
+#include "internal.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures = 0;
+
+#define CHECK(cond)                                                            \
+    do {                                                                       \
+        if (!(cond)) {                                                         \
+            fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond); \
+            failures++;                                                        \
+        }                                                                      \
+    } while (0)
+
+#define REQUIRE_OK(expr, cat)                                                  \
+    do {                                                                       \
+        bd_status _s = (expr);                                                 \
+        if (_s != BD_OK) {                                                     \
+            fprintf(stderr, "%s:%d: %s -> %s: %s\n", __FILE__, __LINE__, #expr, \
+                    bd_status_name(_s), (cat) ? bd_catalog_error(cat) : bd_open_error()); \
+            exit(1);                                                           \
+        }                                                                      \
+    } while (0)
+
+static char base[1024];
+
+static char *at(const char *rel)
+{
+    static char buf[8][2048];
+    static int i = 0;
+    i = (i + 1) % 8;
+    snprintf(buf[i], sizeof(buf[i]), "%s/%s", base, rel);
+    return buf[i];
+}
+
+static void write_file(const char *path, const char *text)
+{
+    char *dir = bd_strdup(path);
+    char *slash = strrchr(dir, '/');
+    if (slash) { *slash = '\0'; bd_mkdirs(dir); }
+    free(dir);
+    FILE *f = bd_fopen(path, "wb");
+    if (!f) { fprintf(stderr, "cannot write %s\n", path); exit(1); }
+    fputs(text, f);
+    fclose(f);
+}
+
+static void quiet(void *ctx, const char *msg)
+{
+    (void)ctx;
+    (void)msg;
+}
+
+static int64_t count_rows(bd_catalog *cat, const char *sql)
+{
+    sqlite3_stmt *q;
+    int64_t n = -1;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    return n;
+}
+
+/* The test folders all sit on one disk: every drive is a disk of its own. */
+static int no_disk_known(const char *root, bd_drive_hw *hw)
+{
+    (void)root;
+    memset(hw, 0, sizeof(*hw));
+    return -1;
+}
+
+/* A check of a drive whose copies are all gone asks whether the drive is
+ * there once a round, not once for each copy (0.16.0 asked 300 times
+ * here, reading BRODALF.media from the drive each time). */
+static void test_check_asks_once(void)
+{
+    enum { N = 300 };
+    char name[64], text[64];
+    for (int i = 0; i < N; i++) {
+        snprintf(name, sizeof(name), "ask/Src/f%03d.txt", i);
+        snprintf(text, sizeof(text), "file %d", i);
+        write_file(at(name), text);
+    }
+    bd_mkdirs(at("ask/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("ask/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("ask/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("ask/drive"), "Emptied", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == N);
+
+    /* The copies' folder is moved off the drive's BRODALF folder. */
+    char from[1200], to[1200];
+    snprintf(from, sizeof(from), "ask/drive/BRODALF/%s/Src", bd_catalog_uuid(cat));
+    snprintf(to, sizeof(to), "ask/drive/away");
+    CHECK(bd_rename_noreplace(at(from), at(to)) == 0);
+    bd_check_stats cs;
+    bd_test_presence_asks = 0;
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.copies == N && cs.missing == N && cs.ok == 0);
+    CHECK(bd_test_presence_asks > 0 && bd_test_presence_asks <= 20);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='missing'") == N);
+
+    /* Put back, they read back again. */
+    CHECK(bd_rename_noreplace(at(to), at(from)) == 0);
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.copies == N && cs.ok == N);
+    bd_catalog_close(cat);
+}
+
+int main(void)
+{
+    bd_test_hw_read = no_disk_known;
+    char tmp[512], id[37];
+    bd_temp_dir(tmp, sizeof(tmp));
+    bd_uuid_v4(id);
+    snprintf(base, sizeof(base), "%s/brodalf-flow016-%.8s", tmp, id);
+    for (char *p = base; *p; p++) if (*p == '\\') *p = '/';
+    bd_mkdirs(base);
+    printf("working in %s\n", base);
+
+    test_check_asks_once();
+
+    if (failures) {
+        fprintf(stderr, "%d check(s) failed\n", failures);
+        return 1;
+    }
+    printf("all 0.16 flow checks passed\n");
+    return 0;
+}

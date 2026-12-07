@@ -222,6 +222,8 @@ int bd_media_lost(bd_catalog *cat, int64_t media_id);
  * drive. 0 if it was unplugged, stopped answering or another drive took
  * its place: then what cannot be found on it is not missing. */
 int bd_media_present(bd_catalog *cat, int64_t media_id);
+/* Tests only: how many times bd_media_present has been asked. */
+extern int64_t bd_test_presence_asks;
 
 /* Copies a job found missing or damaged. They are recorded when the job
  * ends, and only on drives still there then (bd_media_present), so a drive

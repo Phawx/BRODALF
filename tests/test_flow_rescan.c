@@ -263,6 +263,71 @@ static void test_unchanged_rescan_saves_nothing(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Part 2, minor 3: a copy made between a stopped scan and the next --- */
+
+/* Stop the running scan once the progress names a file. */
+typedef struct { bd_catalog *cat; const char *in_file; int fired; } stop_at;
+
+static void stop_progress(void *ctx, const bd_progress *p)
+{
+    stop_at *c = ctx;
+    c->cat->progress_last_ms = 0; /* every file */
+    if (c->fired || p->done || strcmp(p->phase, "scan") != 0) return;
+    if (p->current && strstr(p->current, c->in_file)) {
+        c->fired = 1;
+        bd_catalog_cancel(c->cat);
+    }
+}
+
+static void test_copy_between_stopped_scans_kept(void)
+{
+    make_files("resume/Docs", 20, "resume");
+    write_file(at("resume/Docs/a.txt"), "the same contents twice");
+    bd_mkdirs(at("resume/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("resume/db.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("resume/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("resume/drive"), "Resume", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 21);
+
+    /* a.txt copied to a folder walked after the files the catalog knows;
+     * the scan is stopped once it has read the copy (at the file in the
+     * folder below, walked after it). */
+    write_file(at("resume/Docs/later/b.txt"), "the same contents twice");
+    write_file(at("resume/Docs/later/sub/c.txt"), "walked last");
+    bd_test_scan_workers = -1;
+    stop_at sa = {cat, "c.txt", 0};
+    bd_catalog_set_progress(cat, stop_progress, &sa);
+    CHECK(bd_scan(cat, &ss, quiet, NULL) == BD_ERR_CANCELLED && sa.fired);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='later/b.txt' AND current_version_id IS NOT NULL") == 1);
+    /* Backed up before the next scan: its copy is recorded. */
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1);
+    const char *b_copies = "SELECT COUNT(*) FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                           " WHERE n.rel_path='later/b.txt'";
+    CHECK(count_rows(cat, b_copies) == 1);
+    int64_t copies = count_rows(cat, "SELECT COUNT(*) FROM copies");
+
+    /* The original deleted: the next scan finishes the stopped one. The
+     * copy is not taken for a.txt moved, which would drop its record. */
+    CHECK(remove(at("resume/Docs/a.txt")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_moved == 0 && ss.files_deleted == 1 && ss.files_new == 1);
+    CHECK(count_rows(cat, b_copies) == 1);                           /* 0.16.0: 0 */
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == copies); /* 0.16.0: one fewer */
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE rel_path='a.txt' AND deleted=1") == 1);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1); /* c.txt */
+    bd_test_scan_workers = 0;
+    bd_catalog_close(cat);
+}
+
 static int no_disk(const char *root, bd_drive_hw *hw)
 {
     (void)root;
@@ -284,6 +349,7 @@ int main(void)
 
     test_root_disk_read_once();
     test_unchanged_rescan_saves_nothing();
+    test_copy_between_stopped_scans_kept();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

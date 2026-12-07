@@ -2583,9 +2583,15 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_gone g"
                      " CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
                      " WHERE n.is_dir=0 AND n.deleted=1 AND v.size>0;"
+                     /* A file new to the catalog has one version, never copied. One
+                      * a stopped scan found (resumed scans count it new) may have
+                      * been backed up or changed since: its versions and copies
+                      * stay, so it is not taken for another file moved. */
                      "INSERT INTO temp.mv_new(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_new w"
                      " CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
-                     " WHERE n.is_dir=0 AND n.deleted=0 AND v.size>0;") != 0)
+                     " WHERE n.is_dir=0 AND n.deleted=0 AND v.size>0"
+                     " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
+                     " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
     sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL;
     bd_status s = BD_OK;

@@ -14641,11 +14641,11 @@ static void search_fit_cols(void)
     ListView_SetColumnWidth(g_results, HC_WHERE, LVSCW_AUTOSIZE_USEHEADER);
 }
 
-/* While a job has the database (the scan when it opens, say), a search
- * runs on a thread of its own: the database answers it between the job's
- * own steps, as it stands then (bd_search), and the window does not wait.
- * Its results come back as WM_APP_SEARCH. One runs at a time; typing more
- * meanwhile runs the newest text once it is done. */
+/* A search runs on a thread of its own, so the window does not wait for
+ * it, with a job running or not: the database answers it as one step
+ * (bd_search), between a job's own steps while one runs, as it stands
+ * then. Its results come back as WM_APP_SEARCH. One runs at a time; typing
+ * more meanwhile runs the newest text once it is done. */
 typedef struct {
     int64_t node_id, source_id, size, mtime_ns;
     int is_dir;
@@ -14726,18 +14726,20 @@ static void search_join(void)
     g_search_thread = NULL;
 }
 
-static void search_start(const char *text)
+/* 1 if the search is under way on its thread. */
+static int search_start(const char *text)
 {
     search_run *s = calloc(1, sizeof(search_run));
     if (s) s->text = xstrdup(text);
     if (!s || !s->text) {
         search_run_free(s);
-        return;
+        return 0;
     }
     s->gen = InterlockedIncrement(&g_search_gen);
     s->cat = g_cat;
     g_search_thread = CreateThread(NULL, 0, search_thread, s, 0, NULL);
     if (!g_search_thread) search_run_free(s);
+    return g_search_thread != NULL;
 }
 
 /* What was found, said in the details, and the results shown in place of
@@ -14818,7 +14820,7 @@ static void run_search(void)
     GetWindowTextW(g_search, text, 256);
     const wchar_t *p = text;
     while (*p == L' ') p++;
-    if (*p && g_busy && g_search_thread) {
+    if (*p && g_search_thread) {
         /* One is still looking: it stops, and the newest text is
          * searched for once it has. */
         InterlockedIncrement(&g_search_gen);
@@ -14840,18 +14842,19 @@ static void run_search(void)
         return;
     }
     char *u = narrow(text);
-    if (g_busy) {
-        /* The job has the database: search it on a thread of its own. */
+    if ((u && search_start(u)) || g_busy) {
+        /* Its results come when it is done; with no thread for it, when
+         * the job is (its end searches again). */
         search_note(T(L"Searching..."));
         SendMessageW(g_results, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(g_results, NULL, TRUE);
         ShowWindow(g_files, SW_HIDE);
         ShowWindow(g_files_info, SW_HIDE);
         ShowWindow(g_results, SW_SHOW);
-        if (u && !g_search_thread) search_start(u);
         free(u);
         return;
     }
+    /* No thread could be made: search here. */
     if (u) bd_search(g_cat, u, 500, search_cb, NULL);
     free(u);
     search_show(p);

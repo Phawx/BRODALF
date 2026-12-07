@@ -1767,6 +1767,9 @@ typedef struct job {
     int64_t roots_back;    /* scan: roots found somewhere else whose old folder is back */
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
+    int no_save;        /* refresh: only the figures, after a save that failed and the person said Not now */
+    int save_failed;    /* the save after the job failed: 1 after a job that went well, 2 after one that did not */
+    wchar_t save_why[600]; /* and why, as the engine said it */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
     int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
     int next_rows;      /* whether the tab showed: then its rows are read with the figures */
@@ -2867,7 +2870,8 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE };
+static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
 static int g_jp_act[2];
@@ -4371,16 +4375,17 @@ static DWORD WINAPI worker(LPVOID arg)
      * figures to the scan queued behind it, which saves after every job
      * anyway; if that scan is dropped (Stop), a save takes its place
      * (stop_job). */
-    if (!j->scan_saves && bd_catalog_save_changes(g_cat) != BD_OK) {
+    /* A save that fails is no "kept": what the job did is in the window
+     * only, and the window says so and offers to try again (save_failed). */
+    if (!j->scan_saves && !j->no_save && bd_catalog_save_changes(g_cat) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        if (j->status == BD_OK) {
-            j->status = BD_ERR_IO;
-            swprintf(j->summary, SUMMARY_LEN, T(L"Could not save the database: %ls"), e ? e : T(L"unknown error"));
-        } else {
-            post_text(WM_APP_LOG, T(L"Could not save the database:"));
-            if (e) post_text(WM_APP_LOG, e);
-        }
+        swprintf(j->save_why, 600, L"%ls", e ? e : T(L"unknown error"));
         free(e);
+        j->save_failed = j->status == BD_OK ? 1 : 2;
+        /* A job's own ending is told as it was, with this added where the
+         * window shows it (unsaved_line, jp_result). */
+        if (j->kind == JOB_REFRESH)
+            swprintf(j->summary, SUMMARY_LEN, T(L"Your changes are not saved yet: the database could not be saved (%ls)."), j->save_why);
     }
     bd_catalog_set_progress(g_cat, NULL, NULL);
     /* What the window shows of the drives and files, read now while the
@@ -4589,6 +4594,7 @@ static void enqueue(job *j)
         for (job *q = g_queue; q; q = q->next)
             if (q->kind == JOB_REFRESH && !q->pr) {
                 q->saving |= j->saving;
+                q->no_save &= j->no_save;
                 job_free(j);
                 return;
             }
@@ -4850,6 +4856,192 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
     else if (pressed == 660) show_app_log(owner);
+}
+
+/* ---- Saving, and a save that fails -------------------------------------- */
+
+/* The database could not be saved: what that means, plainly, and what to
+ * do. why is the engine's own reason. closing: 0 after a change or a job
+ * (Try again, or Not now: what was done stays in the window and goes with
+ * the next save); SAVE_CLOSING_APP or SAVE_CLOSING_DB when BRODALF or the
+ * database closes (Try again, close without saving, or Cancel to keep it
+ * open; can_keep 0 leaves Cancel out). */
+enum { SAVE_RETRY = 680, SAVE_LATER, SAVE_DROP, SAVE_KEEP };
+enum { SAVE_CLOSING_APP = 1, SAVE_CLOSING_DB };
+
+static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_keep)
+{
+    wchar_t content[2400];
+    const wchar_t *what = closing ? T(L"If it closes now, the database file stays as it was last saved, and what was done since then is "
+                                      L"not in it. Your files and the copies already on your drives are not touched: a scan and a "
+                                      L"backup catch up.")
+                                  : T(L"What was just done shows in this window, but it is not in the database file yet, so a power "
+                                      L"cut now would lose it. BRODALF tries again with your next change, and when it closes.");
+    swprintf(content, 2400, L"%ls%ls%ls", why && *why ? why : L"", why && *why ? L"\n\n" : L"", what);
+    TASKDIALOG_BUTTON b[2] = {
+        {SAVE_RETRY, T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
+        {closing ? SAVE_DROP : SAVE_LATER,
+         closing == SAVE_CLOSING_APP ? T(L"Close BRODALF without saving")
+         : closing                   ? T(L"Close the database without saving")
+                                     : T(L"Not now")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = owner;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | (closing && !can_keep ? 0 : TDF_ALLOW_DIALOG_CANCELLATION);
+    tc.dwCommonButtons = closing && can_keep ? TDCBF_CANCEL_BUTTON : 0;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = T(L"The database could not be saved");
+    tc.pszContent = content;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = SAVE_RETRY;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) {
+        MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
+        return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
+    }
+    if (pressed == SAVE_RETRY || pressed == SAVE_DROP) return pressed;
+    return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
+}
+
+/* Save on this thread, with "Saving..." in the status bar while it runs.
+ * all: also what is noted but not yet worth a save of its own
+ * (bd_catalog_save_all), as the database closes. */
+static void jp_saved(void);
+
+static bd_status save_here(int all)
+{
+    status_state(T(L"Saving..."));
+    if (g_status) UpdateWindow(g_status);
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    bd_status s = all ? bd_catalog_save_all(g_cat) : bd_catalog_save(g_cat);
+    SetCursor(old);
+    status_state(s == BD_OK ? T(L"Saved") : L"");
+    if (s == BD_OK) jp_saved();
+    return s;
+}
+
+static void enqueue(job *j);
+static job *new_job(job_kind kind);
+
+/* Read the figures the window shows again, on the worker, once the command
+ * is done. no_save: after a save that failed and the person said Not now,
+ * the figures only (not the same question again). */
+static void figures_later(int no_save)
+{
+    job *j = new_job(JOB_REFRESH);
+    if (!j) return;
+    j->no_save = no_save;
+    g_ui_depth++; /* queued, not started here */
+    enqueue(j);
+    g_ui_depth--;
+    PostMessageW(g_main, WM_APP_KICK, 0, 0);
+}
+
+static void log_append(const wchar_t *text);
+
+/* A decision that changes what counts, or how copies are written, is saved
+ * before the window says it is done, the way a new passphrase is: line is
+ * what the log then says. A save that fails says plainly that nothing is
+ * saved yet and offers to try again; on Not now the log says the decision
+ * is not saved yet. 1 once it is in the database file. */
+static int save_decision(const wchar_t *line)
+{
+    for (;;) {
+        if (save_here(0) == BD_OK) {
+            if (line) log_append(line);
+            figures_later(0);
+            return 1;
+        }
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed(g_main, e, 0, 0);
+        free(e);
+        if (c == SAVE_RETRY) continue;
+        if (line) {
+            size_t n = wcslen(line) + 300;
+            wchar_t *m = malloc(n * sizeof(wchar_t));
+            if (m) {
+                swprintf(m, n, T(L"Not saved yet (the database could not be saved): %ls"), line);
+                log_append(m);
+                free(m);
+            }
+        }
+        figures_later(1);
+        return 0;
+    }
+}
+
+/* A save failed (why: the engine's reason), or Save now was pressed
+ * (save_first: try once before asking): Try again until it is saved or the
+ * person says Not now. */
+static void save_retry_ui(HWND owner, const wchar_t *why, int save_first)
+{
+    if (!g_cat) return;
+    wchar_t *e = NULL;
+    g_ui_depth++; /* nothing starts while the question is up */
+    if (save_first) {
+        if (save_here(0) == BD_OK) {
+            log_append(T(L"The database is saved."));
+            g_ui_depth--;
+            return;
+        }
+        e = widen(bd_catalog_error(g_cat));
+    }
+    for (;;) {
+        int c = ask_save_failed(owner, e ? e : why, 0, 0);
+        free(e);
+        e = NULL;
+        if (c != SAVE_RETRY) break;
+        if (save_here(0) == BD_OK) {
+            log_append(T(L"The database is saved."));
+            break;
+        }
+        e = widen(bd_catalog_error(g_cat));
+    }
+    g_ui_depth--;
+}
+
+/* Before the database closes, as BRODALF closes or another database opens
+ * (closing: SAVE_CLOSING_APP or SAVE_CLOSING_DB): save, with "Saving..."
+ * in the status bar; if that fails, Try again, close without saving, or
+ * (can_keep) keep it open. 1 to go on closing, 0 to keep it open. */
+static int save_before_close(int closing, int can_keep)
+{
+    if (!g_cat) return 1;
+    int go = 1;
+    g_ui_depth++;
+    for (;;) {
+        if (save_here(1) == BD_OK) break;
+        char *e8 = xstrdup(bd_catalog_error(g_cat));
+        bd_applog("the database could not be saved before closing: %s", e8 ? e8 : "");
+        wchar_t *e = widen(e8);
+        free(e8);
+        int c = ask_save_failed(g_main, e, closing, can_keep);
+        free(e);
+        if (c == SAVE_RETRY) continue;
+        if (c == SAVE_KEEP) go = 0;
+        else bd_applog("closing without saving, as the person chose");
+        break;
+    }
+    g_ui_depth--;
+    return go;
+}
+
+/* BRODALF closes: the database is saved first, with "Saving..." shown,
+ * and if that fails the window stays unless the person says to close
+ * without saving. 1 when the window went. */
+static int close_now(HWND hwnd)
+{
+    if (!save_before_close(SAVE_CLOSING_APP, 1)) {
+        g_close_after = 0;
+        return 0;
+    }
+    DestroyWindow(hwnd);
+    return 1;
 }
 
 /* Last resort for a crash: record where it happened, then report it. */
@@ -19764,29 +19956,34 @@ typedef struct {
     wchar_t title[600], line[SUMMARY_LEN + 400], btn[2][120];
 } jp_snap;
 static jp_snap g_jp_saved;
+static jp_snap g_jp_ok; /* how the job ended, while the panel says it is not saved yet */
 
-static void jp_save(void)
+static void jp_save_to(jp_snap *sn)
 {
-    g_jp_saved.state = g_jp_state;
-    g_jp_saved.act[0] = g_jp_act[0];
-    g_jp_saved.act[1] = g_jp_act[1];
-    wcscpy(g_jp_saved.title, g_jp_title);
-    wcscpy(g_jp_saved.line, g_jp_line);
-    for (int k = 0; k < 2; k++) GetWindowTextW(g_jp_btn[k], g_jp_saved.btn[k], 120);
+    sn->state = g_jp_state;
+    sn->act[0] = g_jp_act[0];
+    sn->act[1] = g_jp_act[1];
+    wcscpy(sn->title, g_jp_title);
+    wcscpy(sn->line, g_jp_line);
+    for (int k = 0; k < 2; k++) GetWindowTextW(g_jp_btn[k], sn->btn[k], 120);
 }
 
-static void jp_restore(void)
+static void jp_save(void) { jp_save_to(&g_jp_saved); }
+
+static void jp_restore_from(const jp_snap *sn)
 {
     KillTimer(g_jobpanel, JP_TIMER);
-    g_jp_state = g_jp_saved.state == JP_RUN ? JP_IDLE : g_jp_saved.state;
-    g_jp_act[0] = g_jp_saved.act[0];
-    g_jp_act[1] = g_jp_saved.act[1];
-    wcscpy(g_jp_title, g_jp_saved.title);
-    wcscpy(g_jp_line, g_jp_saved.line);
+    g_jp_state = sn->state == JP_RUN ? JP_IDLE : sn->state;
+    g_jp_act[0] = sn->act[0];
+    g_jp_act[1] = sn->act[1];
+    wcscpy(g_jp_title, sn->title);
+    wcscpy(g_jp_line, sn->line);
     g_jp_file[0] = 0;
-    for (int k = 0; k < 2; k++) SetWindowTextW(g_jp_btn[k], g_jp_saved.btn[k]);
+    for (int k = 0; k < 2; k++) SetWindowTextW(g_jp_btn[k], sn->btn[k]);
     layout();
 }
+
+static void jp_restore(void) { jp_restore_from(&g_jp_saved); }
 
 /* A job starts: the panel shows it running. */
 static void jp_start(const wchar_t *what)
@@ -19909,7 +20106,30 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         }
         if (g_jp_state == JP_OK && j->n_conf > 0) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
+    /* What it did is in the window only: said instead, with Save now,
+     * until a save goes well (jp_saved), which brings the ending back. */
+    g_jp_unsaved = j->save_failed != 0;
+    if (j->save_failed) {
+        jp_save_to(&g_jp_ok);
+        wchar_t was[600];
+        swprintf(was, 600, L"%ls", g_jp_title);
+        swprintf(g_jp_title, 600, T(L"%ls, but not saved yet"), was);
+        swprintf(g_jp_line, SUMMARY_LEN + 400, T(L"The database could not be saved: %ls. What the job did shows in this window, but it is "
+                                                 L"not in the database file yet, so a power cut now would lose it."), j->save_why);
+        g_jp_state = JP_FAILED;
+        g_jp_act[0] = JA_SAVE;
+        SetWindowTextW(g_jp_btn[0], T(L"Save now"));
+    }
     layout();
+}
+
+/* A save went well: a job panel that said "not saved yet" shows how the
+ * job ended again. */
+static void jp_saved(void)
+{
+    if (!g_jp_unsaved || g_jp_state == JP_RUN) return;
+    g_jp_unsaved = 0;
+    jp_restore_from(&g_jp_ok);
 }
 
 static void jp_action(int k)
@@ -19927,6 +20147,9 @@ static void jp_action(int k)
         break;
     case JA_SCAN:
         if (g_cat) enqueue(new_job(JOB_SCAN));
+        break;
+    case JA_SAVE:
+        if (g_cat) save_retry_ui(g_main, NULL, 1);
         break;
     }
 }
@@ -21044,7 +21267,8 @@ static void end_session(void)
     }
     /* With a dialog open its code still holds the database: only save. */
     if (g_ui_depth) {
-        if (g_cat) bd_catalog_save_all(g_cat);
+        if (g_cat && bd_catalog_save_all(g_cat) != BD_OK)
+            bd_applog("the database could not be saved as Windows shut down: %s", bd_catalog_error(g_cat));
     } else {
         close_database();
     }
@@ -21529,21 +21753,29 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (j->kind == JOB_REFRESH) {
             /* A change was saved: the figures are new, the tree is as it was. */
             InterlockedExchange(&g_busy, 0);
-            status_state(j->saving && j->status == BD_OK ? T(L"Saved") : L"");
+            status_state(j->saving && j->status == BD_OK && !j->save_failed ? T(L"Saved") : L"");
+            int kept = 0; /* Close was answered, the save failed again and the person kept the window */
             if (g_close_after) {
-                job_free(j);
-                DestroyWindow(hwnd);
-                return 0;
+                if (close_now(hwnd)) { /* it saves first */
+                    job_free(j);
+                    return 0;
+                }
+                kept = 1;
             }
             g_ui_depth++;
             if (j->status != BD_OK) {
                 log_append(j->summary);
                 report_status(hwnd, j->status, 0, j->summary);
+            } else if (j->save_failed) {
+                /* Not "saved": said plainly, with Try again. */
+                log_append(j->summary);
+                if (!j->no_save && !kept) save_retry_ui(hwnd, j->save_why, 0);
+            } else if (!j->no_save) {
+                jp_saved();
             }
             g_ui_depth--;
-            if (g_close_after) {
+            if (g_close_after && close_now(hwnd)) {
                 job_free(j);
-                DestroyWindow(hwnd);
                 return 0;
             }
             set_busy(0);
@@ -21564,10 +21796,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_ui_depth--;
             }
             job_free(j);
-            if (g_close_after) {
-                DestroyWindow(hwnd);
-                return 0;
-            }
+            if (g_close_after && close_now(hwnd)) return 0;
             start_next_job();
             return 0;
         }
@@ -21581,14 +21810,22 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
-        wchar_t headline[300], line[SUMMARY_LEN + 300];
+        wchar_t headline[300], line[SUMMARY_LEN + 1300];
         job_headline(j, headline, 300);
-        swprintf(line, SUMMARY_LEN + 300, L"%ls%ls%ls", headline, headline[0] ? L" " : L"", j->summary);
+        swprintf(line, SUMMARY_LEN + 1300, L"%ls%ls%ls", headline, headline[0] ? L" " : L"", j->summary);
+        if (j->save_failed) {
+            /* What it did is not "kept" until it is saved. */
+            size_t at = wcslen(line);
+            swprintf(line + at, SUMMARY_LEN + 1300 - at, T(L" The database could not be saved, so this is not saved yet: %ls"), j->save_why);
+        }
         /* The job panel says how it ended, with what to do about it;
          * looking for drives leaves the last job's ending there. */
         int stopped = stopping || j->status == BD_ERR_CANCELLED;
-        if (j->kind == JOB_DRIVES && j->status == BD_OK) jp_restore();
-        else jp_result(j, headline, stopped, !stopped && j->status != BD_OK && job_drive_gone(j));
+        if (j->kind == JOB_DRIVES && j->status == BD_OK && !j->save_failed) {
+            jp_restore();
+            if (!j->scan_saves) jp_saved();
+        } else
+            jp_result(j, headline, stopped, !stopped && j->status != BD_OK && job_drive_gone(j));
         status_state(L"");
         log_append(line);
         if (j->n_report && (j->n_problems > 0 || j->status != BD_OK)) {
@@ -21600,9 +21837,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
-        if (g_close_after) {
+        if (g_close_after && close_now(hwnd)) { /* it saves first */
             job_free(j);
-            DestroyWindow(hwnd);
             return 0;
         }
         update_drives_label();
@@ -21674,10 +21910,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* No job is running now: remove the shadow copy once nothing more reads it. */
         if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
         g_ui_depth--;
-        if (g_close_after) { /* Close was answered while the questions above were up */
-            DestroyWindow(hwnd);
-            return 0;
-        }
+        if (g_close_after && close_now(hwnd)) return 0; /* Close was answered while the questions above were up */
         set_busy(0);
         update_drives_label();
         if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
@@ -21726,7 +21959,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (ask_verbs(hwnd, text, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, T(L"Stop and close"), T(L"Keep it running")) == IDYES) {
                 g_close_after = 1;
                 if (g_busy) stop_job();
-                else if (!g_ui_depth) DestroyWindow(hwnd); /* the job ended while the question was up */
+                else if (!g_ui_depth) close_now(hwnd); /* the job ended while the question was up */
                 /* else the end-of-job questions are up: it closes once they are answered */
             }
             return 0;
@@ -21735,7 +21968,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             MessageBoxW(hwnd, T(L"BRODALF is still working. Close it when the status bar says the job is done."), APP_NAME, MB_ICONINFORMATION);
             return 0;
         }
-        DestroyWindow(hwnd);
+        close_now(hwnd); /* it saves first */
         return 0;
     case WM_DESTROY:
         if (g_shadow_dir[0]) shadow_cleanup(); /* no job runs any more */
@@ -21934,7 +22167,16 @@ static void close_database(void)
     if (!g_cat) return;
     search_join();
     goal_join();
-    bd_catalog_save_all(g_cat);
+    /* Saved already when the person could be asked (save_before_close);
+     * once more here, and a failure is written down, not passed over. */
+    if (bd_catalog_save_all(g_cat) != BD_OK) {
+        bd_applog("the database could not be saved as it closed: %s", bd_catalog_error(g_cat));
+        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1200];
+        swprintf(msg, 1200, T(L"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"),
+                 e ? e : T(L"unknown error"));
+        free(e);
+        log_append(msg);
+    }
     bd_catalog_close(g_cat);
     g_cat = NULL;
     g_cat_path[0] = 0;
@@ -22163,6 +22405,10 @@ static int try_open(const wchar_t *path)
         show_open_error(s, T(L"The database could not be opened."));
         return 0;
     }
+    if (!save_before_close(SAVE_CLOSING_DB, 1)) { /* the one open is kept */
+        bd_catalog_close(nc);
+        return 0;
+    }
     close_database();
     g_cat = nc;
     database_opened(path, 0, 0);
@@ -22317,7 +22563,8 @@ static int new_database_ui(void)
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_NEWDB), g_main, newdb_proc);
     int ok = 0;
     wchar_t path[MAX_PATH * 2] = L"";
-    if (r == IDOK && g_newdb.n > 0 && save_dialog(path, MAX_PATH * 2, T(L"Choose where to keep the new database file"))) {
+    if (r == IDOK && g_newdb.n > 0 && save_dialog(path, MAX_PATH * 2, T(L"Choose where to keep the new database file")) &&
+        save_before_close(SAVE_CLOSING_DB, 1)) { /* the one open is saved before the new one is made */
         char *p = narrow(path);
         bd_catalog *nc = NULL;
         bd_status s = p ? bd_catalog_create(p, &nc) : BD_ERR_NOMEM;
@@ -22636,6 +22883,7 @@ static int recover_copy(const char *path)
     free(d8);
     int ok = 0;
     if (s == BD_OK) {
+        save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
         database_opened(dest, 0, 1);
@@ -22915,7 +23163,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (g_cat) {
         search_join();
         goal_join();
-        bd_catalog_save_all(g_cat);
+        if (bd_catalog_save_all(g_cat) != BD_OK) bd_applog("the database could not be saved as BRODALF closed: %s", bd_catalog_error(g_cat));
         bd_catalog_close(g_cat);
     }
     CoUninitialize();

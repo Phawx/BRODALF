@@ -477,6 +477,11 @@ bd_status bd_list_media(bd_catalog *cat, bd_media_fn fn, void *ctx)
     return list_media(cat, 0, 1, fn, ctx, NULL);
 }
 
+bd_status bd_list_media_light(bd_catalog *cat, bd_media_fn fn, void *ctx)
+{
+    return list_media(cat, 0, 0, fn, ctx, NULL);
+}
+
 bd_status bd_media_get(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx)
 {
     int found = 0;
@@ -484,6 +489,12 @@ bd_status bd_media_get(bd_catalog *cat, int64_t media_id, int totals, bd_media_f
     bd_status s = list_media(cat, media_id, totals, fn, ctx, &found);
     if (s == BD_OK && !found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
     return s;
+}
+
+/* Here rather than in catalog.c: only the window asks for it. */
+int64_t bd_catalog_changes(bd_catalog *cat)
+{
+    return cat ? cat->changes : 0;
 }
 
 bd_status bd_count_sources(bd_catalog *cat, int64_t *count)

@@ -220,13 +220,25 @@ static void test_one_drive_and_root_count(void)
         CHECK(one.check_due == all.check_due);
         CHECK(light.copies == 0 && light.bytes_held == 0 && light.oldest_check_ms == 0);
         CHECK(light.oldest_unread_ms == 0 && light.check_due == 0);
+        media_snap every = {.want = ids[i]};
+        REQUIRE_OK(bd_list_media_light(u.cat, snap_one, &every), u.cat);
+        CHECK(every.rows == 2 && every.id == ids[i] && strcmp(every.label, all.label) == 0);
+        CHECK(strcmp(every.root, all.root) == 0 && every.connected == all.connected && every.lost_ms == all.lost_ms);
+        CHECK(every.copies == 0 && every.bytes_held == 0 && every.check_due == 0);
     }
     media_snap d = {.want = u.drive};
     REQUIRE_OK(bd_media_get(u.cat, u.drive, 1, snap_one, &d), u.cat);
     CHECK(d.copies == 2 && d.bytes_held == 11 && d.oldest_unread_ms > 0);
-    media_snap lost = {.want = other};
+    media_snap lost = {.want = other}, none_yet = {0};
     REQUIRE_OK(bd_media_get(u.cat, other, 0, snap_one, &lost), u.cat);
     CHECK(lost.lost_ms > 0 && strcmp(lost.lost_why, "broken") == 0);
+
+    /* Writing to the catalog moves the change count on; reading does not. */
+    int64_t changes = bd_catalog_changes(u.cat);
+    REQUIRE_OK(bd_list_media(u.cat, snap_one, &none_yet), u.cat);
+    CHECK(bd_catalog_changes(u.cat) == changes);
+    REQUIRE_OK(bd_media_found(u.cat, other), u.cat);
+    CHECK(bd_catalog_changes(u.cat) > changes);
 
     media_snap none = {0};
     CHECK(bd_media_get(u.cat, other + 1000, 1, snap_one, &none) == BD_ERR_NOT_FOUND && none.rows == 0);

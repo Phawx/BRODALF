@@ -1503,6 +1503,11 @@ bd_status bd_list_media(bd_catalog *cat, bd_media_fn fn, void *ctx);
  * oldest_check_ms and oldest_unread_ms are then 0 and check_due 0. */
 bd_status bd_media_get(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx);
 
+/* Every drive's row as bd_list_media gives it, without those sums (as
+ * bd_media_get with totals 0), for a caller that needs only their names
+ * and states. */
+bd_status bd_list_media_light(bd_catalog *cat, bd_media_fn fn, void *ctx);
+
 typedef int (*bd_source_fn)(void *ctx, const bd_source_info *info);
 typedef int (*bd_node_fn)(void *ctx, const bd_node_info *info);
 typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
@@ -1512,6 +1517,11 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
 /* How many backup roots the catalog has, without the totals that
  * bd_list_sources works out for each. */
 bd_status bd_count_sources(bd_catalog *cat, int64_t *count);
+
+/* A number that grows with every change written to the catalog (as
+ * bd_catalog_unsaved counts them); the same number twice means nothing was
+ * written in between. Which drives are plugged in is not a change. */
+int64_t bd_catalog_changes(bd_catalog *cat);
 
 /* Children of a folder; parent_node_id 0 lists the top of the source.
  * Folders come first, then files, each sorted by name. */

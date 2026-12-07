@@ -204,6 +204,10 @@ int main(int argc, char **argv)
     timed("every drive, with totals");
     CHECK(rows == 2);
     rows = 0;
+    REQUIRE_OK(bd_list_media_light(cat, count_media, &rows), cat);
+    timed("every drive, no totals");
+    CHECK(rows == 2);
+    rows = 0;
     REQUIRE_OK(bd_media_get(cat, red, 1, count_media, &rows), cat);
     timed("Red alone, with totals");
     rows = 0;

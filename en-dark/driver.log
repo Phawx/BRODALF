@@ -1,0 +1,240 @@
+18:53:24.195 en dark, screen 1920x1080
+18:53:24.198 ---- start-up
+18:53:24.423 BRODALF is open
+18:53:26.846 shot 001-start-which-database.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open the last database | C:\BrodalfDemo\My backups.brodalf / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:27.393 shot 002-start-which-database-over-the-window.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open the last database | C:\BrodalfDemo\My backups.brodalf / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:28.941 shot 003-no-database-open.png
+18:53:31.552 shot 004-no-database-menu-file.png
+18:53:32.429 ---- first-run
+18:53:32.636 BRODALF is open
+18:53:34.889 shot 005-first-run-which-database.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:35.460 shot 006-first-run-which-database-over-the-window.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:36.820 shot 007-first-run-create-a-new-database.png: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file. / Add a folder... / Remove / Next... / Cancel
+18:53:38.163 shot 008-first-run-create-a-new-database-then-2.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:42.405 shot 009-first-run-the-window-after.png
+18:53:42.708 ---- error-last-database-moved-away
+18:53:42.921 BRODALF is open
+18:53:45.165 shot 010-error-last-database-moved-away.png: Your last database cannot be found / C:\BrodalfDemo\Moved away.brodalf was moved, renamed or deleted, or the drive it is on is not connected. / Find it... | Look for it in another folder or on another drive / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:45.718 shot 011-error-last-database-moved-away-over-the-window.png: Your last database cannot be found / C:\BrodalfDemo\Moved away.brodalf was moved, renamed or deleted, or the drive it is on is not connected. / Find it... | Look for it in another folder or on another drive / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:53:52.719 shot 012-error-last-database-moved-away-the-window-after.png
+18:53:53.020 ---- error-a-damaged-database-file
+18:53:53.227 BRODALF is open with C:\BrodalfDemo\Damaged.brodalf
+18:53:55.474 shot 013-error-a-damaged-database-file.png: This database file is damaged / BRODALF cannot read C:\BrodalfDemo\Damaged.brodalf. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one. / Recover it from a backup drive... (recommended) | Start from the newest copy on your drives / Open another database... / Show the details / Cancel
+18:53:56.020 shot 014-error-a-damaged-database-file-over-the-window.png: This database file is damaged / BRODALF cannot read C:\BrodalfDemo\Damaged.brodalf. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one. / Recover it from a backup drive... (recommended) | Start from the newest copy on your drives / Open another database... / Show the details / Cancel
+18:53:58.150 shot 015-error-a-damaged-database-file-then-2.png: Which database do you want to use? / A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves. / Open the last database | C:\BrodalfDemo\My backups.brodalf / Open a database... | A .brodalf file you made before / Create a new database... | Choose the folders to back up, then where to keep the database file / Recover the database from a backup drive... | When you do not have the database file here: start from the newest copy on your drives / Cancel
+18:54:05.241 shot 016-error-a-damaged-database-file-the-window-after.png
+18:54:05.543 ---- empty-database
+18:54:05.755 BRODALF is open with C:\BrodalfDemo\Empty.brodalf
+18:54:10.899 shot 017-empty-tab-1-primary-database.png
+18:54:13.697 shot 018-empty-tab-2-next-backup.png
+18:54:16.499 shot 019-empty-tab-3-local-backups.png
+18:54:19.272 shot 020-empty-tab-4-starred.png
+18:54:22.058 shot 021-empty-tab-5-encryption.png
+18:54:24.852 shot 022-empty-tab-6-restore.png
+18:54:30.792 shot 023-empty-button-back-up.png
+18:54:42.256 shot 024-empty-button-check-drive-message.png: OK / You have no backup drives yet. Set one up with Local backups > Set up a drive..., or Back up > Set up an external or removable drive...
+18:54:51.737 shot 025-empty-button-drives-message.png: OK / You have no backup drives yet. Set one up with Local backups > Set up a drive..., or Back up > Set up an external or removable drive...
+18:54:54.719 shot 026-empty-view-status-of-every-drive.png: Your backup drives are listed here once you have set one up. / Details... / Close
+18:55:00.766 shot 027-empty-view-files-short-of-copies.png: No files yet. Add a folder and scan it first. / Keep / copies of every file, in / different places. / Apply / A drive's place is where it is kept; Drives... sets it. Drives with no place set count as one place together. / The drives that would fix the most, best first: / Back up to it / Files below your goal, fewest copies first: / Close
+18:55:04.248 ---- sample-database
+18:55:04.455 BRODALF is open with C:\BrodalfDemo\My backups.brodalf
+18:55:07.348 shot 028-tab-1-primary-database.png
+18:55:10.194 shot 029-tab-1-a-folder-selected.png
+18:55:13.881 shot 030-tab-1-a-file-selected.png
+18:55:16.761 shot 031-tab-1-a-deleted-file-selected.png
+18:55:20.463 shot 032-tab-1-a-changed-file-selected.png
+18:55:22.521 shot 033-tab-1-search-receipt.png
+18:55:26.713 shot 034-tab-1-right-click-a-folder.png
+18:55:34.168 shot 035-tab-1-right-click-a-changed-file.png
+18:55:39.070 shot 036-tab-1-right-click-a-backup-root.png
+18:55:45.692 shot 037-tab-1-right-click-a-deleted-file.png
+18:55:52.830 shot 038-tab-2-next-backup.png
+18:55:54.217 shot 039-tab-2-next-backup-for-the-red-drive.png
+18:55:57.006 shot 040-tab-3-local-backups.png
+18:55:58.061 shot 041-tab-3-blue-drive-selected.png
+18:56:00.835 shot 042-tab-4-starred.png
+18:56:01.879 shot 043-tab-4-extra-place-selected.png
+18:56:04.666 shot 044-tab-5-encryption.png
+18:56:05.711 shot 045-tab-5-encrypted-folder-selected.png
+18:56:08.542 shot 046-tab-6-restore.png
+18:56:11.359 shot 047-small-window-tab-1-primary-database.png
+18:56:14.125 shot 048-small-window-tab-2-next-backup.png
+18:56:16.896 shot 049-small-window-tab-3-local-backups.png
+18:56:19.696 shot 050-small-window-tab-4-starred.png
+18:56:22.468 shot 051-small-window-tab-5-encryption.png
+18:56:25.236 shot 052-small-window-tab-6-restore.png
+18:56:30.919 shot 053-tab-1-log-hidden.png
+18:56:34.371 shot 054-menu-file.png
+18:56:35.175 shot 055-menu-view.png
+18:56:40.557 shot 056-menu-view-submenu-21.png
+18:56:41.867 shot 057-menu-view-submenu-22.png
+18:56:47.728 shot 058-menu-tools.png
+18:56:51.820 shot 059-menu-tools-submenu-16.png
+18:56:56.184 shot 060-menu-help.png
+18:56:59.617 shot 061-button-settings.png: Copies / Copies of every file to keep: / Different places they must be in: / Drives kept in the same place count as one place, and so do drives with no place set. Where a drive is kept is in its details (Drives...). / With this goal, 44 files are short of copies now. / Checks / A plugged-in drive offers a check of its copies: / Check copies not checked lately reads: / Backups / One drive after another (easier on this PC) / Several drives at once / Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive. / Let other programs come first while a job runs / Space kept free on each drive for the database's copies: / What to leave out in every backup root... / Passphrase / This database has a passphrase. BRODALF asks for it when it needs it. / Change the passphrase... / Encrypt the database file / Forget the passphrase until it is needed / OK / Cancel
+18:57:06.558 shot 062-button-drives.png
+18:57:12.367 shot 063-button-drives-first.png
+18:57:14.128 shot 064-button-drives-a-drive-s-details.png: Name: / Where it is kept (optional). Drives kept in the same place count as one place: / Mark lost or broken... / Save / Cancel
+18:57:19.507 shot 065-button-drives-each-drive.png
+18:57:25.346 shot 066-button-back-up.png
+18:57:31.168 shot 067-button-check-drive.png
+18:57:36.120 shot 068-file-new-database.png: Choose the folders to back up: these are your backup roots. BRODALF keeps track of every file and folder inside each one. You can add more later. Next you choose where to keep the database file. / Add a folder... / Remove / Next... / Cancel
+18:57:42.747 shot 069-file-recover-the-database.png: &Save / Cancel
+18:57:48.832 shot 070-file-print-a-recovery-sheet.png: Put a recovery key on the sheet? / Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the passphrase. / Put a new recovery key on it | It opens your encrypted backups if the passphrase is lost. The key on any earlier sheet stops working. / Leave the recovery key off / Cancel
+18:57:54.850 shot 071-view-status-of-every-drive.png: Where each drive stands, from the database (the drives need not be plugged in). "Changed since": only an older version of the file is on the drive. Double-click a drive for its details. / Details... / Close
+18:58:00.920 shot 072-view-files-short-of-copies.png: 44 of 86 files (308.9 MB) have fewer than 2 copies in 2 different places. 44 have no copy of their current version at all. Also kept: 2 deleted files (0 short of the target) and 41 older versions (0 short). / Keep / copies of every file, in / different places. / Apply / A drive's place is where it is kept; Drives... sets it. Drives with no place set count as one place together. / The drives that would fix the most, best first: / Back up to Blue / Files below your goal, fewest copies first: / Close
+18:58:07.031 shot 073-view-largest-files.png: The largest files in your backup roots, largest first (the top 200): where the space on your drives goes. To stop backing one up, pick it and choose Leave it out. / Leave it out... / Close
+18:58:13.107 shot 074-view-older-versions-using-the-most-space.png: Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one. These files' older versions take the most space, most first (the top 200; "Space they use" is on all your drives together). To stop backing one up, pick it and choose Leave it out. / Leave it out... / Close
+18:58:19.175 shot 075-view-deleted-files.png: 2 files deleted from your backup roots, most recently deleted first. 2 are new. Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted). / Restore selected files... / Restore their folders... / Keep tracking them / Forget selected... / Close
+18:58:25.242 shot 076-view-damaged-files.png: A bit-rot scan (Tools > Bit-rot scan) reads every file again to look for them. / Back up this version / Restore the good copy... / Close
+18:58:31.271 shot 077-view-files-in-use.png: OK / No files were in use by another program at the last scan or backup.
+18:58:37.345 shot 078-view-files-the-restore-left-alone.png: A file is left alone when a restore finds another file already where it would go. / Open in Explorer / Restore it... / Close
+18:58:43.417 shot 079-tools-bit-rot-scan.png: Look for damaged files on this PC? / A bit-rot scan reads every file in your backup roots again and compares it with its checksum, to find files that changed although their size and time did not. It takes as long as the first scan did. Nothing is changed or backed up. / Start the scan / Cancel
+18:58:49.466 shot 080-tools-add-a-backup-root.png: Choose a folder to back up. BRODALF will scan it and keep track of every file inside. / &Make New Folder / OK / Cancel
+18:58:56.144 shot 081-tools-change-where-a-root-is.png: Where is "Photos" now? / BRODALF backs up C:\BrodalfDemo\Data\Photos. If you moved this backup root, choose where it is now. Its files keep their copies and history. / Choose where it is now... / Leave it where it is
+18:59:03.189 shot 082-tools-encrypt-what-is-selected.png: Encrypt C:\BrodalfDemo\Data\Photos\2024? / Its 18 files (303.9 MB), and any added to it later, are then encrypted on every drive and extra place they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is the file's name with .bdenc after it. |  | What it means for time: This PC encrypts about 256.6 MB a second, so the 303.9 MB you picked take about 1 second of extra work, done while each copy is written. On a USB hard drive a backup takes about as long as before; on a fast SSD it can take up to 1 second longer. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore. |  | Copies already on your drives stay as they are, since BRODALF never overwrites or deletes anything there: new copies and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered. / Encrypt / Cancel
+18:59:10.256 shot 083-tools-restore-what-is-selected.png: Also restore 2 files that were deleted from it? / They were deleted from their folders after they were backed up. They come back as they were last seen. / Restore them too / Only the files there now
+18:59:11.590 shot 084-tools-restore-what-is-selected-then-2.png: Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten. / &Make New Folder / OK / Cancel
+18:59:17.755 shot 085-file-open-a-database.png: File &name: / Files of &type: / &Open / Cancel
+18:59:23.127 shot 086-tools-check-a-drive.png
+18:59:27.413 shot 087-tools-all-disks.png
+18:59:32.386 shot 088-tools-restore-deleted-files.png: 2 files deleted from your backup roots, most recently deleted first. 2 are new. Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted). / Restore selected files... / Restore their folders... / Keep tracking them / Forget selected... / Close
+18:59:38.466 shot 089-help-what-the-file-list-shows.png: Each file and folder shows its name, its state, the drives its copies are on (in grey when not plugged in), when it was changed, its type and its size. Point at a name for all of it in words; a file's versions are in its details. / Close
+18:59:44.530 shot 090-help-about.png: OK / BRODALF 0.17.0 (b216294) |  | Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. It does nothing until you press a button. |  | https://github.com/Phawx/BRODALF
+18:59:52.890 shot 091-tab-1-what-to-leave-out.png: Scans of every backup root leave out files and folders that match these, one per line. * matches anything, ? one character. End a line with / for folders only (and everything in them). A line with / at the start or in the middle, like Photos/Exports/, is a path inside a backup root. Lines starting with # are notes. / Default list / Save and scan / Cancel
+18:59:58.963 shot 092-tab-1-add-a-backup-root.png: Choose a folder to back up. BRODALF will scan it and keep track of every file inside. / &Make New Folder / OK / Cancel
+19:00:05.011 shot 093-tab-1-deleted-files.png: 2 files deleted from your backup roots, most recently deleted first. 2 are new. Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted). / Restore selected files... / Restore their folders... / Keep tracking them / Forget selected... / Close
+19:00:11.127 shot 094-tab-1-older-versions.png: Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one. These files' older versions take the most space, most first (the top 200; "Space they use" is on all your drives together). To stop backing one up, pick it and choose Leave it out. / Leave it out... / Close
+19:00:17.302 shot 095-tab-1-export.png: &Save / Cancel
+19:00:26.394 shot 096-tab-2-files-changed-on-it.png: 41 changed (8.8 MB) and 2 deleted since their copies on Blue (kept in Desk drawer at home) were made. If you made these changes, back them up. If you did not, do not trust them as they are: restore the drive's copy, or a whole folder from the Restore tab. / Back up these changes to Blue / Restore the drive's copy... / Close
+19:00:32.456 shot 097-tab-2-short-of-copies.png: 44 of 86 files (308.9 MB) have fewer than 2 copies in 2 different places. 44 have no copy of their current version at all. Also kept: 2 deleted files (0 short of the target) and 41 older versions (0 short). / Keep / copies of every file, in / different places. / Apply / A drive's place is where it is kept; Drives... sets it. Drives with no place set count as one place together. / The drives that would fix the most, best first: / Back up to Blue / Files below your goal, fewest copies first: / Close
+19:00:38.555 shot 098-tab-2-back-up-to-blue-the-preview.png: 1 file to back up is in a folder you chose to encrypt. Enter the passphrase to back it up too. Without it, everything else is backed up and it waits for the passphrase. / Show / OK / Cancel
+19:00:39.888 shot 099-tab-2-back-up-to-blue-the-preview-then-2.png: Many files changed at once. Back up to Blue (kept in Desk drawer at home)? / Of the 85 files whose copies on this drive were up to date, 41 have changed since and 2 were deleted. That many at once can mean ransomware encrypted your files. |  | Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from this drive instead. / Show the changed files / Back up anyway: 44 files, 308.9 MB to Blue | The copies already on the drive are kept. / Cancel
+19:00:48.724 shot 100-tab-3-name-and-where-it-is-kept.png: Name: / Where it is kept (optional). Drives kept in the same place count as one place: / Mark lost or broken... / Save / Cancel
+19:00:54.765 shot 101-tab-3-compress-copies.png: Compress the copies on this drive now? / Windows can compress the copies on Blue (kept in Desk drawer at home) with its own file compression. They stay ordinary files that any Windows PC reads without BRODALF; they just take less room on the drive. |  | Documents and similar files often shrink to half their size or less. Photos, videos, music and zipped files are compressed already and barely shrink. |  | Compressing takes about as long as reading and writing every copy on the drive, and later backups to it are a little slower. You can turn it off again here. / Compress / Cancel
+19:01:00.811 shot 102-tab-3-mark-lost-or-broken.png: What happened to Blue (kept in Desk drawer at home)? / BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it. / It is lost | You do not know where it is. / It is broken | It no longer works, or its files cannot be read. / Cancel
+19:01:06.942 shot 103-tab-3-files-changed-since.png: 41 changed (8.8 MB) and 2 deleted since their copies on Blue (kept in Desk drawer at home) were made. If you made these changes, back them up. If you did not, do not trust them as they are: restore the drive's copy, or a whole folder from the Restore tab. / Back up these changes to Blue / Restore the drive's copy... / Close
+19:01:12.987 shot 104-tab-3-status-of-every-drive.png: Where each drive stands, from the database (the drives need not be plugged in). "Changed since": only an older version of the file is on the drive. Double-click a drive for its details. / Details... / Close
+19:01:19.080 shot 105-tab-3-set-up-a-drive.png: Choose the drive (or a folder on it) to back up to. / &Make New Folder / OK / Cancel
+19:01:27.881 shot 106-tab-4-change-its-size-limit.png: How much of your starred files OneDrive folder on this PC may hold in all, so a small free account does not fill up. Files that would go over it are not copied there; your drives still get them. / Most it may take (leave empty for no limit): / GB / Save / Cancel
+19:01:33.975 shot 107-tab-4-description-and-details.png: Description (at least two words, like "Dropbox folder on the laptop"): / Where it is (optional): / It is gone... / Save / Cancel
+19:01:39.999 shot 108-tab-4-mark-lost.png: What happened to OneDrive folder on this PC? / BRODALF stops copying starred files there. Your full copies do not change: extra places never count toward them. Nothing there is deleted, and Found it undoes this. / It is gone | The folder or the account is no longer there. / It is broken | Its files cannot be read. / Cancel
+19:01:47.538 shot 109-tab-4-back-up-to-it-question-1.png: Many files changed at once. Back up to OneDrive folder on this PC? / Of the 85 files whose copies on your drives were up to date, 41 have changed since and 2 were deleted. That many at once can mean ransomware encrypted your files. |  | This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies. If you did not change these files, look at them first, and restore from your other drives instead. / Show the changed files / Back up anyway: 41 files, 8.9 MB to OneDrive folder on this PC | The copies already on the drive are kept. / Cancel
+19:01:48.358 shot 110-tab-4-back-up-to-it-running-1.png
+19:01:51.250 shot 111-tab-4-back-up-to-it-finished.png
+19:01:56.342 shot 112-tab-4-add-an-extra-place.png: Choose the folder for a second copy of your starred files: your Dropbox, OneDrive or Google Drive folder on this PC, a network share, or a folder on another disk. / &Make New Folder / OK / Cancel
+19:02:04.632 shot 113-tab-5-recovery-key.png: Enter the passphrase to make a recovery key. / Show / OK / Cancel
+19:02:10.744 shot 114-tab-5-recovery-sheet.png: Put a recovery key on the sheet? / Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the passphrase. / Put a new recovery key on it | It opens your encrypted backups if the passphrase is lost. The key on any earlier sheet stops working. / Leave the recovery key off / Cancel
+19:02:16.770 shot 115-tab-5-encrypt-the-database-file.png: Enter the passphrase to encrypt the database file. / Show / OK / Cancel
+19:02:22.818 shot 116-tab-5-set-up-an-encrypted-drive.png: Choose the drive (or a folder on it) to back up to. / &Make New Folder / OK / Cancel
+19:02:28.893 shot 117-tab-5-encrypt-a-folder.png: Choose a folder in one of your backup roots. Its files are encrypted on every drive and extra place they are copied to. / &Make New Folder / OK / Cancel
+19:02:35.442 shot 118-tab-5-stop-encrypting-it.png: Stop encrypting C:\BrodalfDemo\Data\Documents\Taxes? / New copies of it are then plain. The encrypted copies already on your drives stay as they are and still restore with the passphrase. / Stop encrypting / Cancel
+19:02:45.864 shot 119-tab-5-wrong-passphrase.png: The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone. / Current passphrase: / ✕ That passphrase is not right. / New passphrase: / Show / Type it again: / ✓ At least 8 characters / ✓ Both match / Also encrypt the database file (asks for the passphrase when it opens) / Change it / Cancel
+19:02:50.362 shot 120-tab-5-change-passphrase-enter-the-current-one.png: The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone. / Current passphrase: / New passphrase: / Show / Type it again: / • At least 8 characters / • Both match / Also encrypt the database file (asks for the passphrase when it opens) / Change it / Cancel
+19:02:51.295 shot 121-tab-5-change-passphrase-too-short.png: The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone. / Current passphrase: / New passphrase: / Show / Type it again: / ✓ At least 8 characters / • Both match / Also encrypt the database file (asks for the passphrase when it opens) / Change it / Cancel
+19:02:52.229 shot 122-tab-5-change-passphrase-ready.png: The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone. / Current passphrase: / New passphrase: / Show / Type it again: / ✓ At least 8 characters / ✓ Both match / Also encrypt the database file (asks for the passphrase when it opens) / Change it / Cancel
+19:02:53.162 shot 123-tab-5-change-passphrase-shown.png: The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone. / Current passphrase: / New passphrase: / Show / Type it again: / ✓ At least 8 characters / ✓ Both match / Also encrypt the database file (asks for the passphrase when it opens) / Change it / Cancel
+19:02:59.900 shot 124-tab-6-restore-everything.png: Also restore 2 files that were deleted from it? / They were deleted from their folders after they were backed up. They come back as they were last seen. / Restore them too / Only the files there now
+19:03:01.233 shot 125-tab-6-restore-everything-then-2.png: Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten. / &Make New Folder / OK / Cancel
+19:03:07.315 shot 126-tab-6-restore-deleted-files.png: 2 files deleted from your backup roots, most recently deleted first. 2 are new. Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted). / Restore selected files... / Restore their folders... / Keep tracking them / Forget selected... / Close
+19:03:14.155 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+19:03:19.281 shot 127-red-drive-plugged-in.png
+19:03:22.081 shot 128-tab-3-with-the-red-drive-plugged-in.png
+19:03:25.461 shot 129-back-up-to-the-red-drive-passphrase.png: 1 file to back up is in a folder you chose to encrypt. Enter the passphrase to back it up too. Without it, everything else is backed up and it waits for the passphrase. / Show / OK / Cancel
+19:03:26.922 shot 130-back-up-to-the-red-drive-2.png: Many files changed at once. Back up to Red (kept in At my sister's)? / Of the 85 files whose copies on this drive were up to date, 41 have changed since and 2 were deleted. That many at once can mean ransomware encrypted your files. |  | Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from this drive instead. / Show the changed files / Back up anyway: 44 files, 308.9 MB to Red | The copies already on the drive are kept. / Cancel
+19:03:34.761 diskpart attach-new.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+19:03:37.998 shot 131-new-disk-plugged-in.png: Use this drive for backups? / SPARE (N:\) holds 1.0 GB, of which 16.9 MB is used. It is not one of your backup drives. / Set it up as a backup drive | You name it first. BRODALF then makes its own folder on it and backs up to it. Nothing else on the drive is touched. / Not now / Never ask about this drive | Settings... can ask about it again.
+19:03:39.329 shot 132-new-disk-set-it-up.png: Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Where it is kept (optional). Drives kept in the same place count as one place: / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. / Set up drive / Cancel
+19:03:42.605 shot 133-after-new-disk-question-1.png: Use this drive for backups? / SPARE (N:\) holds 1.0 GB, of which 16.9 MB is used. It is not one of your backup drives. / Set it up as a backup drive | You name it first. BRODALF then makes its own folder on it and backs up to it. Nothing else on the drive is touched. / Not now / Never ask about this drive | Settings... can ask about it again.
+19:03:45.467 diskpart detach-new.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+19:03:54.980 shot 134-red-plugged-in-button-back-up.png
+19:04:00.822 shot 135-red-plugged-in-button-check-drive.png
+19:04:14.371 tab-3-red-quick-check: over before it could be captured running
+19:04:16.439 shot 136-tab-3-red-quick-check-finished.png
+19:04:27.877 check-the-red-drive: over before it could be captured running
+19:04:29.969 shot 137-check-the-red-drive-finished.png
+19:04:32.767 shot 138-tab-3-after-checking-the-red-drive.png
+19:04:37.876 shot 139-back-up-to-every-drive-question-1.png: Many files changed at once. Back up to every plugged-in drive? / Since their copies were made: |  | Blue (kept in Desk drawer at home): of 85 files, 41 changed and 2 were deleted | Red (kept in At my sister's): of 85 files, 41 changed and 2 were deleted |  | That many at once can mean ransomware encrypted your files. Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from a drive instead. / Show the changed files / Back up anyway | The copies already on the drives are kept. / Cancel
+19:04:39.367 shot 140-backup-running-1.png
+19:04:41.585 shot 141-backup-running-2.png
+19:04:45.511 shot 142-backup-finished.png
+19:04:48.326 shot 143-backup-finished-tab-2-next-backup.png
+19:04:51.113 shot 144-backup-finished-tab-3-local-backups.png
+19:05:01.246 read-back-what-was-just-written: over before it could be captured running
+19:05:03.330 shot 145-read-back-what-was-just-written-finished.png
+19:05:14.747 full-check-of-red: over before it could be captured running
+19:05:16.860 shot 146-full-check-of-red-finished.png
+19:05:23.445 shot 147-check-of-blue-stopped-running.png
+19:05:23.446 check-of-blue-stopped: over before Stop could be pressed
+19:05:30.621 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+19:05:32.670 shot 148-red-pulled-out-during-a-check.png
+19:05:34.765 shot 149-red-pulled-out-during-a-check-after.png
+19:05:37.556 shot 150-tab-3-red-unplugged-again.png
+19:05:38.603 shot 151-tab-3-red-unplugged-selected.png
+19:05:42.181 shot 152-tab-2-next-backup-for-red-unplugged.png
+19:05:44.961 shot 153-tab-1-with-red-unplugged.png
+19:05:53.701 shot 154-restore-photos-where-to.png: Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten. / &Make New Folder / OK / Cancel
+19:05:54.936 shot 155-restore-photos-question-2.png: 1 file is already where a restored file would go. What should the restore do with it? / In C:\BrodalfRestore, other files already have the names of files being restored. BRODALF never overwrites anything. / Leave them alone | The restore skips them and lists them on the Restore tab, to compare. / Keep both | Each file is restored beside the one there, with "(restored 2026-12-07)" added to its name. / Cancel
+19:05:55.749 shot 156-restore-photos-running-1.png
+19:05:56.834 shot 157-restore-photos-running-2.png
+19:05:59.652 shot 158-restore-photos-finished-restore-tab.png
+19:06:02.534 shot 159-after-restore-files-left-alone.png: The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore it... to put it beside the one there, or in another folder. / Open in Explorer / Restore it... / Close
+19:06:14.588 shot 160-restore-photos-again-where-to.png: Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten. / &Make New Folder / OK / Cancel
+19:06:15.816 shot 161-restore-photos-again-question-2.png: 1 file is already where a restored file would go. What should the restore do with it? / In C:\BrodalfRestore, other files already have the names of files being restored. BRODALF never overwrites anything. / Leave them alone | The restore skips them and lists them on the Restore tab, to compare. / Keep both | Each file is restored beside the one there, with "(restored 2026-12-07)" added to its name. / Cancel
+19:06:17.055 shot 162-restore-photos-again-question-3.png: OK / Cancel / Restoring 1 file needs these drives: |  |     (none) |  | 57 files are restored there already: they were compared with their backups, and have not changed since. | 
+19:06:18.702 restore-photos-again: over before it could be captured running
+19:06:20.788 shot 163-restore-photos-again-finished-restore-tab.png
+19:06:25.194 shot 164-bit-rot-scan-question-1.png: Look for damaged files on this PC? / A bit-rot scan reads every file in your backup roots again and compares it with its checksum, to find files that changed although their size and time did not. It takes as long as the first scan did. Nothing is changed or backed up. / Start the scan / Cancel
+19:06:26.839 bit-rot-scan: over before it could be captured running
+19:06:28.931 shot 165-bit-rot-scan-finished.png
+19:06:37.549 scan-now: over before it could be captured running
+19:06:39.635 shot 166-scan-now-finished.png
+19:06:50.087 shot 167-tab-5-passphrase-forgotten.png
+19:06:52.645 ---- a-backup-root-is-missing
+19:06:52.850 BRODALF is open with C:\BrodalfDemo\My backups.brodalf
+19:06:55.104 shot 168-error-a-backup-root-is-missing.png: "Projects" cannot be found / C:\BrodalfDemo\Data\Projects was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:06:55.649 shot 169-error-a-backup-root-is-missing-over-the-window.png: "Projects" cannot be found / C:\BrodalfDemo\Data\Projects was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:07:02.644 shot 170-error-a-backup-root-is-missing-the-window-after.png
+19:07:05.355 shot 171-a-backup-root-is-missing-warning-button-where-is-it-now.png: "Projects" cannot be found / C:\BrodalfDemo\Data\Projects was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:07:08.098 shot 172-a-backup-root-is-missing-warning-button-where-is-it-now-after.png
+19:07:10.822 shot 173-a-backup-root-is-missing-warning-button-restore-it.png: Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten. / &Make New Folder / OK / Cancel
+19:07:13.498 shot 174-a-backup-root-is-missing-warning-button-restore-it-after.png
+19:07:29.165 ---- no-local-data
+19:07:29.373 BRODALF is open with C:\BrodalfDemo\My backups.brodalf
+19:07:31.606 shot 175-no-local-data-on-opening.png: "Documents" cannot be found / C:\BrodalfDemo\Data\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:07:33.743 shot 176-no-local-data-on-opening-then-2.png: "Photos" cannot be found / C:\BrodalfDemo\Data\Photos was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:07:35.896 shot 177-no-local-data-on-opening-then-3.png: "Projects" cannot be found / C:\BrodalfDemo\Data\Projects was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history. / It is somewhere else: choose where... / Restore it from my backup drives... | BRODALF says which drives to plug in, then puts the files in a folder you choose. / Leave it for now | Its files are not marked deleted. The next scan asks again.
+19:07:42.941 shot 178-no-local-data-tab-1.png
+19:07:44.897 shot 179-no-local-data-letters.png
+19:07:47.770 shot 180-no-local-data-a-faded-file-selected.png
+19:07:50.556 shot 181-no-local-data-holiday-photos.png
+19:07:55.108 shot 182-no-local-data-right-click-a-faded-file.png
+19:07:58.369 shot 183-no-local-data-a-backup-root-selected.png
+19:08:01.155 shot 184-no-local-data-tab-3-local-backups.png
+19:08:06.240 shot 185-no-local-data-help-what-the-file-list-shows.png: Each file and folder shows its name, its state, the drives its copies are on (in grey when not plugged in), when it was changed, its type and its size. Point at a name for all of it in words; a file's versions are in its details. / Close
+19:08:10.863 diskpart attach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+19:08:22.694 shot 186-no-local-data-red-plugged-in-letters.png
+19:08:25.582 shot 187-no-local-data-red-plugged-in-a-file-selected.png
+19:08:28.366 shot 188-no-local-data-red-plugged-in-holiday-photos.png
+19:08:29.622 diskpart detach-red.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+19:08:31.428 ---- set-up-a-new-disk
+19:08:31.634 BRODALF is open with C:\BrodalfDemo\My backups.brodalf
+19:08:37.547 diskpart attach-new.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. | |  100 percent completed |  | DiskPart successfully attached the virtual disk file. |  | Partition 1 is now the selected partition. |  | DiskPart successfully assigned the drive letter or mount point.
+19:08:40.792 shot 189-set-up-new-disk-1-plugged-in.png: Use this drive for backups? / SPARE (N:\) holds 1.0 GB, of which 16.9 MB is used. It is not one of your backup drives. / Set it up as a backup drive | You name it first. BRODALF then makes its own folder on it and backs up to it. Nothing else on the drive is touched. / Not now / Never ask about this drive | Settings... can ask about it again.
+19:08:42.135 shot 190-set-up-new-disk-2-name-it.png: Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Where it is kept (optional). Drives kept in the same place count as one place: / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. / Set up drive / Cancel
+19:08:43.060 shot 191-set-up-new-disk-3-named.png: Give the drive a name you will recognise on its label, like "Blue WD 4TB". / Where it is kept (optional). Drives kept in the same place count as one place: / Encrypt the files on this drive (needs a passphrase) / Also hide the names of the files and folders on it / Neither choice can be changed later for this drive. / Set up drive / Cancel
+19:08:44.306 shot 192-set-up-new-disk-4-1-question.png: Test it first / Back up without testing / Cancel
+19:08:45.260 shot 193-set-up-new-disk-4-2-running.png
+19:08:47.662 shot 194-set-up-new-disk-4-3-question.png: Use this drive for backups? / SPARE (N:\) holds 1.0 GB, of which 16.9 MB is used. It is not one of your backup drives. / Set it up as a backup drive | You name it first. BRODALF then makes its own folder on it and backs up to it. Nothing else on the drive is touched. / Not now / Never ask about this drive | Settings... can ask about it again.
+19:08:48.649 shot 195-set-up-new-disk-4-4-running.png
+19:08:51.360 shot 196-set-up-new-disk-4-5-running.png
+19:08:53.024 shot 197-set-up-new-disk-4-6-question.png: Read it back now instead, because the drive cannot be unplugged? / The test data is written to Green (kept in Kitchen drawer). Unplug the drive now and plug it in again: BRODALF then offers to read the test data back. That way what is read comes from the drive itself, not from what Windows or the drive kept in memory. Nothing is backed up to it until then. / Read it back now / I will unplug it
+19:08:54.012 shot 198-set-up-new-disk-4-7-running.png
+19:08:55.352 shot 199-set-up-new-disk-4-8-question.png: Back up to it now? / Green (kept in Kitchen drawer) passed the drive test: all 470.4 MB of test data read back as written. / Back up now / Not now
+19:09:01.107 shot 200-set-up-new-disk-4-9-finished.png
+19:09:03.870 shot 201-set-up-new-disk-5-local-backups.png
+19:09:04.925 shot 202-set-up-new-disk-6-green-selected.png
+19:09:08.625 shot 203-set-up-new-disk-7-button-drives-each-drive.png
+19:09:11.945 diskpart detach-new.txt: exit 0 Microsoft DiskPart version 10.0.26100.1150 |  | Copyright (C) Microsoft Corporation. | On computer: runnervmadfh8 |  | DiskPart successfully selected the virtual disk file. |  | DiskPart successfully detached the virtual disk file.
+19:09:18.233 shot 204-set-up-new-disk-8-unplugged.png
+19:09:20.758 every step did what it should

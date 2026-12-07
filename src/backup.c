@@ -162,10 +162,10 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?",
     /* SQL_RECORD: record_copy */
     "INSERT INTO copies(version_id, media_id, path_on_media, stored_size, stored_mtime_ns,"
-    " written_ms, last_quick_check_ms, state, encrypted) VALUES(?,?,?,?,?,?,?,'ok',?)"
+    " written_ms, last_quick_check_ms, state, encrypted, last_full_check_ms) VALUES(?,?,?,?,?,?,?,'ok',?,?)"
     " ON CONFLICT(version_id, media_id) DO UPDATE SET path_on_media=excluded.path_on_media,"
     " stored_size=excluded.stored_size, stored_mtime_ns=excluded.stored_mtime_ns,"
-    " written_ms=excluded.written_ms, last_full_check_ms=NULL,"
+    " written_ms=excluded.written_ms, last_full_check_ms=excluded.last_full_check_ms,"
     " last_quick_check_ms=excluded.last_quick_check_ms, state='ok', encrypted=excluded.encrypted",
     /* SQL_BY_CASE: tracked_by_case */
     "SELECT c.path_on_media FROM copies c JOIN versions v ON v.id=c.version_id"
@@ -271,8 +271,10 @@ static char *alongside_path(backup_sql *sq, bd_store *store, const char *dest_re
     return NULL;
 }
 
+/* Record the copy at rel. read_back: it was just read from the drive
+ * itself, as a check reads it, and gave the version's hash. */
 static int record_copy(backup_sql *sq, int64_t version_id, int64_t media_id, const char *rel, const bd_remote_stat *st,
-                       int sealed)
+                       int sealed, int read_back)
 {
     sqlite3_stmt *u = sql_get(sq, SQL_RECORD);
     if (!u) return -1;
@@ -285,6 +287,8 @@ static int record_copy(backup_sql *sq, int64_t version_id, int64_t media_id, con
     sqlite3_bind_int64(u, 6, now);
     sqlite3_bind_int64(u, 7, now);
     sqlite3_bind_int(u, 8, sealed ? 1 : 0);
+    if (read_back) sqlite3_bind_int64(u, 9, now);
+    else sqlite3_bind_null(u, 9);
     int rc = sqlite3_step(u) == SQLITE_DONE ? 0 : -1;
     sql_done(u);
     return rc;
@@ -600,6 +604,26 @@ static int item_prepare(bd_catalog *cat, backup_item *it, int *rehashed, bd_log_
     return PREP_OK;
 }
 
+/* Is the file at rel on the drive this version (its hash is expected)?
+ * *read_back: it was read from the drive itself, what the system cached of
+ * it dropped first, as a check reads a copy (one written by a run that
+ * stopped before its catalog was saved may still be in memory); a store
+ * that fetches it to a file here first cannot tell, and says 0. */
+static int drive_file_is(bd_store *store, const char *rel, const uint8_t *key, const char *expected, int *read_back)
+{
+    char hash[BD_HASH_HEX_LEN + 1];
+    char *local = NULL;
+    int is_temp = 0, same = 0;
+    *read_back = 0;
+    if (bd_store_fetch(store, rel, &local, &is_temp) == 0) {
+        int rc = is_temp ? bd_hash_copy(local, key, NULL, NULL, hash, NULL) : bd_hash_copy_fresh(local, key, hash, NULL);
+        same = rc == 0 && strcmp(hash, expected) == 0;
+        *read_back = same && !is_temp;
+    }
+    bd_store_release(local, is_temp);
+    return same;
+}
+
 /* A copy of this version that an earlier backup put alongside under
  * .versions (alongside_path's names for it, in order) but never recorded,
  * because the catalog was not saved after it (a crash, a power cut, the
@@ -638,14 +662,9 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
         int r = store->ops->stat(store, rel, &st);
         if (r != 0) { free(rel); break; } /* the first free name: nothing was put beyond it */
         if (!path_claimed(sq, media_id, rel)) {
-            char hash[BD_HASH_HEX_LEN + 1];
-            char *local = NULL;
-            int is_temp = 0;
-            int same = bd_store_fetch(store, rel, &local, &is_temp) == 0 &&
-                       bd_hash_copy(local, key, NULL, NULL, hash, NULL) == 0 && strcmp(hash, it->hash) == 0;
-            bd_store_release(local, is_temp);
-            if (same) {
-                if (record_copy(sq, it->version_id, media_id, rel, &st, key != NULL) == 0) stats->files_already_there++;
+            int read_back = 0;
+            if (drive_file_is(store, rel, key, it->hash, &read_back)) {
+                if (record_copy(sq, it->version_id, media_id, rel, &st, key != NULL, read_back) == 0) stats->files_already_there++;
                 else stats->files_failed++;
                 adopted = 1;
             }
@@ -677,23 +696,19 @@ static int revive_copy(bd_catalog *cat, bd_store *store, int64_t copy_id, const 
     if (sealed && !cat->have_key) return 0;
     bd_remote_stat st;
     if (store->ops->stat(store, rel, &st) != 0 || st.size != size) return 0;
-    char hash[BD_HASH_HEX_LEN + 1];
-    char *local = NULL;
-    int is_temp = 0;
-    int same = bd_store_fetch(store, rel, &local, &is_temp) == 0 &&
-               bd_hash_copy(local, sealed ? cat->key : NULL, NULL, NULL, hash, NULL) == 0 && strcmp(hash, expected) == 0;
-    bd_store_release(local, is_temp);
-    if (!same) return 0;
+    int read_back = 0;
+    if (!drive_file_is(store, rel, sealed ? cat->key : NULL, expected, &read_back)) return 0;
     sqlite3_stmt *u;
     int64_t now = bd_now_ms();
     int back = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "UPDATE copies SET state='ok', stored_mtime_ns=?, last_quick_check_ms=?, last_full_check_ms=?"
-                           " WHERE id=? AND state='missing'",
+                           "UPDATE copies SET state='ok', stored_mtime_ns=?, last_quick_check_ms=?,"
+                           " last_full_check_ms=COALESCE(?, last_full_check_ms) WHERE id=? AND state='missing'",
                            -1, &u, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(u, 1, st.mtime_ns);
         sqlite3_bind_int64(u, 2, now);
-        sqlite3_bind_int64(u, 3, now);
+        if (read_back) sqlite3_bind_int64(u, 3, now);
+        else sqlite3_bind_null(u, 3);
         sqlite3_bind_int64(u, 4, copy_id);
         back = sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
         sqlite3_finalize(u);
@@ -800,14 +815,10 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         /* A file the catalog does not know, probably written by a backup
          * whose catalog was never saved. If it is exactly this version,
          * adopt it instead of copying. */
-        char hash[BD_HASH_HEX_LEN + 1];
-        char *local = NULL;
-        int is_temp = 0;
-        int same = bd_store_fetch(store, main_disk, &local, &is_temp) == 0 &&
-                   bd_hash_copy(local, key, NULL, NULL, hash, NULL) == 0 && strcmp(hash, it->hash) == 0;
-        bd_store_release(local, is_temp);
-        if (same) {
-            if (record_copy(sq, it->version_id, media_id, main_disk, &dst_st, key != NULL) == 0) stats->files_already_there++;
+        int read_back = 0;
+        if (drive_file_is(store, main_disk, key, it->hash, &read_back)) {
+            if (record_copy(sq, it->version_id, media_id, main_disk, &dst_st, key != NULL, read_back) == 0)
+                stats->files_already_there++;
             else stats->files_failed++;
             free(main_rel);
             free(main_disk);
@@ -975,7 +986,7 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     const char *shown = store->hide_names ? p->orig : p->dest_rel;
     bd_remote_stat new_st;
     if (store->ops->stat(store, p->dest_rel, &new_st) != 0 ||
-        record_copy(sq, it->version_id, store->media_id, p->dest_rel, &new_st, p->sealed) != 0) {
+        record_copy(sq, it->version_id, store->media_id, p->dest_rel, &new_st, p->sealed, 0) != 0) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(sq->cat->db));
         return;

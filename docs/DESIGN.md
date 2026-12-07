@@ -394,7 +394,9 @@ that is taken. A copy
 row whose file has gone from the drive is kept and marked missing. A file
 already at the path that the catalog does not know about is adopted if its
 hash matches (for example after a crash before the catalog was saved);
-otherwise it is left alone. A file whose size or time changed since the scan
+otherwise it is left alone. It is read as a check reads a copy, what the
+system cached of it dropped first, so a copy adopted (or one marked
+missing that is back) counts as read back. A file whose size or time changed since the scan
 is read again, and its new version is recorded and copied.
 
 Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked

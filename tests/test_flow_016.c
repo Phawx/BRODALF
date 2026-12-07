@@ -384,6 +384,70 @@ static void test_temp_named_files(void)
     bd_catalog_close(cat);
 }
 
+static int copy_file(const char *from, const char *to)
+{
+    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
+    char buf[65536];
+    size_t n;
+    int ok = in && out;
+    while (ok && (n = fread(buf, 1, sizeof(buf), in)) > 0) ok = fwrite(buf, 1, n, out) == n;
+    if (in) fclose(in);
+    if (out && fclose(out) != 0) ok = 0;
+    return ok;
+}
+
+/* Copies a backup finds on the drive after one whose catalog was never
+ * saved (a crash, a power cut), and takes as they are after reading them
+ * from the drive, count as read back, as after a check. 0.16.0 recorded
+ * them as written and not read back yet, though they were just read. */
+static void test_found_copies_read_back(void)
+{
+    write_file(at("fb/Src/a.txt"), "alpha");
+    write_file(at("fb/Src/b.txt"), "bravo");
+    bd_mkdirs(at("fb/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("fb/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("fb/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("fb/drive"), "Drive", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2);
+    bd_catalog_close(cat);
+    CHECK(copy_file(at("fb/c.brodalf"), at("fb/saved.brodalf")));
+
+    /* a.txt changes (its new version goes alongside the old copy) and
+     * c.txt comes; they are backed up, then the catalog is as it was. */
+    write_file(at("fb/Src/a.txt"), "alpha, changed");
+    write_file(at("fb/Src/c.txt"), "charlie");
+    REQUIRE_OK(bd_catalog_open(at("fb/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, at("fb/drive"), &drive, quiet, NULL), cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.copies_alongside == 1);
+    bd_catalog_close(cat);
+    CHECK(copy_file(at("fb/saved.brodalf"), at("fb/c.brodalf")));
+
+    REQUIRE_OK(bd_catalog_open(at("fb/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, at("fb/drive"), &drive, quiet, NULL), cat);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 0 && bs.files_already_there == 2 && bs.files_failed == 0);
+    /* The two found are read back; the two copies of the first backup,
+     * never checked, are not. */
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 4);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                          " WHERE c.last_full_check_ms IS NOT NULL AND v.id=n.current_version_id"
+                          " AND n.name IN ('a.txt','c.txt')") == 2);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE last_full_check_ms IS NULL") == 2);
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.copies == 4 && cs.ok == 4);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -399,6 +463,7 @@ int main(void)
     test_restore_hidden_names();
     test_app_log();
     test_temp_named_files();
+    test_found_copies_read_back();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

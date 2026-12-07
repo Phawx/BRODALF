@@ -83,6 +83,9 @@ int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN +
  * sealed with another key. After -2, errno says why the write failed. */
 int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                  char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
+/* bd_hash_copy with no copy made, of the file as the drive holds it: what
+ * the system cached of it is dropped first (bd_fopen_uncached). */
+int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
 
 /* Read a plain file once and write it to n copies at the same time (one
  * writer thread each for a big file), sealing copy i when dst_keys[i] is
@@ -222,6 +225,8 @@ int bd_media_lost(bd_catalog *cat, int64_t media_id);
  * drive. 0 if it was unplugged, stopped answering or another drive took
  * its place: then what cannot be found on it is not missing. */
 int bd_media_present(bd_catalog *cat, int64_t media_id);
+/* Tests only: how many times bd_media_present has been asked. */
+extern int64_t bd_test_presence_asks;
 
 /* Copies a job found missing or damaged. They are recorded when the job
  * ends, and only on drives still there then (bd_media_present), so a drive

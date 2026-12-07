@@ -390,10 +390,10 @@ static long read_block(bd_source *src, unsigned char *b, size_t cap)
     return (long)got;
 }
 
-static int hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key, int holes,
-                     char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
+static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
+                     int holes, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = fresh ? bd_fopen_uncached(path) : bd_fopen(path, "rb");
     if (!f) return -1;
     size_t cap = SMALL_BUF;
     unsigned char *buf = malloc(cap);
@@ -455,7 +455,12 @@ static int hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, co
 int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                  char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
-    return hash_copy(path, src_key, copy_to, dst_key, 0, hex_out, size_out);
+    return hash_copy(path, 0, src_key, copy_to, dst_key, 0, hex_out, size_out);
+}
+
+int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
+{
+    return hash_copy(path, 1, src_key, NULL, NULL, 0, hex_out, size_out);
 }
 
 /* ---- One read, several copies ------------------------------------------- */
@@ -591,7 +596,7 @@ int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *con
     if (n < 1 || n > MULTI_MAX) return -1;
     for (int i = 0; i < n; i++) { failed[i] = 0; sizes[i] = 0; }
     if (n == 1) {
-        int rc = hash_copy(path, NULL, copy_to[0], dst_keys[0], holes && holes[0], hex_out, &sizes[0]);
+        int rc = hash_copy(path, 0, NULL, copy_to[0], dst_keys[0], holes && holes[0], hex_out, &sizes[0]);
         if (rc == -2) { failed[0] = 1; return -2; }
         return rc;
     }

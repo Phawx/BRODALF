@@ -404,6 +404,18 @@ void bd_drop_cached(const char *path)
 #endif
 }
 
+FILE *bd_fopen_uncached(const char *path)
+{
+    FILE *f = bd_fopen(path, "rb");
+#ifdef POSIX_FADV_DONTNEED
+    /* The cache is the file's, not the handle's: dropping it through this
+     * handle, before anything is read, does what bd_drop_cached does
+     * without opening the file twice. */
+    if (f) posix_fadvise(fileno(f), 0, 0, POSIX_FADV_DONTNEED);
+#endif
+    return f;
+}
+
 int bd_set_mtime(FILE *f, int64_t mtime_ns)
 {
     if (fflush(f) != 0) return -1;

@@ -200,8 +200,10 @@ static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
         free(da);
         free(db);
     }
+    /* Nothing is written to s->err: a backup settles a group on a thread
+     * of its own while it goes on with the store (the caller says what
+     * failed, from result). */
     for (size_t i = 0; i < n; i++) {
-        if (result[i] < 0 && result[i] != -2) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from[i], to[i]);
         free(a[i]);
         free(b[i]);
     }

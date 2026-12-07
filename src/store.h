@@ -37,7 +37,9 @@ typedef struct {
      * written under from[i] their names to[i], as bd_settle_files: their
      * data on the disk first, then the names, never over a file there.
      * result[i] as bd_settle_files gives it. 0, or -1 when nothing was
-     * done (out of memory). */
+     * done (out of memory). A backup calls it on a thread of its own while
+     * it uses the store's other operations: it reads the store's settings
+     * only, and writes nothing in it (not err). */
     int (*settle)(bd_store *s, char **from, char **to, size_t n, int *result);
 } bd_store_ops;
 

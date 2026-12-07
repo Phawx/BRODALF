@@ -1710,6 +1710,7 @@ typedef struct job {
     char *dest;         /* restore */
     int plugged_in;     /* drives: Windows said a drive was plugged in */
     int startup;        /* drives: the first look when BRODALF opens */
+    int scan_saves;     /* drives: the scan queued behind it saves and reads the figures (as a database opens) */
     DWORD arrived;      /* drives: the drive letters Windows said arrived */
     wchar_t other[8][4]; /* drives: of those, disks that are not BRODALF drives */
     int n_other;
@@ -1718,6 +1719,7 @@ typedef struct job {
     int n_locked;
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
+    int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
     int64_t then_backup; /* scan: then back up to this drive */
     int then_all;       /* scan: then back up to every plugged-in drive */
     int64_t new_ids[16]; /* drives: drives connected by this job */
@@ -4233,7 +4235,10 @@ static DWORD WINAPI worker(LPVOID arg)
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped: %ls"), e ? e : T(L"unknown error"));
         free(e);
     }
-    if (bd_catalog_save(g_cat) != BD_OK) {
+    /* As a database opens, the drives job leaves the save and the figures
+     * to the scan queued behind it, which saves after every job anyway; if
+     * that scan is dropped (Stop), a save takes its place (stop_job). */
+    if (!j->scan_saves && bd_catalog_save(g_cat) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         if (j->status == BD_OK) {
             j->status = BD_ERR_IO;
@@ -4248,7 +4253,7 @@ static DWORD WINAPI worker(LPVOID arg)
     /* What the window shows of the drives and files, read now while the
      * catalog is still the worker's. A refresh keeps the bar and its line
      * for the job before it. */
-    if (!j->skip_figures && !g_session_end) {
+    if (!j->skip_figures && !j->scan_saves && !g_session_end) {
         if (j->kind != JOB_REFRESH) post_busy_text(T(L"Updating the figures for your drives and files..."));
         j->figs = read_figures();
     }
@@ -4258,6 +4263,7 @@ static DWORD WINAPI worker(LPVOID arg)
 
 static void update_menus(void);
 static void layout(void);
+static job *new_job(job_kind kind);
 
 static int g_refocus; /* Stop had the focus when it was hidden */
 
@@ -4410,6 +4416,7 @@ static void stop_job(void)
     /* A change waiting to be saved is still saved; a backup waiting for
      * what it would copy is dropped with the other jobs. */
     job *keep = NULL, **kept = &keep;
+    int save = 0;
     while (g_queue) {
         job *q = g_queue;
         g_queue = q->next;
@@ -4418,9 +4425,13 @@ static void stop_job(void)
             q->skip_figures = 0; /* the job that would have read them is gone */
             *kept = q;
             kept = &q->next;
-        } else
+        } else {
+            save |= q->saves_for;
             job_free(q);
+        }
     }
+    /* The drives job before a scan dropped here left its save to it. */
+    if (save && !keep) keep = new_job(JOB_REFRESH);
     g_queue = keep;
     if (focus_now() == g_stop) g_refocus = 1;
     EnableWindow(g_stop, FALSE);
@@ -4467,6 +4478,7 @@ static void enqueue(job *j)
             if (q->kind == JOB_SCAN && q->bitrot >= j->bitrot) {
                 if (j->then_backup && !q->then_backup) q->then_backup = j->then_backup;
                 q->after_open |= j->after_open;
+                q->saves_for |= j->saves_for;
                 q->then_all |= j->then_all;
                 q->from_shadow |= j->from_shadow;
                 job_free(j);
@@ -21459,13 +21471,15 @@ static void database_opened(const wchar_t *path, int created, int recovered)
         free(h);
         free(holder);
     }
-    job *d = new_job(JOB_DRIVES);
+    job *d = new_job(JOB_DRIVES), *s = roots > 0 ? new_job(JOB_SCAN) : NULL;
     if (d) {
         d->startup = 1;
+        /* The scan right after it saves and reads the figures: once is
+         * enough, and the figures before the scan would soon be old. */
+        if (s) d->scan_saves = s->saves_for = 1;
         enqueue(d);
     }
     if (roots > 0) {
-        job *s = new_job(JOB_SCAN);
         if (s) {
             s->after_open = 1;
             enqueue(s);

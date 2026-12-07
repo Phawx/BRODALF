@@ -15468,21 +15468,26 @@ static void mark_found_ui(const drive_snap *d)
 {
     wchar_t name[600], line[800];
     drive_name(d->label, d->location, name, 600);
-    if (bd_media_found(g_cat, d->id) == BD_OK && ui_save() == BD_OK) {
-        if (d->secondary) swprintf(line, 800, T(L"%ls is back: BRODALF copies starred files there again."), name);
-        else if (d->connected)
-            swprintf(line, 800, T(L"%ls is back: its copies count again."), name);
-        else
-            swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
-                                L"to be sure they are still good."), name);
-        log_append(line);
-        if (d->secondary) return;
-        if (d->connected) offer_found_check(d->id);
-        else if (g_n_found_check < 16) {
-            int known = 0;
-            for (int k = 0; k < g_n_found_check; k++) known |= g_found_check[k] == d->id;
-            if (!known) g_found_check[g_n_found_check++] = d->id;
-        }
+    if (bd_media_found(g_cat, d->id) != BD_OK) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+        free(e);
+        return;
+    }
+    if (d->secondary) swprintf(line, 800, T(L"%ls is back: BRODALF copies starred files there again."), name);
+    else if (d->connected)
+        swprintf(line, 800, T(L"%ls is back: its copies count again."), name);
+    else
+        swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
+                            L"to be sure they are still good."), name);
+    line[799] = 0;
+    /* Saved before it is said (save_decision); what follows only once it is. */
+    if (!save_decision(line) || d->secondary) return;
+    if (d->connected) offer_found_check(d->id);
+    else if (g_n_found_check < 16) {
+        int known = 0;
+        for (int k = 0; k < g_n_found_check; k++) known |= g_found_check[k] == d->id;
+        if (!known) g_found_check[g_n_found_check++] = d->id;
     }
 }
 

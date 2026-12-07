@@ -1,0 +1,102 @@
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): new C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): passphrase C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): scan C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 18:47:14  scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 18:47:14  scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): roots C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): encrypt-folder C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): star C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:14  brodalf-cli 0.17.0 (fc79416): star C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:15  brodalf-cli 0.17.0 (fc79416): drive C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:15  brodalf-cli 0.17.0 (fc79416): drive C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:15  brodalf-cli 0.17.0 (fc79416): drive C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:15  brodalf-cli 0.17.0 (fc79416): place C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:16  brodalf-cli 0.17.0 (fc79416): backup C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:20  brodalf-cli 0.17.0 (fc79416): drive-lost C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:27  brodalf-cli 0.17.0 (fc79416): scan C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:27  scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 18:47:27  scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 18:47:27  scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 18:47:27  brodalf-cli 0.17.0 (fc79416): status C:\BrodalfDemo\My backups.brodalf
+2026-12-07 18:47:27  brodalf-cli 0.17.0 (fc79416): new C:\BrodalfDemo\Empty.brodalf
+2026-12-07 18:47:38  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:47:46  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:47:57  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:48:09  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:48:10  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-07 18:48:10  It has no backup roots yet: use Add backup root to choose what to back up.
+2026-12-07 18:48:10  No backup drive is plugged in.
+2026-12-07 18:49:08  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:49:08  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-07 18:49:08  1 backup drive is plugged in.
+2026-12-07 18:49:08  Blue (kept in Desk drawer at home) is plugged in.
+2026-12-07 18:49:08  Gray (kept in Office) is plugged in. It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., choose it and press Found it.
+2026-12-07 18:49:08  Extra place found: OneDrive folder on this PC.
+2026-12-07 18:49:08  Scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 18:49:08  Scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 18:49:08  Scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 18:49:08  Scan done: 86 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+2026-12-07 18:55:30  Backup done: 41 files copied (8.9 MB), 0 already there, 0 failed. 40 went alongside an older copy (under .versions on the drive): nothing there was overwritten.
+2026-12-07 18:56:49  2 backup drives are plugged in.
+2026-12-07 18:56:50  Red (kept in At my sister's) is plugged in.
+2026-12-07 18:56:50  1 backup drive is plugged in.
+2026-12-07 18:56:50  2 backup drives are plugged in.
+2026-12-07 18:56:50  Red (kept in At my sister's) is plugged in.
+2026-12-07 18:57:12  2 backup drives are plugged in.
+2026-12-07 18:57:17  2 backup drives are plugged in.
+2026-12-07 18:57:21  2 backup drives are plugged in.
+2026-12-07 18:57:45  Check done: 85 copies checked, 85 good, 0 damaged, 0 missing.
+2026-12-07 18:57:58  Check done: 85 copies checked, 85 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+2026-12-07 18:58:14  Backing up to Blue (1 of 3).
+2026-12-07 18:58:16  Copying starred files to OneDrive folder on this PC (2 of 3).
+2026-12-07 18:58:16  Backing up to Red (3 of 3).
+2026-12-07 18:58:19  Blue (kept in Desk drawer at home): 44 files copied (308.9 MB), 0 already there, 0 failed.
+2026-12-07 18:58:19  OneDrive folder on this PC: 0 files copied (0 bytes), 0 already there, 0 failed.
+2026-12-07 18:58:19  Red (kept in At my sister's): 44 files copied (308.9 MB), 0 already there, 0 failed.
+2026-12-07 18:58:19  Backup to 2 drives and 1 extra place done, one after another: 88 files copied (617.8 MB) in all, 0 failed. 82 went alongside an older copy (under .versions): nothing there was overwritten.
+2026-12-07 18:58:34  Check done: 129 copies checked, 129 good, 0 damaged, 0 missing. The newest copy of the database on it reads fine.
+2026-12-07 18:58:47  Stopped. What was done until then is kept.
+2026-12-07 18:58:57  The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged.
+2026-12-07 18:58:57  Stopped: the drive stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged; plug it in again and run the check again
+2026-12-07 18:58:57  problem: Stopped: the drive stopped answering or was unplugged during the check, so nothing on it was marked missing or damaged; plug it in again and run the check again
+2026-12-07 18:59:00  1 backup drive is plugged in.
+2026-12-07 18:59:23  Left alone, because something else is already at C:\BrodalfRestore\2023\Holiday\IMG_0001.jpg
+2026-12-07 18:59:25  1 file was left alone, because something else was already there.
+2026-12-07 18:59:26  Restored 57 files (312.5 MB) into C:\BrodalfRestore. 1 file left alone because another file was already there: nothing was overwritten.
+2026-12-07 18:59:45  Left alone, because something else is already at C:\BrodalfRestore\2023\Holiday\IMG_0001.jpg
+2026-12-07 18:59:45  1 file was left alone, because something else was already there.
+2026-12-07 18:59:45  Restored 0 files (0 bytes) into C:\BrodalfRestore. 57 were already there. 1 file left alone because another file was already there: nothing was overwritten.
+2026-12-07 18:59:53  Scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 18:59:53  Scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 18:59:53  Scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 18:59:53  Bit-rot scan done: 86 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 315.9 MB read.
+2026-12-07 18:59:57  BRODALF 0.17.0 (fc79416) started
+2026-12-07 18:59:57  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-07 18:59:57  1 backup drive is plugged in.
+2026-12-07 18:59:57  Blue (kept in Desk drawer at home) is plugged in.
+2026-12-07 18:59:57  Gray (kept in Office) is plugged in. It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., choose it and press Found it.
+2026-12-07 18:59:57  Extra place found: OneDrive folder on this PC.
+2026-12-07 18:59:57  Scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 18:59:57  Scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 18:59:57  Scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 18:59:57  Backup root C:\BrodalfDemo\Data\Projects cannot be reached, so it was skipped. Nothing in it was marked deleted.
+2026-12-07 18:59:57  1 backup root could not be found; nothing in it was marked deleted.
+2026-12-07 18:59:57  Scan finished with 1 problem. Scan done: 82 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 1 backup root could not be found.
+2026-12-07 19:00:07  BRODALF 0.17.0 (fc79416) started
+2026-12-07 19:00:08  Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+2026-12-07 19:00:08  No backup drive is plugged in.
+2026-12-07 19:00:08  Scanning C:\BrodalfDemo\Data\Documents
+2026-12-07 19:00:08  Backup root C:\BrodalfDemo\Data\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+2026-12-07 19:00:08  Scanning C:\BrodalfDemo\Data\Photos
+2026-12-07 19:00:08  Backup root C:\BrodalfDemo\Data\Photos cannot be reached, so it was skipped. Nothing in it was marked deleted.
+2026-12-07 19:00:08  Scanning C:\BrodalfDemo\Data\Projects
+2026-12-07 19:00:08  Backup root C:\BrodalfDemo\Data\Projects cannot be reached, so it was skipped. Nothing in it was marked deleted.
+2026-12-07 19:00:08  3 backup roots could not be found; nothing in them was marked deleted.
+2026-12-07 19:00:08  Scan finished with 3 problems. Scan done: 0 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read. 3 backup roots could not be found.
+2026-12-07 19:00:49  1 backup drive is plugged in.
+2026-12-07 19:00:49  Red (kept in At my sister's) is plugged in.
+2026-12-07 19:00:49  No backup drive is plugged in.
+2026-12-07 19:00:49  1 backup drive is plugged in.
+2026-12-07 19:00:49  Red (kept in At my sister's) is plugged in.
+2026-12-07 19:01:08  No backup drive is plugged in.

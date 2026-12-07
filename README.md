@@ -19,28 +19,31 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.15.0** (2026-11-27) fixes what an independent walk through
-every flow of 0.14.0 found: 40 findings, the worst of them ways a change
-could go unbacked-up, a restore could quietly bring back an old version or
-a drive could stop getting database copies, and five gaps in how BRODALF
-is tested. It also fixes shadow copies, which failed in every Windows
-build of 0.14.0. What is left for a real PC is in
+Version **0.16.0** (2026-12-06) is much faster, above all on Windows:
+for 20,000 small files a first scan takes 0.9 s instead of 13 s, a scan
+that finds nothing changed 0.1 s instead of 7 s, a backup 24 s instead of
+167 s and a restore 23 s instead of 164 s; see [Speed](#speed). It also
+fixes what a review of 0.15.0 found (`reviews/still-missing-0.15.0.md` in
+the project's files). The worst: on a big database every backup took
+minutes before it copied anything (20,000 files: 74 s, now 7 s), and
+folder lists and searches slowed the same way; a test with 100,000 files
+now times them. Also: copies are shaded until they are read back, and a
+drive can be tested for its real size; empty folders, files' holes and
+files Windows encrypts are backed up and said; a drive BitLocker keeps
+locked is said to be locked; two files whose names differ only in letter
+case no longer share a half-written copy; the window's questions are dark
+in dark mode and no longer freeze it on a big database; and the command
+line's exit codes and shared drive names are fixed. None of it has been
+tried on a real Windows PC yet, a power cut in the middle of a backup
+included: what is left for a real PC is in
 [Open items](#open-items-what-still-needs-trying-on-a-real-windows-pc).
 
-Since 0.15.0, `master` (not released yet, still numbered 0.15.0) fixes
-what a review of 0.15.0 found (`reviews/still-missing-0.15.0.md` in the
-project's files). The worst: on a big database every backup took minutes
-before it copied anything (20,000 files: 74 s, now 7 s), and folder lists
-and searches slowed the same way; a test with 100,000 files now times
-them. Also: copies are shaded until they are read back, and a drive can
-be tested for its real size; empty folders, files' holes and files
-Windows encrypts are backed up and said; a drive BitLocker keeps locked
-is said to be locked; the window's questions are dark in dark mode and no
-longer freeze it on a big database; and the command line's exit codes
-and shared drive names are fixed. It is also much faster, above all on
-Windows: for 20,000 small files a first scan takes 0.9 s instead of 13 s,
-a scan that finds nothing changed 0.1 s instead of 7 s, a backup 24 s
-instead of 167 s and a restore 23 s instead of 164 s; see [Speed](#speed).
+0.15.0 (2026-11-27) fixed what an independent walk through every flow of
+0.14.0 found: 40 findings, the worst of them ways a change could go
+unbacked-up, a restore could quietly bring back an old version or a drive
+could stop getting database copies, and five gaps in how BRODALF is
+tested. It also fixed shadow copies, which failed in every Windows build
+of 0.14.0.
 
 0.14.0 (2026-11-27) took any set of folders as backup roots.
 A folder typed from the current folder is kept as a full path, the command
@@ -847,9 +850,9 @@ step of every CI run): 20,000 small files (a line of text each, 100 to a
 folder), then 1 GB in four files of 256 MB, scanned, backed up to a
 folder standing in for a drive, checked and restored. On Windows
 Defender is on, as on a PC. Before is 672e568 (0.15.0 and the fixes
-after it), after is fab6ea5. Runners differ from run to run by up to
-about a third, more for the big files, whose disk slows once much has
-been written to it.
+after it), after is fab6ea5 (the code of 0.16.0). Runners differ from
+run to run by up to about a third, more for the big files, whose disk
+slows once much has been written to it.
 
 | 20,000 small files | Windows before | Windows after | Faster | Linux before | Linux after | Faster |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -1188,6 +1191,23 @@ on a local machine needs to pick the work up without the chat history.
   facts go in new tables and settings, and the 0.10.2 and 0.11.0
   command-line tools were seen reading, scanning and searching a database
   0.15.0 saved.
+- v0.16.0 (2026-12-06): what a review of 0.15.0
+  found (`reviews/still-missing-0.15.0.md` in the project's files), and
+  speed. Big databases: a backup no longer spends minutes working out
+  what to copy, folder lists and searches are quick, and a test with
+  100,000 files times them. Drives: copies not read back yet are shaded,
+  a drive test finds drives that hold less than they say, a drive locked
+  by BitLocker is said to be locked, another copy of the database on a
+  drive is noticed, BRODALF itself and a checksum list go on each drive,
+  and a damaged database is not copied. Backing up: empty folders, files'
+  holes and files Windows encrypts; two files whose names differ only in
+  letter case no longer share a half-written copy. Speed: each group of
+  copies goes to the disk with one flush, a scan writes nothing for a
+  file it finds as it was, and the catalog's log is written in large
+  pieces (see [Speed](#speed)). No change to the database format: new
+  facts go in new tables, and 0.15.0's command-line tool was seen
+  scanning, backing up, checking and restoring a database that 0.16.0
+  saved, and the other way round.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 
@@ -1386,13 +1406,13 @@ letters; USB drives plugged in and pulled while BRODALF is open; the
 administrator prompt for the shadow-copy helper; the installer; and every
 new dialog in the three languages, with the keyboard, a screen reader,
 high DPI and a second monitor. The two small faults the CI screenshots
-showed in 0.15.0 are fixed on `master`: the list in the "back up to every
+showed in 0.15.0 are fixed in 0.16.0: the list in the "back up to every
 drive" question no longer indents its first line more than the rest, and
 the questions are dark in dark mode (the dark ones show only in the
 screenshot run started by hand).
 
-Since 0.15.0 (on `master`, built by CI and tested on Linux, none of it on
-a real PC yet): a drive locked by BitLocker plugged in, unlocked in
+Everything new in 0.16.0 (built by CI, tested on Linux and on the
+Windows runner, none of it on a real PC yet): a drive locked by BitLocker plugged in, unlocked in
 Explorer, and plugged in already when BRODALF opens; the questions in
 dark mode, in the three languages, with the keyboard and a screen reader;
 a file encrypted by Windows (EFS) in a backup root, read by its own user

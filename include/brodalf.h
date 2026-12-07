@@ -267,6 +267,27 @@ void bd_catalog_lock_key(bd_catalog *cat);
  * memory until it is closed. */
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on);
 int bd_catalog_file_encrypted(bd_catalog *cat);
+/* A change of keys taken back whole. Setting or changing the passphrase,
+ * making a recovery key (bd_catalog_make_recovery_key,
+ * bd_catalog_new_recovery_sheet) and encrypting the catalog file or not
+ * each change several things at once: the passphrase's and the recovery
+ * key's wrapped master key, the revision from which a copy of the database
+ * has each, whether the file is encrypted, and the master key in memory
+ * (unlocked or not). None of them can be undone one by one. So take a
+ * snapshot right after a save and before such a change; when the save
+ * after the change fails, restore it, and the catalog in memory has the
+ * keys the file on the disk still has: the passphrase and recovery key
+ * that open it, encrypted or not as it is. A recovery key made since then
+ * opens nothing (remove a sheet written with it). Nothing else in the
+ * catalog is touched. bd_catalog_keys_snapshot: NULL when out of memory or
+ * the database cannot be read (bd_catalog_error). bd_catalog_keys_restore:
+ * BD_ERR_DB with nothing put back. bd_catalog_keys_free wipes and frees
+ * (NULL is fine). A catalog turned to an encrypted file stays in memory
+ * until it is closed, as when encryption is turned off. */
+typedef struct bd_keys_snapshot bd_keys_snapshot;
+bd_keys_snapshot *bd_catalog_keys_snapshot(bd_catalog *cat);
+bd_status bd_catalog_keys_restore(bd_catalog *cat, const bd_keys_snapshot *snap);
+void bd_catalog_keys_free(bd_keys_snapshot *snap);
 
 /* Progress for long jobs (scan, backup, check, restore), called at most
  * about ten times a second from the thread running the job, and once more

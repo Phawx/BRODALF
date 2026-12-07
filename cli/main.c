@@ -425,10 +425,11 @@ static void log_line(void *ctx, const char *msg)
 }
 
 /* Print the error, save a report file and say how to post it. */
-static int die(bd_catalog *cat, const char *what)
+/* why: NULL for the catalog's (or the open's) last error. */
+static int die_why(bd_catalog *cat, const char *what, const char *why)
 {
     clear_progress();
-    const char *why = cat ? bd_catalog_error(cat) : bd_open_error();
+    if (!why) why = cat ? bd_catalog_error(cat) : bd_open_error();
     fprintf(stderr, "brodalf: %s: %s\n", what, why);
     char *line = malloc(strlen(what) + strlen(why) + 3);
     if (line) sprintf(line, "%s: %s", what, why);
@@ -442,6 +443,24 @@ static int die(bd_catalog *cat, const char *what)
     free(line);
     if (cat) bd_catalog_close(cat);
     return 1;
+}
+
+static int die(bd_catalog *cat, const char *what)
+{
+    return die_why(cat, what, NULL);
+}
+
+/* A change of keys whose save failed: the catalog goes back to the keys
+ * the file still has (snap, taken just before the change, then freed), so
+ * nothing of the change is left to be saved by mistake, and it closes
+ * unsaved. Says why the save failed, not anything about putting it back. */
+static int die_keys_not_saved(bd_catalog *cat, bd_keys_snapshot *snap, const char *what)
+{
+    char why[1024];
+    snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
+    bd_catalog_keys_restore(cat, snap);
+    bd_catalog_keys_free(snap);
+    return die_why(cat, what, why);
 }
 
 /* A mistake in how the command was typed: say so, no report. */
@@ -3813,12 +3832,23 @@ static int run(int argc, char **argv)
         int changing = bd_catalog_has_passphrase(cat);
         char pass[512];
         if (get_new_passphrase(pass, sizeof(pass)) != 0) { bd_catalog_close(cat); return 1; }
+        /* All or nothing: saved, or taken back whole. */
+        bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
+        if (!snap) {
+            memset(pass, 0, sizeof(pass));
+            return die(cat, "cannot read the catalog's keys, so nothing was changed");
+        }
         bd_status s = bd_catalog_set_passphrase(cat, pass);
         memset(pass, 0, sizeof(pass));
-        if (s != BD_OK) return fail(cat, s, "cannot set passphrase");
+        if (s != BD_OK) {
+            bd_catalog_keys_free(snap);
+            return fail(cat, s, "cannot set passphrase");
+        }
         if (bd_catalog_save(cat) != BD_OK)
-            return die(cat, changing ? "cannot save catalog, so the passphrase was not changed: the earlier one still opens it"
-                                     : "cannot save catalog, so no passphrase was set");
+            return die_keys_not_saved(cat, snap,
+                                      changing ? "cannot save catalog, so the passphrase was not changed: the earlier one still opens it"
+                                               : "cannot save catalog, so no passphrase was set");
+        bd_catalog_keys_free(snap);
         fprintf(msg_out(), "passphrase set\n");
         int copied = 0, failed = changing ? copy_db_to_drives(cat, "the new passphrase", &copied) : 0;
         if (changing && !copied && !failed)
@@ -3856,20 +3886,29 @@ static int run(int argc, char **argv)
             /* With --sheet the sheet is written first, and the key replaces
              * the old one only once it is on it: a sheet that cannot be
              * written changes nothing. */
-            if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK)
+            bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
+            if (!snap) return die(cat, "cannot read the catalog's keys, so no recovery key was made (an earlier one still works)");
+            if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK) {
+                bd_catalog_keys_free(snap);
                 return die(cat, "cannot write the recovery sheet, so no recovery key was made (an earlier one still works)");
-            if (!sheet && bd_catalog_make_recovery_key(cat, key) != BD_OK) return die(cat, "cannot make a recovery key");
+            }
+            if (!sheet && bd_catalog_make_recovery_key(cat, key) != BD_OK) {
+                bd_catalog_keys_free(snap);
+                return die(cat, "cannot make a recovery key");
+            }
             /* The key is said only once the catalog keeping it is saved: a
              * key said and then not kept would open nothing. */
             if (bd_catalog_save(cat) != BD_OK) {
                 memset(key, 0, sizeof(key));
                 /* The sheet just written holds that key: it opens nothing. */
                 if (sheet) remove_made(sheet);
-                return die(cat, sheet ? "cannot save catalog, so no recovery key was made and nothing changed (an earlier one "
-                                        "still works); the sheet just written, whose key opens nothing, was removed"
-                                      : "cannot save catalog, so no recovery key was made and nothing changed (an earlier one "
-                                        "still works)");
+                return die_keys_not_saved(cat, snap,
+                                          sheet ? "cannot save catalog, so no recovery key was made and nothing changed (an earlier "
+                                                  "one still works); the sheet just written, whose key opens nothing, was removed"
+                                                : "cannot save catalog, so no recovery key was made and nothing changed (an earlier "
+                                                  "one still works)");
             }
+            bd_catalog_keys_free(snap);
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
@@ -3901,8 +3940,14 @@ static int run(int argc, char **argv)
         int on = strcmp(pos[0], "on") == 0;
         if (on && !bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first (brodalf-cli passphrase <catalog>)");
         if (on && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
-        if (bd_catalog_set_file_encrypted(cat, on) != BD_OK) return die(cat, "cannot change catalog encryption");
-        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the catalog file is as it was");
+        bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
+        if (!snap) return die(cat, "cannot read the catalog's keys, so the catalog file is as it was");
+        if (bd_catalog_set_file_encrypted(cat, on) != BD_OK) {
+            bd_catalog_keys_free(snap);
+            return die(cat, "cannot change catalog encryption");
+        }
+        if (bd_catalog_save(cat) != BD_OK) return die_keys_not_saved(cat, snap, "cannot save catalog, so the catalog file is as it was");
+        bd_catalog_keys_free(snap);
         if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); J_END(); }
         else printf("the catalog file is %s\n", on ? "encrypted from now on" : "no longer encrypted");
         save = 1;

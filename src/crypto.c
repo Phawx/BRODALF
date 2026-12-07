@@ -1027,3 +1027,102 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
     crypto_wipe(key, sizeof(key));
     return BD_OK;
 }
+
+/* ---- A change of keys taken back ------------------------------------------ *
+ * Setting or changing the passphrase, making a recovery key and encrypting
+ * the catalog file or not each change several things at once: the wrapped
+ * keys ("key_block", "recovery_block"), the revision from which a copy of
+ * the database has each ("passphrase_rev", "recovery_key_rev"), whether the
+ * file is encrypted ("encrypt_catalog"), and the master key in memory. A
+ * snapshot keeps them all, so a change whose save fails can be taken back
+ * whole. */
+
+static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog"};
+#define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
+
+struct bd_keys_snapshot {
+    char *value[KEY_SETTINGS_N]; /* NULL: the setting was not there */
+    uint8_t key[32];
+    int have_key;
+};
+
+void bd_catalog_keys_free(bd_keys_snapshot *snap)
+{
+    if (!snap) return;
+    for (size_t i = 0; i < KEY_SETTINGS_N; i++)
+        if (snap->value[i]) {
+            crypto_wipe(snap->value[i], strlen(snap->value[i]));
+            free(snap->value[i]);
+        }
+    crypto_wipe(snap, sizeof(*snap));
+    free(snap);
+}
+
+bd_keys_snapshot *bd_catalog_keys_snapshot(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return NULL;
+    bd_keys_snapshot *snap = calloc(1, sizeof(*snap));
+    if (!snap) {
+        bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+        return NULL;
+    }
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT value FROM settings WHERE key=?", -1, &q, NULL) != SQLITE_OK) {
+        free(snap);
+        bd_fail_db(cat, "read the keys");
+        return NULL;
+    }
+    int failed = 0;
+    for (size_t i = 0; i < KEY_SETTINGS_N && !failed; i++) {
+        sqlite3_reset(q);
+        sqlite3_bind_text(q, 1, KEY_SETTINGS[i], -1, SQLITE_STATIC);
+        int rc = sqlite3_step(q);
+        if (rc == SQLITE_ROW) {
+            const char *v = (const char *)sqlite3_column_text(q, 0);
+            if (!(snap->value[i] = bd_strdup(v ? v : ""))) failed = 2;
+        } else if (rc != SQLITE_DONE) {
+            failed = 1;
+        }
+    }
+    sqlite3_finalize(q);
+    if (failed) {
+        bd_catalog_keys_free(snap);
+        if (failed == 2) bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+        else bd_fail_db(cat, "read the keys");
+        return NULL;
+    }
+    memcpy(snap->key, cat->key, sizeof(snap->key));
+    snap->have_key = cat->have_key;
+    return snap;
+}
+
+bd_status bd_catalog_keys_restore(bd_catalog *cat, const bd_keys_snapshot *snap)
+{
+    if (!cat || !cat->db || !snap) return BD_ERR_INVALID;
+    /* All of them or none: a savepoint, which also works inside a
+     * transaction someone else has open. */
+    if (bd_exec(cat, "SAVEPOINT keys_restore") != 0) return bd_fail_db(cat, "put the keys back");
+    sqlite3_stmt *set = NULL, *del = NULL;
+    int ok = sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO settings(key, value) VALUES(?,?)", -1, &set, NULL) == SQLITE_OK &&
+             sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key=?", -1, &del, NULL) == SQLITE_OK;
+    for (size_t i = 0; i < KEY_SETTINGS_N && ok; i++) {
+        sqlite3_stmt *q = snap->value[i] ? set : del;
+        sqlite3_reset(q);
+        sqlite3_bind_text(q, 1, KEY_SETTINGS[i], -1, SQLITE_STATIC);
+        if (snap->value[i]) sqlite3_bind_text(q, 2, snap->value[i], -1, SQLITE_STATIC);
+        ok = sqlite3_step(q) == SQLITE_DONE;
+    }
+    sqlite3_finalize(set);
+    sqlite3_finalize(del);
+    if (ok && bd_exec(cat, "RELEASE keys_restore") != 0) ok = 0;
+    if (!ok) {
+        bd_status s = bd_fail_db(cat, "put the keys back");
+        bd_exec(cat, "ROLLBACK TO keys_restore");
+        bd_exec(cat, "RELEASE keys_restore");
+        return s;
+    }
+    /* Only once the settings are back: the key in memory goes with them. */
+    if (snap->have_key) bd_catalog_set_key(cat, snap->key);
+    else bd_catalog_lock_key(cat);
+    return BD_OK;
+}

@@ -1109,6 +1109,15 @@ copies on an encrypted drive.
   when the passphrase is lost. BRODALF before this change refuses such a file as a newer format.
   Typed keys ignore case, dashes and spaces. A new recovery key replaces the
   old one; changing the passphrase keeps it.
+- A change of keys touches several settings at once (`key_block`,
+  `recovery_block`, `passphrase_rev`, `recovery_key_rev`,
+  `encrypt_catalog`) and the master key in memory, which cannot be undone
+  one by one. `bd_catalog_keys_snapshot` copies them all (taken right after
+  a save, just before the change) and `bd_catalog_keys_restore` writes them
+  all back in one SQLite savepoint, or none, and only then the key in
+  memory (unlocked or locked, as it was). So when the save after a change
+  fails, the catalog in memory goes back to the keys the file still has.
+  `bd_catalog_keys_free` wipes the copy.
 
 ## Recovery sheet
 
@@ -1271,13 +1280,21 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   - Closing BRODALF, or opening or making another database, saves first;
     if that fails the window stays unless the person says to close without
     saving. A failed save as a database closes is written down.
-  - The engine cannot take back a passphrase or a recovery key, so the
-    window saves first (nothing changes if that fails), then makes the
-    change and saves again. If that save fails it says which passphrase or
-    key opens the file now, puts no copy on the drives, says where a new
-    sheet is, and a first passphrase not saved yet holds back backups and
-    compression until it is. Encrypting the database file is saved or taken
-    back.
+  - A change of keys (a passphrase set or changed, a new recovery key,
+    the database file encrypted or not) is all or nothing. Before a
+    passphrase or a recovery key changes, the window saves first (nothing
+    changes if that fails); then it takes a snapshot of the keys
+    (`bd_catalog_keys_snapshot`), makes the change and saves again, with
+    Try again. On Not now the snapshot is put back
+    (`bd_catalog_keys_restore`), so the database in the window has the keys
+    the file has, and the person is told nothing changed; a new recovery
+    sheet, whose key would open nothing, is removed. Only if the snapshot
+    cannot be put back does the change stay in the window unsaved, as
+    before: it says which passphrase or key opens the file now, puts no
+    copy on the drives, says where a new sheet is, and a first passphrase
+    not saved yet holds back backups and compression until it is. The CLI's
+    `passphrase`, `recovery-key` and `encrypt-catalog` put the snapshot back
+    the same way when the save fails, then close the catalog unsaved.
   - `%TEMP%\brodalf-shadow-<process>` folders left by a BRODALF that no
     longer runs are offered for removal on the warnings bar; only a folder
     laid out as BRODALF makes it is offered, and only its own files are

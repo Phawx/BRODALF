@@ -689,6 +689,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY);"
                      /* Found by this scan and as it was: its row is not written. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_seen(node_id INTEGER PRIMARY KEY);"
+                     /* During one root's scan: its files found online-only. */
+                     "CREATE TEMP TABLE IF NOT EXISTS scan_online(node_id INTEGER PRIMARY KEY);"
                      /* During one root's scan: the contents of the files new in it. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_new_hash(hash TEXT NOT NULL, size INTEGER NOT NULL,"
                      " PRIMARY KEY(hash, size)) WITHOUT ROWID;"

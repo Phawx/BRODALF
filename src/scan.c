@@ -1172,7 +1172,7 @@ typedef struct {
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_seen, *note_damaged, *clear_damaged;
-    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits;
+    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
@@ -1974,12 +1974,26 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         } else {
             bd_logf(c->log, c->log_ctx, "online-only, skipped: %s", rel);
         }
-        sqlite3_reset(c->note_online);
-        sqlite3_bind_int64(c->note_online, 1, node_id);
-        sqlite3_bind_int(c->note_online, 2, changed);
-        if (old_version) sqlite3_bind_int64(c->note_online, 3, old_version);
-        else sqlite3_bind_null(c->note_online, 3);
-        sqlite3_step(c->note_online);
+        /* Written only when it differs from what the last scan noted: the
+         * rows of the files not found online-only again go at the end. */
+        sqlite3_reset(c->find_online);
+        sqlite3_bind_int64(c->find_online, 1, node_id);
+        int same = sqlite3_step(c->find_online) == SQLITE_ROW && sqlite3_column_int(c->find_online, 0) == changed &&
+                   (old_version ? sqlite3_column_type(c->find_online, 1) != SQLITE_NULL &&
+                                      sqlite3_column_int64(c->find_online, 1) == old_version
+                                : sqlite3_column_type(c->find_online, 1) == SQLITE_NULL);
+        sqlite3_reset(c->find_online);
+        if (!same) {
+            sqlite3_reset(c->note_online);
+            sqlite3_bind_int64(c->note_online, 1, node_id);
+            sqlite3_bind_int(c->note_online, 2, changed);
+            if (old_version) sqlite3_bind_int64(c->note_online, 3, old_version);
+            else sqlite3_bind_null(c->note_online, 3);
+            sqlite3_step(c->note_online);
+        }
+        sqlite3_reset(c->saw_online);
+        sqlite3_bind_int64(c->saw_online, 1, node_id);
+        sqlite3_step(c->saw_online);
         return 0;
     }
 
@@ -2055,13 +2069,6 @@ static int under_failed_dir(scan_ctx *c, const char *rel)
     return 0;
 }
 
-/* What this scan did not see is marked deleted, files newly on a skip list
- * included: they stay in the catalog with their versions and copies until
- * the user forgets them (bd_deleted_forget). With count_only, nothing is
- * marked: the files that would be are counted in *files. */
-/* count_only: files gets how many files would be marked deleted, and
- * moved how many of them have their contents (checksum and size) in a
- * file new in this root in this scan: moved or renamed inside it. */
 /* A stopped scan is kept, and the next one goes on from it: what it found
  * as it was gets its last_seen_ms after all. 0, or -1 on a database error. */
 static int seen_written(bd_catalog *cat, int64_t scan_ms)
@@ -2076,74 +2083,139 @@ static int seen_written(bd_catalog *cat, int64_t scan_ms)
     return rc == SQLITE_DONE ? 0 : -1;
 }
 
-static bd_status mark_deleted(scan_ctx *c, int count_only, int64_t *files, int64_t *moved)
+/* The root's files the catalog lists as online-only that this scan did
+ * not find so (read now, or gone) are no longer listed; after a stopped
+ * scan (walked), only those it walked. Nothing is written when there are
+ * none. 0, or -1 on a database error. */
+static int drop_online(scan_ctx *c, int walked)
 {
-    sqlite3_stmt *q, *u, *gone, *match = NULL;
-    if (files) *files = 0;
-    if (moved) *moved = 0;
-    if (count_only && moved) {
-        sqlite3_stmt *fill;
-        if (bd_exec(c->cat, "DELETE FROM temp.scan_new_hash") != 0 ||
-            sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_new_hash(hash, size) SELECT v.hash, v.size"
-                               " FROM temp.scan_new w JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
-                               " WHERE n.source_id=? AND n.is_dir=0 AND n.deleted=0 AND v.size>0", -1, &fill, NULL) != SQLITE_OK)
-            return bd_fail_db(c->cat, "find moved files");
-        sqlite3_bind_int64(fill, 1, c->source_id);
-        int rc = sqlite3_step(fill);
-        sqlite3_finalize(fill);
-        if (rc != SQLITE_DONE ||
-            sqlite3_prepare_v2(c->cat->db, "SELECT 1 FROM nodes n JOIN versions v ON v.id=n.current_version_id"
-                               " JOIN temp.scan_new_hash h ON h.hash=v.hash AND h.size=v.size WHERE n.id=?", -1, &match, NULL) != SQLITE_OK)
-            return bd_fail_db(c->cat, "find moved files");
+    const char *from = " FROM online_only o CROSS JOIN nodes n ON n.id=o.node_id WHERE n.source_id=?1"
+                       " AND NOT EXISTS(SELECT 1 FROM temp.scan_online s WHERE s.node_id=o.node_id)";
+    const char *only = walked ? " AND n.last_seen_ms=?2" : "";
+    char *any = bd_sprintf("SELECT 1%s%s LIMIT 1", from, only);
+    char *del = bd_sprintf("DELETE FROM online_only WHERE node_id IN (SELECT o.node_id%s%s)", from, only);
+    sqlite3_stmt *q = NULL;
+    int rc = -1, found = 0;
+    if (!any || !del || sqlite3_prepare_v2(c->cat->db, any, -1, &q, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    if (walked) sqlite3_bind_int64(q, 2, c->scan_ms);
+    int st = sqlite3_step(q);
+    found = st == SQLITE_ROW;
+    sqlite3_finalize(q);
+    q = NULL;
+    if (st != SQLITE_ROW && st != SQLITE_DONE) goto done;
+    if (found) {
+        if (sqlite3_prepare_v2(c->cat->db, del, -1, &q, NULL) != SQLITE_OK) goto done;
+        sqlite3_bind_int64(q, 1, c->source_id);
+        if (walked) sqlite3_bind_int64(q, 2, c->scan_ms);
+        if (sqlite3_step(q) != SQLITE_DONE) goto done;
     }
+    rc = 0;
+done:
+    sqlite3_finalize(q);
+    free(any);
+    free(del);
+    return rc;
+}
+
+/* What this scan did not see, to be marked deleted (files newly on a skip
+ * list included): they stay in the catalog with their versions and copies
+ * until the user forgets them (bd_deleted_forget). */
+typedef struct {
+    int64_t *id;
+    unsigned char *is_dir;
+    size_t n, cap;
+} gone_list;
+
+static void gone_free(gone_list *g)
+{
+    free(g->id);
+    free(g->is_dir);
+    memset(g, 0, sizeof(*g));
+}
+
+/* Finds what is to be marked deleted, in one pass over the root's rows.
+ * files gets how many files that is, and moved how many of them have
+ * their contents (checksum and size) in a file new in this root in this
+ * scan: moved or renamed inside it. */
+static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *moved)
+{
+    sqlite3_stmt *q, *fill, *match = NULL;
+    *files = 0;
+    *moved = 0;
+    if (bd_exec(c->cat, "DELETE FROM temp.scan_new_hash") != 0 ||
+        sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_new_hash(hash, size) SELECT v.hash, v.size"
+                           " FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE n.source_id=? AND n.is_dir=0 AND n.deleted=0 AND v.size>0", -1, &fill, NULL) != SQLITE_OK)
+        return bd_fail_db(c->cat, "find moved files");
+    sqlite3_bind_int64(fill, 1, c->source_id);
+    int rc = sqlite3_step(fill);
+    sqlite3_finalize(fill);
+    if (rc != SQLITE_DONE ||
+        sqlite3_prepare_v2(c->cat->db, "SELECT 1 FROM nodes n JOIN versions v ON v.id=n.current_version_id"
+                           " JOIN temp.scan_new_hash h ON h.hash=v.hash AND h.size=v.size WHERE n.id=?", -1, &match, NULL) != SQLITE_OK)
+        return bd_fail_db(c->cat, "find moved files");
     if (sqlite3_prepare_v2(c->cat->db, "SELECT n.id, n.rel_path, n.is_dir FROM nodes n WHERE n.source_id=? AND n.deleted=0 AND n.last_seen_ms<?"
                                        " AND NOT EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id)", -1, &q, NULL) != SQLITE_OK) {
         sqlite3_finalize(match);
         return bd_fail_db(c->cat, "find deleted files");
     }
+    bd_status s = BD_OK;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    sqlite3_bind_int64(q, 2, c->scan_ms);
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        const char *rel = (const char *)sqlite3_column_text(q, 1);
+        if (under_failed_dir(c, rel)) continue;
+        int64_t id = sqlite3_column_int64(q, 0);
+        int is_dir = sqlite3_column_int(q, 2);
+        if (g->n == g->cap) {
+            size_t cap = g->cap ? g->cap * 2 : 64;
+            int64_t *ni = realloc(g->id, cap * sizeof(*ni));
+            if (ni) g->id = ni;
+            unsigned char *nd = ni ? realloc(g->is_dir, cap) : NULL;
+            if (nd) g->is_dir = nd;
+            if (!ni || !nd) { s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
+            g->cap = cap;
+        }
+        g->id[g->n] = id;
+        g->is_dir[g->n++] = (unsigned char)(is_dir != 0);
+        if (is_dir) continue;
+        (*files)++;
+        sqlite3_reset(match);
+        sqlite3_bind_int64(match, 1, id);
+        if (sqlite3_step(match) == SQLITE_ROW) (*moved)++;
+    }
+    if (s == BD_OK && rc != SQLITE_DONE) s = bd_fail_db(c->cat, "find deleted files");
+    sqlite3_finalize(q);
+    sqlite3_finalize(match);
+    return s;
+}
+
+/* Marks deleted what find_gone found. */
+static bd_status mark_gone(scan_ctx *c, const gone_list *g)
+{
+    sqlite3_stmt *u, *gone;
     if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0,"
                                        /* A file found as it was keeps the time it changed as its
                                         * last_seen_ms; the scan before this one saw it too. */
                                        " last_seen_ms=MAX(last_seen_ms, COALESCE((SELECT last_scan_ms FROM sources WHERE id=nodes.source_id),0))"
-                                       " WHERE id=?", -1, &u, NULL) != SQLITE_OK) {
-        sqlite3_finalize(q);
-        sqlite3_finalize(match);
+                                       " WHERE id=?", -1, &u, NULL) != SQLITE_OK)
         return bd_fail_db(c->cat, "mark deleted files");
-    }
     if (sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id) VALUES(?)", -1, &gone, NULL) != SQLITE_OK) {
-        sqlite3_finalize(q);
         sqlite3_finalize(u);
-        sqlite3_finalize(match);
         return bd_fail_db(c->cat, "mark deleted files");
     }
-    sqlite3_bind_int64(q, 1, c->source_id);
-    sqlite3_bind_int64(q, 2, c->scan_ms);
-    while (sqlite3_step(q) == SQLITE_ROW) {
-        const char *rel = (const char *)sqlite3_column_text(q, 1);
-        if (under_failed_dir(c, rel)) continue;
-        int is_dir = sqlite3_column_int(q, 2);
-        if (count_only) {
-            if (!is_dir && files) (*files)++;
-            if (!is_dir && match) {
-                sqlite3_reset(match);
-                sqlite3_bind_int64(match, 1, sqlite3_column_int64(q, 0));
-                if (sqlite3_step(match) == SQLITE_ROW) (*moved)++;
-            }
-            continue;
-        }
-        int64_t id = sqlite3_column_int64(q, 0);
+    for (size_t i = 0; i < g->n; i++) {
         sqlite3_reset(u);
-        sqlite3_bind_int64(u, 1, id);
+        sqlite3_bind_int64(u, 1, g->id[i]);
         sqlite3_step(u);
         sqlite3_reset(gone);
-        sqlite3_bind_int64(gone, 1, id);
+        sqlite3_bind_int64(gone, 1, g->id[i]);
         sqlite3_step(gone);
-        if (!is_dir) c->stats->files_deleted++;
+        if (!g->is_dir[i]) c->stats->files_deleted++;
     }
-    sqlite3_finalize(q);
     sqlite3_finalize(u);
     sqlite3_finalize(gone);
-    sqlite3_finalize(match);
     return BD_OK;
 }
 
@@ -2257,6 +2329,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     skip_parse(own_text, &own);
     free(own_text);
     scan_ctx c = {0};
+    gone_list gl = {0};
     c.cat = cat;
     c.skip = skip;
     c.own_skip = &own;
@@ -2302,6 +2375,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                           " version_id=excluded.version_id, found_hash=excluded.found_hash"},
         {&c.clear_damaged, "DELETE FROM damaged_files WHERE node_id=?"},
         {&c.note_online, "INSERT OR REPLACE INTO online_only(node_id, changed, version_id) VALUES(?,?,?)"},
+        {&c.find_online, "SELECT changed, version_id FROM online_only WHERE node_id=?"},
+        {&c.saw_online, "INSERT OR IGNORE INTO temp.scan_online(node_id) VALUES(?)"},
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "INSERT INTO file_change_times(node_id, ctime_ns) VALUES(?1,?2)"
                        " ON CONFLICT(node_id) DO UPDATE SET ctime_ns=excluded.ctime_ns"},
@@ -2324,14 +2399,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     c.have_damaged = sqlite3_step(any) == SQLITE_ROW;
     sqlite3_finalize(any);
-    /* What the last scan of this root found is found again. */
+    /* What the last scan of this root found is found again: the cloud
+     * files not on this PC (online_only) are noted as the walk meets them,
+     * and drop_online forgets the others at the end. */
     sqlite3_stmt *clear;
-    if (sqlite3_prepare_v2(cat->db, "DELETE FROM online_only WHERE node_id IN (SELECT id FROM nodes WHERE source_id=?1)",
-                           -1, &clear, NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(clear, 1, source_id);
-        sqlite3_step(clear);
-        sqlite3_finalize(clear);
-    }
+    if (bd_exec(cat, "DELETE FROM temp.scan_online") != 0) { s = bd_fail_db(cat, "begin scan"); bd_exec(cat, "ROLLBACK"); goto done; }
     if (sqlite3_prepare_v2(cat->db, "DELETE FROM temp.links WHERE source_id=?1", -1, &clear, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(clear, 1, source_id);
         sqlite3_step(clear);
@@ -2387,7 +2459,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (last_ms > 0 && had_files && known_seen <= 0) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
-        } else if (seen_written(cat, scan_ms) != 0 || bd_setting_set(cat, stop_key, "1") != 0 || bd_exec(cat, "COMMIT") != 0) {
+        } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || bd_setting_set(cat, stop_key, "1") != 0 ||
+                   bd_exec(cat, "COMMIT") != 0) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
         } else {
@@ -2425,14 +2498,14 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
      * (bd_source_accept_gone). A folder whose files were all edited is not
      * held: they are changed, not lost. */
     int64_t gone = 0, moved = 0;
-    s = mark_deleted(&c, 1, &gone, &moved);
+    s = find_gone(&c, &gl, &gone, &moved);
     int64_t seen = stats->files_seen - before.files_seen;
     int64_t changed = stats->files_changed - before.files_changed + stats->files_cloud_changed - before.files_cloud_changed;
     /* After a stopped scan, the files it found new count as new here too. */
     int64_t inserted = c.inserted_files;
     if (resumed && s == BD_OK) {
         sqlite3_stmt *iq;
-        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM temp.scan_new w JOIN nodes n ON n.id=w.node_id"
+        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id"
                                         " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.last_seen_ms=?2"
                                         " OR EXISTS(SELECT 1 FROM temp.scan_seen s WHERE s.node_id=n.id))",
                                -1, &iq, NULL) == SQLITE_OK) {
@@ -2456,7 +2529,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                 root, (long long)lost, (long long)known);
         goto done;
     }
-    if (s == BD_OK) s = mark_deleted(&c, 0, NULL, NULL);
+    if (s == BD_OK) s = mark_gone(&c, &gl);
+    if (s == BD_OK && drop_online(&c, 0) != 0) s = bd_fail_db(cat, "record scan results");
     if (s == BD_OK) {
         sqlite3_stmt *u;
         if (sqlite3_prepare_v2(cat->db, "UPDATE sources SET last_scan_ms=? WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
@@ -2476,6 +2550,7 @@ done:
     free(c.failed_dirs);
     for (int i = 0; i < c.n_own_keys; i++) free(c.own_keys[i]);
     forget_parent(&c);
+    gone_free(&gl);
     skip_free(&own);
     return s;
 }
@@ -2492,10 +2567,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
 {
     if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs;"
                      "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_gone g"
-                     " JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
+                     " CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
                      " WHERE n.is_dir=0 AND n.deleted=1 AND v.size>0;"
                      "INSERT INTO temp.mv_new(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_new w"
-                     " JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
+                     " CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
                      " WHERE n.is_dir=0 AND n.deleted=0 AND v.size>0;") != 0)
         return bd_fail_db(cat, "find moved files");
     sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL;
@@ -2595,7 +2670,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
     for (int round = 0; s == BD_OK && round < 256; round++) {
         sqlite3_stmt *e;
         if (sqlite3_prepare_v2(cat->db,
-                               "SELECT d.node_id, n.parent_id FROM temp.mv_dirs d JOIN nodes n ON n.id=d.node_id"
+                               "SELECT d.node_id, n.parent_id FROM temp.mv_dirs d CROSS JOIN nodes n ON n.id=d.node_id"
                                " WHERE n.is_dir=1 AND n.deleted=1"
                                " AND NOT EXISTS(SELECT 1 FROM nodes c WHERE c.source_id=n.source_id AND c.parent_id=n.id)",
                                -1, &e, NULL) != SQLITE_OK) { s = bd_fail_db(cat, "tidy moved folders"); break; }
@@ -2879,7 +2954,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,
-                                       "SELECT COUNT(*) FROM temp.scan_gone g JOIN nodes n ON n.id=g.node_id WHERE n.is_dir=0"
+                                       "SELECT COUNT(*) FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id WHERE n.is_dir=0"
                                        " AND NOT EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
                                        " WHERE v.node_id=n.id AND c.state='ok')", -1, &q, NULL) == SQLITE_OK) {
                     if (sqlite3_step(q) == SQLITE_ROW) stats->deleted_no_copy = sqlite3_column_int64(q, 0);

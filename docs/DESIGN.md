@@ -355,9 +355,9 @@ only when the catalog has lost the drive. One that is there but does not
 read (torn or garbled) is told from one that is not there
 (`bd_media_id_damaged`): the drive cannot be told, and connecting it, setting
 it up or setting it up again as wiped say so plainly and change nothing.
-On the person's yes (`brodalf-cli drive ... --new`, or `--wiped NAME`; the
-window calls `bd_media_id_set_aside`) it is moved aside as
-`BRODALF.media.damaged` (`.damaged-2` and on: never over a file), never
+On the person's yes (`brodalf-cli drive ... --new`, `--wiped NAME` or
+`--same NAME`; the window calls `bd_media_id_set_aside`) it is moved aside
+as `BRODALF.media.damaged` (`.damaged-2` and on: never over a file), never
 deleted, and the setup goes on as for a disk with none.
 
 Copies carry the original file's modified time, and so do restored files
@@ -383,6 +383,26 @@ catalog saved so before its ID file is written back: a power cut in
 between leaves a disk not yet known again (set it up again), never the
 drive known again with copies that count but are gone.
 
+A disk the user says is a known drive whose ID file was lost or damaged
+but whose folder for this catalog is still on it (`bd_media_id_rewrite`,
+`brodalf-cli drive ... --same NAME`) gets its ID file written back. Its
+copies keep counting, but every one is due for a read back, as if never
+read back since it was written (`copies.last_full_check_ms` cleared), and
+the catalog is saved so before the ID file is written: a power cut in
+between leaves the disk not known (as before) with copies due for a read
+back, never the drive known again with copies counted as read back that
+were not since. The command line says to read them back with `verify
+<catalog> <root> --unread`. It is refused, with nothing changed, on a
+disk without this catalog's folder (`BD_ERR_NOT_FOUND`: that is a wiped
+drive or another disk), on one with an ID file (`BD_ERR_EXISTS`), and
+while the drive is plugged in elsewhere with its ID file
+(`BD_ERR_EXISTS`: the disk is another one, a copy). A disk whose serial
+number is not the drive's is told when its hardware is read, as when a
+drive is plugged in: its copies stop counting until a check of every
+copy on it. A disk with this catalog's folder and no ID file is not set
+up as a new drive unasked: the command line says to give `--same NAME`
+or `--new`.
+
 The drive test (`src/drivetest.c`: test data written, the drive plugged in
 again, read back) saves the catalog itself at each step where the drive
 changes for it, so a power cut never leaves a saved catalog that the drive
@@ -390,13 +410,16 @@ contradicts: a new test's seed, and that no earlier test waits, before its
 first test file is written (a catalog still waiting for the earlier test
 would read the new data with the old seed and fail a good drive); how much
 was written once it is; a result (read back, or the drive refusing the
-data) before its test files are removed; a test forgotten when its data is
-removed by hand. Only test data that reads back wrong or short fails a
-drive. When the test folder, or every one of its files, is gone from a
-drive that is plugged in, or none was recorded as written (a cut during
+data) before its test files are removed; a test forgotten, and saved so,
+before any of its files is removed, by hand or by a new test (a save that
+fails leaves every test file there). Only test data that is there and
+reads back wrong or short fails a drive. When the test folder, or some
+or all of its files, are gone from a drive that is plugged in and those
+there read back right, or none was recorded as written (a cut during
 the write), there is nothing to read back: `bd_drive_test_read` says the
 test data is gone, test it again (`BD_ERR_NOT_FOUND`, `data_gone`), and
-forgets the test, so the drive is as before it. The window app says so
+forgets the test, so the drive is as before it. Files gone from a drive
+that is no longer there are the drive gone (`BD_ERR_DRIVE_GONE`). The window app says so
 as no failure (the job panel: "The test data is gone from the drive")
 and asks whether to write the test data again; the command line says to
 run `drive-test ... write` again.
@@ -490,7 +513,11 @@ the next copy take `<path>.1.brodalf-tmp`, and so on. On a drive, one left
 by a copy that stopped before (a power cut, an unplugged drive) is
 BRODALF's own and is removed and the name used, as it was always written
 over, but only when no copy row has that path and no file the catalog
-knows has that name, nor that of a copy of it kept alongside: a user's
+knows has that name, nor that of a copy of it kept alongside, in any
+letter case where names ignore it (`bd_case_key`: folded as Windows folds
+names, and past ASCII too, so `É.brodalf-tmp` and `é.brodalf-tmp` are one
+name; the copies' paths on the drive, folded, are kept per drive and read
+again only for rows added since): a user's
 file named `x.brodalf-tmp` is backed up like any other, and the file there
 may be its copy, recorded or not (`bd_media_remove_leftovers` leaves those
 too). Forgetting deleted files keeps their copies on the drives, so the
@@ -572,8 +599,13 @@ few waits on the disk as the system allows:
   matches). A single rename (`bd_rename_replace`, `bd_rename_noreplace`:
   the catalog's save, the drive's ID file, the lists on a drive) is
   written through and then, on this PC, the file is flushed by its new
-  name (on FAT and exFAT the volume whole); if that fails the rename
-  reports a failure, though the file has its new name.
+  name (on FAT and exFAT the volume whole). A file that cannot be opened
+  to write (read-only, or in use without sharing) is not taken as
+  flushed: its folder is flushed instead (on NTFS that writes out the log
+  with the rename in it; on FAT and exFAT the volume whole). If that
+  fails the rename gives -2 (errno `EIO`): renamed, but not confirmed to
+  last. Every caller tells that from -1 (not renamed): the file has its
+  new name, so nothing that waited for it is removed as if it had none.
   Folders made new: a file's flush or rename writes out its own name in
   its folder, but not the name of a folder made new above it, and on FAT
   and exFAT a flush of any folder but the top one does nothing. So
@@ -585,10 +617,19 @@ few waits on the disk as the system allows:
   volume is flushed whole through its top folder too; threads share that
   flush, one begun after the folders were made serving them all. A
   folder made that cannot be noted (it cannot be opened just after) may
-  still be used by the next file, so from then on, in this run, nothing
+  still be used by the next file, so it is kept as lost, and nothing
   counts on a volume whose new folders are flushed on their own (any but
-  NTFS, FAT and exFAT), since that folder may be on it; on FAT and exFAT
-  the volume flushed whole for every group and rename makes it last.
+  NTFS, FAT and exFAT), since that folder may be on it, until it is no
+  longer lost: each such flush looks at it again first, and noted then,
+  or gone with every folder above it (the drive unplugged), it stops
+  nothing more. Before, it stopped them for the rest of the run, which in
+  the window app lasts until it is closed. A folder gone already when it
+  is noted (another thread removed it, empty, after a move) is not lost:
+  the nearest folder above it, which may have been made with it, is
+  noted instead. On FAT and exFAT the volume flushed whole for every
+  group and rename makes it last. A flush of a file's data alone
+  (`NtFlushBuffersFileEx`, NTFS) that fails gives the error Windows maps
+  its status to, so a write-protected or full disk says so.
   NTFS logs new folders and needs none of this. Folders made by another
   run (one that was stopped before they were written out) are not noted;
   copies found in them are recorded only after `bd_fsync_volume` (above).
@@ -721,7 +762,8 @@ how many points):
   a backup of changes, an encrypted backup, a restore and one with
   `--keep-both` into a folder with files in the way, a check and
   `verify --unread`, adding a drive and setting one up again with
-  `--wiped`, recovering the catalog from a drive, a scan (only the
+  `--wiped`, or with `--same` (its ID file gone, its copies there),
+  recovering the catalog from a drive, a scan (only the
   catalog's folder may change), `leftovers --remove --yes` (only
   `.brodalf-tmp` files older than an hour go, never a copy of a file so
   named), the drive test writing and reading (`CRASHFS_FREE_BYTES` has
@@ -790,13 +832,20 @@ flushed and renamed into place as each job starts, rewritten as each of
 several ends and removed when the last one ends, however it ended, so
 only a power cut, a crash or the program being ended leaves it. A marker
 that cannot be written or removed never stops a job; it is logged once.
-The folder is not flushed after the marker is removed: a job ends before
-the catalog with its results is saved, and that save, in the same folder,
-makes the removal last with it (POSIX: its rename flushes the folder;
-Windows: NTFS's log, or a FAT volume flushed whole). Flushed at once, a
-power cut between the job's end and the save would lose its results and
-the marker that says so; unflushed, where the save fails, a cut soon
-after may say a job was cut short whose results were indeed not saved.
+When the last job ends with results not saved yet, the folder is not
+flushed after the marker is removed: the save of those results, in the
+same folder, makes the removal last with it (POSIX: its rename flushes
+the folder; Windows: NTFS's log, or a FAT volume flushed whole). Flushed
+at once, a power cut between the job's end and the save would lose its
+results and the marker that says so; unflushed, where the save fails, a
+cut soon after may say a job was cut short whose results were indeed not
+saved. When nothing waits to be saved (the job saved its results itself,
+as the drive test does, or changed nothing), no save follows, so the
+removal is made to last at once (`bd_removal_lasts`: the folder flushed;
+on Windows on FAT the volume whole, on a share the server's), and a cut
+later never says a job finished was cut short. A scan leaves the marker
+and its `.job.brodalf-tmp` alone, as the catalog's own files (with
+`.lock` and `.saving`), when the catalog is in a backup root.
 UTF-8 text, lines ending in `\n`:
 
     BRODALF jobs running, format 1
@@ -830,9 +879,17 @@ The command line saves before it says what a command changed (a backup,
 a check, the drive test, setting a drive up, drive-lost, drive-found,
 the target, a passphrase, a recovery key, encrypting the file), so a
 change said and then lost to a failed save is never believed done; a
-recovery key is shown only once the catalog keeping it is saved. On
+recovery key is shown only once the catalog keeping it is saved. A save
+the disk did not confirm (`BD_ERR_NOT_CONFIRMED`) is tried once more;
+when that is not confirmed either, the command says what it did is in the
+catalog file but may not last a power cut soon, that a scan saves the
+catalog again, and makes no error report (the disk's, not a fault in
+BRODALF); a change of keys is then not put back, since the file holds the
+new ones, and the key or sheet that goes with it is shown and kept. On
 Windows Ctrl+Break, the console closing, signing out and shutting down
 stop a job between files as Ctrl+C does, and what it finished is saved.
+The handler reaches the open catalog under a lock that closing takes
+too, so it never stops a catalog being closed or freed.
 
 ## The .brodalf file
 
@@ -863,7 +920,16 @@ exclusively and removed on close. Saving
 writes a new file and swaps it in atomically: `<file>.saving`, flushed,
 then renamed over the file. On FAT and exFAT, where Windows replaces a
 file by removing it and then renaming the new one, a power cut or a crash
-between the two leaves `<file>.saving` alone. Opening a catalog that is
+between the two leaves `<file>.saving` alone. A save whose rename the disk
+did not confirm, or that cannot tell whether the file took the save,
+gives `BD_ERR_NOT_CONFIRMED` and leaves the catalog unsaved, so the next
+save writes it again: the file holds this save (or `<file>.saving` does,
+when the file that was there is gone and the save could not take its
+place: it is never removed then, and opening the catalog finishes it).
+`.saving` is removed only when the file at its place is still there or
+there was none before. A save to the catalog's own path first gives a
+lone `.saving` the catalog's name (never over a file), as an open does,
+so a save cut short is never written over. Opening a catalog that is
 not there but whose `.saving` is reads that save through (its header,
 every byte of its stream unpacked against its checksum, and SQLite's
 `quick_check`) and, only if all of that holds, gives it the catalog's
@@ -919,7 +985,12 @@ database from a backup drive" looks on every drive letter (C: to Z:, not
 CD drives), offers the newest copy of each catalog, or a folder the user
 picks, and `bd_catalog_recover` copies it to a new file the user names
 (never over an existing one; written as `<name>.recovering` and renamed at
-the end). It is then opened as usual (passphrase asked if the copy is
+the end). Where `<name>.saving` is there, a save of a catalog at that
+name was cut short: the recover is refused (`BD_ERR_EXISTS`), since
+opening that catalog finishes the save and a recovered file in its place
+would keep it from doing so; the command line says to open it, or to
+recover to another name. A rename the disk did not confirm gives
+`BD_ERR_NOT_CONFIRMED`. It is then opened as usual (passphrase asked if the copy is
 encrypted), which scans the backup roots.
 
 A backup root whose folder is not there, and is not found by its files, is

@@ -1182,10 +1182,25 @@ typedef struct {
     hash_pool *pool;
     char *own_keys[12]; /* the open database and its side files, when in this root */
     int n_own_keys;
+    /* The folder the last entry was in, and its node: the walk hands over
+     * a folder's entries together, so it is looked up once per folder.
+     * Forgotten when a folder's node is added or renamed. */
+    char *parent_dir;
+    int64_t parent_id;
 } scan_ctx;
+
+static void forget_parent(scan_ctx *c)
+{
+    free(c->parent_dir);
+    c->parent_dir = NULL;
+}
 
 static int64_t lookup_parent(scan_ctx *c, const char *rel)
 {
+    const char *slash = strrchr(rel, '/');
+    if (!slash || slash == rel) return 0;
+    size_t len = (size_t)(slash - rel);
+    if (c->parent_dir && strlen(c->parent_dir) == len && memcmp(c->parent_dir, rel, len) == 0) return c->parent_id;
     char *dir = bd_rel_dirname(rel);
     int64_t id = 0;
     if (dir && *dir) {
@@ -1193,8 +1208,15 @@ static int64_t lookup_parent(scan_ctx *c, const char *rel)
         sqlite3_bind_int64(c->find_parent, 1, c->source_id);
         sqlite3_bind_text(c->find_parent, 2, dir, -1, SQLITE_TRANSIENT);
         if (sqlite3_step(c->find_parent) == SQLITE_ROW) id = sqlite3_column_int64(c->find_parent, 0);
+        sqlite3_reset(c->find_parent);
     }
-    free(dir);
+    forget_parent(c);
+    if (dir && strlen(dir) == len) {
+        c->parent_dir = dir;
+        c->parent_id = id;
+    } else {
+        free(dir);
+    }
     return id;
 }
 
@@ -1855,6 +1877,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
             sqlite3_bind_text(c->rename_node, 2, bd_rel_basename(rel), -1, SQLITE_TRANSIENT);
             sqlite3_bind_int64(c->rename_node, 3, node_id);
             if (sqlite3_step(c->rename_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
+            forget_parent(c);
         }
         sqlite3_reset(c->find_case);
     }
@@ -1877,6 +1900,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_bind_int64(c->insert_node, 8, st->btime_ns);
         if (sqlite3_step(c->insert_node) != SQLITE_DONE) { free(key); c->db_error = 1; return 1; }
         node_id = sqlite3_last_insert_rowid(c->cat->db);
+        if (st->is_dir) forget_parent(c);
         if (!st->is_dir) {
             c->inserted_files++;
             /* Perhaps a file moved here: matched after the scan. */
@@ -2451,6 +2475,7 @@ done:
     for (size_t i = 0; i < c.failed_len; i++) free(c.failed_dirs[i]);
     free(c.failed_dirs);
     for (int i = 0; i < c.n_own_keys; i++) free(c.own_keys[i]);
+    forget_parent(&c);
     skip_free(&own);
     return s;
 }

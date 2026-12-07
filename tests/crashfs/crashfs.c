@@ -14,10 +14,14 @@
  * opened for writing under a watched folder is made with fopencookie and
  * its writes come through write() here; fileno() gives its descriptor.
  *
- * CRASHFS_LOG: the file the record goes to (made new; required).
+ * CRASHFS_LOG: the file the record goes to (made new). Without it nothing
+ * is recorded, and only CRASHFS_FREE_BYTES below is done.
  * CRASHFS_FSTYPE=fat: fstatfs and statfs on a watched file or folder say
  * FAT, so BRODALF takes its path for file systems whose syncfs it does not
  * trust (an fsync per file and folder) and that path is tested too.
+ * CRASHFS_FREE_BYTES=N: statvfs on a watched file or folder says N bytes
+ * are free, so the drive test, which fills a drive's free space, writes a
+ * few megabytes and not the whole disk the folders are on.
  *
  * A record is a line of fields separated by tabs; a write's bytes follow
  * its line. Calls it cannot follow on a watched file (mmap for writing,
@@ -37,6 +41,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
+#include <sys/statvfs.h>
 #include <sys/uio.h>
 #include <unistd.h>
 
@@ -46,6 +51,10 @@
 static pthread_mutex_t g_lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
 static int g_log = -1;
 static int g_fat = 0;
+static long long g_free = -1; /* CRASHFS_FREE_BYTES; -1: not set */
+static char *g_free_watch[MAX_WATCH]; /* the watched folders, for it */
+static size_t g_free_len[MAX_WATCH];
+static int g_nfree = 0;
 static char *g_watch[MAX_WATCH];
 static size_t g_watch_len[MAX_WATCH];
 static int g_nwatch = 0;
@@ -107,6 +116,8 @@ REAL(int, fallocate, (int, int, off_t, off_t));
 REAL(int, posix_fallocate, (int, off_t, off_t));
 REAL(ssize_t, copy_file_range, (int, loff_t *, int, loff_t *, size_t, unsigned int));
 REAL(ssize_t, sendfile, (int, int, off_t *, size_t));
+REAL(int, statvfs, (const char *, struct statvfs *));
+REAL(int, statvfs64, (const char *, struct statvfs64 *));
 
 static void *next_sym(const char *name)
 {
@@ -136,20 +147,29 @@ __attribute__((constructor)) static void crashfs_init(void)
     LOAD(unlink); LOAD(unlinkat); LOAD(remove); LOAD(mkdir); LOAD(mkdirat); LOAD(rmdir); LOAD(futimens);
     LOAD(utimensat); LOAD(fopen); LOAD(fopen64); LOAD(fdopen); LOAD(fileno); LOAD(dup); LOAD(dup2); LOAD(dup3);
     LOAD(fstatfs); LOAD(fstatfs64); LOAD(statfs); LOAD(statfs64); LOAD(mmap); LOAD(mmap64); LOAD(fallocate);
-    LOAD(posix_fallocate); LOAD(copy_file_range); LOAD(sendfile);
+    LOAD(posix_fallocate); LOAD(copy_file_range); LOAD(sendfile); LOAD(statvfs); LOAD(statvfs64);
     const char *log = getenv("CRASHFS_LOG"), *watch = getenv("CRASHFS_WATCH"), *fs = getenv("CRASHFS_FSTYPE");
-    if (!log || !watch) die("CRASHFS_LOG and CRASHFS_WATCH are needed");
+    const char *free_bytes = getenv("CRASHFS_FREE_BYTES");
+    if (!watch) die("CRASHFS_WATCH is needed");
+    if (!log && !free_bytes) die("CRASHFS_LOG or CRASHFS_FREE_BYTES is needed");
     g_fat = fs && strcmp(fs, "fat") == 0;
+    if (free_bytes) g_free = atoll(free_bytes);
     char *w = strdup(watch);
     for (char *save = NULL, *tok = strtok_r(w, ":", &save); tok; tok = strtok_r(NULL, ":", &save)) {
-        if (g_nwatch == MAX_WATCH) die("too many watched folders");
+        if (g_nfree == MAX_WATCH) die("too many watched folders");
         char *r = realpath(tok, NULL);
         if (!r) die("a watched folder is not there");
-        g_watch[g_nwatch] = r;
-        g_watch_len[g_nwatch] = strlen(r);
-        g_nwatch++;
+        g_free_watch[g_nfree] = r;
+        g_free_len[g_nfree] = strlen(r);
+        g_nfree++;
     }
     free(w);
+    if (!log) return; /* nothing watched for the record: every call goes straight through */
+    for (int i = 0; i < g_nfree; i++) {
+        g_watch[i] = g_free_watch[i];
+        g_watch_len[i] = g_free_len[i];
+    }
+    g_nwatch = g_nfree;
     g_log = real_open(log, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (g_log < 0) die("cannot write CRASHFS_LOG");
     /* Out of the way of the descriptors the program uses. */
@@ -825,6 +845,38 @@ int statfs64(const char *p, struct statfs64 *b)
     char abs[PATH_MAX];
     int rc = real_statfs64(p, b);
     if (rc == 0 && g_fat && full_path(AT_FDCWD, p, abs) == 0 && watched(abs)) b->f_type = MSDOS_MAGIC;
+    return rc;
+}
+
+static void fake_free(const char *p, unsigned long frsize, fsblkcnt_t *bfree, fsblkcnt_t *bavail)
+{
+    char abs[PATH_MAX];
+    if (g_free < 0 || !frsize || full_path(AT_FDCWD, p, abs) != 0) return;
+    for (int i = 0; i < g_nfree; i++) {
+        size_t n = g_free_len[i];
+        if (strncmp(abs, g_free_watch[i], n) == 0 && (abs[n] == '\0' || abs[n] == '/')) {
+            *bfree = *bavail = (fsblkcnt_t)(g_free / (long long)frsize);
+            return;
+        }
+    }
+}
+int statvfs(const char *p, struct statvfs *b)
+{
+    INIT();
+    int rc = real_statvfs(p, b);
+    if (rc == 0) fake_free(p, b->f_frsize, &b->f_bfree, &b->f_bavail);
+    return rc;
+}
+int statvfs64(const char *p, struct statvfs64 *b)
+{
+    INIT();
+    int rc = real_statvfs64(p, b);
+    if (rc == 0) {
+        fsblkcnt_t f = (fsblkcnt_t)b->f_bfree, a = (fsblkcnt_t)b->f_bavail;
+        fake_free(p, b->f_frsize, &f, &a);
+        b->f_bfree = f;
+        b->f_bavail = a;
+    }
     return rc;
 }
 

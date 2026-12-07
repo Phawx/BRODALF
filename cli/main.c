@@ -2973,6 +2973,11 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     return -1;
 }
 
+/* A command that only reads saves only what is more than readings: a
+ * drive given with --drive leaves its free space and health figures to be
+ * read again next time, not saved as a new revision (bd_catalog_save_changes). */
+#define SAVE_CHANGES 2
+
 static int run(int argc, char **argv)
 {
     g_json = has_flag(argc, argv, "--json");
@@ -3038,7 +3043,7 @@ static int run(int argc, char **argv)
     /* A wrong passphrase or a file that is not a catalog: not a fault. */
     if (os == BD_ERR_PASSPHRASE || os == BD_ERR_FORMAT) return refuse(NULL, bd_open_error());
     if (os != BD_OK) return die(NULL, "cannot open catalog");
-    int save = 0;
+    int save = 0; /* 1: save; SAVE_CHANGES: save only more than readings */
     int problems = 0; /* done, but with something to look at: exit 2 */
     g_cat = cat;
     signal(SIGINT, on_interrupt);
@@ -3359,7 +3364,7 @@ static int run(int argc, char **argv)
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "search failed");
         if (!found && !g_json) puts("nothing matches");
-        save = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "target") == 0) {
         bd_target t;
         bd_target_get(cat, &t);
@@ -3895,7 +3900,7 @@ static int run(int argc, char **argv)
             int rc = cmd_backup(cat, argc, argv, pos, npos, &problems);
             if (rc >= 0) return rc;
         }
-        save = 1;
+        save = strcmp(cmd, "preview") == 0 ? SAVE_CHANGES : 1;
     } else if (strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 || strcmp(cmd, "encrypt-folder") == 0 ||
                strcmp(cmd, "plain-folder") == 0) {
         if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
@@ -4044,7 +4049,7 @@ static int run(int argc, char **argv)
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
         else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted");
-        save = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "versions") == 0) {
         if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
         if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
@@ -4055,7 +4060,7 @@ static int run(int argc, char **argv)
         if (g_json) J_ARR(NULL);
         bd_list_copies(cat, node_id, print_copy, NULL);
         if (g_json) J_END_ARR();
-        save = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0) {
         int one = strcmp(cmd, "restore-version") == 0;
         if (npos < (one ? 4 : 1)) { usage(); bd_catalog_close(cat); return 1; }
@@ -4212,7 +4217,7 @@ static int run(int argc, char **argv)
                 printf("this needs %s, but only %s is free at --dest: free up space or restore somewhere else\n", a, b);
             }
         }
-        save = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
         bd_risk_stats rs;
         if (bd_list_at_risk(cat, 0, NULL, NULL, &rs) != BD_OK) return die(cat, "cannot work out what needs backing up");
@@ -4314,7 +4319,8 @@ static int run(int argc, char **argv)
                 "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
                 "files already in the catalog that %s leaves out are marked deleted at the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
-    if (save && bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+    if (save && (save == SAVE_CHANGES ? bd_catalog_save_changes(cat) : bd_catalog_save(cat)) != BD_OK)
+        return die(cat, "cannot save catalog");
     g_cat = NULL;
     bd_catalog_close(cat);
     return problems ? 2 : 0;

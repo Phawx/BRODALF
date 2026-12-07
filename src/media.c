@@ -928,8 +928,29 @@ char *bd_media_find_elsewhere(bd_catalog *cat, int64_t media_id, bd_log_fn log, 
     return found;
 }
 
+/* What, of a drive's rows, bears on whether its copies count: its hardware
+ * as read, but not the figures that change with use, and whether it is
+ * suspect. sqlite3_free it. */
+static char *counting_state(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    char *state = NULL;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COALESCE((SELECT quote(vendor)||quote(model)||quote(serial)||quote(firmware)||quote(bus)"
+                           "||quote(disk_bytes)||quote(volume_name)||quote(volume_serial)||quote(filesystem)||quote(smart)"
+                           "||quote(health) FROM media_hardware WHERE media_id=?1),'')||'|'||"
+                           "COALESCE((SELECT quote(why)||quote(root)||quote(other_root) FROM media_suspect WHERE media_id=?1),'')",
+                           -1, &q, NULL) != SQLITE_OK)
+        return NULL;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) state = sqlite3_mprintf("%s", (const char *)sqlite3_column_text(q, 0));
+    sqlite3_finalize(q);
+    return state;
+}
+
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
+    int64_t before = cat->changes;
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file mf;
@@ -949,7 +970,9 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
         if (mf.secondary) media_set_secondary(cat, id);
         if (mf.hide_names) media_set_hide_names(cat, id);
         bd_logf(log, log_ctx, "re-registered drive \"%s\"", mf.label);
+        before = -1;
     }
+    char *state = before >= 0 ? counting_state(cat, id) : NULL;
     /* Plugged in somewhere else too, with the same ID file there: two disks
      * at once, one most likely a clone of the other. */
     char *was = bd_connected_root(cat, id);
@@ -961,7 +984,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     }
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
-    if (s != BD_OK) return s;
+    if (s != BD_OK) { sqlite3_free(state); return s; }
     /* A rename in the app reaches the drive's ID file here. */
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
@@ -975,6 +998,14 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
         sqlite3_finalize(q);
     }
     read_hardware(cat, id, root, log, log_ctx);
+    /* Where it is, its free space and its health figures are readings, to
+     * be taken again next time: no change that needs saving of its own.
+     * One that changes what counts on it (a new disk, failing health, a
+     * clone) is. */
+    char *now = state ? counting_state(cat, id) : NULL;
+    if (now && strcmp(now, state) == 0) bd_catalog_noted(cat, before);
+    sqlite3_free(now);
+    sqlite3_free(state);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }

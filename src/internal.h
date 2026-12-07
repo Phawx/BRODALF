@@ -49,8 +49,9 @@ struct bd_catalog {
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
     int64_t copies_noted_at;
-    /* The same for every such note (bd_catalog_noted): while nothing else
-     * changed, bd_catalog_save_changes has nothing it needs to save. */
+    /* The same for every such note and for the readings taken as a drive
+     * is plugged in (bd_catalog_noted): while nothing else changed,
+     * bd_catalog_save_changes has nothing it needs to save. */
     int64_t noted_at;
     int failure_noted; /* a failed copy of the database is noted, not yet saved */
 };
@@ -347,7 +348,7 @@ bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest);
  * encrypted or not as encrypt says, so bd_catalog_copy_saved gives what
  * bd_catalog_save_to(cat, dest, encrypt) would. */
 int bd_catalog_saved_as(bd_catalog *cat, int encrypt);
-/* What changed since before (cat->changes then) is only notes
+/* What changed since before (cat->changes then) is only notes and readings
  * (bd_catalog_save_changes): call right after writing them. */
 void bd_catalog_noted(bd_catalog *cat, int64_t before);
 

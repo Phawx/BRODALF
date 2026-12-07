@@ -939,9 +939,11 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - Scan, backup, check and restore run one at a time on a worker thread, which
   reports progress and saves the catalog after each job
   (`bd_catalog_save_changes`), unless all that changed is the note of which
-  copy of the database went on which drive: that goes with the next save,
-  or the one as the database closes, and if the PC loses power first the
-  drives still hold their copies. A copy that failed is always saved. The tree is
+  copy of the database went on which drive, or what plugging a drive in read
+  off it (where it is, its free space, its health figures): those go with
+  the next save, or the one as the database closes, and if the PC loses
+  power first the drives still hold their copies. A copy that failed, a new
+  disk, failing health or a clone are always saved. The tree is
   refreshed when a job ends and cannot be expanded while one runs, since the
   catalog belongs to the worker then. The reverse holds too: while the UI
   thread is in a command or in what follows a job (its end-of-job prompts),

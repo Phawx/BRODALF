@@ -4233,9 +4233,10 @@ static DWORD WINAPI worker(LPVOID arg)
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped: %ls"), e ? e : T(L"unknown error"));
         free(e);
     }
-    /* Which database copies went on which drives goes with the next save
-     * or the one as the database closes: the copies on the drives are of
-     * the database as it is saved. */
+    /* Which database copies went on which drives, and what plugging a
+     * drive in read off it, go with the next save or the one as the
+     * database closes: the copies on the drives are of the database as it
+     * is saved. */
     if (bd_catalog_save_changes(g_cat) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         if (j->status == BD_OK) {

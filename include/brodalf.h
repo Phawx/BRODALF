@@ -122,10 +122,12 @@ int bd_catalog_file_needs_passphrase(const char *path);
  * does bd_catalog_mark_changed; a catalog file that is not there is always
  * written. A save that fails leaves the changes unsaved for the next one. */
 bd_status bd_catalog_save(bd_catalog *cat);
-/* bd_catalog_save, unless all that changed since the last save is the
- * note of which copies of the database went on which drives: that goes
- * with the next save, and until then the database on a drive is still the
- * one saved. A failed copy of the database is always saved. */
+/* bd_catalog_save, unless all that changed since the last save is notes
+ * and readings: which copies of the database went on which drives, and
+ * what plugging a drive in read off it (where it is, its free space, its
+ * health figures). Those go with the next save, or are read again; until
+ * then the database on a drive is still the one saved. A failed copy of
+ * the database is always saved. */
 bd_status bd_catalog_save_changes(bd_catalog *cat);
 /* 1 if bd_catalog_save has something to write, 0 if not. */
 int bd_catalog_unsaved(bd_catalog *cat);

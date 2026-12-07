@@ -1,7 +1,7 @@
 /* The database's saves and its copies on the drives (reviews/flow-critique-0.16.md,
  * part 3): a drive's copy of the database is the file the save just wrote,
  * copied as it is, when that is what it would be; the note of which copy
- * went where waits for the next save. */
+ * went where, and what plugging a drive in reads, wait for the next save. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -246,6 +246,10 @@ static void test_note_waits(void)
     REQUIRE_OK(bd_catalog_open(at("n/db.brodalf"), &cat), NULL);
     CHECK(bd_catalog_revision(cat) == rev);
     REQUIRE_OK(bd_media_connect(cat, at("n/A"), &a, quiet, NULL), cat);
+    /* Plugging the drive in is a reading: nothing to save either. */
+    REQUIRE_OK(bd_catalog_save_changes(cat), cat);
+    CHECK(bd_catalog_revision(cat) == rev);
+    CHECK(same_bytes(at("n/db.brodalf"), copy_of_revision(cat, at("n/A"))));
     write_file(at("n-src/Docs/new.txt"), "a new file");
     bd_scan_stats ss;
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);

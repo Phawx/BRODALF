@@ -739,6 +739,10 @@ static int g_close_after, g_running_kind;
  * meanwhile, such as a drive being plugged in, wait in the queue and start
  * when the UI is done. */
 static int g_ui_depth;
+/* A first passphrase is set but could not be saved yet: no backup or
+ * compression starts until it is (keys_saved_before_job), so nothing is
+ * encrypted with a key a power cut could take away. */
+static int g_keys_unsaved;
 /* The keyboard: the shortcuts in the menus, the control that had the
  * focus when the window was last active, and the one that had it when a
  * job started (it gets it back when the job ends). */
@@ -1767,6 +1771,9 @@ typedef struct job {
     int64_t roots_back;    /* scan: roots found somewhere else whose old folder is back */
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
+    int no_save;        /* refresh: only the figures, after a save that failed and the person said Not now */
+    int save_failed;    /* the save after the job failed: 1 after a job that went well, 2 after one that did not */
+    wchar_t save_why[600]; /* and why, as the engine said it */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
     int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
     int next_rows;      /* whether the tab showed: then its rows are read with the figures */
@@ -2827,8 +2834,28 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 
 /* The warnings, under the header: each with a title, a sentence and up
  * to two buttons. */
-enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED };
+enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
+       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
+
+/* A job the database's last session left cut short by a power cut, a
+ * crash or a forced end (bd_catalog_job_cut), as found when the database
+ * opened. Its warning offers the step that makes sure of what it did,
+ * and starts nothing; it goes when closed, when its step is taken, or with
+ * the database. */
+enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST };
+static struct {
+    int active, kind, count;
+    int64_t media_id; /* the drive, when its name says which one it is; 0 not known */
+    int64_t started_ms;
+    wchar_t drive[300];         /* its name when the job started */
+    wchar_t where[MAX_PATH * 2]; /* a restore: where it was writing */
+    wchar_t key[80];
+} g_cut;
+static int g_cut_told;               /* told this session: the note after a shutdown is not told again for it */
+static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
+static void cut_warning(void);
+static void shadow_left_warning(void);
 typedef struct {
     int tone, glyph;
     wchar_t title[200], text[900], btn[2][120], key[80];
@@ -2848,7 +2875,8 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE };
+static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
 static int g_jp_act[2];
@@ -4214,6 +4242,32 @@ static DWORD WINAPI worker(LPVOID arg)
             else swprintf(g_job_dest, 400, T(L"Restoring into %ls"), dw ? dw : L"");
             free(dw);
         }
+        /* A power cut, a crash or a forced shutdown in the middle of it
+         * leaves something to continue from: the restore is kept as the one
+         * that waits, and saved, before it starts. How it ends decides
+         * below what stays; a restore that waited before it, if another
+         * one, is put back. */
+        bd_restore_pending before;
+        int had_before = 0, same_before = 0, kept_early = 0;
+        memset(&before, 0, sizeof(before));
+        if (!j->version_id && !j->n_picks && j->dest) {
+            const char *rel0 = j->rel ? j->rel : "";
+            if (bd_restore_pending_get(g_cat, &before) == BD_OK) {
+                had_before = 1;
+                same_before = before.source_id == j->source_id && strcmp(before.rel_prefix, rel0) == 0 && strcmp(before.dest, j->dest) == 0;
+            }
+            if (bd_restore_pending_set(g_cat, j->source_id, rel0, j->dest, &ro, j->offer_root) == BD_OK) {
+                kept_early = 1;
+                if (bd_catalog_save(g_cat) != BD_OK) {
+                    wchar_t *e = widen(bd_catalog_error(g_cat)), line[1200];
+                    swprintf(line, 1200, T(L"The database could not be saved before the restore, so a power cut during it would leave "
+                                           L"nothing to continue from: %ls"),
+                             e ? e : T(L"unknown error"));
+                    free(e);
+                    post_text(WM_APP_LOG, line);
+                }
+            }
+        }
         if (j->version_id) {
             s = bd_restore_version_ex(g_cat, j->version_id, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
@@ -4288,22 +4342,23 @@ static DWORD WINAPI worker(LPVOID arg)
          * database, saved below: Continue goes on with it, after a restart
          * too. A restore that stopped at a full folder or an unplugged drive
          * waits the same way. The one that waited is forgotten once it is
-         * done. */
+         * done. Kept before it started (above): a restore that is done, or
+         * stopped or failed otherwise, leaves the one that waited before it
+         * as it was. */
         if (!j->version_id && !j->n_picks && j->dest) {
             const char *rel = j->rel ? j->rel : "";
             if ((s == BD_OK && (rs.files_offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE) {
                 if (bd_restore_pending_set(g_cat, j->source_id, rel, j->dest, &ro, j->offer_root) == BD_OK) j->pend = 1;
-            } else if (s == BD_OK) {
-                bd_restore_pending was;
-                if (bd_restore_pending_get(g_cat, &was) == BD_OK) {
-                    if (was.source_id == j->source_id && strcmp(was.rel_prefix, rel) == 0 && strcmp(was.dest, j->dest) == 0) {
-                        bd_restore_pending_clear(g_cat);
-                        j->pend = 2;
-                    }
-                    bd_restore_pending_free(&was);
-                }
+            } else if (had_before && !same_before) {
+                bd_restore_pending_set(g_cat, before.source_id, before.rel_prefix, before.dest, &before.opts, before.offer_root);
+            } else if (s == BD_OK && (had_before || kept_early)) {
+                bd_restore_pending_clear(g_cat);
+                if (same_before) j->pend = 2;
+            } else if (!had_before && kept_early) {
+                bd_restore_pending_clear(g_cat);
             }
         }
+        bd_restore_pending_free(&before);
         break;
     }
     }
@@ -4325,16 +4380,17 @@ static DWORD WINAPI worker(LPVOID arg)
      * figures to the scan queued behind it, which saves after every job
      * anyway; if that scan is dropped (Stop), a save takes its place
      * (stop_job). */
-    if (!j->scan_saves && bd_catalog_save_changes(g_cat) != BD_OK) {
+    /* A save that fails is no "kept": what the job did is in the window
+     * only, and the window says so and offers to try again (save_failed). */
+    if (!j->scan_saves && !j->no_save && bd_catalog_save_changes(g_cat) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        if (j->status == BD_OK) {
-            j->status = BD_ERR_IO;
-            swprintf(j->summary, SUMMARY_LEN, T(L"Could not save the database: %ls"), e ? e : T(L"unknown error"));
-        } else {
-            post_text(WM_APP_LOG, T(L"Could not save the database:"));
-            if (e) post_text(WM_APP_LOG, e);
-        }
+        swprintf(j->save_why, 600, L"%ls", e ? e : T(L"unknown error"));
         free(e);
+        j->save_failed = j->status == BD_OK ? 1 : 2;
+        /* A job's own ending is told as it was, with this added where the
+         * window shows it (unsaved_line, jp_result). */
+        if (j->kind == JOB_REFRESH)
+            swprintf(j->summary, SUMMARY_LEN, T(L"Your changes are not saved yet: the database could not be saved (%ls)."), j->save_why);
     }
     bd_catalog_set_progress(g_cat, NULL, NULL);
     /* What the window shows of the drives and files, read now while the
@@ -4428,9 +4484,22 @@ static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(
                                        N_(L"Compressing the copies on the drive..."), N_(L"Testing the drive..."),
                                        N_(L"Saving your changes and updating the figures...")};
 
+static int keys_saved_before_job(void);
+
 static void start_next_job(void)
 {
     if (g_busy || g_ui_depth || !g_queue || g_session_end) return;
+    if (g_keys_unsaved && (g_queue->kind == JOB_BACKUP || g_queue->kind == JOB_COMPRESS) && !keys_saved_before_job()) {
+        for (job **q = &g_queue; *q;) { /* the person said Not now: none of them starts */
+            if ((*q)->kind == JOB_BACKUP || (*q)->kind == JOB_COMPRESS) {
+                job *drop = *q;
+                *q = drop->next;
+                job_free(drop);
+            } else
+                q = &(*q)->next;
+        }
+        if (!g_queue) return;
+    }
     job *j = g_queue;
     g_queue = j->next;
     j->next = NULL;
@@ -4543,6 +4612,7 @@ static void enqueue(job *j)
         for (job *q = g_queue; q; q = q->next)
             if (q->kind == JOB_REFRESH && !q->pr) {
                 q->saving |= j->saving;
+                q->no_save &= j->no_save;
                 job_free(j);
                 return;
             }
@@ -4804,6 +4874,247 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
     else if (pressed == 660) show_app_log(owner);
+}
+
+/* ---- Saving, and a save that fails -------------------------------------- */
+
+/* The database could not be saved: what that means, plainly, and what to
+ * do. why is the engine's own reason. closing: 0 after a change or a job
+ * (Try again, or Not now: what was done stays in the window and goes with
+ * the next save); SAVE_CLOSING_APP or SAVE_CLOSING_DB when BRODALF or the
+ * database closes (Try again, close without saving, or Cancel to keep it
+ * open; can_keep 0 leaves Cancel out). */
+enum { SAVE_RETRY = 680, SAVE_LATER, SAVE_DROP, SAVE_KEEP };
+enum { SAVE_CLOSING_APP = 1, SAVE_CLOSING_DB };
+
+static int ask_save_failed_ex(HWND owner, const wchar_t *why, int closing, int can_keep, const wchar_t *what)
+{
+    wchar_t content[2400];
+    if (!what) what = closing ? T(L"If it closes now, the database file stays as it was last saved, and what was done since then is "
+                                      L"not in it. Your files and the copies already on your drives are not touched: a scan and a "
+                                      L"backup catch up.")
+                                  : T(L"What was just done shows in this window, but it is not in the database file yet, so a power "
+                                      L"cut now would lose it. BRODALF tries again with your next change, and when it closes.");
+    swprintf(content, 2400, L"%ls%ls%ls", why && *why ? why : L"", why && *why ? L"\n\n" : L"", what);
+    TASKDIALOG_BUTTON b[2] = {
+        {SAVE_RETRY, T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
+        {closing ? SAVE_DROP : SAVE_LATER,
+         closing == SAVE_CLOSING_APP ? T(L"Close BRODALF without saving")
+         : closing                   ? T(L"Close the database without saving")
+                                     : T(L"Not now")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = owner;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | (closing && !can_keep ? 0 : TDF_ALLOW_DIALOG_CANCELLATION);
+    tc.dwCommonButtons = closing && can_keep ? TDCBF_CANCEL_BUTTON : 0;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = T(L"The database could not be saved");
+    tc.pszContent = content;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = SAVE_RETRY;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) {
+        MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
+        return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
+    }
+    if (pressed == SAVE_RETRY || pressed == SAVE_DROP) return pressed;
+    return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
+}
+
+static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_keep)
+{
+    return ask_save_failed_ex(owner, why, closing, can_keep, NULL);
+}
+
+/* Save on this thread, with "Saving..." in the status bar while it runs.
+ * all: also what is noted but not yet worth a save of its own
+ * (bd_catalog_save_all), as the database closes. */
+static void jp_saved(void);
+
+static bd_status save_here(int all)
+{
+    status_state(T(L"Saving..."));
+    if (g_status) UpdateWindow(g_status);
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    bd_status s = all ? bd_catalog_save_all(g_cat) : bd_catalog_save(g_cat);
+    SetCursor(old);
+    status_state(s == BD_OK ? T(L"Saved") : L"");
+    if (s == BD_OK) {
+        g_keys_unsaved = 0;
+        jp_saved();
+    }
+    return s;
+}
+
+static void enqueue(job *j);
+static job *new_job(job_kind kind);
+
+/* Read the figures the window shows again, on the worker, once the command
+ * is done. no_save: after a save that failed and the person said Not now,
+ * the figures only (not the same question again). */
+static void figures_later(int no_save)
+{
+    job *j = new_job(JOB_REFRESH);
+    if (!j) return;
+    j->no_save = no_save;
+    g_ui_depth++; /* queued, not started here */
+    enqueue(j);
+    g_ui_depth--;
+    PostMessageW(g_main, WM_APP_KICK, 0, 0);
+}
+
+static void log_append(const wchar_t *text);
+
+/* A decision that changes what counts, or how copies are written, is saved
+ * before the window says it is done, the way a new passphrase is: line is
+ * what the log then says. A save that fails says plainly that nothing is
+ * saved yet and offers to try again; on Not now the log says the decision
+ * is not saved yet. 1 once it is in the database file. */
+static int save_decision_ex(const wchar_t *line, const wchar_t *what)
+{
+    for (;;) {
+        if (save_here(0) == BD_OK) {
+            if (line) log_append(line);
+            figures_later(0);
+            return 1;
+        }
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed_ex(g_main, e, 0, 0, what);
+        free(e);
+        if (c == SAVE_RETRY) continue;
+        if (line) {
+            size_t n = wcslen(line) + 300;
+            wchar_t *m = malloc(n * sizeof(wchar_t));
+            if (m) {
+                swprintf(m, n, T(L"Not saved yet (the database could not be saved): %ls"), line);
+                log_append(m);
+                free(m);
+            }
+        }
+        figures_later(1);
+        return 0;
+    }
+}
+
+static int save_decision(const wchar_t *line) { return save_decision_ex(line, NULL); }
+
+/* The passphrase and the recovery key, once changed in memory, cannot be
+ * taken back: the engine has no way to. So before either changes, what
+ * waits to be saved is saved and the file written once (it must be
+ * writable now), and the change is saved straight after. If this first
+ * save fails, nothing is changed. 1 to go on. */
+static int keys_save_first(void)
+{
+    bd_catalog_mark_changed(g_cat);
+    for (;;) {
+        if (save_here(0) == BD_OK) return 1;
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed_ex(g_main, e, 0, 0,
+                                   T(L"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it "
+                                     L"changes either, so that the change is sure to be saved."));
+        free(e);
+        if (c != SAVE_RETRY) {
+            log_append(T(L"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."));
+            return 0;
+        }
+    }
+}
+
+/* A save failed (why: the engine's reason), or Save now was pressed
+ * (save_first: try once before asking): Try again until it is saved or the
+ * person says Not now. */
+static void save_retry_ui(HWND owner, const wchar_t *why, int save_first)
+{
+    if (!g_cat) return;
+    wchar_t *e = NULL;
+    g_ui_depth++; /* nothing starts while the question is up */
+    if (save_first) {
+        if (save_here(0) == BD_OK) {
+            log_append(T(L"The database is saved."));
+            g_ui_depth--;
+            return;
+        }
+        e = widen(bd_catalog_error(g_cat));
+    }
+    for (;;) {
+        int c = ask_save_failed(owner, e ? e : why, 0, 0);
+        free(e);
+        e = NULL;
+        if (c != SAVE_RETRY) break;
+        if (save_here(0) == BD_OK) {
+            log_append(T(L"The database is saved."));
+            break;
+        }
+        e = widen(bd_catalog_error(g_cat));
+    }
+    g_ui_depth--;
+}
+
+/* Before the database closes, as BRODALF closes or another database opens
+ * (closing: SAVE_CLOSING_APP or SAVE_CLOSING_DB): save, with "Saving..."
+ * in the status bar; if that fails, Try again, close without saving, or
+ * (can_keep) keep it open. 1 to go on closing, 0 to keep it open. */
+static int save_before_close(int closing, int can_keep)
+{
+    if (!g_cat) return 1;
+    int go = 1;
+    g_ui_depth++;
+    for (;;) {
+        if (save_here(1) == BD_OK) break;
+        char *e8 = xstrdup(bd_catalog_error(g_cat));
+        bd_applog("the database could not be saved before closing: %s", e8 ? e8 : "");
+        wchar_t *e = widen(e8);
+        free(e8);
+        int c = ask_save_failed(g_main, e, closing, can_keep);
+        free(e);
+        if (c == SAVE_RETRY) continue;
+        if (c == SAVE_KEEP) go = 0;
+        else bd_applog("closing without saving, as the person chose");
+        break;
+    }
+    g_ui_depth--;
+    return go;
+}
+
+/* BRODALF closes: the database is saved first, with "Saving..." shown,
+ * and if that fails the window stays unless the person says to close
+ * without saving. 1 when the window went. */
+static int close_now(HWND hwnd)
+{
+    if (!save_before_close(SAVE_CLOSING_APP, 1)) {
+        g_close_after = 0;
+        return 0;
+    }
+    DestroyWindow(hwnd);
+    return 1;
+}
+
+/* A backup or compression is next while a first passphrase is not saved
+ * yet: saved now, or the job does not start. 1 to start it. */
+static int keys_saved_before_job(void)
+{
+    int ok = 0;
+    g_ui_depth++;
+    for (;;) {
+        if (save_here(0) == BD_OK) {
+            ok = 1;
+            break;
+        }
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed_ex(g_main, e, 0, 0,
+                                   T(L"The passphrase you set is not in the database file yet, so a power cut would lose it, and with "
+                                     L"it every copy encrypted with it. So the backup does not start until the database is saved."));
+        free(e);
+        if (c != SAVE_RETRY) break;
+    }
+    g_ui_depth--;
+    if (!ok) log_append(T(L"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."));
+    return ok;
 }
 
 /* Last resort for a crash: record where it happened, then report it. */
@@ -7469,6 +7780,10 @@ static void update_drives_label(void)
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
             warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
         }
+        /* A job the last session left cut short, and a save that opening
+         * finished: told once, as the database opened. */
+        cut_warning();
+        shadow_left_warning();
         warn_sort();
     }
     header_refresh();
@@ -9161,18 +9476,44 @@ static int set_passphrase_ui(void)
     }
     g_pass_changing = g_pass_need_current = 0;
     if (!p) return 0;
+    /* Saved first, so the save that carries it is one that can be made:
+     * once set, it cannot be taken back. */
+    if (!keys_save_first()) {
+        free_secret(p);
+        return 0;
+    }
     SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     bd_status s = bd_catalog_set_passphrase(g_cat, p);
     free_secret(p);
-    if (s == BD_OK && g_pass_catalog) s = bd_catalog_set_file_encrypted(g_cat, 1);
-    if (s == BD_OK) s = bd_catalog_save(g_cat);
     if (s != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not set the passphrase."));
         free(e);
         return 0;
     }
-    log_append(changing ? T(L"Passphrase changed.") : T(L"Passphrase set."));
+    /* The passphrase is set now, whatever follows: said so, and saved. */
+    wchar_t *file_why = NULL;
+    if (g_pass_catalog && bd_catalog_set_file_encrypted(g_cat, 1) != BD_OK) {
+        file_why = widen(bd_catalog_error(g_cat));
+        if (!file_why) file_why = _wcsdup(T(L"unknown error"));
+    }
+    int saved = save_decision_ex(
+        changing ? T(L"Passphrase changed.") : T(L"Passphrase set."),
+        changing ? T(L"The new passphrase is set in BRODALF, but it is not in the database file yet: the file still opens with the old "
+                     L"passphrase, and a power cut now would leave it that way. BRODALF tries again with your next change and when it "
+                     L"closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it.")
+                 : T(L"The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. "
+                     L"Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries "
+                     L"again with your next change, before a backup, and when it closes."));
+    if (!saved && !changing) g_keys_unsaved = 1;
+    if (file_why) {
+        wchar_t msg[1600];
+        swprintf(msg, 1600, T(L"The passphrase is set, but the database file itself is not encrypted: %ls"), file_why);
+        log_append(msg);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        free(file_why);
+    }
+    if (!saved) return 1; /* set, not saved yet: nothing goes on the drives, and no sheet is offered */
     if (changing) {
         int failed = 0, done = copy_db_to_plugged(&failed);
         wchar_t msg[600];
@@ -10731,11 +11072,14 @@ static int unknown_is_tested_drive(const wchar_t *root)
         if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"It is that drive"), T(L"It is another disk")) == IDYES) {
             if (bd_drive_test_unreadable(g_cat, w->id) == BD_OK) {
                 yes = 1;
-                ui_save();
                 swprintf(msg, 1800, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
                                       L"nothing is backed up to it. Use another drive."),
                          name);
-                log_append(msg);
+                /* Saved before it is said. */
+                if (!save_decision(msg)) {
+                    size_t k = wcslen(msg);
+                    swprintf(msg + k, 1800 - k, L"\n\n%ls", T(L"This is not saved yet: the database could not be saved."));
+                }
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
                 update_drives_label();
             } else {
@@ -10931,15 +11275,35 @@ static void settings_command(int cmd)
         int on = !bd_catalog_file_encrypted(g_cat);
         if (on && !unlock_ui(T(L"Enter the passphrase to encrypt the database file."))) return;
         bd_status s = bd_catalog_set_file_encrypted(g_cat, on);
-        if (s == BD_OK) s = bd_catalog_save(g_cat);
         if (s != BD_OK) {
             wchar_t *e = widen(bd_catalog_error(g_cat));
             report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not change the database encryption."));
             free(e);
             return;
         }
-        log_append(on ? T(L"The database file is now encrypted. BRODALF will ask for the passphrase when it opens.")
-                      : T(L"The database file is no longer encrypted."));
+        /* All or nothing: saved now, or taken back. */
+        for (;;) {
+            if (save_here(0) == BD_OK) {
+                log_append(on ? T(L"The database file is now encrypted. BRODALF will ask for the passphrase when it opens.")
+                              : T(L"The database file is no longer encrypted."));
+                figures_later(0);
+                break;
+            }
+            wchar_t *e = widen(bd_catalog_error(g_cat));
+            int c = ask_save_failed_ex(g_main, e, 0, 0, on ? T(L"So the database file is not encrypted: it stays as it was.")
+                                                           : T(L"So the database file stays encrypted, as it was."));
+            free(e);
+            if (c == SAVE_RETRY) continue;
+            if (bd_catalog_set_file_encrypted(g_cat, !on) == BD_OK)
+                log_append(on ? T(L"The database file was not encrypted: the database could not be saved.")
+                              : T(L"The database file stays encrypted: the database could not be saved."));
+            else { /* turning it back on needs the passphrase entered */
+                wchar_t m[600];
+                swprintf(m, 600, T(L"Not saved yet (the database could not be saved): %ls"), T(L"The database file is no longer encrypted."));
+                log_append(m);
+            }
+            break;
+        }
     } else if (cmd == ID_MENU_LOCK) {
         bd_catalog_lock_key(g_cat);
         log_append(T(L"Passphrase forgotten. BRODALF will ask for it again when it needs it."));
@@ -11445,6 +11809,13 @@ static void cmd_sheet(int with_key)
     }
 
     int had_key = with_key && bd_catalog_has_recovery_key(g_cat);
+    /* Saved first, so the save that carries the new key is one that can be
+     * made: once made, it cannot be taken back. */
+    if (with_key && !keys_save_first()) {
+        MessageBoxW(g_main, had_key ? T(L"No new recovery key was made: the key on your last sheet still works.")
+                                    : T(L"No recovery key was made."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     if (with_key) SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     /* With a new key, the sheet is written first and the key replaces the
      * old one only once it is on the sheet: a sheet that cannot be written
@@ -11466,17 +11837,29 @@ static void cmd_sheet(int with_key)
     }
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
-        s = bd_catalog_save(g_cat);
-        if (s != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
-            report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not save the database."));
-            free(e);
+        int saved = save_decision_ex(
+            T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."),
+            had_key ? T(L"The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on "
+                        L"your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. "
+                        L"BRODALF tries again with your next change and when it closes; once it is saved, only the new key works.")
+                    : T(L"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does "
+                        L"not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your "
+                        L"next change and when it closes; once it is saved, the key works."));
+        if (!saved) {
+            /* Not on the drives, and not "print it" yet: where the sheet is. */
+            wchar_t msg[MAX_PATH * 2 + 600];
+            swprintf(msg, MAX_PATH * 2 + 600, had_key ? T(L"The new recovery sheet is at %ls. Keep it, and keep your last sheet too, until "
+                                                         L"the database is saved.")
+                                                       : T(L"The recovery sheet is at %ls. Keep it until the database is saved."),
+                     path);
+            log_append(msg);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            return;
         }
         /* The database copies on the drives plugged in now get the key too;
          * the others at their next backup. */
         int failed = 0;
         copy_db_to_plugged(&failed);
-        log_append(T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."));
     }
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
     if (with_key)
@@ -13175,6 +13558,180 @@ static void shadow_cleanup(void)
     g_shadow_dir[0] = 0;
 }
 
+/* ---- Copies an earlier BRODALF left behind ---------------------------------
+ *
+ * A BRODALF that was ended before it could remove its shadow copy folder
+ * (a power cut, a crash, Windows ending it) leaves %TEMP%\\brodalf-shadow-
+ * <its process number>: copies of files that were in use, which nothing
+ * needs any more. When the process with that number no longer runs, the
+ * window offers to remove them, and removes nothing by itself. Only a
+ * folder laid out as BRODALF makes it is offered (list.txt, and out\\ with
+ * 1.bin, 2.bin... and result.txt, no links), and only those files are
+ * deleted: anything else in it, and the folder is left alone. */
+static int g_shadow_left_n;          /* such folders found */
+static int64_t g_shadow_left_bytes;  /* what is in them */
+static wchar_t g_shadow_left_one[MAX_PATH]; /* the folder, when there is one */
+
+/* The process number in the folder's name, as run_shadow writes it; 0 when
+ * it is not such a name. */
+static DWORD shadow_left_pid(const wchar_t *name)
+{
+    static const wchar_t pre[] = L"brodalf-shadow-";
+    size_t n = wcslen(pre);
+    if (_wcsnicmp(name, pre, n) != 0) return 0;
+    const wchar_t *d = name + n;
+    if (!*d || *d == L'0' || wcslen(d) > 10) return 0;
+    unsigned long long v = 0;
+    for (; *d; d++) {
+        if (*d < L'0' || *d > L'9') return 0;
+        v = v * 10 + (unsigned long long)(*d - L'0');
+    }
+    return v <= 0xFFFFFFFFull ? (DWORD)v : 0;
+}
+
+/* Does a process with that number run? When it cannot be told (no right to
+ * look), it counts as running, and the folder is left alone. */
+static int shadow_left_running(DWORD pid)
+{
+    if (pid == GetCurrentProcessId()) return 1;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return GetLastError() != ERROR_INVALID_PARAMETER;
+    DWORD code = 0;
+    int running = !GetExitCodeProcess(h, &code) || code == STILL_ACTIVE;
+    CloseHandle(h);
+    return running;
+}
+
+static int shadow_left_name_ok(const wchar_t *f, int in_out)
+{
+    if (!in_out) return _wcsicmp(f, L"list.txt") == 0;
+    if (_wcsicmp(f, L"result.txt") == 0) return 1;
+    const wchar_t *d = f;
+    if (*d < L'1' || *d > L'9') return 0;
+    while (*d >= L'0' && *d <= L'9') d++;
+    return _wcsicmp(d, L".bin") == 0;
+}
+
+/* 1 when dir holds only what BRODALF puts there (bytes: how much); with
+ * remove, those files are deleted and the folders removed, and 1 means the
+ * folder is gone. */
+static int shadow_left_folder(const wchar_t *dir, int remove, int64_t *bytes)
+{
+    DWORD a = GetFileAttributesW(dir);
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || (a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+    wchar_t out[MAX_PATH + 8];
+    swprintf(out, MAX_PATH + 8, L"%ls\\out", dir);
+    for (int pass = 0; pass < (remove ? 2 : 1); pass++) {
+        /* pass 0: look; pass 1: delete what was looked at */
+        for (int in_out = 1; in_out >= 0; in_out--) {
+            const wchar_t *where = in_out ? out : dir;
+            wchar_t pattern[MAX_PATH + 16];
+            swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
+            WIN32_FIND_DATAW fd;
+            HANDLE h = FindFirstFileW(pattern, &fd);
+            if (h == INVALID_HANDLE_VALUE) {
+                if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
+                continue;
+            }
+            int ok = 1;
+            do {
+                if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+                int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
+                if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
+                    ok = 0;
+                    break;
+                }
+                if (pass == 0 && bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+                if (pass == 1) {
+                    wchar_t f[MAX_PATH * 2];
+                    swprintf(f, MAX_PATH * 2, L"%ls\\%ls", where, fd.cFileName);
+                    if (!DeleteFileW(f) && SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL)) DeleteFileW(f);
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+            if (!ok) return 0;
+            if (pass == 1 && in_out) RemoveDirectoryW(out);
+        }
+    }
+    if (!remove) return 1;
+    RemoveDirectoryW(dir);
+    return GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES;
+}
+
+/* Look for such folders (remove: and remove them). How many are left. */
+static int shadow_left_look(int remove)
+{
+    wchar_t tmp[MAX_PATH], pattern[MAX_PATH + 32];
+    if (!GetTempPathW(MAX_PATH, tmp)) return 0;
+    swprintf(pattern, MAX_PATH + 32, L"%lsbrodalf-shadow-*", tmp);
+    g_shadow_left_n = 0;
+    g_shadow_left_bytes = 0;
+    g_shadow_left_one[0] = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        DWORD pid = shadow_left_pid(fd.cFileName);
+        if (!pid || shadow_left_running(pid)) continue;
+        wchar_t dir[MAX_PATH];
+        if (swprintf(dir, MAX_PATH, L"%ls%ls", tmp, fd.cFileName) < 0) continue;
+        int64_t bytes = 0;
+        if (!shadow_left_folder(dir, 0, &bytes)) continue;
+        if (remove && shadow_left_folder(dir, 1, NULL)) {
+            char *d8 = narrow(dir);
+            bd_applog("removed the shadow copy folder an earlier BRODALF left: %s", d8 ? d8 : "");
+            free(d8);
+            continue;
+        }
+        g_shadow_left_n++;
+        g_shadow_left_bytes += bytes;
+        wcscpy(g_shadow_left_one, dir);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return g_shadow_left_n;
+}
+
+static void shadow_left_warning(void)
+{
+    if (!g_shadow_left_n) return;
+    warn_item *w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"shadowleft");
+    if (!w) return;
+    wchar_t size[64], tmp[MAX_PATH];
+    format_bytes(g_shadow_left_bytes, size, 64);
+    if (!GetTempPathW(MAX_PATH, tmp)) tmp[0] = 0;
+    swprintf(w->title, 200, L"%ls", T(L"Copies of files in use were left in a temporary folder"));
+    swprintf(w->text, 900, T(L"A BRODALF that was ended before it could clean up left the copies it read files in use from: %ls in %ls. "
+                             L"Nothing needs them: your files and your backups are not in there."),
+             size, g_shadow_left_n == 1 ? g_shadow_left_one : tmp);
+    warn_button(w, 0, WA_SHADOW_LEFT, 0, L"%ls", T(L"Remove them"));
+}
+
+/* The person pressed Remove them. */
+static void shadow_left_remove(void)
+{
+    int64_t before = g_shadow_left_bytes;
+    wchar_t one[MAX_PATH], size[64], msg[MAX_PATH + 600];
+    wcscpy(one, g_shadow_left_one);
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    int left = shadow_left_look(1);
+    SetCursor(old);
+    if (!left) {
+        format_bytes(before, size, 64);
+        swprintf(msg, MAX_PATH + 600, T(L"Removed the copies of files in use that an earlier BRODALF left (%ls)."), size);
+    } else {
+        swprintf(msg, MAX_PATH + 600, T(L"Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows "
+                                        L"did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing "
+                                        L"needs it."),
+                 g_shadow_left_one[0] ? g_shadow_left_one : one);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+    }
+    log_append(msg);
+    update_drives_label();
+}
+
 /* Some job still to run reads from the shadow copy. */
 static int shadow_still_needed(void)
 {
@@ -13715,12 +14272,10 @@ static void mark_lost_ui(const drive_snap *d)
             free(e);
             return;
         }
-        if (ui_save() == BD_OK) {
-            wchar_t line[800];
-            swprintf(line, 800, pp == 651 ? T(L"%ls is marked broken. BRODALF no longer copies starred files there.")
-                                          : T(L"%ls is marked gone. BRODALF no longer copies starred files there."), name);
-            log_append(line);
-        }
+        wchar_t line[800];
+        swprintf(line, 800, pp == 651 ? T(L"%ls is marked broken. BRODALF no longer copies starred files there.")
+                                      : T(L"%ls is marked gone. BRODALF no longer copies starred files there."), name);
+        save_decision(line);
         return;
     }
     wchar_t first[1200];
@@ -13774,20 +14329,27 @@ static void mark_lost_ui(const drive_snap *d)
     else
         wadd(&t, L"%ls\n", T(L"No full copy changes: every file it held has enough good copies elsewhere."));
     lost_impact_text(d->id, &t);
+    /* That was worked out with the drive marked; it is unmarked again at
+     * once, before anything can run or save it, and marked only once the
+     * person says yes: a power cut or a shutdown while the question is up
+     * leaves it as it was. */
+    bd_media_found(g_cat, d->id);
     wadd(&t, T(L"\nNothing on %ls is deleted. If you find it, choose Found it and its copies count again."), name);
     wchar_t q[800], yes[700];
     swprintf(q, 800, T(L"Stop counting the copies on %ls?"), name);
     swprintf(yes, 700, pressed == 651 ? T(L"Mark %ls as broken") : T(L"Mark %ls as lost"), name);
     int ok = confirm_checked(q, t.p ? t.p : L"", yes, T(L"I understand what this does"));
     free(t.p);
-    if (!ok) {
-        bd_media_found(g_cat, d->id);
+    if (!ok) return;
+    if (bd_media_mark_lost(g_cat, d->id, why) != BD_OK) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+        free(e);
         return;
     }
-    if (ui_save() == BD_OK) {
-        wchar_t line[800];
-        swprintf(line, 800, T(L"%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."), name, wwhy);
-        log_append(line);
+    wchar_t line[800];
+    swprintf(line, 800, T(L"%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."), name, wwhy);
+    if (save_decision(line)) {
         wtext it = {NULL, 0, 0};
         lost_impact_text(d->id, &it);
         if (it.p) {
@@ -14016,12 +14578,10 @@ static void drive_test_ui(const drive_snap *d)
             free(e);
             return;
         }
-        if (ui_save() == BD_OK) {
-            swprintf(content, 2400, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
-                                      L"nothing is backed up to it."),
-                     name);
-            log_append(content);
-        }
+        swprintf(content, 2400, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
+                                  L"nothing is backed up to it."),
+                 name);
+        save_decision(content); /* saved before it is said */
         update_drives_label();
         rebuild_tree();
         show_detail();
@@ -14342,11 +14902,11 @@ static void node_menu(node_ref *r, int x, int y)
         swprintf(q, 900, T(L"Stop backing up %ls?\n\nScans leave it alone and nothing new from it is backed up. Everything BRODALF "
                          L"knows about it stays, and its copies on your drives stay and still restore. You can back it up again "
                          L"at any time."), root_name);
-        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop backing it up"), T(L"Cancel")) == IDYES && bd_source_set_active(g_cat, r->source_id, 0) == BD_OK &&
-            ui_save() == BD_OK) {
+        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop backing it up"), T(L"Cancel")) == IDYES &&
+            bd_source_set_active(g_cat, r->source_id, 0) == BD_OK) {
             wchar_t line[400];
             swprintf(line, 400, T(L"%ls is no longer backed up."), root_name);
-            log_append(line);
+            save_decision(line); /* saved before it is said */
             rebuild_tree();
             update_drives_label();
         }
@@ -17191,10 +17751,13 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
         wchar_t q[1600];
         swprintf(q, 1600, T(L"Stop encrypting %ls?\n\nNew copies of it are then plain. The encrypted copies already on your drives stay "
                           L"as they are and still restore with the passphrase."), w ? w : L"");
-        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop encrypting"), T(L"Cancel")) == IDYES &&
-            save_or_say(bd_encrypt_path_set(g_cat, source_id, rel, 0), T(L"Could not change the encryption."))) {
-            swprintf(q, 1600, T(L"New copies of %ls are plain from now on."), w ? w : L"");
-            log_append(q);
+        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop encrypting"), T(L"Cancel")) == IDYES) {
+            bd_status s = bd_encrypt_path_set(g_cat, source_id, rel, 0);
+            if (s != BD_OK) save_or_say(s, T(L"Could not change the encryption.")); /* says why */
+            else {
+                swprintf(q, 1600, T(L"New copies of %ls are plain from now on."), w ? w : L"");
+                save_decision(q); /* saved before it is said */
+            }
         }
         free(w);
         load_marks();
@@ -17209,7 +17772,11 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
         free(w);
         return;
     }
-    /* Set it to see what it covers; taken back if the user says no. */
+    /* Set it to see what it covers, and taken back at once, before
+     * anything can run or save it: it is set only once the person says
+     * yes, so a power cut or a shutdown while the question is up leaves
+     * it as it was. */
+    int had = bd_encrypt_marked(g_cat, source_id, rel) == 1;
     bd_status s = bd_encrypt_path_set(g_cat, source_id, rel, 1);
     if (s != BD_OK) {
         save_or_say(s, T(L"Could not encrypt it."));
@@ -17218,6 +17785,7 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
     }
     find_mark fm = {source_id, rel, 0, 0};
     bd_list_encrypt_paths(g_cat, find_mark_cb, &fm);
+    if (!had) bd_encrypt_path_set(g_cat, source_id, rel, 0);
     wchar_t cost[1600], size[64];
     encrypt_cost_text(fm.bytes, cost, 1600);
     format_bytes(fm.bytes, size, 64);
@@ -17234,12 +17802,13 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
              L"and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered."));
     int yes = ask_verbs(g_main, q.p ? q.p : L"", MB_ICONQUESTION | MB_YESNO, T(L"Encrypt"), T(L"Cancel")) == IDYES;
     free(q.p);
-    if (!yes) bd_encrypt_path_set(g_cat, source_id, rel, 0);
-    else if (save_or_say(BD_OK, T(L"Could not encrypt it."))) {
+    if (yes && (s = bd_encrypt_path_set(g_cat, source_id, rel, 1)) != BD_OK) {
+        save_or_say(s, T(L"Could not encrypt it.")); /* says why */
+    } else if (yes) {
         wchar_t line[1600];
         swprintf(line, 1600, T(L"%ls is encrypted on every drive and extra place from now on (%lld files, %ls)."), w ? w : L"",
                  (long long)fm.files, size);
-        log_append(line);
+        save_decision(line); /* saved before it is said */
     }
     free(w);
     load_marks();
@@ -19167,6 +19736,318 @@ static void warn_tooltips(void)
     }
 }
 
+/* ---- A job cut short ----------------------------------------------------- */
+
+/* The drives whose copies not read back yet the cut job's warning offers
+ * to read back now: its drive, when it is known and plugged in; for a
+ * backup to several drives, or a drive whose name is not one drive's,
+ * every plugged-in drive that holds copies not read back yet. */
+static int cut_drives_to_read(int64_t *ids, int max)
+{
+    int n = 0;
+    if (g_cut.media_id && g_cut.count <= 1) {
+        media_one o;
+        media_get(g_cut.media_id, 0, &o);
+        if (o.found && o.info.connected && !o.info.lost_ms && max > 0) ids[n++] = g_cut.media_id;
+        return n;
+    }
+    drive_list dl = load_drives();
+    for (int i = 0; i < dl.n && n < max; i++) {
+        const drive_snap *d = &dl.items[i];
+        if (strcmp(d->kind, "drive") == 0 && d->connected && !d->lost_ms && d->oldest_unread_ms > 0) ids[n++] = d->id;
+    }
+    free(dl.items);
+    return n;
+}
+
+/* Its drive is plugged in now (and not marked lost). */
+static int cut_drive_here(void)
+{
+    if (!g_cut.media_id) return 0;
+    media_one o;
+    media_get(g_cut.media_id, 0, &o);
+    return o.found && o.info.connected && !o.info.lost_ms;
+}
+
+/* The restore that was cut short is the one that waits (Continue). */
+static int cut_restore_waits(void)
+{
+    if (g_cut.kind != CUT_RESTORE || !g_pending.active) return 0;
+    if (!g_cut.where[0]) return 1;
+    wchar_t *d = widen(g_pending.dest);
+    int same = d && _wcsicmp(d, g_cut.where) == 0;
+    free(d);
+    return same;
+}
+
+/* The cut job in words: what was cut short, and what makes sure of it,
+ * with the button for that step when it can be taken now. */
+static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, int *act, int64_t *arg, wchar_t *btn, size_t bcap,
+                      int offer)
+{
+    const wchar_t *d = g_cut.drive[0] ? g_cut.drive : NULL;
+    wchar_t when[96];
+    friendly_time(g_cut.started_ms, when, 96);
+    *act = WA_NONE;
+    *arg = 0;
+    btn[0] = 0;
+    int several = g_cut.kind == CUT_BACKUP && g_cut.count > 1;
+    switch (g_cut.kind) {
+    case CUT_BACKUP:
+        if (d && several)
+            swprintf(title, tcap, TN(g_cut.count - 1, L"A backup to %ls and %d more drive was cut short", L"A backup to %ls and %d more drives was cut short"),
+                     d, g_cut.count - 1);
+        else if (d) swprintf(title, tcap, T(L"A backup to %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A backup was cut short"));
+        break;
+    case CUT_RESTORE:
+        if (g_cut.where[0]) swprintf(title, tcap, T(L"A restore into %ls was cut short"), g_cut.where);
+        else swprintf(title, tcap, L"%ls", T(L"A restore was cut short"));
+        break;
+    case CUT_CHECK:
+        if (d) swprintf(title, tcap, T(L"A check of %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A check of a drive was cut short"));
+        break;
+    case CUT_READ_BACK:
+        if (d) swprintf(title, tcap, T(L"Reading back the copies on %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Reading back the copies on a drive was cut short"));
+        break;
+    case CUT_COMPRESS:
+    case CUT_UNCOMPRESS:
+        if (d) swprintf(title, tcap, g_cut.kind == CUT_COMPRESS ? T(L"Compressing the copies on %ls was cut short")
+                                                                : T(L"Making the copies on %ls whole again was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Changing the compression of a drive was cut short"));
+        break;
+    case CUT_TEST:
+        if (d) swprintf(title, tcap, T(L"The drive test of %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"A drive test was cut short"));
+        break;
+    default:
+        swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
+        break;
+    }
+    swprintf(text, xcap, T(L"It started %ls and was stopped by a power cut, a crash or BRODALF being shut down. What it finished and "
+                           L"saved before then is kept."),
+             when);
+    size_t k = wcslen(text);
+    const wchar_t *plug = NULL;
+    switch (g_cut.kind) {
+    case CUT_BACKUP: {
+        int64_t ids[16];
+        swprintf(text + k, xcap - k, L"%ls",
+                 several ? T(L" Some drives lose what was written to them last when the power goes, so read back the copies on them that "
+                             L"were not read back yet.")
+                         : T(L" Some drives lose what was written to them last when the power goes, so read back the copies on it that "
+                             L"were not read back yet."));
+        if (cut_drives_to_read(ids, 16) > 0) {
+            *act = WA_CUT_READ_BACK;
+            swprintf(btn, bcap, L"%ls", T(L"Read back now"));
+        } else {
+            plug = several ? T(L" Plug them in to do that.") : T(L" Plug it in to do that.");
+        }
+        break;
+    }
+    case CUT_COMPRESS:
+    case CUT_UNCOMPRESS:
+        swprintf(text + k, xcap - k, L"%ls",
+                 T(L" Changing the compression rewrites the copies on the drive, and some drives lose what was written to them last when "
+                   L"the power goes, so check every copy on it."));
+        if (cut_drive_here()) {
+            *act = WA_CUT_CHECK;
+            swprintf(btn, bcap, L"%ls", T(L"Check it now"));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_CHECK:
+    case CUT_READ_BACK:
+        swprintf(text + k, xcap - k, L"%ls",
+                 g_cut.kind == CUT_CHECK ? T(L" Check it again to be sure of every copy on it.") : T(L" Read its copies back again to be sure of them."));
+        if (cut_drive_here()) {
+            *act = g_cut.kind == CUT_CHECK ? WA_CUT_CHECK : WA_CUT_VERIFY;
+            swprintf(btn, bcap, L"%ls", g_cut.kind == CUT_CHECK ? T(L"Check it again") : T(L"Read back again"));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_TEST:
+        swprintf(text + k, xcap - k, L"%ls", T(L" Its test did not finish: test it again."));
+        if (cut_drive_here()) {
+            *act = WA_CUT_TEST;
+            swprintf(btn, bcap, L"%ls", T(L"Test it again..."));
+        } else if (g_cut.media_id) {
+            plug = T(L" Plug it in to do that.");
+        }
+        break;
+    case CUT_RESTORE:
+        if (cut_restore_waits()) {
+            swprintf(text + k, xcap - k, L"%ls",
+                     T(L" It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is "
+                       L"overwritten."));
+            *act = WA_CUT_CONTINUE;
+            swprintf(btn, bcap, L"%ls", T(L"Continue the restore"));
+        } else {
+            swprintf(text + k, xcap - k, L"%ls",
+                     T(L" Restore it again to finish it. What is already restored stays as it is, and nothing is overwritten."));
+        }
+        break;
+    default:
+        break;
+    }
+    /* For the log, as the database opens: no drive is known to be
+     * plugged in yet, so nothing is said about plugging it in. */
+    if (!offer) {
+        *act = WA_NONE;
+        btn[0] = 0;
+        plug = NULL;
+    }
+    if (plug) {
+        k = wcslen(text);
+        swprintf(text + k, xcap - k, L"%ls", plug);
+    }
+    *arg = g_cut.media_id;
+}
+
+/* The warnings for a job cut short and for a save that opening finished
+ * (update_drives_label). */
+static void cut_warning(void)
+{
+    warn_item *w;
+    if (g_open_note[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"opennote")) != NULL) {
+        swprintf(w->title, 200, L"%ls", T(L"The last save was finished as the database opened"));
+        swprintf(w->text, 900, L"%ls",
+                 T(L"A power cut or a crash cut that save short. BRODALF checked what it had written and finished it. The log says more."));
+    }
+    if (!g_cut.active || (w = warn_add(TONE_WARN, GLYPH_BANG, g_cut.key)) == NULL) return;
+    int act;
+    int64_t arg;
+    wchar_t btn[120];
+    cut_words(w->title, 200, w->text, 900, &act, &arg, btn, 120, 1);
+    if (act != WA_NONE) warn_button(w, 0, act, arg, L"%ls", btn);
+}
+
+/* As a database opens: a save of it that opening finished, and a job its
+ * last session left cut short, each told once, in the log and in a
+ * warning. The job's record is then forgotten (bd_catalog_job_cut_seen);
+ * the warning stays until it is closed or its step is taken. */
+static void cut_check(void)
+{
+    memset(&g_cut, 0, sizeof(g_cut));
+    g_open_note[0] = 0;
+    const char *note = bd_catalog_open_note(g_cat);
+    if (note && *note) {
+        wchar_t *w = core_line(note), line[1400];
+        swprintf(g_open_note, 900, L"%ls", w ? w : L"");
+        free(w);
+        swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
+                               L"database opened: %ls"),
+                 g_open_note);
+        log_append(line);
+    }
+    bd_job_cut c;
+    memset(&c, 0, sizeof(c));
+    if (bd_catalog_job_cut(g_cat, &c) != 1) return;
+    c.kind[sizeof(c.kind) - 1] = 0;
+    c.media_label[sizeof(c.media_label) - 1] = 0;
+    c.detail[sizeof(c.detail) - 1] = 0;
+    static const struct { const char *name; int kind; } kinds[] = {
+        {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
+        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}};
+    g_cut.kind = CUT_OTHER;
+    for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+        if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
+    g_cut.count = c.count > 0 ? c.count : 1;
+    g_cut.started_ms = c.started_ms;
+    /* The drive by its name: the job names it by its ID, which the window
+     * does not see, so only a name one drive has says which. */
+    if (c.media_label[0]) {
+        drive_list dl = load_drives();
+        int same = 0;
+        for (int i = 0; i < dl.n; i++)
+            if (strcmp(dl.items[i].label, c.media_label) == 0) {
+                if (!same++) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                }
+            }
+        free(dl.items);
+        if (same != 1) {
+            g_cut.media_id = 0;
+            wchar_t *w = widen(c.media_label);
+            swprintf(g_cut.drive, 300, L"%ls", w ? w : L"");
+            free(w);
+        }
+    }
+    if (g_cut.kind == CUT_RESTORE && c.detail[0]) {
+        wchar_t *w = widen(c.detail);
+        swprintf(g_cut.where, MAX_PATH * 2, L"%ls", w ? w : L"");
+        free(w);
+    }
+    swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
+    g_cut.active = 1;
+    g_cut_told = 1;
+    wchar_t title[700], text[1200], btn[120], line[2000];
+    int act;
+    int64_t arg;
+    cut_words(title, 700, text, 1200, &act, &arg, btn, 120, 0);
+    swprintf(line, 2000, L"%ls. %ls", title, text);
+    log_append(line);
+    {
+        char *u = narrow(line);
+        bd_applog("a job was cut short: %s (%s, started %lld)", u ? u : "", c.kind, (long long)c.started_ms);
+        free(u);
+    }
+    bd_catalog_job_cut_seen(g_cat);
+}
+
+static int queue_len(void)
+{
+    int n = 0;
+    for (job *q = g_queue; q; q = q->next) n++;
+    return n;
+}
+
+/* The cut job's warning offered a step, and it was pressed. Once it is
+ * queued, the warning has done its work. */
+static void cut_act(int act, int64_t arg)
+{
+    int before = queue_len();
+    switch (act) {
+    case WA_CUT_READ_BACK: {
+        int64_t ids[16];
+        int n = cut_drives_to_read(ids, 16), declined = 0;
+        for (int i = 0; i < n; i++) {
+            /* An encrypted drive needs the passphrase: asked once. */
+            if (media_encryption(ids[i]).encrypted &&
+                (declined || !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to read its copies.")))) {
+                declined = 1;
+                continue;
+            }
+            job *v = new_job(JOB_VERIFY);
+            if (!v) continue;
+            v->media_id = ids[i];
+            v->just_written = 1;
+            enqueue(v);
+        }
+        break;
+    }
+    case WA_CUT_CHECK: enqueue_check(arg); break;
+    case WA_CUT_VERIFY: enqueue_verify(arg); break;
+    case WA_CUT_TEST: {
+        drive_list dl = load_drive(arg, 1);
+        const drive_snap *d = find_drive(&dl, arg);
+        if (d) drive_test_ui(d);
+        free(dl.items);
+        break;
+    }
+    case WA_CUT_CONTINUE: continue_restore(); break;
+    }
+    if (queue_len() > before) {
+        g_cut.active = 0;
+        update_drives_label();
+    }
+}
+
 /* A warning's button was pressed. */
 static void warn_action(int row, int k)
 {
@@ -19174,6 +20055,11 @@ static void warn_action(int row, int k)
     const warn_item *w = &g_warns[g_warn_shown_idx[row]];
     int64_t arg = w->arg[k];
     switch (w->act[k]) {
+    case WA_CUT_READ_BACK:
+    case WA_CUT_CHECK:
+    case WA_CUT_VERIFY:
+    case WA_CUT_TEST:
+    case WA_CUT_CONTINUE: cut_act(w->act[k], arg); break;
     case WA_CHANGED: if (show_changed(arg)) back_up_changes(arg); break;
     case WA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case WA_NEXT_TAB:
@@ -19188,6 +20074,7 @@ static void warn_action(int row, int k)
     case WA_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case WA_RESTORE_ROOT: restore_selection(1, arg); break;
     case WA_DELETED: cmd_deleted(); break;
+    case WA_SHADOW_LEFT: shadow_left_remove(); break;
     }
 }
 
@@ -19398,29 +20285,34 @@ typedef struct {
     wchar_t title[600], line[SUMMARY_LEN + 400], btn[2][120];
 } jp_snap;
 static jp_snap g_jp_saved;
+static jp_snap g_jp_ok; /* how the job ended, while the panel says it is not saved yet */
 
-static void jp_save(void)
+static void jp_save_to(jp_snap *sn)
 {
-    g_jp_saved.state = g_jp_state;
-    g_jp_saved.act[0] = g_jp_act[0];
-    g_jp_saved.act[1] = g_jp_act[1];
-    wcscpy(g_jp_saved.title, g_jp_title);
-    wcscpy(g_jp_saved.line, g_jp_line);
-    for (int k = 0; k < 2; k++) GetWindowTextW(g_jp_btn[k], g_jp_saved.btn[k], 120);
+    sn->state = g_jp_state;
+    sn->act[0] = g_jp_act[0];
+    sn->act[1] = g_jp_act[1];
+    wcscpy(sn->title, g_jp_title);
+    wcscpy(sn->line, g_jp_line);
+    for (int k = 0; k < 2; k++) GetWindowTextW(g_jp_btn[k], sn->btn[k], 120);
 }
 
-static void jp_restore(void)
+static void jp_save(void) { jp_save_to(&g_jp_saved); }
+
+static void jp_restore_from(const jp_snap *sn)
 {
     KillTimer(g_jobpanel, JP_TIMER);
-    g_jp_state = g_jp_saved.state == JP_RUN ? JP_IDLE : g_jp_saved.state;
-    g_jp_act[0] = g_jp_saved.act[0];
-    g_jp_act[1] = g_jp_saved.act[1];
-    wcscpy(g_jp_title, g_jp_saved.title);
-    wcscpy(g_jp_line, g_jp_saved.line);
+    g_jp_state = sn->state == JP_RUN ? JP_IDLE : sn->state;
+    g_jp_act[0] = sn->act[0];
+    g_jp_act[1] = sn->act[1];
+    wcscpy(g_jp_title, sn->title);
+    wcscpy(g_jp_line, sn->line);
     g_jp_file[0] = 0;
-    for (int k = 0; k < 2; k++) SetWindowTextW(g_jp_btn[k], g_jp_saved.btn[k]);
+    for (int k = 0; k < 2; k++) SetWindowTextW(g_jp_btn[k], sn->btn[k]);
     layout();
 }
+
+static void jp_restore(void) { jp_restore_from(&g_jp_saved); }
 
 /* A job starts: the panel shows it running. */
 static void jp_start(const wchar_t *what)
@@ -19543,7 +20435,30 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         }
         if (g_jp_state == JP_OK && j->n_conf > 0) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
+    /* What it did is in the window only: said instead, with Save now,
+     * until a save goes well (jp_saved), which brings the ending back. */
+    g_jp_unsaved = j->save_failed != 0;
+    if (j->save_failed) {
+        jp_save_to(&g_jp_ok);
+        wchar_t was[600];
+        swprintf(was, 600, L"%ls", g_jp_title);
+        swprintf(g_jp_title, 600, T(L"%ls, but not saved yet"), was);
+        swprintf(g_jp_line, SUMMARY_LEN + 400, T(L"The database could not be saved: %ls. What the job did shows in this window, but it is "
+                                                 L"not in the database file yet, so a power cut now would lose it."), j->save_why);
+        g_jp_state = JP_FAILED;
+        g_jp_act[0] = JA_SAVE;
+        SetWindowTextW(g_jp_btn[0], T(L"Save now"));
+    }
     layout();
+}
+
+/* A save went well: a job panel that said "not saved yet" shows how the
+ * job ended again. */
+static void jp_saved(void)
+{
+    if (!g_jp_unsaved || g_jp_state == JP_RUN) return;
+    g_jp_unsaved = 0;
+    jp_restore_from(&g_jp_ok);
 }
 
 static void jp_action(int k)
@@ -19561,6 +20476,9 @@ static void jp_action(int k)
         break;
     case JA_SCAN:
         if (g_cat) enqueue(new_job(JOB_SCAN));
+        break;
+    case JA_SAVE:
+        if (g_cat) save_retry_ui(g_main, NULL, 1);
         break;
     }
 }
@@ -20678,19 +21596,24 @@ static void end_session(void)
     }
     /* With a dialog open its code still holds the database: only save. */
     if (g_ui_depth) {
-        if (g_cat) bd_catalog_save_all(g_cat);
+        if (g_cat && bd_catalog_save_all(g_cat) != BD_OK)
+            bd_applog("the database could not be saved as Windows shut down: %s", bd_catalog_error(g_cat));
     } else {
         close_database();
     }
     ShutdownBlockReasonDestroy(g_main);
 }
 
-/* After a shutdown or sign-out cut a job short, the next start says so. */
+/* After a shutdown or sign-out cut a job short, the next start says so.
+ * Called once the database is open: when the job did not stop in time and
+ * Windows ended BRODALF, the database's own record of it (cut_check) has
+ * told it already, with what to do, and this note is not told again. */
 static void say_interrupted(void)
 {
     DWORD kind = 0, n = sizeof(kind);
     if (RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"Interrupted", RRF_RT_REG_DWORD, NULL, &kind, &n) != ERROR_SUCCESS) return;
     RegDeleteKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Interrupted");
+    if (g_cut_told) return;
     if (kind >= sizeof(g_job_doing) / sizeof(g_job_doing[0])) return;
     wchar_t text[600];
     swprintf(text, 600, T(L"Windows shut down or signed out while BRODALF was busy (%ls). BRODALF stopped it and kept what was done "
@@ -21159,21 +22082,29 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (j->kind == JOB_REFRESH) {
             /* A change was saved: the figures are new, the tree is as it was. */
             InterlockedExchange(&g_busy, 0);
-            status_state(j->saving && j->status == BD_OK ? T(L"Saved") : L"");
+            status_state(j->saving && j->status == BD_OK && !j->save_failed ? T(L"Saved") : L"");
+            int kept = 0; /* Close was answered, the save failed again and the person kept the window */
             if (g_close_after) {
-                job_free(j);
-                DestroyWindow(hwnd);
-                return 0;
+                if (close_now(hwnd)) { /* it saves first */
+                    job_free(j);
+                    return 0;
+                }
+                kept = 1;
             }
             g_ui_depth++;
             if (j->status != BD_OK) {
                 log_append(j->summary);
                 report_status(hwnd, j->status, 0, j->summary);
+            } else if (j->save_failed) {
+                /* Not "saved": said plainly, with Try again. */
+                log_append(j->summary);
+                if (!j->no_save && !kept) save_retry_ui(hwnd, j->save_why, 0);
+            } else if (!j->no_save) {
+                jp_saved();
             }
             g_ui_depth--;
-            if (g_close_after) {
+            if (g_close_after && close_now(hwnd)) {
                 job_free(j);
-                DestroyWindow(hwnd);
                 return 0;
             }
             set_busy(0);
@@ -21194,10 +22125,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 g_ui_depth--;
             }
             job_free(j);
-            if (g_close_after) {
-                DestroyWindow(hwnd);
-                return 0;
-            }
+            if (g_close_after && close_now(hwnd)) return 0;
             start_next_job();
             return 0;
         }
@@ -21211,14 +22139,22 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         hide_stop();
         j->summary[SUMMARY_LEN - 1] = 0;
         /* Problems first: "Backup finished with 3 problems. Backup done: ..." */
-        wchar_t headline[300], line[SUMMARY_LEN + 300];
+        wchar_t headline[300], line[SUMMARY_LEN + 1300];
         job_headline(j, headline, 300);
-        swprintf(line, SUMMARY_LEN + 300, L"%ls%ls%ls", headline, headline[0] ? L" " : L"", j->summary);
+        swprintf(line, SUMMARY_LEN + 1300, L"%ls%ls%ls", headline, headline[0] ? L" " : L"", j->summary);
+        if (j->save_failed) {
+            /* What it did is not "kept" until it is saved. */
+            size_t at = wcslen(line);
+            swprintf(line + at, SUMMARY_LEN + 1300 - at, T(L" The database could not be saved, so this is not saved yet: %ls"), j->save_why);
+        }
         /* The job panel says how it ended, with what to do about it;
          * looking for drives leaves the last job's ending there. */
         int stopped = stopping || j->status == BD_ERR_CANCELLED;
-        if (j->kind == JOB_DRIVES && j->status == BD_OK) jp_restore();
-        else jp_result(j, headline, stopped, !stopped && j->status != BD_OK && job_drive_gone(j));
+        if (j->kind == JOB_DRIVES && j->status == BD_OK && !j->save_failed) {
+            jp_restore();
+            if (!j->scan_saves) jp_saved();
+        } else
+            jp_result(j, headline, stopped, !stopped && j->status != BD_OK && job_drive_gone(j));
         status_state(L"");
         log_append(line);
         if (j->n_report && (j->n_problems > 0 || j->status != BD_OK)) {
@@ -21230,9 +22166,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
-        if (g_close_after) {
+        if (g_close_after && close_now(hwnd)) { /* it saves first */
             job_free(j);
-            DestroyWindow(hwnd);
             return 0;
         }
         update_drives_label();
@@ -21304,10 +22239,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* No job is running now: remove the shadow copy once nothing more reads it. */
         if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
         g_ui_depth--;
-        if (g_close_after) { /* Close was answered while the questions above were up */
-            DestroyWindow(hwnd);
-            return 0;
-        }
+        if (g_close_after && close_now(hwnd)) return 0; /* Close was answered while the questions above were up */
         set_busy(0);
         update_drives_label();
         if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
@@ -21356,7 +22288,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (ask_verbs(hwnd, text, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, T(L"Stop and close"), T(L"Keep it running")) == IDYES) {
                 g_close_after = 1;
                 if (g_busy) stop_job();
-                else if (!g_ui_depth) DestroyWindow(hwnd); /* the job ended while the question was up */
+                else if (!g_ui_depth) close_now(hwnd); /* the job ended while the question was up */
                 /* else the end-of-job questions are up: it closes once they are answered */
             }
             return 0;
@@ -21365,7 +22297,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             MessageBoxW(hwnd, T(L"BRODALF is still working. Close it when the status bar says the job is done."), APP_NAME, MB_ICONINFORMATION);
             return 0;
         }
-        DestroyWindow(hwnd);
+        close_now(hwnd); /* it saves first */
         return 0;
     case WM_DESTROY:
         if (g_shadow_dir[0]) shadow_cleanup(); /* no job runs any more */
@@ -21564,7 +22496,16 @@ static void close_database(void)
     if (!g_cat) return;
     search_join();
     goal_join();
-    bd_catalog_save_all(g_cat);
+    /* Saved already when the person could be asked (save_before_close);
+     * once more here, and a failure is written down, not passed over. */
+    if (bd_catalog_save_all(g_cat) != BD_OK) {
+        bd_applog("the database could not be saved as it closed: %s", bd_catalog_error(g_cat));
+        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1200];
+        swprintf(msg, 1200, T(L"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"),
+                 e ? e : T(L"unknown error"));
+        free(e);
+        log_append(msg);
+    }
     bd_catalog_close(g_cat);
     g_cat = NULL;
     g_cat_path[0] = 0;
@@ -21583,6 +22524,9 @@ static void close_database(void)
     g_conflicts = NULL;
     g_n_conflicts = 0;
     g_last_restore[0] = 0;
+    g_keys_unsaved = 0;
+    memset(&g_cut, 0, sizeof(g_cut));
+    g_open_note[0] = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
     g_n_suspect_offered = 0;
@@ -21649,6 +22593,10 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     else
         log_append(T(L"Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed "
                    L"up until you press Back up."));
+    /* A job the last session left cut short, and a save that opening
+     * finished: told once, with what to do about it. */
+    cut_check();
+    if (g_cut.active || g_open_note[0]) update_drives_label();
     /* Lines BRODALF now leaves out by default, added to the saved list
      * as the database opened: said once. */
     int added = bd_skip_list_new_defaults(g_cat);
@@ -21663,7 +22611,9 @@ static void database_opened(const wchar_t *path, int created, int recovered)
                  added);
         log_append(line);
     }
-    if (g_pending.active) {
+    /* The restore that was cut short waits too, but for Continue, not for
+     * drives: the line about it says so. */
+    if (g_pending.active && !(g_cut.active && cut_restore_waits())) {
         wchar_t *d = widen(g_pending.dest), line[MAX_PATH * 2 + 300];
         swprintf(line, MAX_PATH * 2 + 300, T(L"A restore into %ls is still waiting for drives. Plug them in and press Continue on the "
                                              L"Restore tab."),
@@ -21763,7 +22713,13 @@ static int try_open(const wchar_t *path)
     bd_status s = open_maybe_encrypted(p, &nc);
     free(p);
     if (s == BD_ERR_PASSPHRASE) return 0; /* declined */
-    if (s == BD_ERR_FORMAT && strstr(bd_open_error(), " is damaged")) {
+    /* The file itself is damaged or cut short (a header that is not
+     * BRODALF's, shorter than it says, a database inside that does not
+     * read, a read error): the copies on the drives are the way back, and
+     * the start screen does not offer the file again as if nothing were
+     * wrong. The words are the older test, for an engine that says only
+     * that. */
+    if (s != BD_OK && (bd_open_damaged() || (s == BD_ERR_FORMAT && strstr(bd_open_error(), " is damaged")))) {
         wchar_t *why = widen(bd_open_error());
         wcsncpy(g_damaged_db, path, MAX_PATH * 2 - 1);
         int c = damaged_database(path, why);
@@ -21777,6 +22733,10 @@ static int try_open(const wchar_t *path)
     }
     if (s != BD_OK) {
         show_open_error(s, T(L"The database could not be opened."));
+        return 0;
+    }
+    if (!save_before_close(SAVE_CLOSING_DB, 1)) { /* the one open is kept */
+        bd_catalog_close(nc);
         return 0;
     }
     close_database();
@@ -21933,7 +22893,8 @@ static int new_database_ui(void)
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_NEWDB), g_main, newdb_proc);
     int ok = 0;
     wchar_t path[MAX_PATH * 2] = L"";
-    if (r == IDOK && g_newdb.n > 0 && save_dialog(path, MAX_PATH * 2, T(L"Choose where to keep the new database file"))) {
+    if (r == IDOK && g_newdb.n > 0 && save_dialog(path, MAX_PATH * 2, T(L"Choose where to keep the new database file")) &&
+        save_before_close(SAVE_CLOSING_DB, 1)) { /* the one open is saved before the new one is made */
         char *p = narrow(path);
         bd_catalog *nc = NULL;
         bd_status s = p ? bd_catalog_create(p, &nc) : BD_ERR_NOMEM;
@@ -22216,8 +23177,10 @@ static int recover_copy(const char *path)
     bd_status s = d8 ? BD_ERR_FORMAT : BD_ERR_NOMEM;
     int used = -1;
     for (int i = start; d8 && i < rp.n; i++) {
+        int opened = 0;
         s = bd_catalog_recover(rp.paths[i], d8);
         if (s == BD_OK) {
+            opened = 1;
             bd_applog("recovered the catalog from %s to %s", rp.paths[i], d8);
             /* A copy keeps the passphrase and recovery key the database had
              * when it was written to the drive. */
@@ -22241,14 +23204,16 @@ static int recover_copy(const char *path)
             used = i;
             break;
         }
-        /* Damaged or unreadable: the next older one. Anything else (the
-         * passphrase not given, the file in use) stops here. */
-        if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND) break;
+        /* Damaged or unreadable, the database inside it too (BD_ERR_DB, as
+         * the command line takes it): the next older one. Anything else
+         * (the passphrase not given, the file in use) stops here. */
+        if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
         bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
     }
     free(d8);
     int ok = 0;
     if (s == BD_OK) {
+        save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
         database_opened(dest, 0, 1);
@@ -22299,7 +23264,10 @@ static int recover_copy(const char *path)
             drives = in && _stricmp(in, folder) != 0;
             free(in);
         }
-        show_open_error(s, drives ? T(L"No copy of the database on your drives could be opened: each one BRODALF tried is damaged.")
+        /* A copy damaged inside is damage on the drive, not a fault in
+         * BRODALF: said plainly, with no error report. */
+        show_open_error(s == BD_ERR_DB ? BD_ERR_FORMAT : s,
+                        drives ? T(L"No copy of the database on your drives could be opened: each one BRODALF tried is damaged.")
                            : rp.n - start > 1 ? T(L"No copy of the database on the drive could be opened: each one BRODALF tried is damaged.")
                                               : T(L"The database could not be recovered."));
     }
@@ -22494,14 +23462,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     theme_window(hwnd);
     ShowWindow(hwnd, show);
     UpdateWindow(hwnd);
+    shadow_left_look(0); /* offered once a database is open; removed only on Remove them */
     update_drives_label();
-    say_interrupted();
 
     /* A database named on the command line (a double-click) is tried
      * first; otherwise BRODALF asks which to use. With none open the
      * window stays, with only File and Help working. */
     g_ui_depth++;
     if (!(argc > 1 && argv[1][0] && try_open(argv[1]))) open_database_ui(0);
+    say_interrupted();
     g_ui_depth--;
     LocalFree(argv);
     start_next_job();
@@ -22525,7 +23494,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     if (g_cat) {
         search_join();
         goal_join();
-        bd_catalog_save_all(g_cat);
+        if (bd_catalog_save_all(g_cat) != BD_OK) bd_applog("the database could not be saved as BRODALF closed: %s", bd_catalog_error(g_cat));
         bd_catalog_close(g_cat);
     }
     CoUninitialize();

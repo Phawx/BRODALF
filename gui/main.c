@@ -3524,6 +3524,20 @@ static int is_brodalf_drive(const char *root)
     return ok;
 }
 
+/* A disk just plugged in may not be readable at once (Windows may still
+ * be mounting it, or giving it its letter): before it counts as a disk
+ * that is none of this database's drives, its BRODALF folder is looked for
+ * again for up to two seconds. A drive offered as a new disk would be set
+ * up a second time. */
+static int is_brodalf_drive_soon(const char *root)
+{
+    for (int i = 0; i < 8; i++) {
+        Sleep(250);
+        if (is_brodalf_drive(root)) return 1;
+    }
+    return 0;
+}
+
 typedef struct { char *roots[256]; int n; } root_list;
 
 static int offline_root_cb(void *ctx, const bd_media_info *info)
@@ -3607,7 +3621,8 @@ static void run_drives(job *j)
         } else if ((j->arrived & (1u << i)) && j->n_other < 8 && (type == DRIVE_REMOVABLE || type == DRIVE_FIXED)) {
             /* A disk that was just plugged in and is not one of this
              * catalog's drives: offer to set it up. */
-            wcscpy(j->other[j->n_other++], wroot);
+            if (!is_brodalf_drive_soon(root)) wcscpy(j->other[j->n_other++], wroot);
+            else if (try_connect(j, root, &id)) found++;
         }
     }
     /* Then folders and shares used as storage, where they were last seen. */

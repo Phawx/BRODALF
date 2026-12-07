@@ -477,6 +477,98 @@ static int no_disk(const char *root, bd_drive_hw *hw)
     return -1;
 }
 
+/* ---- Part 3, 6d: files in use, read again from their shadow copies --------- */
+
+typedef struct { int n; char path[4][1024]; } in_use_seen;
+
+static int collect_in_use(void *ctx, const char *path, int64_t size)
+{
+    in_use_seen *l = ctx;
+    (void)size;
+    if (l->n < 4) snprintf(l->path[l->n], sizeof(l->path[0]), "%s", path);
+    l->n++;
+    return 0;
+}
+
+static void test_in_use_read_alone(void)
+{
+    make_files("inuse/Docs", 30, "inuse");
+    write_file(at("inuse/Docs/Mail/mail.held"), "mailbox, first");
+    write_file(at("inuse/Docs/Mail/index.db"), "mail index");
+    write_file(at("inuse/Docs/Other/old.held"), "held open");
+    bd_mkdirs(at("inuse/drive1"));
+    bd_mkdirs(at("inuse/drive2"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("inuse/db.brodalf"), &cat), NULL);
+    int64_t src, d1, d2;
+    REQUIRE_OK(bd_source_add(cat, at("inuse/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("inuse/drive1"), "One", 0, &d1), cat);
+    REQUIRE_OK(bd_media_init(cat, at("inuse/drive2"), "Two", 0, &d2), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, d1, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, d2, 0, &bs, quiet, NULL), cat);
+
+    /* Two files edited and a new one, all held open by another program:
+     * the scan cannot read them. */
+    write_file(at("inuse/Docs/Mail/mail.held"), "mailbox, second, longer");
+    write_file(at("inuse/Docs/Other/old.held"), "held open, changed");
+    write_file(at("inuse/Docs/New/new.held"), "new and held open");
+    bd_test_in_use = ".held";
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_in_use == 3 && ss.files_new == 0 && ss.files_changed == 0);
+    /* Then more changes a whole scan would find. */
+    write_file(at("inuse/Docs/f005.txt"), "changed since the scan");
+    write_file(at("inuse/Docs/Mail/index.db"), "mail index, changed");
+    CHECK(remove(at("inuse/Docs/f006.txt")) == 0);
+    int64_t last_scan = count_rows(cat, "SELECT last_scan_ms FROM sources");
+    int64_t versions = count_rows(cat, "SELECT COUNT(*) FROM versions");
+
+    /* The shadow copy got two of the three. */
+    write_file(at("inuse/staged/1.bin"), "mailbox, second, longer");
+    write_file(at("inuse/staged/2.bin"), "new and held open");
+    char *mail = bd_path_join(at("inuse/Docs"), "Mail/mail.held");
+    char *fresh = bd_path_join(at("inuse/Docs"), "New/new.held");
+    REQUIRE_OK(bd_substitute_add(cat, mail, at("inuse/staged/1.bin")), cat);
+    REQUIRE_OK(bd_substitute_add(cat, fresh, at("inuse/staged/2.bin")), cat);
+    bd_scan_opts so = {0};
+    so.in_use = 1;
+    REQUIRE_OK(bd_scan_ex(cat, &so, &ss, quiet, NULL), cat);
+    /* Those three alone are looked at, and the two read; 0.16.0 scanned
+     * the whole root again. */
+    CHECK(ss.files_seen == 3 && ss.dirs_seen == 0);
+    CHECK(ss.files_new == 1 && ss.files_changed == 1 && ss.files_in_use == 1);
+    CHECK(ss.bytes_hashed == (int64_t)(strlen("mailbox, second, longer") + strlen("new and held open")));
+    CHECK(ss.files_deleted == 0 && ss.errors == 0);
+    in_use_seen l = {0};
+    bd_list_in_use(cat, collect_in_use, &l);
+    CHECK(l.n == 1 && strstr(l.path[0], "Other/old.held"));
+    /* Nothing else: f005 and index.db not read, f006 not marked deleted,
+     * the root not counted as scanned now. */
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM versions") == versions + 2);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM nodes WHERE deleted=1") == 0);
+    CHECK(count_rows(cat, "SELECT last_scan_ms FROM sources") == last_scan);
+
+    /* Both drives get the two, read from their copies. */
+    REQUIRE_OK(bd_backup(cat, d1, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    REQUIRE_OK(bd_backup(cat, d2, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0);
+    bd_substitutes_clear(cat);
+    bd_test_in_use = NULL;
+
+    /* The next whole scan finds the rest; the two read from their copies
+     * are not read again. */
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 3 && ss.files_deleted == 1 && ss.files_new == 0); /* f005, index.db, old.held; f006 */
+    CHECK(ss.files_in_use == 0);
+    CHECK(ss.bytes_hashed == (int64_t)(strlen("changed since the scan") + strlen("mail index, changed") + strlen("held open, changed")));
+    free(mail);
+    free(fresh);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -493,6 +585,7 @@ int main(void)
     test_copy_between_stopped_scans_kept();
     test_scan_saved_part_way();
     test_edit_within_time_step();
+    test_in_use_read_alone();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

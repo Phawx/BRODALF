@@ -1745,6 +1745,7 @@ typedef struct job {
     int n_conf, cap_conf;
     int64_t in_use;     /* scan/backup: files another program had open */
     int from_shadow;    /* scan/backup: reads files in use from a shadow copy; the copy is removed after the last one */
+    int in_use_only;    /* scan: only the files in use, from the shadow copy (bd_scan_opts.in_use) */
     int compress_on;    /* compress: turn compression on (else off) */
     int just_written;   /* verify: only the copies not read back since they were written */
     int test_step;      /* drive test: 1 write the test data (after setting up a new drive with label), 2 read it back, 3 remove it */
@@ -3807,11 +3808,16 @@ static DWORD WINAPI worker(LPVOID arg)
         memset(&st, 0, sizeof(st));
         memset(&so, 0, sizeof(so));
         so.bitrot = j->bitrot;
+        so.in_use = j->in_use_only;
         s = bd_scan_ex(g_cat, &so, &st, job_log, j);
         format_bytes(st.bytes_hashed, size, 64);
-        swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."),
-                 j->bitrot ? T(L"Bit-rot scan") : T(L"Scan"), (long long)st.files_seen, (long long)st.files_new,
-                 (long long)st.files_changed, (long long)st.files_moved, (long long)st.files_deleted, size);
+        if (j->in_use_only)
+            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."),
+                     (long long)st.files_new, (long long)st.files_changed, size);
+        else
+            swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."),
+                     j->bitrot ? T(L"Bit-rot scan") : T(L"Scan"), (long long)st.files_seen, (long long)st.files_new,
+                     (long long)st.files_changed, (long long)st.files_moved, (long long)st.files_deleted, size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
@@ -4469,6 +4475,7 @@ static void enqueue(job *j)
                 q->after_open |= j->after_open;
                 q->then_all |= j->then_all;
                 q->from_shadow |= j->from_shadow;
+                q->in_use_only &= j->in_use_only; /* a whole scan reads the files in use too */
                 job_free(j);
                 return;
             }
@@ -13160,14 +13167,17 @@ static bd_status run_shadow(job *j)
     return BD_OK;
 }
 
-/* The copies are ready: scan, then back up where the files were going.
- * The last of the two removes the copies when it is done. */
+/* The copies are ready: read those files, then back up where they were
+ * going. The last of the two removes the copies when it is done. */
 static void after_shadow(job *j)
 {
     if (!g_shadow_dir[0] || !j->in_use) return;
     job *scan = new_job(JOB_SCAN);
     job *back = j->media_id || j->n_many ? new_job(JOB_BACKUP) : NULL;
-    if (scan) scan->from_shadow = 1;
+    if (scan) {
+        scan->from_shadow = 1;
+        scan->in_use_only = 1;
+    }
     if (back) {
         back->media_id = j->media_id;
         memcpy(back->many, j->many, sizeof(j->many));

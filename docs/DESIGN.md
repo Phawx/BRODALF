@@ -211,10 +211,13 @@ the list against the hash on its command line, accepts only plain
 streams, no links or junctions leading elsewhere), makes a shadow copy of
 just the volumes involved, copies the files into a folder of its own that
 only administrators can write, writes a result file and lets VSS delete
-the snapshot. The app then scans with each path read from its copy
-(`bd_substitute_add`), backs up again where the backup was going, and
-deletes the copies. The CLI's `scan --shadow-copy` and `backup
---shadow-copy` do the same in-process when run as administrator.
+the snapshot. The app then reads those files again, and only those, each
+from its copy (`bd_substitute_add`, `bd_scan_opts.in_use`: each file's
+folder is listed, not walked, so nothing else is looked at, nothing is
+marked deleted and the roots keep when they were last scanned), backs up
+again where the backup was going, and deletes the copies. The CLI's `scan
+--shadow-copy` and `backup --shadow-copy` do the same in-process when run
+as administrator; with several drives, one shadow copy serves them all.
 
 OneDrive "online-only" files (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` or
 `RECALL_ON_OPEN`) are not read, so they are not downloaded: the scan counts

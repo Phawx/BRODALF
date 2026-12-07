@@ -1124,6 +1124,7 @@ const char *bd_test_online_only = NULL;
 int bd_test_no_change_time = 0;
 const char *bd_test_efs = NULL;
 int bd_test_efs_unreadable = 0;
+const char *bd_test_in_use = NULL;
 
 char *bd_test_efs_read_path(const char *path, int efs)
 {
@@ -1148,6 +1149,7 @@ typedef struct {
     int had_ctime;
     int64_t read_ms; /* when the reading began */
     int efs; /* Windows encrypts it (EFS) */
+    int test_in_use; /* bd_test_in_use: reading it fails as for a file in use */
     char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot: the hash on record */
     /* From the worker. */
     int done, rc, in_use;
@@ -1507,7 +1509,7 @@ static void pool_worker(void *arg)
         bd_mutex_unlock(p->m);
         j->read_ms = bd_now_ms();
         j->rc = bd_hash_file(j->path, NULL, j->hash, &j->hashed);
-        j->in_use = j->rc != 0 && bd_open_was_in_use();
+        j->in_use = j->rc != 0 && (bd_open_was_in_use() || j->test_in_use);
         bd_mutex_lock(p->m);
         j->done = 1;
         bd_cond_signal(p->done);
@@ -2116,6 +2118,10 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     }
     /* A file in use is read from its shadow copy, when the user had one taken. */
     j.path = bd_substitute_for(c->cat, j.full);
+    if (!j.path && bd_test_in_use && bd_rel_ends_with(rel, bd_test_in_use)) {
+        j.path = bd_sprintf("%s.held-open", j.full);
+        j.test_in_use = 1;
+    }
     if (!j.path) j.path = bd_test_efs_read_path(j.full, efs);
     if (!j.path) j.path = j.full;
     j.efs = efs;
@@ -2134,7 +2140,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     if (pool_submit(c, &j) != 0) {
         j.read_ms = bd_now_ms();
         j.rc = bd_hash_file(j.path, NULL, j.hash, &j.hashed);
-        j.in_use = j.rc != 0 && bd_open_was_in_use();
+        j.in_use = j.rc != 0 && (bd_open_was_in_use() || j.test_in_use);
         apply_hash(c, &j);
     }
     return c->db_error || c->cancelled ? 1 : 0;
@@ -2400,14 +2406,175 @@ static int on_network(const char *root)
     return net;
 }
 
+/* ---- Only the files in use --------------------------------------------------
+ *
+ * Once the files another program had open are copied out of a shadow copy
+ * (bd_scan_opts.in_use), only they are read again, from those copies. Each
+ * one's folder is listed, not what is under it, so each file is seen as a
+ * scan sees it (change time and all) and recorded as a scan records it. */
+
+/* The files in use under one root: rel paths, folder by folder. */
+typedef struct {
+    char **rel;
+    size_t n;
+} in_use_files;
+
+static void in_use_files_free(in_use_files *f)
+{
+    for (size_t i = 0; i < f->n; i++) free(f->rel[i]);
+    free(f->rel);
+    f->rel = NULL;
+    f->n = 0;
+}
+
+typedef struct {
+    char **path;
+    size_t n, cap;
+    int64_t bytes;
+    int nomem;
+} in_use_paths;
+
+static int in_use_path_cb(void *ctx, const char *path, int64_t size)
+{
+    in_use_paths *l = ctx;
+    if (l->n == l->cap) {
+        size_t cap = l->cap ? l->cap * 2 : 16;
+        char **g = realloc(l->path, cap * sizeof(char *));
+        if (!g) { l->nomem = 1; return 1; }
+        l->path = g;
+        l->cap = cap;
+    }
+    if (!(l->path[l->n] = bd_strdup(path))) { l->nomem = 1; return 1; }
+    l->n++;
+    l->bytes += size;
+    return 0;
+}
+
+/* Sorted by folder, then name: the files of one folder side by side. */
+static int by_folder(const void *a, const void *b)
+{
+    const char *x = *(char *const *)a, *y = *(char *const *)b;
+    const char *sx = strrchr(x, '/'), *sy = strrchr(y, '/');
+    size_t fx = sx ? (size_t)(sx - x) : 0, fy = sy ? (size_t)(sy - y) : 0;
+    int r = memcmp(x, y, fx < fy ? fx : fy);
+    if (r) return r;
+    if (fx != fy) return fx < fy ? -1 : 1;
+    return strcmp(sx ? sx + 1 : x, sy ? sy + 1 : y);
+}
+
+/* The paths under root (as bd_path_join(root, rel) wrote them), as rel
+ * paths sorted by folder. Taken from paths, which keeps the others. */
+static int in_use_under(in_use_paths *paths, const char *root, in_use_files *out)
+{
+    memset(out, 0, sizeof(*out));
+    size_t la = strlen(root);
+    while (la > 0 && (root[la - 1] == '/' || root[la - 1] == '\\')) la--;
+    for (size_t i = 0; i < paths->n; i++) {
+        const char *p = paths->path[i];
+        if (!p || strncmp(p, root, la) != 0 || p[la] != '/' || !p[la + 1]) continue;
+        char **g = realloc(out->rel, (out->n + 1) * sizeof(char *));
+        char *rel = bd_strdup(p + la + 1);
+        if (!g || !rel) {
+            free(rel);
+            if (g) out->rel = g;
+            in_use_files_free(out);
+            return -1;
+        }
+        out->rel = g;
+        out->rel[out->n++] = rel;
+        free(paths->path[i]);
+        paths->path[i] = NULL;
+    }
+    if (out->n > 1) qsort(out->rel, out->n, sizeof(char *), by_folder);
+    return 0;
+}
+
+typedef struct {
+    scan_ctx *c;
+    const char *folder; /* "" for the root itself */
+    char **names;       /* the files in use in it, sorted */
+    size_t n;
+    int nomem;
+} in_use_walk;
+
+static int cmp_name(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
+
+static int in_use_entry(void *ctx, const char *name, const bd_stat_t *st)
+{
+    in_use_walk *w = ctx;
+    if (st->is_dir) return BD_WALK_SKIP; /* what is under it is not looked at */
+    if (!bsearch(&name, w->names, w->n, sizeof(char *), cmp_name)) return 0;
+    char *rel = w->folder[0] ? bd_sprintf("%s/%s", w->folder, name) : bd_strdup(name);
+    if (!rel) { w->nomem = 1; return 1; }
+    int r = scan_entry(w->c, rel, st);
+    free(rel);
+    return r;
+}
+
+/* A folder the walk would not have entered: on a skip list, or in
+ * BRODALF's own folder inside the root. */
+static int folder_left_out(scan_ctx *c, const char *folder)
+{
+    if (!folder[0]) return 0;
+    if (skip_any(c->skip, folder, 1) || skip_any(c->own_skip, folder, 1)) return 1;
+    char *up = bd_strdup(folder);
+    int own = 0;
+    while (up && !own) {
+        own = is_own_store(c, up);
+        char *slash = strrchr(up, '/');
+        if (!slash) break;
+        *slash = '\0';
+    }
+    free(up);
+    return own;
+}
+
+/* Reads the files in use under c->root again: 0, or -1 out of memory. Stops
+ * early when the scan is stopped or the database fails (c says which). */
+static int walk_in_use(scan_ctx *c, in_use_files *files)
+{
+    size_t i = 0;
+    while (i < files->n && !c->cancelled && !c->db_error) {
+        const char *slash = strrchr(files->rel[i], '/');
+        size_t flen = slash ? (size_t)(slash - files->rel[i]) : 0;
+        size_t k = i;
+        /* The names of this folder's files, in place (cut at the folder). */
+        while (k < files->n && (flen ? strncmp(files->rel[k], files->rel[i], flen) == 0 && files->rel[k][flen] == '/' &&
+                                           !strchr(files->rel[k] + flen + 1, '/')
+                                     : !strchr(files->rel[k], '/')))
+            k++;
+        char *folder = bd_sprintf("%.*s", (int)flen, files->rel[i]);
+        char **names = malloc((k - i) * sizeof(char *));
+        if (!folder || !names) { free(folder); free(names); return -1; }
+        for (size_t m = i; m < k; m++) names[m - i] = files->rel[m] + (flen ? flen + 1 : 0);
+        if (!folder_left_out(c, folder)) {
+            char *full = flen ? bd_path_join(c->root, folder) : bd_strdup(c->root);
+            in_use_walk w = {c, folder, names, k - i, 0};
+            int rc = full ? bd_walk(full, in_use_entry, scan_error, &w) : -1;
+            free(full);
+            if (rc != 0 || w.nomem) { free(folder); free(names); return -1; }
+        }
+        free(folder);
+        free(names);
+        i = k;
+    }
+    return 0;
+}
+
+/* only: read just these files (bd_scan_opts.in_use), else the whole root. */
 static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot, hash_pool *pool, int64_t source_id,
-                             const char *root, int64_t scan_ms, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+                             const char *root, int64_t scan_ms, in_use_files *only, bd_scan_stats *stats, bd_log_fn log,
+                             void *log_ctx)
 {
     bd_stat_t rst;
     char wait_key[48], wait_val[8];
     snprintf(wait_key, sizeof(wait_key), "wait_disk.%lld", (long long)source_id);
     int waiting = bd_setting_get(cat, wait_key, wait_val, sizeof(wait_val));
     if (bd_stat(root, &rst) != 0 || !rst.is_dir) {
+        if (only) return BD_OK; /* its files are not there to read: left as they were */
         stats->roots_missing++;
         note_missing(cat, source_id, 1, 0);
         if (waiting) {
@@ -2423,14 +2590,14 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     /* Found: scanned as usual. The wait stays until the user ends it, for
      * the next time the disk is unplugged. */
-    note_missing(cat, source_id, 0, 0);
+    if (!only) note_missing(cat, source_id, 0, 0);
     bd_scan_stats before = *stats;
     /* The last scan of this root was stopped part way: what it found new
      * is new to this scan too (moved files are matched against it, and it
      * says nothing about whether the folder holds the root's files). */
     char stop_key[48], stop_val[8];
     snprintf(stop_key, sizeof(stop_key), "scan_stopped.%lld", (long long)source_id);
-    int resumed = bd_setting_get(cat, stop_key, stop_val, sizeof(stop_val));
+    int resumed = !only && bd_setting_get(cat, stop_key, stop_val, sizeof(stop_val));
     char *own_text = bd_source_skip_get(cat, source_id);
     skip_list own;
     skip_parse(own_text, &own);
@@ -2450,7 +2617,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.pool = pool;
     c.stop_key = stop_key;
     c.seen_before = stats->files_seen;
-    c.save_every = bd_test_scan_save_every_ms ? bd_test_scan_save_every_ms : SAVE_EVERY_MS;
+    c.save_every = only ? INT64_MAX : bd_test_scan_save_every_ms ? bd_test_scan_save_every_ms : SAVE_EVERY_MS;
     c.last_save_ms = bd_now_ms();
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
@@ -2515,8 +2682,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
      * files not on this PC (online_only) are noted as the walk meets them,
      * and drop_online forgets the others at the end. */
     sqlite3_stmt *clear;
-    if (bd_exec(cat, "DELETE FROM temp.scan_online") != 0) { s = bd_fail_db(cat, "begin scan"); bd_exec(cat, "ROLLBACK"); goto done; }
-    if (sqlite3_prepare_v2(cat->db, "DELETE FROM temp.links WHERE source_id=?1", -1, &clear, NULL) == SQLITE_OK) {
+    if (!only && bd_exec(cat, "DELETE FROM temp.scan_online") != 0) { s = bd_fail_db(cat, "begin scan"); bd_exec(cat, "ROLLBACK"); goto done; }
+    if (!only && sqlite3_prepare_v2(cat->db, "DELETE FROM temp.links WHERE source_id=?1", -1, &clear, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(clear, 1, source_id);
         sqlite3_step(clear);
         sqlite3_finalize(clear);
@@ -2542,10 +2709,22 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         }
     }
     find_own_files(&c);
-    int walk_rc = bd_walk(root, scan_entry, scan_error, &c);
+    int walk_rc = only ? walk_in_use(&c, only) : bd_walk(root, scan_entry, scan_error, &c);
     /* The files still with the workers: those read to the end are kept,
      * also when the scan is being stopped. */
     pool_collect(&c, pool->submitted, walk_rc == 0 && !c.db_error);
+    if (only) {
+        /* Each file read is recorded on its own, stopped or not; nothing
+         * else is worked out from a few files. */
+        if (walk_rc != 0 && !c.db_error) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory while scanning %s", root);
+        else if (c.db_error || bd_exec(cat, "COMMIT") != 0) s = bd_fail_db(cat, "record scan results");
+        else if (c.cancelled) s = bd_fail_cancelled(cat);
+        if (s != BD_OK && s != BD_ERR_CANCELLED) {
+            bd_exec(cat, "ROLLBACK");
+            *stats = before;
+        }
+        goto done;
+    }
     if (c.cancelled && walk_rc == 0 && !c.db_error) {
         /* Stopped: keep the files read so far, but a half-scanned folder
          * would look like files deleted, so nothing is marked deleted and
@@ -2993,6 +3172,16 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
     int bitrot = opts && opts->bitrot;
+    /* Only the files in use: listed before the list is emptied below (the
+     * scan lists again those it still cannot read). */
+    int only_in_use = opts && opts->in_use;
+    in_use_paths iu = {NULL, 0, 0, 0, 0};
+    bd_status ls = only_in_use ? bd_list_in_use(cat, in_use_path_cb, &iu) : BD_OK;
+    if (ls != BD_OK || iu.nomem) {
+        for (size_t i = 0; i < iu.n; i++) free(iu.path[i]);
+        free(iu.path);
+        return ls != BD_OK ? ls : bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    }
 
     sqlite3_stmt *q;
     /* Roots no longer backed up are left as they are: not scanned, so
@@ -3008,7 +3197,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         int64_t prev = sqlite3_column_int64(q, 2);
         if (scan_ms <= prev) scan_ms = prev + 1;
         if (!sqlite3_column_int(q, 3)) {
-            stats->roots_stopped++;
+            if (!only_in_use) stats->roots_stopped++;
             continue;
         }
         src *nl = realloc(list, (len + 1) * sizeof(src));
@@ -3021,8 +3210,9 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     sqlite3_finalize(q);
 
     /* The last scan's count is the best guess of how many files there are. */
-    int64_t expect = 0, expect_bytes = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(size),0) FROM nodes n WHERE is_dir=0 AND deleted=0 AND " BD_SQL_ACTIVE("n"),
+    int64_t expect = only_in_use ? (int64_t)iu.n : 0, expect_bytes = only_in_use ? iu.bytes : 0;
+    if (!only_in_use &&
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(size),0) FROM nodes n WHERE is_dir=0 AND deleted=0 AND " BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) {
             expect = sqlite3_column_int64(q, 0);
@@ -3036,7 +3226,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
      * looked for by its files, and pointed at the one place holding them.
      * So is a root kept as it was typed from the current folder (by 0.13.0
      * and older), which then gets its full path. */
-    for (size_t i = 0; i < len; i++) {
+    for (size_t i = 0; i < len && !only_in_use; i++) {
         bd_stat_t rst;
         int full = list[i].path && bd_path_is_full(list[i].path);
         if (!list[i].path || (full && bd_stat(list[i].path, &rst) == 0 && rst.is_dir)) continue;
@@ -3079,7 +3269,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     /* A root pointed somewhere else by its files whose old folder is back,
      * holding them: say so, as only one of the two is backed up. */
-    for (size_t i = 0; i < len; i++) {
+    for (size_t i = 0; i < len && !only_in_use; i++) {
         int back = 0;
         char *old = bd_source_old_place(cat, list[i].id, &back);
         if (old && back) {
@@ -3090,7 +3280,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         }
         free(old);
     }
-    note_root_disks(cat, list, len);
+    if (!only_in_use) note_root_disks(cat, list, len);
     /* The scan's own record is bookkeeping: saved with the scan's changes,
      * when it has any (bd_catalog_defer_bookkeeping). */
     int began = bd_exec(cat, "BEGIN") == 0;
@@ -3116,9 +3306,17 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     if (pool.workers > HASH_MAX_WORKERS) pool.workers = HASH_MAX_WORKERS;
     pool.low = bd_option_get(cat, "low_priority");
     for (size_t i = 0; i < len && s == BD_OK; i++) {
+        in_use_files files = {NULL, 0};
+        if (only_in_use && in_use_under(&iu, list[i].path, &files) != 0) {
+            s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+            break;
+        }
+        if (only_in_use && !files.n) continue;
         bd_logf(log, log_ctx, "scanning %s", list[i].path);
         bd_scan_stats before = *stats;
-        s = scan_source(cat, &skip, bitrot, &pool, list[i].id, list[i].path, scan_ms, stats, log, log_ctx);
+        s = scan_source(cat, &skip, bitrot, &pool, list[i].id, list[i].path, scan_ms, only_in_use ? &files : NULL, stats, log,
+                        log_ctx);
+        in_use_files_free(&files);
         if (s == BD_OK && stats->roots_emptied > before.roots_emptied) {
             /* The folder there holds other files: say where its own are,
              * when another folder holds them. The user decides. */
@@ -3135,9 +3333,12 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     skip_free(&skip);
     for (size_t i = 0; i < len; i++) free(list[i].path);
     free(list);
+    for (size_t i = 0; i < iu.n; i++) free(iu.path[i]);
+    free(iu.path);
     /* Moves are matched across every root this scan finished, cancelled or
-     * not: what it finished is recorded either way. */
-    if (s == BD_OK || s == BD_ERR_CANCELLED) {
+     * not: what it finished is recorded either way. (Files in use read
+     * again were not new to it.) */
+    if (!only_in_use && (s == BD_OK || s == BD_ERR_CANCELLED)) {
         if (bd_exec(cat, "BEGIN") == 0) {
             bd_status m = merge_moves(cat, stats, log, log_ctx);
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {

@@ -186,6 +186,7 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
 typedef struct {
     bd_catalog *cat;
     sqlite3_stmt *st[SQL_COUNT];
+    int tmp_named; /* the catalog knows files named like temp files: 1 yes, -1 no, 0 not looked yet */
 } backup_sql;
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -231,6 +232,18 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
 static int leftover_ours(backup_sql *sq, int64_t media_id, const char *rel)
 {
     if (path_claimed(sq, media_id, rel)) return 0;
+    /* Names are not indexed: whether any file has such a name is looked
+     * up once a backup, and almost always none has. */
+    if (!sq->tmp_named) {
+        sqlite3_stmt *any;
+        sq->tmp_named = 1;
+        if (sqlite3_prepare_v2(sq->cat->db, "SELECT 1 FROM nodes WHERE name LIKE '%" BD_TMP_MARKER "' LIMIT 1", -1, &any, NULL) ==
+            SQLITE_OK) {
+            if (sqlite3_step(any) == SQLITE_DONE) sq->tmp_named = -1;
+            sqlite3_finalize(any);
+        }
+    }
+    if (sq->tmp_named < 0) return 1;
     sqlite3_stmt *q = sql_get(sq, SQL_NAMED);
     if (!q) return 0;
     sqlite3_bind_text(q, 1, bd_rel_basename(rel), -1, SQLITE_STATIC);
@@ -1651,7 +1664,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}};
+    backup_sql sql = {cat, {0}, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */

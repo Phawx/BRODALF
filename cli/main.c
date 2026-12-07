@@ -63,14 +63,19 @@ static void usage(void)
          "                                             or one root's own list)\n"
          "\n"
          "Drives\n"
-         "  drive    <catalog> <root> <label> [--encrypt [--hide-names]] [--location TEXT] [--new | --wiped NAME [--id ID]]\n"
+         "  drive    <catalog> <root> <label> [--encrypt [--hide-names]] [--location TEXT]\n"
+         "           [--new | --wiped NAME [--id ID] | --same NAME [--id ID]]\n"
          "                                             set up a drive or folder as a backup drive; --hide-names\n"
          "                                             also hides file and folder names on an encrypted drive\n"
          "                                             (a catalog with such a drive needs BRODALF 0.9.0 or newer).\n"
          "                                             First it lists drives the disk may be, wiped (the same disk,\n"
          "                                             or not seen for 30 days with the same name or size):\n"
          "                                             --wiped NAME sets it up again as that drive, its copies marked\n"
-         "                                             missing; --new sets it up as a new drive all the same\n"
+         "                                             missing; --new sets it up as a new drive all the same.\n"
+         "                                             --same NAME: the disk is that drive, its ID file lost or\n"
+         "                                             damaged but its copies still on it: the ID file is written\n"
+         "                                             back and its copies keep counting, each to be read back\n"
+         "                                             (verify <catalog> <root> --unread)\n"
          "  drives   <catalog>                         every drive: make, model, serial, health, where it is kept\n"
          "  status   <catalog> [label]                 where each drive stands: what it holds, its last backup and check\n"
          "  drive-location <catalog> <label> [text]    say where a drive is kept (no text clears it)\n"
@@ -213,7 +218,7 @@ static void usage(void)
          "Two drives may share a name from before names had to differ: drives then\n"
          "shows their IDs, and --id ID with the name says which one. A command that\n"
          "changes a drive (drive-lost, drive-found, drive-rename, drive-location,\n"
-         "place-limit, drive --wiped) does nothing until it is told.\n"
+         "place-limit, drive --wiped or --same) does nothing until it is told.\n"
          "\n"
          "When something fails, an error report is saved with instructions for\n"
          "posting it as a GitHub issue. The app log is kept in the file named by\n"
@@ -322,6 +327,17 @@ static int path_exists(const char *path)
     struct stat st;
     return stat(path, &st) == 0;
 #endif
+}
+
+/* root/BRODALF/<catalog ID>: this catalog's folder on a drive (free it). */
+static char *catalog_folder(bd_catalog *cat, const char *root)
+{
+    size_t n = strlen(root);
+    while (n > 1 && (root[n - 1] == '/' || root[n - 1] == '\\')) n--;
+    const char *uuid = bd_catalog_uuid(cat);
+    char *p = malloc(n + strlen(uuid) + 16);
+    if (p) sprintf(p, "%.*s/BRODALF/%s", (int)n, root, uuid);
+    return p;
 }
 
 /* Remove a file this command made itself. */
@@ -598,7 +614,8 @@ static const char *opt(int argc, char **argv, const char *name)
 
 /* The options that take a value. */
 static const char *const with_value[] = {"--drive", "--root", "--source", "--path", "--dest", "--location", "--days",
-                                         "--add", "--set", "--accept", "--sheet", "--id", "--gone", "--limit", "--wiped"};
+                                         "--add", "--set", "--accept", "--sheet", "--id", "--gone", "--limit", "--wiped",
+                                         "--same"};
 /* The options that take none. */
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
@@ -1160,8 +1177,8 @@ static const char *target_refused_tail(void)
 {
     if (g_target_locked) return "; nothing was done";
     if (g_target_damaged)
-        return "; nothing was done. To set it up again: brodalf-cli drive <catalog> <drive> <label> --new, or --wiped NAME"
-               " if it is that drive wiped";
+        return "; nothing was done. To set it up again: brodalf-cli drive <catalog> <drive> <label> --new, --same NAME"
+               " if it is that drive with its copies still on it, or --wiped NAME if it is that drive wiped";
     return ": nothing was done (is the drive plugged in?)";
 }
 
@@ -1183,8 +1200,9 @@ static int connect_drives(bd_catalog *cat, int argc, char **argv)
         if (connect_target(cat, argv[i + 1], &id) != BD_OK) {
             fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
             if (bd_media_id_damaged(cat, argv[i + 1]) == 1)
-                fprintf(stderr, "To set it up again: brodalf-cli drive <catalog> %s <label> --new, or --wiped NAME if it is that\n"
-                                "drive wiped (its copies are marked missing).\n", argv[i + 1]);
+                fprintf(stderr, "To set it up again: brodalf-cli drive <catalog> %s <label> --new, --same NAME if it is that\n"
+                                "drive with its copies still on it (they keep counting), or --wiped NAME if it is that drive\n"
+                                "wiped (its copies are marked missing).\n", argv[i + 1]);
             return -1;
         }
         fprintf(msg_out(), "connected %s as \"%s\"\n", argv[i + 1], label_of(cat, id));
@@ -3651,22 +3669,97 @@ static int run(int argc, char **argv)
         int hide = has_flag(argc, argv, "--hide-names");
         int encrypt = has_flag(argc, argv, "--encrypt") || hide;
         const char *wiped_label = opt(argc, argv, "--wiped");
-        if (wiped_label && has_flag(argc, argv, "--new")) return refuse(cat, "give --wiped or --new, not both");
-        if (wiped_label && encrypt)
-            return refuse(cat, "a drive set up again with --wiped keeps its own encryption: leave out --encrypt and --hide-names");
+        const char *same_label = opt(argc, argv, "--same");
+        int is_new = has_flag(argc, argv, "--new");
+        if (same_label && (wiped_label || is_new)) return refuse(cat, "give one of --same, --wiped and --new");
+        if (wiped_label && is_new) return refuse(cat, "give --wiped or --new, not both");
+        if ((wiped_label || same_label) && encrypt) {
+            char m[200];
+            snprintf(m, sizeof(m), "a drive set up again with %s keeps its own encryption: leave out --encrypt and --hide-names",
+                     same_label ? "--same" : "--wiped");
+            return refuse(cat, m);
+        }
         /* A damaged ID file is set aside (kept, never deleted) only on
-         * --wiped or --new, the yes to set the disk up again. */
+         * --same, --wiped or --new, the yes to set the disk up again. */
         int damaged = bd_media_id_damaged(cat, pos[0]) == 1;
-        if (damaged && !wiped_label && !has_flag(argc, argv, "--new")) {
+        if (damaged && !wiped_label && !same_label && !is_new) {
             char m[1600];
             snprintf(m, sizeof(m),
                      "the drive ID file on %s is damaged (cut short as it was written, or spoiled), so it cannot be told which\n"
-                     "drive this is; nothing was set up. Add --wiped NAME if it is that drive (its copies are marked missing and\n"
-                     "it is backed up to again as that drive), or --new to set it up as a new drive. Either first moves the\n"
-                     "damaged file aside as " "BRODALF.media.damaged; it is kept, never deleted",
+                     "drive this is; nothing was set up. Add --same NAME if it is that drive with its copies still on it (they\n"
+                     "keep counting, and are read back to be sure), --wiped NAME if it is that drive wiped (its copies are\n"
+                     "marked missing and it is backed up to again as that drive), or --new to set it up as a new drive. Each\n"
+                     "first moves the damaged file aside as " "BRODALF.media.damaged; it is kept, never deleted",
                      pos[0]);
             return refuse(cat, m);
         }
+        char *folder = catalog_folder(cat, pos[0]);
+        if (!folder) return die(cat, "out of memory");
+        /* This catalog's folder with no ID file in it: a drive set up
+         * before, whose ID file went, is not taken for a new disk unasked. */
+        if (!damaged && !wiped_label && !same_label && !is_new && path_exists(folder)) {
+            char *idf = malloc(strlen(folder) + 16);
+            int none = idf && (sprintf(idf, "%s/BRODALF.media", folder), !path_exists(idf));
+            free(idf);
+            if (none) {
+                free(folder);
+                char m[1600];
+                snprintf(m, sizeof(m),
+                         "%s holds this catalog's BRODALF folder but no drive ID file, so it cannot be told which drive it\n"
+                         "is; nothing was set up. Add --same NAME if it is that drive with its copies still on it (they keep\n"
+                         "counting, and are read back to be sure), or --new to set it up as a new drive",
+                         pos[0]);
+                return refuse(cat, m);
+            }
+        }
+        if (same_label) {
+            int64_t same = media_id_to_change(cat, same_label);
+            if (!same) { free(folder); close_cat(cat); return 1; }
+            wiped_ctx w;
+            memset(&w, 0, sizeof(w));
+            w.id = same;
+            bd_list_media(cat, wiped_cb, &w);
+            if (!w.found || w.secondary) { free(folder); return refuse(cat, "--same takes the name of a backup drive (drives lists them)"); }
+            if (w.lost) {
+                free(folder);
+                char m[700];
+                snprintf(m, sizeof(m), "\"%s\" is marked lost or broken: drive-found \"%s\" first", w.label, w.label);
+                return refuse(cat, m);
+            }
+            /* Asked before anything is moved: without this catalog's folder
+             * the disk does not hold the drive's copies. */
+            int have_folder = path_exists(folder);
+            free(folder);
+            if (!have_folder) {
+                char m[1200];
+                snprintf(m, sizeof(m), "%s has no BRODALF folder for this catalog, so it does not hold the copies of \"%s\"; nothing "
+                                       "was changed. If it is that drive, wiped, use --wiped \"%s\" instead",
+                         pos[0], w.label, w.label);
+                return refuse(cat, m);
+            }
+            char q[1200];
+            snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", with its copies still on it? Its drive ID file is written\n"
+                                   "back, and its %lld copies keep counting; each is due to be read back to be sure it is whole. %s",
+                     pos[0], w.label, (long long)w.copies,
+                     damaged ? "Its damaged drive ID file is moved aside, kept; nothing else on the disk is touched."
+                             : "Nothing else on the disk is touched.");
+            if (!confirm_typed(argc, argv, q, w.label)) { close_cat(cat); return 1; }
+            char *aside_same = NULL;
+            if (damaged && bd_media_id_set_aside(cat, pos[0], &aside_same) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            if (aside_same) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside_same);
+            free(aside_same);
+            if (bd_media_id_rewrite(cat, same, pos[0]) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            const char *location = opt(argc, argv, "--location");
+            if (location && bd_media_set_location(cat, same, location) != BD_OK) return die(cat, "cannot set location");
+            if (save_catalog(cat) != BD_OK)
+                return die_save(cat, "cannot save catalog (the drive ID file is written back, so the drive is known again)");
+            if (g_json) { J_OBJ(NULL); j_int("id", same); j_str("label", w.label); j_bool("same", 1); j_int("copies", w.copies); J_END(); }
+            else printf("set up %s again as \"%s\"; its %lld copies keep counting\n", pos[0], w.label, (long long)w.copies);
+            fprintf(msg_out(), "To be sure they are whole, read them back: brodalf-cli verify <catalog> %s --unread\n", pos[0]);
+            save = 1;
+            goto drive_done;
+        }
+        free(folder);
         char *aside = NULL;
         int64_t wiped = 0;
         if (wiped_label) {

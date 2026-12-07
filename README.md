@@ -510,7 +510,11 @@ A drive whose disk looks different from the one set up (another serial
 number or size) is asked about before its copies count. A drive that was
 wiped or reformatted keeps its name and place when it is set up again:
 BRODALF offers to take it as the same drive, its old copies marked missing
-(on the command line, `drive ... --wiped NAME`). A drive plugged in while
+(on the command line, `drive ... --wiped NAME`). A drive whose ID file
+was lost or damaged, with its copies still on it, is set up again with
+`drive ... --same NAME` on the command line: its ID file is written back
+and its copies keep counting, each due to be read back (`verify ...
+--unread`). A drive plugged in while
 BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
 nothing on it can be read, so the window says "Blue WD is locked by
 BitLocker: unlock it in Explorer", watches for the unlock while that
@@ -825,6 +829,7 @@ brodalf-cli recover E:\ D:\new.brodalf --recovery-key  # open the copy with the 
 brodalf-cli passphrase family.brodalf --drive E:\ --drive F:\   # change it, and put copies with it on E: and F:
 brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --wiped "Blue WD 4TB"   # wiped: the same drive again
 brodalf-cli drive family.brodalf E:\ "Green 2TB" --new         # not the drive it looks like: a new one
+brodalf-cli drive family.brodalf E:\ "Blue WD 4TB" --same "Blue WD 4TB"   # its ID file lost, its copies still there
 brodalf-cli old-versions family.brodalf               # the files whose older versions take the most space
 brodalf-cli leftovers family.brodalf E:\ --remove      # remove half-written files a stopped copy left (only those)
 brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives share the name: the one with ID 3
@@ -858,8 +863,8 @@ are not counted yet. Run it with no arguments for the full list.
 Two drives may share a name from before names had to differ. `drives`
 then shows each one's ID, and `--id` with the name says which one is
 meant; a command that changes a drive (`drive-lost`, `drive-found`,
-`drive-rename`, `drive-location`, `place-limit`, `drive --wiped`) does
-nothing until it is told.
+`drive-rename`, `drive-location`, `place-limit`, `drive --wiped` or
+`--same`) does nothing until it is told.
 
 ## Speed
 

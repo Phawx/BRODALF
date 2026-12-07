@@ -586,6 +586,85 @@ static void test_damaged_id_file(void)
     bd_catalog_close(cat);
 }
 
+/* ---- A drive's ID file lost, its copies still on it ---------------------- */
+
+/* On the person's yes the disk is that drive: its ID file is written back,
+ * its copies keep counting, every one due for a read back, and the catalog
+ * is saved so before the ID file is written. A disk without this catalog's
+ * folder, one with an ID file, or another disk while the drive is plugged
+ * in with its ID file, is refused with nothing changed. Before: the only ways back
+ * were a new drive or --wiped, whose copies stop counting. */
+static void test_id_rewrite(void)
+{
+    write_file(at("rw/Src/a.txt"), "alpha");
+    write_file(at("rw/Src/b.txt"), "bravo");
+    bd_mkdirs(at("rw/drive"));
+    bd_mkdirs(at("rw/empty"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("rw/c.brodalf"), &cat), NULL);
+    int64_t src, drive, other = 0;
+    REQUIRE_OK(bd_source_add(cat, at("rw/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("rw/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_verify(cat, drive, 0, &cs, quiet, NULL), cat);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok' AND last_full_check_ms IS NOT NULL") == 2);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    char idf[1300], clone[1300];
+    snprintf(idf, sizeof(idf), "%s/rw/drive/BRODALF/%s/BRODALF.media", base, bd_catalog_uuid(cat));
+    snprintf(clone, sizeof(clone), "%s/rw/clone/BRODALF/%s", base, bd_catalog_uuid(cat));
+    bd_catalog_close(cat);
+
+    REQUIRE_OK(bd_catalog_open(at("rw/c.brodalf"), &cat), NULL);
+    /* Its ID file is there: nothing to write back. */
+    CHECK(bd_media_id_rewrite(cat, drive, at("rw/drive")) == BD_ERR_EXISTS);
+    /* The drive is plugged in, with its ID file: a disk with a folder like
+     * its own is another one (a copy of it), not that drive. */
+    REQUIRE_OK(bd_media_connect(cat, at("rw/drive"), &other, quiet, NULL), cat);
+    bd_mkdirs(clone);
+    CHECK(bd_media_id_rewrite(cat, drive, at("rw/clone")) == BD_ERR_EXISTS);
+    CHECK(strstr(bd_catalog_error(cat), "another one") != NULL);
+    CHECK(bd_media_id_damaged(cat, at("rw/clone")) == -1);
+    CHECK(bd_remove(idf) == 0);
+    /* No folder for this catalog: not the disk that holds its copies. */
+    CHECK(bd_media_id_rewrite(cat, drive, at("rw/empty")) == BD_ERR_NOT_FOUND);
+    CHECK(strstr(bd_catalog_error(cat), "nothing was changed") != NULL);
+    CHECK(bd_media_id_damaged(cat, at("rw/empty")) == -1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE last_full_check_ms IS NOT NULL") == 2);
+
+    /* The disk it is: written back, copies counting but due for a read
+     * back. The disk did not confirm the ID file lasts: the catalog was
+     * saved so before it was written, and says so. */
+    bd_test_rename_unconfirmed = "/" BD_MEDIA_FILE;
+    CHECK(bd_media_id_rewrite(cat, drive, at("rw/drive")) == BD_ERR_IO);
+    bd_test_rename_unconfirmed = NULL;
+    CHECK(strstr(bd_catalog_error(cat), "did not confirm") != NULL);
+    CHECK(copy_file(at("rw/c.brodalf"), at("rw/cut.brodalf")));
+    CHECK(there(idf));
+    CHECK(bd_media_id_damaged(cat, at("rw/drive")) == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 2);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE last_full_check_ms IS NOT NULL") == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM media") == 1);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("rw/cut.brodalf"), &cat), NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok' AND last_full_check_ms IS NULL") == 2);
+    bd_catalog_close(cat);
+
+    REQUIRE_OK(bd_catalog_open(at("rw/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, at("rw/drive"), &other, quiet, NULL), cat);
+    CHECK(other == drive);
+    /* Written back already: nothing to do again. */
+    CHECK(bd_media_id_rewrite(cat, drive, at("rw/drive")) == BD_ERR_EXISTS);
+    memset(&cs, 0, sizeof(cs));
+    REQUIRE_OK(bd_media_verify_unread(cat, drive, &cs, quiet, NULL), cat);
+    CHECK(cs.ok == 2 && cs.missing == 0 && cs.bad == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok' AND last_full_check_ms IS NOT NULL") == 2);
+    bd_catalog_close(cat);
+}
+
 /* ---- A user's file named like a temp file, forgotten ----------------------- */
 
 static void set_old(const char *path)
@@ -892,6 +971,7 @@ int main(void)
     test_restore_there_flushed();
     test_erased_saved_first();
     test_damaged_id_file();
+    test_id_rewrite();
     test_forgotten_tmp_named();
     test_compress_drive();
     test_copy_left_as_temp();

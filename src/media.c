@@ -978,6 +978,109 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     return s;
 }
 
+bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT uuid, label, encrypted, secondary, COALESCE(hide_names,0) FROM media WHERE id=? AND kind='drive'",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    bd_media_file mf;
+    memset(&mf, 0, sizeof(mf));
+    int found = sqlite3_step(q) == SQLITE_ROW;
+    if (found) {
+        snprintf(mf.media_uuid, sizeof(mf.media_uuid), "%s", (const char *)sqlite3_column_text(q, 0));
+        snprintf(mf.label, sizeof(mf.label), "%s", (const char *)sqlite3_column_text(q, 1));
+        mf.encrypted = sqlite3_column_int(q, 2) != 0;
+        mf.secondary = sqlite3_column_int(q, 3) != 0;
+        mf.hide_names = sqlite3_column_int(q, 4) != 0;
+    }
+    sqlite3_finalize(q);
+    if (!found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
+    if (bd_root_locked(root)) return fail_locked(cat, root);
+    snprintf(mf.catalog_uuid, sizeof(mf.catalog_uuid), "%s", cat->uuid);
+    bd_stat_t st;
+    if (bd_stat(root, &st) != 0 || !st.is_dir) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a drive or folder", root);
+    char *path;
+    if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
+    bd_media_file old;
+    int state = bd_media_file_state(path, &old);
+    if (state == 0) {
+        free(path);
+        return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog as \"%s\"", root, old.label);
+    }
+    if (state != 1) {
+        free(path);
+        return fail_id_file(cat, root, state);
+    }
+    /* The copies are on the disk only if this catalog's folder is: without
+     * it, the disk is another one, or that drive wiped. */
+    char *dir = bd_media_catalog_dir(cat, root);
+    if (!dir) {
+        free(path);
+        return BD_ERR_NOMEM;
+    }
+    int have_dir = bd_stat(dir, &st) == 0 && st.is_dir;
+    free(dir);
+    if (!have_dir) {
+        free(path);
+        return bd_fail(cat, BD_ERR_NOT_FOUND,
+                       "%s has no BRODALF folder for this catalog, so it does not hold the copies of \"%s\"; nothing was changed",
+                       root, mf.label);
+    }
+    /* One drive, one disk: plugged in at another place now, with its ID
+     * file there, the disk at root is another one (as bd_media_connect
+     * tells two disks at once). A disk whose serial number is not the
+     * drive's is told after, as when it is plugged in: its copies stop
+     * counting until a check of every copy on it. */
+    char *was = bd_connected_root(cat, media_id);
+    int elsewhere = was && !same_root(was, root) && holds_media_id(cat, was, mf.media_uuid);
+    if (elsewhere) {
+        bd_fail(cat, BD_ERR_EXISTS, "\"%s\" is plugged in at %s, with its ID file, so the disk at %s is another one; nothing was changed",
+                mf.label, was, root);
+        free(was);
+        free(path);
+        return BD_ERR_EXISTS;
+    }
+    free(was);
+    /* Every copy is due for a read back, and the catalog saved so, before
+     * the ID file is written back: a power cut in between leaves the disk
+     * not known (as before) with copies due for a read back, never the drive
+     * known again with copies counted as read back that were not since. */
+    sqlite3_stmt *u;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET last_full_check_ms=NULL WHERE media_id=?1 AND last_full_check_ms IS NOT NULL", -1,
+                           &u, NULL) != SQLITE_OK) {
+        free(path);
+        return bd_fail_db(cat, "mark the copies for a read back");
+    }
+    sqlite3_bind_int64(u, 1, media_id);
+    int rc = sqlite3_step(u);
+    sqlite3_finalize(u);
+    if (rc != SQLITE_DONE) {
+        free(path);
+        return bd_fail_db(cat, "mark the copies for a read back");
+    }
+    bd_status s = bd_catalog_save(cat);
+    if (s != BD_OK) {
+        char why[sizeof(cat->err)];
+        snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
+        free(path);
+        return bd_fail(cat, s, "%s, so the drive ID file was not written back on %s: %s", bd_save_failed_words(s), root, why);
+    }
+    /* Never replaces a file: an ID file that is there already stops it. */
+    int wrote = bd_media_file_write(path, &mf);
+    free(path);
+    if (wrote == -2)
+        return bd_fail(cat, BD_ERR_IO,
+                       "the disk at %s did not confirm that its drive ID file lasts; once it is plugged in again it is known as "
+                       "\"%s\", and its copies are due for a read back",
+                       root, mf.label);
+    if (wrote != 0) return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies are due for a read back", root);
+    s = bd_media_record_connected(cat, media_id, root);
+    if (s == BD_OK) read_hardware(cat, media_id, root, NULL, NULL);
+    return s;
+}
+
 /* The same folder, reached by the same full path. */
 static int same_root(const char *a, const char *b)
 {

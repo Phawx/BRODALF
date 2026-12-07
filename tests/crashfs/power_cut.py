@@ -12,6 +12,8 @@ order they took effect. The scenarios (--scenario NAME):
                                with files in the way)
   check, verify-unread         a check; verify --unread
   drive-setup, drive-wiped     a drive set up; set up again with --wiped
+  drive-same                   set up again with --same: its ID file gone,
+                               its copies still on it
   recover                      the catalog recovered from a drive
   scan                         a scan: only the catalog's folder changes
   leftovers                    leftovers --remove --yes: only .brodalf-tmp
@@ -1027,6 +1029,38 @@ class Wiped(DriveSetup):
         standard_after(case, base, ctx, bad, status=True, backup_first=True)
 
 
+class Same(DriveSetup):
+    """Setting a disk up again as the drive it was, its ID file gone but its
+    copies still on it (--same): every copy is made due for a read back,
+    and the catalog saved so, before its ID file is written back."""
+    name = "drive-same"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        for root, dirs, files in os.walk(os.path.join(run, "drive")):
+            if "BRODALF.media" in files:
+                os.remove(os.path.join(root, "BRODALF.media"))
+
+    def cmd(self, base):
+        return ["drive", CAT, "drive", "D", "--same", "D", "--yes"]
+
+    def again(self, case, base, ctx, bad):
+        rc, out = case.main(base, self.cmd(base))
+        if rc == case.code:
+            return
+        # Its ID file written back before the cut: a backup to it shows it
+        # is the catalog's drive again.
+        rc2, out2 = case.main(base, ["backup", CAT, "drive"])
+        if rc2 == 0:
+            return
+        bad.append("setting the drive up again as D, the same: exit %d (%s); a backup to it: exit %d: %s" %
+                   (rc, out.strip()[-300:], rc2, out2.strip()[-300:]))
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, status=True, backup_first=True)
+
+
 class Recover(Scenario):
     name = "recover"
     status_after = False
@@ -1378,7 +1412,7 @@ class EncryptCatalog(PassphraseScenario):
 
 
 SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
-             DriveTestWrite, DriveTestRead, Wiped, Scan, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
+             DriveTestWrite, DriveTestRead, Wiped, Same, Scan, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
              Leftovers, KeepBoth]
 
 

@@ -928,6 +928,18 @@ after the other in the same job, three times each, in two jobs:
   group on a thread of its own while the next one is copied, were both
   tried and measured, and gained nothing there, so neither is in.
 
+After the flow review, on Linux in memory (tmpfs, so the disk is not
+what is timed), 20,000 small files, three runs each, before and after:
+
+| | Before | After |
+| --- | ---: | ---: |
+| Back up | 1.9 s | 0.95 s |
+| Save the catalog | 133 ms | 31 ms |
+| Scan again, nothing changed | 150 ms | 80 ms |
+| Database copy and list on a drive, 100,000 files | 1.2 s | 0.46 to 0.6 s |
+| Save the catalog, 100,000 files | 0.72 s | 0.24 s |
+| Restore with every drive away, 100,000 files | 11 min | 1 s |
+
 ## Layout
 
 | Path | What |
@@ -1251,6 +1263,18 @@ on a local machine needs to pick the work up without the chat history.
   files several at once, and settling a group while the next is copied,
   were tried and left out: no gain on the Windows runner. No change to
   the database format or to the drive's layout.
+  Then what a review of how each job runs found (`reviews/flow-critique-0.16.md`
+  in the project's files): the database is saved with less work (zstd
+  level 1, the saved file copied to the drives instead of written again,
+  no second save at the end of a backup in the window app, none for
+  commands that only read, lists on the drives only when they changed),
+  a scan that found nothing changed is no save of its own, a restore
+  with drives away no longer takes minutes on a big database, the window
+  app's bars, drive lists and plug-in no longer hold it up, and a drive
+  just plugged in is looked at again before it is offered as a new disk.
+  What makes a copy count did not change: every copy is still flushed
+  before it counts, and the database is still saved, flushed, and then
+  put in place of the old file in one step.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 

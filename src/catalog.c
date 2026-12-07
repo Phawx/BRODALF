@@ -825,6 +825,13 @@ done:
     return status;
 }
 
+/* How hard a save packs the database. At 100,000 files level 1 took 0.4 s
+ * of each save and level 9 1.7 s, for a file under 5% bigger (16.9 MB
+ * against 16.1 MB; level 3: 0.7 s, 16.7 MB). Unpacking takes the same time
+ * at any level, and every zstd reader, older BRODALFs' included, opens a
+ * file packed at any level. */
+#define CATALOG_ZSTD_LEVEL 1
+
 /* Pack the snapshot file at in_path, or, with in_path NULL, the image of
  * an in-memory database. */
 static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigned char *image, sqlite3_int64 image_len,
@@ -838,7 +845,7 @@ static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigne
     bd_status status = BD_OK;
     sqlite3_int64 pos = 0;
     if (!cctx || !ibuf || !obuf) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
-    ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, 9);
+    ZSTD_CCtx_setParameter(cctx, ZSTD_c_compressionLevel, CATALOG_ZSTD_LEVEL);
     ZSTD_CCtx_setParameter(cctx, ZSTD_c_checksumFlag, 1);
     /* Recorded in the frame, so opening knows how much memory it needs.
      * Every zstd reader takes it; older BRODALFs ignore it. */

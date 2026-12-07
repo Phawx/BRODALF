@@ -371,8 +371,13 @@ line per file whose newest good copy on the drive is not at
 an older version when the newest is not on this drive), then the root's
 deleted files with copies there, and a count of its files with no copy on
 the drive. It is written like the database copy (temp name, then a rename
-that never replaces), skipped when that revision's list is there, and a
-failure to write it is not an error. Root names matching the list's name
+that never replaces), skipped when that revision's list is there or when,
+made on the PC first, it says what the newest untagged list there before
+it says (its first five lines aside: revision, date, database copy), and a
+failure to write it is not an error. `checksums-r<revision>.txt` is
+skipped the same way, when it is the same as the one before it. So the
+list that goes with a database copy is the one with the highest number not
+above it. Root names matching the list's name
 are escaped like other reserved names.
 
 Files stay browsable without BRODALF, unless the drive hides names (an

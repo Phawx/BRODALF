@@ -392,13 +392,16 @@ int bd_media_hides_names(bd_catalog *cat, int64_t media_id, uint8_t out[32]);
  * naming each file whose newest copy there is not in its own place. Plain
  * drives only; nothing on the drive is overwritten. catalog_name is the
  * name of that copy (catalog-r<revision>[-<tag>].brodalf), or NULL for the
- * plain one; the list is named the same way. */
+ * plain one; the list is named the same way. A plain one that would say
+ * what the newest list before it there says (its first lines aside) is not
+ * written: that one goes with this copy too. */
 bd_status bd_newest_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
 /* 1 for such a list's name (or its temp name). */
 int bd_newest_list_name(const char *name);
 /* checksums-r<revision>[-<tag>].txt beside it: every plain good copy on the
  * drive with its BLAKE3 checksum, as b3sum --check reads it. The same
- * drives and names as the list; never overwritten. */
+ * drives and names as the list, and not written when the same as the one
+ * before it in the same way; never overwritten. */
 bd_status bd_checksum_list_to_media(bd_catalog *cat, int64_t media_id, const char *catalog_name);
 int bd_checksum_list_name(const char *name);
 /* BRODALF itself (brodalf.exe and brodalf-cli.exe from the running

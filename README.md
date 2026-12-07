@@ -332,15 +332,16 @@ old name there, and deleted files stay mixed in with the rest. To make the
 drive usable without BRODALF, every database copy on a plain drive gets a
 plain text list beside it, `newest-copies-r<revision>.txt`, naming each
 file whose newest copy on that drive is somewhere else and where that copy
-is (and which copies are sealed `.bdenc` files). Like the database copies,
-a new list is written each time and none is ever written over: use the one
-whose number is that of the newest database copy. A list that cannot be
-written is a problem for that drive, as a database copy that cannot be
-written is: the backup says so, and the next backup writes one. Beside
-each list, `checksums-r<revision>.txt` holds every copy on the drive that
-is not sealed with its BLAKE3 checksum, in the form `b3sum --check`
-reads, so the copies can be checked without BRODALF too. Encrypted drives,
-and drives that hide names, get neither list.
+is (and which copies are sealed `.bdenc` files). None is ever written
+over, and a backup writes a new list only when what it says changed: use
+the one with the highest number that is not above that of the newest
+database copy. A list that cannot be written is a problem for that drive,
+as a database copy that cannot be written is: the backup says so, and the
+next backup writes one. `checksums-r<revision>.txt`, the one with the
+highest number in the same way, holds every copy on the drive that is not
+sealed with its BLAKE3 checksum, in the form `b3sum --check` reads, so the
+copies can be checked without BRODALF too. Encrypted drives, and drives
+that hide names, get neither list.
 
 Every drive also gets BRODALF itself, in its `BRODALF` folder:
 `brodalf-<version>.exe` and `brodalf-cli-<version>.exe`, copied from the

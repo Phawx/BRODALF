@@ -1,7 +1,8 @@
 /* The database's saves and its copies on the drives (reviews/flow-critique-0.16.md,
  * part 3): a drive's copy of the database is the file the save just wrote,
  * copied as it is, when that is what it would be; the note of which copy
- * went where, and what plugging a drive in reads, wait for the next save. */
+ * went where, and what plugging a drive in reads, wait for the next save;
+ * a drive gets new lists beside its copy only when what they say changed. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -303,6 +304,93 @@ static void test_note_waits(void)
     bd_catalog_close(cat);
 }
 
+/* ---- 2: a new list only when what it says changed ------------------------ */
+
+static int exists(const char *path)
+{
+    bd_stat_t st;
+    return bd_stat(path, &st) == 0;
+}
+
+/* The drive's list named prefix and revision rev (no tag). */
+static char *list_of(bd_catalog *cat, const char *root, const char *prefix, int64_t rev)
+{
+    char name[128];
+    snprintf(name, sizeof(name), "%s%08lld.txt", prefix, (long long)rev);
+    return in_folder(cat, root, name);
+}
+
+/* 1 when the file at path holds what was[0..len) holds. */
+static int holds(const char *path, const unsigned char *was, size_t len)
+{
+    size_t n;
+    unsigned char *now = slurp(path, &n);
+    int same = now && was && n == len && memcmp(now, was, n) == 0;
+    free(now);
+    return same;
+}
+
+static void test_lists_when_changed(void)
+{
+    bd_mkdirs(at("l/A"));
+    bd_catalog *cat = new_database("l/db.brodalf", "l-src/Docs", 4);
+    int64_t a;
+    REQUIRE_OK(bd_media_init(cat, at("l/A"), "A", 0, &a), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    int64_t r1 = bs.catalog_revision;
+    char sums1[2048], newest1[2048];
+    snprintf(sums1, sizeof(sums1), "%s", list_of(cat, at("l/A"), "checksums-r", r1));
+    snprintf(newest1, sizeof(newest1), "%s", list_of(cat, at("l/A"), "newest-copies-r", r1));
+    size_t sums_len, newest_len;
+    unsigned char *sums_was = slurp(sums1, &sums_len), *newest_was = slurp(newest1, &newest_len);
+    CHECK(sums_was && sums_len > 0 && newest_was && newest_len > 0);
+
+    /* A backup that put nothing new there: its copy of the database, and
+     * no new lists. The ones before it go with that copy too. */
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    int64_t r2 = bs.catalog_revision;
+    CHECK(r2 > r1 && !bs.catalog_copy_failed && !bs.newest_list_failed && !bd_media_list_failed(cat, a));
+    CHECK(exists(copy_of_revision(cat, at("l/A"))));
+    CHECK(!exists(list_of(cat, at("l/A"), "checksums-r", r2)));
+    CHECK(!exists(list_of(cat, at("l/A"), "newest-copies-r", r2)));
+    CHECK(holds(sums1, sums_was, sums_len) && holds(newest1, newest_was, newest_len));
+
+    /* Something new: both lists, new files beside the old ones. */
+    write_file(at("l-src/Docs/new.txt"), "a new file");
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    int64_t r3 = bs.catalog_revision;
+    CHECK(exists(list_of(cat, at("l/A"), "checksums-r", r3)));
+    CHECK(exists(list_of(cat, at("l/A"), "newest-copies-r", r3)));
+    CHECK(!same_bytes(sums1, list_of(cat, at("l/A"), "checksums-r", r3)));
+
+    /* A check that finds a copy damaged: the checksum list leaves it out
+     * now, so the next copy of the database gets a new one. */
+    write_file(in_folder(cat, at("l/A"), "Docs/f00.txt"), "damaged on the drive");
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_check(cat, a, &cs, quiet, NULL), cat);
+    CHECK(cs.bad + cs.missing == 1);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, a), cat);
+    int64_t r4 = bd_catalog_revision(cat);
+    CHECK(r4 > r3);
+    size_t n;
+    unsigned char *text = slurp(list_of(cat, at("l/A"), "checksums-r", r4), &n);
+    CHECK(text && n > 0);
+    if (text) {
+        text[n - 1] = '\0';
+        CHECK(strstr((char *)text, "Docs/f00.txt") == NULL && strstr((char *)text, "Docs/f01.txt") != NULL);
+    }
+    free(text);
+
+    /* None written over. */
+    CHECK(holds(sums1, sums_was, sums_len) && holds(newest1, newest_was, newest_len));
+    free(sums_was);
+    free(newest_was);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -315,6 +403,7 @@ int main(void)
 
     test_copy_as_saved();
     test_note_waits();
+    test_lists_when_changed();
 
     remove_tree(base);
     if (failures) {

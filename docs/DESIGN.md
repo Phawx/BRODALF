@@ -731,7 +731,12 @@ administrator rights, `SMART_RCV_DRIVE_DATA`. Health is "failing" when the
 drive predicts failure, "warning" with any reallocated, pending or
 unreadable sectors, NVMe critical-warning bits or 100% wear, else "good".
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
-changes under the same UUID is logged.
+changes under the same UUID is logged. The disk each backup root is on
+(`root_disks`, so a drive on that disk does not count) is read only as far
+as its size (`bd_drive_hw_identity`: no health data), once per volume while
+the catalog is open; a volume that is not as it was then (another disk at
+the same drive letter: its mount point, GUID or serial number differ) is
+read again.
 
 ## Cloud (removed in 0.4.0)
 

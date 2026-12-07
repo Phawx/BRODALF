@@ -232,6 +232,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_flow_rescan PRIVATE brodalf_core)
     target_include_directories(test_flow_rescan PRIVATE src)
     add_test(NAME flow_rescan COMMAND test_flow_rescan)
+    # Power cuts in jobs other than a backup's copies: the drive test, copies
+    # found on a drive, compressing a drive, temp names, a drive's ID file.
+    add_executable(test_power_jobs tests/test_power_jobs.c)
+    target_link_libraries(test_power_jobs PRIVATE brodalf_core)
+    target_include_directories(test_power_jobs PRIVATE src)
+    add_test(NAME power_jobs COMMAND test_power_jobs)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -295,6 +301,9 @@ if(BRODALF_BUILD_TESTS)
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
     set_tests_properties(flow_rescan PROPERTIES
+                         FIXTURES_REQUIRED brodalf_test_tmp
+                         ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
+    set_tests_properties(power_jobs PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

@@ -3863,13 +3863,18 @@ int main(void)
     CHECK(logged == 1);
     REQUIRE_OK(bd_media_set_location(cat, drive, ""), cat);
     CHECK(strcmp(media_of(cat, drive).location, "") == 0);
+    char pm[1200];
+    snprintf(pm, sizeof(pm), "%s/BRODALF.media", drive_dir);
+    bd_media_file mfile, before_rename;
+    CHECK(bd_media_file_read(at(pm), &before_rename) == 0);
     REQUIRE_OK(bd_media_rename(cat, drive, "Blue WD 4TB"), cat);
     bd_media_disconnect(cat, drive);
     REQUIRE_OK(bd_media_connect(cat, at("drive"), &drive, quiet, NULL), cat);
-    char pm[1200];
-    snprintf(pm, sizeof(pm), "%s/BRODALF.media", drive_dir);
-    bd_media_file mfile;
-    CHECK(bd_media_file_read(at(pm), &mfile) == 0 && strcmp(mfile.label, "Blue WD 4TB") == 0);
+    /* The new name stays in the catalog: the ID file is not written again
+     * (on FAT a replace is a delete and a rename; a power cut between
+     * would leave the drive with none). */
+    CHECK(bd_media_file_read(at(pm), &mfile) == 0 && strcmp(mfile.label, before_rename.label) == 0);
+    CHECK(bd_media_named(cat, "Blue WD 4TB", 0) == drive);
     CHECK(bd_media_rename(cat, 9999, "x") == BD_ERR_NOT_FOUND);
 
     /* SMART parsing: an ATA attribute table and an NVMe health log. */

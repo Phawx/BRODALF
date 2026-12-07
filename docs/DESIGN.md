@@ -346,6 +346,20 @@ A version number is shown only when a file has more than one version.
 Each drive gets `BRODALF/<catalog id>/BRODALF.media`, holding a random drive
 ID. Drives are recognised by that ID, not by drive letter.
 
+The ID file is written once, when the drive is set up (or set up again):
+as a new file, written and flushed under a temp name, then given its name
+without replacing anything. Renaming a drive changes only the catalog
+(replacing the file on FAT and exFAT is a delete and a rename, and a power
+cut between would leave the drive with none); the name in the file is read
+only when the catalog has lost the drive. One that is there but does not
+read (torn or garbled) is told from one that is not there
+(`bd_media_id_damaged`): the drive cannot be told, and connecting it, setting
+it up or setting it up again as wiped say so plainly and change nothing.
+On the person's yes (`brodalf-cli drive ... --new`, or `--wiped NAME`; the
+window calls `bd_media_id_set_aside`) it is moved aside as
+`BRODALF.media.damaged` (`.damaged-2` and on: never over a file), never
+deleted, and the setup goes on as for a disk with none.
+
 Copies carry the original file's modified time, and so do restored files
 (the catalog's time for that version). The time recorded for a copy is
 always the one read back from the drive after it was renamed into place, so
@@ -362,6 +376,27 @@ backed up to it, and its copies still restore if it is plugged in.
 The GUI offers to set up a disk it does not know when one is plugged in
 (not the system disk); "Never ask about this disk" keeps the volume serial
 under `HKCU\Software\BRODALF\IgnoredDisks`.
+
+A disk the user says is a known drive, wiped or reformatted
+(`bd_media_erased`), has every copy recorded on it marked missing and the
+catalog saved so before its ID file is written back: a power cut in
+between leaves a disk not yet known again (set it up again), never the
+drive known again with copies that count but are gone.
+
+The drive test (`src/drivetest.c`: test data written, the drive plugged in
+again, read back) saves the catalog itself at each step where the drive
+changes for it, so a power cut never leaves a saved catalog that the drive
+contradicts: a new test's seed, and that no earlier test waits, before its
+first test file is written (a catalog still waiting for the earlier test
+would read the new data with the old seed and fail a good drive); how much
+was written once it is; a result (read back, or the drive refusing the
+data) before its test files are removed; a test forgotten when its data is
+removed by hand. Only test data that reads back wrong or short fails a
+drive. When the test folder, or every one of its files, is gone from a
+drive that is plugged in, or none was recorded as written (a cut during
+the write), there is nothing to read back: `bd_drive_test_read` says the
+test data is gone, test it again (`BD_ERR_NOT_FOUND`, `data_gone`), and
+forgets the test, so the drive is as before it.
 
 ## Layout on a drive
 
@@ -407,15 +442,28 @@ back or when the user removes the test data. Answer 67 says BRODALF
 deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
 "Anything that is "test" can be deleted". A version goes to the
 file's usual path when nothing is there; otherwise (an older version's copy,
-a damaged copy, or a file BRODALF did not write) it goes alongside, under
+a damaged copy, or a file this catalog does not know) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if
 that is taken. A copy
 row whose file has gone from the drive is kept and marked missing. A file
 already at the path that the catalog does not know about is adopted if its
-hash matches (for example after a crash before the catalog was saved);
-otherwise it is left alone. It is read as a check reads a copy, what the
-system cached of it dropped first, so a copy adopted (or one marked
-missing that is back) counts as read back. A file whose size or time changed since the scan
+hash matches (for example after a crash before the catalog was saved), or,
+if it is an earlier version of the file that has no copy on the drive (the
+file changed since that crash), adopted as that version's copy, the new
+version going alongside; otherwise it is left alone. A copy left alongside
+is adopted the same way when it is the version being backed up (an earlier
+version's copy left alongside is not looked for). It is read as a check
+reads a copy, what the system cached of it dropped first, so a copy adopted
+(or one marked missing that is back) counts as read back. Such a copy may
+still be in memory only (the run that wrote it stopped before its flush),
+so it is recorded, or counts again, only once its data, its name and the
+folders above it are flushed, the found copies gathered and flushed in
+groups of up to 256 as a group's copies are; one the drive does not
+confirm is not recorded (and not counted as backed up), and the next backup
+finds it again. A restore does the same with a file it finds already where
+it goes: it counts once flushed (one that cannot be opened to write,
+read-only or in use, counts as it is), and one the disk does not confirm is
+counted as failed and compared again next time. A file whose size or time changed since the scan
 is read again, and its new version is recorded and copied.
 
 Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
@@ -431,10 +479,21 @@ the next copy take `<path>.1.brodalf-tmp`, and so on. On a drive, one left
 by a copy that stopped before (a power cut, an unplugged drive) is
 BRODALF's own and is removed and the name used, as it was always written
 over, but only when no copy row has that path and no file the catalog
-knows has that name: a user's file named `x.brodalf-tmp` is backed up
-like any other, and the file there may be its copy, recorded or not
-(`bd_media_remove_leftovers` leaves those too, and their copies kept
-alongside). Where a restore writes, nothing at a temp name is removed (it
+knows has that name, nor that of a copy of it kept alongside: a user's
+file named `x.brodalf-tmp` is backed up like any other, and the file there
+may be its copy, recorded or not (`bd_media_remove_leftovers` leaves those
+too). Forgetting deleted files keeps their copies on the drives, so the
+names of forgotten files named like temp files are kept in `settings`
+(`kept_tmp_name:<name>`, `bd_tmp_names_keep_forgotten`) and still count as
+names the catalog knows (`bd_tmp_names_load`). One forgotten before these
+names were kept left none: a copy of it older than an hour can still be
+taken for a temp file. A temp file at `<path>.brodalf-tmp` whose `<path>` a copy row names
+while nothing is there is kept too, by leftovers and by a backup: the
+copy's rename into place may not have lasted (a power cut where a
+folder's new entry was not written out), and a check, finding the copy
+missing, puts that file in place when it is BRODALF's own (as above) and
+reads back as that very version: renamed, never over a file, data and
+name flushed (`bd_settle_files`), and the copy counts as read back. Where a restore writes, nothing at a temp name is removed (it
 may be the user's own file); the next name is taken. A file named like a
 temp file is copied, or restored, in a group of its own, the group before
 it flushed first, so its name is never the temp name of a copy still
@@ -799,6 +858,20 @@ on exFAT or FAT32 (`bd_fs_can_compress`) and outside Windows; making an
 encrypted drive's files whole again is allowed. `bd_media_compression`
 says whether it can be and is on. Window: a drive's menu and the Local
 backups tab; CLI: `brodalf-cli compress`.
+
+Changing a file's compression rewrites its data on the drive, which a
+power cut can tear. So the counting walk also clears the read-back time
+(`last_full_check_ms`) of every copy whose file is to change, and the
+catalog is saved before any is rewritten: each is then due for a check,
+which reads it. The files changed are flushed in groups (256 files or
+64 MB, `bd_fsync_paths`); one the drive does not confirm is said and
+counted as failed (its copy is due for a check already). When a file or a
+group cannot be done and the drive is no longer there (`bd_media_present`),
+it stops with `BD_ERR_DRIVE_GONE`. The drive's ID file is left as it is
+(tiny, and torn the drive could not be told). On Windows the flush opens
+each file to write, which a read-only copy refuses (counted as not
+confirmed); `bd_fs_set_compressed` flushing the file through its own handle
+before closing it would cover those too.
 
 ## Several drives at once
 

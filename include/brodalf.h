@@ -687,8 +687,11 @@ void bd_media_disconnect(bd_catalog *cat, int64_t media_id);
  * Optional; "" or NULL clears it. */
 bd_status bd_media_set_location(bd_catalog *cat, int64_t media_id, const char *location);
 
-/* Rename a drive. The new name is also written to its BRODALF.media file
- * the next time the drive is plugged in. Two drives or places cannot share
+/* Rename a drive. The new name is kept in the catalog; the drive's
+ * BRODALF.media file keeps the name it was set up with (only read when the
+ * catalog has lost the drive), as writing it again would replace it, a
+ * delete and a rename on FAT and exFAT that a power cut between leaves with
+ * no ID file. Two drives or places cannot share
  * a name (whatever the case, and the spaces around it): bd_media_init and
  * bd_media_rename give BD_ERR_EXISTS for one already taken. Drives that
  * shared a name before this was checked keep it. */
@@ -798,6 +801,9 @@ typedef struct {
     int write_failed;       /* write: the drive refused the data: the test failed */
     int passed;             /* read: every byte came back as written */
     int64_t files_left;     /* test files that could not be removed afterwards */
+    int data_gone;          /* read: the test data is gone from the drive (its folder or every file), or
+                               none was recorded as written: nothing was read back, the test is
+                               forgotten (BD_ERR_NOT_FOUND) and the drive can be tested again */
 } bd_drive_test_stats;
 
 typedef struct {
@@ -825,17 +831,26 @@ typedef struct {
  * test failed (write_failed) and the test data is removed.
  * BD_ERR_DRIVE_GONE if the drive goes during it: what is on it stays, to
  * be read back or removed. Then the drive waits to be read back
- * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then. */
+ * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then.
+ * The catalog is saved before the first test file is written and once
+ * they all are, so a power cut never leaves a saved catalog that reads
+ * this test's data with another test's seed. */
 bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Step two, on a drive whose test data waits, plugged in again: read it
- * back. Then the test data is removed (files_left: what could not be).
- * Stopped, or the drive goes: nothing is recorded, the test data stays,
- * to be read back again. */
+ * back. The result is recorded and the catalog saved, then the test data
+ * is removed (files_left: what could not be). Only test data that reads
+ * back wrong or short fails the drive: when its folder, or every one of
+ * its files, is gone from the drive (removed by hand, or a power cut
+ * during the write), or none was recorded as written, there is nothing to
+ * read back: BD_ERR_NOT_FOUND with data_gone set, the test is forgotten
+ * (the drive is as before it, an earlier result stays) and the person can
+ * test the drive again. Stopped, or the drive goes: nothing is recorded,
+ * the test data stays, to be read back again. */
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back
  * (only BRODALF's own test files and their folder): a test that waits is
- * forgotten. A test that passed or failed stays recorded. *removed: how
- * many files went. */
+ * forgotten, and the catalog saved. A test that passed or failed stays
+ * recorded. *removed: how many files went. */
 bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *removed);
 /* The drive whose test data waits could not be read at all after it was
  * plugged in again (it does not show up as a drive, or BRODALF cannot find
@@ -1186,10 +1201,27 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max);
 /* The user said the disk at root is that drive, erased. Every copy
  * recorded on it is marked missing, so the files are backed up again and
- * those copies stop counting; its ID file is written back on the disk (a
- * new file: BD_ERR_EXISTS if one is there), so it keeps its name and
- * place; and it is recorded as plugged in at root. */
+ * those copies stop counting, and the catalog is saved so; only then is its
+ * ID file written back on the disk (a new file: BD_ERR_EXISTS if one is
+ * there), so it keeps its name and place; and it is recorded as plugged in
+ * at root. */
 bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root);
+/* A disk whose drive ID file for this catalog is there but does not read
+ * (torn or garbled: cut short as it was written, or spoiled) cannot be told
+ * apart: bd_media_connect gives BD_ERR_NOT_FOUND, and bd_media_init and
+ * bd_media_erased BD_ERR_FORMAT, each saying it is damaged (and
+ * BD_ERR_IO, nothing changed, when it cannot be read at all). 1 if the ID
+ * file at root is damaged so, 0 if it reads, -1 if there is none or it
+ * cannot be told. Changes nothing. */
+int bd_media_id_damaged(bd_catalog *cat, const char *root);
+/* On the person's yes only (set the disk up again: as a new drive,
+ * bd_media_init, or as the drive it was, wiped, bd_media_erased): the
+ * damaged ID file at root is moved aside, as BRODALF.media.damaged (or
+ * .damaged-2 and on: never over a file), never deleted, the rename made to
+ * last; the setup then goes on as for a disk with none.
+ * *aside_out (may be NULL; free it) is where it went. BD_ERR_NOT_FOUND if
+ * there is no ID file, BD_ERR_INVALID if it reads, and nothing is moved. */
+bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_out);
 /* A disk locked by BitLocker (Windows) is plugged in, but nothing on it can
  * be read until it is unlocked in Explorer, so it cannot be told whether it
  * is one of the drives, let alone whether it was wiped: bd_media_connect,

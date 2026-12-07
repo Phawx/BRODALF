@@ -155,7 +155,7 @@ static int ensure_parent_dir(const char *path)
  * once used, so none is left running between uses, and sql_end finalizes
  * them when the backup ends. What they do, and the transactions they run
  * in, are as before. */
-enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_NAMED, SQL_COUNT };
+enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_COUNT };
 
 static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_CLAIMED: path_claimed */
@@ -179,14 +179,14 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_AT_PATH: dest_prepare */
     "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
-    /* SQL_NAMED: leftover_ours */
-    "SELECT 1 FROM nodes WHERE name=? COLLATE NOCASE LIMIT 1",
 };
 
 typedef struct {
     bd_catalog *cat;
     sqlite3_stmt *st[SQL_COUNT];
-    int tmp_named; /* the catalog knows files named like temp files: 1 yes, -1 no, 0 not looked yet */
+    int tmp_named;     /* names of files named like temp files: 1 read, -1 cannot be, 0 not read yet */
+    char **tmp_names;  /* ... those names (bd_tmp_names_load) */
+    size_t ntmp_names;
 } backup_sql;
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -209,6 +209,10 @@ static void sql_end(backup_sql *sq)
         sqlite3_finalize(sq->st[i]);
         sq->st[i] = NULL;
     }
+    bd_tmp_names_free(sq->tmp_names, sq->ntmp_names);
+    sq->tmp_names = NULL;
+    sq->ntmp_names = 0;
+    sq->tmp_named = 0;
 }
 
 /* Is this path on the drive one a catalog row already gives to a copy? */
@@ -225,31 +229,32 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
 
 /* Is the file at rel on the drive, named like a temp file, a temp file
  * left by a copy that stopped (as at a power cut or an unplugged drive)?
- * Not if a catalog row gives the path to a copy, nor if a file the
- * catalog knows has its name (in any letter case): a user's file named
- * x.brodalf-tmp is backed up like any other, and the copy there may be
- * its copy, recorded or not. 1 if it is BRODALF's own. */
-static int leftover_ours(backup_sql *sq, int64_t media_id, const char *rel)
+ * Not if a catalog row gives the path to a copy, nor if it may be the copy
+ * of a user's file named x.brodalf-tmp, backed up like any other (recorded
+ * or not, forgotten since or not: bd_tmp_name_may_be_copy, which also
+ * knows the names of such copies kept alongside). 1 if it is BRODALF's
+ * own. */
+static int leftover_ours(backup_sql *sq, bd_store *store, const char *rel)
 {
+    int64_t media_id = store->media_id;
     if (path_claimed(sq, media_id, rel)) return 0;
-    /* Names are not indexed: whether any file has such a name is looked
-     * up once a backup, and almost always none has. */
-    if (!sq->tmp_named) {
-        sqlite3_stmt *any;
-        sq->tmp_named = 1;
-        if (sqlite3_prepare_v2(sq->cat->db, "SELECT 1 FROM nodes WHERE name LIKE '%" BD_TMP_MARKER "' LIMIT 1", -1, &any, NULL) ==
-            SQLITE_OK) {
-            if (sqlite3_step(any) == SQLITE_DONE) sq->tmp_named = -1;
-            sqlite3_finalize(any);
-        }
+    /* Read once a backup: almost always there are none. */
+    if (!sq->tmp_named) sq->tmp_named = bd_tmp_names_load(sq->cat, &sq->tmp_names, &sq->ntmp_names) == 0 ? 1 : -1;
+    if (sq->tmp_named < 0) return 0;
+    if (bd_tmp_name_may_be_copy(bd_rel_basename(rel), sq->tmp_names, sq->ntmp_names)) return 0;
+    /* The temp file of a copy a row names whose file is not at its name:
+     * its rename may not have lasted, and a check puts it in place. */
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    char *dest = n > m ? bd_strdup(rel) : NULL;
+    if (!dest) return 0;
+    dest[n - m] = '\0';
+    int ours = 1;
+    if (path_claimed(sq, media_id, dest)) {
+        bd_remote_stat st;
+        ours = store->ops->stat(store, dest, &st) == 0;
     }
-    if (sq->tmp_named < 0) return 1;
-    sqlite3_stmt *q = sql_get(sq, SQL_NAMED);
-    if (!q) return 0;
-    sqlite3_bind_text(q, 1, bd_rel_basename(rel), -1, SQLITE_STATIC);
-    int named = sqlite3_step(q) == SQLITE_ROW;
-    sql_done(q);
-    return !named;
+    free(dest);
+    return ours;
 }
 
 /* The path a copy has on the drive: as it is, or with the names hidden
@@ -617,23 +622,203 @@ static int item_prepare(bd_catalog *cat, backup_item *it, int *rehashed, bd_log_
     return PREP_OK;
 }
 
-/* Is the file at rel on the drive this version (its hash is expected)?
- * *read_back: it was read from the drive itself, what the system cached of
+int bd_test_found_flush_errno = 0;
+
+/* ---- Copies found on the drive ------------------------------------------
+ *
+ * A file found on the drive that is a version's copy, read and matching:
+ * one a run cut short left there unrecorded (at its usual place, or kept
+ * alongside), or a copy marked missing that is there again. It may never
+ * have reached the disk: the run that wrote it may have been stopped (a
+ * crash, a power cut, the program killed) before its group's flush, and
+ * what the system still held of it would be lost at the next power cut.
+ * So it is recorded only once its data, its name and the folders above it
+ * are on the disk, as a group's copies are (found_settle), in groups of
+ * up to BATCH. */
+typedef struct {
+    int64_t version_id;
+    int64_t copy_id;    /* a copy marked missing that is back; 0: a new row */
+    char *rel, *shown;  /* on the drive; what the log says */
+    bd_remote_stat st;
+    int sealed, read_back;
+    int counts;         /* it is the copy the file is backed up to here: counted */
+} found_copy;
+
+typedef struct {
+    found_copy v[BATCH];
+    size_t n;
+} found_list;
+
+static void found_free(found_list *f)
+{
+    for (size_t i = 0; i < f->n; i++) {
+        free(f->v[i].rel);
+        free(f->v[i].shown);
+    }
+    f->n = 0;
+}
+
+/* Keep a found copy until its group is flushed. -1: out of memory, nothing
+ * kept (the caller counts it failed). The caller sees that f has room. */
+static int found_add(found_list *f, int64_t version_id, int64_t copy_id, const char *rel, const bd_remote_stat *st,
+                     int sealed, int read_back, int counts, const char *shown)
+{
+    if (f->n >= BATCH) return -1;
+    found_copy *c = &f->v[f->n];
+    c->rel = bd_strdup(rel);
+    c->shown = bd_strdup(shown ? shown : rel);
+    if (!c->rel || !c->shown) {
+        free(c->rel);
+        free(c->shown);
+        return -1;
+    }
+    c->version_id = version_id;
+    c->copy_id = copy_id;
+    c->st = *st;
+    c->sealed = sealed;
+    c->read_back = read_back;
+    c->counts = counts;
+    f->n++;
+    return 0;
+}
+
+/* Folders already written out by one flush (folders_up_last). */
+typedef struct {
+    char **v;
+    size_t n, cap;
+} folder_list;
+
+static int folder_list_has(const folder_list *l, const char *p)
+{
+    for (size_t i = 0; i < l->n; i++)
+        if (strcmp(l->v[i], p) == 0) return 1;
+    return 0;
+}
+
+static void folder_list_free(folder_list *l)
+{
+    for (size_t i = 0; i < l->n; i++) free(l->v[i]);
+    free(l->v);
+    memset(l, 0, sizeof(*l));
+}
+
+/* The folder above path ("" when there is none). NULL when out of memory. */
+static char *parent_folder(const char *path)
+{
+    const char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
+    if (bslash && (!slash || bslash > slash)) slash = bslash;
+    if (!slash) return bd_strdup("");
+    size_t n = (size_t)(slash - path);
+    if (n == 0) n = 1; /* "/" */
+#ifdef _WIN32
+    if (n == 2 && path[1] == ':') n = 3; /* "C:\" */
+#endif
+    char *d = malloc(n + 1);
+    if (!d) return NULL;
+    memcpy(d, path, n);
+    d[n] = '\0';
+    return d;
+}
+
+/* Write out the folder dir and each folder above it, up to top (itself
+ * included; "" or NULL: as far up as a folder can be written out), with
+ * bd_fsync_dir: a file in a folder made new lasts only once that folder's
+ * own name, in the folder above, lasts too, and without a log (FAT, exFAT)
+ * nothing writes that out with the file (bd_settle_files does the same for
+ * a group's new names; on Windows bd_fsync_dir settles the folders made new
+ * on the volume). done: folders already written out (by this call or one
+ * before it for the same group), not written out again. A file
+ * system that cannot write out a folder at all (EINVAL, ENOTSUP) keeps what
+ * it keeps. 0, or -1 when dir, or a folder up to top, could not be. */
+static int folders_up_last(const char *dir, const char *top, folder_list *done)
+{
+    size_t top_len = top ? strlen(top) : 0;
+    while (top_len > 1 && (top[top_len - 1] == '/' || top[top_len - 1] == '\\')) top_len--;
+    char *cur = bd_strdup(dir);
+    if (!cur) return -1;
+    int first = 1, rc = 0;
+    while (cur) {
+        if (!*cur) {
+            free(cur);
+            break;
+        }
+        size_t len = strlen(cur);
+        int ok = 1, had = folder_list_has(done, cur);
+        errno = 0;
+        if (!had && bd_fsync_dir(cur) != 0) {
+            int e = errno;
+            int unable = e == EINVAL || e == ENOTSUP || e == ENOSYS
+#ifdef EOPNOTSUPP
+                         || e == EOPNOTSUPP
+#endif
+                ;
+            if (!unable) {
+                ok = 0;
+                if (first || top_len) rc = -1;
+                if (!top_len) {
+                    /* No top: where a folder cannot be written out is
+                     * where it stops (one not BRODALF's to read). */
+                    free(cur);
+                    break;
+                }
+            }
+        }
+        char *up = (top_len && len <= top_len) ? NULL : parent_folder(cur);
+        if (had) {
+            free(cur);
+        } else if (ok) {
+            if (done->n == done->cap) {
+                size_t cap = done->cap ? done->cap * 2 : 16;
+                char **v = realloc(done->v, cap * sizeof(*v));
+                if (!v) {
+                    free(cur);
+                    free(up);
+                    return -1;
+                }
+                done->v = v;
+                done->cap = cap;
+            }
+            done->v[done->n++] = cur;
+        } else {
+            free(cur);
+        }
+        if (top_len && len <= top_len) break;
+        if (!up) return -1;
+        if (!*up || strlen(up) >= len) {
+            free(up);
+            break;
+        }
+        cur = up;
+        first = 0;
+    }
+    return rc;
+}
+
+/* The hash of the file at rel on the drive (drive_file_hash; 0, or -1 when
+ * it cannot be read), or whether it is this version (drive_file_is: its
+ * hash is expected). *read_back: it was read from the drive itself, what the system cached of
  * it dropped first, as a check reads a copy (one written by a run that
  * stopped before its catalog was saved may still be in memory); a store
  * that fetches it to a file here first cannot tell, and says 0. */
+static int drive_file_hash(bd_store *store, const char *rel, const uint8_t *key, char hash[BD_HASH_HEX_LEN + 1],
+                           int *read_back)
+{
+    char *local = NULL;
+    int is_temp = 0, rc = -1;
+    *read_back = 0;
+    if (bd_store_fetch(store, rel, &local, &is_temp) == 0) {
+        rc = is_temp ? bd_hash_copy(local, key, NULL, NULL, hash, NULL) : bd_hash_copy_fresh(local, key, hash, NULL);
+        *read_back = rc == 0 && !is_temp;
+    }
+    bd_store_release(local, is_temp);
+    return rc == 0 ? 0 : -1;
+}
+
 static int drive_file_is(bd_store *store, const char *rel, const uint8_t *key, const char *expected, int *read_back)
 {
     char hash[BD_HASH_HEX_LEN + 1];
-    char *local = NULL;
-    int is_temp = 0, same = 0;
-    *read_back = 0;
-    if (bd_store_fetch(store, rel, &local, &is_temp) == 0) {
-        int rc = is_temp ? bd_hash_copy(local, key, NULL, NULL, hash, NULL) : bd_hash_copy_fresh(local, key, hash, NULL);
-        same = rc == 0 && strcmp(hash, expected) == 0;
-        *read_back = same && !is_temp;
-    }
-    bd_store_release(local, is_temp);
+    int same = drive_file_hash(store, rel, key, hash, read_back) == 0 && strcmp(hash, expected) == 0;
+    if (!same) *read_back = 0;
     return same;
 }
 
@@ -644,10 +829,11 @@ static int drive_file_is(bd_store *store, const char *rel, const uint8_t *key, c
  * knows and with exactly this version's checksum, it is recorded instead
  * of copied again, as dest_prepare does for the usual place. Only looked
  * for when the drive holds some version of the file, as only then does a
- * copy go alongside. 1 if adopted (or adopting it failed: counted either
- * way), 0 to copy as usual. Nothing on the drive is touched. */
+ * copy go alongside. It is kept in found, recorded once flushed
+ * (found_settle). 1 if adopted (or keeping it failed: counted), 0 to copy
+ * as usual. Nothing on the drive is touched. */
 static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, const backup_item *it,
-                           bd_backup_stats *stats)
+                           found_list *found, bd_backup_stats *stats)
 {
     int64_t media_id = store->media_id;
     sqlite3_stmt *q = sql_get(sq, SQL_HELD);
@@ -677,8 +863,8 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
         if (!path_claimed(sq, media_id, rel)) {
             int read_back = 0;
             if (drive_file_is(store, rel, key, it->hash, &read_back)) {
-                if (record_copy(sq, it->version_id, media_id, rel, &st, key != NULL, read_back) == 0) stats->files_already_there++;
-                else stats->files_failed++;
+                const char *shown = store->hide_names ? it->orig : rel;
+                if (found_add(found, it->version_id, 0, rel, &st, key != NULL, read_back, 1, shown) != 0) stats->files_failed++;
                 adopted = 1;
             }
         }
@@ -702,38 +888,124 @@ static int has_good_copy(bd_catalog *cat, int64_t version_id, int64_t media_id)
 }
 
 /* A copy marked missing is at rel again with its recorded size: if it
- * reads back as the version it holds (expected), it counts again. 1 if so. */
-static int revive_copy(bd_catalog *cat, bd_store *store, int64_t copy_id, const char *rel, int64_t size, int sealed,
-                       const char *expected, const char *shown, bd_log_fn log, void *log_ctx)
+ * reads back as the version it holds (expected), it is kept in found, to
+ * count again once flushed (found_settle). counts: it is the copy the file
+ * is backed up to here. 1 if so; -1 if it is but could not be kept (out of
+ * memory); 0 if not. */
+static int revive_copy(bd_catalog *cat, bd_store *store, int64_t copy_id, int64_t version_id, const char *rel,
+                       int64_t size, int sealed, const char *expected, const char *shown, int counts, found_list *found)
 {
     if (sealed && !cat->have_key) return 0;
     bd_remote_stat st;
     if (store->ops->stat(store, rel, &st) != 0 || st.size != size) return 0;
     int read_back = 0;
     if (!drive_file_is(store, rel, sealed ? cat->key : NULL, expected, &read_back)) return 0;
+    return found_add(found, version_id, copy_id, rel, &st, sealed, read_back, counts, shown) == 0 ? 1 : -1;
+}
+
+/* A copy marked missing that is there again (found) counts again. 1 done. */
+static int revive_row(bd_catalog *cat, const found_copy *c, bd_log_fn log, void *log_ctx)
+{
     sqlite3_stmt *u;
     int64_t now = bd_now_ms();
-    int back = 0;
+    int done = 0, back = 0;
     if (sqlite3_prepare_v2(cat->db,
                            "UPDATE copies SET state='ok', stored_mtime_ns=?, last_quick_check_ms=?,"
                            " last_full_check_ms=COALESCE(?, last_full_check_ms) WHERE id=? AND state='missing'",
                            -1, &u, NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(u, 1, st.mtime_ns);
+        sqlite3_bind_int64(u, 1, c->st.mtime_ns);
         sqlite3_bind_int64(u, 2, now);
-        if (read_back) sqlite3_bind_int64(u, 3, now);
+        if (c->read_back) sqlite3_bind_int64(u, 3, now);
         else sqlite3_bind_null(u, 3);
-        sqlite3_bind_int64(u, 4, copy_id);
-        back = sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
+        sqlite3_bind_int64(u, 4, c->copy_id);
+        done = sqlite3_step(u) == SQLITE_DONE;
+        back = done && sqlite3_changes(cat->db) > 0;
         sqlite3_finalize(u);
     }
-    if (back) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", shown);
-    return back;
+    if (back) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", c->shown);
+    return done;
+}
+
+/* An earlier version of the file than it (with this hash) that has no
+ * copy on the drive: its id, or 0. */
+static int64_t older_version_with(bd_catalog *cat, const backup_item *it, int64_t media_id, const char *hash)
+{
+    sqlite3_stmt *q;
+    int64_t id = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT v.id FROM versions v WHERE v.node_id=?1 AND v.id<>?2 AND v.hash=?3"
+                           " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?4)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, it->node_id);
+    sqlite3_bind_int64(q, 2, it->version_id);
+    sqlite3_bind_text(q, 3, hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 4, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) id = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return id;
+}
+
+/* Record the copies kept in found once their data, their names and the
+ * folders above them (up to the catalog's own folder on the drive) are on
+ * the disk: all at once, as a group's copies are. Each was read back
+ * already. One the drive does not confirm is not recorded (a backup after
+ * finds it again), and if it is the file's copy here, it is not counted as
+ * backed up. found is emptied. */
+static void found_settle(backup_sql *sq, bd_store *store, found_list *found, bd_backup_stats *stats, bd_log_fn log,
+                         void *log_ctx)
+{
+    size_t n = found->n;
+    if (!n) return;
+    char *paths[BATCH], *have[BATCH];
+    int failed[BATCH], got[BATCH];
+    size_t at[BATCH], k = 0;
+    for (size_t i = 0; i < n; i++) {
+        paths[i] = store->ops->local_path ? store->ops->local_path(store, found->v[i].rel) : NULL;
+        failed[i] = paths[i] ? 0 : ENOMEM;
+        if (paths[i]) {
+            have[k] = paths[i];
+            at[k++] = i;
+        }
+    }
+    if (k) {
+        bd_fsync_paths(have, k, got);
+        for (size_t j = 0; j < k; j++) failed[at[j]] = bd_test_found_flush_errno ? bd_test_found_flush_errno : got[j];
+    }
+    char *top = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
+    folder_list done;
+    memset(&done, 0, sizeof(done));
+    for (size_t i = 0; i < n; i++) {
+        if (failed[i]) continue;
+        char *dir = parent_folder(paths[i]);
+        if (!dir || !top || folders_up_last(dir, top, &done) != 0) failed[i] = EIO;
+        free(dir);
+    }
+    folder_list_free(&done);
+    free(top);
+    for (size_t i = 0; i < n; i++) {
+        const found_copy *c = &found->v[i];
+        if (failed[i]) {
+            if (c->counts) stats->files_failed++;
+            bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", c->shown);
+        } else {
+            int ok = c->copy_id ? revive_row(sq->cat, c, log, log_ctx)
+                                : record_copy(sq, c->version_id, store->media_id, c->rel, &c->st, c->sealed, c->read_back) == 0;
+            if (c->counts) {
+                if (ok) stats->files_already_there++;
+                else stats->files_failed++;
+            }
+        }
+        free(paths[i]);
+    }
+    found_free(found);
 }
 
 /* This version's copy on this drive was marked missing. If it is there
  * again as it was (the drive was unplugged, a folder was put back), it
- * counts again and no second copy is written. 1 if so. */
-static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item *it, bd_log_fn log, void *log_ctx)
+ * counts again once flushed (kept in found) and no second copy is
+ * written. As revive_copy. */
+static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item *it, found_list *found)
 {
     sqlite3_stmt *q = sql_get(sq, SQL_MISSING);
     int back = 0;
@@ -742,8 +1014,10 @@ static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item 
     sqlite3_bind_int64(q, 2, store->media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
         const char *rel = (const char *)sqlite3_column_text(q, 1);
-        back = rel && revive_copy(sq->cat, store, sqlite3_column_int64(q, 0), rel, sqlite3_column_int64(q, 2),
-                                  sqlite3_column_int(q, 3), it->hash, store->hide_names ? it->orig : rel, log, log_ctx);
+        back = rel ? revive_copy(sq->cat, store, sqlite3_column_int64(q, 0), it->version_id, rel,
+                                 sqlite3_column_int64(q, 2), sqlite3_column_int(q, 3), it->hash,
+                                 store->hide_names ? it->orig : rel, 1, found)
+                   : 0;
     }
     sql_done(q);
     return back;
@@ -751,12 +1025,13 @@ static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item 
 
 /* Work out where the copy goes on this drive and open its temp file
  * (<dest>.brodalf-tmp) for writing. 1 if *p is ready to be written; 0 if
- * the file is done with on this drive (failed, or already there). A copy
- * found gone from the drive is added to marks, to be recorded as missing
- * once the backup ends with the drive still there. */
+ * the file is done with on this drive (failed, or already there: then kept
+ * in found, counted once flushed). A copy found gone from the drive is
+ * added to marks, to be recorded as missing once the backup ends with the
+ * drive still there. found has room for one more. */
 static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, backup_item *it, pending_copy *p,
-                        const temp_waiting *waiting, bd_copy_marks *marks, bd_backup_stats *stats, bd_log_fn log,
-                        void *log_ctx)
+                        const temp_waiting *waiting, bd_copy_marks *marks, found_list *found, bd_backup_stats *stats,
+                        bd_log_fn log, void *log_ctx)
 {
     bd_catalog *cat = sq->cat;
     int64_t media_id = store->media_id;
@@ -765,8 +1040,9 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
     p->orig = it->orig;
     p->sealed = key != NULL;
     const char *src = it->orig;
-    if (missing_copy_back(sq, store, it, log, log_ctx)) {
-        stats->files_already_there++;
+    int back = missing_copy_back(sq, store, it, found);
+    if (back) {
+        if (back < 0) stats->files_failed++;
         return 0;
     }
     char *main_rel = bd_sprintf("%s/%s%s", it->source_name, it->rel, key ? BD_SEALED_SUFFIX : "");
@@ -775,8 +1051,8 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
 
     /* What is at the usual place now, and what the catalog says is there. */
     bd_remote_stat dst_st;
-    int found = store->ops->stat(store, main_disk, &dst_st);
-    if (found < 0) {
+    int there = store->ops->stat(store, main_disk, &dst_st);
+    if (there < 0) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "cannot look at %s: %s", main_rel, store->err);
         free(main_rel);
@@ -802,11 +1078,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
     }
     /* An older version's copy marked missing is back at its place: it
      * counts again (this version still goes alongside it). */
-    if (found == 0 && row_copy && row_missing && row_version != it->version_id)
-        revive_copy(cat, store, row_copy, main_disk, row_size, row_sealed, row_hash, main_rel, log, log_ctx);
+    if (there == 0 && row_copy && row_missing && row_version != it->version_id)
+        revive_copy(cat, store, row_copy, row_version, main_disk, row_size, row_sealed, row_hash, main_rel, 0, found);
 
     int use_main = 0;
-    if (found == 1) {
+    if (there == 1) {
         if (row_copy && row_version != it->version_id) {
             /* The catalog says another version's copy is here, but it is
              * gone from the drive. Keep the record, to be marked missing if
@@ -826,18 +1102,32 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         }
     } else if (!row_copy && !tracked_by_case(sq, media_id, it, main_disk)) {
         /* A file the catalog does not know, probably written by a backup
-         * whose catalog was never saved. If it is exactly this version,
-         * adopt it instead of copying. */
-        int read_back = 0;
-        if (drive_file_is(store, main_disk, key, it->hash, &read_back)) {
-            if (record_copy(sq, it->version_id, media_id, main_disk, &dst_st, key != NULL, read_back) == 0)
-                stats->files_already_there++;
-            else stats->files_failed++;
-            free(main_rel);
-            free(main_disk);
-            goto drop;
+         * whose catalog was never saved. If it is exactly this version, it
+         * is adopted instead of copying; if it is an earlier version of
+         * the file that has no copy here (the file changed since), it is
+         * adopted as that version's copy, and this one goes alongside.
+         * Either is recorded once flushed (found). */
+        char hash[BD_HASH_HEX_LEN + 1];
+        int read_back = 0, kept = 0;
+        const char *shown = store->hide_names ? it->orig : main_rel;
+        if (drive_file_hash(store, main_disk, key, hash, &read_back) == 0) {
+            if (strcmp(hash, it->hash) == 0) {
+                if (found_add(found, it->version_id, 0, main_disk, &dst_st, key != NULL, read_back, 1, shown) != 0)
+                    stats->files_failed++;
+                free(main_rel);
+                free(main_disk);
+                goto drop;
+            }
+            int64_t older = older_version_with(cat, it, media_id, hash);
+            if (older > 0 && found_add(found, older, 0, main_disk, &dst_st, key != NULL, read_back, 0, shown) == 0) {
+                kept = 1;
+                bd_logf(log, log_ctx, "an earlier version's copy, left by a backup cut short, is at %s; it is kept as that version's",
+                        main_rel);
+            }
         }
-        bd_logf(log, log_ctx, "a file BRODALF did not write is at %s; it is left alone", main_rel);
+        if (!kept)
+            bd_logf(log, log_ctx, "a file this catalog does not know is at %s (left by a backup cut short, or not BRODALF's);"
+                                  " it is left alone", main_rel);
     }
     if (use_main) {
         p->dest_rel = main_disk;
@@ -868,7 +1158,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         errno = 0;
         p->out = bd_fopen_new(p->local_tmp);
         if (!p->out && errno == EEXIST && !cleared && !waiting->is_waiting(waiting->ctx, p->local_tmp) &&
-            leftover_ours(sq, media_id, p->tmp_rel) && clear_leftover(p->local_tmp)) {
+            leftover_ours(sq, store, p->tmp_rel) && clear_leftover(p->local_tmp)) {
             cleared = 1;
             errno = 0;
             p->out = bd_fopen_new(p->local_tmp);
@@ -1258,6 +1548,7 @@ typedef struct {
     int64_t group_bytes;
     int64_t job;
     bd_copy_marks marks; /* copies found gone from it, recorded at the end */
+    found_list found;    /* copies found on it, recorded once flushed */
     int gone;            /* it was unplugged or stopped answering: nothing more goes to it */
     int left_out;        /* ... and it is out of the list of drives still to copy to */
     int64_t max_file;            /* the biggest copy its file system holds; -1: no limit */
@@ -1406,18 +1697,23 @@ static int dest_gone(bd_catalog *cat, backup_dest *d, int64_t failed_before, int
 static void dest_flush(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, void *log_ctx)
 {
     bd_catalog *cat = sq->cat;
-    if (d->ng && !d->gone && !bd_media_present(cat, d->media_id)) say_gone(d, n, log, log_ctx);
+    if ((d->ng || d->found.n) && !d->gone && !bd_media_present(cat, d->media_id)) say_gone(d, n, log, log_ctx);
     if (d->gone) {
         /* Nothing more is named, recorded or removed on a drive that is
          * gone (another drive may be in its place). A temp file left on it
-         * is written again by the next backup. */
+         * is written again by the next backup, a copy found there is found
+         * again. */
         for (size_t i = 0; i < d->ng; i++) {
             d->stats->files_failed++;
             pending_free(&d->group[i]);
         }
+        for (size_t i = 0; i < d->found.n; i++)
+            if (d->found.v[i].counts) d->stats->files_failed++;
+        found_free(&d->found);
     } else {
         int64_t before = d->stats->files_failed;
-        size_t had = d->ng;
+        size_t had = d->ng + d->found.n;
+        found_settle(sq, d->store, &d->found, d->stats, log, log_ctx);
         sync_group(sq, d->store, d->group, d->ng, d->stats, log, log_ctx);
         dest_gone(cat, d, before, n, log, log_ctx);
         /* The copies are in the catalog now (in this batch's transaction):
@@ -1431,6 +1727,7 @@ static void dest_flush(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, voi
 static void dest_close(backup_dest *d)
 {
     for (size_t i = 0; i < d->ng; i++) pending_free(&d->group[i]);
+    found_free(&d->found);
     bd_copy_marks_free(&d->marks);
     bd_store_close(d->store);
 }
@@ -1664,7 +1961,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -1806,7 +2103,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         continue;
                     }
                 }
-                if (adopt_alongside(&sql, d->store, key, it, &stats[k])) continue;
+                /* A copy found on the drive waits in found for its flush:
+                 * found is flushed when full, before the next. */
+                if (d->found.n >= BATCH) {
+                    dest_flush(&sql, d, n, log, log_ctx);
+                    if (d->gone) {
+                        gone = 1;
+                        continue;
+                    }
+                }
+                if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) continue;
                 if (fit == TOO_BIG_FOR_FS) {
                     /* Planned out: never read, never half written. */
                     if (!d->too_big_said++) {
@@ -1846,7 +2152,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 pending_copy *p = &d->group[d->ng];
                 int64_t failed_before = stats[k].files_failed;
                 temp_waiting waiting = {dest_temp_waiting, d};
-                if (!dest_prepare(&sql, d->store, key, it, p, &waiting, &d->marks, &stats[k], log, log_ctx)) {
+                if (!dest_prepare(&sql, d->store, key, it, p, &waiting, &d->marks, &d->found, &stats[k], log, log_ctx)) {
                     if (dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
                     continue;
                 }
@@ -2421,6 +2727,14 @@ typedef struct {
     int64_t node_id, version_id, size, mtime_ns, ctime_ns;
 } restore_checked_row;
 
+/* A file found already where it goes, with the right contents, waiting
+ * for the flush of its group before it counts (there_settle). */
+typedef struct {
+    char *path;
+    int64_t node_id, version_id;
+    int note; /* noted as checked once flushed (not one beside another) */
+} restore_there;
+
 /* What one restore job keeps between files. */
 typedef struct {
     bd_store *store;           /* the drive read last */
@@ -2440,6 +2754,8 @@ typedef struct {
     restore_pending *pending;  /* written, waiting for their group's flush */
     size_t npending, cappending;
     int64_t pending_bytes;
+    restore_there *there;      /* found already there, waiting for their group's flush */
+    size_t nthere, capthere;
 } restore_run;
 
 /* Is the file at dest (st) known to be the version restored: an earlier
@@ -2622,8 +2938,8 @@ static char *beside_path(const char *dest, const char *day, int n)
 
 /* With keep_both, where a file goes beside another already at dest: the
  * first free name beside_path gives. *there is set instead when one of
- * them holds this very file already (an earlier run put it there). NULL:
- * none is free, or out of memory. */
+ * them holds this very file already (an earlier run put it there), and
+ * that one's name comes back. NULL: none is free, or out of memory. */
 static char *find_beside(const restore_run *r, const restore_file_item *it, const char *dest, int *there)
 {
     *there = 0;
@@ -2635,8 +2951,7 @@ static char *find_beside(const restore_run *r, const restore_file_item *it, cons
         char have[BD_HASH_HEX_LEN + 1];
         if (st.is_file && st.size == it->size && bd_hash_file(b, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0) {
             *there = 1;
-            free(b);
-            return NULL;
+            return b;
         }
         free(b);
     }
@@ -2748,7 +3063,98 @@ static int pending_push(restore_run *r, const restore_pending *p)
 /* Is the group of files waiting for their flush big enough to flush? */
 static int pending_full(const restore_run *r)
 {
-    return r->npending >= BATCH || r->pending_bytes >= SYNC_BYTES;
+    return r->npending >= BATCH || r->pending_bytes >= SYNC_BYTES || r->nthere >= BATCH;
+}
+
+/* Keep a file found already there until its group is flushed. -1: out of
+ * memory, nothing kept. */
+static int there_push(restore_run *r, const restore_file_item *it, const char *path, int note)
+{
+    if (r->nthere == r->capthere) {
+        size_t n = r->capthere ? r->capthere * 2 : 64;
+        restore_there *v = realloc(r->there, n * sizeof(*v));
+        if (!v) return -1;
+        r->there = v;
+        r->capthere = n;
+    }
+    char *p = bd_strdup(path);
+    if (!p) return -1;
+    restore_there *t = &r->there[r->nthere++];
+    t->path = p;
+    t->node_id = it->node_id;
+    t->version_id = it->version_id;
+    t->note = note;
+    return 0;
+}
+
+/* Count the files found already there, once their data, their names and
+ * the folders above them (up to where the files go) are on the disk: one
+ * may not be (a restore cut short before its flush, a file copied there
+ * moments before), and would be lost at a power cut. One that cannot be
+ * opened to write (read-only, or on a disk that is, or in use) was not
+ * written moments before by anyone who could: it counts as it is. One the
+ * disk does not confirm is not counted: the next run of the same restore
+ * compares it again. */
+static void there_settle(restore_run *r, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    size_t n = r->nthere;
+    if (!n) return;
+    char **paths = malloc(n * sizeof(*paths));
+    int *failed = calloc(n, sizeof(*failed));
+    if (paths && failed) {
+        for (size_t i = 0; i < n; i++) paths[i] = r->there[i].path;
+        bd_fsync_paths(paths, n, failed);
+    } else if (failed) {
+        for (size_t i = 0; i < n; i++) bd_fsync_paths(&r->there[i].path, 1, &failed[i]);
+    }
+    if (failed && bd_test_found_flush_errno)
+        for (size_t i = 0; i < n; i++) failed[i] = bd_test_found_flush_errno;
+    folder_list done;
+    memset(&done, 0, sizeof(done));
+    for (size_t i = 0; i < n; i++) {
+        restore_there *t = &r->there[i];
+        int e = failed ? failed[i] : ENOMEM;
+        int as_is = e == EACCES || e == EPERM || e == EROFS;
+        if (!e) {
+            char *dir = parent_folder(t->path);
+            if (!dir || folders_up_last(dir, r->dest_root, &done) != 0) e = EIO;
+            free(dir);
+        }
+        if (!e || as_is) {
+            stats->files_already_there++;
+            if (t->note) {
+                restore_file_item it;
+                memset(&it, 0, sizeof(it));
+                it.node_id = t->node_id;
+                it.version_id = t->version_id;
+                note_checked(r, &it, t->path);
+            }
+        } else {
+            stats->files_failed++;
+            stats->files_cannot_write++;
+            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", t->path);
+        }
+        free(t->path);
+        t->path = NULL;
+    }
+    folder_list_free(&done);
+    free(paths);
+    free(failed);
+    r->nthere = 0;
+}
+
+/* A file found already there now (compared by checksum): kept until its
+ * group is flushed, or with files flushed one by one, flushed now. */
+static void restore_found_there(restore_run *r, const restore_file_item *it, const char *path, int note,
+                                bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    if (there_push(r, it, path, note) != 0) {
+        stats->files_failed++;
+        bd_logf(log, log_ctx, "%s is already there, but there is not enough memory to make sure it is on the disk; restore again",
+                path);
+        return;
+    }
+    if (!r->grouped) there_settle(r, stats, log, log_ctx);
 }
 
 /* Flush the files written and checked since the last flush, all at once,
@@ -2760,6 +3166,7 @@ static int pending_full(const restore_run *r)
  * says why): the restore stops. */
 static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
+    there_settle(r, stats, log, log_ctx);
     size_t n = r->npending;
     if (!n) return 0;
     char **from = malloc(n * sizeof(*from)), **to = malloc(n * sizeof(*to));
@@ -2866,14 +3273,15 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     bd_stat_t dst;
     if (bd_stat(dest, &dst) == 0) {
         if (dst.is_file && dst.size == it->size) {
-            int same = checked_has(r, it, dest, &dst);
-            if (!same) {
-                char have[BD_HASH_HEX_LEN + 1];
-                same = bd_hash_file(dest, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0;
-                if (same) note_checked(r, it, dest);
-            }
-            if (same) {
+            /* Compared by an earlier run of this restore, or written by
+             * it: on the disk already (noted only once flushed). */
+            if (checked_has(r, it, dest, &dst)) {
                 stats->files_already_there++;
+                return 0;
+            }
+            char have[BD_HASH_HEX_LEN + 1];
+            if (bd_hash_file(dest, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0) {
+                restore_found_there(r, it, dest, 1, stats, log, log_ctx);
                 return 0;
             }
         }
@@ -2881,7 +3289,8 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             int there = 0;
             beside = find_beside(r, it, dest, &there);
             if (there) {
-                stats->files_already_there++;
+                restore_found_there(r, it, beside, 0, stats, log, log_ctx);
+                free(beside);
                 return 0;
             }
         }
@@ -3150,6 +3559,11 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     r->pending = NULL;
     r->npending = r->cappending = 0;
     r->pending_bytes = 0;
+    /* Files found there but never flushed: not counted. */
+    for (size_t i = 0; i < r->nthere; i++) free(r->there[i].path);
+    free(r->there);
+    r->there = NULL;
+    r->nthere = r->capthere = 0;
     checked_flush(cat, r);
     sqlite3_finalize(r->find);
     sqlite3_finalize(r->any);

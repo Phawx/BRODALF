@@ -1770,6 +1770,10 @@ typedef struct job {
     int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
     int next_rows;      /* whether the tab showed: then its rows are read with the figures */
     int64_t changes;    /* bd_catalog_changes as the job started */
+    int from_ok;        /* restore: from, the drives it restores from, as the dialog's plan found them, */
+    wchar_t from[300];
+    int64_t from_changes; /* with bd_catalog_changes and */
+    unsigned from_plugged; /* the drives plugged in (plugged_hash) then */
     /* refresh: what a backup would copy, read for a command that asks about
      * it first, so a big database does not freeze the window; then the
      * command carries on with it once the job is done. */
@@ -3412,6 +3416,20 @@ static void format_left(int64_t bytes_left, double rate, wchar_t *out, size_t n)
 
 typedef struct { wchar_t names[300]; int n; } restore_from;
 
+static int plugged_cb(void *ctx, const bd_media_info *m)
+{
+    if (m->connected) *(unsigned *)ctx = *(unsigned *)ctx * 31u + (unsigned)m->media_id * 2654435761u + 1u;
+    return 0;
+}
+
+/* Which drives are plugged in, hashed: the same number while none comes or goes. */
+static unsigned plugged_hash(void)
+{
+    unsigned h = 0;
+    if (g_cat) bd_list_media_light(g_cat, plugged_cb, &h);
+    return h;
+}
+
 static int restore_from_cb(void *ctx, const bd_restore_step *st)
 {
     restore_from *rf = ctx;
@@ -4157,11 +4175,19 @@ static DWORD WINAPI worker(LPVOID arg)
         {
             restore_from rf;
             memset(&rf, 0, sizeof(rf));
-            if (!j->version_id && !j->n_picks)
-                bd_restore_plan_ex(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
-            for (int i = 0; i < j->n_picks; i++)
-                bd_restore_plan_ex(g_cat, j->pick_src[i], j->pick_rel[i] ? j->pick_rel[i] : "",
-                                   j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
+            /* The drives the dialog's plan named, while no drive came or
+             * went and nothing changed since: planning again checks every
+             * file where it goes, which on a big restore takes a while. */
+            if (j->from_ok && !j->version_id && bd_catalog_changes(g_cat) == j->from_changes && plugged_hash() == j->from_plugged) {
+                swprintf(rf.names, 300, L"%ls", j->from);
+            } else {
+                if (!j->version_id && !j->n_picks)
+                    bd_restore_plan_ex(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_from_cb, &rf, NULL, NULL);
+                for (int i = 0; i < j->n_picks; i++)
+                    bd_restore_plan_ex(g_cat, j->pick_src[i], j->pick_rel[i] ? j->pick_rel[i] : "",
+                                       j->pick_dest && j->pick_dest[i] ? j->pick_dest[i] : j->dest, &ro, restore_from_cb, &rf, NULL,
+                                       NULL);
+            }
             wchar_t *dw = widen(j->dest);
             if (rf.names[0]) swprintf(g_job_dest, 400, T(L"Restoring from %ls into %ls"), rf.names, dw ? dw : L"");
             else swprintf(g_job_dest, 400, T(L"Restoring into %ls"), dw ? dw : L"");
@@ -9847,11 +9873,21 @@ static void after_backup(job *j)
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
 }
 
-typedef struct { wtext t; int n; int any_offline; int64_t ids[64]; int nid; } plan_text;
+typedef struct {
+    wtext t;
+    int n;
+    int any_offline;
+    int64_t ids[64];
+    int nid;
+    int64_t bytes;    /* what the files restored take (as bd_restore_room counts them) */
+    restore_from rf;  /* the plugged-in drives it restores from, by name */
+} plan_text;
 
 static int plan_text_cb(void *ctx, const bd_restore_step *st)
 {
     plan_text *p = ctx;
+    p->bytes += st->bytes;
+    restore_from_cb(&p->rf, st);
     wchar_t name[600], size[64];
     drive_name(st->label, st->location, name, 600);
     format_bytes(st->bytes, size, 64);
@@ -12552,7 +12588,9 @@ static void restore_selection(int whole, int64_t source_id)
         if (!go) { free(p.t.p); free(dest); return; }
     }
     free(p.t.p);
-    if (!restore_room_ok(r->source_id, rel, dest, &ro, 0)) { free(dest); return; }
+    /* Whether it fits, from the plan above rather than a plan of its own
+     * (bd_restore_room). */
+    if (!restore_fits(p.bytes, bd_free_space_at(dest), dest)) { free(dest); return; }
     job *j = new_job(JOB_RESTORE);
     if (!j) { free(dest); return; }
     j->source_id = r->source_id;
@@ -12560,6 +12598,10 @@ static void restore_selection(int whole, int64_t source_id)
     j->dest = dest;
     j->with_deleted = ro.with_deleted;
     j->keep_both = ro.keep_both;
+    j->from_ok = 1;
+    swprintf(j->from, 300, L"%ls", p.rf.names);
+    j->from_changes = bd_catalog_changes(g_cat);
+    j->from_plugged = plugged_hash();
     /* A whole root, restored because it could not be found. */
     j->offer_root = whole ? source_id : 0;
     forget_pending();
@@ -12826,12 +12868,21 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
-/* Sums the plan of several restores by drive. */
-typedef struct { int64_t id[64], files[64], bytes[64]; int connected[64]; wchar_t name[64][300]; int n, other; } del_plan;
+/* Sums the plan of several restores by drive; all_bytes and rf as in plan_text. */
+typedef struct {
+    int64_t id[64], files[64], bytes[64];
+    int connected[64];
+    wchar_t name[64][300];
+    int n, other;
+    int64_t all_bytes;
+    restore_from rf;
+} del_plan;
 
 static int del_plan_cb(void *ctx, const bd_restore_step *st)
 {
     del_plan *p = ctx;
+    p->all_bytes += st->bytes;
+    restore_from_cb(&p->rf, st);
     int i = 0;
     while (i < p->n && p->id[i] != st->media_id) i++;
     if (i == p->n) {
@@ -12926,20 +12977,19 @@ static void cmd_deleted(void)
         if (!go) goto out;
     }
     {
-        int64_t need = 0, freeb = -1;
-        for (int i = 0; i < n; i++) {
-            int64_t one = 0, f = -1;
-            char *d = pick_dest(dest, picks[i].root, several);
-            if (d && bd_restore_room(g_cat, picks[i].source_id, picks[i].rel, d, &ro, 0, &one, &f) == BD_OK) {
-                need += one;
-                if (freeb < 0) freeb = f;
-            }
-            free(d);
-        }
-        if (!restore_fits(need, freeb, dest)) goto out;
+        /* Whether it fits, from the plan above (bd_restore_room would plan
+         * each again). */
+        char *d = pick_dest(dest, picks[0].root, several);
+        int64_t freeb = d ? bd_free_space_at(d) : -1;
+        free(d);
+        if (!restore_fits(p->all_bytes, freeb, dest)) goto out;
     }
     job *j = new_job(JOB_RESTORE);
     if (!j) goto out;
+    j->from_ok = 1;
+    swprintf(j->from, 300, L"%ls", p->rf.names);
+    j->from_changes = bd_catalog_changes(g_cat);
+    j->from_plugged = plugged_hash();
     j->pick_src = calloc((size_t)n, sizeof(int64_t));
     j->pick_rel = calloc((size_t)n, sizeof(char *));
     j->pick_dest = calloc((size_t)n, sizeof(char *));
@@ -15608,12 +15658,6 @@ typedef struct {
 } next_key;
 static next_key g_next_shown;
 
-static int next_plugged_cb(void *ctx, const bd_media_info *m)
-{
-    if (m->connected) *(unsigned *)ctx = *(unsigned *)ctx * 31u + (unsigned)m->media_id * 2654435761u + 1u;
-    return 0;
-}
-
 static void next_key_now(next_key *k)
 {
     memset(k, 0, sizeof(*k));
@@ -15623,7 +15667,7 @@ static void next_key_now(next_key *k)
     k->media = g_next_media;
     k->figs_gen = g_figs_gen;
     k->unlocked = bd_catalog_is_unlocked(g_cat);
-    bd_list_media_light(g_cat, next_plugged_cb, &k->plugged);
+    k->plugged = plugged_hash();
     SYSTEMTIME now;
     GetLocalTime(&now);
     k->day = now.wYear * 10000 + now.wMonth * 100 + now.wDay;

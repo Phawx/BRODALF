@@ -1026,6 +1026,47 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   thread is in a command or in what follows a job (its end-of-job prompts),
   no job starts; a drive plugged in meanwhile is queued and handled when the
   UI is done.
+- Power cuts, crashes and saves that fail (0.17.x):
+  - Opening: a file the engine calls damaged or cut short
+    (`bd_open_damaged`) leads to recovering it from the copies on the
+    drives, and recovery goes on to the next older copy when one is
+    damaged inside (`BD_ERR_DB`). A save the last session left cut short
+    and that opening finished (`bd_catalog_open_note`) is said once, in the
+    log and on the warnings bar.
+  - A job cut short (`bd_catalog_job_cut`) is said once as the database
+    opens, in the log and on the warnings bar, with the step that makes
+    sure of what it did: read back what a backup wrote, check a drive whose
+    check or compression was cut short, test a drive again, continue the
+    restore. The button shows only while that drive is plugged in, and
+    nothing starts by itself. `bd_catalog_job_cut_seen` marks it told, and
+    the note the registry keeps after a Windows shutdown is not told again
+    for it. The record names the drive, not its id, so the drive is found
+    by its name, and only when no other drive has that name.
+  - A restore is kept as the one that waits (`bd_restore_pending_set`) and
+    saved before it starts, so a power cut during it leaves it to continue.
+  - A save that fails is never "kept". At a job's end the job panel says
+    "..., but not saved yet" with Save now; a save in the background asks
+    Try again or Not now. A decision that changes what counts or how copies
+    are written (a drive lost or broken, a failed drive test, a folder
+    encrypted or not, a root no longer backed up) is saved on the UI thread,
+    with "Saving..." in the status bar, before the log says it is done.
+    Marking a drive lost and encrypting a folder work out what they mean
+    with the change made and take it back at once, before asking, so a
+    shutdown while the question is up saves nothing.
+  - Closing BRODALF, or opening or making another database, saves first;
+    if that fails the window stays unless the person says to close without
+    saving. A failed save as a database closes is written down.
+  - The engine cannot take back a passphrase or a recovery key, so the
+    window saves first (nothing changes if that fails), then makes the
+    change and saves again. If that save fails it says which passphrase or
+    key opens the file now, puts no copy on the drives, says where a new
+    sheet is, and a first passphrase not saved yet holds back backups and
+    compression until it is. Encrypting the database file is saved or taken
+    back.
+  - `%TEMP%\brodalf-shadow-<process>` folders left by a BRODALF that no
+    longer runs are offered for removal on the warnings bar; only a folder
+    laid out as BRODALF makes it is offered, and only its own files are
+    deleted.
 - Drives: on startup and on `WM_DEVICECHANGE`, drives that disappeared are
   disconnected and every drive letter with a `BRODALF.media` for this
   database is connected (read only: identity, free space, health data). A

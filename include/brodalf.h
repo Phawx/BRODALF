@@ -31,9 +31,12 @@ typedef enum {
     BD_ERR_NOMEM,
     BD_ERR_PASSPHRASE, /* a passphrase is needed, or the one given is wrong */
     BD_ERR_CANCELLED,  /* stopped by bd_catalog_cancel; what was done until then is kept */
-    BD_ERR_DRIVE_GONE  /* a drive the job was using was unplugged, stopped answering or was
+    BD_ERR_DRIVE_GONE, /* a drive the job was using was unplugged, stopped answering or was
                           swapped for another: the job stopped, what it finished is kept,
                           and nothing on that drive was marked missing or damaged */
+    BD_ERR_NOT_CONFIRMED /* a save reached its place (the file there now holds it, and
+                            opens with it) but the disk did not confirm it lasts: nothing
+                            is to be taken back; saving again tries to make it last */
 } bd_status;
 
 typedef void (*bd_log_fn)(void *ctx, const char *message);
@@ -1262,6 +1265,14 @@ int bd_media_id_damaged(bd_catalog *cat, const char *root);
  * *aside_out (may be NULL; free it) is where it went. BD_ERR_NOT_FOUND if
  * there is no ID file, BD_ERR_INVALID if it reads, and nothing is moved. */
 bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_out);
+/* On the person's yes only: the disk at root is that drive (media_id),
+ * whose ID file is missing or was set aside as damaged, and whose folder
+ * for this catalog is still on it. Its ID file is written back (a new file:
+ * BD_ERR_EXISTS if one is there), its copies keep counting but every one is
+ * due for a read back (as if never read back since written), the catalog is
+ * saved so, and it is recorded as plugged in at root. BD_ERR_NOT_FOUND
+ * (nothing changed) when this catalog's folder is not on the disk. */
+bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *root);
 /* A disk locked by BitLocker (Windows) is plugged in, but nothing on it can
  * be read until it is unlocked in Explorer, so it cannot be told whether it
  * is one of the drives, let alone whether it was wiped: bd_media_connect,

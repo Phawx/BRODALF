@@ -294,6 +294,7 @@ const char *bd_status_name(bd_status s)
     case BD_ERR_PASSPHRASE: return "passphrase needed or wrong";
     case BD_ERR_CANCELLED: return "stopped";
     case BD_ERR_DRIVE_GONE: return "drive unplugged or not answering";
+    case BD_ERR_NOT_CONFIRMED: return "saved, but the disk did not confirm it lasts";
     }
     return "unknown error";
 }

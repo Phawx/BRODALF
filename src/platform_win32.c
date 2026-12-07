@@ -2084,8 +2084,20 @@ int bd_fs_set_compressed(const char *path, int on)
     if (h != INVALID_HANDLE_VALUE) {
         USHORT format = on ? COMPRESSION_FORMAT_DEFAULT : COMPRESSION_FORMAT_NONE;
         DWORD got = 0;
-        if (DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL)) rc = 0;
-        CloseHandle(h);
+        if (DeviceIoControl(h, FSCTL_SET_COMPRESSION, &format, sizeof(format), NULL, 0, &got, NULL)) {
+            /* The data rewritten in its new form is written out through
+             * this handle, the one that has write access (a read-only file
+             * cannot be opened so again once the flag is back). A folder
+             * holds no data: where the drive does not flush a folder, its
+             * setting is left to it. */
+            rc = 0;
+            if (!FlushFileBuffers(h)) {
+                DWORD e = GetLastError();
+                int folder = attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY);
+                if (!(folder && (e == ERROR_INVALID_FUNCTION || e == ERROR_NOT_SUPPORTED || e == ERROR_INVALID_PARAMETER))) rc = -2;
+            }
+        }
+        if (!CloseHandle(h) && rc == 0) rc = -2;
     }
     if (ro) SetFileAttributesW(w, attrs);
     free(w);

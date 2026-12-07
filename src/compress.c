@@ -15,16 +15,15 @@
  * Changing a file's compression rewrites its data on the drive, and a
  * power cut while it is rewritten may leave it torn. So before any copy is
  * rewritten, the time it was last read back is cleared and the catalog
- * saved (it is due for a check, which reads it); the files changed are
- * flushed in groups; and when the drive goes, it stops there. */
+ * saved (it is due for a check, which reads it); each file changed is
+ * flushed as it is changed, through the handle that changed it
+ * (bd_fs_set_compressed), and one the drive does not confirm is said; and
+ * when the drive goes, it stops there. */
 #include "internal.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-
-#define GROUP_FILES 256
-#define GROUP_BYTES (64 * 1024 * 1024)
 
 int (*bd_test_fs_compressed)(const char *path) = NULL;
 int (*bd_test_fs_set_compressed)(const char *path, int on) = NULL;
@@ -34,9 +33,17 @@ static int fs_compressed(const char *path)
     return bd_test_fs_compressed ? bd_test_fs_compressed(path) : bd_fs_compressed(path);
 }
 
+int bd_test_compress_flush_errno = 0;
+
+/* 0 changed and flushed, -1 not changed, -2 changed but not confirmed
+ * written (bd_fs_set_compressed). */
 static int fs_set_compressed(const char *path, int on)
 {
-    return bd_test_fs_set_compressed ? bd_test_fs_set_compressed(path, on) : bd_fs_set_compressed(path, on);
+    if (!bd_test_fs_set_compressed) return bd_fs_set_compressed(path, on);
+    int rc = bd_test_fs_set_compressed(path, on);
+    bd_stat_t st;
+    if (rc == 0 && bd_test_compress_flush_errno && bd_stat(path, &st) == 0 && st.is_file) rc = -2;
+    return rc;
 }
 
 static int fs_can_compress(const char *path)
@@ -102,43 +109,7 @@ typedef struct {
     bd_log_fn log;
     void *log_ctx;
     int cancelled, gone;
-    char *group[GROUP_FILES]; /* files changed, not flushed yet */
-    char *group_rel[GROUP_FILES];
-    size_t ng;
-    int64_t group_bytes;
 } compress_walk;
-
-int bd_test_compress_flush_errno = 0;
-
-/* Flush the files changed since the last flush, all at once, once the
- * drive is known to be still there. One the drive does not confirm is
- * said; its copy is due for a check already (its read-back time was
- * cleared before it was rewritten). 0, or -1 when the drive is gone. */
-static int group_flush(compress_walk *w)
-{
-    int rc = 0;
-    if (w->ng && !w->gone && !bd_media_present(w->cat, w->media_id)) w->gone = 1;
-    if (w->gone) {
-        rc = -1;
-    } else if (w->ng) {
-        int failed[GROUP_FILES];
-        bd_fsync_paths(w->group, w->ng, failed);
-        for (size_t i = 0; i < w->ng; i++) {
-            if (bd_test_compress_flush_errno) failed[i] = bd_test_compress_flush_errno;
-            if (!failed[i]) continue;
-            w->stats->changed--;
-            w->stats->failed++;
-            bd_logf(w->log, w->log_ctx, "the drive did not confirm that %s was written; the next check reads it", w->group_rel[i]);
-        }
-    }
-    for (size_t i = 0; i < w->ng; i++) {
-        free(w->group[i]);
-        free(w->group_rel[i]);
-    }
-    w->ng = 0;
-    w->group_bytes = 0;
-    return rc;
-}
 
 static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
@@ -171,13 +142,15 @@ static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
     if (!path) return 1;
     if (st->is_dir) {
         /* So the files later copied into it come out compressed (or not). */
-        if (fs_compressed(path) != w->on && fs_set_compressed(path, w->on) != 0) {
+        int rc = fs_compressed(path) != w->on ? fs_set_compressed(path, w->on) : 0;
+        if (rc != 0) {
             if (!bd_media_present(w->cat, w->media_id)) {
                 w->gone = 1;
                 free(path);
                 return 1;
             }
-            bd_logf(w->log, w->log_ctx, "cannot change the folder %s", rel);
+            if (rc == -2) bd_logf(w->log, w->log_ctx, "the drive did not confirm that the folder %s was changed", rel);
+            else bd_logf(w->log, w->log_ctx, "cannot change the folder %s", rel);
         }
         free(path);
         return 0;
@@ -193,33 +166,25 @@ static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
     /* The drive's ID file is left as it is: it is tiny, and torn by a power
      * cut while it was rewritten, the drive could not be told. */
     if (fs_compressed(path) != w->on && strcmp(rel, BD_MEDIA_FILE) != 0) {
-        if (fs_set_compressed(path, w->on) == 0) {
+        int rc = fs_set_compressed(path, w->on);
+        if (rc == 0) {
             s->changed++;
-            char *r = bd_strdup(rel);
-            if (!r) {
-                free(path);
-                return 1;
-            }
-            w->group[w->ng] = path;
-            w->group_rel[w->ng++] = r;
-            w->group_bytes += st->size;
-            path = NULL;
-            if ((w->ng == GROUP_FILES || w->group_bytes >= GROUP_BYTES) && group_flush(w) != 0) return 1;
         } else {
             if (!bd_media_present(w->cat, w->media_id)) {
                 w->gone = 1;
                 free(path);
                 return 1;
             }
+            /* Its copy is due for a check already (its read-back time was
+             * cleared before it was rewritten). */
             s->failed++;
-            bd_logf(w->log, w->log_ctx, "cannot %s %s (another program may have it open)", w->on ? "compress" : "uncompress", rel);
+            if (rc == -2) bd_logf(w->log, w->log_ctx, "the drive did not confirm that %s was written; the next check reads it", rel);
+            else bd_logf(w->log, w->log_ctx, "cannot %s %s (another program may have it open)", w->on ? "compress" : "uncompress", rel);
         }
     }
     bd_io_tick(st->size);
-    char *at = path ? path : bd_path_join(w->dir, rel);
-    int64_t room = at ? bd_fs_size_on_disk(at) : -1;
+    int64_t room = bd_fs_size_on_disk(path);
     s->bytes_on_disk += room >= 0 ? room : st->size;
-    if (at != path) free(at);
     free(path);
     return 0;
 }
@@ -278,14 +243,15 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
     }
     bd_progress_begin(cat, on ? "compress" : "uncompress", w.total_files, w.total_bytes);
     int64_t job = bd_job_start(cat, on ? "compress" : "uncompress", media_id);
-    if (fs_set_compressed(dir, w.on) != 0) {
-        s = bd_media_present(cat, media_id) ? bd_fail(cat, BD_ERR_IO, "cannot change BRODALF's folder on the drive")
-                                             : bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive was unplugged or stopped answering");
+    int top = fs_set_compressed(dir, w.on);
+    if (top != 0) {
+        /* No copy rewritten yet: it stops before any is. */
+        s = !bd_media_present(cat, media_id) ? bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive was unplugged or stopped answering")
+            : top == -2 ? bd_fail(cat, BD_ERR_IO, "the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten")
+                        : bd_fail(cat, BD_ERR_IO, "cannot change BRODALF's folder on the drive");
     } else {
         w.counting = 0;
         int stopped = bd_walk(dir, compress_cb, NULL, &w) != 0;
-        /* What was changed is flushed, also when it stops here. */
-        if (group_flush(&w) != 0) w.gone = 1;
         if (w.gone)
             s = bd_fail(cat, BD_ERR_DRIVE_GONE,
                         "the drive was unplugged or stopped answering: what was changed until then stays, and the next "
@@ -295,10 +261,6 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
     }
     bd_report(cat, stats->files, NULL, 1);
     bd_progress_end(cat);
-    for (size_t i = 0; i < w.ng; i++) {
-        free(w.group[i]);
-        free(w.group_rel[i]);
-    }
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->failed ? "partial" : "done",
                   stats->files, stats->failed, stats->bytes);
     if (s == BD_OK)

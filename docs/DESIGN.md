@@ -936,15 +936,19 @@ Changing a file's compression rewrites its data on the drive, which a
 power cut can tear. So the counting walk also clears the read-back time
 (`last_full_check_ms`) of every copy whose file is to change, and the
 catalog is saved before any is rewritten: each is then due for a check,
-which reads it. The files changed are flushed in groups (256 files or
-64 MB, `bd_fsync_paths`); one the drive does not confirm is said and
-counted as failed (its copy is due for a check already). When a file or a
-group cannot be done and the drive is no longer there (`bd_media_present`),
-it stops with `BD_ERR_DRIVE_GONE`. The drive's ID file is left as it is
-(tiny, and torn the drive could not be told). On Windows the flush opens
-each file to write, which a read-only copy refuses (counted as not
-confirmed); `bd_fs_set_compressed` flushing the file through its own handle
-before closing it would cover those too.
+which reads it. Each file changed is flushed as it is changed, through
+the handle that changed it (`bd_fs_set_compressed`: `FlushFileBuffers`
+before it is closed, -2 when that fails), so a read-only copy, which
+cannot be opened to write once its flag is back, is flushed too. One the
+drive does not confirm is said and counted as failed (its copy is due for
+a check already). A folder the drive does not flush (it says it does not
+do that) is left to it: a folder holds no data. When BRODALF's own folder
+on the drive cannot be changed or is not confirmed, it stops before any
+copy is rewritten. When a file cannot be done and the drive is no longer
+there (`bd_media_present`), it stops with `BD_ERR_DRIVE_GONE`. The drive's
+ID file is left as it is (tiny, and torn the drive could not be told). A
+flush for each file costs more than one for a group on a drive of many
+small files; it is the only flush that reaches a read-only copy.
 
 ## Several drives at once
 

@@ -306,7 +306,10 @@ int64_t bd_fs_cluster_bytes(const char *path);
 /* Windows' own file compression (NTFS). bd_fs_can_compress: 1 if the
  * volume holding path can compress files, 0 if not (exFAT, FAT32, any
  * other system). bd_fs_compressed: 1 if the file or folder is compressed,
- * 0 if not, -1 if it cannot be read. bd_fs_set_compressed: 0 or -1. A
+ * 0 if not, -1 if it cannot be read. bd_fs_set_compressed: 0 when it is
+ * changed and flushed (its data, rewritten in the new form, written out to
+ * the drive), -1 when it is not changed, -2 when it is changed but the
+ * flush failed (the drive did not confirm the data was written). A
  * folder set to compressed makes the files later made in it compressed;
  * files already in it stay as they are until set one by one.
  * bd_fs_size_on_disk: the room a file takes, or -1. */

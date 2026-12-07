@@ -662,8 +662,9 @@ extern const char *bd_test_dest_fs_name;
 extern int bd_test_found_flush_errno;
 /* Tests only (compress.c): stand in for bd_fs_compressed and
  * bd_fs_set_compressed when set, and a drive then can compress files
- * (also elsewhere than Windows); flushing the files changed fails with
- * bd_test_compress_flush_errno when it is not 0. */
+ * (also elsewhere than Windows); a file changed is then not confirmed
+ * written (bd_fs_set_compressed's -2) when bd_test_compress_flush_errno is
+ * not 0. */
 extern int (*bd_test_fs_compressed)(const char *path);
 extern int (*bd_test_fs_set_compressed)(const char *path, int on);
 extern int bd_test_compress_flush_errno;

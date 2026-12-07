@@ -744,6 +744,13 @@ flushed and renamed into place as each job starts, rewritten as each of
 several ends and removed when the last one ends, however it ended, so
 only a power cut, a crash or the program being ended leaves it. A marker
 that cannot be written or removed never stops a job; it is logged once.
+The folder is not flushed after the marker is removed: a job ends before
+the catalog with its results is saved, and that save, in the same folder,
+makes the removal last with it (POSIX: its rename flushes the folder;
+Windows: NTFS's log, or a FAT volume flushed whole). Flushed at once, a
+power cut between the job's end and the save would lose its results and
+the marker that says so; unflushed, where the save fails, a cut soon
+after may say a job was cut short whose results were indeed not saved.
 UTF-8 text, lines ending in `\n`:
 
     BRODALF jobs running, format 1

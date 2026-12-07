@@ -169,6 +169,15 @@ static void note_failure(bd_catalog *cat, int removing)
                   cat->job_path);
 }
 
+/* The folder is not flushed after the marker goes, on purpose. A job ends
+ * (bd_job_finish) before the catalog that has what it did is saved, and
+ * that save, in the same folder, makes the removal last with it (POSIX:
+ * the save's rename flushes the folder; Windows: NTFS's log or the FAT
+ * volume flushed whole). A flush here would make it last before that
+ * save: a power cut in between would lose what the job did and also the
+ * one thing that says so. Where no save follows (it failed), a cut soon
+ * after may leave the marker, and the next open says the job was cut
+ * short, which for what was not saved it was. */
 static void remove_marker(bd_catalog *cat)
 {
     bd_stat_t st;

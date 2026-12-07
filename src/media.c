@@ -87,12 +87,13 @@ static int media_file_put(const char *path, const bd_media_file *mf)
     int rc = bd_fsync(f);
     if (fclose(f) != 0) rc = -1;
     if (rc == 0) rc = bd_rename_noreplace(tmp, path);
-    if (rc != 0) bd_remove(tmp);
+    if (rc == -1) bd_remove(tmp);
     free(tmp);
     return rc;
 }
 
-/* Never replaces an existing ID file. */
+/* Never replaces an existing ID file. 0; -1 not written; -2 it has its
+ * name, but the disk did not confirm that lasts. */
 int bd_media_file_write(const char *path, const bd_media_file *mf)
 {
     return media_file_put(path, mf);
@@ -530,7 +531,8 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (!id) { free(path); return bd_fail_db(cat, "add drive"); }
     if (secondary) media_set_secondary(cat, id);
     if (hide_names) media_set_hide_names(cat, id);
-    if (bd_media_file_write(path, &mf) != 0) {
+    int wrote = bd_media_file_write(path, &mf);
+    if (wrote != 0) {
         free(path);
         sqlite3_stmt *d;
         if (sqlite3_prepare_v2(cat->db, "DELETE FROM media WHERE id=?", -1, &d, NULL) == SQLITE_OK) {
@@ -538,6 +540,14 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
             sqlite3_step(d);
             sqlite3_finalize(d);
         }
+        /* Not known to the catalog until its ID file lasts: one that is
+         * there but not confirmed is known again (re-registered) when the
+         * drive is next connected. */
+        if (wrote == -2)
+            return bd_fail(cat, BD_ERR_IO,
+                           "the disk at %s did not confirm that its new drive ID file lasts, so it was not set up; once it "
+                           "is plugged in again it is known as \"%s\"",
+                           root, mf.label);
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s", root);
     }
     free(path);
@@ -836,7 +846,10 @@ bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_
         char *aside = k == 1 ? bd_sprintf("%s.damaged", path) : bd_sprintf("%s.damaged-%d", path, k);
         if (!aside) break;
         bd_stat_t st;
-        if (bd_stat_ex(aside, &st) == 1 && bd_rename_noreplace(path, aside) == 0) {
+        /* Moved, also when the disk did not confirm it (-2): the new ID
+         * file's own rename into that folder makes it last, and if a power
+         * cut undoes it the damaged file is simply there again. */
+        if (bd_stat_ex(aside, &st) == 1 && bd_rename_noreplace(path, aside) != -1) {
             free(path);
             if (aside_out) *aside_out = aside;
             else free(aside);
@@ -943,14 +956,20 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         char why[sizeof(cat->err)];
         snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
         free(path);
-        return bd_fail(cat, s, "the catalog could not be saved, so the drive ID file was not written back on %s: %s", root, why);
+        return bd_fail(cat, s, "%s, so the drive ID file was not written back on %s: %s", bd_save_failed_words(s), root, why);
     }
     char *dir = bd_media_catalog_dir(cat, root);
     int made = dir && bd_mkdirs(dir) == 0;
     free(dir);
     /* Never replaces a file: an ID file that is there already stops it. */
-    if (!made || bd_media_file_write(path, &mf) != 0) {
+    int wrote = made ? bd_media_file_write(path, &mf) : -1;
+    if (wrote != 0) {
         free(path);
+        if (wrote == -2)
+            return bd_fail(cat, BD_ERR_IO,
+                           "the disk at %s did not confirm that its drive ID file lasts; its copies stay marked missing, and "
+                           "once it is plugged in again it is known as \"%s\"",
+                           root, mf.label);
         return bd_fail(cat, BD_ERR_IO, "cannot write the drive ID file on %s; its copies stay marked missing", root);
     }
     free(path);

@@ -1192,7 +1192,7 @@ typedef struct {
     int cancelled;
     int64_t inserted_files; /* files new to the catalog in this root */
     hash_pool *pool;
-    char *own_keys[12]; /* the open database and its side files, when in this root */
+    char *own_keys[16]; /* the open database and its side files, when in this root */
     int n_own_keys;
     /* The folder the last entry was in, and its node: the walk hands over
      * a folder's entries together, so it is looked up once per folder.
@@ -1894,11 +1894,12 @@ static void scan_checkpoint(scan_ctx *c)
         return;
     }
     c->checkpointed = 1;
-    if (bd_catalog_save(c->cat) == BD_OK)
+    bd_status saved = bd_catalog_save(c->cat);
+    if (saved == BD_OK)
         bd_applog("scan of %s: the catalog was saved with the %lld files read so far", c->root,
                   (long long)(c->stats->files_seen - c->seen_before));
     else
-        bd_applog("scan of %s: the catalog could not be saved part way (it is saved at the end): %s", c->root,
+        bd_applog("scan of %s: %s part way (it is saved at the end): %s", c->root, bd_save_failed_words(saved),
                   bd_catalog_error(c->cat));
     if (bd_exec(c->cat, "BEGIN") != 0) c->db_error = 1;
     c->last_save_ms = bd_now_ms();

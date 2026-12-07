@@ -26,7 +26,9 @@ typedef struct {
     /* Put the staged file at rel, replacing what is there, and stat it.
      * The staged file is gone afterwards either way. 0 or -1. */
     int (*upload)(bd_store *s, const char *staged, const char *rel, bd_remote_stat *st);
-    /* Move within the storage. 0, 1 if "to" exists and !replace, -1 error. */
+    /* Move within the storage. 0, 1 if "to" exists and !replace, -1 error,
+     * -2 moved but the drive did not confirm it (counts as not done, and
+     * is not done again: from is gone). */
     int (*move)(bd_store *s, const char *from, const char *to, int replace);
     /* 0 (also when already gone) or -1. */
     int (*remove)(bd_store *s, const char *rel);

@@ -113,9 +113,10 @@ static int l_move(bd_store *s, const char *from, const char *to, int replace)
     bd_stat_t st;
     if (a && b && ensure_parent(s, b) == 0) {
         if (!replace && bd_stat(b, &st) == 0) rc = 1;
-        else rc = (replace ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b)) == 0 ? 0 : -1;
+        else rc = replace ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b);
     }
-    if (rc < 0) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from, to);
+    if (rc == -2) snprintf(s->err, sizeof(s->err), "the drive did not confirm that %s was moved to %s", from, to);
+    else if (rc < 0) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from, to);
     else if (rc == 0) drop_empty_parents(s, a);
     free(a);
     free(b);

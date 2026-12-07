@@ -238,7 +238,7 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
             char why[sizeof(cat->err)];
             snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
             free(dir);
-            return bd_fail(cat, saved, "the catalog could not be saved, so nothing on the drive was changed: %s", why);
+            return bd_fail(cat, saved, "%s, so nothing on the drive was changed: %s", bd_save_failed_words(saved), why);
         }
     }
     bd_progress_begin(cat, on ? "compress" : "uncompress", w.total_files, w.total_bytes);

@@ -381,19 +381,31 @@ static int do_move(const char *from, const char *to, DWORD flags)
     return ok ? 0 : -1;
 }
 
+const char *bd_test_rename_unconfirmed = NULL;
+
+/* After a rename that happened: 0 when its new name lasts (name_lasts),
+ * else -2 (errno EIO): renamed, not confirmed. */
+static int renamed_lasts(const char *to)
+{
+    size_t lb = strlen(to), lt = bd_test_rename_unconfirmed ? strlen(bd_test_rename_unconfirmed) : 0;
+    if (!(lt && lb >= lt && strcmp(to + lb - lt, bd_test_rename_unconfirmed) == 0) && name_lasts(to) == 0) return 0;
+    errno = EIO;
+    return -2;
+}
+
 /* Written through, and then flushed on this PC: the new name lasts when
  * the call returns, and a folder made new above it lasts too
- * (name_lasts). */
+ * (name_lasts). -2 when renamed but that was not confirmed. */
 int bd_rename_replace(const char *from, const char *to)
 {
     int rc = do_move(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-    return rc == 0 ? name_lasts(to) : rc;
+    return rc == 0 ? renamed_lasts(to) : -1;
 }
 
 int bd_rename_noreplace(const char *from, const char *to)
 {
     int rc = do_move(from, to, MOVEFILE_WRITE_THROUGH);
-    return rc == 0 ? name_lasts(to) : rc;
+    return rc == 0 ? renamed_lasts(to) : -1;
 }
 
 int bd_remove(const char *path)
@@ -1072,10 +1084,39 @@ static int names_last(HANDLE h, int flush, uint64_t volume, int kind)
     return kind == VOL_LOGGED || settle_new_folders(volume) >= 0 ? 0 : -1;
 }
 
+/* Flush the folder that holds path, opened to add files (no write access
+ * to the file itself is needed): NTFS writes out its log with it, every
+ * change to names before it included, and has the disk write out its
+ * cache; elsewhere the folder's own entries. 0, or -1. */
+static int flush_parent_folder(const wchar_t *w)
+{
+    size_t len = wcslen(w);
+    while (len > 0 && w[len - 1] != L'\\' && w[len - 1] != L'/') len--;
+    if (len == 0) return -1;
+    wchar_t *dir = malloc(sizeof(wchar_t) * (len + 1));
+    if (!dir) return -1;
+    memcpy(dir, w, sizeof(wchar_t) * len);
+    dir[len] = L'\0';
+    /* "\\?\X:\" keeps its last backslash: the top folder. */
+    if (len > 1 && !(len >= 3 && dir[len - 2] == L':')) dir[len - 1] = L'\0';
+    HANDLE h = CreateFileW(dir, FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(dir);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int ok = FlushFileBuffers(h) != 0;
+    CloseHandle(h);
+    return ok ? 0 : -1;
+}
+
 /* After a rename written through to path (bd_rename_replace,
  * bd_rename_noreplace): names_last, through a handle to the file (or
- * folder) by its new name. One that cannot be opened to write fails,
- * unless it is on a share. 0, or -1 (errno EIO). */
+ * folder) by its new name. One that cannot be opened to write (read-only,
+ * held by an antivirus program, its access denied) is made to last
+ * without it: on FAT and exFAT the volume flushed whole (which needs only
+ * a handle to read its name; a drive that cannot be flushed so does not
+ * confirm it), elsewhere a flush of the folder it is in (on NTFS that
+ * writes out the log), then the folders made new there as usual. 0, or
+ * -1 (errno EIO): the rename is not confirmed. */
 static int name_lasts(const char *path)
 {
     wchar_t *w = to_wide(path);
@@ -1084,14 +1125,21 @@ static int name_lasts(const char *path)
                  : INVALID_HANDLE_VALUE;
     int writable = h != INVALID_HANDLE_VALUE;
     if (!writable && w) h = CreateFileW(w, FILE_READ_ATTRIBUTES, share, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-    free(w);
     int rc = -1;
     if (h != INVALID_HANDLE_VALUE) {
         int kind;
         uint64_t vol = volume_of_ex(h, &kind);
-        if (writable || kind == VOL_SHARE) rc = names_last(h, writable, vol, kind);
+        if (writable || kind == VOL_SHARE) {
+            rc = names_last(h, writable, vol, kind);
+        } else {
+            /* On FAT and exFAT a flush of a folder other than the top
+             * one does nothing: the volume whole, or nothing confirms it. */
+            if (kind == VOL_FAT) rc = flush_fat_volume(h, vol) == 0 ? 0 : -1;
+            else if (flush_parent_folder(w) == 0) rc = kind == VOL_LOGGED || settle_new_folders(vol) >= 0 ? 0 : -1;
+        }
         CloseHandle(h);
     }
+    free(w);
     if (rc == 0) return 0;
     errno = EIO;
     return -1;

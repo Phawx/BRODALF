@@ -287,8 +287,17 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     if (!bad && bd_fsync(f) != 0) bad = 1;
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    if (s == BD_OK && bd_rename_replace(tmp, path) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    if (s != BD_OK) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
+    int rc = s == BD_OK ? bd_rename_replace(tmp, path) : -1;
+    if (s == BD_OK && rc == -2) {
+        /* It has its name, but the disk did not confirm it: a key kept on
+         * it could be left with no sheet by a power cut. A new key's sheet,
+         * made new just now, goes again (its key opens nothing). */
+        if (key_new) bd_remove(path);
+        s = bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written%s", path, key_new ? ", so it was removed" : "");
+    } else if (s == BD_OK && rc != 0) {
+        s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    }
+    if (s != BD_OK && rc != -2) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
     free(tmp);
     return s;
 }

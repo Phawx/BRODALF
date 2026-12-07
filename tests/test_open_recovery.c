@@ -417,6 +417,62 @@ static void test_cut_short_save(void)
     free(enc);
 }
 
+/* The revision of the catalog file at path, opened apart (0 if it does not open). */
+static int64_t revision_of(const char *path)
+{
+    bd_catalog *c;
+    if (bd_catalog_open(path, &c) != BD_OK) return 0;
+    int64_t r = bd_catalog_revision(c);
+    bd_catalog_close(c);
+    return r;
+}
+
+/* A save that reached its place but that the disk did not confirm is told
+ * apart from one that failed (BD_ERR_NOT_CONFIRMED): the file holds it,
+ * the catalog stays unsaved, and the next save writes it again. A save
+ * left in .saving alone takes the file's name before a new save is made
+ * over it. */
+static void test_save_not_confirmed(void)
+{
+    bd_catalog *cat = new_database("n/db.brodalf", "n-src/Docs", 3);
+    const char *path = held("n/db.brodalf"), *saving = held("n/db.brodalf.saving");
+    int64_t r0 = bd_catalog_revision(cat);
+
+    /* Renamed, not confirmed. */
+    bd_catalog_mark_changed(cat);
+    bd_test_rename_unconfirmed = "/n/db.brodalf";
+    CHECK(bd_catalog_save(cat) == BD_ERR_NOT_CONFIRMED);
+    bd_test_rename_unconfirmed = NULL;
+    CHECK(strstr(bd_catalog_error(cat), "did not confirm") != NULL);
+    CHECK(!exists(saving));
+    copy_file(path, at("n/then.brodalf"));
+    CHECK(revision_of(at("n/then.brodalf")) == r0 + 1);
+    CHECK(bd_catalog_unsaved(cat));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!bd_catalog_unsaved(cat) && bd_catalog_revision(cat) == r0 + 2);
+
+    /* The last save in .saving alone (a replace on FAT that removed the
+     * file and did not rename): it takes the name first, then the new
+     * save goes over it as usual. */
+    copy_file(path, at("n/kept.brodalf"));
+    REQUIRE_OK(bd_rename_noreplace(path, saving) == 0 ? BD_OK : BD_ERR_IO, NULL);
+    bd_catalog_mark_changed(cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(exists(path) && !exists(saving));
+    copy_file(path, at("n/now.brodalf"));
+    CHECK(revision_of(at("n/now.brodalf")) == r0 + 3);
+    bd_catalog_close(cat);
+
+    /* A recovered copy the disk did not confirm: there, and it opens. */
+    const char *rec2 = held("n/rec2.brodalf");
+    bd_test_rename_unconfirmed = "/n/rec2.brodalf";
+    CHECK(bd_catalog_recover(at("n/now.brodalf"), rec2) == BD_ERR_NOT_CONFIRMED);
+    bd_test_rename_unconfirmed = NULL;
+    CHECK(strstr(bd_open_error(), "did not confirm") != NULL);
+    CHECK(same_bytes(rec2, at("n/now.brodalf")));
+    CHECK(revision_of(rec2) == r0 + 3);
+}
+
 /* ---- 3: jobs cut short ----------------------------------------------------- */
 
 typedef struct {
@@ -710,6 +766,7 @@ int main(void)
 
     test_damaged();
     test_cut_short_save();
+    test_save_not_confirmed();
     test_jobs_cut();
     test_sheet();
 

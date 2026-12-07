@@ -99,13 +99,24 @@ int bd_mkdirs(const char *path);
  * written through, then on a volume of this PC flushes the file by its
  * new name, which also has the disk write out its cache (on FAT and exFAT
  * the volume is flushed whole instead, which also makes last the folders
- * made new there); on a share that is the server's to keep. -1 with errno
- * EIO when it was renamed but that flush failed. */
+ * made new there); a file that cannot be opened to write (read-only, held
+ * by another program, its access denied) has its folder flushed instead
+ * (on NTFS that writes out the log), or on FAT and exFAT the volume whole;
+ * on a share that is the server's to keep. -1 (errno set): not renamed.
+ * -2 (errno EIO): renamed, but the flush that makes the new name last
+ * failed: the file has its new name, which the disk did not confirm. A
+ * caller counts nothing on it, and does not do the rename again as if it
+ * had not happened. */
 int bd_rename_replace(const char *from, const char *to);
 
-/* Rename, failing if the target exists. 0 on success, as
+/* Rename, failing if the target exists. 0, -1 or -2, as
  * bd_rename_replace. */
 int bd_rename_noreplace(const char *from, const char *to);
+
+/* Tests only: a bd_rename_replace or bd_rename_noreplace whose target's
+ * path ends with this renames and then gives -2, as if the flush after it
+ * failed. */
+extern const char *bd_test_rename_unconfirmed;
 
 int bd_remove(const char *path);
 

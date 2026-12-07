@@ -314,21 +314,39 @@ static int rename_noreplace_now_native(const char *from, const char *b)
     return rc;
 }
 
+const char *bd_test_rename_unconfirmed = NULL;
+
+/* After a rename that happened: 0 when its names last, else -2 (errno
+ * EIO): renamed, not confirmed. */
+static int renamed_lasts(const char *a, const char *b)
+{
+    size_t lb = strlen(b), lt = bd_test_rename_unconfirmed ? strlen(bd_test_rename_unconfirmed) : 0;
+    if (lt && lb >= lt && strcmp(b + lb - lt, bd_test_rename_unconfirmed) == 0) {
+        errno = EIO;
+        return -2;
+    }
+    if (rename_lasts(a, b) == 0) return 0;
+    errno = EIO;
+    return -2;
+}
+
 int bd_rename_replace(const char *from, const char *to)
 {
     char *a = dup_native(from), *b = dup_native(to);
     int rc = (a && b) ? rename(a, b) : -1;
-    if (rc == 0) rc = rename_lasts(a, b);
+    if (rc == 0) rc = renamed_lasts(a, b);
+    else rc = -1;
     free(a);
     free(b);
-    return rc == 0 ? 0 : -1;
+    return rc;
 }
 
 int bd_rename_noreplace(const char *from, const char *to)
 {
     char *a = dup_native(from), *b = dup_native(to);
     int rc = (a && b) ? rename_noreplace_now(a, b) : -1;
-    if (rc == 0) rc = rename_lasts(a, b);
+    if (rc == 0) rc = renamed_lasts(a, b);
+    else rc = -1;
     free(a);
     free(b);
     return rc;

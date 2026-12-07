@@ -1349,8 +1349,12 @@ static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     if (mv != 0) {
         stats->files_failed++;
         if (mv == 1) bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
+        else if (mv == -2)
+            bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
         else bd_logf(log, log_ctx, "cannot finish writing %s: %s", shown, store->err);
-        store->ops->remove(store, tmp_rel);
+        /* Renamed but not confirmed: the copy is there, for the next
+         * backup to adopt; its temp name is gone. */
+        if (mv != -2) store->ops->remove(store, tmp_rel);
         return;
     }
     backup_record(sq, store, p, stats, log, log_ctx);
@@ -2252,10 +2256,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 note_job_progress(cat, dests[k].job, &stats[k]);
                 copied += stats[k].files_copied;
             }
-            if (bd_catalog_save(cat) == BD_OK)
+            bd_status saved = bd_catalog_save(cat);
+            if (saved == BD_OK)
                 bd_logf(log, log_ctx, "catalog saved; %lld files copied so far", (long long)copied);
             else
-                bd_logf(log, log_ctx, "the catalog could not be saved during the backup (it is saved at the end): %s",
+                bd_logf(log, log_ctx, "%s during the backup (it is saved at the end): %s", bd_save_failed_words(saved),
                         bd_catalog_error(cat));
             last_save_ms = bd_now_ms();
         }
@@ -3020,16 +3025,26 @@ static int restore_beaten(bd_catalog *cat, const restore_pending *p, bd_restore_
 
 /* Give a file written, checked and flushed under its temp name its own
  * name, and count it. 0 done; 2 something else appeared there meanwhile
- * (left alone and listed); -2 it cannot be written there (*werr: why).
- * The temp file is gone after, in every case. */
+ * (left alone and listed), or it has its name but the disk did not
+ * confirm it (counted as failed, said); -2 it cannot be written there
+ * (*werr: why). The temp file is gone after, in every case. */
 static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pending *p, bd_restore_stats *stats,
                              bd_log_fn log, void *log_ctx, int *werr)
 {
     errno = 0;
-    if (bd_rename_noreplace(p->tmp, p->target) != 0) {
+    int rc = bd_rename_noreplace(p->tmp, p->target);
+    if (rc == -2) {
+        /* It has its name, but the disk did not confirm it: not counted
+         * (failed, said), and the next run of the same restore finds it
+         * there and compares it. Nothing more to do here. */
+        stats->files_failed++;
+        stats->files_cannot_write++;
+        bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+        return 2;
+    }
+    if (rc != 0) {
         *werr = errno;
-        int rc = restore_beaten(cat, p, stats);
-        return rc;
+        return restore_beaten(cat, p, stats);
     }
     restore_count(r, p, stats, log, log_ctx);
     return 0;

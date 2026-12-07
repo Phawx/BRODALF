@@ -425,6 +425,10 @@ int bd_catalog_saved_as(bd_catalog *cat, int encrypt);
 /* What changed since before (cat->changes then) is only notes and readings
  * (bd_catalog_save_changes): call right after writing them. */
 void bd_catalog_noted(bd_catalog *cat, int64_t before);
+/* What a save that gave s did, to start a sentence that goes on with
+ * ", so ...": "the catalog could not be saved", or for
+ * BD_ERR_NOT_CONFIRMED "the disk did not confirm the catalog's save". */
+const char *bd_save_failed_words(bd_status s);
 
 /* Which save the open database is, and when it was made (catalog.c): set
  * by every save, so two copies of one database used separately differ at

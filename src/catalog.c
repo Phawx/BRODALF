@@ -998,6 +998,36 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
     return s;
 }
 
+/* A save whose rename to dest gave rc (-1 or -2): what is at dest now.
+ * Renamed (-2, or .saving gone and dest there): it reached its place, the
+ * disk did not confirm it (BD_ERR_NOT_CONFIRMED). Not renamed, dest there:
+ * a failed save, and .saving goes. Otherwise (dest gone and .saving
+ * there, as a replace on FAT and exFAT that removed the file and did not
+ * rename leaves it; or it cannot be told) .saving may be the only whole
+ * copy: it is kept (*keep_saving), opening the file finishes it, and the
+ * save counts as reached but not confirmed. With no file at dest before
+ * (had_dest 0) and .saving there, nothing is lost: a failed save. */
+static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *dest, int rc, int had_dest,
+                               int *keep_saving)
+{
+    bd_stat_t st;
+    int sv = rc == -2 ? 1 : bd_stat_ex(saving, &st), ds = rc == -2 ? 0 : bd_stat_ex(dest, &st);
+    if (sv == 1 && ds == 0)
+        return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
+                       "%s holds this save, but the disk did not confirm that it lasts (a power cut soon could undo it); "
+                       "saving again tries again", dest);
+    if (sv == 0 && ds == 0) return bd_fail(cat, BD_ERR_IO, "cannot replace %s", dest);
+    if (!had_dest && sv == 0) return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    *keep_saving = 1;
+    if (sv == 1 && ds == 1) return bd_fail(cat, BD_ERR_IO, "%s and its save are both gone", dest);
+    if (sv == 0 && ds == 1)
+        return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
+                       "this save is in %s, as %s could not take its place; opening %s finishes it, and saving again "
+                       "tries again", saving, dest, dest);
+    return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
+                   "cannot tell whether %s holds this save (the disk did not answer); saving again tries again", dest);
+}
+
 bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
 {
     if (!cat || !cat->db) return BD_ERR_INVALID;
@@ -1014,7 +1044,24 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     bd_status status = BD_OK;
     FILE *out = NULL;
     bd_sink sink = {NULL, NULL, 0, 0, 0};
+    /* .saving is never removed while it may be the only whole copy
+     * (keep_saving). */
+    int keep_saving = 0, had_dest = 1;
+    bd_stat_t dst;
     if ((!cat->in_memory && !snapshot) || !saving) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
+    if (cat->path && strcmp(dest, cat->path) == 0 && bd_stat_ex(dest, &dst) == 1 && bd_stat_ex(saving, &dst) == 0 &&
+        bd_rename_noreplace(saving, dest) == -1) {
+        /* An earlier save is left in .saving alone (on FAT and exFAT a
+         * replace removes the file, then renames: the rename failed). It
+         * takes the catalog's name first, never over a file, so that this
+         * save does not write over the only whole copy. */
+        keep_saving = 1;
+        status = bd_fail(cat, BD_ERR_IO, "the last save is in %s alone and cannot take its name; close the catalog and "
+                                         "open it again, which finishes that save", saving);
+        goto done;
+    }
+    /* No file at dest before: a save that does not reach it loses nothing. */
+    had_dest = bd_stat_ex(dest, &dst) != 1;
 
     if (cat->in_memory) {
         if ((status = memory_snapshot(cat, &image, &image_len)) != BD_OK) goto done;
@@ -1054,12 +1101,13 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     if (bd_fsync(out) != 0) { status = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", saving); goto done; }
     if (fclose(out) != 0) { out = NULL; status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving); goto done; }
     out = NULL;
-    if (bd_rename_replace(saving, dest) != 0) status = bd_fail(cat, BD_ERR_IO, "cannot replace %s", dest);
+    int rc = bd_rename_replace(saving, dest);
+    if (rc != 0) status = rename_failed(cat, saving, dest, rc, had_dest, &keep_saving);
 
 done:
     if (sink.sealer) bd_seal_end(sink.sealer);
     if (out) fclose(out);
-    if (status != BD_OK && saving) bd_remove(saving);
+    if (status != BD_OK && saving && !keep_saving) bd_remove(saving);
     if (snapshot) { bd_remove(snapshot); free(snapshot); }
     if (image) { bd_wipe(image, (size_t)image_len); sqlite3_free(image); }
     free(saving);
@@ -1168,6 +1216,11 @@ bd_status bd_catalog_save(bd_catalog *cat)
     return s;
 }
 
+const char *bd_save_failed_words(bd_status s)
+{
+    return s == BD_ERR_NOT_CONFIRMED ? "the disk did not confirm the catalog's save" : "the catalog could not be saved";
+}
+
 void bd_catalog_noted(bd_catalog *cat, int64_t before)
 {
     int saved = before == cat->saved_changes || (cat->noted_at && before == cat->noted_at);
@@ -1223,6 +1276,7 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
             s = bd_fail_db(cat, "cannot initialise catalog");
     }
     if (s == BD_OK) s = bd_catalog_save(cat);
+    if (s == BD_ERR_NOT_CONFIRMED) s = bd_catalog_save(cat); /* once more, to make it last */
     if (s != BD_OK) {
         bd_remove(path);
         return fail_open(cat, s, 1);
@@ -1416,11 +1470,15 @@ static bd_status finish_saving(bd_catalog *cat, const char *path, const char *sa
 {
     if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) s = BD_ERR_FORMAT;
     if (s == BD_OK) {
-        if (bd_rename_noreplace(saving, path) != 0)
+        int rc = bd_rename_noreplace(saving, path);
+        if (rc == -1)
             return bd_fail(cat, BD_ERR_IO, "cannot give %s, a save of %s that a power cut or a crash cut short, its name back",
                            saving, path);
         cat->open_note = "The last save of this database was cut short by a power cut or a crash. The whole save was "
                          "there, so BRODALF checked it and finished it: nothing was lost.";
+        /* It has its name, but the disk did not confirm that lasts: the
+         * next save writes the file again. */
+        if (rc == -2) cat->open_upgraded = 1;
         return BD_OK;
     }
     /* Not knowing the key is no reason to doubt the save; nor is a
@@ -1748,8 +1806,17 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
         if (s == BD_OK && ferror(in)) s = BD_ERR_IO;
         if (s == BD_OK && bd_fsync(out) != 0) s = BD_ERR_IO;
         if (fclose(out) != 0 && s == BD_OK) s = BD_ERR_IO;
-        if (s == BD_OK && bd_rename_noreplace(tmp, dest_path) != 0) s = BD_ERR_IO;
-        if (s != BD_OK) {
+        int rc = s == BD_OK ? bd_rename_noreplace(tmp, dest_path) : 0;
+        if (rc == -2) {
+            /* It has its name, but the disk did not confirm that lasts. */
+            s = BD_ERR_NOT_CONFIRMED;
+            snprintf(g_open_error, sizeof(g_open_error),
+                     "%s holds the recovered catalog, but the disk did not confirm that it lasts; saving it again tries again",
+                     dest_path);
+        } else if (rc != 0) {
+            s = BD_ERR_IO;
+        }
+        if (s != BD_OK && s != BD_ERR_NOT_CONFIRMED) {
             bd_remove(tmp);
             snprintf(g_open_error, sizeof(g_open_error), "cannot copy %s to %s", backup_path, dest_path);
         }

@@ -289,6 +289,25 @@ steps of a job is not lost when the next step clears the flag.
   system each time (on Windows a fresh mapping, given back on free),
   which cost more than reading a small file: on CI a check of 20,000
   small files on Windows took 7 to 9 s with it and 2.3 s without.
+- A check reads copies back a few at once (`check_read`, on a pool of up
+  to four threads, `bd_pool`), up to 64 files or 16 MB at a time, then
+  takes what was found in the catalog's order, one by one, as if each had
+  just been read; only the calling thread touches the catalog. A file over
+  1 MB is read on its own. The first rounds are of 1, 2, 4 ... files, so a
+  drive unplugged in the first few files is noticed after a few, as when
+  copies were read one at a time. For 20,000 small files on the Windows
+  runner a check took 2.19 to 3.92 s before and 0.74 to 1.43 s after.
+- The working copy of the catalog is never flushed (`synchronous=OFF`):
+  with `NORMAL`, each time SQLite copied its log into the database it
+  waited for two full flushes of the system's disk, for a file that is
+  thrown away after a crash anyway. A first scan of 20,000 files on the
+  Windows runner: 0.93 to 1.74 s before, 0.73 to 1.22 s after.
+- Tried and left out, as they gained nothing on the Windows runner:
+  copying a backup's small files several at once on a pool of threads
+  (20,000 files backed up in about 25 s either way), and settling each
+  group on a thread of its own while the next one is copied. A backup of
+  small files there waits on the runner's disk, writing each file out;
+  doing more at once does not make that disk faster.
 - Measured by `tests/bench_many.c` on CI (20,000 small files; on Windows
   with Defender on, as a runner has it), before the speed work
   (672e568) and after (fab6ea5): see the README's
@@ -416,7 +435,15 @@ few waits on the disk as the system allows:
   its cache and reports a write that failed; before 5.8 it reported
   nothing, and FAT, exFAT and NTFS through FUSE leave the disk's cache or
   the FUSE program as they are. Elsewhere: an fsync of each file, then of
-  each folder that got a new name.
+  each folder that got a new name and of each folder above it on the same
+  file system (`fsync_up`): a folder the copy made new lasts only once its
+  own name, in the folder above, lasts too, and FAT and exFAT keep no log
+  that would write that out with the file. A folder above that cannot be
+  opened to read is where it stops; nothing of BRODALF's is made in one.
+  A single rename on Linux and macOS (`bd_rename_replace`,
+  `bd_rename_noreplace`: the catalog's save, the drive's ID file) writes
+  out the new name's folders and the old name's folder before it returns,
+  as Windows does with `MOVEFILE_WRITE_THROUGH`.
 
 A file whose data could not be written out, or whose rename failed, is
 not recorded and its temp file goes; one renamed whose name the disk did
@@ -455,11 +482,68 @@ matched against each name, or against the path from the backup root when
 they contain a `/`; a trailing `/` means folders. A file that a list newly
 leaves out is marked deleted, for the user to keep tracking or forget.
 
+## Power cuts and crashes
+
+`tests/crashfs/` cuts the power under BRODALF, in a model, on Linux (the
+`power_cut` test, run by ctest and so on every CI push):
+
+- `crashfs.c` is put in front of `brodalf-cli` (`LD_PRELOAD`) and records,
+  in order, every change it makes in the folders watched (the drive, a
+  restore's destination, the `.brodalf`'s folder): files made, written,
+  truncated, renamed, linked and removed, folders made and removed, times
+  set, and every `fsync`, `fdatasync` and `syncfs`. Each call and its
+  record happen under one lock, so threads still give one order. With
+  `CRASHFS_FSTYPE=fat` it says the drive is FAT, so the path for file
+  systems without a log runs.
+- `power_cut.py` runs a scenario once with the recorder, then picks up to
+  40 points in the record (the start, the end, each moment a file got its
+  real name in the catalog's folder or a destination, then moments around
+  flushes and names on the drive) and builds what the disk could hold had
+  the power gone there: every change made so far (`kill`: the program was
+  killed, the system kept what it wrote); only what an `fsync`, an `fsync`
+  of the folder or a `syncfs` made last (`power`, the worst a file system
+  without a log may do); every change of names and folders but only the
+  data that was flushed (`names`); everything up to the last flush and, in
+  order, a random number of the changes after it, with data not flushed
+  kept, lost, torn or left as zeros (`journal`); and `drive-power` and
+  `drive-journal`, with only the drive cut so. Each state is then checked
+  as a user would after the power came back: the catalog opens; a check
+  finds every copy it counts, whole; no file under its real name is torn;
+  the command run again ends as it did when nothing went wrong; after
+  that a check is clean, the drive holds every file and a restore gives
+  the roots back byte for byte; and nothing that was on the drive or in
+  the destination before is gone or changed (BRODALF deletes only its own
+  scratch files).
+- The scenarios: a first backup, a backup of changes, a restore, a check,
+  adding a drive, recovering the catalog from a drive, and an encrypted
+  backup; each with the drive as ext4 and as FAT. ctest and CI run 30
+  points each (`--points 30 --seeds 1`, about 6 minutes on CI); `--points 0`
+  takes every point.
+
+What it found in 0.16.0, both on Linux and macOS only (Windows renamed
+written through already): on FAT, the folders a backup made new on the
+drive were never written out, so a power cut after the catalog's save
+could lose every copy it counted (a check found 0 of 304); and adding a
+drive could save a catalog that knew the drive while the drive's ID file
+was not yet there for good, after which the drive could neither be added
+again nor backed up. Both are fixed (`fsync_up`, and renames that last,
+above). A change made on purpose to break it is caught: with a group's
+data no longer flushed, copies and restored files turn up whole-named but
+empty (78 states of a first backup and a restore fail); with the catalog's
+save no longer flushed, 116 states of a drive's setup and of backups fail.
+
+What it cannot show: what a real disk does with its own cache, NTFS, and
+Windows itself. The model trusts that a flush the disk confirms has
+happened.
+
 ## The .brodalf file
 
 16-byte header (`BRODALF\x1a`, format version, flags) followed by one zstd
 stream of a SQLite database. While open, a plain catalog is unpacked to a
-working copy in the temp folder (WAL mode). An encrypted one is unpacked into
+working copy in the temp folder (WAL mode, never flushed to the disk: what
+lasts is the `.brodalf` a save writes, and after a crash or a power cut the
+next start deletes the working copy left behind and unpacks the `.brodalf`
+again). An encrypted one is unpacked into
 memory instead (`sqlite3_deserialize`), so nothing of it is ever written to the
 disk unencrypted, not even by a crash: the save serializes it under the
 connection's mutex (refused while a write transaction is open) and seals it

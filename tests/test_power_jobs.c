@@ -447,6 +447,80 @@ static void test_erased_saved_first(void)
     bd_catalog_close(cat);
 }
 
+/* ---- A damaged drive ID file -------------------------------------------- */
+
+/* A torn or garbled BRODALF.media is told from one that is not there, and
+ * said plainly; it is moved aside, never deleted, only when asked, and the
+ * disk can then be set up again. A rename no longer writes the ID file
+ * again (a replace on FAT is a delete and a rename). Before: a damaged one
+ * read as "no BRODALF drive ID", setting the disk up failed with "cannot
+ * write the drive ID file", and nothing could move it aside. */
+static void test_damaged_id_file(void)
+{
+    write_file(at("id/Src/a.txt"), "alpha");
+    bd_mkdirs(at("id/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("id/c.brodalf"), &cat), NULL);
+    int64_t src, drive, other = 0;
+    REQUIRE_OK(bd_source_add(cat, at("id/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("id/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    char idf[1300];
+    snprintf(idf, sizeof(idf), "%s/id/drive/BRODALF/%s/BRODALF.media", base, bd_catalog_uuid(cat));
+
+    /* A rename stays in the catalog: the ID file is not written again. */
+    REQUIRE_OK(bd_media_rename(cat, drive, "Blue stick"), cat);
+    REQUIRE_OK(bd_media_connect(cat, at("id/drive"), &other, quiet, NULL), cat);
+    CHECK(other == drive);
+    FILE *f = bd_fopen(idf, "rb");
+    char text[1024] = "";
+    if (f) { text[fread(text, 1, sizeof(text) - 1, f)] = '\0'; fclose(f); }
+    CHECK(strstr(text, "label=Stick\n") != NULL);
+    bd_catalog_close(cat);
+
+    /* Torn as at a power cut while it was written. */
+    write_file(idf, "brodalf_media=1\nmedia_uuid=1f0c");
+    REQUIRE_OK(bd_catalog_open(at("id/c.brodalf"), &cat), NULL);
+    CHECK(bd_media_id_damaged(cat, at("id/drive")) == 1);
+    CHECK(bd_media_connect(cat, at("id/drive"), &other, quiet, NULL) == BD_ERR_NOT_FOUND);
+    CHECK(strstr(bd_catalog_error(cat), "damaged") != NULL);
+    CHECK(bd_media_init(cat, at("id/drive"), "New one", 0, &other) == BD_ERR_FORMAT);
+    CHECK(strstr(bd_catalog_error(cat), "damaged") != NULL);
+    CHECK(bd_media_erased(cat, drive, at("id/drive")) == BD_ERR_FORMAT);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM media") == 1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 1);
+    CHECK(file_is(idf, "brodalf_media=1\nmedia_uuid=1f0c"));
+
+    /* Moved aside on a yes, kept, and the disk set up again as the drive it was. */
+    char *aside = NULL;
+    REQUIRE_OK(bd_media_id_set_aside(cat, at("id/drive"), &aside), cat);
+    CHECK(aside && strstr(aside, "BRODALF.media.damaged") != NULL && file_is(aside, "brodalf_media=1\nmedia_uuid=1f0c"));
+    free(aside);
+    CHECK(!there(idf));
+    CHECK(bd_media_id_damaged(cat, at("id/drive")) == -1);
+    CHECK(bd_media_id_set_aside(cat, at("id/drive"), NULL) == BD_ERR_NOT_FOUND);
+    REQUIRE_OK(bd_media_erased(cat, drive, at("id/drive")), cat);
+    CHECK(bd_media_id_damaged(cat, at("id/drive")) == 0);
+    CHECK(bd_media_id_set_aside(cat, at("id/drive"), NULL) == BD_ERR_INVALID);
+    REQUIRE_OK(bd_media_connect(cat, at("id/drive"), &other, quiet, NULL), cat);
+    CHECK(other == drive);
+
+    /* Garbled again: the next one aside takes a name of its own. */
+    write_file(idf, "not an ID file at all");
+    REQUIRE_OK(bd_media_id_set_aside(cat, at("id/drive"), &aside), cat);
+    CHECK(aside && strstr(aside, "BRODALF.media.damaged-2") != NULL && file_is(aside, "not an ID file at all"));
+    free(aside);
+    snprintf(text, sizeof(text), "%s.damaged", idf);
+    CHECK(file_is(text, "brodalf_media=1\nmedia_uuid=1f0c"));
+    REQUIRE_OK(bd_media_init(cat, at("id/drive"), "New one", 0, &other), cat);
+    CHECK(other != drive);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -462,6 +536,7 @@ int main(void)
     test_found_copies_flushed();
     test_restore_there_flushed();
     test_erased_saved_first();
+    test_damaged_id_file();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

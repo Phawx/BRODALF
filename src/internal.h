@@ -359,6 +359,11 @@ typedef struct {
     int hide_names; /* file and folder names are hidden (names.c) */
 } bd_media_file;
 int bd_media_file_read(const char *path, bd_media_file *mf);
+/* The ID file at path: 0 read (into mf), 1 not there, -1 there but not an
+ * ID file that reads (torn or garbled: cut short as it was written, or
+ * spoiled), -2 cannot be told (it cannot be opened or read: no access, an
+ * I/O error, the drive gone; or a folder has its name). */
+int bd_media_file_state(const char *path, bd_media_file *mf);
 int bd_media_file_write(const char *path, const bd_media_file *mf);
 bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const char *root);
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid);

@@ -36,7 +36,29 @@ int bd_media_file_read(const char *path, bd_media_file *mf)
     return (magic && strlen(mf->media_uuid) == 36) ? 0 : -1;
 }
 
-static int media_file_put(const char *path, const bd_media_file *mf, int replace)
+int bd_media_file_state(const char *path, bd_media_file *mf)
+{
+    memset(mf, 0, sizeof(*mf));
+    bd_stat_t st;
+    int r = bd_stat_ex(path, &st);
+    if (r == 1) return 1;
+    if (r != 0 || !st.is_file) return -2;
+    if (bd_media_file_read(path, mf) == 0) return 0;
+    /* There, but it did not read as one: torn, or it could not be read. */
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return -2;
+    char buf[512];
+    while (fread(buf, 1, sizeof(buf), f) == sizeof(buf)) {
+    }
+    int bad = ferror(f);
+    fclose(f);
+    memset(mf, 0, sizeof(*mf));
+    return bad ? -2 : -1;
+}
+
+/* Write the ID file at path, as a new file: never over one there. It is
+ * written and flushed under a temp name first, then takes its name. */
+static int media_file_put(const char *path, const bd_media_file *mf)
 {
     char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
     if (!tmp) return -1;
@@ -55,7 +77,7 @@ static int media_file_put(const char *path, const bd_media_file *mf, int replace
             mf->hide_names ? "hide_names=1\n" : "", (long long)bd_now_ms());
     int rc = bd_fsync(f);
     if (fclose(f) != 0) rc = -1;
-    if (rc == 0) rc = replace ? bd_rename_replace(tmp, path) : bd_rename_noreplace(tmp, path);
+    if (rc == 0) rc = bd_rename_noreplace(tmp, path);
     if (rc != 0) bd_remove(tmp);
     free(tmp);
     return rc;
@@ -64,7 +86,7 @@ static int media_file_put(const char *path, const bd_media_file *mf, int replace
 /* Never replaces an existing ID file. */
 int bd_media_file_write(const char *path, const bd_media_file *mf)
 {
-    return media_file_put(path, mf, 0);
+    return media_file_put(path, mf);
 }
 
 static bd_status bd_media_file_path(bd_catalog *cat, const char *root, char **out)
@@ -355,6 +377,7 @@ int bd_root_locked(const char *root)
 }
 
 static bd_status fail_locked(bd_catalog *cat, const char *root);
+static bd_status fail_id_file(bd_catalog *cat, const char *root, int state);
 void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;
 
 void bd_refresh_uncounted(bd_catalog *cat)
@@ -459,9 +482,14 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file mf;
-    if (bd_media_file_read(path, &mf) == 0) {
+    int state = bd_media_file_state(path, &mf);
+    if (state == 0) {
         free(path);
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog as \"%s\"", root, mf.label);
+    }
+    if (state != 1) {
+        free(path);
+        return fail_id_file(cat, root, state);
     }
 
     char *dir = bd_media_catalog_dir(cat, root);
@@ -745,6 +773,66 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
 }
 
 /* Refused: the disk at root is locked by BitLocker. */
+/* An ID file for this catalog that is there but does not read
+ * (bd_media_file_state's -1 or -2). Nothing is changed. */
+static bd_status fail_id_file(bd_catalog *cat, const char *root, int state)
+{
+    if (state == -1)
+        return bd_fail(cat, BD_ERR_FORMAT,
+                       "the drive ID file on %s is damaged (cut short as it was written, or spoiled), so it cannot be told "
+                       "which drive this is. To set the disk up again, the damaged file is first moved aside as "
+                       BD_MEDIA_FILE ".damaged (kept, never deleted), once you say so",
+                       root);
+    return bd_fail(cat, BD_ERR_IO,
+                   "the drive ID file on %s is there but cannot be read (no access, or the disk does not answer); "
+                   "nothing was changed",
+                   root);
+}
+
+int bd_media_id_damaged(bd_catalog *cat, const char *root)
+{
+    char *path;
+    if (bd_media_file_path(cat, root, &path) != BD_OK) return -1;
+    bd_media_file mf;
+    int state = bd_media_file_state(path, &mf);
+    free(path);
+    return state == -1 ? 1 : state == 0 ? 0 : -1;
+}
+
+bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_out)
+{
+    if (aside_out) *aside_out = NULL;
+    if (bd_root_locked(root)) return fail_locked(cat, root);
+    char *path;
+    if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
+    bd_media_file mf;
+    int state = bd_media_file_state(path, &mf);
+    if (state != -1) {
+        free(path);
+        if (state == 0) return bd_fail(cat, BD_ERR_INVALID, "the drive ID file on %s reads: it is left as it is", root);
+        if (state == 1) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s has no drive ID file for this catalog", root);
+        return fail_id_file(cat, root, state);
+    }
+    /* Under a name of its own, never over a file: kept, to look at or
+     * send in. A rename that lasts (the folder written out with it). */
+    for (int k = 1; k < 100; k++) {
+        char *aside = k == 1 ? bd_sprintf("%s.damaged", path) : bd_sprintf("%s.damaged-%d", path, k);
+        if (!aside) break;
+        bd_stat_t st;
+        if (bd_stat_ex(aside, &st) == 1 && bd_rename_noreplace(path, aside) == 0) {
+            free(path);
+            if (aside_out) *aside_out = aside;
+            else free(aside);
+            return BD_OK;
+        }
+        int taken = bd_stat_ex(aside, &st) == 0;
+        free(aside);
+        if (!taken) break;
+    }
+    free(path);
+    return bd_fail(cat, BD_ERR_IO, "cannot move the damaged drive ID file on %s aside; nothing was changed", root);
+}
+
 static bd_status fail_locked(bd_catalog *cat, const char *root)
 {
     int64_t id = 0;
@@ -804,9 +892,14 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file old;
-    if (bd_media_file_read(path, &old) == 0) {
+    int state = bd_media_file_state(path, &old);
+    if (state == 0) {
         free(path);
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog as \"%s\"", root, old.label);
+    }
+    if (state != 1) {
+        free(path);
+        return fail_id_file(cat, root, state);
     }
     /* Every copy on it is marked missing, and the catalog saved so, before
      * its ID file is written back: a power cut in between leaves a disk not
@@ -970,10 +1063,14 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     char *path;
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file mf;
-    int rc = bd_media_file_read(path, &mf);
+    int rc = bd_media_file_state(path, &mf);
     free(path);
     if (rc != 0 && bd_root_locked(root)) return fail_locked(cat, root);
-    if (rc != 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s has no BRODALF drive ID for this catalog", root);
+    if (rc == 1) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s has no BRODALF drive ID for this catalog", root);
+    if (rc != 0) {
+        fail_id_file(cat, root, rc);
+        return BD_ERR_NOT_FOUND;
+    }
     if (strcmp(mf.catalog_uuid, cat->uuid) != 0)
         return bd_fail(cat, BD_ERR_INVALID, "the drive ID on %s belongs to a different catalog", root);
 
@@ -1001,18 +1098,10 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
     if (s != BD_OK) { sqlite3_free(state); return s; }
-    /* A rename in the app reaches the drive's ID file here. */
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(q, 1, id);
-        if (sqlite3_step(q) == SQLITE_ROW && strcmp((const char *)sqlite3_column_text(q, 0), mf.label) != 0) {
-            snprintf(mf.label, sizeof(mf.label), "%s", (const char *)sqlite3_column_text(q, 0));
-            char *p = NULL;
-            if (bd_media_file_path(cat, root, &p) == BD_OK) media_file_put(p, &mf, 1);
-            free(p);
-        }
-        sqlite3_finalize(q);
-    }
+    /* A rename in the app stays in the catalog: the ID file keeps the name
+     * the drive was set up with. Writing it again would replace it, which
+     * on FAT and exFAT is a delete and then a rename, and a power cut in
+     * between would leave the drive with no ID file at all. */
     read_hardware(cat, id, root, log, log_ctx);
     /* Where it is, its free space and its health figures are readings, to
      * be taken again next time: no change that needs saving of its own.

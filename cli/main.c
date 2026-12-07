@@ -1038,11 +1038,24 @@ static void note_drive_suspect(bd_catalog *cat, int64_t id, const char *target)
 /* connect_target: the drive could not be used because BitLocker keeps it
  * locked (the error says so, and which drive it most likely is). */
 static int g_target_locked;
+/* ... or because its drive ID file is damaged (set it up again). */
+static int g_target_damaged;
+
+/* What follows the error when the drive named could not be used. */
+static const char *target_refused_tail(void)
+{
+    if (g_target_locked) return "; nothing was done";
+    if (g_target_damaged)
+        return "; nothing was done. To set it up again: brodalf-cli drive <catalog> <drive> <label> --new, or --wiped NAME"
+               " if it is that drive wiped";
+    return ": nothing was done (is the drive plugged in?)";
+}
 
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
+    g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
     return s;
@@ -1055,6 +1068,9 @@ static int connect_drives(bd_catalog *cat, int argc, char **argv)
         int64_t id;
         if (connect_target(cat, argv[i + 1], &id) != BD_OK) {
             fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+            if (bd_media_id_damaged(cat, argv[i + 1]) == 1)
+                fprintf(stderr, "To set it up again: brodalf-cli drive <catalog> %s <label> --new, or --wiped NAME if it is that\n"
+                                "drive wiped (its copies are marked missing).\n", argv[i + 1]);
             return -1;
         }
         fprintf(msg_out(), "connected %s as \"%s\"\n", argv[i + 1], label_of(cat, id));
@@ -1181,7 +1197,7 @@ static int drive_refused(bd_catalog *cat, bd_status s)
     char msg[1200];
     snprintf(msg, sizeof(msg), "%s", bd_catalog_error(cat));
     if (s == BD_ERR_NOT_FOUND) {
-        snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), "%s", g_target_locked ? "; nothing was done" : ": nothing was done (is the drive plugged in?)");
+        snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), "%s", target_refused_tail());
         return not_available(cat, msg);
     }
     if (s == BD_ERR_INVALID) return refuse(cat, msg);
@@ -2899,7 +2915,8 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             bd_status cs = connect_target(cat, pos[i], &id);
             if (cs == BD_ERR_NOT_FOUND && npos > 1) {
                 /* The others are still backed up. */
-                fprintf(stderr, "brodalf: %s: not backed up (is the drive plugged in?)\n", bd_catalog_error(cat));
+                fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
+                        g_target_damaged ? " (set it up again: brodalf-cli drive ... --new, or --wiped NAME)" : " (is the drive plugged in?)");
                 missing++;
                 continue;
             }
@@ -3357,6 +3374,20 @@ static int run(int argc, char **argv)
         if (wiped_label && has_flag(argc, argv, "--new")) return refuse(cat, "give --wiped or --new, not both");
         if (wiped_label && encrypt)
             return refuse(cat, "a drive set up again with --wiped keeps its own encryption: leave out --encrypt and --hide-names");
+        /* A damaged ID file is set aside (kept, never deleted) only on
+         * --wiped or --new, the yes to set the disk up again. */
+        int damaged = bd_media_id_damaged(cat, pos[0]) == 1;
+        if (damaged && !wiped_label && !has_flag(argc, argv, "--new")) {
+            char m[1600];
+            snprintf(m, sizeof(m),
+                     "the drive ID file on %s is damaged (cut short as it was written, or spoiled), so it cannot be told which\n"
+                     "drive this is; nothing was set up. Add --wiped NAME if it is that drive (its copies are marked missing and\n"
+                     "it is backed up to again as that drive), or --new to set it up as a new drive. Either first moves the\n"
+                     "damaged file aside as " "BRODALF.media.damaged; it is kept, never deleted",
+                     pos[0]);
+            return refuse(cat, m);
+        }
+        char *aside = NULL;
         int64_t wiped = 0;
         if (wiped_label) {
             if (!(wiped = media_id_to_change(cat, wiped_label))) { bd_catalog_close(cat); return 1; }
@@ -3378,11 +3409,16 @@ static int run(int argc, char **argv)
             if (wiped_label) {
                 char q[1200];
                 snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", wiped? The %lld copies recorded on it are marked missing:\n"
-                                       "they stop counting, and the next backup copies those files to it again. Nothing else on the disk is touched.",
-                         pos[0], w.label, (long long)w.copies);
+                                       "they stop counting, and the next backup copies those files to it again. %s",
+                         pos[0], w.label, (long long)w.copies,
+                         damaged ? "Its damaged drive ID file is moved aside, kept; nothing else on the disk is touched."
+                                 : "Nothing else on the disk is touched.");
                 if (!confirm_typed(argc, argv, q, w.label)) { bd_catalog_close(cat); return 1; }
             }
             if (w.encrypted && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+            if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            if (aside) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside);
+            free(aside);
             if (bd_media_erased(cat, wiped, pos[0]) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             const char *location = opt(argc, argv, "--location");
             if (location && bd_media_set_location(cat, wiped, location) != BD_OK) return die(cat, "cannot set location");
@@ -3408,6 +3444,9 @@ static int run(int argc, char **argv)
             bd_catalog_close(cat);
             return 1;
         }
+        if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+        if (aside) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside);
+        free(aside);
         if (bd_media_init(cat, pos[0], pos[1], (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id) != BD_OK)
             return die(cat, "cannot set up drive");
         const char *location = opt(argc, argv, "--location");

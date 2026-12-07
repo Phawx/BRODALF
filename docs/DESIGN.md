@@ -346,6 +346,20 @@ A version number is shown only when a file has more than one version.
 Each drive gets `BRODALF/<catalog id>/BRODALF.media`, holding a random drive
 ID. Drives are recognised by that ID, not by drive letter.
 
+The ID file is written once, when the drive is set up (or set up again):
+as a new file, written and flushed under a temp name, then given its name
+without replacing anything. Renaming a drive changes only the catalog
+(replacing the file on FAT and exFAT is a delete and a rename, and a power
+cut between would leave the drive with none); the name in the file is read
+only when the catalog has lost the drive. One that is there but does not
+read (torn or garbled) is told from one that is not there
+(`bd_media_id_damaged`): the drive cannot be told, and connecting it, setting
+it up or setting it up again as wiped say so plainly and change nothing.
+On the person's yes (`brodalf-cli drive ... --new`, or `--wiped NAME`; the
+window calls `bd_media_id_set_aside`) it is moved aside as
+`BRODALF.media.damaged` (`.damaged-2` and on: never over a file), never
+deleted, and the setup goes on as for a disk with none.
+
 Copies carry the original file's modified time, and so do restored files
 (the catalog's time for that version). The time recorded for a copy is
 always the one read back from the drive after it was renamed into place, so

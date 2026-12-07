@@ -12062,6 +12062,95 @@ static void cmd_settings(void)
         SendMessageW(CTL(ID_LOCAL_PARALLEL), BM_SETCHECK, bd_option_get(g_cat, "parallel_copies") > 0 ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
+/* ---- Deleting only what BRODALF made -------------------------------------
+ *
+ * BRODALF deletes only its own files, and only when they are still the
+ * very files it made: a file is opened without following a link (a
+ * junction or symbolic link is opened as itself), checked through that
+ * handle, and deleted through the same handle, so what is deleted is what
+ * was checked, whatever happens to the path meanwhile. */
+
+/* Which file a handle is: the volume's serial number and the file's index
+ * on it, as Windows gives them for that handle. */
+typedef struct {
+    int known;
+    DWORD volume, index_hi, index_lo;
+} file_ident;
+
+/* What h is (0 if Windows does not say): with plain, 1 when it is a file
+ * that is neither a folder nor a link. */
+static int file_ident_of(HANDLE h, file_ident *id, int *plain)
+{
+    BY_HANDLE_FILE_INFORMATION fi;
+    memset(id, 0, sizeof(*id));
+    if (plain) *plain = 0;
+    if (!GetFileInformationByHandle(h, &fi)) return 0;
+    id->known = 1;
+    id->volume = fi.dwVolumeSerialNumber;
+    id->index_hi = fi.nFileIndexHigh;
+    id->index_lo = fi.nFileIndexLow;
+    if (plain) *plain = !(fi.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+    return 1;
+}
+
+/* The file at path now, opened as itself (not what a link there leads
+ * to). known is 0 when it cannot be opened or is not a plain file. */
+static file_ident file_ident_at(const wchar_t *path)
+{
+    file_ident id;
+    memset(&id, 0, sizeof(id));
+    HANDLE h = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) return id;
+    int plain = 0;
+    if (!file_ident_of(h, &id, &plain) || !plain) memset(&id, 0, sizeof(id));
+    CloseHandle(h);
+    return id;
+}
+
+/* Marks the file or empty folder h (opened with DELETE access) to be
+ * deleted as its last handle closes. A read-only file loses that mark
+ * first, through the same handle (opened with FILE_WRITE_ATTRIBUTES). */
+static int delete_by_handle(HANDLE h)
+{
+    FILE_DISPOSITION_INFO di;
+    di.DeleteFile = TRUE;
+    if (SetFileInformationByHandle(h, FileDispositionInfo, &di, sizeof(di))) return 1;
+    if (GetLastError() != ERROR_ACCESS_DENIED) return 0;
+    FILE_BASIC_INFO bi;
+    if (!GetFileInformationByHandleEx(h, FileBasicInfo, &bi, sizeof(bi)) || !(bi.FileAttributes & FILE_ATTRIBUTE_READONLY)) return 0;
+    bi.FileAttributes &= ~(DWORD)FILE_ATTRIBUTE_READONLY;
+    if (!bi.FileAttributes) bi.FileAttributes = FILE_ATTRIBUTE_NORMAL;
+    /* Times of 0 are left as they are. */
+    bi.CreationTime.QuadPart = bi.LastAccessTime.QuadPart = bi.LastWriteTime.QuadPart = bi.ChangeTime.QuadPart = 0;
+    if (!SetFileInformationByHandle(h, FileBasicInfo, &bi, sizeof(bi))) return 0;
+    return SetFileInformationByHandle(h, FileDispositionInfo, &di, sizeof(di)) != 0;
+}
+
+/* Deletes the file at path only if it is still the very file id names (a
+ * plain file, not a link): 1 deleted, 0 left as it is because it is not
+ * that file any more (or not there), -1 left as it is because Windows did
+ * not let it be deleted. */
+static int delete_if_same_file(const wchar_t *path, const file_ident *id)
+{
+    if (!id->known) return 0;
+    HANDLE h = CreateFileW(path, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 0 : -1;
+    }
+    file_ident now;
+    int plain = 0, r;
+    if (!file_ident_of(h, &now, &plain) || !plain || now.volume != id->volume || now.index_hi != id->index_hi ||
+        now.index_lo != id->index_lo)
+        r = 0;
+    else
+        r = delete_by_handle(h) ? 1 : -1;
+    CloseHandle(h);
+    return r;
+}
+
 /* ---- Recovery sheet ---------------------------------------------------- */
 
 /* Write the recovery sheet and open it for printing. with_key: 1 always
@@ -12191,6 +12280,9 @@ static void cmd_sheet(int with_key)
     }
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
+        /* Which file the sheet is, read now it is written: if the key is
+         * taken back, it is removed only if it is still that file. */
+        file_ident sheet = file_ident_at(path);
         int saved = keys_save_after(
             snap, T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."),
             had_key ? T(L"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose "
@@ -12211,14 +12303,23 @@ static void cmd_sheet(int with_key)
                         L"again with your next change and when it closes."));
         if (saved == KEYS_BACK) {
             /* Taken back: the sheet just written holds a key that opens
-             * nothing, so it does not stay looking like a recovery sheet. */
+             * nothing, so it does not stay looking like a recovery sheet;
+             * removed only if it is still the very file written (the
+             * question above waited for the person). */
             wchar_t msg[MAX_PATH * 2 + 600];
-            if (DeleteFileW(path))
+            int gone = delete_if_same_file(path, &sheet);
+            if (gone > 0)
                 wcscpy(msg, had_key ? T(L"No new recovery key was made: the database could not be saved, so nothing was changed. The "
                                         L"key on your last sheet still works. The sheet just written, whose key would open nothing, "
                                         L"was removed.")
                                     : T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet "
                                         L"just written, whose key would open nothing, was removed."));
+            else if (gone == 0)
+                swprintf(msg, MAX_PATH * 2 + 600,
+                         T(L"No recovery key was made: the database could not be saved, so nothing was changed. The file at %ls is "
+                           L"no longer the sheet BRODALF just wrote, so it was left as it is. If you find that sheet, its key opens "
+                           L"nothing: delete it, and do not keep it as a recovery sheet."),
+                         path);
             else
                 swprintf(msg, MAX_PATH * 2 + 600,
                          T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written "

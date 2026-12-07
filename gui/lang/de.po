@@ -83,7 +83,7 @@ msgstr "Speicherplatz"
 msgid "Health"
 msgstr "Zustand"
 
-#: gui/main.c:794 gui/main.c:20438
+#: gui/main.c:794 gui/main.c:20449
 msgid "Last checked"
 msgstr "Zuletzt geprüft"
 
@@ -2024,7 +2024,7 @@ msgstr "   - nicht gefunden: nicht angeschlossen, verschoben oder umbenannt?"
 msgid "   - no longer backed up"
 msgstr "   - wird nicht mehr gesichert"
 
-#: gui/main.c:5536 gui/main.c:19830
+#: gui/main.c:5536 gui/main.c:19841
 msgid "Not on this PC"
 msgstr "Nicht auf diesem PC"
 
@@ -2033,27 +2033,27 @@ msgstr "Nicht auf diesem PC"
 msgid "%ls, not on this PC"
 msgstr "%ls, nicht auf diesem PC"
 
-#: gui/main.c:5623 gui/main.c:14527 gui/main.c:19797
+#: gui/main.c:5623 gui/main.c:14527 gui/main.c:19808
 msgid "Changed since backup"
 msgstr "Seit Sicherung geändert"
 
-#: gui/main.c:5623 gui/main.c:14529 gui/main.c:19798 gui/main.c:19812
+#: gui/main.c:5623 gui/main.c:14529 gui/main.c:19809 gui/main.c:19823
 msgid "Not backed up"
 msgstr "Nicht gesichert"
 
-#: gui/main.c:5623 gui/main.c:6855 gui/main.c:14530 gui/main.c:19788
+#: gui/main.c:5623 gui/main.c:6855 gui/main.c:14530 gui/main.c:19799
 msgid "Copy damaged"
 msgstr "Kopie beschädigt"
 
-#: gui/main.c:5623 gui/main.c:19791
+#: gui/main.c:5623 gui/main.c:19802
 msgid "May be damaged"
 msgstr "Möglicherweise beschädigt"
 
-#: gui/main.c:5624 gui/main.c:14528 gui/main.c:19795 gui/main.c:19801
+#: gui/main.c:5624 gui/main.c:14528 gui/main.c:19806 gui/main.c:19812
 msgid "Drive not plugged in"
 msgstr "Laufwerk nicht angeschlossen"
 
-#: gui/main.c:5624 gui/main.c:14531 gui/main.c:19799
+#: gui/main.c:5624 gui/main.c:14531 gui/main.c:19810
 msgid "Deleted"
 msgstr "Gelöscht"
 
@@ -2395,7 +2395,7 @@ msgid ""
 msgstr ""
 "Wählen Sie eine Datei oder einen Ordner, um die Versionen zu sehen und welche Laufwerke sie enthalten. Hilfe > Was die Dateiliste zeigt stellt dar, was jeder Name und jeder Zustand bedeutet."
 
-#: gui/main.c:6763 gui/main.c:15466 gui/main.c:20413
+#: gui/main.c:6763 gui/main.c:15466 gui/main.c:20424
 msgid "Folder"
 msgstr "Ordner"
 
@@ -2421,7 +2421,7 @@ msgstr "Nein: Sein Quellordner ist gerade nicht auf diesem PC"
 msgid "Files"
 msgstr "Dateien"
 
-#: gui/main.c:6776 gui/main.c:19818
+#: gui/main.c:6776 gui/main.c:19829
 #, c-format
 msgid "%lld of %lld available"
 msgstr "%lld von %lld verfügbar"
@@ -2437,7 +2437,7 @@ msgid_plural "%lld of %lld files have a copy of their newest version"
 msgstr[0] "%lld von %lld Datei hat eine Kopie der neuesten Version"
 msgstr[1] "%lld von %lld Dateien haben eine Kopie ihrer neuesten Version"
 
-#: gui/main.c:6782 gui/main.c:20381
+#: gui/main.c:6782 gui/main.c:20392
 msgid "Copies on"
 msgstr "Kopien auf"
 
@@ -2522,11 +2522,11 @@ msgstr ""
 msgid "Size"
 msgstr "Größe"
 
-#: gui/main.c:6837 gui/main.c:20413
+#: gui/main.c:6837 gui/main.c:20424
 msgid "Modified"
 msgstr "Geändert"
 
-#: gui/main.c:6838 gui/main.c:20438
+#: gui/main.c:6838 gui/main.c:20449
 msgid "Version"
 msgstr "Version"
 
@@ -3251,7 +3251,7 @@ msgstr ""
 msgid "Where is it now?..."
 msgstr "Neuen Ort angeben..."
 
-#: gui/main.c:7453 gui/main.c:20357
+#: gui/main.c:7453 gui/main.c:20368
 msgid "Files at ris&k..."
 msgstr "&Gefährdete Dateien..."
 
@@ -3781,7 +3781,7 @@ msgid ""
 msgstr ""
 "Diese Version der Datei sichern? Sie wird als neue Version erfasst und wie jede Änderung gesichert; die älteren Kopien auf Ihren Laufwerken bleiben, wie sie sind."
 
-#: gui/main.c:8439 gui/main.c:12038 gui/main.c:14446 gui/main.c:21769
+#: gui/main.c:8439 gui/main.c:12038 gui/main.c:14446 gui/main.c:21775
 msgid "Back it up"
 msgid_plural "Back them up"
 msgstr[0] "Sichern"
@@ -3844,7 +3844,7 @@ msgid_plural "Finished with %lld problems."
 msgstr[0] "Mit %lld Problem abgeschlossen."
 msgstr[1] "Mit %lld Problemen abgeschlossen."
 
-#: gui/main.c:8622 gui/main.c:19480 gui/main.c:19485
+#: gui/main.c:8622 gui/main.c:19488 gui/main.c:19493
 msgid "Show what went wrong"
 msgstr "Anzeigen, was schiefgegangen ist"
 
@@ -3856,7 +3856,7 @@ msgstr "BRODALF-Dateien.csv"
 msgid "CSV file (*.csv)"
 msgstr "CSV-Datei (*.csv)"
 
-#: gui/main.c:8654 gui/main.c:21384
+#: gui/main.c:8654 gui/main.c:21390
 msgid "All files"
 msgstr "Alle Dateien"
 
@@ -5578,7 +5578,7 @@ msgstr "Wählen Sie zuerst den Quellordner in der Liste aus."
 msgid "%ls is already backed up, as the backup root %ls."
 msgstr "%ls wird schon gesichert, als Quellordner %ls."
 
-#: gui/main.c:11993 gui/main.c:21803
+#: gui/main.c:11993 gui/main.c:21809
 #, c-format
 msgid ""
 "\n"
@@ -5643,7 +5643,7 @@ msgid ""
 msgstr ""
 "Wählen Sie einen Ordner zum Sichern. BRODALF scannt ihn und verfolgt jede Datei darin."
 
-#: gui/main.c:12033 gui/main.c:21764
+#: gui/main.c:12033 gui/main.c:21770
 #, c-format
 msgid ""
 "Back up %ls instead?\n"
@@ -6435,7 +6435,7 @@ msgstr "Stand aller Laufwerke..."
 msgid "Files at risk, and which drive to plug in..."
 msgstr "Gefährdete Dateien und welches Laufwerk anzuschließen ist..."
 
-#: gui/main.c:13442 gui/main.c:19589
+#: gui/main.c:13442 gui/main.c:19600
 msgid "&New database..."
 msgstr "&Neue Datenbank..."
 
@@ -8919,7 +8919,7 @@ msgstr[0] ""
 msgstr[1] ""
 "Ihre Dateien werden gezählt, sobald ein Scan davon abgeschlossen ist. Ein angehaltener Scan behält, was er gelesen hat, und der nächste macht dort weiter."
 
-#: gui/main.c:18179 gui/main.c:18186
+#: gui/main.c:18179 gui/main.c:18186 gui/main.c:19473
 msgid "Scan now"
 msgstr "Jetzt scannen"
 
@@ -9251,308 +9251,304 @@ msgid ""
 msgstr ""
 "Was bis dahin erledigt war, bleibt erhalten. Schließen Sie das Laufwerk wieder an und starten Sie erneut."
 
-#: gui/main.c:19471 gui/main.c:19546 gui/main.c:19618 gui/main.c:19658
+#: gui/main.c:19470
+msgid ""
+"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far found. Scan again when you can."
+msgstr ""
+"BRODALF kennt womöglich noch nicht alle neuen oder geänderten Dateien: Eine Sicherung kopiert jetzt, was die bisherigen Scans gefunden haben. Scannen Sie erneut, sobald es geht."
+
+#: gui/main.c:19479 gui/main.c:19557 gui/main.c:19629 gui/main.c:19669
 msgid "Show the log"
 msgstr "Protokoll anzeigen"
 
-#: gui/main.c:19475
+#: gui/main.c:19483
 #, c-format
 msgid "Scan finished, but %ls does not hold its files"
 msgstr "Scan abgeschlossen, aber die Dateien von %ls sind nicht dort"
 
-#: gui/main.c:19476
+#: gui/main.c:19484
 #, c-format
 msgid "Scan finished, but %ls cannot be found"
 msgstr "Scan abgeschlossen, aber %ls wurde nicht gefunden"
 
-#: gui/main.c:19477
+#: gui/main.c:19485
 #, c-format
 msgid "Scan finished, but %d backup root cannot be found"
 msgid_plural "Scan finished, but %d backup roots cannot be found"
 msgstr[0] "Scan abgeschlossen, aber %d Quellordner wurde nicht gefunden"
 msgstr[1] "Scan abgeschlossen, aber %d Quellordner wurden nicht gefunden"
 
-#: gui/main.c:19491
+#: gui/main.c:19499
 msgid "Show the damaged files"
 msgstr "Beschädigte Dateien anzeigen"
 
-#: gui/main.c:19500
+#: gui/main.c:19508
 msgid "Open the folder"
 msgstr "Ordner öffnen"
 
-#: gui/main.c:19503
+#: gui/main.c:19511
 #, c-format
 msgid "Compare the %d left alone..."
 msgid_plural "Compare the %d left alone..."
 msgstr[0] "Die %d übersprungene Datei vergleichen..."
 msgstr[1] "Die %d übersprungenen Dateien vergleichen..."
 
-#: gui/main.c:19546 gui/main.c:19618 gui/main.c:19658
+#: gui/main.c:19557 gui/main.c:19629 gui/main.c:19669
 msgid "Hide the log"
 msgstr "Protokoll ausblenden"
 
-#: gui/main.c:19588
+#: gui/main.c:19599
 msgid "&Open a database..."
 msgstr "Datenbank ö&ffnen..."
 
-#: gui/main.c:19600
+#: gui/main.c:19611
 msgid "Sto&p"
 msgstr "S&topp"
 
-#: gui/main.c:19601
+#: gui/main.c:19612
 msgid "Check what was just &written"
 msgstr "Gerade Geschriebenes &prüfen"
 
-#: gui/main.c:19783
+#: gui/main.c:19794
 msgid "Almost empty"
 msgstr "Fast leer"
 
-#: gui/main.c:19784
+#: gui/main.c:19795
 msgid "Disk not plugged in"
 msgstr "Datenträger nicht angeschlossen"
 
-#: gui/main.c:19785
+#: gui/main.c:19796
 msgid "Cannot be found"
 msgstr "Nicht gefunden"
 
-#: gui/main.c:19786
+#: gui/main.c:19797
 msgid "No longer backed up"
 msgstr "Wird nicht mehr gesichert"
 
-#: gui/main.c:19789
+#: gui/main.c:19800
 msgid "Changed in the cloud"
 msgstr "In der Cloud geändert"
 
-#: gui/main.c:19790
+#: gui/main.c:19801
 msgid "Online-only"
 msgstr "Nur online"
 
-#: gui/main.c:19802 gui/main.c:19814
+#: gui/main.c:19813 gui/main.c:19825
 #, c-format
 msgid "On %ls"
 msgstr "Auf %ls"
 
-#: gui/main.c:19809
+#: gui/main.c:19820
 #, c-format
 msgid "%d may be damaged"
 msgid_plural "%d may be damaged"
 msgstr[0] "%d möglicherweise beschädigt"
 msgstr[1] "%d möglicherweise beschädigt"
 
-#: gui/main.c:19949
+#: gui/main.c:19960
 #, c-format
 msgid "older version on %ls"
 msgstr "ältere Version auf %ls"
 
-#: gui/main.c:20232 gui/main.c:20247
+#: gui/main.c:20243 gui/main.c:20258
 msgid "Blue"
 msgstr "Blau"
 
-#: gui/main.c:20233 gui/main.c:20247 gui/main.c:20247
+#: gui/main.c:20244 gui/main.c:20258 gui/main.c:20258
 msgid "Red"
 msgstr "Rot"
 
-#: gui/main.c:20251
+#: gui/main.c:20262
 msgid "Letter.docx"
 msgstr "Brief.docx"
 
-#: gui/main.c:20251
+#: gui/main.c:20262
 msgid "No state: a good copy is on a drive that is plugged in."
 msgstr ""
 "Kein Zustand: Eine intakte Kopie liegt auf einem angeschlossenen Laufwerk."
 
-#: gui/main.c:20252
+#: gui/main.c:20263
 msgid "Taxes 2025.pdf"
 msgstr "Steuern 2025.pdf"
 
-#: gui/main.c:20252
+#: gui/main.c:20263
 msgid ""
 "Its copy is on a drive that is not plugged in: in grey under Copies on."
 msgstr ""
 "Die Kopie liegt auf einem nicht angeschlossenen Laufwerk: grau unter „Kopien auf“."
 
-#: gui/main.c:20253
+#: gui/main.c:20264
 msgid "Thesis.docx"
 msgstr "Abschlussarbeit.docx"
 
-#: gui/main.c:20253
+#: gui/main.c:20264
 msgid "Faded: not on this PC, and no drive that is plugged in has it."
 msgstr ""
 "Verblasst: nicht auf diesem PC, und kein angeschlossenes Laufwerk hat es."
 
-#: gui/main.c:20254
+#: gui/main.c:20265
 msgid "Notes.txt"
 msgstr "Notizen.txt"
 
-#: gui/main.c:20254
+#: gui/main.c:20265
 msgid "It has no copy yet: the next backup copies it."
 msgstr "Es gibt noch keine Kopie: Die nächste Sicherung kopiert es."
 
-#: gui/main.c:20255
+#: gui/main.c:20266
 msgid "Budget.xlsx"
 msgstr "Budget.xlsx"
 
-#: gui/main.c:20255
+#: gui/main.c:20266
 msgid "Only an older version is backed up; the next backup copies it."
 msgstr ""
 "Nur eine ältere Version ist gesichert; die nächste Sicherung kopiert sie."
 
-#: gui/main.c:20256
+#: gui/main.c:20267
 msgid "Holiday.jpg"
 msgstr "Urlaub.jpg"
 
-#: gui/main.c:20256
+#: gui/main.c:20267
 msgid ""
 "Its copy on the plugged-in drive is missing or damaged; back up again to fix it."
 msgstr ""
 "Die Kopie auf dem angeschlossenen Laufwerk fehlt oder ist beschädigt; sichern Sie erneut, um das zu beheben."
 
-#: gui/main.c:20257
+#: gui/main.c:20268
 msgid "Old plan.docx"
 msgstr "Alter Plan.docx"
 
-#: gui/main.c:20257
+#: gui/main.c:20268
 msgid "Name struck through: gone from its folder; its copies are still kept."
 msgstr ""
 "Name durchgestrichen: aus dem Ordner verschwunden; die Kopien bleiben erhalten."
 
-#: gui/main.c:20258
+#: gui/main.c:20269
 msgid "Song.mp3"
 msgstr "Lied.mp3"
 
-#: gui/main.c:20258
+#: gui/main.c:20269
 msgid ""
 "A bit-rot scan found it changed while its size and time stayed the same."
 msgstr ""
 "Ein Bit-Rot-Scan fand sie verändert, obwohl Größe und Zeit gleich blieben."
 
-#: gui/main.c:20259
+#: gui/main.c:20270
 msgid "Photos"
 msgstr "Fotos"
 
-#: gui/main.c:20259
+#: gui/main.c:20270
 msgid ""
 "A folder: how many files in it have a good copy on a plugged-in drive."
 msgstr ""
 "Ein Ordner: wie viele Dateien darin eine intakte Kopie auf einem angeschlossenen Laufwerk haben."
 
-#: gui/main.c:20260
+#: gui/main.c:20271
 msgid "Passport.pdf"
 msgstr "Reisepass.pdf"
 
-#: gui/main.c:20260
+#: gui/main.c:20271
 msgid ""
 "Star: also copied to your extra places. Lock: encrypted wherever it is copied."
 msgstr ""
 "Stern: auch an Ihre Zusatzorte kopiert. Schloss: überall verschlüsselt, wohin es kopiert wird."
 
-#: gui/main.c:20287
+#: gui/main.c:20298
 msgid ""
 "Each file and folder shows its name, its state, the drives its copies are on (in grey when not plugged in), when it was changed, its type and its size. Point at a name for all of it in words; a file's versions are in its details."
 msgstr ""
 "Jede Datei und jeder Ordner zeigt den Namen, den Zustand, die Laufwerke mit den Kopien (grau, wenn nicht angeschlossen), das Änderungsdatum, den Typ und die Größe. Zeigen Sie auf einen Namen, um alles in Worten zu lesen; die Versionen einer Datei stehen in ihren Details."
 
-#: gui/main.c:20350
+#: gui/main.c:20361
 msgid "&Add backup root..."
 msgstr "&Quellordner hinzufügen..."
 
-#: gui/main.c:20351
+#: gui/main.c:20362
 msgid "&Scan now"
 msgstr "&Jetzt scannen"
 
-#: gui/main.c:20352
+#: gui/main.c:20363
 msgid "&Back up..."
 msgstr "&Sichern..."
 
-#: gui/main.c:20353
+#: gui/main.c:20364
 msgid "&Check drive..."
 msgstr "Laufwerk &prüfen..."
 
-#: gui/main.c:20354
+#: gui/main.c:20365
 msgid "&Restore..."
 msgstr "&Wiederherstellen..."
 
-#: gui/main.c:20355
+#: gui/main.c:20366
 msgid "&Drives..."
 msgstr "&Laufwerke..."
 
-#: gui/main.c:20356
+#: gui/main.c:20367
 msgid "Settin&gs..."
 msgstr "&Einstellungen..."
 
-#: gui/main.c:20381 gui/main.c:20413
+#: gui/main.c:20392 gui/main.c:20424
 msgid "Name"
 msgstr "Name"
 
-#: gui/main.c:20381
+#: gui/main.c:20392
 msgid "Status"
 msgstr "Status"
 
-#: gui/main.c:20381
+#: gui/main.c:20392
 msgid "Date modified"
 msgstr "Änderungsdatum"
 
-#: gui/main.c:20381
+#: gui/main.c:20392
 msgid "Type"
 msgstr "Typ"
 
-#: gui/main.c:20405
+#: gui/main.c:20416
 msgid "Search files and folders by name"
 msgstr "Dateien und Ordner nach Namen suchen"
 
-#: gui/main.c:20413
+#: gui/main.c:20424
 msgid "Where it is"
 msgstr "Speicherort"
 
-#: gui/main.c:20438
+#: gui/main.c:20449
 msgid "Where"
 msgstr "Wo"
 
-#: gui/main.c:20438
+#: gui/main.c:20449
 msgid "Path on drive"
 msgstr "Pfad auf Laufwerk"
 
-#: gui/main.c:20617
+#: gui/main.c:20628
 msgid "Stopping the job and saving the database..."
 msgstr "Der Vorgang wird abgebrochen und die Datenbank gespeichert..."
 
-#: gui/main.c:20656
+#: gui/main.c:20667
 #, c-format
 msgid ""
 "Windows shut down or signed out while BRODALF was busy (%ls). BRODALF stopped it and kept what was done until then; start it again to finish it."
 msgstr ""
 "Windows wurde heruntergefahren oder abgemeldet, während BRODALF beschäftigt war (%ls). BRODALF hat den Vorgang abgebrochen und behalten, was bis dahin erledigt war; starten Sie ihn erneut, um ihn abzuschließen."
 
-#: gui/main.c:20807
+#: gui/main.c:20818
 msgid "&Copy"
 msgstr "&Kopieren"
 
-#: gui/main.c:20941
+#: gui/main.c:20952
 msgid "Stop the running job (Esc). What was done until then is kept."
 msgstr ""
 "Den laufenden Vorgang abbrechen (Esc). Was bis dahin erledigt war, bleibt erhalten."
 
-#: gui/main.c:21122
+#: gui/main.c:21133
 msgid "Saved"
 msgstr "Gespeichert"
 
-#: gui/main.c:21207
-msgid ""
-"The scan was stopped before it finished, so BRODALF may not know about every new or changed file yet. A backup now copies what the scans so far found.\n"
-"\n"
-"Scan again when you can, so your backups are as up to date as possible."
-msgstr ""
-"Der Scan wurde abgebrochen, bevor er fertig war, daher kennt BRODALF womöglich noch nicht alle neuen oder geänderten Dateien. Eine Sicherung kopiert jetzt, was die bisherigen Scans gefunden haben.\n"
-"\n"
-"Scannen Sie erneut, sobald es geht, damit Ihre Sicherungen so aktuell wie möglich sind."
-
-#: gui/main.c:21213
+#: gui/main.c:21219
 msgid ""
 "Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the passphrase to continue."
 msgstr ""
 "Ein Teil dessen, was hierfür nötig ist, ist verschlüsselt: ein verschlüsseltes Laufwerk oder Ordner, die Sie verschlüsseln lassen. Geben Sie die Passphrase ein, um fortzufahren."
 
-#: gui/main.c:21231
+#: gui/main.c:21237
 #, c-format
 msgid ""
 "%lld file is only on encrypted copies. Enter the passphrase to restore it too."
@@ -9563,47 +9559,47 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Dateien liegen nur auf verschlüsselten Kopien. Geben Sie die Passphrase ein, um auch sie wiederherzustellen."
 
-#: gui/main.c:21308
+#: gui/main.c:21314
 msgid "Closing once your changes are saved..."
 msgstr "Wird geschlossen, sobald Ihre Änderungen gespeichert sind..."
 
-#: gui/main.c:21312
+#: gui/main.c:21318
 msgid "Stop looking for drives and close?"
 msgstr "Laufwerkssuche abbrechen und schließen?"
 
-#: gui/main.c:21312
+#: gui/main.c:21318
 msgid "Stop the scan and close?"
 msgstr "Scan abbrechen und schließen?"
 
-#: gui/main.c:21313
+#: gui/main.c:21319
 msgid "Stop the backup and close?"
 msgstr "Sicherung abbrechen und schließen?"
 
-#: gui/main.c:21313
+#: gui/main.c:21319
 msgid "Stop the check and close?"
 msgstr "Prüfung abbrechen und schließen?"
 
-#: gui/main.c:21314
+#: gui/main.c:21320
 msgid "Stop the restore and close?"
 msgstr "Wiederherstellung abbrechen und schließen?"
 
-#: gui/main.c:21314
+#: gui/main.c:21320
 msgid "Stop checking the copies and close?"
 msgstr "Prüfung der Kopien abbrechen und schließen?"
 
-#: gui/main.c:21315
+#: gui/main.c:21321
 msgid "Stop reading the files in use and close?"
 msgstr "Lesen der verwendeten Dateien abbrechen und schließen?"
 
-#: gui/main.c:21316
+#: gui/main.c:21322
 msgid "Stop compressing the drive and close?"
 msgstr "Komprimieren des Laufwerks abbrechen und schließen?"
 
-#: gui/main.c:21316
+#: gui/main.c:21322
 msgid "Stop the drive test and close?"
 msgstr "Laufwerkstest abbrechen und schließen?"
 
-#: gui/main.c:21319
+#: gui/main.c:21325
 #, c-format
 msgid ""
 "%ls\n"
@@ -9614,33 +9610,33 @@ msgstr ""
 "\n"
 "Was bis dahin erledigt wurde, bleibt erhalten. BRODALF wird geschlossen, sobald der Vorgang beendet ist."
 
-#: gui/main.c:21321
+#: gui/main.c:21327
 msgid "Stop and close"
 msgstr "Abbrechen und schließen"
 
-#: gui/main.c:21321
+#: gui/main.c:21327
 msgid "Keep it running"
 msgstr "Weiterlaufen lassen"
 
-#: gui/main.c:21330
+#: gui/main.c:21336
 msgid ""
 "BRODALF is still working. Close it when the status bar says the job is done."
 msgstr ""
 "BRODALF arbeitet noch. Schließen Sie es, wenn die Statusleiste meldet, dass der Vorgang abgeschlossen ist."
 
-#: gui/main.c:21384 gui/main.c:21407
+#: gui/main.c:21390 gui/main.c:21413
 msgid "BRODALF databases (*.brodalf)"
 msgstr "BRODALF-Datenbanken (*.brodalf)"
 
-#: gui/main.c:21389
+#: gui/main.c:21395
 msgid "Open a BRODALF database"
 msgstr "BRODALF-Datenbank öffnen"
 
-#: gui/main.c:21408
+#: gui/main.c:21414
 msgid "My backups.brodalf"
 msgstr "Meine Sicherungen.brodalf"
 
-#: gui/main.c:21424
+#: gui/main.c:21430
 #, c-format
 msgid ""
 "Keep the database on a backup drive?\n"
@@ -9651,21 +9647,21 @@ msgstr ""
 "\n"
 "%ls ist ein BRODALF-Sicherungslaufwerk. Eine Datenbank dort geht mit dem Laufwerk verloren und lässt sich nicht öffnen, solange das Laufwerk nicht angeschlossen ist. Speichern Sie sie stattdessen auf diesem PC, zum Beispiel unter Dokumente: Jede Sicherung legt ohnehin eine Kopie der Datenbank auf dem Laufwerk ab."
 
-#: gui/main.c:21429
+#: gui/main.c:21435
 msgid "Keep it there"
 msgstr "Dort speichern"
 
-#: gui/main.c:21429
+#: gui/main.c:21435
 msgid "Choose another place"
 msgstr "Anderen Ort wählen"
 
-#: gui/main.c:21433
+#: gui/main.c:21439
 msgid ""
 "A file with that name is already there. Choose another name, so nothing is overwritten."
 msgstr ""
 "Eine Datei mit diesem Namen gibt es dort schon. Wählen Sie einen anderen Namen, damit nichts überschrieben wird."
 
-#: gui/main.c:21445
+#: gui/main.c:21451
 msgid ""
 "Find it...\n"
 "Look for it in another folder or on another drive"
@@ -9673,7 +9669,7 @@ msgstr ""
 "Suchen...\n"
 "In einem anderen Ordner oder auf einem anderen Laufwerk danach suchen"
 
-#: gui/main.c:21448
+#: gui/main.c:21454
 #, c-format
 msgid ""
 "Open the last database\n"
@@ -9682,7 +9678,7 @@ msgstr ""
 "Letzte Datenbank öffnen\n"
 "%ls"
 
-#: gui/main.c:21453
+#: gui/main.c:21459
 msgid ""
 "Open a database...\n"
 "A .brodalf file you made before"
@@ -9690,7 +9686,7 @@ msgstr ""
 "Datenbank öffnen...\n"
 "Eine .brodalf-Datei, die Sie früher erstellt haben"
 
-#: gui/main.c:21455
+#: gui/main.c:21461
 msgid ""
 "Create a new database...\n"
 "Choose the folders to back up, then where to keep the database file"
@@ -9698,7 +9694,7 @@ msgstr ""
 "Neue Datenbank erstellen...\n"
 "Zuerst die zu sichernden Ordner wählen, dann den Speicherort der Datenbankdatei"
 
-#: gui/main.c:21457
+#: gui/main.c:21463
 msgid ""
 "Recover the database from a backup drive...\n"
 "When you do not have the database file here: start from the newest copy on your drives"
@@ -9706,56 +9702,56 @@ msgstr ""
 "Datenbank von einem Sicherungslaufwerk wiederherstellen...\n"
 "Wenn Sie die Datenbankdatei hier nicht haben: mit der neuesten Kopie auf Ihren Laufwerken beginnen"
 
-#: gui/main.c:21468
+#: gui/main.c:21474
 msgid "Which database do you want to use?"
 msgstr "Welche Datenbank möchten Sie verwenden?"
 
-#: gui/main.c:21469
+#: gui/main.c:21475
 msgid ""
 "A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves."
 msgstr ""
 "Eine Datenbank verzeichnet jede Datei in Ihren Quellordnern und welche Laufwerke eine Kopie davon haben. Die Dateien selbst enthält sie nie."
 
-#: gui/main.c:21472
+#: gui/main.c:21478
 #, c-format
 msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
 msgstr ""
 "%ls wurde verschoben, umbenannt oder gelöscht, oder das Laufwerk, auf dem sie liegt, ist nicht angeschlossen."
 
-#: gui/main.c:21474
+#: gui/main.c:21480
 msgid "Your last database cannot be found"
 msgstr "Ihre letzte Datenbank wurde nicht gefunden"
 
-#: gui/main.c:21505
+#: gui/main.c:21511
 msgid "This database is encrypted. Enter its passphrase to open it."
 msgstr ""
 "Diese Datenbank ist verschlüsselt. Geben Sie ihre Passphrase ein, um sie zu öffnen."
 
-#: gui/main.c:21579
+#: gui/main.c:21585
 #, c-format
 msgid "%ls - BRODALF"
 msgstr "%ls - BRODALF"
 
-#: gui/main.c:21607
+#: gui/main.c:21613
 msgid ""
 "Database recovered from a backup drive. Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved."
 msgstr ""
 "Datenbank von einem Sicherungslaufwerk wiederhergestellt. Ihre Quellordner werden gescannt, um zu sehen, ob sie auf diesem PC vorhanden sind und was sich seit dem Speichern dieser Kopie geändert hat."
 
-#: gui/main.c:21610
+#: gui/main.c:21616
 msgid ""
 "New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up."
 msgstr ""
 "Neue Datenbank. Ihre Quellordner werden zum ersten Mal gescannt. Gesichert wird erst, wenn Sie auf „Sichern“ klicken."
 
-#: gui/main.c:21612
+#: gui/main.c:21618
 msgid ""
 "Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up."
 msgstr ""
 "Datenbank geöffnet. Ihre Quellordner werden gescannt, um Änderungen seit dem letzten Scan zu finden. Gesichert wird erst, wenn Sie auf „Sichern“ klicken."
 
-#: gui/main.c:21620
+#: gui/main.c:21626
 #, c-format
 msgid ""
 "BRODALF now leaves out %d more kind of file by default, so it was added to your list in What to leave out. Files already backed up that it matches show among the deleted files after the scan."
@@ -9766,34 +9762,34 @@ msgstr[0] ""
 msgstr[1] ""
 "BRODALF lässt jetzt standardmäßig %d weitere Dateiarten aus, daher wurden sie Ihrer Liste in „Was ausgelassen wird“ hinzugefügt. Bereits gesicherte Dateien, auf die sie zutreffen, erscheinen nach dem Scan unter den gelöschten Dateien."
 
-#: gui/main.c:21630
+#: gui/main.c:21636
 #, c-format
 msgid ""
 "A restore into %ls is still waiting for drives. Plug them in and press Continue on the Restore tab."
 msgstr ""
 "Eine Wiederherstellung nach %ls wartet noch auf Laufwerke. Schließen Sie sie an und klicken Sie auf der Registerkarte „Wiederherstellung“ auf „Fortsetzen“."
 
-#: gui/main.c:21644
+#: gui/main.c:21650
 #, c-format
 msgid ""
 "This database is inside the backup root %ls. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead."
 msgstr ""
 "Diese Datenbank liegt im Quellordner %ls. BRODALF lässt sie bei den Sicherungen dieses Quellordners aus: Stattdessen legt jede Sicherung eine Kopie davon auf dem Laufwerk ab."
 
-#: gui/main.c:21666
+#: gui/main.c:21672
 msgid ""
 "It has no backup roots yet: use Add backup root to choose what to back up."
 msgstr ""
 "Sie hat noch keine Quellordner: Wählen Sie mit „Quellordner hinzufügen“, was gesichert werden soll."
 
-#: gui/main.c:21679
+#: gui/main.c:21685
 #, c-format
 msgid ""
 "BRODALF cannot read %ls. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one."
 msgstr ""
 "BRODALF kann %ls nicht lesen. Jedes Ihrer Sicherungslaufwerke hat eine Kopie der Datenbank, und BRODALF kann die neueste wiederherstellen."
 
-#: gui/main.c:21682
+#: gui/main.c:21688
 msgid ""
 "Recover it from a backup drive... (recommended)\n"
 "Start from the newest copy on your drives"
@@ -9801,23 +9797,23 @@ msgstr ""
 "Von einem Sicherungslaufwerk wiederherstellen... (empfohlen)\n"
 "Mit der neuesten Kopie auf Ihren Laufwerken beginnen"
 
-#: gui/main.c:21683
+#: gui/main.c:21689
 msgid "Open another database..."
 msgstr "Andere Datenbank öffnen..."
 
-#: gui/main.c:21694
+#: gui/main.c:21700
 msgid "This database file is damaged"
 msgstr "Diese Datenbankdatei ist beschädigt"
 
-#: gui/main.c:21697
+#: gui/main.c:21703
 msgid "Hide the details"
 msgstr "Details ausblenden"
 
-#: gui/main.c:21698
+#: gui/main.c:21704
 msgid "Show the details"
 msgstr "Details anzeigen"
 
-#: gui/main.c:21716
+#: gui/main.c:21722
 msgid ""
 "Recover this copy instead of opening it?\n"
 "\n"
@@ -9827,22 +9823,22 @@ msgstr ""
 "\n"
 "Sie ist eine Kopie einer Datenbank auf einem Sicherungslaufwerk. Beim Öffnen würden Ihre Änderungen darüber gespeichert, und BRODALF ändert nie, was auf einem Sicherungslaufwerk liegt. „Wiederherstellen“ kopiert sie auf diesen PC und öffnet diese Kopie; die auf dem Laufwerk bleibt, wie sie ist."
 
-#: gui/main.c:21719
+#: gui/main.c:21725
 msgid "Recover it"
 msgstr "Wiederherstellen"
 
-#: gui/main.c:21741
+#: gui/main.c:21747
 msgid "The database could not be opened."
 msgstr "Die Datenbank konnte nicht geöffnet werden."
 
-#: gui/main.c:21783
+#: gui/main.c:21789
 #, c-format
 msgid ""
 "%ls is inside %ls, which is in the list already. Its files are backed up with it."
 msgstr ""
 "%ls liegt in %ls, das schon in der Liste steht. Seine Dateien werden damit gesichert."
 
-#: gui/main.c:21807
+#: gui/main.c:21813
 #, c-format
 msgid ""
 "Back up all of %ls instead?\n"
@@ -9869,40 +9865,40 @@ msgstr[1] ""
 "\n"
 "Ein Ordner kann nur in einem Quellordner sein, daher werden diese aus der Liste genommen."
 
-#: gui/main.c:21813
+#: gui/main.c:21819
 msgid "Back up all of it"
 msgstr "Alles sichern"
 
-#: gui/main.c:21840
+#: gui/main.c:21846
 msgid "Choose a folder to back up (a backup root)."
 msgstr "Wählen Sie einen Ordner zum Sichern (einen Quellordner)."
 
-#: gui/main.c:21898
+#: gui/main.c:21904
 msgid "Choose where to keep the new database file"
 msgstr "Wählen Sie, wo die neue Datenbankdatei gespeichert wird"
 
-#: gui/main.c:21910
+#: gui/main.c:21916
 #, c-format
 msgid "%ls was not added: %ls"
 msgstr "%ls wurde nicht hinzugefügt: %ls"
 
-#: gui/main.c:21919
+#: gui/main.c:21925
 msgid "The database could not be created."
 msgstr "Die Datenbank konnte nicht erstellt werden."
 
-#: gui/main.c:21999
+#: gui/main.c:22005
 msgid "Look again"
 msgstr "Erneut suchen"
 
-#: gui/main.c:22000
+#: gui/main.c:22006
 msgid "Choose the folder..."
 msgstr "Ordner wählen..."
 
-#: gui/main.c:22010
+#: gui/main.c:22016
 msgid "No copy of a BRODALF database was found."
 msgstr "Es wurde keine Kopie einer BRODALF-Datenbank gefunden."
 
-#: gui/main.c:22011
+#: gui/main.c:22017
 msgid ""
 "BRODALF looked at the top of every drive plugged into this PC, and in the backup drives of the database that is open. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
@@ -9912,7 +9908,7 @@ msgstr ""
 "\n"
 "Schließen Sie eines Ihrer Sicherungslaufwerke an und klicken Sie auf „Erneut suchen“. Wenn Sie in einen Ordner statt auf ein ganzes Laufwerk sichern, klicken Sie auf „Ordner wählen...“ und wählen Sie ihn aus."
 
-#: gui/main.c:22015
+#: gui/main.c:22021
 msgid ""
 "BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
@@ -9922,16 +9918,16 @@ msgstr ""
 "\n"
 "Schließen Sie eines Ihrer Sicherungslaufwerke an und klicken Sie auf „Erneut suchen“. Wenn Sie in einen Ordner statt auf ein ganzes Laufwerk sichern, klicken Sie auf „Ordner wählen...“ und wählen Sie ihn aus."
 
-#: gui/main.c:22041
+#: gui/main.c:22047
 #, c-format
 msgid "revision %lld"
 msgstr "Revision %lld"
 
-#: gui/main.c:22042
+#: gui/main.c:22048
 msgid "saved by BRODALF 0.6 or older"
 msgstr "gespeichert von BRODALF 0.6 oder älter"
 
-#: gui/main.c:22043
+#: gui/main.c:22049
 #, c-format
 msgid ""
 "Database saved %ls (%ls)\n"
@@ -9940,27 +9936,27 @@ msgstr ""
 "Datenbank gespeichert: %ls (%ls)\n"
 "%ls"
 
-#: gui/main.c:22056
+#: gui/main.c:22062
 msgid ""
 "Your drives hold copies of more than one database. Which one is yours?"
 msgstr ""
 "Ihre Laufwerke enthalten Kopien von mehr als einer Datenbank. Welche ist Ihre?"
 
-#: gui/main.c:22057
+#: gui/main.c:22063
 msgid "Each is the newest copy found of that database."
 msgstr "Jeweils die neueste gefundene Kopie dieser Datenbank."
 
-#: gui/main.c:22140
+#: gui/main.c:22146
 msgid "Choose where to keep your database on this PC"
 msgstr "Wählen Sie, wo Ihre Datenbank auf diesem PC gespeichert wird"
 
-#: gui/main.c:22186
+#: gui/main.c:22192
 msgid ""
 "This copy may be from before the passphrase or recovery key was last changed: it opens with the one of then. Try the earlier one."
 msgstr ""
 "Diese Kopie stammt vielleicht von vor der letzten Änderung der Passphrase oder des Wiederherstellungsschlüssels: Sie öffnet sich mit dem damaligen. Versuchen Sie den früheren."
 
-#: gui/main.c:22224
+#: gui/main.c:22230
 #, c-format
 msgid ""
 "The newest copy of your database is damaged, so BRODALF opened the next older one, from another drive: revision %lld, saved %ls (%ls).\n"
@@ -9979,7 +9975,7 @@ msgstr[1] ""
 "\n"
 "Was nach ihrem Speichern gesichert wurde, ist darin nicht enthalten. Der nächste Scan und die nächste Sicherung holen es nach."
 
-#: gui/main.c:22236
+#: gui/main.c:22242
 #, c-format
 msgid ""
 "The newest copy of your database on the drive is damaged, so BRODALF opened the next older one: revision %lld, saved %ls.\n"
@@ -9998,7 +9994,7 @@ msgstr[1] ""
 "\n"
 "Was nach ihrem Speichern gesichert wurde, ist darin nicht enthalten. Der nächste Scan und die nächste Sicherung holen das nach."
 
-#: gui/main.c:22250
+#: gui/main.c:22256
 #, c-format
 msgid ""
 "%lld file in this database has a stored path that would lead outside the folder you restore to. A restore leaves it out and lists it as failed; the log names it."
@@ -10009,29 +10005,29 @@ msgstr[0] ""
 msgstr[1] ""
 "%lld Dateien in dieser Datenbank haben gespeicherte Pfade, die aus dem Ordner führen würden, in den Sie wiederherstellen. Eine Wiederherstellung lässt sie aus und führt sie als fehlgeschlagen; das Protokoll nennt die ersten 20."
 
-#: gui/main.c:22264
+#: gui/main.c:22270
 msgid ""
 "No copy of the database on your drives could be opened: each one BRODALF tried is damaged."
 msgstr ""
 "Keine Kopie der Datenbank auf Ihren Laufwerken ließ sich öffnen: Jede, die BRODALF versucht hat, ist beschädigt."
 
-#: gui/main.c:22265
+#: gui/main.c:22271
 msgid ""
 "No copy of the database on the drive could be opened: each one BRODALF tried is damaged."
 msgstr ""
 "Keine Kopie der Datenbank auf dem Laufwerk ließ sich öffnen: Jede, die BRODALF versucht hat, ist beschädigt."
 
-#: gui/main.c:22266
+#: gui/main.c:22272
 msgid "The database could not be recovered."
 msgstr "Die Datenbank konnte nicht wiederhergestellt werden."
 
-#: gui/main.c:22288
+#: gui/main.c:22294
 msgid ""
 "Choose the backup drive, or the folder that holds the copy of your database."
 msgstr ""
 "Wählen Sie das Sicherungslaufwerk oder den Ordner, der die Kopie Ihrer Datenbank enthält."
 
-#: gui/main.c:22292
+#: gui/main.c:22298
 msgid "No copy of a BRODALF database was found there."
 msgstr "Dort wurde keine Kopie einer BRODALF-Datenbank gefunden."
 
@@ -10291,15 +10287,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 #: gui/brodalf.rc:214
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid ""
-#~ "%ls is due for a check: some of its copies have not been checked since %ls.\n"
-#~ "\n"
-#~ "Check every copy on it now? It changes nothing on the drive. (No: BRODALF does not ask again until it is opened again.)"
-#~ msgstr ""
-#~ "Für %ls ist eine Prüfung fällig: Einige seiner Kopien wurden seit %ls nicht geprüft.\n"
-#~ "\n"
-#~ "Jetzt jede Kopie darauf prüfen? Auf dem Laufwerk wird nichts geändert. (Nein: BRODALF fragt erst wieder, wenn es erneut geöffnet wird.)"
-
-#~ msgid "Check it now"
-#~ msgstr "Jetzt prüfen"

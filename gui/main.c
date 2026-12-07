@@ -2847,7 +2847,7 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN };
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
 static int g_jp_act[2];
@@ -19464,6 +19464,14 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
     } else if (stopped) {
         g_jp_state = JP_STOPPED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_stop_title[k]));
+        if (j->kind == JOB_SCAN) {
+            /* What a stopped scan leaves, said here, where it can be closed. */
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls",
+                     T(L"BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far "
+                       L"found. Scan again when you can."));
+            g_jp_act[0] = JA_SCAN;
+            SetWindowTextW(g_jp_btn[0], T(L"Scan now"));
+        }
     } else if (j->status != BD_OK) {
         g_jp_state = JP_FAILED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_fail_title[k]));
@@ -19521,6 +19529,9 @@ static void jp_action(int k)
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_OPEN_DEST:
         if (g_jp_dest[0]) show_in_explorer(g_jp_dest);
+        break;
+    case JA_SCAN:
+        if (g_cat) enqueue(new_job(JOB_SCAN));
         break;
     }
 }
@@ -21201,13 +21212,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
         if (stopping) {
-            /* Nothing follows a job the user stopped, but a stopped scan
-             * leaves the backup working from what the last scans found. */
-            if (j->kind == JOB_SCAN)
-                MessageBoxW(hwnd, T(L"The scan was stopped before it finished, so BRODALF may not know about every new or changed "
-                                  L"file yet. A backup now copies what the scans so far found.\n\nScan again when you can, so your "
-                                  L"backups are as up to date as possible."),
-                            APP_NAME, MB_ICONINFORMATION);
+            /* Nothing follows a job the user stopped. What a stopped scan
+             * leaves the backup working from, the job panel says (jp_result). */
         } else {
             if (j->status == BD_ERR_PASSPHRASE && (j->kind == JOB_BACKUP || j->kind == JOB_CHECK || j->kind == JOB_VERIFY) &&
                 unlock_ui(T(L"Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the "

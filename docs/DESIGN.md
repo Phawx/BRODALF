@@ -567,7 +567,8 @@ how many points):
   that a check is clean, the drive holds every file and a restore gives
   the roots back byte for byte; and nothing that was on the drive or in
   the destination before is gone or changed (BRODALF deletes only its own
-  scratch files).
+  scratch files: `.brodalf-tmp`, `.saving`, `.recovering`, `.lock`,
+  `.snapshot` and the marker of jobs running, `.job`).
 - The scenarios: a first backup, a backup of changes, a restore, a check,
   adding a drive, recovering the catalog from a drive, and an encrypted
   backup; each with the drive as ext4 and as FAT. ctest samples 30
@@ -603,6 +604,52 @@ What it cannot show: what a real disk does with its own cache, NTFS, and
 Windows itself. The model trusts that a flush the disk confirms has
 happened.
 
+### Jobs cut short
+
+While a job that writes or marks runs (a backup, a restore, a check, a
+read back, compressing or uncompressing a drive, the drive test; not a
+scan, which is simply run again), `<catalog file>.job` beside the catalog
+names it (`src/jobcut.c`). It is written to `<catalog file>.job.brodalf-tmp`,
+flushed and renamed into place as each job starts, rewritten as each of
+several ends and removed when the last one ends, however it ended, so
+only a power cut, a crash or the program being ended leaves it. A marker
+that cannot be written or removed never stops a job; it is logged once.
+UTF-8 text, lines ending in `\n`:
+
+    BRODALF jobs running, format 1
+    catalog<TAB><catalog id>
+    job<TAB><started, ms since 1970><TAB><kind><TAB><drive id><TAB><drive name><TAB><detail>
+
+one `job` line per job, in the order they started. kind is `backup`,
+`restore`, `check`, `read back`, `compress`, `uncompress` or
+`drive test`; a restore has no drive and its detail is the folder it
+writes to, every other detail is empty. In a field a backslash, tab, line
+feed and carriage return are written `\\`, `\t`, `\n` and `\r`. A reader
+takes the job lines it can read and skips other lines and fields after
+the sixth; a marker naming another catalog (one once at that path), or
+one that does not start with the first line, is left out and left be.
+
+As a catalog opens, once its lock is held, the marker gives
+`bd_catalog_job_cut`: the first job cut short and how many. They stay
+told, and stay in the marker (written with the jobs running), until
+`bd_catalog_job_cut_seen`, so a job started before the person is told
+does not wipe them out. The command line says which job, when it
+started and what to run (a backup: read back what it wrote with
+`verify --unread`, as a drive that ignores flushes can lose what it was
+sent last; compressing: run it again, then `check`; a check or read
+back: run it again; a restore: the same restore, which leaves the files
+already there whole as they are; the drive test: where its test
+stands), and forgets it once a command that changes the catalog has
+saved: never a command that only reads, nor one with `--json`.
+
+The command line saves before it says what a command changed (a backup,
+a check, the drive test, setting a drive up, drive-lost, drive-found,
+the target, a passphrase, a recovery key, encrypting the file), so a
+change said and then lost to a failed save is never believed done; a
+recovery key is shown only once the catalog keeping it is saved. On
+Windows Ctrl+Break, the console closing, signing out and shutting down
+stop a job between files as Ctrl+C does, and what it finished is saved.
+
 ## The .brodalf file
 
 16-byte header (`BRODALF\x1a`, format version, flags) followed by one zstd
@@ -629,7 +676,29 @@ deleted on close, which also keeps out a BRODALF on another PC when the
 catalog is on a share. Windows drops both when the process ends, so a crash
 leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is created
 exclusively and removed on close. Saving
-writes a new file and swaps it in atomically.
+writes a new file and swaps it in atomically: `<file>.saving`, flushed,
+then renamed over the file. On FAT and exFAT, where Windows replaces a
+file by removing it and then renaming the new one, a power cut or a crash
+between the two leaves `<file>.saving` alone. Opening a catalog that is
+not there but whose `.saving` is reads that save through (its header,
+every byte of its stream unpacked against its checksum, and SQLite's
+`quick_check`) and, only if all of that holds, gives it the catalog's
+name, never over a file, and says so (`bd_catalog_open_note`). An
+encrypted save needs its passphrase first, as the file would. A save that
+is not whole is left as it is, and the open fails as not found, naming
+it. `bd_catalog_create` refuses a path whose save is there, and
+`bd_catalog_file_needs_passphrase` looks at the save when the file is
+not there.
+
+An open that fails because of the file itself says so
+(`bd_open_damaged`): a file shorter than its header says, empty, or whose
+header is not BRODALF's though it is named `.brodalf` or starts as a
+catalog does; a stream that does not unpack whole or fails its checksum;
+a key block that is not whole; a database inside that SQLite finds
+malformed or not a database; an error reading it. Not there, open
+elsewhere, a wrong passphrase, a newer format and memory running out are
+not damage. The way back from damage is a copy on a drive (below): the
+command line says how, and makes no error report for it.
 
 Tables: `sources`, `nodes`, `versions`, `media`, `media_hardware`, `copies`,
 `space_log`, `jobs`, `settings`, `meta` (and `cloud_accounts` in catalogs
@@ -908,7 +977,11 @@ images or links; every catalog string HTML-escaped): what to do when the catalog
 each drive with where it is kept, size, free space as last seen, the
 backup roots it holds current versions of with file counts and sizes,
 and its last backup (from `jobs`), the backup roots, and the recovery
-key when one was just made. The passphrase is never written. The GUI saves
+key when one was just made. The passphrase is never written. It is
+written whole to `<file>.brodalf-tmp` (or `<file>.1.brodalf-tmp` and on,
+never over a file already there), flushed and only then renamed over the
+file chosen, so a cut leaves the old file or nothing, never half a sheet;
+a new key is kept in the catalog only once its sheet is in place. The GUI saves
 it where the user chooses, opens it in the browser for printing and says to
 delete the file afterwards; making a key also puts a new database copy
 on every plugged-in drive so they know the new key.

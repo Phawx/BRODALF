@@ -1,0 +1,40 @@
+name: Scratch bench (temporary branch, not for master)
+on:
+  push:
+    branches: [speed-scratch]
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build new and base
+        shell: bash
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel --target bench_many
+          git worktree add ../base 10e907e
+          cmake -S ../base -B ../base/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build ../base/build --config Release --parallel --target bench_many
+      - name: Bench, alternating
+        shell: bash
+        run: |
+          if [ -x build/Release/bench_many.exe ]; then new=build/Release/bench_many.exe; base=../base/build/Release/bench_many.exe; else new=build/bench_many; base=../base/build/bench_many; fi
+          for i in 1 2 3; do
+            echo "=== base $i"; "$base" 20000 | grep -E "back up|check the|restore every|first scan"
+            echo "=== new $i"; "$new" 20000 | grep -E "back up|check the|restore every|first scan"
+            echo "=== new-serial-copy $i"; BRODALF_SERIAL_COPY=1 "$new" 20000 | grep -E "back up|check the|restore every|first scan"
+          done
+          echo "=== base big"; "$base" 2000 1024 | grep -E "MB/s"
+          echo "=== new big"; "$new" 2000 1024 | grep -E "MB/s"
+      - name: Profile new
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          cmake --build build --config RelWithDebInfo --parallel --target bench_many
+          BRODALF_PROFILE=1 build/RelWithDebInfo/bench_many.exe 5000 256

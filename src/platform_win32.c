@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <wctype.h>
 
 /* 100ns intervals between 1601-01-01 and 1970-01-01. */
 #define BD_EPOCH_DIFF 116444736000000000LL
@@ -621,21 +622,93 @@ static int win_errno(DWORD e)
     }
 }
 
-/* The volume a file is on, for flushing a group volume by volume: one full
- * flush has only its own volume's disk write out its cache. 0 when unknown
- * (that file then gets a full flush of its own). */
-static DWORD volume_of(HANDLE h)
+/* The name Windows gives the file of h, with its volume as how says
+ * (VOLUME_NAME_NT: \Device\HarddiskVolume5\a\b; VOLUME_NAME_GUID:
+ * \\?\Volume{...}\a\b). malloc'd; NULL when it does not say. */
+static wchar_t *final_name(HANDLE h, DWORD how)
 {
+    wchar_t small[MAX_PATH + 1];
+    DWORD n = GetFinalPathNameByHandleW(h, small, MAX_PATH + 1, FILE_NAME_OPENED | how);
+    if (n == 0) return NULL;
+    wchar_t *w = malloc(sizeof(wchar_t) * (n < MAX_PATH + 1 ? n + 1 : n));
+    if (!w) return NULL;
+    if (n < MAX_PATH + 1) {
+        memcpy(w, small, sizeof(wchar_t) * (n + 1));
+        return w;
+    }
+    DWORD m = GetFinalPathNameByHandleW(h, w, n, FILE_NAME_OPENED | how);
+    if (m == 0 || m >= n) {
+        free(w);
+        return NULL;
+    }
+    return w;
+}
+
+/* How much of an NT path names the device: \Device\HarddiskVolume5 of
+ * \Device\HarddiskVolume5\a\b; for the network (\Device\Mup, or a
+ * redirector of its own) also the server and the share, past any part a
+ * redirector puts in front of them (";LanmanRedirector", ";Z:000..."). 0
+ * when it is no device path. *remote: it is on the network. */
+static size_t device_part(const wchar_t *nt, int *remote)
+{
+    *remote = 0;
+    if (_wcsnicmp(nt, L"\\Device\\", 8) != 0) return 0;
+    const wchar_t *name = nt + 8, *end = wcschr(name, L'\\');
+    size_t len = end ? (size_t)(end - name) : wcslen(name);
+    if (!len) return 0;
+    *remote = (len == 3 && _wcsnicmp(name, L"Mup", 3) == 0) ||
+              (len >= 10 && _wcsnicmp(name + len - 10, L"Redirector", 10) == 0);
+    const wchar_t *at = name + len;
+    for (int want = *remote ? 2 : 0; want > 0 && *at == L'\\';) {
+        const wchar_t *part = at + 1, *stop = wcschr(part, L'\\');
+        if (!stop) stop = part + wcslen(part);
+        if (stop == part) break;
+        if (*part != L';') want--;
+        at = stop;
+    }
+    return (size_t)(at - nt);
+}
+
+/* The volume a file is on, for flushing a group volume by volume (one full
+ * flush has only its own volume's disk write out its cache) and for the
+ * folders made new on it: its serial number in the low 32 bits and, above
+ * them, a hash of the device it is on as Windows names it (device_part),
+ * since a volume cloned from another has the other's serial number too. A
+ * hash of 0: the device was not told, the serial number alone. 0 when
+ * unknown (that file then gets a full flush of its own). *remote (NULL to
+ * leave out): it is on the network. */
+static uint64_t volume_of_ex(HANDLE h, int *remote)
+{
+    if (remote) *remote = 0;
     BY_HANDLE_FILE_INFORMATION fi;
-    if (!GetFileInformationByHandle(h, &fi)) return 0;
-    return fi.dwVolumeSerialNumber ? fi.dwVolumeSerialNumber : 0;
+    if (!GetFileInformationByHandle(h, &fi) || !fi.dwVolumeSerialNumber) return 0;
+    uint32_t dev = 0;
+    wchar_t *nt = final_name(h, VOLUME_NAME_NT);
+    int net = 0;
+    size_t n = nt ? device_part(nt, &net) : 0;
+    if (n) {
+        dev = 2166136261u; /* FNV-1a, letter case ignored */
+        for (size_t i = 0; i < n; i++) {
+            dev ^= (uint32_t)towupper(nt[i]);
+            dev *= 16777619u;
+        }
+        if (!dev) dev = 1;
+    }
+    free(nt);
+    if (remote) *remote = net;
+    return ((uint64_t)dev << 32) | fi.dwVolumeSerialNumber;
+}
+
+static uint64_t volume_of(HANDLE h)
+{
+    return volume_of_ex(h, NULL);
 }
 
 /* The volumes of a group, each with the last file of the group on it that
  * still waits for that volume's full flush. */
-typedef struct { DWORD serial; size_t last; } vol_last;
+typedef struct { uint64_t serial; size_t last; } vol_last;
 
-static void note_volume(vol_last *v, size_t *nv, DWORD serial, size_t i)
+static void note_volume(vol_last *v, size_t *nv, uint64_t serial, size_t i)
 {
     for (size_t k = 0; k < *nv; k++)
         if (v[k].serial == serial) {
@@ -651,7 +724,7 @@ int bd_fsync_paths(char **paths, size_t n, int *failed)
 {
     flush_ex_fn flush_ex = get_flush_ex();
     int bad = 0;
-    DWORD *vol = n > 1 ? calloc(n, sizeof(*vol)) : NULL;
+    uint64_t *vol = n > 1 ? calloc(n, sizeof(*vol)) : NULL;
     vol_last *vl = vol ? calloc(n, sizeof(*vl)) : NULL;
     size_t nv = 0;
     for (size_t i = 0; i < n; i++) {
@@ -660,7 +733,7 @@ int bd_fsync_paths(char **paths, size_t n, int *failed)
         DWORD e = ok ? 0 : GetLastError();
         int light = 0;
         if (ok) {
-            DWORD serial = vl ? volume_of(h) : 0;
+            uint64_t serial = vl ? volume_of(h) : 0;
             bd_io_status io;
             memset(&io, 0, sizeof(io));
             light = serial && flush_ex && flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
@@ -774,7 +847,7 @@ typedef struct {
     size_t n;
     flush_ex_fn flush_ex;
     HANDLE *h;
-    DWORD *vol;
+    uint64_t *vol;
     int *result, *err, *lit;
     volatile LONG next;
 } settle_open;
@@ -792,7 +865,7 @@ static void settle_open_one(settle_open *s, size_t i)
         if (s->err) s->err[i] = win_errno(e);
         return;
     }
-    DWORD serial = s->n > 1 ? volume_of(h) : 0;
+    uint64_t serial = s->n > 1 ? volume_of(h) : 0;
     bd_io_status io;
     memset(&io, 0, sizeof(io));
     int light = serial && s->flush_ex && s->flush_ex(h, BD_FLUSH_FLAGS_NO_SYNC, NULL, 0, &io) >= 0;
@@ -827,7 +900,7 @@ static DWORD WINAPI settle_open_thread(LPVOID arg)
 
 /* Which of a group's volumes can take their new names in one flush
  * (names_in_one_flush), asked once per volume. */
-typedef struct { DWORD serial; int grouped; size_t last_named; } vol_names;
+typedef struct { uint64_t serial; int grouped; size_t last_named; } vol_names;
 
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
 {
@@ -838,7 +911,7 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     if (n == 0) return 0;
     flush_ex_fn flush_ex = get_flush_ex();
     HANDLE *h = malloc(n * sizeof(*h));
-    DWORD *vol = calloc(n, sizeof(*vol));
+    uint64_t *vol = calloc(n, sizeof(*vol));
     vol_last *vl = calloc(n, sizeof(*vl));
     vol_names *vn = calloc(n, sizeof(*vn));
     if (!h || !vol || !vl || !vn) {

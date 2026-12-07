@@ -2835,7 +2835,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 /* The warnings, under the header: each with a title, a sentence and up
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
-       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE };
+       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 
 /* A job the database's last session left cut short by a power cut, a
@@ -2855,6 +2855,7 @@ static struct {
 static int g_cut_told;               /* told this session: the note after a shutdown is not told again for it */
 static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
 static void cut_warning(void);
+static void shadow_left_warning(void);
 typedef struct {
     int tone, glyph;
     wchar_t title[200], text[900], btn[2][120], key[80];
@@ -7782,6 +7783,7 @@ static void update_drives_label(void)
         /* A job the last session left cut short, and a save that opening
          * finished: told once, as the database opened. */
         cut_warning();
+        shadow_left_warning();
         warn_sort();
     }
     header_refresh();
@@ -13554,6 +13556,180 @@ static void shadow_cleanup(void)
     remove_flat_dir(out);
     remove_flat_dir(g_shadow_dir);
     g_shadow_dir[0] = 0;
+}
+
+/* ---- Copies an earlier BRODALF left behind ---------------------------------
+ *
+ * A BRODALF that was ended before it could remove its shadow copy folder
+ * (a power cut, a crash, Windows ending it) leaves %TEMP%\\brodalf-shadow-
+ * <its process number>: copies of files that were in use, which nothing
+ * needs any more. When the process with that number no longer runs, the
+ * window offers to remove them, and removes nothing by itself. Only a
+ * folder laid out as BRODALF makes it is offered (list.txt, and out\\ with
+ * 1.bin, 2.bin... and result.txt, no links), and only those files are
+ * deleted: anything else in it, and the folder is left alone. */
+static int g_shadow_left_n;          /* such folders found */
+static int64_t g_shadow_left_bytes;  /* what is in them */
+static wchar_t g_shadow_left_one[MAX_PATH]; /* the folder, when there is one */
+
+/* The process number in the folder's name, as run_shadow writes it; 0 when
+ * it is not such a name. */
+static DWORD shadow_left_pid(const wchar_t *name)
+{
+    static const wchar_t pre[] = L"brodalf-shadow-";
+    size_t n = wcslen(pre);
+    if (_wcsnicmp(name, pre, n) != 0) return 0;
+    const wchar_t *d = name + n;
+    if (!*d || *d == L'0' || wcslen(d) > 10) return 0;
+    unsigned long long v = 0;
+    for (; *d; d++) {
+        if (*d < L'0' || *d > L'9') return 0;
+        v = v * 10 + (unsigned long long)(*d - L'0');
+    }
+    return v <= 0xFFFFFFFFull ? (DWORD)v : 0;
+}
+
+/* Does a process with that number run? When it cannot be told (no right to
+ * look), it counts as running, and the folder is left alone. */
+static int shadow_left_running(DWORD pid)
+{
+    if (pid == GetCurrentProcessId()) return 1;
+    HANDLE h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!h) return GetLastError() != ERROR_INVALID_PARAMETER;
+    DWORD code = 0;
+    int running = !GetExitCodeProcess(h, &code) || code == STILL_ACTIVE;
+    CloseHandle(h);
+    return running;
+}
+
+static int shadow_left_name_ok(const wchar_t *f, int in_out)
+{
+    if (!in_out) return _wcsicmp(f, L"list.txt") == 0;
+    if (_wcsicmp(f, L"result.txt") == 0) return 1;
+    const wchar_t *d = f;
+    if (*d < L'1' || *d > L'9') return 0;
+    while (*d >= L'0' && *d <= L'9') d++;
+    return _wcsicmp(d, L".bin") == 0;
+}
+
+/* 1 when dir holds only what BRODALF puts there (bytes: how much); with
+ * remove, those files are deleted and the folders removed, and 1 means the
+ * folder is gone. */
+static int shadow_left_folder(const wchar_t *dir, int remove, int64_t *bytes)
+{
+    DWORD a = GetFileAttributesW(dir);
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || (a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
+    wchar_t out[MAX_PATH + 8];
+    swprintf(out, MAX_PATH + 8, L"%ls\\out", dir);
+    for (int pass = 0; pass < (remove ? 2 : 1); pass++) {
+        /* pass 0: look; pass 1: delete what was looked at */
+        for (int in_out = 1; in_out >= 0; in_out--) {
+            const wchar_t *where = in_out ? out : dir;
+            wchar_t pattern[MAX_PATH + 16];
+            swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
+            WIN32_FIND_DATAW fd;
+            HANDLE h = FindFirstFileW(pattern, &fd);
+            if (h == INVALID_HANDLE_VALUE) {
+                if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
+                continue;
+            }
+            int ok = 1;
+            do {
+                if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+                int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+                int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+                if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
+                if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
+                    ok = 0;
+                    break;
+                }
+                if (pass == 0 && bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+                if (pass == 1) {
+                    wchar_t f[MAX_PATH * 2];
+                    swprintf(f, MAX_PATH * 2, L"%ls\\%ls", where, fd.cFileName);
+                    if (!DeleteFileW(f) && SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL)) DeleteFileW(f);
+                }
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+            if (!ok) return 0;
+            if (pass == 1 && in_out) RemoveDirectoryW(out);
+        }
+    }
+    if (!remove) return 1;
+    RemoveDirectoryW(dir);
+    return GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES;
+}
+
+/* Look for such folders (remove: and remove them). How many are left. */
+static int shadow_left_look(int remove)
+{
+    wchar_t tmp[MAX_PATH], pattern[MAX_PATH + 32];
+    if (!GetTempPathW(MAX_PATH, tmp)) return 0;
+    swprintf(pattern, MAX_PATH + 32, L"%lsbrodalf-shadow-*", tmp);
+    g_shadow_left_n = 0;
+    g_shadow_left_bytes = 0;
+    g_shadow_left_one[0] = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    do {
+        if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        DWORD pid = shadow_left_pid(fd.cFileName);
+        if (!pid || shadow_left_running(pid)) continue;
+        wchar_t dir[MAX_PATH];
+        if (swprintf(dir, MAX_PATH, L"%ls%ls", tmp, fd.cFileName) < 0) continue;
+        int64_t bytes = 0;
+        if (!shadow_left_folder(dir, 0, &bytes)) continue;
+        if (remove && shadow_left_folder(dir, 1, NULL)) {
+            char *d8 = narrow(dir);
+            bd_applog("removed the shadow copy folder an earlier BRODALF left: %s", d8 ? d8 : "");
+            free(d8);
+            continue;
+        }
+        g_shadow_left_n++;
+        g_shadow_left_bytes += bytes;
+        wcscpy(g_shadow_left_one, dir);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return g_shadow_left_n;
+}
+
+static void shadow_left_warning(void)
+{
+    if (!g_shadow_left_n) return;
+    warn_item *w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"shadowleft");
+    if (!w) return;
+    wchar_t size[64], tmp[MAX_PATH];
+    format_bytes(g_shadow_left_bytes, size, 64);
+    if (!GetTempPathW(MAX_PATH, tmp)) tmp[0] = 0;
+    swprintf(w->title, 200, L"%ls", T(L"Copies of files in use were left in a temporary folder"));
+    swprintf(w->text, 900, T(L"A BRODALF that was ended before it could clean up left the copies it read files in use from: %ls in %ls. "
+                             L"Nothing needs them: your files and your backups are not in there."),
+             size, g_shadow_left_n == 1 ? g_shadow_left_one : tmp);
+    warn_button(w, 0, WA_SHADOW_LEFT, 0, L"%ls", T(L"Remove them"));
+}
+
+/* The person pressed Remove them. */
+static void shadow_left_remove(void)
+{
+    int64_t before = g_shadow_left_bytes;
+    wchar_t one[MAX_PATH], size[64], msg[MAX_PATH + 600];
+    wcscpy(one, g_shadow_left_one);
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    int left = shadow_left_look(1);
+    SetCursor(old);
+    if (!left) {
+        format_bytes(before, size, 64);
+        swprintf(msg, MAX_PATH + 600, T(L"Removed the copies of files in use that an earlier BRODALF left (%ls)."), size);
+    } else {
+        swprintf(msg, MAX_PATH + 600, T(L"Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows "
+                                        L"did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing "
+                                        L"needs it."),
+                 g_shadow_left_one[0] ? g_shadow_left_one : one);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+    }
+    log_append(msg);
+    update_drives_label();
 }
 
 /* Some job still to run reads from the shadow copy. */
@@ -19898,6 +20074,7 @@ static void warn_action(int row, int k)
     case WA_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case WA_RESTORE_ROOT: restore_selection(1, arg); break;
     case WA_DELETED: cmd_deleted(); break;
+    case WA_SHADOW_LEFT: shadow_left_remove(); break;
     }
 }
 
@@ -23285,6 +23462,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
     theme_window(hwnd);
     ShowWindow(hwnd, show);
     UpdateWindow(hwnd);
+    shadow_left_look(0); /* offered once a database is open; removed only on Remove them */
     update_drives_label();
 
     /* A database named on the command line (a double-click) is tried

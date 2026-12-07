@@ -10474,18 +10474,6 @@ static void offer_leftovers(job *j)
     }
 }
 
-/* Drives offered a check this time BRODALF runs: offered once each. */
-static int64_t g_check_offered[64];
-static int g_n_check_offered;
-
-static int check_offered(int64_t id)
-{
-    for (int i = 0; i < g_n_check_offered; i++)
-        if (g_check_offered[i] == id) return 1;
-    if (g_n_check_offered < 64) g_check_offered[g_n_check_offered++] = id;
-    return 0;
-}
-
 /* Drives whose copy of the database was offered or warned about this
  * time BRODALF runs: once each. */
 static int64_t g_dbcopy_offered[64];
@@ -10599,7 +10587,6 @@ static void offer_suspect_check(int64_t id)
         return;
     }
     if (g_n_suspect_offered < 64) g_suspect_offered[g_n_suspect_offered++] = id;
-    check_offered(id); /* this asks about a check already */
     media_one o;
     media_get(id, 0, &o);
     wchar_t name[600], main_text[800], content[2400];
@@ -10654,7 +10641,6 @@ static void offer_found_check(int64_t id)
     media_one o;
     media_get(id, 1, &o);
     if (!o.found) return;
-    check_offered(id); /* the check due is asked about here */
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     wchar_t name[600], main_text[800], when[96], last[600], content[1800];
@@ -10739,11 +10725,11 @@ static int unknown_is_tested_drive(const wchar_t *root)
 
 static void after_drives(job *j)
 {
-    int64_t due[16], waiting[16];
-    int n_due = 0, n_waiting = 0;
+    int64_t waiting[16];
+    int n_waiting = 0;
     for (int i = 0; i < j->n_new; i++) {
         media_one o;
-        media_get(j->new_ids[i], 1, &o);
+        media_get(j->new_ids[i], 0, &o);
         if (!o.found) continue;
         wchar_t name[600], line[1400];
         drive_name(o.label, o.location, name, 600);
@@ -10754,8 +10740,6 @@ static void after_drives(job *j)
                           L"choose it and press Found it."), 1399 - wcslen(line));
         else if (o.info.drive_test == BD_DRIVE_TEST_WAITING && !o.info.secondary && n_waiting < 16)
             waiting[n_waiting++] = o.id; /* its test data first; a check can wait */
-        else if (o.info.check_due && n_due < 16)
-            due[n_due++] = o.id;
         if (g_pending.active && pending_needs(o.id))
             wcsncat(line, T(L" It holds files for the restore that is waiting: press Restore... to continue it."), 1399 - wcslen(line));
         log_append(line);
@@ -10786,18 +10770,8 @@ static void after_drives(job *j)
         swprintf(msg, 1200, T(L"%ls is plugged in again, and its test data waits to be read back.\n\nRead it back now?"), name);
         if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Read it back now"), T(L"Not now")) == IDYES) enqueue_test(waiting[i], 2);
     }
-    for (int i = 0; i < n_due; i++) {
-        if (check_offered(due[i])) continue;
-        media_one o;
-        media_get(due[i], 1, &o);
-        wchar_t name[600], since[64], msg[1200];
-        drive_name(o.label, o.location, name, 600);
-        format_time_ms(o.info.oldest_check_ms, since, 64);
-        swprintf(msg, 1200, T(L"%ls is due for a check: some of its copies have not been checked since %ls.\n\n"
-                            L"Check every copy on it now? It changes nothing on the drive. (No: BRODALF does not ask again until "
-                            L"it is opened again.)"), name, since);
-        if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Check it now"), T(L"Not now")) == IDYES) enqueue_check(due[i]);
-    }
+    /* A drive due for a check is not asked about: the warnings say so,
+     * with Check, and can be closed. */
     after_locked(j);
     if (j->n_other == 1 && unknown_is_tested_drive(j->other[0])) return;
     for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
@@ -21575,7 +21549,6 @@ static void close_database(void)
     g_n_conflicts = 0;
     g_last_restore[0] = 0;
     g_sb_state[0] = 0;
-    g_n_check_offered = 0;
     g_n_dbcopy_offered = 0;
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;

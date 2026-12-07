@@ -1698,6 +1698,8 @@ typedef struct {
     int64_t version_id; /* what it was going to put there */
 } conflict_row;
 
+static int64_t g_next_media; /* the Next backup tab's drive (see there) */
+
 typedef struct job {
     job_kind kind;
     int64_t media_id;   /* backup/check: a connected drive, or 0 with root */
@@ -1765,6 +1767,8 @@ typedef struct job {
     int problems;
     int saving;         /* refresh: a change made in the window is saved */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
+    int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
+    int next_rows;      /* whether the tab showed: then its rows are read with the figures */
     /* refresh: what a backup would copy, read for a command that asks about
      * it first, so a big database does not freeze the window; then the
      * command carries on with it once the job is done. */
@@ -1804,7 +1808,7 @@ static void start_backup(job *b, int offer_scan);
 static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
 struct figures;
-static struct figures *read_figures(void);
+static struct figures *read_figures(int64_t next_media, int next_rows);
 /* ---- Task dialogs in the dark ------------------------------------------------
  *
  * Windows draws its task dialogs (TaskDialogIndirect: the questions whose
@@ -4286,7 +4290,7 @@ static DWORD WINAPI worker(LPVOID arg)
      * for the job before it. */
     if (!j->skip_figures && !j->scan_saves && !g_session_end) {
         if (j->kind != JOB_REFRESH) post_busy_text(T(L"Updating the figures for your drives and files..."));
-        j->figs = read_figures();
+        j->figs = read_figures(j->next_media, j->next_rows);
     }
     PostMessageW(g_main, WM_APP_DONE, 0, (LPARAM)j);
     return 0;
@@ -4378,6 +4382,8 @@ static void start_next_job(void)
     job *j = g_queue;
     g_queue = j->next;
     j->next = NULL;
+    j->next_media = g_next_media;
+    j->next_rows = g_tab == TAB_NEXT;
     InterlockedExchange(&g_stopping, 0);
     g_running_kind = j->kind;
     set_busy(1);
@@ -6037,7 +6043,19 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
+    /* The Next backup tab's rows, for the drive it showed as the job
+     * started (pend_media, 0 any drive), read when the catalog was as
+     * changes says (bd_catalog_changes): the tab shows them while both
+     * still hold, rather than reading them again itself. pend_total is how
+     * many there are in all, counted only when NEXT_ROWS cut the list. */
+    int64_t changes;
+    int has_pend;
+    int64_t pend_media, pend_total;
+    bd_pending_info *pend;
+    int n_pend, cap_pend;
 } figures;
+
+#define NEXT_ROWS 2000 /* the Next backup tab's rows at most */
 
 /* The full copies, read during a backup (post_live_sets). */
 typedef struct {
@@ -6108,17 +6126,44 @@ static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_d
 }
 
 static figures *g_figs; /* the window's: the last ones read */
+static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
 
 static void figures_free(figures *f)
 {
     if (!f) return;
     free(f->dl.items);
     free(f->d);
+    for (int i = 0; i < f->n_pend; i++) {
+        free((char *)f->pend[i].source_name);
+        free((char *)f->pend[i].rel_path);
+    }
+    free(f->pend);
     free(f);
 }
 
-/* On the worker thread, with the catalog its own. */
-static figures *read_figures(void)
+/* A Next backup row, kept with the figures. */
+static int pend_keep_cb(void *ctx, const bd_pending_info *p)
+{
+    figures *f = ctx;
+    if (f->n_pend == f->cap_pend) {
+        int cap = f->cap_pend ? f->cap_pend * 2 : 256;
+        bd_pending_info *grown = realloc(f->pend, sizeof(*grown) * (size_t)cap);
+        if (!grown) return f->has_pend = 0, 1;
+        f->pend = grown;
+        f->cap_pend = cap;
+    }
+    bd_pending_info *k = &f->pend[f->n_pend];
+    *k = *p;
+    k->source_name = xstrdup(p->source_name ? p->source_name : "");
+    k->rel_path = xstrdup(p->rel_path ? p->rel_path : "");
+    f->n_pend++;
+    if (!k->source_name || !k->rel_path) return f->has_pend = 0, 1;
+    return 0;
+}
+
+/* On the worker thread, with the catalog its own. next_rows: also the
+ * Next backup tab's rows, for next_media. */
+static figures *read_figures(int64_t next_media, int next_rows)
 {
     figures *f = calloc(1, sizeof(*f));
     if (!f) return NULL;
@@ -6148,6 +6193,12 @@ static figures *read_figures(void)
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     bd_list_sources(g_cat, fig_source_cb, f);
+    f->pend_media = next_media;
+    f->has_pend = next_rows;
+    if (f->has_pend && bd_list_pending(g_cat, next_media, NEXT_ROWS, pend_keep_cb, f, NULL) != BD_OK) f->has_pend = 0;
+    if (f->has_pend && f->n_pend >= NEXT_ROWS && bd_list_pending(g_cat, next_media, NEXT_ROWS, NULL, NULL, &f->pend_total) != BD_OK)
+        f->has_pend = 0;
+    f->changes = bd_catalog_changes(g_cat);
     return f;
 }
 
@@ -15488,7 +15539,6 @@ static void mark_name(const bd_mark_info *m, wchar_t *out, size_t cap)
 
 /* Next backup ---------------------------------------------------------- */
 
-#define NEXT_ROWS 2000
 #define MAX_COPY_COLS 8
 typedef struct { HWND lv; int sets, drive, goal_copies, goal_places; } next_fill;
 
@@ -15546,9 +15596,44 @@ static int left_out_line_cb(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
+/* What the Next backup tab shows comes from these: while none of them
+ * changes, filling it again would show the same, so it is not. */
+typedef struct {
+    bd_catalog *cat;
+    int64_t changes, media;
+    unsigned figs_gen, plugged; /* plugged: the drives plugged in, hashed */
+    int unlocked, day;          /* day: "today at" and "yesterday at" change at midnight */
+} next_key;
+static next_key g_next_shown;
+
+static int next_plugged_cb(void *ctx, const bd_media_info *m)
+{
+    if (m->connected) *(unsigned *)ctx = *(unsigned *)ctx * 31u + (unsigned)m->media_id * 2654435761u + 1u;
+    return 0;
+}
+
+static void next_key_now(next_key *k)
+{
+    memset(k, 0, sizeof(*k));
+    k->cat = g_cat;
+    if (!g_cat) return;
+    k->changes = bd_catalog_changes(g_cat);
+    k->media = g_next_media;
+    k->figs_gen = g_figs_gen;
+    k->unlocked = bd_catalog_is_unlocked(g_cat);
+    bd_list_media_light(g_cat, next_plugged_cb, &k->plugged);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    k->day = now.wYear * 10000 + now.wMonth * 100 + now.wDay;
+}
+
 static void fill_next(void)
 {
     HWND combo = CTL(ID_NEXT_FOR), lv = CTL(ID_NEXT_LIST), ed = CTL(ID_NEXT_TEXT);
+    next_key key;
+    next_key_now(&key);
+    if (g_cat && memcmp(&key, &g_next_shown, sizeof(key)) == 0) return;
+    memset(&g_next_shown, 0, sizeof(g_next_shown));
     g_filling++;
     SendMessageW(combo, CB_RESETCONTENT, 0, 0);
     SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
@@ -15568,7 +15653,8 @@ static void fill_next(void)
     tg.copies = 2;
     tg.places = 2;
     bd_target_get(g_cat, &tg);
-    drive_list dl = load_drives();
+    drive_list dl = {NULL, 0, 0};
+    bd_list_media_light(g_cat, drive_snap_cb, &dl); /* names and states: no totals */
     {
         wchar_t any[200];
         swprintf(any, 200, T(L"Any drive: every file short of %d copies in %d places"), tg.copies, tg.places);
@@ -15770,7 +15856,15 @@ static void fill_next(void)
 
     next_fill f = {lv, sets, drive, tg.copies, tg.places};
     int64_t total = 0;
-    bd_list_pending(g_cat, g_next_media, NEXT_ROWS, next_row_cb, &f, &total);
+    /* The rows read with the figures, while the catalog is as it was then;
+     * else read now, and counted in all only when the list is cut. */
+    if (g_figs && g_figs->has_pend && g_figs->pend_media == g_next_media && g_figs->changes == key.changes) {
+        for (int i = 0; i < g_figs->n_pend; i++) next_row_cb(&f, &g_figs->pend[i]);
+        total = g_figs->pend_total;
+    } else {
+        bd_list_pending(g_cat, g_next_media, NEXT_ROWS, next_row_cb, &f, NULL);
+        if (g_next_nrows >= NEXT_ROWS) bd_list_pending(g_cat, g_next_media, NEXT_ROWS, NULL, NULL, &total);
+    }
     if (total > g_next_nrows)
         wadd(&t, T(L"\r\nThe list shows the first %d of %lld files, by backup root and path."), g_next_nrows, (long long)total);
     set_edit_text(ed, t.p ? t.p : L"");
@@ -15778,6 +15872,8 @@ static void fill_next(void)
     SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(lv, NULL, TRUE);
     g_filling--;
+    /* g_next_media may have changed above (the drive chosen is gone). */
+    next_key_now(&g_next_shown);
     /* The text box is as tall as its lines: more room for the list. */
     if (next_text_lines() != g_next_text_lines) layout_pages();
 }
@@ -20961,6 +21057,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_SETS: {
         sets_msg *m = (sets_msg *)lp;
         if (!g_figs) g_figs = calloc(1, sizeof(*g_figs));
+        g_figs_gen++;
         if (g_figs && g_cat) {
             g_figs->has_sets = 1;
             g_figs->n_sets = m->n;
@@ -20994,6 +21091,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             figures_free(g_figs);
             g_figs = j->figs;
             j->figs = NULL;
+            g_figs_gen++;
         }
         if (j->kind == JOB_REFRESH) {
             /* A change was saved: the figures are new, the tree is as it was. */
@@ -21407,6 +21505,7 @@ static void close_database(void)
     g_cat_path[0] = 0;
     figures_free(g_figs);
     g_figs = NULL;
+    g_figs_gen++;
     while (g_queue) {
         job *n = g_queue->next;
         job_free(g_queue);

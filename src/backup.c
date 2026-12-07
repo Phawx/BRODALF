@@ -2889,9 +2889,10 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         if (!r->store || r->store->media_id != c->media_id) {
             bd_store_close(r->store);
             r->store = bd_store_open(cat, c->media_id);
+            if (r->store) r->store->hide_names = bd_media_hides_names(cat, c->media_id, NULL);
         }
         /* On a drive that hides names the path there means nothing to the user. */
-        const char *shown = bd_media_hides_names(cat, c->media_id, NULL) ? it->rel : c->rel;
+        const char *shown = r->store && r->store->hide_names ? it->rel : c->rel;
         char *src = NULL, *tmp = NULL;
         int src_temp = 0, rc = -1, w = 0;
         int64_t bytes = 0;

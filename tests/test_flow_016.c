@@ -67,6 +67,16 @@ static int64_t count_rows(bd_catalog *cat, const char *sql)
     return n;
 }
 
+/* Log lines, kept to look through. */
+typedef struct { char text[16384]; } log_kept;
+
+static void keep_log(void *ctx, const char *msg)
+{
+    log_kept *k = ctx;
+    size_t len = strlen(k->text);
+    snprintf(k->text + len, sizeof(k->text) - len, "%s\n", msg);
+}
+
 /* The test folders all sit on one disk: every drive is a disk of its own. */
 static int no_disk_known(const char *root, bd_drive_hw *hw)
 {
@@ -118,6 +128,53 @@ static void test_check_asks_once(void)
     bd_catalog_close(cat);
 }
 
+/* A restore from a drive that hides names says what the user knows the
+ * file as when its copy there is missing, knowing which drive hides names
+ * from the store it opened instead of asking the catalog for each file. */
+static void test_restore_hidden_names(void)
+{
+    write_file(at("hn/Src/Docs/letter.txt"), "a letter");
+    write_file(at("hn/Src/Docs/note.txt"), "a note");
+    bd_mkdirs(at("hn/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("hn/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, "a passphrase for the tests"), cat);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("hn/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("hn/drive"), "Hidden", BD_MEDIA_ENCRYPTED | BD_MEDIA_HIDE_NAMES, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2);
+
+    /* The letter's copy is moved off the drive's BRODALF folder. */
+    char rel[1024] = "";
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT c.path_on_media FROM copies c JOIN versions v ON v.id=c.version_id"
+                           " JOIN nodes n ON n.id=v.node_id WHERE n.rel_path LIKE '%letter.txt'",
+                           -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) snprintf(rel, sizeof(rel), "%s", (const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    CHECK(rel[0] && !strstr(rel, "letter"));
+    char from[2048];
+    snprintf(from, sizeof(from), "hn/drive/BRODALF/%s/%s", bd_catalog_uuid(cat), rel);
+    CHECK(bd_rename_noreplace(at(from), at("hn/drive/away")) == 0);
+
+    log_kept lk;
+    lk.text[0] = '\0';
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("hn/out"), &rs, keep_log, &lk), cat);
+    CHECK(rs.files_restored == 1);
+    CHECK(strstr(lk.text, "the copy on \"Hidden\" is missing: Docs/letter.txt") != NULL);
+    const char *hidden = strrchr(rel, '/') ? strrchr(rel, '/') + 1 : rel;
+    CHECK(strstr(lk.text, hidden) == NULL);
+    if (!strstr(lk.text, "Docs/letter.txt")) fprintf(stderr, "  the log said:\n%s", lk.text);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -130,6 +187,7 @@ int main(void)
     printf("working in %s\n", base);
 
     test_check_asks_once();
+    test_restore_hidden_names();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

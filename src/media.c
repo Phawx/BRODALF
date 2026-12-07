@@ -62,7 +62,13 @@ static int media_file_put(const char *path, const bd_media_file *mf)
 {
     char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
     if (!tmp) return -1;
-    FILE *f = bd_fopen(tmp, "wb");
+    /* A temp file there is left by a write cut short: BRODALF's own. Its
+     * name is removed and the file made new, never written through: cut
+     * between the ID file taking its name (a link on most systems) and the
+     * temp name going, it is a second name of the ID file itself, which
+     * may since have been set aside as damaged and must stay as it is. */
+    bd_remove(tmp);
+    FILE *f = bd_fopen_new(tmp);
     if (!f) { free(tmp); return -1; }
     fprintf(f,
             "brodalf_media=1\n"

@@ -10972,11 +10972,14 @@ static int unknown_is_tested_drive(const wchar_t *root)
         if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"It is that drive"), T(L"It is another disk")) == IDYES) {
             if (bd_drive_test_unreadable(g_cat, w->id) == BD_OK) {
                 yes = 1;
-                ui_save();
                 swprintf(msg, 1800, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
                                       L"nothing is backed up to it. Use another drive."),
                          name);
-                log_append(msg);
+                /* Saved before it is said. */
+                if (!save_decision(msg)) {
+                    size_t k = wcslen(msg);
+                    swprintf(msg + k, 1800 - k, L"\n\n%ls", T(L"This is not saved yet: the database could not be saved."));
+                }
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
                 update_drives_label();
             } else {
@@ -13956,12 +13959,10 @@ static void mark_lost_ui(const drive_snap *d)
             free(e);
             return;
         }
-        if (ui_save() == BD_OK) {
-            wchar_t line[800];
-            swprintf(line, 800, pp == 651 ? T(L"%ls is marked broken. BRODALF no longer copies starred files there.")
-                                          : T(L"%ls is marked gone. BRODALF no longer copies starred files there."), name);
-            log_append(line);
-        }
+        wchar_t line[800];
+        swprintf(line, 800, pp == 651 ? T(L"%ls is marked broken. BRODALF no longer copies starred files there.")
+                                      : T(L"%ls is marked gone. BRODALF no longer copies starred files there."), name);
+        save_decision(line);
         return;
     }
     wchar_t first[1200];
@@ -14015,20 +14016,27 @@ static void mark_lost_ui(const drive_snap *d)
     else
         wadd(&t, L"%ls\n", T(L"No full copy changes: every file it held has enough good copies elsewhere."));
     lost_impact_text(d->id, &t);
+    /* That was worked out with the drive marked; it is unmarked again at
+     * once, before anything can run or save it, and marked only once the
+     * person says yes: a power cut or a shutdown while the question is up
+     * leaves it as it was. */
+    bd_media_found(g_cat, d->id);
     wadd(&t, T(L"\nNothing on %ls is deleted. If you find it, choose Found it and its copies count again."), name);
     wchar_t q[800], yes[700];
     swprintf(q, 800, T(L"Stop counting the copies on %ls?"), name);
     swprintf(yes, 700, pressed == 651 ? T(L"Mark %ls as broken") : T(L"Mark %ls as lost"), name);
     int ok = confirm_checked(q, t.p ? t.p : L"", yes, T(L"I understand what this does"));
     free(t.p);
-    if (!ok) {
-        bd_media_found(g_cat, d->id);
+    if (!ok) return;
+    if (bd_media_mark_lost(g_cat, d->id, why) != BD_OK) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+        free(e);
         return;
     }
-    if (ui_save() == BD_OK) {
-        wchar_t line[800];
-        swprintf(line, 800, T(L"%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."), name, wwhy);
-        log_append(line);
+    wchar_t line[800];
+    swprintf(line, 800, T(L"%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."), name, wwhy);
+    if (save_decision(line)) {
         wtext it = {NULL, 0, 0};
         lost_impact_text(d->id, &it);
         if (it.p) {
@@ -14257,12 +14265,10 @@ static void drive_test_ui(const drive_snap *d)
             free(e);
             return;
         }
-        if (ui_save() == BD_OK) {
-            swprintf(content, 2400, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
-                                      L"nothing is backed up to it."),
-                     name);
-            log_append(content);
-        }
+        swprintf(content, 2400, T(L"%ls failed the drive test: its test data could not be read back. Its copies do not count, and "
+                                  L"nothing is backed up to it."),
+                 name);
+        save_decision(content); /* saved before it is said */
         update_drives_label();
         rebuild_tree();
         show_detail();
@@ -14583,11 +14589,11 @@ static void node_menu(node_ref *r, int x, int y)
         swprintf(q, 900, T(L"Stop backing up %ls?\n\nScans leave it alone and nothing new from it is backed up. Everything BRODALF "
                          L"knows about it stays, and its copies on your drives stay and still restore. You can back it up again "
                          L"at any time."), root_name);
-        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop backing it up"), T(L"Cancel")) == IDYES && bd_source_set_active(g_cat, r->source_id, 0) == BD_OK &&
-            ui_save() == BD_OK) {
+        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop backing it up"), T(L"Cancel")) == IDYES &&
+            bd_source_set_active(g_cat, r->source_id, 0) == BD_OK) {
             wchar_t line[400];
             swprintf(line, 400, T(L"%ls is no longer backed up."), root_name);
-            log_append(line);
+            save_decision(line); /* saved before it is said */
             rebuild_tree();
             update_drives_label();
         }
@@ -17432,10 +17438,13 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
         wchar_t q[1600];
         swprintf(q, 1600, T(L"Stop encrypting %ls?\n\nNew copies of it are then plain. The encrypted copies already on your drives stay "
                           L"as they are and still restore with the passphrase."), w ? w : L"");
-        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop encrypting"), T(L"Cancel")) == IDYES &&
-            save_or_say(bd_encrypt_path_set(g_cat, source_id, rel, 0), T(L"Could not change the encryption."))) {
-            swprintf(q, 1600, T(L"New copies of %ls are plain from now on."), w ? w : L"");
-            log_append(q);
+        if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Stop encrypting"), T(L"Cancel")) == IDYES) {
+            bd_status s = bd_encrypt_path_set(g_cat, source_id, rel, 0);
+            if (s != BD_OK) save_or_say(s, T(L"Could not change the encryption.")); /* says why */
+            else {
+                swprintf(q, 1600, T(L"New copies of %ls are plain from now on."), w ? w : L"");
+                save_decision(q); /* saved before it is said */
+            }
         }
         free(w);
         load_marks();
@@ -17450,7 +17459,11 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
         free(w);
         return;
     }
-    /* Set it to see what it covers; taken back if the user says no. */
+    /* Set it to see what it covers, and taken back at once, before
+     * anything can run or save it: it is set only once the person says
+     * yes, so a power cut or a shutdown while the question is up leaves
+     * it as it was. */
+    int had = bd_encrypt_marked(g_cat, source_id, rel) == 1;
     bd_status s = bd_encrypt_path_set(g_cat, source_id, rel, 1);
     if (s != BD_OK) {
         save_or_say(s, T(L"Could not encrypt it."));
@@ -17459,6 +17472,7 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
     }
     find_mark fm = {source_id, rel, 0, 0};
     bd_list_encrypt_paths(g_cat, find_mark_cb, &fm);
+    if (!had) bd_encrypt_path_set(g_cat, source_id, rel, 0);
     wchar_t cost[1600], size[64];
     encrypt_cost_text(fm.bytes, cost, 1600);
     format_bytes(fm.bytes, size, 64);
@@ -17475,12 +17489,13 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
              L"and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered."));
     int yes = ask_verbs(g_main, q.p ? q.p : L"", MB_ICONQUESTION | MB_YESNO, T(L"Encrypt"), T(L"Cancel")) == IDYES;
     free(q.p);
-    if (!yes) bd_encrypt_path_set(g_cat, source_id, rel, 0);
-    else if (save_or_say(BD_OK, T(L"Could not encrypt it."))) {
+    if (yes && (s = bd_encrypt_path_set(g_cat, source_id, rel, 1)) != BD_OK) {
+        save_or_say(s, T(L"Could not encrypt it.")); /* says why */
+    } else if (yes) {
         wchar_t line[1600];
         swprintf(line, 1600, T(L"%ls is encrypted on every drive and extra place from now on (%lld files, %ls)."), w ? w : L"",
                  (long long)fm.files, size);
-        log_append(line);
+        save_decision(line); /* saved before it is said */
     }
     free(w);
     load_marks();

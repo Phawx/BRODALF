@@ -1970,12 +1970,22 @@ static bd_status put_catalog_copy(bd_catalog *cat, int64_t media_id, char *name_
     }
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     char *staged = there < 0 ? NULL : store->ops->staging_path(store, tmp);
-    if (!staged) s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
-    else if ((s = bd_catalog_save_to(cat, staged, encrypt)) == BD_OK &&
-             store->ops->upload(store, staged, tmp, &st) != 0)
+    if (!staged) {
         s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
-    else if (s == BD_OK && store->ops->move(store, tmp, rel, 0) != 0)
-        s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
+    } else {
+        /* Nothing changed since the save on the PC, and this copy is
+         * encrypted or not as that file is: the copy would be that file,
+         * so the file is copied as it is instead of being packed again.
+         * Otherwise (the drive encrypted and the PC's file not, or a
+         * change since the save), or if that file cannot be read, it is
+         * made from the database. */
+        s = bd_catalog_saved_as(cat, encrypt) ? bd_catalog_copy_saved(cat, staged) : BD_ERR_NOT_FOUND;
+        if (s == BD_ERR_NOT_FOUND) s = bd_catalog_save_to(cat, staged, encrypt);
+        if (s == BD_OK && store->ops->upload(store, staged, tmp, &st) != 0)
+            s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
+        else if (s == BD_OK && store->ops->move(store, tmp, rel, 0) != 0)
+            s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
+    }
     if (s != BD_OK) store->ops->remove(store, tmp);
     if (staged && s != BD_OK) bd_remove(staged);
     free(staged);

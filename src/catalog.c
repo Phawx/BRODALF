@@ -1013,6 +1013,35 @@ done:
     return status;
 }
 
+int bd_catalog_saved_as(bd_catalog *cat, int encrypt)
+{
+    return cat && cat->db && !bd_catalog_unsaved(cat) && bd_catalog_file_needs_passphrase(cat->path) == (encrypt != 0);
+}
+
+bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
+{
+    FILE *in = bd_fopen(cat->path, "rb");
+    if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
+    FILE *out = bd_fopen(dest, "wb");
+    if (!out) {
+        fclose(in);
+        return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    }
+    size_t cap = (size_t)1 << 20;
+    unsigned char *buf = malloc(cap);
+    bd_status s = buf ? BD_OK : bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    size_t n;
+    while (s == BD_OK && (n = fread(buf, 1, cap, in)) > 0)
+        if (fwrite(buf, 1, n, out) != n) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    if (s == BD_OK && ferror(in)) s = bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
+    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", dest);
+    if (fclose(out) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    fclose(in);
+    free(buf);
+    if (s != BD_OK) bd_remove(dest);
+    return s;
+}
+
 int64_t bd_catalog_revision(bd_catalog *cat)
 {
     char v[32];

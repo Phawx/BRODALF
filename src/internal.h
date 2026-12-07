@@ -333,6 +333,16 @@ char *bd_substitute_for(bd_catalog *cat, const char *path);
 
 /* Save a copy of the catalog to dest, encrypted or not. */
 bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt);
+/* Copy the catalog's file as the last save left it to dest, flushed: what
+ * bd_catalog_save_to would write when nothing changed since that save and
+ * encrypt is as that file is (bd_catalog_saved_as). BD_ERR_NOT_FOUND when
+ * the file cannot be read, BD_ERR_IO when dest cannot be written (dest is
+ * then removed). */
+bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest);
+/* 1 when nothing changed since the last save and the file it wrote is
+ * encrypted or not as encrypt says, so bd_catalog_copy_saved gives what
+ * bd_catalog_save_to(cat, dest, encrypt) would. */
+int bd_catalog_saved_as(bd_catalog *cat, int encrypt);
 
 /* Which save the open database is, and when it was made (catalog.c): set
  * by every save, so two copies of one database used separately differ at

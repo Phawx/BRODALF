@@ -424,6 +424,47 @@ static void log_line(void *ctx, const char *msg)
     bd_applog("%s", msg);
 }
 
+/* Ctrl+C asks the running job to stop between files: the catalog it
+ * stops. On Windows Ctrl+C, Ctrl+Break and the console's other events are
+ * handled on threads of their own, so it is set and read under g_cat_lock:
+ * a catalog is never asked to stop while it is being closed (set_cat(NULL)
+ * comes first). */
+static bd_catalog *volatile g_cat;
+#ifdef _WIN32
+static SRWLOCK g_cat_lock = SRWLOCK_INIT;
+#endif
+
+static void set_cat(bd_catalog *cat)
+{
+#ifdef _WIN32
+    AcquireSRWLockExclusive(&g_cat_lock);
+    g_cat = cat;
+    ReleaseSRWLockExclusive(&g_cat_lock);
+#else
+    g_cat = cat;
+#endif
+}
+
+static void cancel_cat(void)
+{
+#ifdef _WIN32
+    AcquireSRWLockShared(&g_cat_lock);
+    if (g_cat) bd_catalog_cancel(g_cat);
+    ReleaseSRWLockShared(&g_cat_lock);
+#else
+    bd_catalog *cat = g_cat;
+    if (cat) bd_catalog_cancel(cat);
+#endif
+}
+
+/* Close the catalog, once Ctrl+C no longer reaches it. */
+static void close_cat(bd_catalog *cat)
+{
+    if (!cat) return;
+    if (cat == g_cat) set_cat(NULL);
+    bd_catalog_close(cat);
+}
+
 /* Print the error, save a report file and say how to post it. */
 /* why: NULL for the catalog's (or the open's) last error. */
 static int die_why(bd_catalog *cat, const char *what, const char *why)
@@ -441,7 +482,7 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
                         "(the report starts with step-by-step instructions).\n", report, bd_issues_url());
     free(report);
     free(line);
-    if (cat) bd_catalog_close(cat);
+    if (cat) close_cat(cat);
     return 1;
 }
 
@@ -468,7 +509,7 @@ static int refuse(bd_catalog *cat, const char *msg)
 {
     clear_progress();
     fprintf(stderr, "brodalf: %s\n", msg);
-    if (cat) bd_catalog_close(cat);
+    if (cat) close_cat(cat);
     return 1;
 }
 
@@ -1159,13 +1200,10 @@ static void lost_impact_line(bd_catalog *cat, int64_t id, bd_lost_impact *li, ch
     if (in.n && strlen(out) + 2 < cap) strcat(out, ".");
 }
 
-/* Ctrl+C asks the running job to stop between files. */
-static bd_catalog *volatile g_cat;
-
 static void on_interrupt(int sig)
 {
     (void)sig;
-    if (g_cat) bd_catalog_cancel(g_cat);
+    cancel_cat();
     signal(SIGINT, on_interrupt);
 }
 
@@ -1182,8 +1220,7 @@ static HANDLE g_run_done;
 static BOOL WINAPI on_console_event(DWORD type)
 {
     if (type == CTRL_C_EVENT || !g_catalog_open) return FALSE; /* Ctrl+C: on_interrupt */
-    bd_catalog *cat = g_cat;
-    if (cat) bd_catalog_cancel(cat);
+    cancel_cat();
     if (type != CTRL_BREAK_EVENT && g_run_done) WaitForSingleObject(g_run_done, INFINITE);
     return TRUE;
 }
@@ -1206,12 +1243,12 @@ static void forget_cut(bd_catalog *cat)
 static int stopped(bd_catalog *cat, const char *what)
 {
     clear_progress();
-    g_cat = NULL;
+    set_cat(NULL);
     if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
     forget_cut(cat);
     fprintf(msg_out(), "%s stopped; what it finished is kept\n", what);
     if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
-    bd_catalog_close(cat);
+    close_cat(cat);
     return 3;
 }
 
@@ -1224,10 +1261,10 @@ static int drive_gone(bd_catalog *cat)
     fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
     bd_applog("%s", bd_catalog_error(cat));
     if (g_json) { J_OBJ(NULL); j_bool("drive_gone", 1); J_END(); }
-    g_cat = NULL;
+    set_cat(NULL);
     if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
     forget_cut(cat);
-    bd_catalog_close(cat);
+    close_cat(cat);
     return 1;
 }
 
@@ -1240,8 +1277,8 @@ static int not_available(bd_catalog *cat, const char *msg)
     fprintf(stderr, "brodalf: %s\n", msg);
     bd_applog("%s", msg);
     if (g_json) { J_OBJ(NULL); j_bool("not_available", 1); j_str("why", msg); J_END(); }
-    g_cat = NULL;
-    if (cat) bd_catalog_close(cat);
+    set_cat(NULL);
+    if (cat) close_cat(cat);
     return 4;
 }
 
@@ -2503,7 +2540,7 @@ static int cmd_recover(int argc, char **argv)
         /* It opened, but may be damaged inside: SQLite's own check first. */
         if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) {
             fprintf(stderr, "brodalf: revision %lld (%s) is damaged: %s\n", (long long)t->revision, t->path, bd_catalog_error(cat));
-            bd_catalog_close(cat);
+            close_cat(cat);
             cat = NULL;
             remove_made(dest);
             s = BD_ERR_FORMAT;
@@ -2568,7 +2605,7 @@ static int cmd_recover(int argc, char **argv)
     bd_list_sources(cat, missing_root_cb, &missing);
     if (missing) fprintf(msg_out(), "point those at where they are now with root-move, or restore them from the drives\n");
     if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
-    bd_catalog_close(cat);
+    close_cat(cat);
     return 0;
 }
 
@@ -3036,7 +3073,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
 {
     int plugged = has_flag(argc, argv, "--plugged");
     if (plugged && npos) return refuse(cat, "give the drives, or --plugged, not both");
-    if (!plugged && npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+    if (!plugged && npos < 1) { usage(); close_cat(cat); return 1; }
     if (npos > 16) return refuse(cat, "back up to at most 16 drives at once");
     int64_t ids[16];
     int n = 0;
@@ -3110,8 +3147,8 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             if (g_json) { J_END_ARR(); J_END(); }
             fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Look at them first\n"
                             "(changed <catalog> <drive>); to back them up anyway, run the backup again with --accept-changes\n");
-            g_cat = NULL;
-            bd_catalog_close(cat);
+            set_cat(NULL);
+            close_cat(cat);
             return 5;
         }
     }
@@ -3209,10 +3246,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     if (g_json) J_END_ARR();
     if (gone) {
         /* A drive went away during its backup: what was copied is kept. */
-        g_cat = NULL;
+        set_cat(NULL);
         if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
         forget_cut(cat);
-        bd_catalog_close(cat);
+        close_cat(cat);
         return 1;
     }
     return -1;
@@ -3258,7 +3295,7 @@ static int run(int argc, char **argv)
         if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
         if (g_json) { J_OBJ(NULL); j_str("catalog", path); j_str("id", bd_catalog_uuid(cat)); J_END(); }
         else printf("created %s (catalog %s); %s\n", path, bd_catalog_uuid(cat), npos ? "scan it next" : "add folders to back up next");
-        bd_catalog_close(cat);
+        close_cat(cat);
         return 0;
     }
 
@@ -3309,13 +3346,13 @@ static int run(int argc, char **argv)
     tell_opened(cat);
     int save = 0; /* 1: save; SAVE_CHANGES: save only more than readings */
     int problems = 0; /* done, but with something to look at: exit 2 */
-    g_cat = cat;
+    set_cat(cat);
     signal(SIGINT, on_interrupt);
     progress_state ps = {0, 0, NULL};
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
 
     if (strcmp(cmd, "add") == 0) {
-        if (!npos) { usage(); bd_catalog_close(cat); return 1; }
+        if (!npos) { usage(); close_cat(cat); return 1; }
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
         if (rc) return rc;
         if (g_json) { J_OBJ(NULL); j_int("added", npos); J_END(); }
@@ -3326,9 +3363,9 @@ static int run(int argc, char **argv)
         bd_list_sources(cat, print_source, cat);
         if (g_json) J_END_ARR();
     } else if (strcmp(cmd, "root-stop") == 0 || strcmp(cmd, "root-resume") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t id = source_id_by_name(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         int active = strcmp(cmd, "root-resume") == 0;
         bd_status as = bd_source_set_active(cat, id, active);
         if (as != BD_OK) return fail(cat, as, "cannot change the root");
@@ -3337,18 +3374,18 @@ static int run(int argc, char **argv)
         else printf("%s is no longer scanned or backed up; its copies stay on the drives and still restore\n", pos[0]);
         save = 1;
     } else if (strcmp(cmd, "root-move") == 0) {
-        if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2) { usage(); close_cat(cat); return 1; }
         int64_t id = source_id_by_name(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         bd_status ms = bd_source_relocate(cat, id, pos[1]);
         if (ms != BD_OK) return fail(cat, ms, "cannot move the root");
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", pos[1]); J_END(); }
         else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], pos[1]);
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
-        if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) { usage(); close_cat(cat); return 1; }
         int64_t id = source_id_by_name(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         int on = strcmp(pos[1], "on") == 0;
         bd_status ws = bd_source_wait_for_disk(cat, id, on);
         if (ws != BD_OK) return fail(cat, ws, "cannot change the root");
@@ -3366,7 +3403,7 @@ static int run(int argc, char **argv)
         for (int i = 3; i + 1 < argc; i++) {
             if (strcmp(argv[i], "--gone") != 0) continue;
             int64_t id = source_id_by_name(cat, argv[i + 1]);
-            if (!id) { bd_catalog_close(cat); return 1; }
+            if (!id) { close_cat(cat); return 1; }
             bd_source_accept_gone(cat, id);
         }
         bd_status s = bd_scan_ex(cat, &so, &st, log_line, NULL);
@@ -3484,7 +3521,7 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "deleted") == 0) {
         int64_t source_id = root_opt(cat, argc, argv);
-        if (source_id < 0) { bd_catalog_close(cat); return 1; }
+        if (source_id < 0) { close_cat(cat); return 1; }
         int64_t count = 0;
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_deleted(cat, source_id, has_flag(argc, argv, "--new"), print_deleted, NULL, &count);
@@ -3499,9 +3536,9 @@ static int run(int argc, char **argv)
         int forget = strcmp(cmd, "deleted-forget") == 0, all = has_flag(argc, argv, "--all");
         int64_t node = 0;
         if (!all) {
-            if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
+            if (npos < 2) { usage(); close_cat(cat); return 1; }
             int64_t sid = source_id_by_name(cat, pos[0]);
-            if (!sid) { bd_catalog_close(cat); return 1; }
+            if (!sid) { close_cat(cat); return 1; }
             bd_status fs = bd_find_node(cat, sid, pos[1], &node);
             if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
         }
@@ -3510,7 +3547,7 @@ static int run(int argc, char **argv)
             bd_list_deleted(cat, 0, 0, NULL, NULL, &count);
             char q[200];
             snprintf(q, sizeof(q), "Stop tracking all %lld deleted files? Their copies stay on the drives.", (long long)count);
-            if (!confirm_typed(argc, argv, q, "forget")) { bd_catalog_close(cat); return 1; }
+            if (!confirm_typed(argc, argv, q, "forget")) { close_cat(cat); return 1; }
         }
         int64_t forgotten = 0;
         bd_status s = forget ? bd_deleted_forget(cat, node, &forgotten) : bd_deleted_ack(cat, node);
@@ -3521,7 +3558,7 @@ static int run(int argc, char **argv)
         else printf("marked as seen; they stay in the catalog with the drives that hold them\n");
         save = 1;
     } else if (strcmp(cmd, "drive") == 0) {
-        if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2) { usage(); close_cat(cat); return 1; }
         int64_t id;
         /* Locked is not wiped, nor a new disk: nothing on it can be read. */
         if (bd_media_locked(cat, pos[0], &id)) {
@@ -3553,10 +3590,10 @@ static int run(int argc, char **argv)
         char *aside = NULL;
         int64_t wiped = 0;
         if (wiped_label) {
-            if (!(wiped = media_id_to_change(cat, wiped_label))) { bd_catalog_close(cat); return 1; }
+            if (!(wiped = media_id_to_change(cat, wiped_label))) { close_cat(cat); return 1; }
         } else if (!has_flag(argc, argv, "--new")) {
             int r = ask_maybe_erased(cat, pos[0], pos[1], &wiped);
-            if (r != 0) { bd_catalog_close(cat); return 1; }
+            if (r != 0) { close_cat(cat); return 1; }
         }
         if (wiped) {
             wiped_ctx w;
@@ -3576,9 +3613,9 @@ static int run(int argc, char **argv)
                          pos[0], w.label, (long long)w.copies,
                          damaged ? "Its damaged drive ID file is moved aside, kept; nothing else on the disk is touched."
                                  : "Nothing else on the disk is touched.");
-                if (!confirm_typed(argc, argv, q, w.label)) { bd_catalog_close(cat); return 1; }
+                if (!confirm_typed(argc, argv, q, w.label)) { close_cat(cat); return 1; }
             }
-            if (w.encrypted && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+            if (w.encrypted && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
             if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             if (aside) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside);
             free(aside);
@@ -3600,12 +3637,12 @@ static int run(int argc, char **argv)
         }
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
             char pass[512];
-            if (get_new_passphrase(pass, sizeof(pass)) != 0) { bd_catalog_close(cat); return 1; }
+            if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status s = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (s != BD_OK) return die(cat, "cannot set passphrase");
         } else if (encrypt && ensure_unlocked(cat) != 0) {
-            bd_catalog_close(cat);
+            close_cat(cat);
             return 1;
         }
         if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));
@@ -3628,7 +3665,7 @@ static int run(int argc, char **argv)
         if (npos >= 2) {
             if (bd_option_set(cat, pos[0], atoi(pos[1])) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             save = 1;
-        } else if (npos == 1) { usage(); bd_catalog_close(cat); return 1; }
+        } else if (npos == 1) { usage(); close_cat(cat); return 1; }
         static const char *const names[] = {"check_days", "verify_days", "reserve_mb", "low_priority", "parallel_copies"};
         static const char *const help[] = {
             "offer a check of a drive whose oldest copy was last read back this many days ago (0: never)",
@@ -3645,8 +3682,8 @@ static int run(int argc, char **argv)
         }
         if (g_json) J_END();
     } else if (strcmp(cmd, "search") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         char text[1024] = "";
         for (int i = 0; i < npos; i++)
             snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s%s", i ? " " : "", pos[i]);
@@ -3666,7 +3703,7 @@ static int run(int argc, char **argv)
             if (bd_target_set(cat, &t) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the target was not changed");
             save = 1;
-        } else if (npos == 1) { usage(); bd_catalog_close(cat); return 1; }
+        } else if (npos == 1) { usage(); close_cat(cat); return 1; }
         if (g_json) { J_OBJ(NULL); j_int("copies", t.copies); j_int("places", t.places); J_END(); }
         else printf("target: %d %s of every file, in %d different %s\n", t.copies, t.copies == 1 ? "copy" : "copies",
                     t.places, t.places == 1 ? "place" : "places");
@@ -3694,7 +3731,7 @@ static int run(int argc, char **argv)
         }
     } else if (strcmp(cmd, "at-risk") == 0) {
         int64_t source_id = root_opt(cat, argc, argv);
-        if (source_id < 0) { bd_catalog_close(cat); return 1; }
+        if (source_id < 0) { close_cat(cat); return 1; }
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
     } else if (strcmp(cmd, "largest") == 0) {
         int limit = npos ? atoi(pos[0]) : 20;
@@ -3717,7 +3754,7 @@ static int run(int argc, char **argv)
             puts("To stop backing one up: skip <catalog> --root ROOT --add \"/PATH\". Nothing is deleted: the copies\n"
                  "already on your drives stay there and still restore.");
     } else if (strcmp(cmd, "leftovers") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t media_id = 0, n = 0, bytes = 0;
         bd_status cs = connect_target(cat, pos[0], &media_id);
         if (cs != BD_OK) return drive_refused(cat, cs);
@@ -3737,7 +3774,7 @@ static int run(int argc, char **argv)
                               "at a power cut, and left %lld files ending in .brodalf-tmp (%s). They are BRODALF's own, not\n"
                               "your files or copies, and nothing else is removed.",
                      label, (long long)n, size);
-            if (!confirm_typed(argc, argv, q, "remove")) { bd_catalog_close(cat); return 1; }
+            if (!confirm_typed(argc, argv, q, "remove")) { close_cat(cat); return 1; }
             if (bd_media_remove_leftovers(cat, media_id, &removed) != BD_OK) return die(cat, "cannot remove the half-written files");
         }
         if (g_json) {
@@ -3766,9 +3803,9 @@ static int run(int argc, char **argv)
         if (g_json) J_END_ARR();
     } else if (strcmp(cmd, "drive-location") == 0 || strcmp(cmd, "drive-rename") == 0) {
         int rename = strcmp(cmd, "drive-rename") == 0;
-        if (npos < (rename ? 2 : 1)) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < (rename ? 2 : 1)) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_to_change(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         bd_status s = rename ? bd_media_rename(cat, id, pos[1]) : bd_media_set_location(cat, id, npos > 1 ? pos[1] : NULL);
         if (s == BD_ERR_EXISTS || s == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change the drive");
@@ -3778,16 +3815,16 @@ static int run(int argc, char **argv)
         else printf("cleared where \"%s\" is kept\n", pos[0]);
         save = 1;
     } else if (strcmp(cmd, "drive-lost") == 0) {
-        if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_to_change(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         char impact[1600], q[2400];
         bd_lost_impact li;
         lost_impact_line(cat, id, &li, impact, sizeof(impact));
         snprintf(q, sizeof(q), "Mark \"%s\" as %s? Its copies will stop counting, and the current versions of what it held\n"
                                "will be backed up again to your other drives.%s%s Nothing is deleted; drive-found undoes this.",
                  pos[0], pos[1], impact[0] ? "\n" : "", impact);
-        if (!confirm_typed(argc, argv, q, pos[0])) { bd_catalog_close(cat); return 1; }
+        if (!confirm_typed(argc, argv, q, pos[0])) { close_cat(cat); return 1; }
         if (bd_media_mark_lost(cat, id, pos[1]) != BD_OK) return die(cat, "cannot mark the drive");
         if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive was not marked");
         if (g_json) {
@@ -3807,9 +3844,9 @@ static int run(int argc, char **argv)
         }
         save = 1;
     } else if (strcmp(cmd, "drive-found") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_to_change(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         if (bd_media_found(cat, id) != BD_OK) return die(cat, "cannot change the drive");
         if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive does not count again yet");
         bd_media_status ms;
@@ -3826,12 +3863,12 @@ static int run(int argc, char **argv)
         }
         save = 1;
     } else if (strcmp(cmd, "passphrase") == 0) {
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         g_setting_passphrase = 1;
-        if (ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+        if (ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
         int changing = bd_catalog_has_passphrase(cat);
         char pass[512];
-        if (get_new_passphrase(pass, sizeof(pass)) != 0) { bd_catalog_close(cat); return 1; }
+        if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
         /* All or nothing: saved, or taken back whole. */
         bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
         if (!snap) {
@@ -3860,7 +3897,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "recovery-key") == 0 || strcmp(cmd, "sheet") == 0) {
         int make = strcmp(cmd, "recovery-key") == 0;
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
-        if (!make && !sheet) { usage(); bd_catalog_close(cat); return 1; }
+        if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
         int copied = 0, failed = 0;
         if (make) {
@@ -3874,11 +3911,11 @@ static int run(int argc, char **argv)
             if (sheet && path_exists(sheet)) {
                 fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
                                 "give --sheet a file name that is not there yet (no recovery key was made)\n", sheet);
-                bd_catalog_close(cat);
+                close_cat(cat);
                 return 1;
             }
-            if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
-            if (ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+            if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+            if (ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
             /* Inside a backup root the next backup would copy the sheet, key
              * and all, to the drives, where nothing is ever deleted. Asked
              * before the key is made, so a no leaves the old key working. */
@@ -3891,7 +3928,7 @@ static int run(int argc, char **argv)
                 free(holder);
                 if (!confirm_typed(argc, argv, q, "yes")) {
                     fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file outside your backup roots\n");
-                    bd_catalog_close(cat);
+                    close_cat(cat);
                     return 1;
                 }
             }
@@ -3948,10 +3985,10 @@ static int run(int argc, char **argv)
         }
         memset(key, 0, sizeof(key));
     } else if (strcmp(cmd, "encrypt-catalog") == 0) {
-        if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) { usage(); close_cat(cat); return 1; }
         int on = strcmp(pos[0], "on") == 0;
         if (on && !bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first (brodalf-cli passphrase <catalog>)");
-        if (on && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+        if (on && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
         bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
         if (!snap) return die(cat, "cannot read the catalog's keys, so the catalog file is as it was");
         if (bd_catalog_set_file_encrypted(cat, on) != BD_OK) {
@@ -3968,12 +4005,12 @@ static int run(int argc, char **argv)
         if (npos < 1 || (*step && strcmp(step, "write") != 0 && strcmp(step, "read") != 0 && strcmp(step, "remove") != 0 &&
                          strcmp(step, "unreadable") != 0)) {
             usage();
-            bd_catalog_close(cat);
+            close_cat(cat);
             return 1;
         }
         int64_t id = 0;
         if (!*step || strcmp(step, "unreadable") == 0) {
-            if (!(id = media_id_by_label(cat, pos[0]))) { bd_catalog_close(cat); return 1; }
+            if (!(id = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         } else {
             bd_status cs = connect_target(cat, pos[0], &id);
             if (cs != BD_OK) return drive_refused(cat, cs);
@@ -3992,15 +4029,15 @@ static int run(int argc, char **argv)
                      "Writing takes about as long as copying that much. If the drive holds less than it says, the\n"
                      "test data may land on what is already on it, BRODALF's copies too: that is what the test finds out.",
                      label);
-            if (!confirm_typed(argc, argv, q, label)) { bd_catalog_close(cat); return 1; }
+            if (!confirm_typed(argc, argv, q, label)) { close_cat(cat); return 1; }
             bd_status s = bd_drive_test_write(cat, id, &st, log_line, NULL);
             if (s == BD_ERR_CANCELLED) {
                 clear_progress();
                 fprintf(msg_out(), "drive test stopped; its test data was removed again\n");
                 if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
-                g_cat = NULL;
+                set_cat(NULL);
                 if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
-                bd_catalog_close(cat);
+                close_cat(cat);
                 return 3;
             }
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
@@ -4039,9 +4076,9 @@ static int run(int argc, char **argv)
                 clear_progress();
                 fprintf(msg_out(), "drive test stopped; the test data stays on the drive, to be read back again\n");
                 if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
-                g_cat = NULL;
+                set_cat(NULL);
                 if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
-                bd_catalog_close(cat);
+                close_cat(cat);
                 return 3;
             }
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
@@ -4054,8 +4091,8 @@ static int run(int argc, char **argv)
                 else printf("The test data is gone from \"%s\", so there is nothing to read back; the test is forgotten.\n"
                             "Test it again: brodalf-cli drive-test <catalog> <root> write\n",
                             label);
-                g_cat = NULL;
-                bd_catalog_close(cat);
+                set_cat(NULL);
+                close_cat(cat);
                 return 2;
             }
             if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
@@ -4151,7 +4188,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "compress") == 0) {
         if (npos < 1 || (npos >= 2 && strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
             usage();
-            bd_catalog_close(cat);
+            close_cat(cat);
             return 1;
         }
         int64_t media_id;
@@ -4197,9 +4234,9 @@ static int run(int argc, char **argv)
             if (cs.failed) problems = 1;
         }
     } else if (strcmp(cmd, "changed") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_by_label(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         int n = 0;
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_changed_on_media(cat, id, print_changed, &n);
@@ -4210,7 +4247,7 @@ static int run(int argc, char **argv)
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;
         if (strcmp(cmd, "backup") != 0) {
-            if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+            if (npos < 1) { usage(); close_cat(cat); return 1; }
             bd_status cs = connect_target(cat, pos[0], &media_id);
             if (cs != BD_OK) return drive_refused(cat, cs);
         }
@@ -4269,16 +4306,16 @@ static int run(int argc, char **argv)
         save = strcmp(cmd, "preview") == 0 ? SAVE_CHANGES : 1;
     } else if (strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 || strcmp(cmd, "encrypt-folder") == 0 ||
                strcmp(cmd, "plain-folder") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int star = cmd[0] == 's' || cmd[0] == 'u';
         int on = strcmp(cmd, "star") == 0 || strcmp(cmd, "encrypt-folder") == 0;
         int64_t source_id = source_id_by_name(cat, pos[0]);
-        if (!source_id) { bd_catalog_close(cat); return 1; }
+        if (!source_id) { close_cat(cat); return 1; }
         const char *rel = npos > 1 ? pos[1] : "";
         if (!star && on && !bd_catalog_has_passphrase(cat)) {
             fprintf(msg_out(), "encrypted copies are locked with a passphrase: set one now\n");
             char pass[512];
-            if (get_new_passphrase(pass, sizeof(pass)) != 0) { bd_catalog_close(cat); return 1; }
+            if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
@@ -4346,7 +4383,7 @@ static int run(int argc, char **argv)
         }
         if (g_json) J_END();
     } else if (strcmp(cmd, "place") == 0) {
-        if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2) { usage(); close_cat(cat); return 1; }
         const char *lim = opt(argc, argv, "--limit");
         int64_t limit = lim ? parse_size(lim) : 0, id;
         if (limit < 0) return refuse(cat, "--limit takes a size like 2GB or 500MB");
@@ -4354,12 +4391,12 @@ static int run(int argc, char **argv)
         int encrypt = has_flag(argc, argv, "--encrypt") || hide;
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
             char pass[512];
-            if (get_new_passphrase(pass, sizeof(pass)) != 0) { bd_catalog_close(cat); return 1; }
+            if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
         } else if (encrypt && ensure_unlocked(cat) != 0) {
-            bd_catalog_close(cat);
+            close_cat(cat);
             return 1;
         }
         bd_status s = bd_place_add(cat, pos[0], pos[1], limit, (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id);
@@ -4373,9 +4410,9 @@ static int run(int argc, char **argv)
         }
         save = 1;
     } else if (strcmp(cmd, "place-limit") == 0) {
-        if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 2) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_to_change(cat, pos[0]);
-        if (!id) { bd_catalog_close(cat); return 1; }
+        if (!id) { close_cat(cat); return 1; }
         int64_t limit = strcmp(pos[1], "none") == 0 ? 0 : parse_size(pos[1]);
         if (limit < 0) return refuse(cat, "give a size like 2GB, or none");
         if (bd_place_set_limit(cat, id, limit) != BD_OK) return refuse(cat, bd_catalog_error(cat));
@@ -4396,7 +4433,7 @@ static int run(int argc, char **argv)
         int64_t media_id = 0, total = 0;
         if (npos >= 1) {
             media_id = media_id_by_label(cat, pos[0]);
-            if (!media_id) { bd_catalog_close(cat); return 1; }
+            if (!media_id) { close_cat(cat); return 1; }
         }
         int all = has_flag(argc, argv, "--all");
         if (g_json) { J_OBJ(NULL); J_ARR("files"); }
@@ -4410,17 +4447,17 @@ static int run(int argc, char **argv)
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
         }
     } else if (strcmp(cmd, "tree") == 0) {
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         if (g_json) J_ARR(NULL);
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
         else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted");
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "versions") == 0) {
-        if (npos < 2) { usage(); bd_catalog_close(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (npos < 2) { usage(); close_cat(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         int64_t source_id = source_id_by_name(cat, pos[0]), node_id = 0;
-        if (!source_id) { bd_catalog_close(cat); return 1; }
+        if (!source_id) { close_cat(cat); return 1; }
         bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
         if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
         if (g_json) J_ARR(NULL);
@@ -4429,12 +4466,12 @@ static int run(int argc, char **argv)
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0) {
         int one = strcmp(cmd, "restore-version") == 0;
-        if (npos < (one ? 4 : 1)) { usage(); bd_catalog_close(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (npos < (one ? 4 : 1)) { usage(); close_cat(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         /* The passphrase is asked only when files need it, after the
          * plain ones are back; BRODALF_PASSPHRASE or --recovery-key unlocks
          * from the start. */
-        if ((g_recovery || env_set("BRODALF_PASSPHRASE")) && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
+        if ((g_recovery || env_set("BRODALF_PASSPHRASE")) && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
@@ -4444,7 +4481,7 @@ static int run(int argc, char **argv)
         if (one) {
             int64_t node_id = 0;
             source_id = source_id_by_name(cat, pos[0]);
-            if (!source_id) { bd_catalog_close(cat); return 1; }
+            if (!source_id) { close_cat(cat); return 1; }
             bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
             if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
             find_version_ctx fv = {atoi(pos[2][0] == 'v' ? pos[2] + 1 : pos[2]), 0};
@@ -4453,7 +4490,7 @@ static int run(int argc, char **argv)
             version_id = fv.version_id;
         } else {
             source_id = root_opt(cat, argc, argv);
-            if (source_id < 0) { bd_catalog_close(cat); return 1; }
+            if (source_id < 0) { close_cat(cat); return 1; }
             /* A mistyped --path would restore nothing and look done. */
             const char *rel = opt(argc, argv, "--path");
             int64_t matched = 0;
@@ -4472,7 +4509,7 @@ static int run(int argc, char **argv)
         if (odd == 2) {
             fprintf(stderr, "brodalf: %s is in a backup drive's BRODALF folder, among the copies: restore somewhere else,"
                             " or add --yes to restore there anyway\n", dest);
-            if (!has_flag(argc, argv, "--yes")) { free(what); bd_catalog_close(cat); return 1; }
+            if (!has_flag(argc, argv, "--yes")) { free(what); close_cat(cat); return 1; }
         }
         free(what);
         int64_t need = 0, freeb = -1;
@@ -4521,8 +4558,8 @@ static int run(int argc, char **argv)
             clear_progress();
             fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
             if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
-            g_cat = NULL;
-            bd_catalog_close(cat);
+            set_cat(NULL);
+            close_cat(cat);
             return 1;
         }
         if (s != BD_OK) return die(cat, "restore failed");
@@ -4531,9 +4568,9 @@ static int run(int argc, char **argv)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
-        if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
+        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
-        if (source_id < 0) { bd_catalog_close(cat); return 1; }
+        if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;
         int steps = 0;
         bd_restore_opts ro;
@@ -4616,7 +4653,7 @@ static int run(int argc, char **argv)
         if (rs.files_at_risk || rs.roots_not_scanned) problems = 1;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t only = 0;
-        if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { bd_catalog_close(cat); return 1; }
+        if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         status_ctx sc = {cat, only, 0};
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_media(cat, print_status, &sc);
@@ -4630,14 +4667,14 @@ static int run(int argc, char **argv)
             print_sets(sets, n < 16 ? n : 16);
         }
     } else if (strcmp(cmd, "export") == 0) {
-        if (npos < 1) { usage(); bd_catalog_close(cat); return 1; }
+        if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;
         if (bd_export_csv(cat, pos[0], &rows) != BD_OK) return die(cat, "cannot export the file list");
         if (g_json) { J_OBJ(NULL); j_str("file", pos[0]); j_int("rows", rows); J_END(); }
         else printf("wrote %lld files to %s\n", (long long)rows, pos[0]);
     } else if (strcmp(cmd, "skip") == 0) {
         int64_t root = root_opt(cat, argc, argv);
-        if (root < 0) { bd_catalog_close(cat); return 1; }
+        if (root < 0) { close_cat(cat); return 1; }
         char *list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
         bd_status st = BD_OK;
         const char *add = opt(argc, argv, "--add"), *file = opt(argc, argv, "--set");
@@ -4673,7 +4710,7 @@ static int run(int argc, char **argv)
         free(list);
     } else {
         usage();
-        bd_catalog_close(cat);
+        close_cat(cat);
         return 1;
     }
 
@@ -4688,8 +4725,8 @@ static int run(int argc, char **argv)
                 "files already in the catalog that %s leaves out are marked deleted at the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save == 1) forget_cut(cat);
-    g_cat = NULL;
-    bd_catalog_close(cat);
+    set_cat(NULL);
+    close_cat(cat);
     return problems ? 2 : 0;
 }
 

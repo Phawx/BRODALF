@@ -676,27 +676,59 @@ how many points):
   data that was flushed (`names`); everything up to the last flush and, in
   order, a random number of the changes after it, with data not flushed
   kept, lost, torn or left as zeros (`journal`); and `drive-power` and
-  `drive-journal`, with only the drive cut so. Each state is then checked
-  as a user would after the power came back: the catalog opens; a check
-  finds every copy it counts, whole; no file under its real name is torn;
-  the command run again ends as it did when nothing went wrong; after
-  that a check is clean, the drive holds every file and a restore gives
-  the roots back byte for byte; and nothing that was on the drive or in
-  the destination before is gone or changed (BRODALF deletes only its own
-  scratch files: `.brodalf-tmp`, `.saving`, `.recovering`, `.lock`,
-  `.snapshot` and the marker of jobs running, `.job`).
-- The scenarios: a first backup, a backup of changes, a restore, a check,
-  adding a drive, recovering the catalog from a drive, and an encrypted
-  backup; each with the drive as ext4 and as FAT. ctest samples 30
-  points and 1 seed (random states per point for the journal kinds), or
-  what `BRODALF_POWER_CUT_POINTS` and `BRODALF_POWER_CUT_SEEDS` say:
-  about 40 points per scenario and file system, and 10 minutes on a
-  4-core Linux machine.
-  CI's Linux job runs 4 points and no seeds (the barriers and a few more,
-  about 3 minutes) unless the C core, the command line, third-party code,
-  the test or the build changed, and then 30; once a week, and before a
-  release, which is not published unless it passed, 100 points and 2
-  seeds (about 30 minutes). `--points 0` takes every point.
+  `drive-journal`, with only the drive cut so. Two more cut a drive that
+  says a flush is done without writing out its cache, so flushes count
+  for nothing on it, while the PC's own disk keeps what it was given:
+  `drive-liar` keeps any in-order part of the drive's changes of names
+  and folders, and of each write to it, kept, lost, torn or zeros;
+  `drive-liar-zeros` keeps every name and no data. Each state is then
+  checked as a user would after the power came back: the catalog opens;
+  a check finds every copy it counts, whole (on a drive that ignored
+  flushes it may find copies missing or damaged, exit 2, but every copy
+  the catalog still counts afterwards gives its file back whole); no file
+  under its real name is torn; the command run again (after a drive that
+  ignored flushes, the check and then the command) ends as it did when
+  nothing went wrong; after that a check is clean, the drive holds every
+  file and a restore gives the roots back byte for byte; nothing that was
+  on the drive or in the destination before is gone or changed (BRODALF
+  deletes only its own scratch files: `.brodalf-tmp`, `.saving`,
+  `.recovering`, `.lock`, `.snapshot` and the marker of jobs running,
+  `.job`); and cut at its very end, every file the run made is there for
+  good.
+- The second cut: for a few of the first cuts (`BRODALF_POWER_CUT_SECOND`,
+  2 by default, spread over the barriers; `all` for every one) under
+  `power`, `journal` and `drive-liar`, the state is rebuilt and the
+  command run again in it is recorded with that state as its start, then
+  cut at its end and after each of its barriers under `power` and
+  `journal`: the catalog opens, every copy it counts after the last save
+  is whole, nothing is torn under its real name, nothing there at the
+  cut goes, and what the run again finished lasts.
+- The scenarios, each with the drive as ext4 and as FAT: a first backup,
+  a backup of changes, an encrypted backup, a restore and one with
+  `--keep-both` into a folder with files in the way, a check and
+  `verify --unread`, adding a drive and setting one up again with
+  `--wiped`, recovering the catalog from a drive, a scan (only the
+  catalog's folder may change), `leftovers --remove --yes` (only
+  `.brodalf-tmp` files older than an hour go, never a copy of a file so
+  named), the drive test writing and reading (`CRASHFS_FREE_BYTES` has
+  the recorder tell it the drive has 23 MB free), a new passphrase, a new
+  recovery key with `--sheet`, encrypting the catalog file, and a backup
+  to an extra place. For a new passphrase or recovery key the catalog
+  must open with exactly one of the old and the new secret, a catalog
+  recovered from the drive with one the person has, and with a new
+  recovery key only when a sheet holding it is there, whole.
+  ctest samples 8 points, 1 seed (random states per point for the
+  journal and drive-liar kinds) and 1 second cut, or what
+  `BRODALF_POWER_CUT_POINTS`, `BRODALF_POWER_CUT_SEEDS` and
+  `BRODALF_POWER_CUT_SECOND` say: about 25 minutes on a 4-core Linux
+  machine (at 30 points and 2 second cuts about 50; the seven scenarios
+  there were before took 11 at 30 points). CI's Linux job runs 4 points,
+  no seeds and no second cut (the barriers and a few more, about 10
+  minutes) unless the C core, the command line, third-party code, the
+  test or the build changed, and then the defaults; once a week, and
+  before a release, which is not published unless it passed, 100 points,
+  2 seeds and 4 second cuts, ext4 and FAT in two jobs side by side (about
+  90 minutes each, estimated). `--points 0` takes every point.
 
 What it found in 0.16.0, both on Linux and macOS only (Windows renamed
 written through already; that turned out not to be enough for folders
@@ -716,8 +748,22 @@ both gaps it found when they are put back: a group's data not flushed
 before its renames (102 states fail) and `fsync_up` not walking up (50
 fail).
 
-What it cannot show: what a real disk does with its own cache, NTFS, and
-Windows itself. The model trusts that a flush the disk confirms has
+What it found next, with a drive that ignores flushes and the second
+cut: a backup meeting a temp file kept because a check may yet put it in
+place gave up on that copy ("cannot copy ... to the drive", with no
+reason) instead of taking the next temp name, on every backup until the
+file was cleared, as the look at whether the file was a leftover
+overwrote `errno`; setting a drive up again after a cut that left the ID
+file's temp name as a second name of the ID file wrote the new ID file
+through it, over the damaged one just set aside to keep; and a new
+recovery key whose `--sheet` named a sheet already there, the one holding
+the key that worked, left that key with no sheet when cut between the
+sheet and the catalog's save. All three are fixed, the last by never
+writing a new key's sheet over a file.
+
+What it cannot show: a drive that reorders what it keeps, a PC's own disk
+that ignores flushes, NTFS, and Windows itself. Beyond the drive that
+ignores flushes, the model trusts that a flush the disk confirms has
 happened.
 
 ### Jobs cut short

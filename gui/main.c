@@ -6023,8 +6023,9 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
     return 0;
 }
 
-/* On the worker thread: which drives each full copy is on, by name. */
-static void read_set_names(wchar_t (*on)[160], const drive_list *dl, bd_set_drive *sd, int *nsd)
+/* On the worker thread: which drives each full copy is on, by name. With
+ * add, a drive dl does not have is added to it, without its totals. */
+static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_drive *sd, int *nsd)
 {
     for (int i = 0; i < MAX_SET_BARS; i++) on[i][0] = 0;
     int n = 0;
@@ -6032,6 +6033,7 @@ static void read_set_names(wchar_t (*on)[160], const drive_list *dl, bd_set_driv
     if (bd_backup_set_drives(g_cat, sd, 96, &n) != BD_OK) return;
     if (n > 96) n = 96;
     *nsd = n;
+    for (int i = 0; add && i < n; i++) add_drive_light(dl, sd[i].media_id);
     for (int k = 1; k <= MAX_SET_BARS; k++) {
         int total = 0, seen = 0;
         for (int i = 0; i < n; i++)
@@ -6088,7 +6090,7 @@ static figures *read_figures(void)
     }
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
     f->has_sets = bd_backup_sets(g_cat, f->sets, MAX_SET_BARS, &f->n_sets) == BD_OK;
-    if (f->has_sets) read_set_names(f->set_on, &f->dl, f->sd, &f->nsd);
+    if (f->has_sets) read_set_names(f->set_on, &f->dl, 0, f->sd, &f->nsd);
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     bd_list_sources(g_cat, fig_source_cb, f);
@@ -6096,23 +6098,29 @@ static figures *read_figures(void)
 }
 
 /* On the worker thread, during a backup, right after copies were recorded:
- * the full copies as they are now, for the bars. Read at most once a
- * second, since a backup of many small files records often. */
+ * the full copies as they are now, for the bars. On a big catalog reading
+ * them takes a while (about 0.7 s at 100,000 files), and the backup waits
+ * for it, so they are read again only after twenty times as long as the
+ * last read took, and at least a second apart: the bars cost the backup
+ * about a twentieth of its time at most. The figures read at the end of
+ * the job have them exact. */
 static void post_live_sets(void)
 {
-    static ULONGLONG last;
-    ULONGLONG now = GetTickCount64();
-    if (last && now - last < 1000) return;
-    last = now;
+    static ULONGLONG next;
+    ULONGLONG start = GetTickCount64();
+    if (start < next) return;
+    next = start + 1000;
     sets_msg *m = calloc(1, sizeof(*m));
     if (!m) return;
     if (bd_backup_sets(g_cat, m->sets, MAX_SET_BARS, &m->n) != BD_OK) {
         free(m);
         return;
     }
-    drive_list dl = load_drives();
-    read_set_names(m->on, &dl, m->sd, &m->nsd);
+    drive_list dl = {NULL, 0, 0};
+    read_set_names(m->on, &dl, 1, m->sd, &m->nsd);
     free(dl.items);
+    ULONGLONG end = GetTickCount64(), took = end - start;
+    if (took * 20 > 1000) next = end + took * 20;
     if (!PostMessageW(g_main, WM_APP_SETS, 0, (LPARAM)m)) free(m);
 }
 

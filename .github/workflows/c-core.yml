@@ -11,7 +11,9 @@ name: C core
 # only when the code, the build or the benchmark changed. When what changed
 # cannot be told, everything runs. Once a week (Mondays, 03:17 UTC)
 # everything runs, the Windows profile too, with the power-cut test at 100
-# points, 2 seeds and 4 second cuts.
+# points, 2 seeds and 4 second cuts. The power-cut test on Windows (NTFS,
+# ReFS, FAT32, exFAT) runs short when the C core, src/platform_win32.c,
+# the test or the build changed, and deep once a week and when run by hand.
 on:
   push:
   pull_request:
@@ -206,6 +208,135 @@ jobs:
         run: >-
           python3 tests/crashfs/power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so
           --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --fs ${{ matrix.fs }}
+
+  # The power-cut test on Windows (tests/crashfs/power_cut_win.py): every
+  # change and flush brodalf-cli.exe makes under the catalog's folder, a
+  # restore's destination and the drive is recorded (crashfs_win.dll), and
+  # the states those folders could be in had the power gone at points of
+  # the run are checked, on a drive of each kind Windows formats (a virtual
+  # disk), the catalog on the runner's own NTFS. A short run on a push or a
+  # pull request that changed the C core, src/platform_win32.c, the test,
+  # the build or this workflow (or when what changed cannot be told); a
+  # deep one once a week and when run by hand.
+  #
+  # Time, not yet measured on a runner: the short run checks about 200
+  # different states on each file system (about 240 on NTFS, which also
+  # turns compression on), the deep one about 2,700 (3,300); at the 2 to 4
+  # s a state they took under wine, 4 at a time, about 3 and 40 minutes
+  # beside the build (about 5). Each run's summary gives the real times;
+  # --plan with the same options counts the states without checking them.
+  power-cut-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        fs: [ntfs, refs, fat32, exfat]
+    runs-on: windows-latest
+    timeout-minutes: 330
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed
+        id: changed
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FORCED: ${{ github.event.forced }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: >-
+          bash .github/changed.sh
+          'wincore=src/|cli/|third_party/|tests/crashfs/|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$'
+      # deep: once a week and by hand; short: a push or a pull request that
+      # changed what it tests; none: anything else.
+      - name: How deep
+        id: mode
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          WINCORE: ${{ steps.changed.outputs.wincore }}
+        run: |
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then m=deep
+          elif [ "$WINCORE" = false ]; then m=none
+          else m=short; fi
+          echo "mode=$m" >> "$GITHUB_OUTPUT"
+          echo "Power cuts on Windows: $m"
+          if [ $m = none ]; then echo "Nothing the Windows power-cut test covers changed: not run." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Build
+        if: steps.mode.outputs.mode != 'none'
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
+          cmake --build build --config Release --parallel --target brodalf-cli crashfs_win crashfs_win_run
+      # A virtual disk (expandable: it takes only what is written to it),
+      # formatted as the file system under test and given a drive letter.
+      # ReFS only where this Windows can format it; otherwise it is skipped
+      # and the summary says so.
+      - name: Make the drive's volume
+        id: vol
+        if: steps.mode.outputs.mode != 'none'
+        shell: pwsh
+        env:
+          FS: ${{ matrix.fs }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dir = Join-Path $env:RUNNER_TEMP "pcw-volume"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $used = (Get-PSDrive -PSProvider FileSystem).Name
+          $letter = @([char[]](90..70) | ForEach-Object { [string]$_ } | Where-Object { $used -notcontains $_ })[0]
+          $vhd = Join-Path $dir "drive.vhdx"
+          $script = Join-Path $dir "diskpart.txt"
+          $size = @{ ntfs = 2048; refs = 8192; fat32 = 2048; exfat = 2048 }[$env:FS]
+          $unit = @{ ntfs = "4096"; refs = "4096"; fat32 = "4096"; exfat = "32K" }[$env:FS]
+          $lines = @("create vdisk file=`"$vhd`" maximum=$size type=expandable",
+                     "select vdisk file=`"$vhd`"", "attach vdisk", "create partition primary")
+          if ($env:FS -ne "refs") { $lines += "format fs=$env:FS quick label=PCW unit=$unit" }
+          $lines += "assign letter=$letter"
+          Set-Content -Path $script -Encoding Ascii -Value $lines
+          $out = & diskpart.exe /s $script
+          Write-Host ($out -join "`n")
+          if ($LASTEXITCODE -ne 0) { throw "diskpart failed with exit code $LASTEXITCODE" }
+          if ($env:FS -eq "refs") {
+            for ($i = 0; $i -lt 60 -and -not (Get-Partition -DriveLetter $letter -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+            try {
+              Format-Volume -DriveLetter $letter -FileSystem ReFS -NewFileSystemLabel PCW -Force -Confirm:$false | Out-Null
+            } catch {
+              $why = "ReFS: this runner's Windows could not format a ReFS volume ($_); the ReFS power-cut test is skipped."
+              Write-Host $why
+              $why | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+              "skip=true" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+              exit 0
+            }
+          }
+          for ($i = 0; $i -lt 60 -and -not (Test-Path "${letter}:\"); $i++) { Start-Sleep -Milliseconds 500 }
+          if (-not (Test-Path "${letter}:\")) { throw "${letter}: did not appear" }
+          Get-Volume -DriveLetter $letter | Format-Table DriveLetter, FileSystem, Size, SizeRemaining, AllocationUnitSize
+          "PCW_DRIVE=${letter}:\" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      # Short: 4 points beside the start and the end, 6 of the barriers
+      # (right after a flush in the catalog's folder, a catalog save, a
+      # group of names flushed), 1 seed. Deep: 100 points, every barrier, 2
+      # seeds, as the Linux one. On exFAT, what a flush of the volume's top folder writes out
+      # is not published: it is found out on this runner (--exfat-top
+      # probe, which reads the volume raw) and taken as nothing when it
+      # cannot be told.
+      - name: Power cuts (${{ steps.mode.outputs.mode }})
+        if: steps.mode.outputs.mode != 'none' && steps.vol.outputs.skip != 'true'
+        timeout-minutes: 300
+        shell: bash
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+          FS: ${{ matrix.fs }}
+        run: |
+          set +e
+          if [ "$MODE" = deep ]; then how="--points 100 --seeds 2"; else how="--points 4 --barriers 6 --seeds 1"; fi
+          python tests/crashfs/power_cut_win.py --cli build/Release/brodalf-cli.exe \
+            --pc-root "$RUNNER_TEMP\\pcw" --drive-root "$PCW_DRIVE" --fs "$FS" \
+            $how --jobs 4 --exfat-top probe 2>&1 | tee "$RUNNER_TEMP/pcw.log"
+          rc=${PIPESTATUS[0]}
+          { echo "### Power cuts on $FS ($MODE)"; echo '```'
+            grep -E '^(exFAT|FAIL|ReFS)' "$RUNNER_TEMP/pcw.log" | head -40
+            sed -n '/^Power cuts and crashes on/,$p' "$RUNNER_TEMP/pcw.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
   # Only when started by hand with "release" ticked: publishes the Windows
   # app as release v<version>, if that release does not exist yet, and only

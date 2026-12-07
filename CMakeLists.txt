@@ -295,6 +295,21 @@ if(BRODALF_BUILD_TESTS)
             set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
         endif()
     endif()
+    # Power cuts on Windows: the recorder (tests/crashfs/crashfs_win.c, put
+    # into brodalf-cli.exe before it runs by crashfs_win_run.exe), for
+    # tests/crashfs/power_cut_win.py. That test needs volumes of each kind
+    # made for it, so CI runs it (c-core.yml, power-cut-windows), not ctest.
+    # Never shipped.
+    if(WIN32)
+        add_library(crashfs_win SHARED tests/crashfs/crashfs_win.c)
+        set_target_properties(crashfs_win PROPERTIES PREFIX "")
+        add_executable(crashfs_win_run tests/crashfs/crashfs_win_run.c)
+        target_link_libraries(crashfs_win_run PRIVATE shell32)
+        if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+            target_compile_options(crashfs_win PRIVATE -Wall -Wextra -Wno-unused-parameter)
+            target_compile_options(crashfs_win_run PRIVATE -Wall -Wextra -Wno-unused-parameter)
+        endif()
+    endif()
     # The tests make their folders and the catalogs' working copies in the
     # temp folder: under ctest that is one inside the build folder, made
     # before and removed after them, so a test that stops half way (or one

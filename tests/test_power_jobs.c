@@ -482,6 +482,26 @@ static void test_damaged_id_file(void)
     CHECK(strstr(text, "label=Stick\n") != NULL);
     bd_catalog_close(cat);
 
+    /* Torn after the drive's own ID, the rest zeros (a drive that said a
+     * flush was done before it was): damaged, not another catalog's. */
+    {
+        const char *mu = strstr(text, "media_uuid=");
+        CHECK(mu != NULL);
+        char torn[200];
+        memset(torn, 0, sizeof(torn));
+        if (mu) snprintf(torn, sizeof(torn), "brodalf_media=1\nmedia_uuid=%.36s\n", mu + strlen("media_uuid="));
+        FILE *tf = bd_fopen(idf, "wb");
+        CHECK(tf != NULL);
+        if (tf) { fwrite(torn, 1, sizeof(torn), tf); fclose(tf); }
+        REQUIRE_OK(bd_catalog_open(at("id/c.brodalf"), &cat), NULL);
+        CHECK(bd_media_id_damaged(cat, at("id/drive")) == 1);
+        CHECK(bd_media_connect(cat, at("id/drive"), &other, quiet, NULL) == BD_ERR_NOT_FOUND);
+        CHECK(strstr(bd_catalog_error(cat), "damaged") != NULL);
+        CHECK(bd_media_erased(cat, drive, at("id/drive")) == BD_ERR_FORMAT);
+        CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 1);
+        bd_catalog_close(cat);
+    }
+
     /* Torn as at a power cut while it was written. */
     write_file(idf, "brodalf_media=1\nmedia_uuid=1f0c");
     REQUIRE_OK(bd_catalog_open(at("id/c.brodalf"), &cat), NULL);

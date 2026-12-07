@@ -33,7 +33,10 @@ int bd_media_file_read(const char *path, bd_media_file *mf)
         else if (strcmp(line, "hide_names") == 0) mf->hide_names = strcmp(v, "1") == 0;
     }
     fclose(f);
-    return (magic && strlen(mf->media_uuid) == 36) ? 0 : -1;
+    /* The catalog's ID is written in every one, right after the drive's:
+     * without it the file was cut short (a drive that said a flush was
+     * done before it was leaves the rest zeros), not another catalog's. */
+    return (magic && strlen(mf->media_uuid) == 36 && strlen(mf->catalog_uuid) == 36) ? 0 : -1;
 }
 
 int bd_media_file_state(const char *path, bd_media_file *mf)

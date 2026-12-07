@@ -2861,7 +2861,7 @@ static struct {
     wchar_t where[MAX_PATH * 2]; /* a restore: where it was writing */
     wchar_t key[80];
 } g_cut;
-static int g_cut_told;               /* told this session: the note after a shutdown is not told again for it */
+static int g_cut_told;               /* told for the database open now: the note after a shutdown is not told again for it */
 static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
 static void cut_warning(void);
 static void shadow_left_warning(void);
@@ -23674,6 +23674,7 @@ static void close_database(void)
     g_last_restore[0] = 0;
     g_keys_unsaved = 0;
     memset(&g_cut, 0, sizeof(g_cut));
+    g_cut_told = 0; /* the next database's own cut-short job is its own to tell */
     g_open_note[0] = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;

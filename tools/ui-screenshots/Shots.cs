@@ -1177,6 +1177,10 @@ static class Shots {
 
         // 6. A new disk set up the whole way: named, tested, backed up to.
         Phase("set-up-a-new-disk", SetUpNewDisk);
+
+        // 7. After a job was cut short: what the next start says, and the
+        //    half-written copies left on a drive, which a full check finds.
+        Phase("cut-short", CutShort);
     }
 
     static void SampleDatabase() {
@@ -1479,6 +1483,40 @@ static class Shots {
 
     // A disk BRODALF has never seen plugged in, and set up the whole way:
     // named, tested (written, read back), then backed up to.
+    // A backup cut short by Windows shutting down: the next start notes it.
+    // Copies a copy left half-written (as at a power cut) are on the Blue
+    // drive, over an hour old, so a full check counts them and offers to
+    // remove them.
+    static void CutShort() {
+        Registry("0");
+        using (RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\BRODALF"))
+            k.SetValue("Interrupted", 2, RegistryValueKind.DWord); // 2: backing up
+        string blue = Path.Combine(Path.GetDirectoryName(db), @"Drives\Blue\BRODALF");
+        int made = 0;
+        if (Directory.Exists(blue)) {
+            foreach (string dir in Directory.GetDirectories(blue)) {
+                string docs = Path.Combine(dir, "Documents");
+                string at = Directory.Exists(docs) ? docs : dir;
+                foreach (string name in new string[] { "Budget.xlsx.brodalf-tmp", "Holiday notes.docx.brodalf-tmp" }) {
+                    string p = Path.Combine(at, name);
+                    File.WriteAllText(p, "half of a file");
+                    File.SetLastWriteTime(p, DateTime.Now.AddHours(-3));
+                    made++;
+                }
+                break;
+            }
+        }
+        Start(db);
+        WaitIdle("cut-short-on-opening", 90000);
+        Foreground(main);
+        Shot(main, "cut-short-1-the-next-start");
+        if (made == 0) { Log("no BRODALF folder on the Blue drive: no half-written copies made"); return; }
+        Tab(2);
+        if (!ListSelect("ID_LOCAL_LIST", "Blue")) return;
+        Click("ID_LOCAL_CHECK");
+        Flow("cut-short-2-full-check-of-blue", new int[] { IDYES }, 1, 300);
+    }
+
     static void SetUpNewDisk() {
         Registry("2");
         Start(db);

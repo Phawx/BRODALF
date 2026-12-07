@@ -598,5 +598,9 @@ extern int bd_test_dest_read_only;
 /* Tests only: the file system where a restore writes has this name (FAT
  * ones hold files up to bd_test_fat_limit when that is set). */
 extern const char *bd_test_dest_fs_name;
+/* Tests only: when not 0, flushing a file a backup found on a drive (a
+ * copy it adopts or that is back) or a restore found already there fails
+ * with this errno. */
+extern int bd_test_found_flush_errno;
 
 #endif

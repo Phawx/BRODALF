@@ -422,15 +422,28 @@ back or when the user removes the test data. Answer 67 says BRODALF
 deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
 "Anything that is "test" can be deleted". A version goes to the
 file's usual path when nothing is there; otherwise (an older version's copy,
-a damaged copy, or a file BRODALF did not write) it goes alongside, under
+a damaged copy, or a file this catalog does not know) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if
 that is taken. A copy
 row whose file has gone from the drive is kept and marked missing. A file
 already at the path that the catalog does not know about is adopted if its
-hash matches (for example after a crash before the catalog was saved);
-otherwise it is left alone. It is read as a check reads a copy, what the
-system cached of it dropped first, so a copy adopted (or one marked
-missing that is back) counts as read back. A file whose size or time changed since the scan
+hash matches (for example after a crash before the catalog was saved), or,
+if it is an earlier version of the file that has no copy on the drive (the
+file changed since that crash), adopted as that version's copy, the new
+version going alongside; otherwise it is left alone. A copy left alongside
+is adopted the same way when it is the version being backed up (an earlier
+version's copy left alongside is not looked for). It is read as a check
+reads a copy, what the system cached of it dropped first, so a copy adopted
+(or one marked missing that is back) counts as read back. Such a copy may
+still be in memory only (the run that wrote it stopped before its flush),
+so it is recorded, or counts again, only once its data, its name and the
+folders above it are flushed, the found copies gathered and flushed in
+groups of up to 256 as a group's copies are; one the drive does not
+confirm is not recorded (and not counted as backed up), and the next backup
+finds it again. A restore does the same with a file it finds already where
+it goes: it counts once flushed (one that cannot be opened to write,
+read-only or in use, counts as it is), and one the disk does not confirm is
+counted as failed and compared again next time. A file whose size or time changed since the scan
 is read again, and its new version is recorded and copied.
 
 Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked

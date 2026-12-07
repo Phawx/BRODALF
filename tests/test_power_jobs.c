@@ -5,6 +5,7 @@
 #include "brodalf.h"
 #include "internal.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -254,6 +255,159 @@ static void test_drive_test_cut(void)
     bd_test_drive_test_file_bytes = 0;
 }
 
+/* ---- Copies found on a drive, files found already there ------------------ */
+
+/* How many good copies on the drive the version version_no of the file
+ * named name has, and whether one at a path holding like. */
+static int64_t good_copies(bd_catalog *cat, const char *name, int64_t version_no, const char *like)
+{
+    char sql[1024];
+    snprintf(sql, sizeof(sql),
+             "SELECT COUNT(*) FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+             " WHERE n.name='%s' AND v.version_no=%lld AND c.state='ok' AND c.path_on_media LIKE '%%%s%%'",
+             name, (long long)version_no, like ? like : "");
+    return count_rows(cat, sql);
+}
+
+/* A backup cut short before its catalog was saved: the catalog file as it
+ * was before (as a power cut leaves it), the drive with what was copied. */
+static bd_catalog *backup_cut_short(const char *catalog, const char *before, const char *drive_root, int64_t *drive)
+{
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_open(catalog, &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, drive_root, drive, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(copy_file(catalog, before));
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, *drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied >= 1);
+    bd_catalog_close(cat);
+    CHECK(copy_file(before, catalog));
+    REQUIRE_OK(bd_catalog_open(catalog, &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, drive_root, drive, quiet, NULL), cat);
+    return cat;
+}
+
+/* A copy a backup finds on the drive (one a backup cut short left there
+ * unrecorded, or one marked missing that is back) is recorded only once
+ * it is flushed, and not if the drive does not confirm it; an earlier
+ * version's copy left at the file's place is kept as that version's.
+ * Before: such a copy was recorded as soon as it read back right, which
+ * it may do from memory only (the run that wrote it stopped before its
+ * flush), so a cut after the save lost a copy the catalog counted; and an
+ * earlier version's copy was "a file BRODALF did not write", never
+ * recorded. */
+static void test_found_copies_flushed(void)
+{
+    write_file(at("fd/Src/a.txt"), "alpha");
+    bd_mkdirs(at("fd/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("fd/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("fd/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("fd/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    write_file(at("fd/Src/b.txt"), "bravo");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+
+    /* b.txt's copy is on the drive, unrecorded. */
+    cat = backup_cut_short(at("fd/c.brodalf"), at("fd/before.brodalf"), at("fd/drive"), &drive);
+    CHECK(good_copies(cat, "b.txt", 1, NULL) == 0);
+    log_kept lk = {""};
+    bd_test_found_flush_errno = EIO;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, keep_log, &lk), cat);
+    CHECK(bs.files_failed == 1 && bs.files_already_there == 0 && bs.files_copied == 0);
+    CHECK(strstr(lk.text, "did not confirm") != NULL);
+    CHECK(good_copies(cat, "b.txt", 1, NULL) == 0);
+    bd_test_found_flush_errno = 0;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_failed == 0 && bs.files_already_there == 1 && bs.files_copied == 0);
+    CHECK(good_copies(cat, "b.txt", 1, NULL) == 1);
+
+    /* a.txt's copy, marked missing, is there again. */
+    CHECK(bd_exec(cat, "UPDATE copies SET state='missing' WHERE version_id IN (SELECT v.id FROM versions v"
+                       " JOIN nodes n ON n.id=v.node_id WHERE n.name='a.txt')") == 0);
+    bd_test_found_flush_errno = EIO;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_failed == 1 && bs.files_already_there == 0 && bs.files_copied == 0);
+    CHECK(good_copies(cat, "a.txt", 1, NULL) == 0);
+    bd_test_found_flush_errno = 0;
+    lk.text[0] = '\0';
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, keep_log, &lk), cat);
+    CHECK(bs.files_failed == 0 && bs.files_already_there == 1 && bs.files_copied == 0);
+    CHECK(good_copies(cat, "a.txt", 1, NULL) == 1);
+    CHECK(strstr(lk.text, "counts again") != NULL);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+
+    /* c.txt's first version is on the drive, unrecorded, and the file
+     * changed since: it is kept as the first version's copy, the second
+     * goes alongside. */
+    write_file(at("fd/Src/c.txt"), "charlie");
+    REQUIRE_OK(bd_catalog_open(at("fd/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    cat = backup_cut_short(at("fd/c.brodalf"), at("fd/before.brodalf"), at("fd/drive"), &drive);
+    write_file(at("fd/Src/c.txt"), "charlie, changed");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    lk.text[0] = '\0';
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, keep_log, &lk), cat);
+    CHECK(bs.files_failed == 0 && bs.files_copied == 1 && bs.files_already_there == 0);
+    CHECK(strstr(lk.text, "an earlier version's copy") != NULL);
+    CHECK(strstr(lk.text, "did not write") == NULL);
+    CHECK(good_copies(cat, "c.txt", 1, NULL) == 1 && good_copies(cat, "c.txt", 1, ".versions") == 0);
+    CHECK(good_copies(cat, "c.txt", 2, ".versions") == 1);
+    bd_catalog_close(cat);
+}
+
+static int restore_into(const char *catalog, const char *dest, int flush_errno, bd_restore_stats *rs)
+{
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_open(catalog, &cat), NULL);
+    int64_t drive;
+    REQUIRE_OK(bd_media_connect(cat, at("fd/drive"), &drive, quiet, NULL), cat);
+    bd_test_found_flush_errno = flush_errno;
+    bd_status s = bd_restore(cat, 0, NULL, dest, rs, quiet, NULL);
+    bd_test_found_flush_errno = 0;
+    bd_catalog_close(cat);
+    return s;
+}
+
+/* A file a restore finds already where it goes counts only once flushed
+ * (one that cannot be opened to write counts as it is). Before: it was
+ * counted, and noted as checked so a later run never looked again, from
+ * a read of what may be in memory only. */
+static void test_restore_there_flushed(void)
+{
+    const char *names[] = {"a.txt", "b.txt", "c.txt"};
+    const char *texts[] = {"alpha", "bravo", "charlie, changed"};
+    bd_restore_stats rs;
+    for (int i = 0; i < 3; i++) {
+        char p[64];
+        snprintf(p, sizeof(p), "fd/out1/%s", names[i]);
+        write_file(at(p), texts[i]);
+        snprintf(p, sizeof(p), "fd/out2/%s", names[i]);
+        write_file(at(p), texts[i]);
+    }
+    CHECK(restore_into(at("fd/c.brodalf"), at("fd/out1"), EIO, &rs) == BD_OK);
+    CHECK(rs.files_already_there == 0 && rs.files_failed == 3 && rs.files_cannot_write == 3);
+    CHECK(restore_into(at("fd/c.brodalf"), at("fd/out1"), 0, &rs) == BD_OK);
+    CHECK(rs.files_already_there == 3 && rs.files_failed == 0);
+    CHECK(restore_into(at("fd/c.brodalf"), at("fd/out2"), EACCES, &rs) == BD_OK);
+    CHECK(rs.files_already_there == 3 && rs.files_failed == 0);
+    for (int i = 0; i < 3; i++) {
+        char p[64];
+        snprintf(p, sizeof(p), "fd/out1/%s", names[i]);
+        CHECK(file_is(at(p), texts[i]));
+    }
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -266,6 +420,8 @@ int main(void)
     printf("working in %s\n", base);
 
     test_drive_test_cut();
+    test_found_copies_flushed();
+    test_restore_there_flushed();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

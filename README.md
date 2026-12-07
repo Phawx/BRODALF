@@ -79,8 +79,9 @@ anything new since 0.5.0 on a real PC.** CI builds it with MSVC and runs
 every test on a Windows runner as an administrator: real disk details,
 shadow copies, FAT32 and exFAT volumes, long paths, a network share, a
 crash with an encrypted database open, and the window app driven through
-its tabs, menus and dialogs (in English on every push; in all three
-languages, light and dark, by hand). See
+its tabs, menus and dialogs (in English on every push that changed the
+app or the code under it; in all three languages, light and dark, by
+hand). See
 [Open items](#open-items-what-still-needs-trying-on-a-real-windows-pc).
 
 **0.3.0 was the first build tried on a real Windows PC** (2026-10-04): the
@@ -845,8 +846,8 @@ nothing until it is told.
 
 ## Speed
 
-Measured on GitHub's runners by `tests/bench_many.c` (the **Benchmark**
-step of every CI run): 20,000 small files (a line of text each, 100 to a
+Measured on GitHub's runners by `tests/bench_many.c` (CI's **Benchmark**
+step): 20,000 small files (a line of text each, 100 to a
 folder), then 1 GB in four files of 256 MB, scanned, backed up to a
 folder standing in for a drive, checked and restored. On Windows
 Defender is on, as on a PC. Before is 672e568 (0.15.0 and the fixes
@@ -896,7 +897,8 @@ Where the time went, and what changed (see the
   a fresh 1 MB of memory from the system each time, which on Windows cost
   more than reading a small file. A file now starts with 64 KB.
 - On Windows, a sampling profiler (`tests/prof_win.c`, `BRODALF_PROFILE=1`)
-  prints where each step spends its time; CI runs it on 5,000 files.
+  prints where each step spends its time; CI runs it on 5,000 files, once
+  a week and when started by hand.
 
 Nothing about what is kept changed: the catalog, the layout on the drive
 and the copies are as before, and a drive backed up by 0.15.0 carries on.
@@ -1238,7 +1240,11 @@ on a local machine needs to pick the work up without the chat history.
   [Power cuts](docs/DESIGN.md#power-cuts-and-crashes)), run on every CI
   push. It found two ways a power cut could lose what a backup had
   counted, on Linux and macOS only (Windows writes its renames through
-  already); both are fixed. A check reads copies back a few at once (about
+  already); both are fixed. On Windows, a folder a backup or a restore
+  makes new on a FAT32 or exFAT drive is now made to last (its volume
+  flushed whole, once) before anything in it counts, and the volumes of a
+  group are told apart by their device, not by serial number alone.
+  A check reads copies back a few at once (about
   3x faster for small files), and the catalog's working copy no longer
   waits on the disk (a first scan about a fifth faster). Copying small
   files several at once, and settling a group while the next is copied,
@@ -1335,27 +1341,42 @@ which describes the current implementation.
   `still_missing`, `read_back`, `drive_content`; `power_cut` (Linux:
   power cuts and kills in the middle of a backup, restore, check, a
   drive's setup and a recovery, in a model of the disk, see
-  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes); about 6 minutes on CI);
+  [Power cuts](docs/DESIGN.md#power-cuts-and-crashes); 30 points, about
+  10 minutes; `BRODALF_POWER_CUT_POINTS` and `BRODALF_POWER_CUT_SEEDS`
+  set others);
   and `version_match` (the window app's version in `gui/brodalf.rc` and
   `gui/brodalf.manifest` is the one in `CMakeLists.txt`). A check
   that cannot be set up says "not tried", and fails on CI.
-- CI is `.github/workflows/c-core.yml`: on every push to any branch it
-  builds and tests on ubuntu-latest and windows-latest (MSVC, as an
-  administrator). On Windows it first makes 1 GB FAT32 and exFAT virtual
-  disks and a share of the runner. It uploads `brodalf.exe` and
-  `brodalf-cli.exe` as the `brodalf-windows` artifact.
+- CI is `.github/workflows/c-core.yml`: on every push to any branch and
+  every pull request it builds and tests on ubuntu-latest and
+  windows-latest (MSVC, as an administrator). On Windows it first makes
+  1 GB FAT32 and exFAT virtual disks and a share of the runner, and tests
+  them every time. It uploads `brodalf.exe` and `brodalf-cli.exe` as the
+  `brodalf-windows` artifact. What a push or pull request changed
+  (`.github/changed.sh`, plain git, everything when it cannot tell)
+  decides the slow parts: `power_cut` runs short (4 points beside the
+  points it always cuts, about 3 minutes) unless `src/` (but
+  `platform_win32.c`), `cli/`, `third_party/`, `tests/crashfs/`, `cmake/`
+  or `CMakeLists.txt` changed, and then at 30 points; the **Benchmark**
+  step runs only when the code, the build or the benchmark changed. Once
+  a week (Mondays, 03:17 UTC) everything runs, the profile too, and
+  `power_cut` at 100 points and 2 seeds; a release runs that too and is
+  not published unless it passed.
 - `.github/workflows/ui-screenshots.yml` (**Window app**) drives the
   window app with `tools/ui-screenshots/` through its tabs, menus, dialogs
-  and jobs: in English, light, on every push; in all three languages,
-  light and dark, by hand. It fails on a crash, a hang, an error in the
+  and jobs: in English, light, on every push that changed `gui/`, `src/`,
+  `cli/`, `third_party/`, the build, the screenshot tool or that
+  workflow; in all three languages, light and dark, by hand. It fails on
+  a crash, a hang, an error in the
   app's log, or a step that does not get its window, dialog or job. The
   screenshots are kept as an artifact, and a run started by hand also puts
   them on the `ui-screenshots-images` branch.
 - `tests/bench_many.c` times a scan, a backup, a check and a restore of
   many small files and of a few big ones, and checks the counts; ctest
   runs it with a small number, and CI's **Benchmark** step with 20,000
-  files on Linux and Windows (and, on Windows, again on 5,000 files with
-  the sampling profiler on). The numbers are in [Speed](#speed).
+  files on Linux and Windows when the code, the build or the benchmark
+  changed, and weekly (and, on Windows, weekly and by hand, again on 5,000
+  files with the sampling profiler on). The numbers are in [Speed](#speed).
 - Until 0.3.0, Windows testing was done from Linux: cross-compile with
   `cmake/mingw-w64-x86_64.cmake` (`gcc-mingw-w64-x86-64`) and run under
   `wine64` with `LANG=C.UTF-8`; GUI screenshots were taken with Xvfb,
@@ -1375,7 +1396,8 @@ version number. To ship: merge to `master`, set the version in
 `gui/brodalf.rc` and the assembly version, x.y.z.0, in
 `gui/brodalf.manifest`; the `version_match` test fails until the three
 agree), update `.github/release-notes.md`, then **Actions > C
-core > Run workflow** on `master` with **release** ticked. That publishes
+core > Run workflow** on `master` with **release** ticked. Once the
+builds, their tests and the long power-cut run have passed, that publishes
 `vx.y.z`, if it does not exist yet, with the zip of the two exes plus this
 README and THIRD-PARTY-NOTICES.txt, the NSIS installer built from
 `installer/brodalf.nsi`, and the release notes. The exes are unsigned.

@@ -5,6 +5,8 @@
  *     firmware, serial, bus. Works without administrator rights.
  *   - IOCTL_DISK_GET_DRIVE_GEOMETRY_EX: disk size.
  *   - StorageDeviceTemperatureProperty (Windows 10+): temperature.
+ *   - StorageDeviceWriteCacheProperty: whether the disk keeps a write cache
+ *     it says it cannot be told to write out (warned of, not stored).
  *   - IOCTL_STORAGE_PREDICT_FAILURE: the drive's own failure prediction and,
  *     for ATA and SATA drives only, the SMART attribute table (no
  *     administrator needed). For NVMe, SCSI, USB and other buses the
@@ -155,7 +157,21 @@ typedef struct {
     bd_temperature_info TemperatureInfo[1];
 } bd_temperature_descriptor;
 
+/* STORAGE_WRITE_CACHE_PROPERTY, as winioctl.h has it. */
+typedef struct {
+    DWORD Version;
+    DWORD Size;
+    DWORD WriteCacheType;
+    DWORD WriteCacheEnabled; /* 2: WriteCacheEnabled */
+    DWORD WriteCacheChangeable;
+    DWORD WriteThroughSupported;
+    BOOLEAN FlushCacheSupported;
+    BOOLEAN UserDefinedPowerProtection;
+    BOOLEAN NVCacheEnabled;
+} bd_write_cache;
+
 #define BD_PROP_DEVICE 0
+#define BD_PROP_WRITE_CACHE 4 /* StorageDeviceWriteCacheProperty */
 #define BD_PROP_PROTOCOL_SPECIFIC 50
 #define BD_PROP_TEMPERATURE 52 /* StorageDeviceTemperatureProperty (55 is StorageDeviceAttributesProperty) */
 #define BD_PROTOCOL_NVME 3
@@ -213,6 +229,17 @@ static void read_identity(HANDLE h, bd_drive_hw *hw, int *bus_type)
         copy_trim(tmp, sizeof(tmp), hw->model + strlen(hw->vendor), strlen(hw->model + strlen(hw->vendor)));
         snprintf(hw->model, sizeof(hw->model), "%s", tmp);
     }
+}
+
+/* The disk says its own write cache is on and that it cannot be told to
+ * write it out: a flush then ends at the disk, not on what it stores to. */
+static void read_write_cache(HANDLE h, bd_drive_hw *hw)
+{
+    bd_write_cache wc;
+    memset(&wc, 0, sizeof(wc));
+    int got = query_property(h, BD_PROP_WRITE_CACHE, NULL, 0, &wc, sizeof(wc));
+    if (got >= (int)offsetof(bd_write_cache, UserDefinedPowerProtection) && wc.WriteCacheEnabled == 2)
+        hw->cache_no_flush = !wc.FlushCacheSupported;
 }
 
 static void read_temperature(HANDLE h, bd_drive_hw *hw)
@@ -360,6 +387,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
         CloseHandle(h);
         return known ? 0 : -1;
     }
+    read_write_cache(h, hw);
     read_temperature(h, hw);
 
     int predicted = 0;

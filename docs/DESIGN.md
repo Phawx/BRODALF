@@ -797,6 +797,12 @@ NVMe disks only the NVMe health log page through the protocol-specific query; an
 administrator rights, `SMART_RCV_DRIVE_DATA`. Health is "failing" when the
 drive predicts failure, "warning" with any reallocated, pending or
 unreadable sectors, NVMe critical-warning bits or 100% wear, else "good".
+The write-cache property (`StorageDeviceWriteCacheProperty`, 4) is read
+too: a drive that says its write cache is on and that it cannot write it
+out on request (`FlushCacheSupported` false) is warned of in the log when
+it is set up or plugged in, since a power cut or pulling it out right
+after a backup can lose its last copies. That reading is not kept in the
+database (`bd_drive_hw.cache_no_flush`).
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
 changes under the same UUID is logged. The disk each backup root is on
 (`root_disks`, so a drive on that disk does not count) is read only as far

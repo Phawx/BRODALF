@@ -1503,6 +1503,11 @@ typedef struct {
     int64_t uncorrectable_sectors;
     int percent_used;        /* SSD wear, 0-100+ */
     char note[160];
+    /* Windows: the disk says its own write cache is on and that it cannot
+     * be told to write it out, so a flush may leave the last writes in it.
+     * Not kept in the database: warned of when the drive is set up or
+     * plugged in. */
+    int cache_no_flush;
 } bd_drive_hw;
 
 typedef struct {

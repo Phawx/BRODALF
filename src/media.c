@@ -377,6 +377,14 @@ static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, b
         bd_media_store_hw(cat, media_id, &hw, log, log_ctx);
         bd_refresh_uncounted(cat);
     }
+    /* Set up or plugged in: said each time, to the job's log, or where
+     * there is none (setting a drive up) to the app's. */
+    const char *cache = "this drive does not say it can write out its cache on request; a power cut or pulling it out "
+                        "right after a backup can lose its last copies";
+    if (rc == 0 && hw.cache_no_flush) {
+        if (log) bd_logf(log, log_ctx, "%s: %s", root, cache);
+        else bd_applog("%s: %s", root, cache);
+    }
 }
 
 static bd_status set_text(bd_catalog *cat, const char *sql, int64_t media_id, const char *text)

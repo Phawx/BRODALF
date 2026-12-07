@@ -2202,10 +2202,13 @@ static int restore_mode(const bd_restore_opts *opts)
 #define RESTORE_VERSION BD_SQL_RESTORE_VERSION("n")
 
 /* Is there a good copy of the version (?1), or of any version of the file
- * (?2), anywhere: then it is on drives not plugged in. */
+ * (?2), anywhere: then it is on drives not plugged in. Two lookups, each
+ * through an index: one query with OR across the two tables read every
+ * copy for each file that has none, so a restore with its drives away
+ * took four times as long each time the files doubled. */
 #define ANY_COPY_SQL                                                                                    \
-    "SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id WHERE c.state='ok' AND (c.version_id=?1 OR v.node_id=?2)" \
-    " LIMIT 1"
+    "SELECT 1 WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=?1 AND c.state='ok')"             \
+    " OR EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok')"
 
 /* The drives not plugged in, and not marked lost or broken, that hold a
  * good copy of the version (?1): a file whose copies here cannot be read

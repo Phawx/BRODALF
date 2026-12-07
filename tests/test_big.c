@@ -261,6 +261,18 @@ int main(int argc, char **argv)
     free(dc.path);
     timed("compare Blue's database copy");
 
+    /* A restore with every drive away: each file waits for a drive, and
+     * telling that from a file never backed up looks up its copies, not
+     * every copy there is (0.16.0 did: 20 s at 20,000 files, an estimated
+     * 8 minutes at 100,000). */
+    bd_media_disconnect(cat, blue);
+    bd_media_disconnect(cat, red);
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore(cat, src, "", at("restored"), &rs, quiet, NULL), cat);
+    timed("restore with every drive away");
+    CHECK(rs.files_restored == 0 && rs.files_failed == 0 && rs.files_no_copy == 0);
+    CHECK(rs.files_offline == n - n / 100);
+
     bd_catalog_close(cat);
     remove_tree(base);
     if (failures) {

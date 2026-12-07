@@ -35,6 +35,12 @@ static char *dup_native(const char *path)
     return p;
 }
 
+/* Why the last call failed, never 0. */
+static int why(void)
+{
+    return errno ? errno : EIO;
+}
+
 static void fill_stat(const struct stat *sb, bd_stat_t *st)
 {
     memset(st, 0, sizeof(*st));
@@ -163,10 +169,156 @@ int bd_mkdirs(const char *path)
     return rc;
 }
 
+/* The folder part of a path, in a new string ("/a/b" for "/a/b/c"). */
+static char *parent_of(const char *path)
+{
+    const char *slash = strrchr(path, '/');
+    if (!slash) return strdup(".");
+    if (slash == path) return strdup("/");
+    char *d = malloc((size_t)(slash - path) + 1);
+    if (d) {
+        memcpy(d, path, (size_t)(slash - path));
+        d[slash - path] = '\0';
+    }
+    return d;
+}
+
+/* Folders already written out by one call (fsync_up). */
+typedef struct {
+    char **v;
+    size_t n, cap;
+} folder_set;
+
+static int folder_set_has(const folder_set *s, const char *p)
+{
+    for (size_t i = 0; i < s->n; i++)
+        if (strcmp(s->v[i], p) == 0) return 1;
+    return 0;
+}
+
+/* Takes p (freed when it cannot be kept). */
+static void folder_set_add(folder_set *s, char *p)
+{
+    if (s->n == s->cap) {
+        size_t cap = s->cap ? s->cap * 2 : 16;
+        char **v = realloc(s->v, cap * sizeof(*v));
+        if (!v) { free(p); return; }
+        s->v = v;
+        s->cap = cap;
+    }
+    s->v[s->n++] = p;
+}
+
+static void folder_set_free(folder_set *s)
+{
+    for (size_t i = 0; i < s->n; i++) free(s->v[i]);
+    free(s->v);
+    s->v = NULL;
+    s->n = s->cap = 0;
+}
+
+/* fsync the folder at path: 0, or why it could not be (an errno value). */
+static int fsync_folder(const char *path)
+{
+    errno = 0;
+    int fd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0) return why();
+    int e = fsync(fd) != 0 ? why() : 0;
+    close(fd);
+    return e;
+}
+
+/* Write out the names in the folder dir and in every folder above it on
+ * the same file system, up to its top, skipping (and stopping at) one in
+ * done. A folder's own name is in the folder above it: a file in a folder
+ * that bd_mkdirs made new lasts only when that folder's name, and the name
+ * of each new folder above it, lasts too. Without a log (FAT and exFAT),
+ * writing out the folder a file is in does not write out those. Folders
+ * that are there already cost little: nothing in them waits. A folder
+ * above dir that cannot be opened to read is where this stops: nothing of
+ * BRODALF's is made in one. 0, or why dir or one above it could not be
+ * written out (an errno value). */
+static int fsync_up(const char *dir, folder_set *done)
+{
+    char *cur = realpath(dir, NULL);
+    if (!cur) cur = strdup(dir);
+    if (!cur) return ENOMEM;
+    int e = 0, first = 1;
+    dev_t dev = 0;
+    while (cur) {
+        if (folder_set_has(done, cur)) { free(cur); break; }
+        struct stat sb;
+        if (stat(cur, &sb) != 0) {
+            if (first) e = why();
+            free(cur);
+            break;
+        }
+        if (!first && sb.st_dev != dev) { free(cur); break; } /* the one below was the top */
+        dev = sb.st_dev;
+        int fe = fsync_folder(cur);
+        if (fe && (first || (fe != EACCES && fe != EPERM))) e = fe;
+        if (fe && !first && (fe == EACCES || fe == EPERM)) { free(cur); break; }
+        char *up = strcmp(cur, "/") == 0 ? NULL : parent_of(cur);
+        folder_set_add(done, cur);
+        cur = up;
+        first = 0;
+    }
+    return e;
+}
+
+/* After a rename: the new name lasts (its folder and each one above it,
+ * fsync_up), and so does the old one's going (its folder). As on Windows,
+ * where renames are written through. A file system that cannot write out
+ * a folder at all (EINVAL, ENOTSUP) keeps what it keeps: not an error. */
+static int rename_lasts(const char *a, const char *b)
+{
+    folder_set done = {0};
+    char *db = parent_of(b), *da = parent_of(a);
+    int e = db ? fsync_up(db, &done) : ENOMEM;
+    if (!e && da) {
+        char *ra = realpath(da, NULL);
+        const char *f = ra ? ra : da;
+        if (!folder_set_has(&done, f)) e = fsync_folder(f);
+        free(ra);
+    }
+    free(db);
+    free(da);
+    folder_set_free(&done);
+    if (e == EINVAL || e == ENOTSUP || e == EOPNOTSUPP || e == ENOSYS) e = 0;
+    if (e) errno = e;
+    return e ? -1 : 0;
+}
+
+/* bd_rename_noreplace without waiting on the disk (bd_settle_files writes
+ * out a group's new names together). */
+static int rename_noreplace_now(const char *a, const char *b)
+{
+    /* link() fails if the target exists, which gives no-replace semantics
+     * on filesystems that support hard links; fall back to a check. */
+    if (link(a, b) == 0) return unlink(a) == 0 ? 0 : -1;
+    if (errno == EEXIST) return -1;
+    struct stat sb;
+    if (lstat(b, &sb) == 0) {
+        errno = EEXIST;
+        return -1;
+    }
+    return rename(a, b) == 0 ? 0 : -1;
+}
+
+/* rename_noreplace_now for a from that may still have \ in it. */
+static int rename_noreplace_now_native(const char *from, const char *b)
+{
+    char *a = dup_native(from);
+    int rc = a ? rename_noreplace_now(a, b) : -1;
+    free(a);
+    return rc;
+}
+
 int bd_rename_replace(const char *from, const char *to)
 {
     char *a = dup_native(from), *b = dup_native(to);
     int rc = (a && b) ? rename(a, b) : -1;
+    if (rc == 0) rc = rename_lasts(a, b);
     free(a);
     free(b);
     return rc == 0 ? 0 : -1;
@@ -175,17 +327,8 @@ int bd_rename_replace(const char *from, const char *to)
 int bd_rename_noreplace(const char *from, const char *to)
 {
     char *a = dup_native(from), *b = dup_native(to);
-    int rc = -1;
-    if (a && b) {
-        /* link() fails if the target exists, which gives no-replace semantics
-         * on filesystems that support hard links; fall back to a check. */
-        if (link(a, b) == 0) {
-            rc = unlink(a) == 0 ? 0 : -1;
-        } else if (errno != EEXIST) {
-            struct stat sb;
-            if (lstat(b, &sb) != 0) rc = rename(a, b) == 0 ? 0 : -1;
-        }
-    }
+    int rc = (a && b) ? rename_noreplace_now(a, b) : -1;
+    if (rc == 0) rc = rename_lasts(a, b);
     free(a);
     free(b);
     return rc;
@@ -308,12 +451,6 @@ static int syncfs_trusted(int fd)
 }
 #endif
 
-/* Why the last call failed, never 0. */
-static int why(void)
-{
-    return errno ? errno : EIO;
-}
-
 /* Many files on one file system: one syncfs writes them all out, names
  * and folders included, and has the disk write out its cache, where an
  * fsync each would wait on the disk once per file. A file that is not
@@ -399,20 +536,6 @@ int bd_fsync_dir(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
-/* The folder part of a path, in a new string ("/a/b" for "/a/b/c"). */
-static char *parent_of(const char *path)
-{
-    const char *slash = strrchr(path, '/');
-    if (!slash) return strdup(".");
-    if (slash == path) return strdup("/");
-    char *d = malloc((size_t)(slash - path) + 1);
-    if (d) {
-        memcpy(d, path, (size_t)(slash - path));
-        d[slash - path] = '\0';
-    }
-    return d;
-}
-
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
 {
     for (size_t i = 0; i < n; i++) {
@@ -431,7 +554,7 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
         struct stat sb;
         errno = 0;
         if (b && lstat(b, &sb) == 0) result[i] = 1;
-        else if (bd_rename_noreplace(from[i], to[i]) == 0) { result[i] = 0; renamed++; }
+        else if (b && rename_noreplace_now_native(from[i], b) == 0) { result[i] = 0; renamed++; }
         else {
             int e = why();
             if (b && lstat(b, &sb) == 0) result[i] = 1;
@@ -457,25 +580,26 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
         free(done);
         free(f2);
         if (!tried) {
+            /* Each folder that got a new name, and the folders above it
+             * (fsync_up): one of them may be new too. */
             ok = 1;
+            folder_set seen = {0};
             char *last = NULL;
             for (size_t i = 0; i < n; i++) {
                 if (result[i] != 0) continue;
                 char *native = dup_native(to[i]);
                 char *dir = native ? parent_of(native) : NULL;
                 free(native);
-                if (dir && (!last || strcmp(dir, last) != 0)) {
-                    int fd = open(dir, O_RDONLY | O_DIRECTORY);
-                    if (fd < 0 || fsync(fd) != 0) ok = 0;
-                    if (fd >= 0) close(fd);
+                if (!dir) ok = 0;
+                else if (last && strcmp(dir, last) == 0) free(dir);
+                else {
+                    if (fsync_up(dir, &seen) != 0) ok = 0;
                     free(last);
                     last = dir;
-                } else {
-                    free(dir);
                 }
-                if (!dir) ok = 0;
             }
             free(last);
+            folder_set_free(&seen);
         }
         if (!ok)
             for (size_t i = 0; i < n; i++) if (result[i] == 0) result[i] = -2;

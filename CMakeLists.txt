@@ -241,6 +241,26 @@ if(BRODALF_BUILD_TESTS)
     # Fails in minutes, not after an hour, if a query goes back to reading
     # the database once per file.
     set_tests_properties(big_database PROPERTIES TIMEOUT 600)
+    # Power cuts (Linux): every change a run of brodalf-cli makes to the
+    # disk is recorded (tests/crashfs/crashfs.c, loaded with LD_PRELOAD),
+    # then the run is cut short at many points and the disk rebuilt as a
+    # power cut or a pulled drive could leave it, on ext4 and on FAT. In
+    # each state the catalog must open, the drive check what the catalog
+    # counts, a second run finish, and a restore give the files back
+    # (tests/crashfs/power_cut.py; run it by hand with --points 0 for every
+    # point).
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_Interpreter_FOUND)
+            add_library(crashfs SHARED tests/crashfs/crashfs.c)
+            target_link_libraries(crashfs PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+            add_test(NAME power_cut
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py
+                             --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
+                             --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut --points 30 --seeds 1)
+            set_tests_properties(power_cut PROPERTIES TIMEOUT 1800)
+        endif()
+    endif()
     # The tests make their folders and the catalogs' working copies in the
     # temp folder: under ctest that is one inside the build folder, made
     # before and removed after them, so a test that stops half way (or one

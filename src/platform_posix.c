@@ -536,6 +536,11 @@ int bd_fsync_dir(const char *path)
     return rc == 0 ? 0 : -1;
 }
 
+void bd_test_folder_flushes(long *done, long *unsupported, long *failed)
+{
+    *done = *unsupported = *failed = 0;
+}
+
 int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
 {
     for (size_t i = 0; i < n; i++) {

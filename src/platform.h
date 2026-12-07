@@ -154,8 +154,19 @@ int bd_fsync_paths(char **paths, size_t n, int *failed);
 void bd_drop_cached(const char *path);
 
 /* Make renames and new names in a folder durable: fsync on the folder on
- * POSIX; a no-op on Windows, where bd_rename_* write through. */
+ * POSIX. On Windows, where bd_rename_* write through, only the folders
+ * bd_mkdirs made new on a drive that keeps no log of them (FAT, exFAT)
+ * wait: their volume is flushed whole, as bd_rename_* and
+ * bd_settle_files do before they return. */
 int bd_fsync_dir(const char *path);
+
+/* Tests: how often a volume was flushed whole through its top folder so
+ * that the folders bd_mkdirs made on it last (Windows, local drives other
+ * than NTFS and ReFS): done; not done by the drive (it says it cannot, so
+ * the folders are left to it, as they always were); failed (then nothing in
+ * them was counted). Always 0 elsewhere, where a folder is written out by
+ * an fsync of the folder above it. */
+void bd_test_folder_flushes(long *done, long *unsupported, long *failed);
 
 /* Give a group of closed files their own names: first
  * their data goes to the disk (as bd_fsync_paths), then each from[i] is

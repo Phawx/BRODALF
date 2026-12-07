@@ -17,11 +17,15 @@
  * gives it, and the allocation unit; a backup to it and a restore from it
  * with modified times kept (to two seconds, as Windows stores them on
  * FAT32 and exFAT),
- * and a backup root on it. A file of 4 GiB planned out of a FAT32 drive,
- * never written, but not out of an exFAT one. A path near 260 characters
- * whose copy on the drive and restore are longer. A backup root on the
- * share found, then missing when the share is removed (nothing marked
- * deleted), and found again. */
+ * and a backup root on it. The backup and the restore onto it make nested
+ * folders new there: each must flush the volume whole through its top
+ * folder before what is in them counts, and a flush the drive does not do
+ * or that fails fails the test, which so says whether that flush works on
+ * FAT32 and exFAT; a restore onto NTFS flushes none. A file of 4 GiB
+ * planned out of a FAT32 drive, never written, but not out of an exFAT
+ * one. A path near 260 characters whose copy on the drive and restore are
+ * longer. A backup root on the share found, then missing when the share
+ * is removed (nothing marked deleted), and found again. */
 #include "brodalf.h"
 #include "internal.h"
 #include "test_tree.h"
@@ -213,6 +217,24 @@ static char *copies_dir(bd_catalog *cat, const char *drive_root, const char *roo
 
 /* ---- One volume ----------------------------------------------------------- */
 
+/* The flushes of a whole volume through its top folder, which make the
+ * folders BRODALF made on a FAT32 or exFAT drive last, since the last
+ * call: printed, and how many were done, not done by the drive, failed. */
+typedef struct { long done, unsupported, failed; } folder_flushes;
+
+static folder_flushes flushes_since(folder_flushes *last, const char *root, const char *what)
+{
+    folder_flushes now, d;
+    bd_test_folder_flushes(&now.done, &now.unsupported, &now.failed);
+    d.done = now.done - last->done;
+    d.unsupported = now.unsupported - last->unsupported;
+    d.failed = now.failed - last->failed;
+    printf("  %s: %s flushed the volume whole %ld time(s); not done by the drive %ld, failed %ld\n", root, what, d.done,
+           d.unsupported, d.failed);
+    *last = now;
+    return d;
+}
+
 #define N_SMALL 20
 
 static void test_volume(const char *label, const char *root, const char *want_fs, const char *unit_env, int64_t time_step)
@@ -276,7 +298,13 @@ static void test_volume(const char *label, const char *root, const char *want_fs
     CHECK(pv.free_is_current && pv.free_bytes == wfree);
     int64_t before = wfree;
     bd_backup_stats bs;
+    /* The backup makes Src and Src/small new on the drive: before their
+     * copies count, the volume is flushed whole. */
+    folder_flushes fl, got;
+    bd_test_folder_flushes(&fl.done, &fl.unsupported, &fl.failed);
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    got = flushes_since(&fl, root, "the backup");
+    CHECK(got.done >= 1 && got.unsupported == 0 && got.failed == 0);
     CHECK(bs.files_copied == N_SMALL + 1 && bs.files_failed == 0 && bs.files_too_big == 0);
     windows_space(root, &wfree, &wtotal, &unit);
     /* Each small file takes a whole allocation unit there, whatever its
@@ -304,17 +332,24 @@ static void test_volume(const char *label, const char *root, const char *want_fs
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 0 && bs.files_failed == 0);
 
-    /* Restored to an NTFS folder: the times exactly as they were. */
+    /* Restored to an NTFS folder: the times exactly as they were. NTFS
+     * keeps its new folders in its log: no volume flushed for them. */
     bd_restore_stats rs;
+    flushes_since(&fl, root, "what came between");
     REQUIRE_OK(bd_restore(cat, src, "", at("restored"), &rs, quiet, NULL), cat);
+    got = flushes_since(&fl, root, "a restore to NTFS");
+    CHECK(got.done == 0 && got.unsupported == 0 && got.failed == 0);
     CHECK(rs.files_failed == 0 && rs.files_restored == N_SMALL + 1);
     CHECK(file_equals(at("restored/doc.txt"), "a document with its own modified time"));
     CHECK(time_of(at("restored/doc.txt")) == t_doc);
     CHECK(time_of(at("restored/small/s07.txt")) == t_small + 7 * 1000000000LL);
 
-    /* Restored onto the volume itself: as closely as it stores them. */
+    /* Restored onto the volume itself: as closely as it stores them. The
+     * restore makes brodalf-test-restored and small in it new: flushed. */
     char *here = bd_sprintf("%sbrodalf-test-restored", root);
     REQUIRE_OK(bd_restore(cat, src, "", here, &rs, quiet, NULL), cat);
+    got = flushes_since(&fl, root, "a restore onto it");
+    CHECK(got.done >= 1 && got.unsupported == 0 && got.failed == 0);
     CHECK(rs.files_failed == 0 && rs.files_restored == N_SMALL + 1);
     char *here_doc = bd_sprintf("%s/doc.txt", here);
     CHECK(file_equals(here_doc, "a document with its own modified time"));

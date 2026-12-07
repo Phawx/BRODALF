@@ -428,8 +428,28 @@ few waits on the disk as the system allows:
   writing it out to the last rename writes every rename before it. FAT,
   exFAT and network shares keep no such log, so there each file is
   renamed written through (`MOVEFILE_WRITE_THROUGH`).
+  That writes out a file's own name in its folder, but not the name of a
+  folder made new above it, and on FAT and exFAT a flush of any folder
+  but the top one does nothing. So `bd_mkdirs` notes the volume when it
+  made a folder on a local drive that is not NTFS or ReFS, and before
+  anything in such a folder counts (the group's last step, a single
+  rename, `bd_fsync_dir`) that volume is flushed whole, once, through a
+  handle to its top folder (`\\?\Volume{...}\`, opened to add files): the
+  FAT driver then writes out every folder, the allocation table and the
+  files, and the disk its cache, with no administrator rights. Threads
+  share it: a flush begun after the folders were made serves them all. A
+  drive that says it cannot do that (`ERROR_INVALID_FUNCTION`,
+  `ERROR_NOT_SUPPORTED`, `ERROR_INVALID_PARAMETER`, or a top folder that
+  cannot be opened to write) is left as before, and counted; any other
+  failure, and nothing of the group on that volume counts. NTFS and ReFS
+  log new folders and need none of this; a share is the server's to keep.
+  `windows_volumes` checks on CI that a backup and a restore into new
+  folders on FAT32 and exFAT flush, and that the flush works there.
   A group that spans volumes (a drive mounted in a folder) is flushed
-  volume by volume, each its own way.
+  volume by volume, each its own way. Volumes are told apart by serial
+  number and by the device Windows names (`\Device\HarddiskVolume5`, a
+  share's server and share), since a volume cloned from another keeps
+  the other's serial number.
 - Linux on ext4, XFS or btrfs with Linux 5.8 or later: one `syncfs` for
   the data and one for the names. There `syncfs` has the disk write out
   its cache and reports a write that failed; before 5.8 it reported
@@ -485,7 +505,8 @@ leaves out is marked deleted, for the user to keep tracking or forget.
 ## Power cuts and crashes
 
 `tests/crashfs/` cuts the power under BRODALF, in a model, on Linux (the
-`power_cut` test, run by ctest and so on every CI push):
+`power_cut` test, run by ctest and so on every CI push, see below for
+how many points):
 
 - `crashfs.c` is put in front of `brodalf-cli` (`LD_PRELOAD`) and records,
   in order, every change it makes in the folders watched (the drive, a
@@ -495,11 +516,14 @@ leaves out is marked deleted, for the user to keep tracking or forget.
   record happen under one lock, so threads still give one order. With
   `CRASHFS_FSTYPE=fat` it says the drive is FAT, so the path for file
   systems without a log runs.
-- `power_cut.py` runs a scenario once with the recorder, then picks up to
-  40 points in the record (the start, the end, each moment a file got its
-  real name in the catalog's folder or a destination, then moments around
-  flushes and names on the drive) and builds what the disk could hold had
-  the power gone there: every change made so far (`kill`: the program was
+- `power_cut.py` runs a scenario once with the recorder, then picks points
+  in the record: always the start, the end and the moment right after
+  each barrier (each flush in the catalog's folder, each catalog save
+  renamed into place, each group's new names flushed), where a flush left
+  out shows and a sampled point rarely lands; and `--points` more,
+  sampled (each moment a file got its real name in the catalog's folder
+  or a destination, then moments around flushes and names on the drive).
+  For each it builds what the disk could hold had the power gone there: every change made so far (`kill`: the program was
   killed, the system kept what it wrote); only what an `fsync`, an `fsync`
   of the folder or a `syncfs` made last (`power`, the worst a file system
   without a log may do); every change of names and folders but only the
@@ -516,12 +540,21 @@ leaves out is marked deleted, for the user to keep tracking or forget.
   scratch files).
 - The scenarios: a first backup, a backup of changes, a restore, a check,
   adding a drive, recovering the catalog from a drive, and an encrypted
-  backup; each with the drive as ext4 and as FAT. ctest and CI run 30
-  points each (`--points 30 --seeds 1`, about 6 minutes on CI); `--points 0`
-  takes every point.
+  backup; each with the drive as ext4 and as FAT. ctest samples 30
+  points and 1 seed (random states per point for the journal kinds), or
+  what `BRODALF_POWER_CUT_POINTS` and `BRODALF_POWER_CUT_SEEDS` say:
+  about 40 points per scenario and file system, and 10 minutes on a
+  4-core Linux machine.
+  CI's Linux job runs 4 points and no seeds (the barriers and a few more,
+  about 3 minutes) unless the C core, the command line, third-party code,
+  the test or the build changed, and then 30; once a week, and before a
+  release, which is not published unless it passed, 100 points and 2
+  seeds (about 30 minutes). `--points 0` takes every point.
 
 What it found in 0.16.0, both on Linux and macOS only (Windows renamed
-written through already): on FAT, the folders a backup made new on the
+written through already; that turned out not to be enough for folders
+made new on FAT and exFAT, see the copies above, which the model, being
+Linux, cannot show): on FAT, the folders a backup made new on the
 drive were never written out, so a power cut after the catalog's save
 could lose every copy it counted (a check found 0 of 304); and adding a
 drive could save a catalog that knew the drive while the drive's ID file
@@ -531,6 +564,10 @@ above). A change made on purpose to break it is caught: with a group's
 data no longer flushed, copies and restored files turn up whole-named but
 empty (78 states of a first backup and a restore fail); with the catalog's
 save no longer flushed, 116 states of a drive's setup and of backups fail.
+With the points after each barrier always cut, CI's short run catches
+both gaps it found when they are put back: a group's data not flushed
+before its renames (102 states fail) and `fsync_up` not walking up (50
+fail).
 
 What it cannot show: what a real disk does with its own cache, NTFS, and
 Windows itself. The model trusts that a flush the disk confirms has

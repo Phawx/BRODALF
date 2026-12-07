@@ -248,7 +248,8 @@ if(BRODALF_BUILD_TESTS)
     # each state the catalog must open, the drive check what the catalog
     # counts, a second run finish, and a restore give the files back
     # (tests/crashfs/power_cut.py; run it by hand with --points 0 for every
-    # point).
+    # point). 30 points and 1 seed, unless BRODALF_POWER_CUT_POINTS and
+    # BRODALF_POWER_CUT_SEEDS say otherwise (CI's short run on every push).
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
@@ -257,7 +258,7 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME power_cut
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py
                              --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
-                             --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut --points 30 --seeds 1)
+                             --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
             set_tests_properties(power_cut PROPERTIES TIMEOUT 1800)
         endif()
     endif()

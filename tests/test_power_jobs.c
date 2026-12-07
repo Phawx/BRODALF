@@ -240,16 +240,52 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
     CHECK(ti.state == BD_DRIVE_TEST_NONE && !ti.failed && ti.files_on_drive == 0);
 
-    /* Test data that is there but reads back wrong still fails the drive;
-     * one file gone of several is wrong too. */
+    /* One test file gone of several, the others read back right: gone
+     * too, not read back wrong (as a cut while an earlier test's files
+     * were removed left it, before the fix). The rest goes with it. */
     REQUIRE_OK(bd_drive_test_write(cat, drive, &st, quiet, NULL), cat);
-    char one[1300];
+    char one[1300], other[1300];
     snprintf(one, sizeof(one), "%s/test-00002.bin", test_dir);
+    snprintf(other, sizeof(other), "%s/test-00003.bin", test_dir);
     CHECK(bd_remove(one) == 0);
+    CHECK(bd_drive_test_read(cat, drive, &st, quiet, NULL) == BD_ERR_NOT_FOUND);
+    CHECK(st.data_gone && !st.passed && st.bytes_bad == 0 && st.files_left == 0);
+    REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
+    CHECK(ti.state == BD_DRIVE_TEST_NONE && !ti.failed && ti.files_on_drive == 0);
+
+    /* A new test over one that waits: the waiting one is forgotten, and
+     * saved so, before its files go. */
+    REQUIRE_OK(bd_drive_test_write(cat, drive, &st, quiet, NULL), cat);
+    snap_at rm = {"removed ", at("dt/c.brodalf"), at("dt/at-removed.brodalf"), test_dir, 0, 0};
+    REQUIRE_OK(bd_drive_test_write(cat, drive, &st, snap_log, &rm), cat);
+    CHECK(rm.taken && rm.files_then == 0);
+    CHECK(saved_test_state(at("dt/at-removed.brodalf"), drive, NULL) == BD_DRIVE_TEST_NONE);
+
+    /* Test data that is there but reads back wrong still fails the drive,
+     * though another of its files is gone. */
+    CHECK(bd_remove(other) == 0);
+    write_file(one, "not what was written");
     REQUIRE_OK(bd_drive_test_read(cat, drive, &st, quiet, NULL), cat);
     CHECK(!st.passed && !st.data_gone && st.bytes_bad == 1024 * 1024);
     REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
     CHECK(ti.state == BD_DRIVE_TEST_FAILED);
+
+    /* Removing the test data: forgotten and saved first; a save the disk
+     * did not confirm removes no test file. */
+    REQUIRE_OK(bd_drive_test_write(cat, drive, &st, quiet, NULL), cat);
+    int before = 0, after = 0;
+    bd_walk(test_dir, count_test_files, NULL, &before);
+    CHECK(before == 4);
+    bd_test_rename_unconfirmed = "/dt/c.brodalf";
+    int64_t removed = -1;
+    CHECK(bd_drive_test_remove(cat, drive, &removed) == BD_ERR_NOT_CONFIRMED);
+    bd_test_rename_unconfirmed = NULL;
+    bd_walk(test_dir, count_test_files, NULL, &after);
+    CHECK(after == 4);
+    REQUIRE_OK(bd_drive_test_remove(cat, drive, &removed), cat);
+    CHECK(removed == 4 && !there(test_dir));
+    REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
+    CHECK(ti.state == BD_DRIVE_TEST_FAILED && ti.files_on_drive == 0);
     bd_catalog_close(cat);
     bd_test_free_bytes = -1;
     bd_test_drive_test_file_bytes = 0;

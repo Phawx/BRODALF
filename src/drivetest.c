@@ -200,7 +200,7 @@ static bd_status save_now(bd_catalog *cat, const char *what)
     if (s != BD_OK) {
         char why[sizeof(cat->err)];
         snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
-        bd_fail(cat, s, "the catalog could not be saved, so %s: %s", what, why);
+        bd_fail(cat, s, "%s, so %s: %s", bd_save_failed_words(s), what, why);
     }
     return s;
 }
@@ -271,11 +271,28 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         free(root);
         return BD_ERR_NOMEM;
     }
-    /* Test data from an earlier test goes first: it would only take room. */
+    /* Test data from an earlier test goes first: it would only take room.
+     * A test that waits for it is forgotten, and saved so, before any of
+     * it goes: a power cut between would leave a saved catalog waiting for
+     * test data partly gone. */
+    int w = waiting(cat, media_id, NULL, NULL, NULL);
+    if (w < 0) {
+        free(dir);
+        free(root);
+        return bd_fail_db(cat, "read the drive test");
+    }
+    if (w) {
+        forget_waiting(cat, media_id);
+        s = save_now(cat, "the test data of the earlier test stays on the drive and no new test started");
+        if (s != BD_OK) {
+            free(dir);
+            free(root);
+            return s;
+        }
+    }
     int64_t old = 0;
     remove_test_files(dir, &old, NULL);
     if (old) bd_logf(log, log_ctx, "removed %lld test files left from an earlier drive test", (long long)old);
-    forget_waiting(cat, media_id);
 
     int64_t total = 0, free_bytes = 0;
     if (bd_test_free_bytes >= 0) free_bytes = bd_test_free_bytes;
@@ -414,8 +431,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         s = bd_fail_cancelled(cat);
     } else if (gone) {
         /* What it wrote stays recorded, to be read back or removed. */
-        if (bd_catalog_save(cat) != BD_OK)
-            bd_logf(log, log_ctx, "the catalog could not be saved: %s", bd_catalog_error(cat));
+        bd_status saved = bd_catalog_save(cat);
+        if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
         s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was written");
     } else if (stats->write_failed) {
         bd_logf(log, log_ctx, "the drive refused the test data after %s: it failed the test",
@@ -435,8 +452,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
                     size_text(stats->bytes_written, sz, sizeof(sz)), size_text(plan, sz2, sizeof(sz2)));
         /* How much waits to be read back lasts too: a catalog saved before
          * it says none, and a read back then asks for a new test. */
-        if (bd_catalog_save(cat) != BD_OK)
-            bd_logf(log, log_ctx, "the catalog could not be saved: %s", bd_catalog_error(cat));
+        bd_status saved = bd_catalog_save(cat);
+        if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
         bd_logf(log, log_ctx, "test data written: %s in %lld files; unplug the drive, plug it in again and read it back",
                 size_text(stats->bytes_written, sz, sizeof(sz)), (long long)stats->files);
     }
@@ -448,9 +465,10 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     return s;
 }
 
-/* The test data that waits is not on the drive (its folder, or every one
- * of its files, is gone), or none was recorded as written (the catalog
- * was saved before a write that was cut short): there is nothing to read
+/* The test data that waits is not on the drive (its folder is gone, or
+ * some or all of its files are and those there read back right), or none
+ * was recorded as written (the catalog was saved before a write that was
+ * cut short): there is nothing to read
  * back, which says nothing of the drive. The test is forgotten, so the
  * drive is as before it (an earlier result stays), and it can be tested
  * again. */
@@ -462,8 +480,10 @@ static bd_status test_data_gone(bd_catalog *cat, int64_t media_id, const char *d
     stats->first_bad_at = -1;
     stats->passed = 0;
     forget_waiting(cat, media_id);
-    if (bd_catalog_save(cat) != BD_OK)
-        bd_logf(log, log_ctx, "the catalog could not be saved: %s", bd_catalog_error(cat));
+    bd_status saved = bd_catalog_save(cat);
+    if (saved != BD_OK)
+        bd_logf(log, log_ctx, "%s, so the test files left stay on the drive: %s", bd_save_failed_words(saved),
+                bd_catalog_error(cat));
     else
         remove_test_files(dir, NULL, &stats->files_left); /* an empty folder, or test files never recorded */
     bd_logf(log, log_ctx, "the test data is gone from the drive, so there is nothing to read back: the test is forgotten");
@@ -529,7 +549,9 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         int64_t done = 0;
         int broke = !f;
         bd_stat_t fst;
-        if (!f && bd_stat_ex(path, &fst) == 1) missing++;
+        /* Not there: test data gone, which says nothing of the drive. */
+        int absent = !f && bd_stat_ex(path, &fst) == 1;
+        if (absent) missing++;
         while (f && done < size) {
             if (bd_cancelled(cat)) {
                 cancelled = 1;
@@ -563,8 +585,8 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
             gone = 1;
             break;
         }
-        if (done < size) {
-            /* Missing, cut short or unreadable: wrong as well. */
+        if (done < size && !absent) {
+            /* There, but cut short or unreadable: wrong as well. */
             stats->bytes_bad += size - done;
             if (stats->first_bad_at < 0 || stats->first_bad_at > start + done) stats->first_bad_at = start + done;
         }
@@ -580,9 +602,14 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         s = bd_fail_cancelled(cat);
     } else if (gone) {
         s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was read back");
-    } else if (missing == nfiles && bd_media_present(cat, media_id)) {
-        /* Not one test file there: gone, not read back wrong. */
-        s = test_data_gone(cat, media_id, dir, stats, log, log_ctx);
+    } else if (missing && !stats->bytes_bad) {
+        /* Test files gone (some or all), and those there read back right:
+         * gone, not read back wrong. Only test data that is there and
+         * reads back wrong or short fails a drive. */
+        if (bd_media_present(cat, media_id))
+            s = test_data_gone(cat, media_id, dir, stats, log, log_ctx);
+        else
+            s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was read back");
     } else {
         stats->passed = stats->bytes_bad == 0 && stats->bytes_good == written;
         s = record_result(cat, media_id, stats->passed, stats->passed ? NULL : "read", written, stats->bytes_good,
@@ -623,12 +650,20 @@ bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *remov
     char *dir = test_dir(cat, root);
     free(root);
     if (!dir) return BD_ERR_NOMEM;
+    /* Forgotten, and saved so, before any test file goes: a power cut
+     * between would leave a saved catalog waiting for test data partly
+     * gone. */
+    forget_waiting(cat, media_id);
+    s = save_now(cat, "no test data was removed");
+    if (s != BD_OK) {
+        free(dir);
+        return s;
+    }
     int64_t left = 0;
     remove_test_files(dir, removed, &left);
     free(dir);
     if (left) return bd_fail(cat, BD_ERR_IO, "%lld test files could not be removed from the drive", (long long)left);
-    forget_waiting(cat, media_id);
-    return bd_catalog_save(cat);
+    return BD_OK;
 }
 
 bd_status bd_drive_test_unreadable(bd_catalog *cat, int64_t media_id)

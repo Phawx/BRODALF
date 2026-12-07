@@ -892,7 +892,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back
  * (only BRODALF's own test files and their folder): a test that waits is
- * forgotten, and the catalog saved. A test that passed or failed stays
+ * forgotten, and the catalog saved, before any test file goes; when that
+ * save fails, every test file stays. A test that passed or failed stays
  * recorded. *removed: how many files went. */
 bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *removed);
 /* The drive whose test data waits could not be read at all after it was

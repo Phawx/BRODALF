@@ -19,7 +19,23 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.16.0** (2026-12-06) is much faster, above all on Windows:
+Version **0.17.0** (2026-12-07) checks drives about 3x faster and saves
+the database with much less work (on Linux, a restore with every drive
+away on 100,000 files takes 1 s instead of 11 minutes). A test that cuts the power under
+BRODALF in a model of the disk, on Linux, runs on every CI push; it found
+two ways a power cut could lose a counted copy on Linux and macOS, both
+fixed, and on Windows a folder made new on a FAT32 or exFAT drive is now
+made to last before anything in it counts. It also fixes what a review of
+how each job runs found (`reviews/flow-critique-0.16.md` in the project's
+files), among them a user's file named like a half-written copy
+(`.brodalf-tmp`), which a backup could remove. The database file and its
+copies on drives are 6 to 39% bigger (packed for speed), and a recovery
+sheet printed before 0.17.0 describes the old way of finding the file list
+on a drive. No power was cut on Windows (CI checked the flushes are made),
+and none of it has been tried on a real Windows PC yet: see
+[Open items](#open-items-what-still-needs-trying-on-a-real-windows-pc).
+
+0.16.0 (2026-12-06) was much faster, above all on Windows:
 for 20,000 small files a first scan takes 0.9 s instead of 13 s, a scan
 that finds nothing changed 0.1 s instead of 7 s, a backup 24 s instead of
 167 s and a restore 23 s instead of 164 s; see [Speed](#speed). It also
@@ -1248,7 +1264,7 @@ on a local machine needs to pick the work up without the chat history.
   facts go in new tables, and 0.15.0's command-line tool was seen
   scanning, backing up, checking and restoring a database that 0.16.0
   saved, and the other way round.
-- After 0.16.0, not released yet (2026-12-07): a test that cuts the power
+- v0.17.0 (2026-12-07): a test that cuts the power
   under BRODALF in a model (`power_cut`, see
   [Power cuts](docs/DESIGN.md#power-cuts-and-crashes)), run on every CI
   push. It found two ways a power cut could lose what a backup had
@@ -1274,7 +1290,14 @@ on a local machine needs to pick the work up without the chat history.
   just plugged in is looked at again before it is offered as a new disk.
   What makes a copy count did not change: every copy is still flushed
   before it counts, and the database is still saved, flushed, and then
-  put in place of the old file in one step.
+  put in place of the old file in one step. The database file and its
+  copies on drives are 6 to 39% bigger (zstd level 1 instead of 9), and
+  a recovery sheet printed before 0.17.0 says to open the list with the
+  newest database copy's own number, where now it is the highest number
+  not above it. The power was cut only on Linux; on Windows, CI checked
+  that the new flushes are made. 0.16.0's command-line tool was seen
+  scanning, checking and backing up a database 0.17.0 saved, and 0.17.0
+  then restoring every file as it was.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 
@@ -1514,6 +1537,19 @@ backed up or restored that is not); a restore into a folder where another
 drive is mounted; two files whose names differ only in letter case (a
 WSL or network folder) backed up to an NTFS drive and an exFAT stick; and
 the catalog of a big database after the app is closed while a scan runs.
+
+Everything new in 0.17.0 (built by CI, the power cut only on Linux in a
+model of the disk, none of it on a real PC yet): the power cut, or a
+drive pulled, in the middle of a backup and of a restore into new
+folders on a real FAT32 or exFAT stick (the volume is flushed whole
+before anything in them counts), and how long that flush takes on a
+slow stick; two drives cloned from one another (a copied card) in one
+backup; a check of a real USB stick and of a spinning disk, now that it
+reads a few copies at once; a first scan of a big folder stopped by a
+crash after more than five minutes, and the next scan carrying on; a
+drive plugged in while the window is open, not offered as a new disk;
+and a recovery sheet printed by 0.17.0, followed by hand to find the
+file list on a drive.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified

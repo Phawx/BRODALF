@@ -1,59 +1,46 @@
-Run the installer (`brodalf-v0.16.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
+Run the installer (`brodalf-v0.17.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
-**What is new in this build has not been tried by a person on a real Windows PC yet.** It was built and tested on Linux and by Windows CI. Not tried yet: the power cut or a drive pulled in the middle of a backup or a restore, to an NTFS drive and to a FAT32 or exFAT stick; a real USB stick and an internal disk, for the speed; a drive locked by BitLocker; files Windows encrypts (EFS); sparse files on NTFS; the drive test on a real stick; and a database of 100,000 files or more in the window. Please try it on a test folder first.
+**Nothing new in this build has been tried on a real Windows PC yet.** It was built and tested on Linux and by Windows CI. The new power-cut test cut the power only on Linux, in a model of the disk: on Windows, CI checked that the new flushes are made, but no power was cut. Please try it on a test folder first.
 
-This build is much faster, above all on Windows, and fixes what a review of 0.15.0 found. Everything settled before still holds: nothing on a backup drive is ever overwritten, moved or deleted, except the drive test's own test files; nothing starts by itself except the scan when a database opens.
+This build checks drives about 3x faster, saves the database with much less work, closes two ways a power cut could lose a counted copy, and fixes what a review of how each job runs found. Everything settled before still holds: nothing on a backup drive is ever overwritten, moved or deleted, except the drive test's own test files; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
+
+**Two things to know first**
+- The database file, and each copy of it on a drive, is 6 to 39% bigger: it is now packed with zstd at level 1 instead of 9, which makes each save about four times faster. A database of 100,000 files is 15.2 MB instead of 14.3 MB; one of 20,000 files 2.9 MB instead of 2.1 MB.
+- A backup now writes a new file list beside the database copy on a drive only when what the list says changed. A recovery sheet printed before 0.17.0 still says to open the list with the same number as the newest database copy; from now on, open the one with the highest number that is not above it. A sheet printed by 0.17.0 says so.
+
+**Power cuts**
+- A new test cuts the power under BRODALF in a model of the disk (ext4 and FAT) at many points of a first backup, a later backup, a restore, a check, setting up a drive, recovering a database and an encrypted backup, and checks that nothing counted as backed up is lost. CI runs it on every push (in full when the code changed), and a release is published only after its long run passes.
+- It found two ways a power cut could lose what a backup had counted, on Linux and macOS only (Windows already writes its renames through). Both are fixed.
+- On Windows, a folder a backup or a restore makes new on a FAT32 or exFAT drive is now made to last (the volume is flushed whole, once) before anything in it counts. Before, a power cut could lose copies with their new folder.
+- Two drives cloned from one another, which share a serial number, each get their own flush now.
+- A long scan saves what it has read every five minutes, so a crash an hour into a first scan no longer loses the hour.
+
+**Fixes**
+- A file of yours whose name ends like BRODALF's half-written copies (`.brodalf-tmp`) is never removed by a backup, a restore or Remove leftovers.
+- A file backed up between a stopped scan and the next one is no longer taken for a moved file, which dropped the record of its copy.
+- On FAT32 and exFAT, a file changed within two seconds of being read is read again at the next scan; before, that change could go unseen.
+- Copies a backup finds already on the drive after a crash, and takes as they are, count as read back.
+- `backup --shadow-copy` to several drives ignored the shadow copy; one shadow copy now serves them all, and only the files in use are read again afterwards, not every backup root.
+- Right after a drive is plugged in, the window app no longer offers one of the database's own drives as a new disk to set up.
+- `preview`, `search`, `tree`, `versions` and `restore-plan` no longer save a new revision of the database each time they are given a drive.
 
 **Faster**
-On GitHub's Windows runner, with Defender on, for 20,000 small files:
-- A backup takes 24 s instead of 167 s, and a restore 23 s instead of 164 s. Each group of up to 256 files (or 64 MB) now goes to the disk with one flush, instead of every file waiting on the disk alone, and no file takes its name before its data is on the disk.
-- A first scan takes 0.9 s instead of 13 s, a scan that finds nothing changed 0.1 s instead of 7 s, and a scan after a folder is moved 0.3 s instead of 9 s.
-- A check of the drive takes 2.3 s instead of 12 s.
-- On Linux the whole run is 4x faster. The numbers, and what made each step slow, are in the README's Speed section.
+On GitHub's runners, 20,000 small files, 0.16.0 and 0.17.0 run one after the other:
+- A check of the drive takes 0.7 to 1.4 s on Windows instead of 2.2 to 3.9 s, and 1.1 to 1.8 s on Linux instead of 2.9 to 6.1 s: it reads up to four copies back at once.
+- A first scan takes 0.7 to 1.2 s on Windows instead of 0.9 to 1.7 s.
+- Backing up and restoring small files on Windows take what they took in 0.16.0 (about 25 s): the runner's disk is the limit there. Copying several files at once was tried and left out, as it gained nothing.
 
-**Big databases**
-- On a database of 20,000 files a backup spent 74 s working out what to copy before it copied anything; it now takes 7 s, and 100,000 files grow in step.
-- Opening a folder with 1,000 subfolders on a 100,000-file database took 30 s; it now takes under a second.
-- The window no longer freezes while it works out what a backup would copy.
+On Linux in memory, so that the disk is not what is timed:
+- Saving the database of 100,000 files takes 0.24 s instead of 0.72 s, and a backup of 20,000 small files 0.95 s instead of 1.9 s.
+- On a database of 100,000 files, a restore with every drive away takes about 1 s instead of 11 minutes.
 
-**Copies and drives**
-- Copies written but not read back yet are shown striped, in a lighter shade, in the full-copy bars.
-- A drive test finds drives that hold less than they say. It is offered when a whole drive is set up and in each drive's menu, never starts by itself, and removes its own test files.
-- A drive locked by BitLocker is said to be locked, never taken for a wiped or new disk, and is read once you unlock it.
-- Another copy of the database on a drive is noticed whatever its number, and you are offered to recover from it or keep the open one.
-- BRODALF itself goes on every drive with the database copy, and a `checksums-r<number>.txt` beside each list lets you check plain copies with `b3sum --check`, without BRODALF.
-- The room kept free on a drive also covers the lists, BRODALF itself and other databases' copies.
-- A damaged database is not copied to drives, and recovering skips damaged copies.
-- A new recovery key replaces the old one only once its sheet is written.
-- Two files whose names differ only in letter case (from a WSL or network folder) no longer share one half-written copy on the drive.
-
-**What is backed up**
-- The backup roots' empty folders are made on the drive.
-- Files with large holes keep them on NTFS drives.
-- Files Windows encrypts (EFS) are noted, and the reason is given when they cannot be read.
-- New default skip lines reach skip lists saved before them.
-- What the last scan found (cloud files changed elsewhere, the disk each root is on, files that changed while copied) is kept in the database, so the command line counts the same as the window.
-- A root waiting for its disk stays waiting and is never pointed at another folder.
-
-**Restoring**
-- A restore that cannot write a file says why (the disk is full, read-only or refused it) and stops when the disk is full or read-only, instead of blaming the backup copy.
-
-**The command line**
-- `scan`, `need` and `at-risk` exit 2 when something is left out: cloud files changed on another device, links that lead outside the backup roots, or a root that never finished a scan.
-- Two drives that share a name: a command that changes a drive lists each one with its ID, and `--id` says which.
-- `leftovers` lists the half-written files a stopped copy left on a drive, and removes them with `--remove` (only BRODALF's own, and only those older than an hour).
-- `old-versions` lists the files whose older versions take the most space.
-- `drive-test` tests a drive, and `status` and `sets` show copies read back apart from copies only written.
+In the window app, a scan that found nothing changed is no longer a save of its own, and the full-copy bars, the drive lists, searches and a drive plugged in no longer hold the window up.
 
 **The window**
-- The questions are dark in dark mode, and the list in the "back up to every drive" question no longer indents its first line.
-- German and Spanish cover the new window text.
+- A stopped scan is said in the job panel, and a drive due for a check in the warnings, instead of in a box you must close.
 
-**Testing**
-- CI now times a scan, a backup, a check and a restore of 20,000 small files and 1 GB of big ones on every push, on Linux and Windows, and on Windows also profiles where the time goes. A test builds a 100,000-file database and fails if any step over the whole database takes more than 10 s.
-
-0.16.0 opens databases made by 0.15.0 and older, and 0.15.0 can still open them afterwards: new facts go in new tables, and the database format number is unchanged.
+0.17.0 opens databases made by 0.16.0 and older, and drives backed up by them carry on. The database format is unchanged, and 0.16.0 can still open a database 0.17.0 saved: 0.16.0's command line was seen scanning, checking and backing up one, and 0.17.0 then carrying on and restoring every file as it was.
 
 `brodalf-cli.exe` is the command-line version; run it with no arguments for help.

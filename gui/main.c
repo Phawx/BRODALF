@@ -21075,19 +21075,29 @@ static void cut_check(void)
     if (c.media_id > 0 || c.media_label[0]) {
         drive_list dl = load_drives();
         int same = 0;
-        for (int i = 0; i < dl.n && c.media_id > 0; i++)
-            if (dl.items[i].id == c.media_id) {
-                g_cut.media_id = dl.items[i].id;
-                drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
-                same = 1;
-            }
-        for (int i = 0; i < dl.n && c.media_id <= 0; i++)
-            if (strcmp(dl.items[i].label, c.media_label) == 0) {
-                if (!same++) {
+        if (c.media_id > 0) {
+            /* Known by its ID: that drive or none, never another by name. */
+            for (int i = 0; i < dl.n; i++)
+                if (dl.items[i].id == c.media_id) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                    same = 1;
+                }
+        } else {
+            /* Only a name: the one drive called so, whatever the case of
+             * its letters (names are told apart without it). */
+            wchar_t *want = widen(c.media_label);
+            for (int i = 0; i < dl.n && want; i++) {
+                wchar_t *have = widen(dl.items[i].label);
+                int match = have && CompareStringOrdinal(have, -1, want, -1, TRUE) == CSTR_EQUAL;
+                free(have);
+                if (match && !same++) {
                     g_cut.media_id = dl.items[i].id;
                     drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
                 }
             }
+            free(want);
+        }
         free(dl.items);
         if (same != 1) {
             g_cut.media_id = 0;

@@ -54,7 +54,25 @@ struct bd_catalog {
      * bd_catalog_save_changes has nothing it needs to save. */
     int64_t noted_at;
     int failure_noted; /* a failed copy of the database is noted, not yet saved */
+    /* The disks of the backup roots, read once while the catalog is open
+     * (scan.c, by the volume each root is on). */
+    struct disk_seen *disks_seen;
+    size_t n_disks_seen;
+    /* With defer_bookkeeping (bd_catalog_defer_bookkeeping), a commit that
+     * wrote only bookkeeping (bd_commit_bookkeeping) is no change to save
+     * of its own: quiet_changes counts those, quiet_saved is what it was
+     * at the last save that worked; quiet_total is what
+     * sqlite3_total_changes64 must be for the commit under way to be one
+     * (-1: none is). */
+    int defer_bookkeeping;
+    int64_t quiet_changes, quiet_saved, quiet_total;
 };
+
+/* Commit the open transaction. When the catalog defers bookkeeping and
+ * sqlite3_total_changes64 is still total (the caller's count once it wrote
+ * its bookkeeping and nothing else), the commit is no change to save of its
+ * own; it goes with the next save (bd_catalog_save_all). 0, or -1. */
+int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
 
 /* Record an error message on the catalog and return status. */
 bd_status bd_fail(bd_catalog *cat, bd_status status, const char *fmt, ...);
@@ -184,8 +202,19 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
 /* Work out again which drives do not count by their disk (temp.uncounted). */
 void bd_refresh_uncounted(bd_catalog *cat);
-/* For tests: stands in for bd_drive_hw_read when set. */
+/* For tests: stands in for bd_drive_hw_read (and bd_drive_hw_identity) when set. */
 extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
+/* What bd_drive_hw_read reads up to the disk's size (vendor, model, serial,
+ * bus, size, the volume): no health, temperature or SMART. Same return. */
+int bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
+/* A text that names the volume holding root as it is now, so that another
+ * volume mounted at the same place since (another disk at the same drive
+ * letter) has another: 0, or -1 if it cannot be told. For tests,
+ * bd_test_volume_key stands in for it when set. */
+int bd_drive_volume_key(const char *root, char *out, size_t cap);
+extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);
+/* Forget the disks of the backup roots read while the catalog was open. */
+void bd_scan_forget_disks(bd_catalog *cat);
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);
@@ -538,8 +567,15 @@ bd_status bd_sources_fix_names(bd_catalog *cat, bd_log_fn log, void *log_ctx);
 /* Tests only: hashing threads for a scan (0: the default, -1: hash on the
  * scanning thread itself). */
 extern int bd_test_scan_workers;
+/* For tests: how often a scan saves part way (scan.c) instead of every few
+ * minutes, in milliseconds; below 0, before every file. */
+extern int64_t bd_test_scan_save_every_ms;
 /* Tests: files whose path ends with this are taken for online-only cloud files. */
 extern const char *bd_test_online_only;
+/* Tests: a scan cannot read files whose path ends with this, as when
+ * another program holds them open, unless a copy stands in for them
+ * (bd_substitute_add). */
+extern const char *bd_test_in_use;
 /* Tests: files whose path ends with this are taken for files Windows
  * encrypts (EFS); with bd_test_efs_unreadable set, reading such a file
  * (a scan's or a backup's) fails, as it does for a Windows user other than

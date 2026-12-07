@@ -1189,6 +1189,13 @@ msgid ""
 msgstr ""
 "%ls abgeschlossen: %lld Dateien. Seit dem letzten Scan: %lld neu, %lld geändert, %lld verschoben oder umbenannt, %lld gelöscht; %ls gelesen."
 
+#: gui/main.c:3815
+#, c-format
+msgid ""
+"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."
+msgstr ""
+"Verwendete Dateien aus der Schattenkopie gelesen: %lld neu, %lld geändert; %ls gelesen."
+
 #: gui/main.c:3813 gui/main.c:8414
 msgid "Bit-rot scan"
 msgstr "Bit-Rot-Scan"

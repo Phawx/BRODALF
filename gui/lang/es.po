@@ -1173,6 +1173,13 @@ msgid ""
 msgstr ""
 "%ls terminado: %lld archivos. Desde el último análisis: %lld nuevos, %lld cambiados, %lld movidos o renombrados, %lld eliminados; %ls leídos."
 
+#: gui/main.c:3815
+#, c-format
+msgid ""
+"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."
+msgstr ""
+"Archivos en uso leídos desde la instantánea: %lld nuevos, %lld cambiados; %ls leídos."
+
 #: gui/main.c:3813 gui/main.c:8414
 msgid "Bit-rot scan"
 msgstr "Análisis de deterioro"

@@ -1087,6 +1087,12 @@ msgid ""
 "%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."
 msgstr ""
 
+#: gui/main.c:3815
+#, c-format
+msgid ""
+"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."
+msgstr ""
+
 #: gui/main.c:3813 gui/main.c:8414
 msgid "Bit-rot scan"
 msgstr ""

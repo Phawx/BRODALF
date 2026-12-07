@@ -134,6 +134,17 @@ int bd_catalog_unsaved(bd_catalog *cat);
 /* For a change kept outside the catalog's tables: the next bd_catalog_save
  * writes the file even if nothing in the database changed. */
 void bd_catalog_mark_changed(bd_catalog *cat);
+/* For a program that keeps the catalog open (the window app), on: a scan
+ * that finds nothing changed is no change to save. What it still writes
+ * (when each backup root was last scanned, the scan's own record) goes into
+ * the file with the next save that has a change to write, or with
+ * bd_catalog_save_all; a crash before then loses only that, and the
+ * catalog then says the roots were last scanned when it was last saved.
+ * Off when a catalog is opened. */
+void bd_catalog_defer_bookkeeping(bd_catalog *cat, int on);
+/* bd_catalog_save, also when only what bd_catalog_defer_bookkeeping left
+ * waiting is there to save: before closing the catalog. */
+bd_status bd_catalog_save_all(bd_catalog *cat);
 /* How many times the catalog has been saved: its revision. The copy put on
  * a drive carries it in its name, and copies are never overwritten, so a
  * drive keeps every revision it was given. */
@@ -432,6 +443,13 @@ typedef struct {
      * a new version: its copies on the drives are the good ones. Reads
      * everything, so it takes as long as the first scan did. */
     int bitrot;
+    /* Only the files another program had open at the last scan or backup
+     * (bd_list_in_use) are read again, once their shadow copies are
+     * staged (bd_shadow_stage, bd_substitute_add): nothing else is looked
+     * at, so nothing is marked deleted and the roots keep when they were
+     * last scanned. stats count those files alone; files_in_use those
+     * still not read. */
+    int in_use;
 } bd_scan_opts;
 
 /* Scan every backup root. New or changed files are hashed (BLAKE3) and get

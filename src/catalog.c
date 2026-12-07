@@ -153,8 +153,10 @@ static const char *SCHEMA_SQL =
      * again though its size and modified time are the same: a program can
      * put a modified time back, not a change time. A file with no row (the
      * first scan by a BRODALF that keeps them) is recorded, not read.
-     * Written only when it changed. Earlier versions of BRODALF do not
-     * know this table and leave it be. */
+     * Written only when it changed. -1: no change time is known (FAT,
+     * exFAT) and the file was read within its modified-time step of when
+     * it was last modified, so it is read again at the next scan. Earlier
+     * versions of BRODALF do not know this table and leave it be. */
     "CREATE TABLE IF NOT EXISTS file_change_times("
     "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
     "  ctime_ns INTEGER NOT NULL);"
@@ -363,6 +365,7 @@ static bd_catalog *catalog_alloc(const char *path)
 {
     bd_catalog *cat = calloc(1, sizeof(*cat));
     if (!cat) return NULL;
+    cat->quiet_total = -1;
     /* The master key stays out of the swap file. */
     bd_secret_lock(cat->key, sizeof(cat->key));
     cat->path = bd_strdup(path);
@@ -407,6 +410,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     if (cat) bd_catalog_set_progress(cat, NULL, NULL);
     if (!cat) return;
     bd_cancel_forget(cat);
+    bd_scan_forget_disks(cat);
     if (cat->db && cat->in_memory) {
         /* Its pages, so they do not linger in freed memory. */
         sqlite3_int64 n = 0;
@@ -498,8 +502,19 @@ static int fill_path_keys(bd_catalog *cat)
 static int on_commit(void *ctx)
 {
     bd_catalog *cat = ctx;
-    if (sqlite3_txn_state(cat->db, "main") == SQLITE_TXN_WRITE) cat->changes++;
+    if (sqlite3_txn_state(cat->db, "main") != SQLITE_TXN_WRITE) return 0;
+    /* Only bookkeeping, and nothing written since it was counted. */
+    if (cat->quiet_total >= 0 && sqlite3_total_changes64(cat->db) == cat->quiet_total) cat->quiet_changes++;
+    else cat->changes++;
     return 0;
+}
+
+int bd_commit_bookkeeping(bd_catalog *cat, int64_t total)
+{
+    cat->quiet_total = cat->defer_bookkeeping ? total : -1;
+    int rc = bd_exec(cat, "COMMIT");
+    cat->quiet_total = -1;
+    return rc;
 }
 
 static int schema_cookie(bd_catalog *cat)
@@ -689,6 +704,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY);"
                      /* Found by this scan and as it was: its row is not written. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_seen(node_id INTEGER PRIMARY KEY);"
+                     /* During one root's scan: its files found online-only. */
+                     "CREATE TEMP TABLE IF NOT EXISTS scan_online(node_id INTEGER PRIMARY KEY);"
                      /* During one root's scan: the contents of the files new in it. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_new_hash(hash TEXT NOT NULL, size INTEGER NOT NULL,"
                      " PRIMARY KEY(hash, size)) WITHOUT ROWID;"
@@ -1063,6 +1080,18 @@ void bd_catalog_mark_changed(bd_catalog *cat)
     if (cat) cat->changes++;
 }
 
+void bd_catalog_defer_bookkeeping(bd_catalog *cat, int on)
+{
+    if (cat) cat->defer_bookkeeping = on != 0;
+}
+
+bd_status bd_catalog_save_all(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    if (cat->quiet_changes != cat->quiet_saved && !bd_catalog_unsaved(cat)) bd_catalog_mark_changed(cat);
+    return bd_catalog_save(cat);
+}
+
 /* Every save is a new revision, so copies of the catalog on the drives
  * can be told apart and the newest found. A save with nothing to save does
  * nothing: no new revision, no rewrite of the file. */
@@ -1096,11 +1125,12 @@ bd_status bd_catalog_save(bd_catalog *cat)
         return bd_fail_db(cat, "count the save");
     /* What the snapshot will hold: a change made from here on (another
      * thread) keeps the catalog unsaved. */
-    int64_t at = cat->changes;
+    int64_t at = cat->changes, quiet_at = cat->quiet_changes;
     bd_status s = bd_catalog_save_to(cat, cat->path, bd_catalog_file_encrypted(cat));
     if (s == BD_OK) {
         cat->saved_changes = at;
         cat->failure_noted = 0;
+        cat->quiet_saved = quiet_at;
     }
     return s;
 }

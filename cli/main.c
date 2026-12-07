@@ -115,7 +115,7 @@ static void usage(void)
          "                                             cannot be found, or that the last scan held back, is left\n"
          "                                             out. Without the passphrase, files in folders set to be\n"
          "                                             encrypted wait for it; the rest is backed up.\n"
-         "                                             --shadow-copy (one drive): as for scan\n"
+         "                                             --shadow-copy: as for scan; one shadow copy for all drives\n"
          "  pending  <catalog> [label] [--all]         what the next backup copies: to that drive, or every file\n"
          "                                             short of the copies you want (first 50; --all for all)\n"
          "  check    <catalog> <root>                  read every copy on the drive back and check it\n"
@@ -2093,6 +2093,23 @@ static int shadow_stage(bd_catalog *cat, int64_t in_use, char **dir)
     return 1;
 }
 
+/* The scan's result with the files in use read again from their shadow
+ * copies (bd_scan_opts.in_use): the scan already counted them as seen. */
+static void add_read_again(bd_scan_stats *st, const bd_scan_stats *again)
+{
+    st->files_new += again->files_new;
+    st->files_changed += again->files_changed;
+    st->bytes_hashed += again->bytes_hashed;
+    st->errors += again->errors;
+    st->skipped += again->skipped;
+    st->skipped_links += again->skipped_links;
+    st->links_not_followed += again->links_not_followed;
+    st->files_online_only += again->files_online_only;
+    st->files_cloud_changed += again->files_cloud_changed;
+    st->files_damaged += again->files_damaged;
+    st->files_in_use = again->files_in_use;
+}
+
 /* After a scan or a backup: files another program kept open. */
 static void report_in_use(bd_catalog *cat, int64_t count)
 {
@@ -2763,41 +2780,101 @@ static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
     return n;
 }
 
-/* One drive's backup, retried with --shadow-copy for the files in use. */
-static bd_status backup_one(bd_catalog *cat, int64_t media_id, int shadow, bd_backup_stats *bs)
+/* --shadow-copy for a backup: the files in use it met are copied out of
+ * one shadow copy, taken once for the whole command (dir: the copies, for
+ * shadow_done), and read again from there. */
+typedef struct {
+    int wanted, tried;
+    char *dir;
+} shadow_state;
+
+static void shadow_done(bd_catalog *cat, shadow_state *sh)
+{
+    if (!sh->dir) return;
+    bd_shadow_unstage(cat, sh->dir);
+    free(sh->dir);
+    sh->dir = NULL;
+}
+
+/* Only the files in use are read again, from their copies: a file never
+ * read has no version yet to back up. */
+static bd_status read_in_use_again(bd_catalog *cat, bd_scan_stats *st)
+{
+    bd_scan_opts so;
+    memset(&so, 0, sizeof(so));
+    so.in_use = 1;
+    return bd_scan_ex(cat, &so, st, log_line, NULL);
+}
+
+/* The second run of a drive's backup, which only retried the files in use,
+ * made one result with the first. */
+static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
+{
+    bs->files_considered = first->files_considered;
+    bs->files_copied += first->files_copied;
+    bs->bytes_copied += first->bytes_copied;
+    bs->files_already_there += first->files_already_there;
+    bs->files_failed += first->files_failed - first->files_in_use;
+    bs->files_no_room = first->files_no_room;
+    bs->bytes_no_room = first->bytes_no_room;
+    bs->files_too_big = first->files_too_big;
+    bs->bytes_too_big = first->bytes_too_big;
+    bs->too_big_why = first->too_big_why;
+    bs->files_bigger_than_drives = first->files_bigger_than_drives;
+    bs->bytes_bigger_than_drives = first->bytes_bigger_than_drives;
+    bs->copies_alongside += first->copies_alongside;
+    bs->files_rehashed += first->files_rehashed;
+    bs->files_online_only = first->files_online_only;
+    bs->files_need_passphrase = first->files_need_passphrase;
+    bs->folders_made += first->folders_made;
+    bs->files_efs_plain += first->files_efs_plain;
+}
+
+/* One drive's backup, retried with --shadow-copy for the files in use. The
+ * drives after it read those files from the copies straight away. */
+static bd_status backup_one(bd_catalog *cat, int64_t media_id, shadow_state *sh, bd_backup_stats *bs)
 {
     bd_status s = bd_backup(cat, media_id, 0, bs, log_line, NULL);
-    char *shadow_dir = NULL;
-    if (s == BD_OK && shadow && shadow_stage(cat, bs->files_in_use, &shadow_dir)) {
-        /* A file never read has no version yet: the scan reads it first. */
-        bd_scan_stats sst;
-        bd_backup_stats first = *bs;
-        s = bd_scan(cat, &sst, log_line, NULL);
-        if (s == BD_OK) s = bd_backup(cat, media_id, 0, bs, log_line, NULL);
-        bd_shadow_unstage(cat, shadow_dir);
-        free(shadow_dir);
-        if (s == BD_OK) {
-            /* One result for both runs: the second only retried the files in use. */
-            bs->files_considered = first.files_considered;
-            bs->files_copied += first.files_copied;
-            bs->bytes_copied += first.bytes_copied;
-            bs->files_already_there += first.files_already_there;
-            bs->files_failed += first.files_failed - first.files_in_use;
-            bs->files_no_room = first.files_no_room;
-            bs->bytes_no_room = first.bytes_no_room;
-            bs->files_too_big = first.files_too_big;
-            bs->bytes_too_big = first.bytes_too_big;
-            bs->too_big_why = first.too_big_why;
-            bs->files_bigger_than_drives = first.files_bigger_than_drives;
-            bs->bytes_bigger_than_drives = first.bytes_bigger_than_drives;
-            bs->copies_alongside += first.copies_alongside;
-            bs->files_rehashed += first.files_rehashed;
-            bs->files_online_only = first.files_online_only;
-            bs->files_need_passphrase = first.files_need_passphrase;
-            bs->folders_made += first.folders_made;
-            bs->files_efs_plain += first.files_efs_plain;
+    if (s != BD_OK || !sh->wanted || sh->tried || !bs->files_in_use) return s;
+    sh->tried = 1;
+    if (!shadow_stage(cat, bs->files_in_use, &sh->dir)) return s;
+    bd_scan_stats sst;
+    bd_backup_stats first = *bs;
+    s = read_in_use_again(cat, &sst);
+    if (s == BD_OK) s = bd_backup(cat, media_id, 0, bs, log_line, NULL);
+    if (s == BD_OK) retry_result(bs, &first);
+    else if (s != BD_ERR_CANCELLED) *bs = first;
+    return s;
+}
+
+static int count_in_use(void *ctx, const char *path, int64_t size)
+{
+    (void)path;
+    (void)size;
+    ++*(int64_t *)ctx;
+    return 0;
+}
+
+/* Several drives at once (--parallel): the files in use they met, from one
+ * shadow copy, and every drive backed up again for them. */
+static bd_status backup_many_retry(bd_catalog *cat, const int64_t *ids, int n, shadow_state *sh, bd_backup_stats *bs)
+{
+    int met = 0;
+    for (int i = 0; i < n; i++) met |= bs[i].files_in_use > 0;
+    if (!sh->wanted || sh->tried || !met) return BD_OK;
+    sh->tried = 1;
+    int64_t files = 0;
+    bd_list_in_use(cat, count_in_use, &files);
+    if (!shadow_stage(cat, files, &sh->dir)) return BD_OK;
+    bd_scan_stats sst;
+    bd_backup_stats again[16];
+    bd_status s = read_in_use_again(cat, &sst);
+    if (s == BD_OK) s = bd_backup_many(cat, ids, n, 0, again, log_line, NULL);
+    if (s == BD_OK || s == BD_ERR_DRIVE_GONE)
+        for (int i = 0; i < n; i++) {
+            retry_result(&again[i], &bs[i]);
+            bs[i] = again[i];
         }
-    }
     return s;
 }
 
@@ -2901,8 +2978,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
 
     bd_backup_stats bs[16];
     int named = n > 1 || plugged;
+    shadow_state sh = {has_flag(argc, argv, "--shadow-copy"), 0, NULL};
     if (n == 1) {
-        bd_status s = backup_one(cat, ids[0], has_flag(argc, argv, "--shadow-copy"), &bs[0]);
+        bd_status s = backup_one(cat, ids[0], &sh, &bs[0]);
+        shadow_done(cat, &sh);
         if (s == BD_ERR_CANCELLED) {
             /* What it copied is on the drive: so is the catalog that knows it. */
             bd_catalog_copy_to_media(cat, ids[0]);
@@ -2918,6 +2997,8 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     /* Several drives: all at once, or one after another. */
     if (has_flag(argc, argv, "--parallel") || bd_option_get(cat, "parallel_copies") == 1) {
         bd_status s = bd_backup_many(cat, ids, n, 0, bs, log_line, NULL);
+        if (s == BD_OK) s = backup_many_retry(cat, ids, n, &sh, bs);
+        shadow_done(cat, &sh);
         if (s == BD_ERR_CANCELLED) {
             for (int i = 0; i < n; i++) bd_catalog_copy_to_media(cat, ids[i]);
             return stopped(cat, "backup");
@@ -2940,8 +3021,9 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     int gone = 0;
     if (g_json) J_ARR(NULL);
     for (int i = 0; i < n; i++) {
-        bd_status s = bd_backup(cat, ids[i], 0, &bs[i], log_line, NULL);
+        bd_status s = backup_one(cat, ids[i], &sh, &bs[i]);
         if (s == BD_ERR_CANCELLED) {
+            shadow_done(cat, &sh);
             bd_catalog_copy_to_media(cat, ids[i]);
             if (g_json) J_END_ARR();
             return stopped(cat, "backup");
@@ -2956,12 +3038,14 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             continue;
         }
         if (s != BD_OK) {
+            shadow_done(cat, &sh);
             if (g_json) J_END_ARR();
             return die(cat, "backup failed");
         }
         print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
         if (backup_problems(&bs[i])) *problems = 1;
     }
+    shadow_done(cat, &sh);
     if (g_json) J_END_ARR();
     if (gone) {
         /* A drive went away during its backup: what was copied is kept. */
@@ -3108,9 +3192,13 @@ static int run(int argc, char **argv)
         bd_status s = bd_scan_ex(cat, &so, &st, log_line, NULL);
         char *shadow_dir = NULL;
         if (s == BD_OK && has_flag(argc, argv, "--shadow-copy") && shadow_stage(cat, st.files_in_use, &shadow_dir)) {
-            s = bd_scan_ex(cat, &so, &st, log_line, NULL);
+            /* Only those files are read again, from their copies. */
+            bd_scan_stats again;
+            so.in_use = 1;
+            s = bd_scan_ex(cat, &so, &again, log_line, NULL);
             bd_shadow_unstage(cat, shadow_dir);
             free(shadow_dir);
+            add_read_again(&st, &again);
         }
         if (s == BD_ERR_CANCELLED) return stopped(cat, "scan");
         if (s != BD_OK) return die(cat, "scan failed");

@@ -211,10 +211,13 @@ the list against the hash on its command line, accepts only plain
 streams, no links or junctions leading elsewhere), makes a shadow copy of
 just the volumes involved, copies the files into a folder of its own that
 only administrators can write, writes a result file and lets VSS delete
-the snapshot. The app then scans with each path read from its copy
-(`bd_substitute_add`), backs up again where the backup was going, and
-deletes the copies. The CLI's `scan --shadow-copy` and `backup
---shadow-copy` do the same in-process when run as administrator.
+the snapshot. The app then reads those files again, and only those, each
+from its copy (`bd_substitute_add`, `bd_scan_opts.in_use`: each file's
+folder is listed, not walked, so nothing else is looked at, nothing is
+marked deleted and the roots keep when they were last scanned), backs up
+again where the backup was going, and deletes the copies. The CLI's `scan
+--shadow-copy` and `backup --shadow-copy` do the same in-process when run
+as administrator; with several drives, one shadow copy serves them all.
 
 OneDrive "online-only" files (`FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` or
 `RECALL_ON_OPEN`) are not read, so they are not downloaded: the scan counts
@@ -272,6 +275,17 @@ steps of a job is not lost when the next step clears the flag.
   `last_seen_ms` is written for those files only when a scan is stopped
   (the next one carries on from it); a file marked deleted gets the time of
   the last scan of its root that found it.
+- A long scan keeps what it has read every five minutes, as a stopped scan
+  does (`scan_checkpoint`): it commits, leaves the setting that tells the
+  next scan to carry on, and saves the catalog. Nothing is marked deleted
+  and the root is not counted as scanned until its walk ends, so after a
+  crash the next scan reads only what was not read yet and marks deleted
+  only what its own full walk did not find. A file such a scan found new
+  that was backed up or changed before the next scan is never taken for
+  another file moved (its version and copies stay). Moves across roots
+  are matched within one run only: after a crash, a file moved from one
+  root to another is copied again and the old one stays deleted with its
+  copies.
 - The working copy of a plain catalog is opened through a small SQLite
   file layer, `brodalf-walbuf` (`src/walbuf.c`), which gathers the log's
   writes (SQLite writes it one page, 4 KB, and one 24-byte frame header at
@@ -784,7 +798,12 @@ administrator rights, `SMART_RCV_DRIVE_DATA`. Health is "failing" when the
 drive predicts failure, "warning" with any reallocated, pending or
 unreadable sectors, NVMe critical-warning bits or 100% wear, else "good".
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
-changes under the same UUID is logged.
+changes under the same UUID is logged. The disk each backup root is on
+(`root_disks`, so a drive on that disk does not count) is read only as far
+as its size (`bd_drive_hw_identity`: no health data), once per volume while
+the catalog is open; a volume that is not as it was then (another disk at
+the same drive letter: its mount point, GUID or serial number differ) is
+read again.
 
 ## Cloud (removed in 0.4.0)
 
@@ -990,13 +1009,18 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
 - The detail panel lists every version and each copy: drive, state, last
   checked, size and path on the drive.
 - Scan, backup, check and restore run one at a time on a worker thread, which
-  reports progress and saves the catalog after each job
+  reports progress and saves the catalog after each job that changed it
   (`bd_catalog_save_changes`), unless all that changed is the note of which
   copy of the database went on which drive, or what plugging a drive in read
   off it (where it is, its free space, its health figures): those go with
   the next save, or the one as the database closes, and if the PC loses
   power first the drives still hold their copies. A copy that failed, a new
-  disk, failing health or a clone are always saved. The tree is
+  disk, failing health or a clone are always saved. A scan that found
+  nothing changed is no save of its own either (the window app calls
+  `bd_catalog_defer_bookkeeping`): when each root was last scanned, and the
+  scan's own record, go into the file with the next save, or when the
+  database is closed; a crash before then loses only that, and the catalog
+  then says the roots were last scanned at its last save. The tree is
   refreshed when a job ends and cannot be expanded while one runs, since the
   catalog belongs to the worker then. The reverse holds too: while the UI
   thread is in a command or in what follows a job (its end-of-job prompts),

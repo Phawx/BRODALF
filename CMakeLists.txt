@@ -209,6 +209,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_restore
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-restore
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_restore.cmake)
+    # After a power cut or a crash: jobs cut short, a save cut short, a
+    # damaged catalog file.
+    add_test(NAME cli_after_cut
+             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_after_cut.cmake)
     # Puts a catalog in a state the command line cannot make (two drives
     # sharing a name, as an earlier version could leave them).
     add_executable(cli_fixture tests/cli_fixture.c)

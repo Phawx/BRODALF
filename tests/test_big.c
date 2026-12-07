@@ -242,6 +242,18 @@ int main(int argc, char **argv)
     int64_t count = 0, total = 0;
     REQUIRE_OK(bd_list_pending(cat, red, 0, count_pending, &count, &total), cat);
     timed("files a backup to Red would copy");
+    /* The Next backup tab: its 2,000 rows, then counted in all only when
+     * the list is cut. */
+    count = 0;
+    REQUIRE_OK(bd_list_pending(cat, red, 2000, count_pending, &count, NULL), cat);
+    timed("2,000 of them, not counted");
+    CHECK(count == 2000);
+    count = total = 0;
+    REQUIRE_OK(bd_list_pending(cat, 0, 2000, count_pending, &count, &total), cat);
+    timed("2,000 short of copies, counted");
+    count = 0;
+    REQUIRE_OK(bd_list_pending(cat, 0, 2000, count_pending, &count, NULL), cat);
+    timed("2,000 short of copies, not counted");
     count = 0;
     REQUIRE_OK(bd_list_changed_on_media(cat, 0, count_changed, &count), cat);
     timed("files changed on every drive");

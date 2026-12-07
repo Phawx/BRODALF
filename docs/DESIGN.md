@@ -448,38 +448,95 @@ the disk; only then is each recorded. No copy takes its name before its
 data is on the disk, and none is recorded before its name lasts. With as
 few waits on the disk as the system allows:
 
-- Windows: each file is written out without the drive's cache flush
-  (`NtFlushBuffersFileEx` with `FLUSH_FLAGS_NO_SYNC`), by up to 8 threads
-  as the disk takes several at once, then one full flush per volume
-  (`FlushFileBuffers`), which has that volume's disk write out its cache.
-  On NTFS and ReFS the files are then renamed through their open handles
-  without write-through, and one full flush per volume makes every name
-  last: both keep a log of changes to names and write it in order, so
-  writing it out to the last rename writes every rename before it. FAT,
-  exFAT and network shares keep no such log, so there each file is
-  renamed written through (`MOVEFILE_WRITE_THROUGH`).
-  That writes out a file's own name in its folder, but not the name of a
-  folder made new above it, and on FAT and exFAT a flush of any folder
-  but the top one does nothing. So `bd_mkdirs` notes the volume when it
-  made a folder on a local drive that is not NTFS or ReFS, and before
-  anything in such a folder counts (the group's last step, a single
-  rename, `bd_fsync_dir`) that volume is flushed whole, once, through a
-  handle to its top folder (`\\?\Volume{...}\`, opened to add files): the
-  FAT driver then writes out every folder, the allocation table and the
-  files, and the disk its cache, with no administrator rights. Threads
-  share it: a flush begun after the folders were made serves them all. A
-  drive that says it cannot do that (`ERROR_INVALID_FUNCTION`,
-  `ERROR_NOT_SUPPORTED`, `ERROR_INVALID_PARAMETER`, or a top folder that
-  cannot be opened to write) is left as before, and counted; any other
-  failure, and nothing of the group on that volume counts. NTFS and ReFS
-  log new folders and need none of this; a share is the server's to keep.
+- Windows: what a volume is, is told from a handle to the file, never
+  from the path's text (a drive letter or a folder may lead to a share
+  through a link): the device Windows names for it
+  (`GetFinalPathNameByHandle`) and the file system it reports. Each file
+  is opened, by up to 8 threads as the disk takes several at once, and
+  then, per volume:
+  - NTFS on a disk of this PC (the device is `\Device\HarddiskVolume<n>`,
+    and the volume says it can keep an update sequence journal, as
+    Windows' own NTFS does): each file is written out without the disk's cache flush
+    (`NtFlushBuffersFileEx` with `FLUSH_FLAGS_NO_SYNC`, which NTFS
+    documents), then one full flush (`FlushFileBuffers`) has the disk
+    write out its cache. The files are renamed through their open
+    handles without write-through, and one more full flush makes every
+    name last: NTFS writes its log of changes to names in order, so
+    writing it out to the last rename writes every rename before it. Two
+    waits on the disk a group. A write-out without the cache flush that
+    fails is done again in full only when Windows says it does not do it
+    (`STATUS_INVALID_PARAMETER`, `STATUS_NOT_SUPPORTED`,
+    `STATUS_INVALID_DEVICE_REQUEST`, `STATUS_NOT_IMPLEMENTED`); any other
+    failure fails that file, since a write that failed may have left
+    nothing in the cache for a full flush to find.
+  - FAT, FAT32 and exFAT on a disk of this PC: no log. Nothing is done per
+    file: the volume is flushed whole, once, through a handle to its top
+    folder (`\\?\Volume{...}\`, opened to add files, no administrator
+    rights), which has the driver write out every file, every folder and
+    the allocation table, then the disk its cache. Each file is then
+    renamed written through (`MOVEFILE_WRITE_THROUGH`), and the volume is
+    flushed whole once more, which also makes last the folders the group's
+    files were put in. Two waits on the disk a group. Write-through alone
+    is not trusted: Microsoft documents it for renames only loosely, and
+    many USB bridges ignore the writes forced through to the disk, so the
+    names would sit in the disk's cache when the copies are counted and
+    the catalog saved. A drive that says it cannot be flushed whole
+    (`ERROR_INVALID_FUNCTION`, `ERROR_NOT_SUPPORTED`,
+    `ERROR_INVALID_PARAMETER`, or a top folder that cannot be opened to
+    write) gets a full flush of each file for the data and of the last
+    file renamed for the names, and its new folders are left to it, as
+    before, and counted.
+  - Any other file system on this PC, or a device that is not a disk
+    volume or is not told: ReFS, UDF, file systems of other makers, a
+    program that calls itself NTFS. Each file gets a full flush of its
+    own, is renamed written through, and then a full flush of the last
+    file renamed has the disk write out its cache. ReFS is among these
+    until it is tried on real hardware: that one flush there makes every
+    rename before it last is not known.
+  - A network share: a full flush of each file, renamed written through;
+    what lasts after that is the server's to keep.
+
+  A group of one gets a full flush of its own for its data. A flush that
+  fails: the files it was for are not counted (their data: not renamed;
+  their names: -2, kept and adopted by the next backup if their hash
+  matches). A single rename (`bd_rename_replace`, `bd_rename_noreplace`:
+  the catalog's save, the drive's ID file, the lists on a drive) is
+  written through and then, on this PC, the file is flushed by its new
+  name (on FAT and exFAT the volume whole); if that fails the rename
+  reports a failure, though the file has its new name.
+  Folders made new: a file's flush or rename writes out its own name in
+  its folder, but not the name of a folder made new above it, and on FAT
+  and exFAT a flush of any folder but the top one does nothing. So
+  `bd_mkdirs` notes the volume when it made a folder on a volume of this
+  PC that is not NTFS on a disk (also when a folder below it then could
+  not be made). On FAT and exFAT the group's last flush, the volume
+  whole, makes them last. Elsewhere, before anything in such a folder
+  counts (the group's last step, a single rename, `bd_fsync_dir`), the
+  volume is flushed whole through its top folder too; threads share that
+  flush, one begun after the folders were made serving them all. A
+  folder made that cannot be noted (it cannot be opened just after) may
+  still be used by the next file, so from then on, in this run, nothing
+  counts on a volume whose new folders are flushed on their own (any but
+  NTFS, FAT and exFAT), since that folder may be on it; on FAT and exFAT
+  the volume flushed whole for every group and rename makes it last.
+  NTFS logs new folders and needs none of this.
   `windows_volumes` checks on CI that a backup and a restore into new
-  folders on FAT32 and exFAT flush, and that the flush works there.
+  folders on FAT32 and exFAT, and a backup into folders already there,
+  flush the volume whole, and that the flush works there.
   A group that spans volumes (a drive mounted in a folder) is flushed
   volume by volume, each its own way. Volumes are told apart by serial
   number and by the device Windows names (`\Device\HarddiskVolume5`, a
   share's server and share), since a volume cloned from another keeps
   the other's serial number.
+  What this takes on trust from Windows, untested by any power cut: that
+  a full flush has the disk write out its cache and the disk does
+  (a drive that says its write cache is on and cannot be written out on
+  request is warned of when it is set up or plugged in; see Drive
+  hardware); that NTFS's log
+  is written in order; that a flush of a FAT volume's top folder writes
+  out the whole volume, as the FAT driver's published source does it,
+  and that exFAT's driver, whose source is not published, does the same
+  (CI shows only that the flush succeeds there).
 - Linux on ext4, XFS or btrfs with Linux 5.8 or later: one `syncfs` for
   the data and one for the names. There `syncfs` has the disk write out
   its cache and reports a write that failed; before 5.8 it reported

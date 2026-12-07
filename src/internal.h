@@ -49,6 +49,10 @@ struct bd_catalog {
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
     int64_t copies_noted_at;
+    /* The disks of the backup roots, read once while the catalog is open
+     * (scan.c, by the volume each root is on). */
+    struct disk_seen *disks_seen;
+    size_t n_disks_seen;
 };
 
 /* Record an error message on the catalog and return status. */
@@ -176,8 +180,19 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
 /* Work out again which drives do not count by their disk (temp.uncounted). */
 void bd_refresh_uncounted(bd_catalog *cat);
-/* For tests: stands in for bd_drive_hw_read when set. */
+/* For tests: stands in for bd_drive_hw_read (and bd_drive_hw_identity) when set. */
 extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
+/* What bd_drive_hw_read reads up to the disk's size (vendor, model, serial,
+ * bus, size, the volume): no health, temperature or SMART. Same return. */
+int bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
+/* A text that names the volume holding root as it is now, so that another
+ * volume mounted at the same place since (another disk at the same drive
+ * letter) has another: 0, or -1 if it cannot be told. For tests,
+ * bd_test_volume_key stands in for it when set. */
+int bd_drive_volume_key(const char *root, char *out, size_t cap);
+extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);
+/* Forget the disks of the backup roots read while the catalog was open. */
+void bd_scan_forget_disks(bd_catalog *cat);
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);

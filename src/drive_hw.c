@@ -13,6 +13,7 @@
  *     the only place NVMe health is read from.
  *   - ATA drives, as a fallback: SMART READ DATA (needs administrator).
  * USB enclosures often do not pass SMART through; the note says so.
+ * bd_drive_hw_identity stops after the size: no health is read.
  *
  * Linux (for tests and curiosity): model, vendor, serial and size from sysfs.
  */
@@ -309,7 +310,7 @@ static int disk_number(const wchar_t *volume_path, DWORD *number)
     return rc;
 }
 
-int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
+static int hw_read(const char *root, bd_drive_hw *hw, int health)
 {
     hw_clear(hw);
     int n = MultiByteToWideChar(CP_UTF8, 0, root, -1, NULL, 0);
@@ -355,6 +356,10 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     DWORD got = 0;
     if (DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, NULL, 0, &geo, sizeof(geo), &got, NULL))
         hw->disk_bytes = geo.DiskSize.QuadPart;
+    if (!health) {
+        CloseHandle(h);
+        return known ? 0 : -1;
+    }
     read_temperature(h, hw);
 
     int predicted = 0;
@@ -382,6 +387,37 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
         snprintf(hw->note, sizeof(hw->note), "this USB enclosure does not pass SMART health data through");
     set_health(hw, predicted);
     return known ? 0 : -1;
+}
+
+int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
+{
+    return hw_read(root, hw, 1);
+}
+
+int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
+{
+    return hw_read(root, hw, 0);
+}
+
+int bd_drive_volume_key(const char *root, char *out, size_t cap)
+{
+    if (cap) out[0] = '\0';
+    int n = MultiByteToWideChar(CP_UTF8, 0, root, -1, NULL, 0);
+    if (n <= 0 || n > MAX_PATH) return -1;
+    wchar_t wroot[MAX_PATH + 2], volume[MAX_PATH + 1], guid[MAX_PATH + 1];
+    MultiByteToWideChar(CP_UTF8, 0, root, -1, wroot, MAX_PATH);
+    for (wchar_t *p = wroot; *p; p++) if (*p == L'/') *p = L'\\';
+    size_t len = wcslen(wroot);
+    if (len && wroot[len - 1] != L'\\') { wroot[len] = L'\\'; wroot[len + 1] = 0; }
+    if (!GetVolumePathNameW(wroot, volume, MAX_PATH)) return -1;
+    DWORD vserial = 0;
+    if (!GetVolumeInformationW(volume, NULL, 0, &vserial, NULL, NULL, NULL, 0)) return -1;
+    if (!GetVolumeNameForVolumeMountPointW(volume, guid, MAX_PATH)) guid[0] = 0;
+    char v[3 * MAX_PATH + 1], g[3 * MAX_PATH + 1];
+    narrow_into(volume, v, sizeof(v));
+    narrow_into(guid, g, sizeof(g));
+    int w = snprintf(out, cap, "%s|%s|%08lX", v, g, (unsigned long)vserial);
+    return w > 0 && (size_t)w < cap ? 0 : -1;
 }
 
 #elif defined(__linux__)
@@ -426,12 +462,38 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     return hw->model[0] || hw->serial[0] ? 0 : -1;
 }
 
+int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
+{
+    return bd_drive_hw_read(root, hw);
+}
+
 #else
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
 {
     (void)root;
     hw_clear(hw);
     return -1;
+}
+
+int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
+{
+    return bd_drive_hw_read(root, hw);
+}
+#endif
+
+#ifndef _WIN32
+#include <sys/stat.h>
+
+/* The device the root is on and the root folder itself: another disk
+ * mounted at the same place has another (or the same folder made again,
+ * which is only read once more). */
+int bd_drive_volume_key(const char *root, char *out, size_t cap)
+{
+    if (cap) out[0] = '\0';
+    struct stat st;
+    if (stat(root, &st) != 0) return -1;
+    int w = snprintf(out, cap, "%llu:%llu", (unsigned long long)st.st_dev, (unsigned long long)st.st_ino);
+    return w > 0 && (size_t)w < cap ? 0 : -1;
 }
 #endif
 

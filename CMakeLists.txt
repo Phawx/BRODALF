@@ -218,6 +218,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_still_missing PRIVATE brodalf_core)
     target_include_directories(test_still_missing PRIVATE src)
     add_test(NAME still_missing COMMAND test_still_missing)
+    # The scan findings of the 0.16 flow critique.
+    add_executable(test_flow_rescan tests/test_flow_rescan.c)
+    target_link_libraries(test_flow_rescan PRIVATE brodalf_core)
+    target_include_directories(test_flow_rescan PRIVATE src)
+    add_test(NAME flow_rescan COMMAND test_flow_rescan)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -274,6 +279,9 @@ if(BRODALF_BUILD_TESTS)
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
     set_tests_properties(still_missing PROPERTIES
+                         FIXTURES_REQUIRED brodalf_test_tmp
+                         ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
+    set_tests_properties(flow_rescan PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

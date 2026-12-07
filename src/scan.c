@@ -2771,25 +2771,89 @@ bd_status bd_scan(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *lo
 /* The disk each backup root is on, read at every scan that finds the root
  * and kept in the catalog (a root not found keeps what was read before): a
  * drive on the same disk does not count as a copy (bd_refresh_uncounted). */
+/* A disk's own identity, as read this session for the volume key. */
+struct disk_seen {
+    char *key;
+    int rc;
+    char model[128], serial[128];
+    int64_t disk_bytes;
+};
+
+int (*bd_test_volume_key)(const char *root, char *out, size_t cap) = NULL;
+
+void bd_scan_forget_disks(bd_catalog *cat)
+{
+    for (size_t i = 0; i < cat->n_disks_seen; i++) free(cat->disks_seen[i].key);
+    free(cat->disks_seen);
+    cat->disks_seen = NULL;
+    cat->n_disks_seen = 0;
+}
+
+/* The disk each backup root is on (root_disks): a drive on the same disk
+ * does not count as a copy. Only the disk's identity (model, serial, size)
+ * is read, no health, and once per volume while the catalog is open: a
+ * volume that is not as it was (another disk at the same drive letter) is
+ * read again. A row is written only when it changes. */
 static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
 {
     typedef struct { int64_t id; char *path; } src;
     const src *list = roots;
-    sqlite3_stmt *put = NULL;
+    sqlite3_stmt *put = NULL, *get = NULL;
     if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms) VALUES(?,?,?,?,?)",
-                           -1, &put, NULL) != SQLITE_OK)
+                           -1, &put, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes FROM root_disks WHERE source_id=?", -1, &get, NULL) != SQLITE_OK) {
+        sqlite3_finalize(put);
         return;
+    }
     for (size_t i = 0; i < n; i++) {
         bd_stat_t rst;
         if (!list[i].path || bd_stat(list[i].path, &rst) != 0 || !rst.is_dir) continue;
-        bd_drive_hw hw;
-        int rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &hw) : bd_drive_hw_read(list[i].path, &hw);
+        char key[1024];
+        int keyed = (bd_test_volume_key ? bd_test_volume_key(list[i].path, key, sizeof(key))
+                                        : bd_drive_volume_key(list[i].path, key, sizeof(key))) == 0;
+        struct disk_seen *d = NULL;
+        for (size_t k = 0; keyed && k < cat->n_disks_seen; k++)
+            if (strcmp(cat->disks_seen[k].key, key) == 0) d = &cat->disks_seen[k];
+        struct disk_seen now;
+        if (!d) {
+            bd_drive_hw hw;
+            memset(&now, 0, sizeof(now));
+            now.rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &hw) : bd_drive_hw_identity(list[i].path, &hw);
+            if (now.rc == 0 && hw.serial[0]) {
+                snprintf(now.model, sizeof(now.model), "%s", hw.model);
+                snprintf(now.serial, sizeof(now.serial), "%s", hw.serial);
+                now.disk_bytes = hw.disk_bytes;
+            }
+            d = &now;
+            struct disk_seen *more = keyed ? realloc(cat->disks_seen, (cat->n_disks_seen + 1) * sizeof(*more)) : NULL;
+            if (more) {
+                cat->disks_seen = more;
+                more[cat->n_disks_seen] = now;
+                more[cat->n_disks_seen].key = bd_strdup(key);
+                if (more[cat->n_disks_seen].key) d = &more[cat->n_disks_seen++];
+            }
+        }
+        int known = d->rc == 0 && d->serial[0];
+        /* As the row has it already: nothing to write. */
+        sqlite3_reset(get);
+        sqlite3_bind_int64(get, 1, list[i].id);
+        if (sqlite3_step(get) == SQLITE_ROW) {
+            const char *m = (const char *)sqlite3_column_text(get, 0), *sn = (const char *)sqlite3_column_text(get, 1);
+            int null_bytes = sqlite3_column_type(get, 2) == SQLITE_NULL;
+            int64_t b = sqlite3_column_int64(get, 2);
+            int same = known ? m && sn && strcmp(m, d->model) == 0 && strcmp(sn, d->serial) == 0 &&
+                                   (d->disk_bytes >= 0 ? !null_bytes && b == d->disk_bytes : null_bytes)
+                             : !m && !sn && null_bytes;
+            sqlite3_reset(get);
+            if (same) continue;
+        }
+        sqlite3_reset(get);
         sqlite3_reset(put);
         sqlite3_bind_int64(put, 1, list[i].id);
-        if (rc == 0 && hw.serial[0]) {
-            sqlite3_bind_text(put, 2, hw.model, -1, SQLITE_TRANSIENT);
-            sqlite3_bind_text(put, 3, hw.serial, -1, SQLITE_TRANSIENT);
-            if (hw.disk_bytes >= 0) sqlite3_bind_int64(put, 4, hw.disk_bytes);
+        if (known) {
+            sqlite3_bind_text(put, 2, d->model, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(put, 3, d->serial, -1, SQLITE_TRANSIENT);
+            if (d->disk_bytes >= 0) sqlite3_bind_int64(put, 4, d->disk_bytes);
             else sqlite3_bind_null(put, 4);
         } else {
             sqlite3_bind_null(put, 2);
@@ -2800,6 +2864,7 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
         sqlite3_step(put);
     }
     sqlite3_finalize(put);
+    sqlite3_finalize(get);
     bd_refresh_uncounted(cat);
 }
 

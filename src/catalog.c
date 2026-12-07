@@ -407,6 +407,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     if (cat) bd_catalog_set_progress(cat, NULL, NULL);
     if (!cat) return;
     bd_cancel_forget(cat);
+    bd_scan_forget_disks(cat);
     if (cat->db && cat->in_memory) {
         /* Its pages, so they do not linger in freed memory. */
         sqlite3_int64 n = 0;

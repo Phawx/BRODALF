@@ -21763,7 +21763,13 @@ static int try_open(const wchar_t *path)
     bd_status s = open_maybe_encrypted(p, &nc);
     free(p);
     if (s == BD_ERR_PASSPHRASE) return 0; /* declined */
-    if (s == BD_ERR_FORMAT && strstr(bd_open_error(), " is damaged")) {
+    /* The file itself is damaged or cut short (a header that is not
+     * BRODALF's, shorter than it says, a database inside that does not
+     * read, a read error): the copies on the drives are the way back, and
+     * the start screen does not offer the file again as if nothing were
+     * wrong. The words are the older test, for an engine that says only
+     * that. */
+    if (s != BD_OK && (bd_open_damaged() || (s == BD_ERR_FORMAT && strstr(bd_open_error(), " is damaged")))) {
         wchar_t *why = widen(bd_open_error());
         wcsncpy(g_damaged_db, path, MAX_PATH * 2 - 1);
         int c = damaged_database(path, why);
@@ -22216,8 +22222,10 @@ static int recover_copy(const char *path)
     bd_status s = d8 ? BD_ERR_FORMAT : BD_ERR_NOMEM;
     int used = -1;
     for (int i = start; d8 && i < rp.n; i++) {
+        int opened = 0;
         s = bd_catalog_recover(rp.paths[i], d8);
         if (s == BD_OK) {
+            opened = 1;
             bd_applog("recovered the catalog from %s to %s", rp.paths[i], d8);
             /* A copy keeps the passphrase and recovery key the database had
              * when it was written to the drive. */
@@ -22241,9 +22249,10 @@ static int recover_copy(const char *path)
             used = i;
             break;
         }
-        /* Damaged or unreadable: the next older one. Anything else (the
-         * passphrase not given, the file in use) stops here. */
-        if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND) break;
+        /* Damaged or unreadable, the database inside it too (BD_ERR_DB, as
+         * the command line takes it): the next older one. Anything else
+         * (the passphrase not given, the file in use) stops here. */
+        if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
         bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
     }
     free(d8);
@@ -22299,7 +22308,10 @@ static int recover_copy(const char *path)
             drives = in && _stricmp(in, folder) != 0;
             free(in);
         }
-        show_open_error(s, drives ? T(L"No copy of the database on your drives could be opened: each one BRODALF tried is damaged.")
+        /* A copy damaged inside is damage on the drive, not a fault in
+         * BRODALF: said plainly, with no error report. */
+        show_open_error(s == BD_ERR_DB ? BD_ERR_FORMAT : s,
+                        drives ? T(L"No copy of the database on your drives could be opened: each one BRODALF tried is damaged.")
                            : rp.n - start > 1 ? T(L"No copy of the database on the drive could be opened: each one BRODALF tried is damaged.")
                                               : T(L"The database could not be recovered."));
     }

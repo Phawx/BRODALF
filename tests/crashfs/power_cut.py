@@ -2,11 +2,26 @@
 """Power cuts and crashes in the middle of BRODALF's jobs (Linux).
 
 Each scenario sets up a catalog, a drive (a folder) and backup roots, then
-runs one command of brodalf-cli (a backup, a restore, a check, a drive's
-setup, a recovery) with tests/crashfs/crashfs.c loaded, which writes down
-every change the command makes to the drive, the catalog's folder and a
-restore's destination, with every fsync and syncfs, in the order they took
-effect.
+runs one command of brodalf-cli with tests/crashfs/crashfs.c loaded, which
+writes down every change the command makes to the drive, the catalog's
+folder and a restore's destination, with every fsync and syncfs, in the
+order they took effect. The scenarios (--scenario NAME):
+
+  first-backup, next-backup, encrypted-backup   a backup
+  restore, restore-keep-both   a restore (with --keep-both, into a folder
+                               with files in the way)
+  check, verify-unread         a check; verify --unread
+  drive-setup, drive-wiped     a drive set up; set up again with --wiped
+  recover                      the catalog recovered from a drive
+  scan                         a scan: only the catalog's folder changes
+  leftovers                    leftovers --remove --yes: only .brodalf-tmp
+                               files go, never a copy of a file so named
+  drive-test-write, drive-test-read   the drive test (the recorder tells
+                               it the drive has 23 MB free)
+  passphrase, recovery-key, encrypt-catalog   a new passphrase (copies of
+                               the catalog to the drive too), a new recovery
+                               key with its sheet, the catalog file encrypted
+  place                        a backup to an extra place (starred files)
 
 From that record this script rebuilds what those folders could hold had the
 power gone, or the program been killed, at a point of the run, with the
@@ -23,34 +38,68 @@ rules a file system keeps and the worst it may do within them:
               (some 4 KB blocks only) or left as zeros, at random
   names       every change of names and folders, and only the data that
               was flushed: a rename that lasted with data that did not
+  drive-power, drive-journal   the drive pulled (power or journal); the
+              PC's own disk (catalog, destination) as after a kill
+  drive-liar  a drive that says a flush is done without writing out its
+              cache, so flushes count for nothing on it: it keeps any
+              in-order part of its changes of names and folders, and of
+              its data each write kept, lost, torn or left as zeros
+  drive-liar-zeros   the same, keeping every change of names and no data
+              (names and sizes reached the disk, what was in its cache
+              never did)
 
 and for each, as a user would after the power came back:
 
   1. the catalog opens (a lock file the cut left is removed first, as on
      Linux one has to by hand);
-  2. a check of the drive finds every copy the catalog counts, whole;
+  2. a check of the drive finds every copy the catalog counts, whole; on a
+     drive that ignored flushes it may find copies missing or damaged
+     (exit 2, never 1), and then every copy the catalog still counts gives
+     its file back whole (export's list against a restore);
   3. no file under its real name is torn: one that BRODALF renamed or
-     linked into place has the whole of what it had when it was named;
-  4. the command run again ends as it did when nothing went wrong;
+     linked into place has the whole of what it had when it was named
+     (not on a drive that ignored flushes, which holds what it likes);
+  4. the command run again ends as it did when nothing went wrong (after
+     a drive that ignored flushes, run again starts with the check of 2);
   5. then: a check finds every copy whole, the drive holds every file
      (status: none behind, none missing, none damaged), a restore gives
-     the backup roots back byte for byte, a restore's destination holds
-     what it should and every file that was there before, as it was;
+     the backup roots back byte for byte, and what each scenario adds;
   6. nothing that was on the drive or in the destination at the cut is
      gone or changed afterwards (BRODALF deletes only its own scratch
-     files), and nothing in the run itself removed, replaced or truncated
-     a file that was not BRODALF's own scratch file or the catalog.
+     files; a damaged drive ID file set aside is kept), and nothing in the
+     run itself removed, replaced or truncated a file that was not
+     BRODALF's own scratch file or the catalog;
+  7. cut at its very end (power, journal, names, drive-power,
+     drive-journal), every file the run made is there for good.
+
+Each scenario says what 1, 2, 4 and 5 are for it: a new passphrase or
+recovery key must leave the catalog opening with exactly one of the old
+and the new secret, a catalog recovered from the drive opening with one
+the person has, and a new recovery key only with a sheet holding it.
+
+The second cut: for a few first cuts (BRODALF_POWER_CUT_SECOND, or
+--second: how many, spread over the barriers below; default 1, "all" for
+every barrier, 0 for none) cut under power, journal and drive-liar, the
+state is rebuilt, the command run again in it is recorded with that state
+as its starting point, and that run again is cut in turn, at its end and
+right after each of its barriers, under power and journal. Checks 1, 2,
+3, 6 and 7 apply there, with 2 being that every copy the catalog counts
+after the last save is whole.
 
 Run as
   power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so --work DIR
-               [--points N] [--seeds N] [--jobs N] [--scenario NAME]... [--fs ext4|fat]...
+               [--points N] [--seeds N] [--second N|all] [--jobs N]
+               [--scenario NAME]... [--fs ext4|fat]... [--keep]
 
 --points: crash points per scenario and file system, sampled, beside the
 points always cut (below); 0: every point. --seeds: random states per
-point for the journal kinds. Their defaults, 30 and 1, are what ctest runs;
-BRODALF_POWER_CUT_POINTS and BRODALF_POWER_CUT_SEEDS in the environment
-set others (CI's short run on every push, its weekly deep one), and the
-options set others still. An unknown --scenario is an error.
+point for the journal and drive-liar kinds (0: none of them; the second
+cut still takes one). Their defaults, 8 points, 1 seed and a second cut
+of 1, are what ctest runs (about 25 minutes on 4 cores; 30 points and 2
+second cuts take about 50); BRODALF_POWER_CUT_POINTS,
+BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND in the environment
+set others (CI's runs), and the options set others still. An unknown
+--scenario is an error.
 
 Always cut, however few points are asked for: the start and the end, and
 right after each barrier, where what lasts on the disk changes: each flush
@@ -64,8 +113,16 @@ rarely lands in that narrow window.
 The file system kinds: ext4 (BRODALF trusts syncfs there and flushes a group
 with one) and fat (the recorder says FAT, so BRODALF fsyncs each file and
 folder, as on FAT, exFAT and NTFS through FUSE).
+
+Not modelled: a drive that reorders its changes of names (the liar keeps
+them in order) or a PC's own disk that ignores flushes; a third cut, or a
+second one under names, kill or drive-liar, or away from a barrier; two
+programs at once; folders' times, permissions and other attributes; bad
+sectors and bit rot (the check's own tests do those); Windows's file
+systems and calls; the GUI's own order of work.
 """
 import argparse
+import csv
 import hashlib
 import json
 import multiprocessing
@@ -275,8 +332,11 @@ def build_effects(model, ops):
                     names[p] = v
         elif op in ("UNLINK", "RMDIR"):
             p = f[0]
+            # A name removed while its file keeps another is a move (a
+            # rename that may not replace is a link and an unlink).
             if op == "UNLINK":
-                destructive("removed", p)
+                if p in initial_names and not any(v == names.get(p) for q, v in names.items() if q != p):
+                    destructive("removed", p)
             elif any(n.startswith(p + "/") for n in initial_names) or p in initial_names:
                 destructive("removed the folder", p)
             fx(kind="meta", changes=[(p, None)], dirs={dirname(p)}, op=op.lower(), name=p)
@@ -335,6 +395,14 @@ def is_durable(e, marks):
     return True
 
 
+def on_drive(e):
+    return (e.get("root") or "").endswith("/drive")
+
+
+def is_liar(variant):
+    return variant.startswith("drive-liar")
+
+
 def make_state(model, effects, k, variant, seed):
     """names -> inode id, inode id -> (data, mtime), for crash point k."""
     names = dict(model.names)
@@ -347,6 +415,14 @@ def make_state(model, effects, k, variant, seed):
     if variant.endswith("journal"):
         start = marks[1] + 1 if marks[1] >= 0 else 0
         meta_upto = rnd.randint(start, k)
+    liar_upto = -1
+    if is_liar(variant):
+        # A drive that acknowledges a flush without writing out its cache:
+        # its flushes count for nothing. It keeps any in-order prefix of its
+        # changes of names and folders (all of them for drive-liar-zeros)...
+        drive_meta = [e["i"] for e in effects[:k] if e["kind"] == "meta" and on_drive(e)]
+        keep = len(drive_meta) if variant == "drive-liar-zeros" else rnd.randint(0, len(drive_meta))
+        liar_upto = drive_meta[keep - 1] + 1 if keep else -1
 
     def apply_write(iid, w, how):
         d = content[iid]
@@ -376,16 +452,29 @@ def make_state(model, effects, k, variant, seed):
 
     for e in effects[:k]:
         kind = e["kind"]
-        if kind in ("syncall", "fsync", "fdatasync", "dsync"):
+        if kind in ("syncall", "fsync", "dsync", "fdatasync"):
             continue
         durable = is_durable(e, marks)
         v = variant
         if variant.startswith("drive-"):
             # The drive cut, the PC's own disk (catalog, destination) as a
             # journal keeps it once it has caught up: all there.
-            v = "kill" if not (e.get("root") or "").endswith("/drive") else variant[6:]
+            v = "kill" if not on_drive(e) else variant[6:]
         if v == "kill":
             take = "all"
+        elif v.startswith("liar"):
+            # ... and of what was written to it, flushed or not, each write
+            # kept, lost, torn or left as zeros (all zeros for
+            # drive-liar-zeros: the names and sizes reached the disk, the
+            # data in its cache never did).
+            if kind == "meta":
+                take = "all" if e["i"] < liar_upto else None
+            elif v == "liar-zeros":
+                take = "zeros" if kind == "data" else "all"
+            elif kind == "attr":
+                take = "all" if rnd.random() < 0.5 else None
+            else:
+                take = rnd.choice(["all", None, "torn", "zeros"])
         elif v == "power":
             take = "all" if durable else None
         elif v == "names":
@@ -446,33 +535,56 @@ def fingerprint(model, shown, content, mtimes):
 
 # ---- Running BRODALF -------------------------------------------------------
 
+CAT = "cat/c.brodalf"
+OLD_PASS = "correct horse battery staple"
+NEW_PASS = "a new passphrase for the passphrase scenario"
+# Every variable these scripts and the recorder set, cleared before each run.
+OWN_VARS = ("LD_PRELOAD", "BRODALF_RECOVERY_KEY", "CRASHFS_LOG", "CRASHFS_WATCH", "CRASHFS_FSTYPE", "CRASHFS_FREE_BYTES")
+
+
 def cli_env(base):
     env = dict(os.environ)
     for v in ("TMPDIR", "TMP", "TEMP"):
         env[v] = os.path.join(base, "tmp")
     env["BRODALF_STATE"] = env["XDG_STATE_HOME"] = env["LOCALAPPDATA"] = os.path.join(base, "state")
     env["BRODALF_LOG"] = os.path.join(base, "state", "brodalf.log")
-    env["BRODALF_PASSPHRASE"] = env["BRODALF_NEW_PASSPHRASE"] = "correct horse battery staple"
-    env.pop("LD_PRELOAD", None)
+    env["BRODALF_PASSPHRASE"] = env["BRODALF_NEW_PASSPHRASE"] = OLD_PASS
+    for v in OWN_VARS:
+        env.pop(v, None)
     return env
 
 
-def run_cli(cli, base, args, extra_env=None):
+def run_cli(cli, base, args, extra_env=None, split=False):
+    """Exit code and output (stdout and stderr together; with split, the
+    two apart)."""
     env = cli_env(base)
-    if extra_env:
-        env.update(extra_env)
+    for k, v in (extra_env or {}).items():
+        if v is None:
+            env.pop(k, None)
+        else:
+            env[k] = v
     os.makedirs(env["TMPDIR"], exist_ok=True)
     os.makedirs(env["BRODALF_STATE"], exist_ok=True)
     p = subprocess.run([cli] + args, cwd=base, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                       stderr=subprocess.STDOUT, timeout=600)
-    return p.returncode, p.stdout.decode("utf-8", "replace")
+                       stderr=subprocess.PIPE if split else subprocess.STDOUT, timeout=600)
+    out = p.stdout.decode("utf-8", "replace")
+    if split:
+        return p.returncode, out, p.stderr.decode("utf-8", "replace")
+    return p.returncode, out
 
 
-def must(cli, base, args, code=0):
-    rc, out = run_cli(cli, base, args)
+def must(cli, base, args, code=0, env=None):
+    rc, out = run_cli(cli, base, args, env)
     if rc != code:
         raise Fail("brodalf-cli %s: exit %d, expected %d\n%s" % (" ".join(args), rc, code, out))
     return out
+
+
+def json_of(out):
+    try:
+        return json.loads(out)
+    except ValueError:
+        return None
 
 
 def tree(root, skip_scratch=False):
@@ -494,6 +606,137 @@ def write_file(path, data, mtime_ns=None):
         f.write(data)
     if mtime_ns is not None:
         os.utime(path, ns=(mtime_ns, mtime_ns))
+
+
+def remove_locks(base):
+    """A lock file a cut left is removed by hand, as on Linux one has to."""
+    d = os.path.join(base, "cat")
+    for fn in os.listdir(d) if os.path.isdir(d) else []:
+        if fn.endswith(".lock"):
+            os.remove(os.path.join(d, fn))
+
+
+def catalog_folder(drive):
+    """BRODALF/<catalog id> on a drive (the folder with the drive's ID file)."""
+    top = os.path.join(drive, "BRODALF")
+    for fn in sorted(os.listdir(top)):
+        if os.path.exists(os.path.join(top, fn, "BRODALF.media")):
+            return os.path.join(top, fn)
+    raise Fail("no catalog folder on " + drive)
+
+
+# ---- What is checked, common to the scenarios ------------------------------
+
+def status_of(case, base, env=None):
+    rc, out, err = case.cli_run(base, ["status", CAT, case.scen.label, "--json"], env, split=True)
+    j = json_of(out)
+    if rc != 0 or not isinstance(j, list) or not j:
+        raise Fail("status of the drive: exit %d: %s" % (rc, (out + err).strip()[:300]))
+    return j[0]
+
+
+def status_clean(case, base, env, bad, what="afterwards"):
+    try:
+        st = status_of(case, base, env)
+    except Fail as e:
+        bad.append("%s, %s" % (what, e))
+        return
+    if st["files_behind"] or st["files_not_here"] or st["copies_bad"]:
+        bad.append("%s the drive is short: %d behind, %d not on it, %d missing or damaged" %
+                   (what, st["files_behind"], st["files_not_here"], st["copies_bad"]))
+
+
+def restore_same(case, base, env, bad, want=None, what="a restore afterwards"):
+    """A restore from the drive gives the backup roots back byte for byte
+    (or, with want, exactly those files)."""
+    want = case.src_tree if want is None else want
+    restored = os.path.join(base, "restored")
+    shutil.rmtree(restored, ignore_errors=True)
+    rc, out = case.cli_run(base, ["restore", CAT, "restored", "--drive", "drive"], env)
+    got = tree(restored)
+    shutil.rmtree(restored, ignore_errors=True)
+    if rc not in ((0, 2) if want is not case.src_tree else (0,)) or got != want:
+        missing = sorted(set(want) - set(got))[:5]
+        wrong = sorted(p for p in got if p in want and got[p] != want[p])[:5]
+        extra = sorted(set(got) - set(want))[:5]
+        bad.append("%s (exit %d) does not give the files back: missing %s, wrong %s, extra %s %s" %
+                   (what, rc, missing, wrong, extra, out.strip()[-200:]))
+
+
+def standard_after(case, base, ctx, bad, status=True, backup_first=False):
+    """5: a check is clean, the drive holds every file, a restore gives the
+    backup roots back."""
+    env = ctx.get("env")
+    if backup_first:
+        rc, out = case.cli_run(base, ["backup", CAT, "drive"], env)
+        if rc != 0:
+            bad.append("a backup afterwards: exit %d: %s" % (rc, out.strip()[-300:]))
+    rc, out = case.cli_run(base, ["check", CAT, "drive"], env)
+    if rc != 0:
+        bad.append("afterwards, a check of the drive: exit %d: %s" % (rc, out.strip()[-400:]))
+    if status:
+        status_clean(case, base, env, bad)
+    restore_same(case, base, env, bad)
+
+
+def counted_on_drive(case, base, env):
+    """The files (relative to the backup root) whose copy, as they are now,
+    the catalog counts on the drive: from export's list."""
+    path = os.path.join(base, "counted.csv")
+    rc, out = case.cli_run(base, ["export", CAT, path], env)
+    if rc != 0:
+        raise Fail("export: exit %d: %s" % (rc, out.strip()[-300:]))
+    counted = set()
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        rows = csv.reader(f)
+        next(rows)
+        for row in rows:
+            if row[4] == "yes":
+                continue
+            if case.scen.label in [d.strip() for d in row[6].split(";")]:
+                counted.add(row[1])
+    os.remove(path)
+    return counted
+
+
+def liar_counted_whole(case, base, ctx, bad):
+    """After a check of a drive that ignored flushes: every copy the catalog
+    still counts on it is whole, so the files it holds as they are now come
+    back from it byte for byte. (A torn or missing copy counted as good is
+    what this catches.)"""
+    env = ctx.get("env")
+    try:
+        counted = counted_on_drive(case, base, env)
+    except Fail as e:
+        bad.append("after a check of the drive: " + str(e))
+        return
+    out_dir = os.path.join(base, "liar-restored")
+    shutil.rmtree(out_dir, ignore_errors=True)
+    rc, out = case.cli_run(base, ["restore", CAT, "liar-restored", "--drive", "drive"], env)
+    got = tree(out_dir)
+    shutil.rmtree(out_dir, ignore_errors=True)
+    want = case.want_restored()
+    old = case.scen.earlier(case)
+    wrong = sorted(p for p in counted if p in want and got.get(p) != want[p] and (p not in old or got.get(p) != old[p]))
+    if wrong:
+        bad.append("after a check, the catalog counts %d copies on the drive that do not give the file back whole "
+                   "(restore exit %d): %s" % (len(wrong), rc, wrong[:5]))
+
+
+def drive_gets_in(case, base, tries, bad, what="before running again"):
+    """The person can get in from the drive alone: a catalog recovered from
+    it opens with one of the secrets in tries ((env, extra args) pairs)."""
+    rec = os.path.join(base, "rec")
+    for env, extra in tries:
+        shutil.rmtree(rec, ignore_errors=True)
+        os.makedirs(rec)
+        rc, out = case.cli_run(base, ["recover", "drive", "rec/r.brodalf"] + extra, env)
+        if rc == 0:
+            shutil.rmtree(rec, ignore_errors=True)
+            return True
+    shutil.rmtree(rec, ignore_errors=True)
+    bad.append("%s, no catalog copy on the drive opens with any secret the person has: %s" % (what, out.strip()[-300:]))
+    return False
 
 
 # ---- Scenarios -------------------------------------------------------------
@@ -526,11 +769,32 @@ def change_sources(src, rnd):
     write_file(os.path.join(src, "big", "one.bin"), rnd.randbytes(5 * 1024 * 1024 + 999), 1_700_000_300_000_000_000)
 
 
+def first_backup_setup(cli, run, encrypt=False, env=None, extra=None):
+    rnd = random.Random(1)
+    make_sources(os.path.join(run, "src"), rnd)
+    if extra:
+        extra(os.path.join(run, "src"))
+    for d in ("cat", "drive", "dest"):
+        os.makedirs(os.path.join(run, d), exist_ok=True)
+    must(cli, run, ["new", CAT, os.path.join(run, "src")], env=env)
+    must(cli, run, ["drive", CAT, "drive", "D"] + (["--encrypt"] if encrypt else []), env=env)
+    must(cli, run, ["target", CAT, "1", "1"], env=env)
+    must(cli, run, ["scan", CAT], env=env)
+
+
 class Scenario:
     """setup(run) prepares <run>/src (not watched) and <run>/{cat,drive,dest}
-    (watched) and returns the command to record."""
+    (watched); cmd is the command recorded. The checks after each cut, in
+    order: 3 (from the model), 7 (at the end: what the run made lasts), 1
+    opens, 2 counted, 4 again (first cuts only), 5 afterwards (first cuts
+    only), 6 (nothing there at the cut gone or changed). Each scenario
+    says what 1, 2, 4 and 5 are for it."""
     name = ""
-    restore_dest = False
+    label = "D"            # the drive's (or extra place's) name in the catalog
+    check_drive = True     # 2: a check of the drive before running again
+    status_after = True    # 5: the drive's status afterwards
+    free_bytes = None      # every run told the drive has this much free space (the drive test)
+    precious = ()          # paths (from the run's folder) named like scratch that must stay as they were
 
     def __init__(self, cli):
         self.cli = cli
@@ -541,16 +805,63 @@ class Scenario:
     def setup(self, run):
         raise NotImplementedError
 
+    def env(self, case, base):
+        """For every run of brodalf-cli in base."""
+        if self.free_bytes is None:
+            return {}
+        return {"LD_PRELOAD": case.shim, "CRASHFS_WATCH": os.path.join(base, "drive"),
+                "CRASHFS_FREE_BYTES": str(self.free_bytes)}
 
-def first_backup_setup(cli, run, encrypt=False):
-    rnd = random.Random(1)
-    make_sources(os.path.join(run, "src"), rnd)
-    for d in ("cat", "drive", "dest"):
-        os.makedirs(os.path.join(run, d), exist_ok=True)
-    must(cli, run, ["new", "cat/c.brodalf", os.path.join(run, "src")])
-    must(cli, run, ["drive", "cat/c.brodalf", "drive", "D"] + (["--encrypt"] if encrypt else []))
-    must(cli, run, ["target", "cat/c.brodalf", "1", "1"])
-    must(cli, run, ["scan", "cat/c.brodalf"])
+    def main_env(self, case, base, ctx):
+        """For the command itself, recorded and run again."""
+        return ctx.get("env")
+
+    def record_checks(self, case):
+        """Problems in the recorded run itself, beyond the common ones."""
+        return []
+
+    def opens(self, case, base, ctx, bad):
+        """1: the catalog opens."""
+        remove_locks(base)
+        rc, out = case.cli_run(base, ["status", CAT, "--json"], ctx.get("env"))
+        if rc != 0:
+            bad.append("the catalog does not open (exit %d): %s" % (rc, out.strip()[:300]))
+            return False
+        return True
+
+    def counted(self, case, base, ctx, bad):
+        """2: a check of the drive finds every copy the catalog counts,
+        whole. On a drive that ignored flushes it may find copies missing
+        or damaged (exit 2), but never counts one that is not whole."""
+        if not self.check_drive:
+            return
+        rc, out = case.cli_run(base, ["check", CAT, "drive"], ctx.get("env"))
+        if is_liar(ctx["variant"]) or is_liar(ctx.get("first_variant", "")):
+            if rc not in (0, 2):
+                bad.append("a check of the drive that ignored flushes: exit %d: %s" % (rc, out.strip()[-400:]))
+            else:
+                liar_counted_whole(case, base, ctx, bad)
+        elif rc != 0:
+            bad.append("before running again, a check of the drive: exit %d: %s" % (rc, out.strip()[-400:]))
+
+    def again(self, case, base, ctx, bad):
+        """4: the command run again ends as it did when nothing went wrong."""
+        rc, out = case.main(base, self.cmd(base), self.main_env(case, base, ctx))
+        if rc != case.code:
+            bad.append("running it again: exit %d, expected %d: %s" % (rc, case.code, out.strip()[-500:]))
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, status=self.status_after)
+
+    def earlier(self, case):
+        """Files (path: content) of the backup roots as they were before:
+        what a copy the catalog counts may hold when the catalog has not
+        yet seen them change."""
+        return {}
+
+    def kept(self, root, rel):
+        """6: a file there at the cut that may change afterwards."""
+        return root == "cat" and rel.endswith(".brodalf")  # the catalog itself is saved over
 
 
 class FirstBackup(Scenario):
@@ -560,107 +871,612 @@ class FirstBackup(Scenario):
         first_backup_setup(self.cli, run)
 
     def cmd(self, base):
-        return ["backup", "cat/c.brodalf", "drive"]
+        return ["backup", CAT, "drive"]
 
 
-class EncryptedBackup(Scenario):
+class EncryptedBackup(FirstBackup):
     name = "encrypted-backup"
 
     def setup(self, run):
         first_backup_setup(self.cli, run, encrypt=True)
 
-    def cmd(self, base):
-        return ["backup", "cat/c.brodalf", "drive"]
 
-
-class NextBackup(Scenario):
+class NextBackup(FirstBackup):
     name = "next-backup"
 
     def setup(self, run):
         first_backup_setup(self.cli, run)
-        must(self.cli, run, ["backup", "cat/c.brodalf", "drive"])
+        must(self.cli, run, ["backup", CAT, "drive"])
         change_sources(os.path.join(run, "src"), random.Random(2))
-        must(self.cli, run, ["scan", "cat/c.brodalf"])
+        must(self.cli, run, ["scan", CAT])
 
-    def cmd(self, base):
-        return ["backup", "cat/c.brodalf", "drive"]
+
+def restore_setup(cli, run):
+    first_backup_setup(cli, run)
+    must(cli, run, ["backup", CAT, "drive"])
+    src = os.path.join(run, "src")
+    dest = os.path.join(run, "dest")
+    # Already there as it should be; in the way with other contents;
+    # nothing to do with BRODALF.
+    os.makedirs(os.path.join(dest, "folder 04", "sub"))
+    shutil.copy2(os.path.join(src, "folder 04", "sub", "file-010.txt"),
+                 os.path.join(dest, "folder 04", "sub", "file-010.txt"))
+    write_file(os.path.join(dest, "folder 05", "sub", "file-011.txt"), b"the user's own, not the backup's")
+    write_file(os.path.join(dest, "notes.txt"), b"mine")
 
 
 class Restore(Scenario):
     name = "restore"
-    restore_dest = True
 
     def setup(self, run):
-        first_backup_setup(self.cli, run)
-        must(self.cli, run, ["backup", "cat/c.brodalf", "drive"])
-        src = os.path.join(run, "src")
-        dest = os.path.join(run, "dest")
-        # Already there as it should be; in the way with other contents;
-        # nothing to do with BRODALF.
-        os.makedirs(os.path.join(dest, "folder 04", "sub"))
-        shutil.copy2(os.path.join(src, "folder 04", "sub", "file-010.txt"),
-                     os.path.join(dest, "folder 04", "sub", "file-010.txt"))
-        write_file(os.path.join(dest, "folder 05", "sub", "file-011.txt"), b"the user's own, not the backup's")
-        write_file(os.path.join(dest, "notes.txt"), b"mine")
+        restore_setup(self.cli, run)
 
     def cmd(self, base):
-        return ["restore", "cat/c.brodalf", "dest", "--drive", "drive"]
+        return ["restore", CAT, "dest", "--drive", "drive"]
+
+    def afterwards(self, case, base, ctx, bad):
+        """The destination holds what it should and every file that was
+        there before, as it was."""
+        got = tree(os.path.join(base, "dest"), skip_scratch=True)
+        want = {p: v for p, v in case.final_tree["dest"].items() if not is_scratch(p)}
+        if got != want:
+            missing = sorted(set(want) - set(got))[:5]
+            wrong = sorted(p for p in got if p in want and got[p] != want[p])[:5]
+            extra = sorted(set(got) - set(want))[:5]
+            bad.append("the destination after restoring again differs: missing %s, wrong %s, extra %s" % (missing, wrong, extra))
 
 
-class Check(Scenario):
+class KeepBoth(Restore):
+    """A restore with --keep-both into a destination with files in the way:
+    a file in the way gets the restored one beside it."""
+    name = "restore-keep-both"
+
+    def cmd(self, base):
+        return ["restore", CAT, "dest", "--drive", "drive", "--keep-both"]
+
+
+class Check(FirstBackup):
     name = "check"
 
     def setup(self, run):
         first_backup_setup(self.cli, run)
-        must(self.cli, run, ["backup", "cat/c.brodalf", "drive"])
+        must(self.cli, run, ["backup", CAT, "drive"])
 
     def cmd(self, base):
-        return ["check", "cat/c.brodalf", "drive"]
+        return ["check", CAT, "drive"]
+
+
+class Verify(Check):
+    """Reading back only the copies never read back."""
+    name = "verify-unread"
+
+    def cmd(self, base):
+        return ["verify", CAT, "drive", "--unread"]
 
 
 class DriveSetup(Scenario):
     name = "drive-setup"
+    check_drive = False
+    wiped = False
 
     def setup(self, run):
         rnd = random.Random(1)
         make_sources(os.path.join(run, "src"), rnd)
         for d in ("cat", "drive", "dest"):
             os.makedirs(os.path.join(run, d), exist_ok=True)
-        must(self.cli, run, ["new", "cat/c.brodalf", os.path.join(run, "src")])
-        must(self.cli, run, ["target", "cat/c.brodalf", "1", "1"])
-        must(self.cli, run, ["scan", "cat/c.brodalf"])
+        must(self.cli, run, ["new", CAT, os.path.join(run, "src")])
+        must(self.cli, run, ["target", CAT, "1", "1"])
+        must(self.cli, run, ["scan", CAT])
 
     def cmd(self, base):
-        return ["drive", "cat/c.brodalf", "drive", "D"]
+        return ["drive", CAT, "drive", "D"]
+
+    def again(self, case, base, ctx, bad):
+        rc, out = case.main(base, self.cmd(base))
+        if rc == case.code:
+            return
+        # Already set up, if the cut came after it was: a backup to it
+        # shows it is the catalog's drive.
+        rc2, out2 = case.main(base, ["backup", CAT, "drive"])
+        if rc2 == 0:
+            return
+        if is_liar(ctx["variant"]) or self.wiped:
+            # A drive that ignored flushes may have lost its ID file though
+            # the catalog was saved knowing it: the person is told to set it
+            # up again as that drive, wiped, as for a disk reformatted.
+            rc3, out3 = case.main(base, ["drive", CAT, "drive", "D", "--wiped", "D", "--yes"])
+            if rc3 == 0:
+                return
+            if not self.wiped:
+                # Cut before the catalog knew the drive: it says to set the
+                # disk up as a new drive.
+                rc3, out3 = case.main(base, ["drive", CAT, "drive", "D", "--new"])
+                if rc3 == 0:
+                    return
+            bad.append("setting the drive up again: exit %d (%s); a backup to it: exit %d (%s); setting it up "
+                       "again as D, wiped: exit %d: %s" % (rc, out.strip()[-300:], rc2, out2.strip()[-300:], rc3,
+                                                         out3.strip()[-300:]))
+            return
+        bad.append("setting the drive up again: exit %d (%s); a backup to it: exit %d: %s" %
+                   (rc, out.strip()[-300:], rc2, out2.strip()[-300:]))
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, status=False, backup_first=True)
+
+
+class Wiped(DriveSetup):
+    """Setting a disk up again as a wiped drive: its copies are marked
+    missing before its ID file is written back. The drive's copies are
+    gone by the scenario itself, so there is no check of it before running
+    again."""
+    name = "drive-wiped"
+    wiped = True
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        drive = os.path.join(run, "drive")
+        for fn in os.listdir(drive):
+            p = os.path.join(drive, fn)
+            shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+
+    def cmd(self, base):
+        return ["drive", CAT, "drive", "D", "--wiped", "D", "--yes"]
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, status=True, backup_first=True)
 
 
 class Recover(Scenario):
     name = "recover"
+    status_after = False
 
     def setup(self, run):
         first_backup_setup(self.cli, run)
-        must(self.cli, run, ["backup", "cat/c.brodalf", "drive"])
-        os.makedirs(os.path.join(run, "cat2"), exist_ok=True)
+        must(self.cli, run, ["backup", CAT, "drive"])
 
     def cmd(self, base):
         return ["recover", "drive", "cat/recovered.brodalf"]
 
+    def again(self, case, base, ctx, bad):
+        rec = os.path.join(base, "cat", "recovered.brodalf")
+        if os.path.exists(rec):
+            rc, out = case.cli_run(base, ["status", "cat/recovered.brodalf", "--json"])
+            if rc != 0:
+                bad.append("the recovered catalog left by the cut does not open (exit %d): %s" % (rc, out.strip()[:300]))
+            # Recovering again refuses to write over it, as it should.
+            return
+        rc, out = case.main(base, self.cmd(base))
+        if rc != case.code:
+            bad.append("recovering again: exit %d, expected %d: %s" % (rc, case.code, out.strip()[-400:]))
+            return
+        rc, out = case.cli_run(base, ["status", "cat/recovered.brodalf", "--json"])
+        if rc != 0:
+            bad.append("the catalog recovered again does not open: " + out.strip()[:300])
+        if os.path.exists(rec + ".lock"):
+            bad.append("recovering left a lock file")
 
-SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup]
+
+class Scan(Scenario):
+    """A scan changes only the catalog's folder."""
+    name = "scan"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        self.before = tree(os.path.join(run, "src"))
+        change_sources(os.path.join(run, "src"), random.Random(2))
+
+    def cmd(self, base):
+        return ["scan", CAT]
+
+    def earlier(self, case):
+        # Until the scan lasts, the files as the catalog has them are the
+        # ones backed up, and a restore gives those back.
+        return self.before
+
+    def record_checks(self, case):
+        bad = ["the scan changed %s, outside the catalog's folder" % e["name"][len(case.run) + 1:]
+               for e in case.effects if e["kind"] == "meta" and not (e.get("root") or "").endswith("/cat")]
+        bad += ["the scan wrote to a file outside the catalog's folder (%s)" % e["kind"]
+                for e in case.effects if e["kind"] in ("data", "attr") and not (e.get("root") or "").endswith("/cat")]
+        if tree(os.path.join(case.run, "src")) != case.src_tree:
+            bad.append("the scan changed the backup root")
+        return bad[:5]
+
+    def afterwards(self, case, base, ctx, bad):
+        standard_after(case, base, ctx, bad, backup_first=True)
+
+
+class Leftovers(Scenario):
+    """leftovers --remove --yes removes the half-written .brodalf-tmp files
+    BRODALF left on the drive and nothing else: not a copy of the user's
+    own file named like one."""
+    name = "leftovers"
+    odd = "odd name.brodalf-tmp"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run, extra=lambda src: write_file(os.path.join(src, self.odd),
+                                                                         b"the user's own file, named like a temp file"))
+        must(self.cli, run, ["backup", CAT, "drive"])
+        folder = catalog_folder(os.path.join(run, "drive"))
+        rel = os.path.relpath(folder, run)
+        self.planted = [os.path.join(rel, "src", "folder 00", "sub", "file-000.txt.brodalf-tmp"),
+                        os.path.join(rel, "src", "folder 03", "sub", "file-007.txt.1.brodalf-tmp"),
+                        os.path.join(rel, "src", "big", "three.bin.brodalf-tmp")]
+        rnd = random.Random(3)
+        for p in self.planted:
+            # Older than an hour, as leftovers counts only those (a younger
+            # one may be a copy another BRODALF is writing now).
+            write_file(os.path.join(run, p), rnd.randbytes(rnd.randint(1000, 300000)), 1_700_000_000_000_000_000)
+        self.precious = (os.path.join(rel, "src", self.odd),)
+        if not os.path.exists(os.path.join(run, self.precious[0])):
+            raise Fail("the backup did not copy %s as %s" % (self.odd, self.precious[0]))
+
+    def cmd(self, base):
+        return ["leftovers", CAT, "drive", "--remove", "--yes"]
+
+    def record_checks(self, case):
+        planted = {os.path.join(case.run, p) for p in self.planted}
+        return ["leftovers removed %s, not a half-written file BRODALF left" % e["name"][len(case.run) + 1:]
+                for e in case.effects if e["kind"] == "meta" and e["op"] in ("unlink", "rmdir") and
+                (e.get("root") or "").endswith("/drive") and e["name"] not in planted][:5]
+
+    def afterwards(self, case, base, ctx, bad):
+        left = [p for p in self.planted if os.path.exists(os.path.join(base, p))]
+        if left:
+            bad.append("half-written files left after removing them again: %s" % left)
+        standard_after(case, base, ctx, bad)
+
+
+class DriveTestWrite(Scenario):
+    """drive-test write fills the drive's free space with test data, here a
+    few megabytes (the recorder tells BRODALF the drive has that much
+    free). The test data is BRODALF's own and may be removed; the copies on
+    the drive are never touched."""
+    name = "drive-test-write"
+    free_bytes = 23 * 1024 * 1024
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        must(self.cli, run, ["option", CAT, "reserve_mb", "0"])
+
+    def cmd(self, base):
+        return ["drive-test", CAT, "drive", "write", "--yes"]
+
+    def afterwards(self, case, base, ctx, bad):
+        env = ctx.get("env")
+        rc, out = case.cli_run(base, ["drive-test", CAT, "drive", "read"], env)
+        if rc != 0:
+            bad.append("reading the test data back afterwards: exit %d: %s" % (rc, out.strip()[-300:]))
+        try:
+            st = status_of(case, base, env)
+            if st["drive_test"] != "passed":
+                bad.append("afterwards the drive test reads %r, not passed" % st["drive_test"])
+        except Fail as e:
+            bad.append(str(e))
+        standard_after(case, base, ctx, bad)
+
+
+class DriveTestRead(DriveTestWrite):
+    """drive-test read reads the test data back and removes it."""
+    name = "drive-test-read"
+
+    def setup(self, run):
+        super().setup(run)
+        must(self.cli, run, ["drive-test", CAT, "drive", "write", "--yes"],
+             env={"LD_PRELOAD": self.shim, "CRASHFS_WATCH": os.path.join(run, "drive"),
+                  "CRASHFS_FREE_BYTES": str(self.free_bytes)})
+
+    def cmd(self, base):
+        return ["drive-test", CAT, "drive", "read"]
+
+    def again(self, case, base, ctx, bad):
+        env = ctx.get("env")
+        st = status_of(case, base, env)
+        if st["drive_test"] == "passed":
+            return  # read back before the cut, and the result saved
+        rc, out = case.main(base, self.cmd(base), env)
+        if rc != case.code:
+            bad.append("reading the test data back again: exit %d, expected %d: %s" % (rc, case.code, out.strip()[-400:]))
+
+    def afterwards(self, case, base, ctx, bad):
+        env = ctx.get("env")
+        try:
+            st = status_of(case, base, env)
+            if st["drive_test"] != "passed":
+                bad.append("afterwards the drive test reads %r, not passed" % st["drive_test"])
+        except Fail as e:
+            bad.append(str(e))
+        standard_after(case, base, ctx, bad)
+
+
+class Place(Scenario):
+    """A backup to an extra place: it gets the starred files only."""
+    name = "place"
+    label = "Cloud folder"
+    status_after = False
+    starred = ("folder 03", "big")
+
+    def setup(self, run):
+        rnd = random.Random(1)
+        make_sources(os.path.join(run, "src"), rnd)
+        for d in ("cat", "drive", "dest"):
+            os.makedirs(os.path.join(run, d), exist_ok=True)
+        must(self.cli, run, ["new", CAT, os.path.join(run, "src")])
+        must(self.cli, run, ["target", CAT, "1", "1"])
+        must(self.cli, run, ["scan", CAT])
+        for s in self.starred:
+            must(self.cli, run, ["star", CAT, "src", s])
+        must(self.cli, run, ["place", CAT, "drive", self.label])
+
+    def cmd(self, base):
+        return ["backup", CAT, "drive"]
+
+    def want(self, case):
+        return {p: h for p, h in case.src_tree.items() if p.split("/")[0] in self.starred}
+
+    def afterwards(self, case, base, ctx, bad):
+        env = ctx.get("env")
+        rc, out = case.cli_run(base, ["check", CAT, "drive"], env)
+        if rc != 0:
+            bad.append("afterwards, a check of the place: exit %d: %s" % (rc, out.strip()[-400:]))
+        restore_same(case, base, env, bad, want=self.want(case), what="a restore from the place afterwards")
+
+
+class PassphraseScenario(Scenario):
+    """The catalog file encrypted, an encrypted drive, the catalog's copies
+    written to it too."""
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run, encrypt=True)
+        must(self.cli, run, ["backup", CAT, "drive"])
+        must(self.cli, run, ["encrypt-catalog", CAT, "on"])
+
+    def opens_with(self, case, base, env, args=()):
+        rc, out = case.cli_run(base, ["status", CAT, "--json"] + list(args), env)
+        return rc == 0
+
+
+class Passphrase(PassphraseScenario):
+    """A new passphrase: the catalog opens with exactly one of the old and
+    the new one, and so does a catalog recovered from the drive."""
+    name = "passphrase"
+
+    def cmd(self, base):
+        return ["passphrase", CAT, "--drive", "drive"]
+
+    def main_env(self, case, base, ctx):
+        return dict(ctx.get("env") or {}, BRODALF_NEW_PASSPHRASE=NEW_PASS)
+
+    def opens(self, case, base, ctx, bad):
+        remove_locks(base)
+        ok = [p for p in (OLD_PASS, NEW_PASS) if self.opens_with(case, base, {"BRODALF_PASSPHRASE": p})]
+        if len(ok) != 1:
+            bad.append("the catalog opens with %d of the old and the new passphrase" % len(ok))
+            return False
+        ctx["env"] = {"BRODALF_PASSPHRASE": ok[0]}
+        drive_gets_in(case, base, [({"BRODALF_PASSPHRASE": p}, []) for p in (OLD_PASS, NEW_PASS)], bad)
+        return True
+
+    def afterwards(self, case, base, ctx, bad):
+        new = {"BRODALF_PASSPHRASE": NEW_PASS}
+        if not self.opens_with(case, base, new) or self.opens_with(case, base, {"BRODALF_PASSPHRASE": OLD_PASS}):
+            bad.append("afterwards the catalog does not open with the new passphrase alone")
+        drive_gets_in(case, base, [(new, [])], bad, "afterwards")
+        standard_after(case, base, {"env": new}, bad)
+
+
+def key_in(out):
+    j = json_of(out)
+    return j.get("recovery_key") if isinstance(j, dict) else None
+
+
+class RecoveryKey(PassphraseScenario):
+    """A new recovery key, with its sheet: the catalog opens with exactly
+    one of the old and the new key, and with a new one only when a sheet
+    holding it is there, whole. A sheet already there is never written
+    over (it may hold the key that works): run again after a cut that
+    left one, the same command changes nothing, and the person gives
+    --sheet a new name."""
+    name = "recovery-key"
+
+    def setup(self, run):
+        super().setup(run)
+        rc, out, err = run_cli(self.cli, run, ["recovery-key", CAT, "--json"], split=True)
+        self.key0 = key_in(out)
+        if rc != 0 or not self.key0:
+            raise Fail("making the first recovery key: exit %d: %s" % (rc, err))
+
+    def sheets(self, base):
+        return ["dest/sheet.html"] + ["dest/sheet-%d.html" % i for i in range(2, 20)]
+
+    def sheet(self, base):
+        """The first sheet name not there yet: what the person gives."""
+        return next(p for p in self.sheets(base) if not os.path.lexists(os.path.join(base, p)))
+
+    def cmd(self, base, sheet=None):
+        return ["recovery-key", CAT, "--sheet", sheet or self.sheet(base), "--drive", "drive", "--json"]
+
+    def keys(self, case, ctx):
+        return [self.key0] + case.keys + ctx.get("more_keys", [])
+
+    def opens_key(self, case, base, key):
+        return self.opens_with(case, base, {"BRODALF_PASSPHRASE": None, "BRODALF_RECOVERY_KEY": key}, ["--recovery-key"])
+
+    def sheet_holding(self, base, key):
+        for p in self.sheets(base):
+            q = os.path.join(base, p)
+            if os.path.exists(q):
+                data = open(q, "rb").read()
+                if key.encode() in data and data.endswith(b"</html>\n"):
+                    return p
+        return None
+
+    def opens(self, case, base, ctx, bad):
+        if not super().opens(case, base, ctx, bad):
+            return False
+        ok = [k for k in self.keys(case, ctx) if self.opens_key(case, base, k)]
+        if len(ok) != 1:
+            bad.append("the catalog opens with %d of the recovery keys" % len(ok))
+        elif ok[0] != self.key0 and not self.sheet_holding(base, ok[0]):
+            bad.append("the catalog opens with a new recovery key, but no sheet holding it is there, whole")
+        drive_gets_in(case, base, [({}, [])], bad)
+        return True
+
+    def again(self, case, base, ctx, bad):
+        first = self.sheets(base)[0]
+        if os.path.lexists(os.path.join(base, first)):
+            # The same command first: it must refuse and change nothing.
+            before = {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")}
+            rc, out = case.main(base, self.cmd(base, first), split=True)
+            if rc[0] != 1 or "no recovery key was made" not in out:
+                bad.append("a new recovery key with --sheet naming the sheet there: exit %d, expected 1: %s" %
+                           (rc[0], (rc[1] + out).strip()[-300:]))
+            remove_locks(base)
+            if {d: tree(os.path.join(base, d)) for d in ("cat", "drive", "dest")} != before:
+                bad.append("a new recovery key with --sheet naming the sheet there changed something")
+        sheet = self.sheet(base)
+        rc, out = case.main(base, self.cmd(base, sheet), split=True)
+        if rc[0] != case.code:
+            bad.append("making a recovery key again: exit %d: %s" % (rc[0], (rc[1] + out).strip()[-300:]))
+            return
+        ctx["new_key"] = key_in(rc[1])
+        ctx["new_sheet"] = sheet
+
+    def afterwards(self, case, base, ctx, bad):
+        key = ctx.get("new_key")
+        if not key:
+            return
+        others = [k for k in self.keys(case, ctx) if k != key]
+        if not self.opens_key(case, base, key) or any(self.opens_key(case, base, k) for k in others):
+            bad.append("afterwards the catalog does not open with the newest recovery key alone")
+        if self.sheet_holding(base, key) != ctx["new_sheet"]:
+            bad.append("afterwards the sheet just written does not hold the newest recovery key, whole")
+        drive_gets_in(case, base, [({"BRODALF_PASSPHRASE": None, "BRODALF_RECOVERY_KEY": key}, ["--recovery-key"])],
+                      bad, "afterwards")
+        standard_after(case, base, ctx, bad)
+
+
+class EncryptCatalog(PassphraseScenario):
+    """Encrypting the catalog file: it opens as it was (with no passphrase)
+    or encrypted (with it), never neither."""
+    name = "encrypt-catalog"
+
+    def setup(self, run):
+        first_backup_setup(self.cli, run, encrypt=True)
+        must(self.cli, run, ["backup", CAT, "drive"])
+
+    def cmd(self, base):
+        return ["encrypt-catalog", CAT, "on"]
+
+    def afterwards(self, case, base, ctx, bad):
+        if self.opens_with(case, base, {"BRODALF_PASSPHRASE": None}):
+            bad.append("afterwards the catalog file opens without the passphrase")
+        standard_after(case, base, ctx, bad)
+
+
+SCENARIOS = [FirstBackup, NextBackup, Restore, Check, DriveSetup, Recover, EncryptedBackup,
+             DriveTestWrite, DriveTestRead, Wiped, Scan, Passphrase, RecoveryKey, EncryptCatalog, Place, Verify,
+             Leftovers, KeepBoth]
 
 
 # ---- One scenario on one kind of file system ------------------------------
 
-class Case:
+def barriers_of(effects):
+    """The points right after each barrier (see the top of this file):
+    each flush in the catalog's folder, each catalog save renamed into
+    place, and each group's names flushed (a run of flushes right after
+    a rename, or a link and the temp name's unlink). A dozen or so per
+    scenario."""
+    flush = ("syncall", "fsync", "dsync", "fdatasync")
+    eff = effects
+    out = set()
+    start = 0  # where the run of flushes e is in began
+    for j, e in enumerate(eff):
+        if e["kind"] in flush:
+            if j == 0 or eff[j - 1]["kind"] not in flush:
+                start = j
+            if (e.get("root") or "").endswith("/cat"):
+                out.add(j + 1)
+            elif (j + 1 == len(eff) or eff[j + 1]["kind"] not in flush) and start > 0 and \
+                    eff[start - 1]["kind"] == "meta" and eff[start - 1]["op"] in ("rename", "link", "unlink"):
+                out.add(j + 1)
+        elif e["kind"] == "meta" and e["op"] == "rename" and e["name"].endswith(".brodalf") and \
+                not is_scratch(e["name"]):
+            out.add(j + 1)
+    return out
+
+
+class Recording:
+    """The runs of brodalf-cli made while it is on are recorded, each to a
+    trace of its own; read() gives them in order as one record."""
+
+    def __init__(self, dir, watch):
+        self.dir = dir
+        self.watch = watch
+        self.traces = []
+
+    def read(self):
+        ops = []
+        for t in self.traces:
+            ops.extend(read_trace(t))
+        return ops
+
+
+class Run:
+    """A run recorded (the first run, or a run again after a cut) and what
+    it changed: the model, its effects, what the folders held at its end."""
+    keys = ()
+
+    def barriers(self):
+        return barriers_of(self.effects)
+
+    def take_record(self, rec, snap):
+        self.model = Model(self.watch, lambda r: os.path.join(snap, os.path.basename(r)))
+        self.effects, self.problems = build_effects(self.model, rec.read())
+        self.final_tree = {os.path.basename(w): tree(w) for w in self.watch}
+
+
+class Case(Run):
     def __init__(self, scen, fs, work, cli, shim):
         self.scen = scen
         self.fs = fs
         self.cli = cli
         self.shim = shim
+        scen.shim = shim
         self.dir = os.path.join(work, "%s-%s" % (scen.name, fs))
         self.run = os.path.join(self.dir, "run")
+        self.src_dir = os.path.join(self.run, "src")
         self.snap = os.path.join(self.dir, "snap")
         self.watch = [os.path.join(self.run, d) for d in ("cat", "drive", "dest")]
+        self.recording = None
+        self.keys = []
+
+    def cli_run(self, base, args, env=None, split=False):
+        """brodalf-cli in base (the run's folder or a state's), with what
+        the scenario needs; recorded while a recording is on."""
+        e = dict(self.scen.env(self, base))
+        e.update(env or {})
+        rec = self.recording
+        if rec is not None:
+            trace = os.path.join(rec.dir, "trace-%d" % len(rec.traces))
+            rec.traces.append(trace)
+            e.update({"LD_PRELOAD": self.shim, "CRASHFS_LOG": trace, "CRASHFS_WATCH": ":".join(rec.watch)})
+            if self.fs == "fat":
+                e["CRASHFS_FSTYPE"] = "fat"
+        return run_cli(self.cli, base, args, e, split)
+
+    def main(self, base, args, env=None, split=False):
+        """The command itself (or the one run in its place)."""
+        if split:
+            rc, out, err = self.cli_run(base, args, env, split=True)
+            return (rc, out), err
+        return self.cli_run(base, args, env)
+
+    def want_restored(self):
+        return self.scen.want(self) if hasattr(self.scen, "want") else self.src_tree
 
     def prepare(self):
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -671,50 +1487,18 @@ class Case:
         os.makedirs(self.snap)
         for w in self.watch:
             shutil.copytree(w, os.path.join(self.snap, os.path.basename(w)), copy_function=shutil.copy2)
-        self.src_tree = tree(os.path.join(self.run, "src"))
-        self.dest_before = tree(os.path.join(self.run, "dest"))
-        trace = os.path.join(self.dir, "trace")
-        extra = {"LD_PRELOAD": self.shim, "CRASHFS_LOG": trace, "CRASHFS_WATCH": ":".join(self.watch)}
-        if self.fs == "fat":
-            extra["CRASHFS_FSTYPE"] = "fat"
-        env = cli_env(self.run)
-        env.update(extra)
-        os.makedirs(env["TMPDIR"], exist_ok=True)
-        os.makedirs(env["BRODALF_STATE"], exist_ok=True)
-        p = subprocess.run([self.cli] + self.scen.cmd(self.run), cwd=self.run, env=env, stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
-        self.code = p.returncode
-        self.first_out = p.stdout.decode("utf-8", "replace")
+        self.src_tree = tree(self.src_dir)
+        self.recording = Recording(self.dir, self.watch)
+        self.code, out, err = self.cli_run(self.run, self.scen.cmd(self.run), split=True)
+        rec, self.recording = self.recording, None
+        self.first_out = out + err
         if self.code not in (0, 2):
             raise Fail("%s: the recorded run failed (exit %d)\n%s" % (self.dir, self.code, self.first_out))
-        self.final_tree = {os.path.basename(w): tree(w) for w in self.watch}
-        self.ops = read_trace(trace)
-        self.model = Model(self.watch, lambda r: os.path.join(self.snap, os.path.basename(r)))
-        self.effects, self.problems = build_effects(self.model, self.ops)
-
-    def barriers(self):
-        """The points right after each barrier (see the top of this file):
-        each flush in the catalog's folder, each catalog save renamed into
-        place, and each group's names flushed (a run of flushes right after
-        a rename, or a link and the temp name's unlink). A dozen or so per
-        scenario."""
-        flush = ("syncall", "fsync", "dsync", "fdatasync")
-        eff = self.effects
-        out = set()
-        start = 0  # where the run of flushes e is in began
-        for j, e in enumerate(eff):
-            if e["kind"] in flush:
-                if j == 0 or eff[j - 1]["kind"] not in flush:
-                    start = j
-                if (e.get("root") or "").endswith("/cat"):
-                    out.add(j + 1)
-                elif (j + 1 == len(eff) or eff[j + 1]["kind"] not in flush) and start > 0 and \
-                        eff[start - 1]["kind"] == "meta" and eff[start - 1]["op"] in ("rename", "link", "unlink"):
-                    out.add(j + 1)
-            elif e["kind"] == "meta" and e["op"] == "rename" and e["name"].endswith(".brodalf") and \
-                    not is_scratch(e["name"]):
-                out.add(j + 1)
-        return out
+        key = key_in(out)
+        if key:
+            self.keys = [key]
+        self.take_record(rec, self.snap)
+        self.problems += self.scen.record_checks(self)
 
     def points(self, budget, rnd):
         """Every point (budget 0), or: the start, the end and the barriers
@@ -750,6 +1534,18 @@ class Case:
         return sorted(chosen | {0, n} | self.barriers())
 
 
+class Rerun(Run):
+    """The command run again in a state a first cut left, recorded with the
+    state as its snapshot, so it can be cut too."""
+
+    def __init__(self, case, base):
+        self.case = case
+        self.run = base
+        self.src_dir = case.src_dir
+        self.watch = [os.path.join(base, os.path.basename(w)) for w in case.watch]
+        self.snap = base + "-snap"
+
+
 def materialize(case, base, shown, content, mtimes):
     for w in case.watch:
         target = base + w[len(case.run):]
@@ -770,136 +1566,94 @@ def materialize(case, base, shown, content, mtimes):
         if mtimes.get(iid) is not None:
             os.utime(target, ns=(mtimes[iid], mtimes[iid]))
         first_path[iid] = target
-    for d in ("tmp", "state", "restored"):
+    for d in ("tmp", "state", "restored", "rec", "liar-restored"):
         shutil.rmtree(os.path.join(base, d), ignore_errors=True)
     # src is shared, read only: link to the case's.
-    if not os.path.exists(os.path.join(base, "src")):
-        os.symlink(os.path.join(case.run, "src"), os.path.join(base, "src"))
+    if not os.path.lexists(os.path.join(base, "src")):
+        os.symlink(case.src_dir, os.path.join(base, "src"))
 
 
-def check_state(case, base, k, variant, shown, content, setter):
-    """The checks after one cut. Returns a list of problems."""
-    cli = case.cli
+# Variants after whose end everything the run made must be there for good
+# (7); the drive-liar ones lose what they like.
+LASTING_AT_END = ("power", "names", "journal", "drive-power", "drive-journal")
+
+
+def check_state(case, base, k, variant, shown, content, setter, level=1, run=None, ctx=None):
+    """The checks after one cut. Returns a list of problems. run is the run
+    cut: the first one (level 1) or a run again (level 2), which gets
+    checks 1, 2, 3, 6 and 7, not 4 and 5."""
+    scen = case.scen
+    run = run or case
     bad = []
-    cat = "cat/c.brodalf"
-    name = case.scen.name
+    ctx = dict(ctx or {}, variant=variant, k=k, level=level)
 
-    # 3. Nothing torn under its real name (from the model alone).
+    # 3. Nothing torn under its real name (from the model alone); not on a
+    # drive that ignored flushes, which holds what it likes.
     for p, iid in shown.items():
-        if case.model.inodes[iid].is_dir or is_scratch(p):
+        if run.model.inodes[iid].is_dir or is_scratch(p):
+            continue
+        if is_liar(variant) and root_of(run.watch, p).endswith("/drive"):
             continue
         e = setter.get(p)
         if e is not None and e["op"] in ("rename", "link") and e.get("content") and sha(content[iid]) != e["content"]:
-            bad.append("%s is under its real name but not whole (%d bytes)" % (p[len(case.run) + 1:], len(content[iid])))
+            bad.append("%s is under its real name but not whole (%d bytes)" % (p[len(run.run) + 1:], len(content[iid])))
         elif e is not None and e["op"] == "create":
-            bad.append("%s was written under its real name, not a temp name" % p[len(case.run) + 1:])
-        if e is None and case.model.names.get(p) == iid and content[iid] != case.model.inodes[iid].data:
-            bad.append("%s, there before the run, was changed" % p[len(case.run) + 1:])
+            bad.append("%s was written under its real name, not a temp name" % p[len(run.run) + 1:])
+        if e is None and run.model.names.get(p) == iid and content[iid] != run.model.inodes[iid].data:
+            bad.append("%s, there before the run, was changed" % p[len(run.run) + 1:])
+
+    # 7. Cut at its end, the run leaves for good every file it made.
+    if k == len(run.effects) and variant in LASTING_AT_END:
+        for w in run.watch:
+            b = os.path.basename(w)
+            for rel, h in sorted(run.final_tree[b].items()):
+                if is_scratch(rel):
+                    continue
+                iid = shown.get(w + "/" + rel)
+                if iid is None or sha(content[iid]) != h:
+                    bad.append("the run ended, but %s/%s it left is %s after a cut at its end" %
+                               (b, rel, "not there" if iid is None else "not as it left it"))
 
     # What the cut left, to check nothing of it goes afterwards.
-    at_cut = {os.path.basename(w): tree(base + w[len(case.run):], skip_scratch=True) for w in case.watch}
+    at_cut = {os.path.basename(w): tree(base + w[len(run.run):], skip_scratch=True) for w in run.watch}
+    precious = {p: sha(open(os.path.join(case.snap, p.split("/", 1)[0], p.split("/", 1)[1]), "rb").read())
+                for p in scen.precious}
 
     # 1. The catalog opens.
-    lock = os.path.join(base, "cat", "c.brodalf.lock")
-    if os.path.exists(lock):
-        os.remove(lock)
-    if name == "recover":
-        rlock = os.path.join(base, "cat", "recovered.brodalf.lock")
-        if os.path.exists(rlock):
-            os.remove(rlock)
-    rc, out = run_cli(cli, base, ["status", cat, "--json"])
-    if rc != 0:
-        return bad + ["the catalog does not open (exit %d): %s" % (rc, out.strip()[:300])]
-
+    if not scen.opens(case, base, ctx, bad):
+        return bad
     # 2. Every copy the catalog counts is there, whole.
-    if name != "drive-setup":
-        rc, out = run_cli(cli, base, ["check", cat, "drive"])
-        if rc != 0:
-            bad.append("before running again, a check of the drive: exit %d: %s" % (rc, out.strip()[-400:]))
-
-    if name == "recover":
-        rec = os.path.join(base, "cat", "recovered.brodalf")
-        if os.path.exists(rec):
-            rc, out = run_cli(cli, base, ["status", "cat/recovered.brodalf", "--json"])
-            if rc != 0:
-                bad.append("the recovered catalog left by the cut does not open (exit %d): %s" % (rc, out.strip()[:300]))
-            else:
-                # 4 for recover: it is there and opens; recovering again
-                # refuses to write over it, as it should.
-                pass
-        else:
-            rc, out = run_cli(cli, base, case.scen.cmd(base))
-            if rc != case.code:
-                bad.append("recovering again: exit %d, expected %d: %s" % (rc, case.code, out.strip()[-400:]))
-            else:
-                rl = os.path.join(base, "cat", "recovered.brodalf.lock")
-                rc, out = run_cli(cli, base, ["status", "cat/recovered.brodalf", "--json"])
-                if rc != 0:
-                    bad.append("the catalog recovered again does not open: " + out.strip()[:300])
-                if os.path.exists(rl):
-                    bad.append("recovering left a lock file")
-    else:
-        # 4. The command again.
-        rc, out = run_cli(cli, base, case.scen.cmd(base))
-        if name == "drive-setup" and rc != case.code:
-            # Already set up, if the cut came after it was: a backup to it
-            # shows it is the catalog's drive.
-            rc2, out2 = run_cli(cli, base, ["backup", cat, "drive"])
-            if rc2 != 0:
-                bad.append("setting the drive up again: exit %d (%s); a backup to it: exit %d: %s" %
-                           (rc, out.strip()[-300:], rc2, out2.strip()[-300:]))
-        elif rc != case.code:
-            bad.append("running it again: exit %d, expected %d: %s" % (rc, case.code, out.strip()[-500:]))
-
-    # 5. Afterwards.
-    if name in ("first-backup", "next-backup", "encrypted-backup", "check", "recover", "drive-setup"):
-        if name == "drive-setup":
-            rc, out = run_cli(cli, base, ["backup", cat, "drive"])
-            if rc != 0:
-                bad.append("a backup after setting the drive up again: exit %d: %s" % (rc, out.strip()[-300:]))
-        rc, out = run_cli(cli, base, ["check", cat, "drive"])
-        if rc != 0:
-            bad.append("afterwards, a check of the drive: exit %d: %s" % (rc, out.strip()[-400:]))
-        if name != "drive-setup" and name != "recover":
-            rc, out = run_cli(cli, base, ["status", cat, "D", "--json"])
-            try:
-                st = json.loads(out)[0]
-                if st["files_behind"] or st["files_not_here"] or st["copies_bad"]:
-                    bad.append("afterwards the drive is short: %d behind, %d not on it, %d damaged" %
-                               (st["files_behind"], st["files_not_here"], st["copies_bad"]))
-            except Exception:
-                bad.append("status of the drive afterwards: exit %d: %s" % (rc, out.strip()[:300]))
-        restored = os.path.join(base, "restored")
-        rc, out = run_cli(cli, base, ["restore", cat, "restored", "--drive", "drive"])
-        got = tree(restored)
-        if rc != 0 or got != case.src_tree:
-            missing = sorted(set(case.src_tree) - set(got))[:5]
-            wrong = sorted(p for p in got if p in case.src_tree and got[p] != case.src_tree[p])[:5]
-            extra = sorted(set(got) - set(case.src_tree))[:5]
-            bad.append("a restore afterwards (exit %d) does not give the backup roots back: missing %s, wrong %s, extra %s %s" %
-                       (rc, missing, wrong, extra, out.strip()[-200:]))
-    elif name == "restore":
-        got = tree(os.path.join(base, "dest"), skip_scratch=True)
-        want = dict(case.final_tree["dest"])
-        want = {p: v for p, v in want.items() if not is_scratch(p)}
-        if got != want:
-            missing = sorted(set(want) - set(got))[:5]
-            wrong = sorted(p for p in got if p in want and got[p] != want[p])[:5]
-            extra = sorted(set(got) - set(want))[:5]
-            bad.append("the destination after restoring again differs: missing %s, wrong %s, extra %s" % (missing, wrong, extra))
+    scen.counted(case, base, ctx, bad)
+    if level == 1:
+        # 4. The command again. 5. Afterwards.
+        scen.again(case, base, ctx, bad)
+        scen.afterwards(case, base, ctx, bad)
 
     # 6. Nothing that was there at the cut is gone or changed.
-    for w in case.watch:
+    for w in run.watch:
         b = os.path.basename(w)
-        now = tree(base + w[len(case.run):], skip_scratch=True)
+        now = tree(base + w[len(run.run):], skip_scratch=True)
         for p, h in at_cut[b].items():
-            if b == "cat" and p.endswith(".brodalf"):
-                continue  # the catalog itself is saved over
+            if scen.kept(b, p):
+                continue
+            if now.get(p) != h and b == "drive" and os.path.basename(p) == "BRODALF.media" and \
+                    any(now.get(p + s) == h for s in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
+                continue  # a damaged drive ID file set aside, kept, when told to set the drive up again
             if p not in now:
                 bad.append("%s/%s, there after the cut, is gone" % (b, p))
             elif now[p] != h:
                 bad.append("%s/%s, there after the cut, was changed" % (b, p))
+    for p, h in precious.items():
+        q = os.path.join(base, p)
+        if not os.path.exists(q) or sha(open(q, "rb").read()) != h:
+            bad.append("%s, a copy named like a temp file, is %s" % (p, "gone" if not os.path.exists(q) else "changed"))
     return bad
+
+
+def state_at(run, k, variant, seed):
+    names, content, mtimes, setter = make_state(run.model, run.effects, k, variant, seed)
+    shown = reachable(run.model, names)
+    return shown, content, mtimes, setter
 
 
 def worker(case, jobs, base, out_q):
@@ -907,9 +1661,10 @@ def worker(case, jobs, base, out_q):
     seen = {}
     for k, variant, seed in jobs:
         try:
-            names, content, mtimes, setter = make_state(case.model, case.effects, k, variant, seed)
-            shown = reachable(case.model, names)
-            fp = fingerprint(case.model, shown, content, mtimes)
+            shown, content, mtimes, setter = state_at(case, k, variant, seed)
+            # A drive that ignored flushes is checked more loosely: a state
+            # it shares with a strict variant is checked for each.
+            fp = (fingerprint(case.model, shown, content, mtimes), is_liar(variant))
             if fp in seen:
                 results.append((k, variant, seed, "same", seen[fp]))
                 continue
@@ -919,39 +1674,147 @@ def worker(case, jobs, base, out_q):
             results.append((k, variant, seed, "checked", bad))
         except Fail as e:
             results.append((k, variant, seed, "checked", [str(e)]))
-        except Exception as e:  # a fault in this script: say where
+        except Exception:  # a fault in this script: say where
             import traceback
             results.append((k, variant, seed, "checked", ["harness error: " + traceback.format_exc()]))
     out_q.put(results)
 
 
-def describe_point(case, k):
+def record_again(case, base1, variant):
+    """The command run again in the state materialized at base1, recorded:
+    the state is its snapshot. None when there is nothing to run again.
+    After a drive that ignored flushes, what the person runs again starts
+    with a check of the drive (which puts copies found under their temp
+    names in place, and marks the rest missing or damaged), and that is
+    recorded too."""
+    rr = Rerun(case, base1)
+    remove_locks(base1)
+    shutil.rmtree(rr.snap, ignore_errors=True)
+    os.makedirs(rr.snap)
+    for w in rr.watch:
+        shutil.copytree(w, os.path.join(rr.snap, os.path.basename(w)), copy_function=shutil.copy2, symlinks=True)
+    bad = []
+    ctx = {"variant": variant, "level": 2}
+    case.recording = Recording(base1 + "-trace", rr.watch)
+    shutil.rmtree(case.recording.dir, ignore_errors=True)
+    os.makedirs(case.recording.dir)
+    try:
+        if case.scen.opens(case, base1, ctx, bad):
+            if is_liar(variant):
+                case.scen.counted(case, base1, ctx, bad)
+            case.scen.again(case, base1, ctx, bad)
+    finally:
+        rec, case.recording = case.recording, None
+    if not rec.traces:
+        return None, bad
+    rr.take_record(rec, rr.snap)
+    rr.keys = [ctx["new_key"]] if ctx.get("new_key") else []
+    return rr, bad + rr.problems
+
+
+def worker2(case, jobs, base, seeds, out_q):
+    """The second cut: each first state's run again, cut at its barriers and
+    its end."""
+    results = []
+    for k, variant, seed in jobs:
+        try:
+            shown, content, mtimes, setter = state_at(case, k, variant, seed)
+            b1 = os.path.join(base, "s1")
+            materialize(case, b1, shown, content, mtimes)
+            rr, problems = record_again(case, b1, variant)
+            if rr is None:
+                results.append((k, variant, seed, problems, 0, []))
+                continue
+            n2 = len(rr.effects)
+            seen = set()
+            checked = 0
+            fails = []
+            for k2 in sorted(rr.barriers() | {n2}):
+                v2s = [("power", 0)] + [("journal", int(sha(("%d %d %d" % (seed, k2, s)).encode())[:8], 16))
+                                        for s in range(max(1, seeds))]
+                for v2, s2 in v2s:
+                    shown2, content2, mtimes2, setter2 = state_at(rr, k2, v2, s2)
+                    fp = fingerprint(rr.model, shown2, content2, mtimes2)
+                    if fp in seen:
+                        continue
+                    seen.add(fp)
+                    b2 = os.path.join(base, "s2")
+                    materialize(rr, b2, shown2, content2, mtimes2)
+                    bad = check_state(case, b2, k2, v2, shown2, content2, setter2, level=2, run=rr,
+                                      ctx={"more_keys": list(rr.keys), "first_variant": variant})
+                    checked += 1
+                    if bad:
+                        fails.append((describe_point(rr, k2), v2, s2, bad))
+            results.append((k, variant, seed, problems, checked, fails))
+        except Fail as e:
+            results.append((k, variant, seed, [str(e)], 0, []))
+        except Exception:
+            import traceback
+            results.append((k, variant, seed, ["harness error: " + traceback.format_exc()], 0, []))
+    out_q.put(results)
+
+
+def describe_point(run, k):
     """What the run was doing at crash point k, for a report."""
     if k == 0:
         return "before the first change"
-    e = case.effects[k - 1]
+    e = run.effects[k - 1]
     what = e["kind"]
     if what == "meta":
-        what = "%s %s" % (e["op"], e["name"][len(case.run) + 1:])
+        what = "%s %s" % (e["op"], e["name"][len(run.run) + 1:])
     elif what in ("data", "attr", "fsync", "fdatasync"):
         what += " #%d" % e["ino"]
     elif what == "dsync":
-        what += " " + e["dir"][len(case.run) + 1:]
-    return "after effect %d of %d (%s)" % (k, len(case.effects), what)
+        what += " " + e["dir"][len(run.run) + 1:]
+    return "after effect %d of %d (%s)" % (k, len(run.effects), what)
 
 
-def env_count(name, default):
-    """A count set in the environment, or default when it is not set."""
+def env_count(name, default, all_ok=False):
+    """A count set in the environment, or default when it is not set
+    (with all_ok, "all" too, given as -1)."""
     v = os.environ.get(name, "").strip()
     if not v:
         return default
+    if all_ok and v == "all":
+        return -1
     try:
         n = int(v)
     except ValueError:
         n = -1
     if n < 0:
-        sys.exit("power_cut.py: %s is %r; it must be a whole number, 0 or more" % (name, v))
+        sys.exit("power_cut.py: %s is %r; it must be a whole number, 0 or more%s" % (name, v, ', or "all"' if all_ok else ""))
     return n
+
+
+def run_pool(target, chunks, case, extra_args):
+    q = multiprocessing.Queue()
+    procs = []
+    for i, ch in enumerate(chunks):
+        base = os.path.join(case.dir, "w%d" % i)
+        os.makedirs(base, exist_ok=True)
+        pr = multiprocessing.Process(target=target, args=(case, ch, base) + extra_args + (q,))
+        pr.start()
+        procs.append(pr)
+    results = []
+    for _ in procs:
+        results.extend(q.get())
+    for pr in procs:
+        pr.join()
+    return results
+
+
+def second_points(case, count):
+    """The first cuts whose run again is cut too: count barrier points (all
+    with count -1), spread evenly over them, the start and the end left
+    out (the run again there is the run itself, or one with nothing to
+    do)."""
+    n = len(case.effects)
+    bars = sorted(p for p in case.barriers() if 0 < p < n)
+    if count < 0 or count >= len(bars):
+        return bars
+    if count == 0:
+        return []
+    return sorted({bars[(i * len(bars)) // count + len(bars) // (2 * count)] for i in range(count)})
 
 
 def main():
@@ -959,8 +1822,10 @@ def main():
     ap.add_argument("--cli", required=True)
     ap.add_argument("--shim", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--points", type=int, default=env_count("BRODALF_POWER_CUT_POINTS", 30))
+    ap.add_argument("--points", type=int, default=env_count("BRODALF_POWER_CUT_POINTS", 8))
     ap.add_argument("--seeds", type=int, default=env_count("BRODALF_POWER_CUT_SEEDS", 1))
+    ap.add_argument("--second", type=lambda v: -1 if v == "all" else int(v),
+                    default=env_count("BRODALF_POWER_CUT_SECOND", 1, all_ok=True))
     ap.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--fs", action="append", choices=["ext4", "fat"])
@@ -970,8 +1835,8 @@ def main():
     unknown = [n for n in a.scenario or [] if n not in known]
     if unknown:
         ap.error("no scenario named %s; the scenarios are %s" % (", ".join(unknown), ", ".join(known)))
-    if a.points < 0 or a.seeds < 0:
-        ap.error("--points and --seeds are 0 or more")
+    if a.points < 0 or a.seeds < 0 or a.second < -1:
+        ap.error("--points, --seeds and --second are 0 or more (--second also all)")
     cli = os.path.abspath(a.cli)
     shim = os.path.abspath(a.shim)
     work = os.path.abspath(a.work)
@@ -994,6 +1859,7 @@ def main():
             continue
         for fs in fss:
             scen = cls(cli)
+            scen.shim = shim
             case = Case(scen, fs, work, cli, shim)
             t1 = time.time()
             try:
@@ -1013,25 +1879,14 @@ def main():
                 jobs.append((k, "power", 0))
                 jobs.append((k, "names", 0))
                 jobs.append((k, "drive-power", 0))
+                jobs.append((k, "drive-liar-zeros", 0))
                 for s in range(a.seeds):
                     seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
                     jobs.append((k, "journal", seed))
                     jobs.append((k, "drive-journal", seed))
+                    jobs.append((k, "drive-liar", seed))
             n = max(1, min(a.jobs, len(jobs)))
-            chunks = [jobs[i::n] for i in range(n)]
-            q = multiprocessing.Queue()
-            procs = []
-            for i, ch in enumerate(chunks):
-                base = os.path.join(case.dir, "w%d" % i)
-                os.makedirs(base, exist_ok=True)
-                pr = multiprocessing.Process(target=worker, args=(case, ch, base, q))
-                pr.start()
-                procs.append(pr)
-            results = []
-            for _ in procs:
-                results.extend(q.get())
-            for pr in procs:
-                pr.join()
+            results = run_pool(worker, [jobs[i::n] for i in range(n)], case, ())
             checked = sum(1 for r in results if r[3] == "checked")
             bad_here = 0
             shown_kinds = {}
@@ -1043,16 +1898,44 @@ def main():
                 shown_kinds[key] = shown_kinds.get(key, 0) + 1
                 if shown_kinds[key] <= 2:
                     print("FAIL %s-%s, cut %s, %s%s:" % (cls.name, fs, describe_point(case, k), variant,
-                                                         "" if not variant.endswith("journal") else " (seed %d)" % seed))
+                                                         "" if variant in ("kill", "power", "names", "drive-power",
+                                                                           "drive-liar-zeros") else " (seed %d)" % seed))
                     for b in bad[:6]:
                         print("    " + b)
+            # The second cut.
+            jobs2 = []
+            for k in second_points(case, a.second):
+                jobs2.append((k, "power", 0))
+                for s in range(max(1, a.seeds)):
+                    seed = int(sha(("%s %s %d %d" % (cls.name, fs, k, s)).encode())[:8], 16)
+                    jobs2.append((k, "journal", seed))
+                    jobs2.append((k, "drive-liar", seed))
+            reruns = checked2 = bad2 = 0
+            if jobs2:
+                n2 = max(1, min(a.jobs, len(jobs2)))
+                results2 = run_pool(worker2, [jobs2[i::n2] for i in range(n2)], case, (a.seeds,))
+                for k, variant, seed, problems, nchecked, fails in sorted(results2, key=lambda r: (r[0], r[1])):
+                    reruns += 1
+                    checked2 += nchecked
+                    where = "%s-%s, run again after a cut %s, %s" % (cls.name, fs, describe_point(case, k), variant)
+                    for p in problems:
+                        print("FAIL %s: %s" % (where, p))
+                        bad2 += 1
+                    for point, v2, s2, bad in fails[:3]:
+                        print("FAIL %s, then cut %s, %s:" % (where, point, v2))
+                        for b in bad[:6]:
+                            print("    " + b)
+                    bad2 += len(fails)
+            bad_here += bad2
             total_bad += bad_here
-            line = "%-18s %-4s %5d changes, %4d cut points, %5d states, %5d different checked, %d failed, %.0f s" % (
-                cls.name, fs, len(case.effects), len(pts), len(results), checked, bad_here, time.time() - t1)
+            line = "%-18s %-4s %5d changes, %4d cut points, %5d states, %5d different checked; %2d runs again cut, " \
+                   "%4d states checked; %d failed, %.0f s" % (
+                       cls.name, fs, len(case.effects), len(pts), len(results), checked, reruns, checked2, bad_here,
+                       time.time() - t1)
             print(line, flush=True)
             summary.append(line)
             if not a.keep:
-                for i in range(n):
+                for i in range(a.jobs):
                     shutil.rmtree(os.path.join(case.dir, "w%d" % i), ignore_errors=True)
     print("\n".join(["", "Power cuts and crashes:"] + summary))
     print("%s in %.0f s" % ("all passed" if total_bad == 0 else "%d FAILED" % total_bad, time.time() - t0))

@@ -1176,13 +1176,19 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) break;
         errno = 0;
         p->out = bd_fopen_new(p->local_tmp);
-        if (!p->out && errno == EEXIST && !cleared && !waiting->is_waiting(waiting->ctx, p->local_tmp) &&
+        /* Kept apart: the look at whether the file there is a leftover
+         * reads the drive and the catalog, which set errno, and a temp
+         * file kept (one a check may yet put in place) must lead to the
+         * next name, not end the copy. */
+        int err = errno;
+        if (!p->out && err == EEXIST && !cleared && !waiting->is_waiting(waiting->ctx, p->local_tmp) &&
             leftover_ours(sq, store, p->tmp_rel) && clear_leftover(p->local_tmp)) {
             cleared = 1;
             errno = 0;
             p->out = bd_fopen_new(p->local_tmp);
+            err = errno;
         }
-        if (!p->out && errno != EEXIST) break;
+        if (!p->out && err != EEXIST) break;
     }
     if (!p->out) {
         stats->files_failed++;

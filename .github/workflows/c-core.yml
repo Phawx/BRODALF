@@ -5,12 +5,13 @@ name: C core
 # a push or a version number changed.
 #
 # What a push or pull request changed (.github/changed.sh) decides how much
-# of the slow work runs: the power-cut test at 30 points only when the C
-# core, the command line, the test itself or the build changed, and its
-# short run otherwise; the benchmark only when the code, the build or the
-# benchmark changed. When what changed cannot be told, everything runs.
-# Once a week (Mondays, 03:17 UTC) everything runs, the Windows profile
-# too, with the power-cut test at 100 points and 2 seeds.
+# of the slow work runs: the power-cut test at its default (8 points, 1
+# seed, 1 second cut) only when the C core, the command line, the test
+# itself or the build changed, and its short run otherwise; the benchmark
+# only when the code, the build or the benchmark changed. When what changed
+# cannot be told, everything runs. Once a week (Mondays, 03:17 UTC)
+# everything runs, the Windows profile too, with the power-cut test at 100
+# points, 2 seeds and 4 second cuts.
 on:
   push:
   pull_request:
@@ -105,17 +106,19 @@ jobs:
             "BRODALF_TEST_FAT32=$($free[0]):\", "BRODALF_TEST_FAT32_UNIT=4096",
             "BRODALF_TEST_EXFAT=$($free[1]):\", "BRODALF_TEST_EXFAT_UNIT=32768",
             "BRODALF_TEST_SHARE=\\localhost\BrodalfTest", "BRODALF_TEST_SHARE_DIR=$share")
-      # The power-cut test (tests/crashfs/power_cut.py) cuts at 30 points
-      # and 1 seed, its default, when "core" changed; otherwise at 4 and no
-      # seeds, beside the points it always cuts (the start, the end and
-      # right after each flush), which still catch a flush left out, in
-      # about a third of the time.
+      # The power-cut test (tests/crashfs/power_cut.py) cuts at 8 points,
+      # 1 seed and 1 second cut, its default (about 25 minutes), when
+      # "core" changed; otherwise at 4, no seeds and no second cut, beside
+      # the points it always cuts (the start, the end and right after each
+      # flush), which still catch a flush left out, in about 10 minutes.
       - name: Test
         if: runner.os == 'Linux'
         env:
           CORE_CHANGED: ${{ steps.changed.outputs.core }}
         run: |
-          if [ "$CORE_CHANGED" = false ]; then export BRODALF_POWER_CUT_POINTS=4 BRODALF_POWER_CUT_SEEDS=0; fi
+          if [ "$CORE_CHANGED" = false ]; then
+            export BRODALF_POWER_CUT_POINTS=4 BRODALF_POWER_CUT_SEEDS=0 BRODALF_POWER_CUT_SECOND=0
+          fi
           ctest --test-dir build -C Release --output-on-failure -j "$(nproc)"
       # On Windows the checks of real disks, volumes, the share and shadow
       # copies run on their own, with all they print, which says what this
@@ -181,23 +184,28 @@ jobs:
             build/Release/brodalf.exe
             build/Release/brodalf-cli.exe
 
-  # The power-cut test at 100 points and 2 seeds: once a week, and for a
-  # release, which is published only when this passed for the same commit.
+  # The power-cut test at 100 points, 2 seeds and 4 second cuts: once a
+  # week, and for a release, which is published only when this passed for
+  # the same commit. The drive as ext4 and as FAT run side by side.
   power-cut-deep:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.release)
     runs-on: ubuntu-latest
-    # About 31 minutes on a 4-core Linux machine.
-    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        fs: [ext4, fat]
+    # Estimated at about 90 minutes each on a 4-core Linux machine.
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
           cmake --build build --parallel --target brodalf-cli crashfs
-      - name: Power cuts at 100 points and 2 seeds
+      - name: Power cuts at 100 points, 2 seeds and 4 second cuts, the drive as ${{ matrix.fs }}
         run: >-
           python3 tests/crashfs/power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so
-          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2
+          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2 --second 4 --fs ${{ matrix.fs }}
 
   # Only when started by hand with "release" ticked: publishes the Windows
   # app as release v<version>, if that release does not exist yet, and only

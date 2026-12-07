@@ -101,6 +101,13 @@ file(READ "${WORK}/away/sheet.html" sheet)
 set(OUT "${sheet}")
 has("the sheet" "its database copy gets this key as this sheet is made")
 has("the sheet" "does not have this key yet")
+run(1 "a new key over a sheet that is there" recovery-key "${cat}" --sheet "${WORK}/away/sheet.html")
+has("a new key over a sheet that is there" "no recovery key was made")
+file(READ "${WORK}/away/sheet.html" again)
+if(NOT again STREQUAL sheet)
+    message(SEND_ERROR "a new recovery key changed the sheet that was there")
+    math(EXPR failures "${failures} + 1")
+endif()
 
 # ---- D9: a drive marked lost says what it takes from older versions ---------
 file(WRITE "${WORK}/src/a.txt" "alpha alpha, changed and longer")

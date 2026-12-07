@@ -1014,18 +1014,18 @@ static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *
     int sv = rc == -2 ? 1 : bd_stat_ex(saving, &st), ds = rc == -2 ? 0 : bd_stat_ex(dest, &st);
     if (sv == 1 && ds == 0)
         return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
-                       "%s holds this save, but the disk did not confirm that it lasts (a power cut soon could undo it); "
-                       "saving again tries again", dest);
+                       "%s holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it",
+                       dest);
     if (sv == 0 && ds == 0) return bd_fail(cat, BD_ERR_IO, "cannot replace %s", dest);
     if (!had_dest && sv == 0) return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
     *keep_saving = 1;
     if (sv == 1 && ds == 1) return bd_fail(cat, BD_ERR_IO, "%s and its save are both gone", dest);
     if (sv == 0 && ds == 1)
         return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
-                       "this save is in %s, as %s could not take its place; opening %s finishes it, and saving again "
-                       "tries again", saving, dest, dest);
+                       "this save is in %s, as %s could not take its place: opening %s finishes it", saving, dest,
+                       dest);
     return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
-                   "cannot tell whether %s holds this save (the disk did not answer); saving again tries again", dest);
+                   "cannot tell whether %s holds this save: the disk did not answer", dest);
 }
 
 bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
@@ -1811,7 +1811,7 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
             /* It has its name, but the disk did not confirm that lasts. */
             s = BD_ERR_NOT_CONFIRMED;
             snprintf(g_open_error, sizeof(g_open_error),
-                     "%s holds the recovered catalog, but the disk did not confirm that it lasts; saving it again tries again",
+                     "%s holds the recovered catalog, but the disk did not confirm that it lasts: a power cut soon could undo it",
                      dest_path);
         } else if (rc != 0) {
             s = BD_ERR_IO;

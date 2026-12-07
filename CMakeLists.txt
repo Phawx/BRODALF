@@ -294,6 +294,15 @@ if(BRODALF_BUILD_TESTS)
                              --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
             set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
         endif()
+        # A disk that does not confirm the catalog's save (a folder flush
+        # that fails, by tests/no_dir_flush.c): what the command line says
+        # and keeps.
+        add_library(no_dir_flush SHARED tests/no_dir_flush.c)
+        target_link_libraries(no_dir_flush PRIVATE ${CMAKE_DL_LIBS})
+        add_test(NAME cli_not_confirmed
+                 COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DSHIM=$<TARGET_FILE:no_dir_flush>
+                         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-not-confirmed
+                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_not_confirmed.cmake)
     endif()
     # Power cuts on Windows: the recorder (tests/crashfs/crashfs_win.c, put
     # into brodalf-cli.exe before it runs by crashfs_win_run.exe), for

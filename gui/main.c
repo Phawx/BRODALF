@@ -739,6 +739,10 @@ static int g_close_after, g_running_kind;
  * meanwhile, such as a drive being plugged in, wait in the queue and start
  * when the UI is done. */
 static int g_ui_depth;
+/* A first passphrase is set but could not be saved yet: no backup or
+ * compression starts until it is (keys_saved_before_job), so nothing is
+ * encrypted with a key a power cut could take away. */
+static int g_keys_unsaved;
 /* The keyboard: the shortcuts in the menus, the control that had the
  * focus when the window was last active, and the one that had it when a
  * job started (it gets it back when the job ends). */
@@ -4479,9 +4483,22 @@ static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(
                                        N_(L"Compressing the copies on the drive..."), N_(L"Testing the drive..."),
                                        N_(L"Saving your changes and updating the figures...")};
 
+static int keys_saved_before_job(void);
+
 static void start_next_job(void)
 {
     if (g_busy || g_ui_depth || !g_queue || g_session_end) return;
+    if (g_keys_unsaved && (g_queue->kind == JOB_BACKUP || g_queue->kind == JOB_COMPRESS) && !keys_saved_before_job()) {
+        for (job **q = &g_queue; *q;) { /* the person said Not now: none of them starts */
+            if ((*q)->kind == JOB_BACKUP || (*q)->kind == JOB_COMPRESS) {
+                job *drop = *q;
+                *q = drop->next;
+                job_free(drop);
+            } else
+                q = &(*q)->next;
+        }
+        if (!g_queue) return;
+    }
     job *j = g_queue;
     g_queue = j->next;
     j->next = NULL;
@@ -4869,10 +4886,10 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
 enum { SAVE_RETRY = 680, SAVE_LATER, SAVE_DROP, SAVE_KEEP };
 enum { SAVE_CLOSING_APP = 1, SAVE_CLOSING_DB };
 
-static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_keep)
+static int ask_save_failed_ex(HWND owner, const wchar_t *why, int closing, int can_keep, const wchar_t *what)
 {
     wchar_t content[2400];
-    const wchar_t *what = closing ? T(L"If it closes now, the database file stays as it was last saved, and what was done since then is "
+    if (!what) what = closing ? T(L"If it closes now, the database file stays as it was last saved, and what was done since then is "
                                       L"not in it. Your files and the copies already on your drives are not touched: a scan and a "
                                       L"backup catch up.")
                                   : T(L"What was just done shows in this window, but it is not in the database file yet, so a power "
@@ -4908,6 +4925,11 @@ static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_
     return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
 }
 
+static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_keep)
+{
+    return ask_save_failed_ex(owner, why, closing, can_keep, NULL);
+}
+
 /* Save on this thread, with "Saving..." in the status bar while it runs.
  * all: also what is noted but not yet worth a save of its own
  * (bd_catalog_save_all), as the database closes. */
@@ -4921,7 +4943,10 @@ static bd_status save_here(int all)
     bd_status s = all ? bd_catalog_save_all(g_cat) : bd_catalog_save(g_cat);
     SetCursor(old);
     status_state(s == BD_OK ? T(L"Saved") : L"");
-    if (s == BD_OK) jp_saved();
+    if (s == BD_OK) {
+        g_keys_unsaved = 0;
+        jp_saved();
+    }
     return s;
 }
 
@@ -4949,7 +4974,7 @@ static void log_append(const wchar_t *text);
  * what the log then says. A save that fails says plainly that nothing is
  * saved yet and offers to try again; on Not now the log says the decision
  * is not saved yet. 1 once it is in the database file. */
-static int save_decision(const wchar_t *line)
+static int save_decision_ex(const wchar_t *line, const wchar_t *what)
 {
     for (;;) {
         if (save_here(0) == BD_OK) {
@@ -4958,7 +4983,7 @@ static int save_decision(const wchar_t *line)
             return 1;
         }
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        int c = ask_save_failed(g_main, e, 0, 0);
+        int c = ask_save_failed_ex(g_main, e, 0, 0, what);
         free(e);
         if (c == SAVE_RETRY) continue;
         if (line) {
@@ -4972,6 +4997,30 @@ static int save_decision(const wchar_t *line)
         }
         figures_later(1);
         return 0;
+    }
+}
+
+static int save_decision(const wchar_t *line) { return save_decision_ex(line, NULL); }
+
+/* The passphrase and the recovery key, once changed in memory, cannot be
+ * taken back: the engine has no way to. So before either changes, what
+ * waits to be saved is saved and the file written once (it must be
+ * writable now), and the change is saved straight after. If this first
+ * save fails, nothing is changed. 1 to go on. */
+static int keys_save_first(void)
+{
+    bd_catalog_mark_changed(g_cat);
+    for (;;) {
+        if (save_here(0) == BD_OK) return 1;
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed_ex(g_main, e, 0, 0,
+                                   T(L"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it "
+                                     L"changes either, so that the change is sure to be saved."));
+        free(e);
+        if (c != SAVE_RETRY) {
+            log_append(T(L"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."));
+            return 0;
+        }
     }
 }
 
@@ -5042,6 +5091,29 @@ static int close_now(HWND hwnd)
     }
     DestroyWindow(hwnd);
     return 1;
+}
+
+/* A backup or compression is next while a first passphrase is not saved
+ * yet: saved now, or the job does not start. 1 to start it. */
+static int keys_saved_before_job(void)
+{
+    int ok = 0;
+    g_ui_depth++;
+    for (;;) {
+        if (save_here(0) == BD_OK) {
+            ok = 1;
+            break;
+        }
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        int c = ask_save_failed_ex(g_main, e, 0, 0,
+                                   T(L"The passphrase you set is not in the database file yet, so a power cut would lose it, and with "
+                                     L"it every copy encrypted with it. So the backup does not start until the database is saved."));
+        free(e);
+        if (c != SAVE_RETRY) break;
+    }
+    g_ui_depth--;
+    if (!ok) log_append(T(L"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."));
+    return ok;
 }
 
 /* Last resort for a crash: record where it happened, then report it. */
@@ -9402,18 +9474,44 @@ static int set_passphrase_ui(void)
     }
     g_pass_changing = g_pass_need_current = 0;
     if (!p) return 0;
+    /* Saved first, so the save that carries it is one that can be made:
+     * once set, it cannot be taken back. */
+    if (!keys_save_first()) {
+        free_secret(p);
+        return 0;
+    }
     SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     bd_status s = bd_catalog_set_passphrase(g_cat, p);
     free_secret(p);
-    if (s == BD_OK && g_pass_catalog) s = bd_catalog_set_file_encrypted(g_cat, 1);
-    if (s == BD_OK) s = bd_catalog_save(g_cat);
     if (s != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not set the passphrase."));
         free(e);
         return 0;
     }
-    log_append(changing ? T(L"Passphrase changed.") : T(L"Passphrase set."));
+    /* The passphrase is set now, whatever follows: said so, and saved. */
+    wchar_t *file_why = NULL;
+    if (g_pass_catalog && bd_catalog_set_file_encrypted(g_cat, 1) != BD_OK) {
+        file_why = widen(bd_catalog_error(g_cat));
+        if (!file_why) file_why = _wcsdup(T(L"unknown error"));
+    }
+    int saved = save_decision_ex(
+        changing ? T(L"Passphrase changed.") : T(L"Passphrase set."),
+        changing ? T(L"The new passphrase is set in BRODALF, but it is not in the database file yet: the file still opens with the old "
+                     L"passphrase, and a power cut now would leave it that way. BRODALF tries again with your next change and when it "
+                     L"closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it.")
+                 : T(L"The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. "
+                     L"Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries "
+                     L"again with your next change, before a backup, and when it closes."));
+    if (!saved && !changing) g_keys_unsaved = 1;
+    if (file_why) {
+        wchar_t msg[1600];
+        swprintf(msg, 1600, T(L"The passphrase is set, but the database file itself is not encrypted: %ls"), file_why);
+        log_append(msg);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        free(file_why);
+    }
+    if (!saved) return 1; /* set, not saved yet: nothing goes on the drives, and no sheet is offered */
     if (changing) {
         int failed = 0, done = copy_db_to_plugged(&failed);
         wchar_t msg[600];
@@ -11175,15 +11273,35 @@ static void settings_command(int cmd)
         int on = !bd_catalog_file_encrypted(g_cat);
         if (on && !unlock_ui(T(L"Enter the passphrase to encrypt the database file."))) return;
         bd_status s = bd_catalog_set_file_encrypted(g_cat, on);
-        if (s == BD_OK) s = bd_catalog_save(g_cat);
         if (s != BD_OK) {
             wchar_t *e = widen(bd_catalog_error(g_cat));
             report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not change the database encryption."));
             free(e);
             return;
         }
-        log_append(on ? T(L"The database file is now encrypted. BRODALF will ask for the passphrase when it opens.")
-                      : T(L"The database file is no longer encrypted."));
+        /* All or nothing: saved now, or taken back. */
+        for (;;) {
+            if (save_here(0) == BD_OK) {
+                log_append(on ? T(L"The database file is now encrypted. BRODALF will ask for the passphrase when it opens.")
+                              : T(L"The database file is no longer encrypted."));
+                figures_later(0);
+                break;
+            }
+            wchar_t *e = widen(bd_catalog_error(g_cat));
+            int c = ask_save_failed_ex(g_main, e, 0, 0, on ? T(L"So the database file is not encrypted: it stays as it was.")
+                                                           : T(L"So the database file stays encrypted, as it was."));
+            free(e);
+            if (c == SAVE_RETRY) continue;
+            if (bd_catalog_set_file_encrypted(g_cat, !on) == BD_OK)
+                log_append(on ? T(L"The database file was not encrypted: the database could not be saved.")
+                              : T(L"The database file stays encrypted: the database could not be saved."));
+            else { /* turning it back on needs the passphrase entered */
+                wchar_t m[600];
+                swprintf(m, 600, T(L"Not saved yet (the database could not be saved): %ls"), T(L"The database file is no longer encrypted."));
+                log_append(m);
+            }
+            break;
+        }
     } else if (cmd == ID_MENU_LOCK) {
         bd_catalog_lock_key(g_cat);
         log_append(T(L"Passphrase forgotten. BRODALF will ask for it again when it needs it."));
@@ -11689,6 +11807,13 @@ static void cmd_sheet(int with_key)
     }
 
     int had_key = with_key && bd_catalog_has_recovery_key(g_cat);
+    /* Saved first, so the save that carries the new key is one that can be
+     * made: once made, it cannot be taken back. */
+    if (with_key && !keys_save_first()) {
+        MessageBoxW(g_main, had_key ? T(L"No new recovery key was made: the key on your last sheet still works.")
+                                    : T(L"No recovery key was made."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     if (with_key) SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     /* With a new key, the sheet is written first and the key replaces the
      * old one only once it is on the sheet: a sheet that cannot be written
@@ -11710,17 +11835,29 @@ static void cmd_sheet(int with_key)
     }
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
-        s = bd_catalog_save(g_cat);
-        if (s != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
-            report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not save the database."));
-            free(e);
+        int saved = save_decision_ex(
+            T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."),
+            had_key ? T(L"The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on "
+                        L"your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. "
+                        L"BRODALF tries again with your next change and when it closes; once it is saved, only the new key works.")
+                    : T(L"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does "
+                        L"not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your "
+                        L"next change and when it closes; once it is saved, the key works."));
+        if (!saved) {
+            /* Not on the drives, and not "print it" yet: where the sheet is. */
+            wchar_t msg[MAX_PATH * 2 + 600];
+            swprintf(msg, MAX_PATH * 2 + 600, had_key ? T(L"The new recovery sheet is at %ls. Keep it, and keep your last sheet too, until "
+                                                         L"the database is saved.")
+                                                       : T(L"The recovery sheet is at %ls. Keep it until the database is saved."),
+                     path);
+            log_append(msg);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            return;
         }
         /* The database copies on the drives plugged in now get the key too;
          * the others at their next backup. */
         int failed = 0;
         copy_db_to_plugged(&failed);
-        log_append(T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."));
     }
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
     if (with_key)
@@ -22210,6 +22347,7 @@ static void close_database(void)
     g_conflicts = NULL;
     g_n_conflicts = 0;
     g_last_restore[0] = 0;
+    g_keys_unsaved = 0;
     memset(&g_cut, 0, sizeof(g_cut));
     g_open_note[0] = 0;
     g_sb_state[0] = 0;

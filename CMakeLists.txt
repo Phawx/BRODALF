@@ -232,6 +232,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_flow_rescan PRIVATE brodalf_core)
     target_include_directories(test_flow_rescan PRIVATE src)
     add_test(NAME flow_rescan COMMAND test_flow_rescan)
+    # Damaged catalogs and a save cut short.
+    add_executable(test_open_recovery tests/test_open_recovery.c)
+    target_link_libraries(test_open_recovery PRIVATE brodalf_core)
+    target_include_directories(test_open_recovery PRIVATE src)
+    add_test(NAME open_recovery COMMAND test_open_recovery)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -294,7 +299,7 @@ if(BRODALF_BUILD_TESTS)
     set_tests_properties(catalog_saves PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
-    set_tests_properties(flow_rescan PROPERTIES
+    set_tests_properties(flow_rescan open_recovery PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

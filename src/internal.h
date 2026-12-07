@@ -66,6 +66,11 @@ struct bd_catalog {
      * (-1: none is). */
     int defer_bookkeeping;
     int64_t quiet_changes, quiet_saved, quiet_total;
+    /* Opening: the failure under way is about the file itself (it is
+     * damaged or cut short), for bd_open_damaged; and what opening did
+     * that the person should be told (bd_catalog_open_note). */
+    int damaged;
+    const char *open_note;
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and

@@ -430,12 +430,25 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
 }
 
 static char g_open_error[1024];
+static int g_open_damaged;
 
-/* Open and create free the catalog on failure, so keep its message. */
+/* SQLite found the database damaged inside, or not a database at all. */
+static int db_damaged(bd_catalog *cat)
+{
+    if (!cat->db) return 0;
+    int rc = sqlite3_extended_errcode(cat->db) & 0xff;
+    if (rc == SQLITE_CORRUPT || rc == SQLITE_NOTADB) return 1;
+    const char *m = sqlite3_errmsg(cat->db);
+    return m && strstr(m, "malformed") != NULL;
+}
+
+/* Open and create free the catalog on failure, so keep its message, and
+ * whether the file itself is what failed. */
 static bd_status fail_open(bd_catalog *cat, bd_status s, int owns_lock)
 {
     if (cat->err[0]) snprintf(g_open_error, sizeof(g_open_error), "%s", cat->err);
     else snprintf(g_open_error, sizeof(g_open_error), "%s: %s", cat->path, bd_status_name(s));
+    g_open_damaged = cat->damaged || (s == BD_ERR_DB && db_damaged(cat));
     catalog_free(cat, owns_lock);
     return s;
 }
@@ -443,6 +456,16 @@ static bd_status fail_open(bd_catalog *cat, bd_status s, int owns_lock)
 const char *bd_open_error(void)
 {
     return g_open_error;
+}
+
+int bd_open_damaged(void)
+{
+    return g_open_damaged;
+}
+
+const char *bd_catalog_open_note(const bd_catalog *cat)
+{
+    return cat ? cat->open_note : NULL;
 }
 
 static bd_status take_lock(bd_catalog *cat)
@@ -779,8 +802,10 @@ static void image_free(bd_image *m)
 }
 
 /* Unpack the catalog's database to the working copy at out_path, or, with
- * out_path NULL, into mem. */
-static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *out_path, bd_image *mem)
+ * out_path NULL, into mem; name is the file read, for messages. What fails
+ * because of what is in the file (it cannot be read, or does not unpack
+ * whole) sets cat->damaged. */
+static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *name, const char *out_path, bd_image *mem)
 {
     FILE *out = NULL;
     if (out_path && !(out = bd_fopen(out_path, "wb")))
@@ -794,8 +819,8 @@ static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *out_p
     if (!dctx || !ibuf || !obuf) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
     for (;;) {
         long got = bd_source_read(in, ibuf, in_cap);
-        if (got == -3) { status = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", cat->path); goto done; }
-        if (got < 0) { status = bd_fail(cat, BD_ERR_IO, "cannot read %s", cat->path); goto done; }
+        if (got == -3) { cat->damaged = 1; status = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", name); goto done; }
+        if (got < 0) { cat->damaged = 1; status = bd_fail(cat, BD_ERR_IO, "cannot read %s", name); goto done; }
         if (got == 0) break;
         size_t n = (size_t)got;
         /* A catalog saved from memory says how big it is unpacked: room
@@ -811,14 +836,15 @@ static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *out_p
             ZSTD_outBuffer ob = {obuf, out_cap, 0};
             if (mem) {
                 if (image_reserve(mem, mem->len + (sqlite3_int64)out_cap) != 0) {
-                    status = bd_fail(cat, BD_ERR_NOMEM, "not enough memory to open %s", cat->path);
+                    status = bd_fail(cat, BD_ERR_NOMEM, "not enough memory to open %s", name);
                     goto done;
                 }
                 ob.dst = mem->buf + mem->len; /* straight into the image */
             }
             last = ZSTD_decompressStream(dctx, &ob, &ib);
             if (ZSTD_isError(last)) {
-                status = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: %s", cat->path, ZSTD_getErrorName(last));
+                cat->damaged = 1;
+                status = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: %s", name, ZSTD_getErrorName(last));
                 goto done;
             }
             if (mem) {
@@ -831,7 +857,10 @@ static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *out_p
             }
         }
     }
-    if (last != 0) status = bd_fail(cat, BD_ERR_FORMAT, "%s is truncated", cat->path);
+    if (last != 0) {
+        cat->damaged = 1;
+        status = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: it ends early, as a file cut short does", name);
+    }
 done:
     ZSTD_freeDCtx(dctx);
     free(ibuf);
@@ -1155,8 +1184,22 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
     *out = NULL;
     bd_stat_t st;
     g_open_error[0] = '\0';
+    g_open_damaged = 0;
     if (bd_stat(path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", path);
+        return BD_ERR_EXISTS;
+    }
+    /* The whole last save of a database there, cut short before it got its
+     * name (bd_catalog_open finishes it): a new one would save over it. */
+    char *saving = bd_sprintf("%s.saving", path);
+    if (!saving) return BD_ERR_NOMEM;
+    int left = bd_stat(saving, &st) == 0;
+    free(saving);
+    if (left) {
+        snprintf(g_open_error, sizeof(g_open_error),
+                 "a save of a database at %s was cut short and left %s.saving: open %s to finish it, or move that "
+                 "file away to make a new database there",
+                 path, path, path);
         return BD_ERR_EXISTS;
     }
     bd_catalog *cat = catalog_alloc(path);
@@ -1184,9 +1227,23 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
     return BD_OK;
 }
 
-int bd_catalog_file_needs_passphrase(const char *path)
+/* The catalog file at path to read its header, or, when it is not there,
+ * the whole save of it a power cut or a crash cut short before it got its
+ * name, which opening finishes. NULL if neither. */
+static FILE *open_header(const char *path)
 {
     FILE *in = bd_fopen(path, "rb");
+    bd_stat_t st;
+    if (in || bd_stat(path, &st) == 0) return in;
+    char *saving = bd_sprintf("%s.saving", path);
+    if (saving) in = bd_fopen(saving, "rb");
+    free(saving);
+    return in;
+}
+
+int bd_catalog_file_needs_passphrase(const char *path)
+{
+    FILE *in = open_header(path);
     if (!in) return 0;
     unsigned char header[16];
     int enc = fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, BD_MAGIC, 8) == 0 &&
@@ -1197,7 +1254,7 @@ int bd_catalog_file_needs_passphrase(const char *path)
 
 int bd_catalog_file_has_recovery_key(const char *path)
 {
-    FILE *in = bd_fopen(path, "rb");
+    FILE *in = open_header(path);
     if (!in) return 0;
     unsigned char header[16];
     int has = fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, BD_MAGIC, 8) == 0 &&
@@ -1224,26 +1281,56 @@ int bd_catalog_note_schema(bd_catalog *cat)
     return meta_set(cat, "schema_version", hidden ? BD_STR(BD_SCHEMA_VERSION) : BD_STR(BD_SCHEMA_PLAIN));
 }
 
-static bd_status open_with_secret(const char *path, const char *secret, int recovery, bd_catalog **out)
+/* 1 if the file is named as a catalog is: it ends in .brodalf (letter
+ * case ignored). */
+static int named_as_catalog(const char *path)
 {
-    *out = NULL;
-    g_open_error[0] = '\0';
-    bd_catalog *cat = catalog_alloc(path);
-    if (!cat) return BD_ERR_NOMEM;
-    FILE *in = bd_fopen(path, "rb");
-    if (!in) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 0);
-    bd_status s = take_lock(cat);
-    if (s != BD_OK) { fclose(in); return fail_open(cat, s, 0); }
+    size_t n = strlen(path);
+    const char *ext = ".brodalf";
+    if (n < 8) return 0;
+    for (size_t i = 0; i < 8; i++) {
+        char c = path[n - 8 + i];
+        if (c >= 'A' && c <= 'Z') c = (char)(c - 'A' + 'a');
+        if (c != ext[i]) return 0;
+    }
+    return 1;
+}
 
+/* Open the catalog from in, the file name: the catalog file itself, or a
+ * save of it cut short, "<catalog file>.saving", to be checked through
+ * before it is given the catalog's name (finish_saving). Closes in. */
+static bd_status open_file(bd_catalog *cat, const char *name, FILE *in, const char *secret, int recovery)
+{
+    bd_status s;
     unsigned char header[16];
-    if (fread(header, 1, sizeof(header), in) != sizeof(header) || memcmp(header, BD_MAGIC, 8) != 0) {
+    size_t got = fread(header, 1, sizeof(header), in);
+    if (got != sizeof(header) || memcmp(header, BD_MAGIC, 8) != 0) {
+        /* Damaged rather than some other file: it could not be read, it
+         * is empty, it starts as a catalog does, or it is named as one. */
+        int unread = ferror(in), starts = memcmp(header, BD_MAGIC, got < 8 ? got : 8) == 0;
         fclose(in);
-        return fail_open(cat, bd_fail(cat, BD_ERR_FORMAT, "%s is not a BRODALF catalog", path), 1);
+        if (unread) {
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_IO, "cannot read %s", name);
+        }
+        if (got == 0) {
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: it is empty", name);
+        }
+        if (starts) {
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: it ends early, as a file cut short does", name);
+        }
+        if (named_as_catalog(cat->path)) {
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: it does not start as a BRODALF catalog does", name);
+        }
+        return bd_fail(cat, BD_ERR_FORMAT, "%s is not a BRODALF catalog", name);
     }
     uint32_t version = get_u32(header + 8), flags = get_u32(header + 12);
     if (version > BD_FORMAT_VERSION || (flags & ~3u) || flags == 2u) {
         fclose(in);
-        return fail_open(cat, bd_fail(cat, BD_ERR_FORMAT, "%s uses a newer format this build cannot read", path), 1);
+        return bd_fail(cat, BD_ERR_FORMAT, "%s uses a newer format this build cannot read", name);
     }
     /* An encrypted catalog is unpacked into memory, so it has no working
      * copy for the marker to stand for: the marker goes at once, before
@@ -1257,45 +1344,51 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
         if (fread(block, 1, sizeof(block), in) != sizeof(block) ||
             ((flags & 2u) && fread(rblock, 1, sizeof(rblock), in) != sizeof(rblock))) {
             fclose(in);
-            return fail_open(cat, bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path), 1);
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", name);
         }
         if (!secret) {
             fclose(in);
-            return fail_open(cat, bd_fail(cat, BD_ERR_PASSPHRASE, "%s is encrypted; enter its passphrase", path), 1);
+            return bd_fail(cat, BD_ERR_PASSPHRASE, "%s is encrypted; enter its passphrase", cat->path);
         }
         if (recovery && !(flags & 2u)) {
             fclose(in);
-            return fail_open(cat, bd_fail(cat, BD_ERR_PASSPHRASE, "%s has no recovery key", path), 1);
+            return bd_fail(cat, BD_ERR_PASSPHRASE, "%s has no recovery key", cat->path);
         }
         int rc = recovery ? bd_unwrap_recovery_block(secret, rblock, key) : bd_unwrap_key_block(secret, block, key);
         if (rc != 0) {
             fclose(in);
-            return fail_open(cat, rc == -1 ? bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key")
-                                  : rc == -2 ? bd_fail(cat, BD_ERR_FORMAT, "%s: " BD_KEY_BLOCK_BAD, path)
-                                             : bd_fail(cat, BD_ERR_PASSPHRASE, "wrong %s for %s",
-                                                       recovery ? "recovery key" : "passphrase", path), 1);
+            if (rc == -1) return bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key");
+            if (rc == -2) {
+                cat->damaged = 1;
+                return bd_fail(cat, BD_ERR_FORMAT, "%s: " BD_KEY_BLOCK_BAD, name);
+            }
+            return bd_fail(cat, BD_ERR_PASSPHRASE, "wrong %s for %s", recovery ? "recovery key" : "passphrase", cat->path);
         }
         src.opener = bd_open_begin(in, key);
         if (!src.opener) {
             bd_wipe(key, sizeof(key));
             fclose(in);
-            return fail_open(cat, bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path), 1);
+            cat->damaged = 1;
+            return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", name);
         }
         bd_catalog_set_key(cat, key);
         bd_wipe(key, sizeof(key));
     }
     bd_image image = {NULL, 0, 0};
     if (in_memory) bd_no_crash_dumps_of_memory();
-    s = decompress_to(cat, &src, in_memory ? NULL : cat->work_path, in_memory ? &image : NULL);
+    s = decompress_to(cat, &src, name, in_memory ? NULL : cat->work_path, in_memory ? &image : NULL);
     bd_open_end(src.opener);
     fclose(in);
     if (s == BD_OK) s = open_db(cat, image.buf, image.len, image.cap);
-    if (s == BD_OK && !meta_get(cat, "catalog_uuid", cat->uuid, sizeof(cat->uuid)))
-        s = bd_fail(cat, BD_ERR_FORMAT, "%s has no catalog id", path);
+    if (s == BD_OK && !meta_get(cat, "catalog_uuid", cat->uuid, sizeof(cat->uuid))) {
+        cat->damaged = 1;
+        s = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged: it has no catalog id", name);
+    }
     if (s == BD_OK) {
         char v[32] = "", now[32] = "";
         if (meta_get(cat, "schema_version", v, sizeof(v)) && atoi(v) > BD_SCHEMA_VERSION)
-            s = bd_fail(cat, BD_ERR_FORMAT, "%s was made by a newer BRODALF", path);
+            s = bd_fail(cat, BD_ERR_FORMAT, "%s was made by a newer BRODALF", name);
         else if (bd_catalog_note_schema(cat) != 0)
             s = bd_fail_db(cat, "cannot upgrade catalog");
         else if (!meta_get(cat, "schema_version", now, sizeof(now)) || strcmp(now, v) != 0)
@@ -1304,6 +1397,81 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
     /* A plain file whose next save is to be encrypted: in memory from now
      * on (not made by BRODALF, which encrypts the file as it saves this). */
     if (s == BD_OK && !cat->in_memory && bd_catalog_file_encrypted(cat)) s = bd_catalog_keep_in_memory(cat);
+    if (s == BD_ERR_DB && db_damaged(cat)) cat->damaged = 1;
+    return s;
+}
+
+/* The catalog file is not there, its save "<path>.saving" is (opened from
+ * it): on a drive where replacing a file is not one step (FAT, exFAT,
+ * where Windows removes the old file and then renames the new one), a
+ * power cut or a crash between the two leaves just that. The save is
+ * whole if every byte of it unpacked and checked (open_file) and SQLite's
+ * own check finds the database sound: then it takes path's name, never
+ * over a file. Anything else and it is left as it is. */
+static bd_status finish_saving(bd_catalog *cat, const char *path, const char *saving, bd_status s)
+{
+    if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) s = BD_ERR_FORMAT;
+    if (s == BD_OK) {
+        if (bd_rename_noreplace(saving, path) != 0)
+            return bd_fail(cat, BD_ERR_IO, "cannot give %s, a save of %s that a power cut or a crash cut short, its name back",
+                           saving, path);
+        cat->open_note = "The last save of this database was cut short by a power cut or a crash. The whole save was "
+                         "there, so BRODALF checked it and finished it: nothing was lost.";
+        return BD_OK;
+    }
+    /* Not knowing the key is no reason to doubt the save; nor is a
+     * passphrase that is wrong or memory that ran out. */
+    if (s == BD_ERR_PASSPHRASE || s == BD_ERR_NOMEM) return s;
+    char why[sizeof(cat->err)];
+    snprintf(why, sizeof(why), "%s", cat->err);
+    cat->damaged = 0;
+    return bd_fail(cat, BD_ERR_NOT_FOUND,
+                   "cannot open %s: it is not there. A save of it was cut short, by a power cut or a crash, and what that "
+                   "save left, %s, is not whole (%s), so it was left as it is. Recover the database from a copy on a "
+                   "backup drive.",
+                   path, saving, why);
+}
+
+static bd_status open_with_secret(const char *path, const char *secret, int recovery, bd_catalog **out)
+{
+    *out = NULL;
+    g_open_error[0] = '\0';
+    g_open_damaged = 0;
+    bd_catalog *cat = catalog_alloc(path);
+    if (!cat) return BD_ERR_NOMEM;
+    bd_stat_t st;
+    char *saving = NULL;
+    FILE *in = bd_fopen(path, "rb");
+    if (!in && bd_stat(path, &st) != 0) {
+        saving = bd_sprintf("%s.saving", path);
+        if (!saving) return fail_open(cat, BD_ERR_NOMEM, 0);
+        if (bd_stat(saving, &st) != 0 || !st.is_file) {
+            free(saving);
+            saving = NULL;
+        }
+    }
+    if (!in && !saving) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 0);
+    bd_status s = take_lock(cat);
+    if (s != BD_OK) {
+        if (in) fclose(in);
+        free(saving);
+        return fail_open(cat, s, 0);
+    }
+    if (saving) {
+        /* With the lock held, no other BRODALF is saving it now: look
+         * again, as one may have finished the save meanwhile. */
+        if ((in = bd_fopen(path, "rb")) != NULL || bd_stat(path, &st) == 0) {
+            free(saving);
+            saving = NULL;
+        } else if (!(in = bd_fopen(saving, "rb"))) {
+            free(saving);
+            return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 1);
+        }
+        if (!in) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 1);
+    }
+    s = open_file(cat, saving ? saving : path, in, secret, recovery);
+    if (saving) s = finish_saving(cat, path, saving, s);
+    free(saving);
     if (s != BD_OK) return fail_open(cat, s, 1);
     /* The file holds what is open now, unless opening changed something. */
     if (!cat->open_upgraded) cat->saved_changes = cat->changes;
@@ -1407,7 +1575,7 @@ bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
     }
     /* Every byte is read and unpacked, which checks its checksum (and, when
      * it is encrypted, that nothing in it was changed). */
-    bd_status s = decompress_to(cat, &src, NULL, NULL);
+    bd_status s = decompress_to(cat, &src, path, NULL, NULL);
     bd_open_end(src.opener);
     fclose(in);
     if (s == BD_ERR_FORMAT) return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path);
@@ -1458,7 +1626,7 @@ bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *ke
     /* Unpacked into memory and opened there, read only, apart from the
      * open database. */
     bd_image image = {NULL, 0, 0};
-    bd_status s = decompress_to(cat, &src, NULL, &image);
+    bd_status s = decompress_to(cat, &src, path, NULL, &image);
     bd_open_end(src.opener);
     fclose(in);
     if (s != BD_OK) return s == BD_ERR_FORMAT ? bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path) : s;
@@ -1529,6 +1697,7 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
 {
     g_open_error[0] = '\0';
+    g_open_damaged = 0;
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);

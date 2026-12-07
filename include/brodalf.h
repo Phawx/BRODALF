@@ -41,12 +41,17 @@ typedef void (*bd_log_fn)(void *ctx, const char *message);
 /* ---- Catalog file ---------------------------------------------------- */
 
 /* Create a new, empty catalog file. Fails with BD_ERR_EXISTS if the file is
- * already there. The catalog stays open and locked. */
+ * already there, or "<path>.saving" is (a database's last save, cut short,
+ * which opening path finishes). The catalog stays open and locked. */
 bd_status bd_catalog_create(const char *path, bd_catalog **out);
 
 /* Open an existing catalog. It is unpacked to a working copy in the temp
  * folder and a "<path>.lock" file is created next to it. An encrypted
- * catalog file fails with BD_ERR_PASSPHRASE; use bd_catalog_open_with. */
+ * catalog file fails with BD_ERR_PASSPHRASE; use bd_catalog_open_with.
+ * When path is not there but "<path>.saving" is, a save cut short by a
+ * power cut or a crash, that save is checked through and, if whole, given
+ * the catalog's name and opened (bd_catalog_open_note says so); if not
+ * whole it is left as it is and the open fails with BD_ERR_NOT_FOUND. */
 bd_status bd_catalog_open(const char *path, bd_catalog **out);
 
 /* Open with a passphrase. For an encrypted catalog file the catalog comes
@@ -111,7 +116,10 @@ bd_status bd_catalog_check_sound(bd_catalog *cat);
  * recovered instead (bd_catalog_recover). */
 int bd_path_is_drive_copy(const char *path);
 
-/* 1 if the file at path is an encrypted catalog (needs a passphrase). */
+/* 1 if the file at path is an encrypted catalog (needs a passphrase).
+ * When there is no file at path but "<path>.saving" is there (a save that
+ * a power cut cut short, which opening finishes: bd_catalog_open_note),
+ * that file says. */
 int bd_catalog_file_needs_passphrase(const char *path);
 
 /* Write the catalog back to the .brodalf file atomically, as a new
@@ -179,19 +187,27 @@ const char *bd_catalog_open_note(const bd_catalog *cat);
  * beside the catalog file says so: it is written, and flushed, when the job
  * starts, and removed when the job ends, however it ends. Found when the
  * catalog opens, it means the job was cut short by a power cut, a crash, a
- * forced shutdown or the program being ended: nothing else leaves it. */
+ * forced shutdown or the program being ended: nothing else leaves it.
+ * Scans are not in it: a scan cut short is simply run again. Not being
+ * able to write the file never stops a job (it is logged, once). The
+ * file's format is in src/jobcut.c and docs/DESIGN.md. */
 typedef struct {
     char kind[24];         /* "backup", "restore", "check", "read back", "compress", "uncompress", "drive test" */
-    char media_uuid[64];   /* the drive's ID, "" for none (a restore names its drives in detail) */
+    char media_uuid[64];   /* the drive's ID, "" for none (a restore, which can read from several drives) */
     char media_label[128]; /* its name when the job started */
-    char detail[1024];     /* a restore: where it was writing; else "" */
+    char detail[1024];     /* a restore: the folder it was writing to; else "" */
     int64_t started_ms;
     int count;             /* jobs cut short (a backup to several drives at once is one per drive); *out is the first */
 } bd_job_cut;
 /* After opening: 1 and *out filled when a job on this catalog was cut
- * short, 0 when not. */
+ * short, 0 when not. The jobs stay told (in memory, and in the file, also
+ * when other jobs start and end meanwhile) until bd_catalog_job_cut_seen:
+ * closing the catalog without it leaves them for the next open. Safe to
+ * call from any thread. */
 int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out);
-/* Once the person has been told: forget it (the file is removed). */
+/* Once the person has been told: forget it (the file is removed, or
+ * rewritten when other jobs are running). Call it only where the person
+ * was told, not from a program that only reads the catalog. */
 void bd_catalog_job_cut_seen(bd_catalog *cat);
 const char *bd_catalog_uuid(const bd_catalog *cat);
 const char *bd_status_name(bd_status status);
@@ -231,7 +247,8 @@ bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char 
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* Case, dashes and spaces do not matter. BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key);
-/* 1 if the file at path is an encrypted catalog that a recovery key opens. */
+/* 1 if the file at path is an encrypted catalog that a recovery key opens
+ * (or "<path>.saving", as bd_catalog_file_needs_passphrase says). */
 int bd_catalog_file_has_recovery_key(const char *path);
 /* Like bd_catalog_open_with, with the recovery key instead. */
 bd_status bd_catalog_open_with_recovery(const char *path, const char *recovery_key, bd_catalog **out);

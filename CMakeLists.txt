@@ -88,6 +88,7 @@ add_library(brodalf_core STATIC
     src/crypto.c
     src/drive_hw.c
     src/drivetest.c
+    src/jobcut.c
     src/store_local.c
     src/marks.c
     src/media.c
@@ -208,6 +209,11 @@ if(BRODALF_BUILD_TESTS)
     add_test(NAME cli_restore
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-restore
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_restore.cmake)
+    # After a power cut or a crash: jobs cut short, a save cut short, a
+    # damaged catalog file.
+    add_test(NAME cli_after_cut
+             COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-after-cut
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_after_cut.cmake)
     # Puts a catalog in a state the command line cannot make (two drives
     # sharing a name, as an earlier version could leave them).
     add_executable(cli_fixture tests/cli_fixture.c)
@@ -238,6 +244,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_power_jobs PRIVATE brodalf_core)
     target_include_directories(test_power_jobs PRIVATE src)
     add_test(NAME power_jobs COMMAND test_power_jobs)
+    # Damaged catalogs, a save cut short and jobs cut short (src/jobcut.c).
+    add_executable(test_open_recovery tests/test_open_recovery.c)
+    target_link_libraries(test_open_recovery PRIVATE brodalf_core)
+    target_include_directories(test_open_recovery PRIVATE src)
+    add_test(NAME open_recovery COMMAND test_open_recovery)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -300,7 +311,7 @@ if(BRODALF_BUILD_TESTS)
     set_tests_properties(catalog_saves PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
-    set_tests_properties(flow_rescan PROPERTIES
+    set_tests_properties(flow_rescan open_recovery PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
     set_tests_properties(power_jobs PROPERTIES

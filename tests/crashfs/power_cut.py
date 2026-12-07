@@ -77,7 +77,7 @@ import subprocess
 import sys
 import time
 
-SCRATCH_ENDS = (".brodalf-tmp", ".saving", ".recovering", ".lock", ".snapshot")
+SCRATCH_ENDS = (".brodalf-tmp", ".saving", ".recovering", ".lock", ".snapshot", ".job")
 
 
 def is_scratch(path):

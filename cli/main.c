@@ -184,7 +184,8 @@ static void usage(void)
          "  option   <catalog> [name value]            show or set options (run it to see them)\n"
          "\n"
          "BRODALF starts nothing by itself: every command runs once, when you run it.\n"
-         "Ctrl+C stops a long command between files; what it finished is kept.\n"
+         "Ctrl+C stops a long command between files; what it finished is kept (on Windows also\n"
+         "Ctrl+Break, closing the window, signing out or shutting down).\n"
          "\n"
          "Exit codes, for scripts and the Task Scheduler:\n"
          "  0  done, and nothing was left undone\n"
@@ -1149,14 +1150,48 @@ static void on_interrupt(int sig)
     signal(SIGINT, on_interrupt);
 }
 
+#ifdef _WIN32
+/* Ctrl+Break, the console window closed, logging off or shutting down: as
+ * Ctrl+C, the running job is asked to stop between files and what it
+ * finished is saved by the usual way out. For the last three Windows ends
+ * the process as soon as this returns (or once its own wait is over), so
+ * this waits for run() to be done: saved, the catalog closed. Before a
+ * catalog is open, Windows does as it always did. */
+static volatile LONG g_catalog_open;
+static HANDLE g_run_done;
+
+static BOOL WINAPI on_console_event(DWORD type)
+{
+    if (type == CTRL_C_EVENT || !g_catalog_open) return FALSE; /* Ctrl+C: on_interrupt */
+    bd_catalog *cat = g_cat;
+    if (cat) bd_catalog_cancel(cat);
+    if (type != CTRL_BREAK_EVENT && g_run_done) WaitForSingleObject(g_run_done, INFINITE);
+    return TRUE;
+}
+#endif
+
+/* A job a power cut or a crash cut short is said as the catalog opens
+ * (tell_opened), and forgotten (forget_cut) once a command that changes the
+ * catalog has saved what it did: never by one that only reads, nor with
+ * --json, whose reader (a program) may show the person nothing. Until then
+ * every command says it again. */
+static int g_cut_told;
+
+static void forget_cut(bd_catalog *cat)
+{
+    if (g_cut_told && !g_json) bd_catalog_job_cut_seen(cat);
+    g_cut_told = 0;
+}
+
 /* A job stopped by Ctrl+C: keep what it finished. */
 static int stopped(bd_catalog *cat, const char *what)
 {
     clear_progress();
-    fprintf(msg_out(), "%s stopped; what it finished is kept\n", what);
-    if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
     g_cat = NULL;
     if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+    forget_cut(cat);
+    fprintf(msg_out(), "%s stopped; what it finished is kept\n", what);
+    if (g_json) { J_OBJ(NULL); j_bool("stopped", 1); J_END(); }
     bd_catalog_close(cat);
     return 3;
 }
@@ -1172,6 +1207,7 @@ static int drive_gone(bd_catalog *cat)
     if (g_json) { J_OBJ(NULL); j_bool("drive_gone", 1); J_END(); }
     g_cat = NULL;
     if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+    forget_cut(cat);
     bd_catalog_close(cat);
     return 1;
 }
@@ -1202,6 +1238,86 @@ static int drive_refused(bd_catalog *cat, bd_status s)
     }
     if (s == BD_ERR_INVALID) return refuse(cat, msg);
     return die(cat, "cannot use the drive");
+}
+
+/* ---- After a power cut or a crash ------------------------------------------ */
+
+static void say_line(const char *line)
+{
+    clear_progress();
+    fprintf(stderr, "%s\n", line);
+    bd_applog("%s", line);
+}
+
+/* What opening did that the person should know (a save cut short that it
+ * finished), and a job a power cut or a crash cut short, with what to run
+ * now: one line for what happened, one for what to do. */
+static void tell_opened(bd_catalog *cat)
+{
+    char line[2400];
+    const char *note = bd_catalog_open_note(cat);
+    if (note) {
+        snprintf(line, sizeof(line), "brodalf: %s", note);
+        say_line(line);
+    }
+    bd_job_cut jc;
+    if (!bd_catalog_job_cut(cat, &jc)) return;
+    g_cut_told = 1;
+    char when[32], drive[200], what[1400], others[80] = "";
+    format_day(jc.started_ms, when, sizeof(when));
+    if (jc.media_label[0]) snprintf(drive, sizeof(drive), "\"%s\"", jc.media_label);
+    else snprintf(drive, sizeof(drive), "a drive");
+    const char *k = jc.kind;
+    if (strcmp(k, "backup") == 0) snprintf(what, sizeof(what), "A backup to %s", drive);
+    else if (strcmp(k, "restore") == 0 && jc.detail[0]) snprintf(what, sizeof(what), "A restore to %s", jc.detail);
+    else if (strcmp(k, "restore") == 0) snprintf(what, sizeof(what), "A restore");
+    else if (strcmp(k, "check") == 0) snprintf(what, sizeof(what), "A check of %s", drive);
+    else if (strcmp(k, "read back") == 0) snprintf(what, sizeof(what), "A read back (verify) of %s", drive);
+    else if (strcmp(k, "compress") == 0) snprintf(what, sizeof(what), "Turning compression on for %s", drive);
+    else if (strcmp(k, "uncompress") == 0) snprintf(what, sizeof(what), "Turning compression off for %s", drive);
+    else if (strcmp(k, "drive test") == 0) snprintf(what, sizeof(what), "The drive test of %s", drive);
+    else snprintf(what, sizeof(what), "A job (%s)", k);
+    if (jc.count > 1)
+        snprintf(others, sizeof(others), " %d other job%s %s cut short too.", jc.count - 1, jc.count == 2 ? "" : "s",
+                 jc.count == 2 ? "was" : "were");
+    snprintf(line, sizeof(line), "brodalf: %s, started %s, was cut short, by a power cut, a crash or BRODALF being ended.%s",
+             what, when, others);
+    say_line(line);
+    const char *name = jc.media_label[0] ? jc.media_label : "<drive>";
+    if (strcmp(k, "backup") == 0)
+        snprintf(line, sizeof(line),
+                 "  A drive can lose what it was sent last when the power goes: read it back with  "
+                 "brodalf-cli verify <catalog> <drive> --unread");
+    else if (strcmp(k, "compress") == 0 || strcmp(k, "uncompress") == 0)
+        snprintf(line, sizeof(line),
+                 "  Run it again to finish (brodalf-cli compress <catalog> <drive> %s), then read every copy back: "
+                 "brodalf-cli check <catalog> <drive>",
+                 strcmp(k, "compress") == 0 ? "on" : "off");
+    else if (strcmp(k, "check") == 0)
+        snprintf(line, sizeof(line), "  Run it again: brodalf-cli check <catalog> <drive>");
+    else if (strcmp(k, "read back") == 0)
+        snprintf(line, sizeof(line), "  Run it again: brodalf-cli verify <catalog> <drive>");
+    else if (strcmp(k, "restore") == 0)
+        snprintf(line, sizeof(line), "  Run the same restore again: it leaves the files already there whole as they are and restores the rest.");
+    else if (strcmp(k, "drive test") == 0)
+        snprintf(line, sizeof(line), "  To see where its test stands and what to run next: brodalf-cli drive-test <catalog> \"%s\"", name);
+    else
+        snprintf(line, sizeof(line), "  Run it again.");
+    say_line(line);
+}
+
+/* The catalog would not open because the file is damaged or cut short:
+ * not a fault in BRODALF, so no error report; the way back is a copy of it
+ * on a backup drive. */
+static int open_damaged(void)
+{
+    clear_progress();
+    fprintf(stderr, "brodalf: %s\n"
+                    "Every backup drive keeps copies of the database. To start again from the newest, recover it to a new\n"
+                    "catalog file:  brodalf-cli recover <drive> <new catalog file>\n",
+                    bd_open_error());
+    bd_applog("%s", bd_open_error());
+    return 1;
 }
 
 /* ---- Printing ------------------------------------------------------------ */
@@ -3007,6 +3123,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "backup failed");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog after the backup");
         print_backup_result(cat, named ? label_of(cat, ids[0]) : NULL, &bs[0]);
         if (backup_problems(&bs[0])) *problems = 1;
         return -1;
@@ -3021,12 +3138,14 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) {
-            /* The backup went on to the others: what each got. */
+            /* The backup went on to the others: what each got, once saved. */
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog after the backup");
             for (int i = 0; i < n && !g_json; i++) print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
             return drive_gone(cat);
         }
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "backup failed");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog after the backup");
         if (g_json) J_ARR(NULL);
         for (int i = 0; i < n; i++) {
             print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
@@ -3059,6 +3178,11 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             if (g_json) J_END_ARR();
             return die(cat, "backup failed");
         }
+        if (bd_catalog_save(cat) != BD_OK) {
+            shadow_done(cat, &sh);
+            if (g_json) J_END_ARR();
+            return die(cat, "cannot save catalog after the backup");
+        }
         print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
         if (backup_problems(&bs[i])) *problems = 1;
     }
@@ -3068,6 +3192,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         /* A drive went away during its backup: what was copied is kept. */
         g_cat = NULL;
         if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
+        forget_cut(cat);
         bd_catalog_close(cat);
         return 1;
     }
@@ -3123,7 +3248,13 @@ static int run(int argc, char **argv)
     if (bd_path_is_drive_copy(path))
         return refuse(NULL, "that is a copy of a catalog on a backup drive, and opening it would change it. To start\n"
                             "again from it, recover it to a new catalog:  brodalf-cli recover <that file> <new catalog>");
-    if (!path_exists(path)) {
+    /* Not there, but its last save is, cut short before it got its name:
+     * opening finishes it, if it is whole. */
+    char *saving = malloc(strlen(path) + 8);
+    if (saving) sprintf(saving, "%s.saving", path);
+    int cut_save = !path_exists(path) && saving && path_exists(saving);
+    free(saving);
+    if (!path_exists(path) && !cut_save) {
         fprintf(stderr, "brodalf: there is no catalog at %s (new makes one)\n", path);
         return 1;
     }
@@ -3141,9 +3272,22 @@ static int run(int argc, char **argv)
     }
     /* Open in the window or another command: try again later. */
     if (os == BD_ERR_LOCKED) return not_available(NULL, bd_open_error());
+    /* Damaged or cut short (by a power cut, say): a copy on a drive. */
+    if (os != BD_OK && bd_open_damaged()) return open_damaged();
     /* A wrong passphrase or a file that is not a catalog: not a fault. */
     if (os == BD_ERR_PASSPHRASE || os == BD_ERR_FORMAT) return refuse(NULL, bd_open_error());
+    /* A save cut short that is not whole: left as it is, said why. */
+    if (os == BD_ERR_NOT_FOUND && cut_save) {
+        clear_progress();
+        fprintf(stderr, "brodalf: %s\nTo start again from the newest copy on a drive:  brodalf-cli recover <drive> <new catalog file>\n",
+                bd_open_error());
+        return 1;
+    }
     if (os != BD_OK) return die(NULL, "cannot open catalog");
+#ifdef _WIN32
+    g_catalog_open = 1;
+#endif
+    tell_opened(cat);
     int save = 0; /* 1: save; SAVE_CHANGES: save only more than readings */
     int problems = 0; /* done, but with something to look at: exit 2 */
     g_cat = cat;
@@ -3422,6 +3566,7 @@ static int run(int argc, char **argv)
             if (bd_media_erased(cat, wiped, pos[0]) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             const char *location = opt(argc, argv, "--location");
             if (location && bd_media_set_location(cat, wiped, location) != BD_OK) return die(cat, "cannot set location");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive was not set up again");
             if (g_json) { J_OBJ(NULL); j_int("id", wiped); j_str("label", w.label); j_bool("wiped", 1); j_int("copies_missing", w.copies); J_END(); }
             else printf("set up %s again as \"%s\"; its %lld old copies are marked missing, and the next backup copies those files to it again\n",
                         pos[0], w.label, (long long)w.copies);
@@ -3451,6 +3596,7 @@ static int run(int argc, char **argv)
             return die(cat, "cannot set up drive");
         const char *location = opt(argc, argv, "--location");
         if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive was not set up");
         if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_bool("encrypted", encrypt); j_bool("hide_names", hide); J_END(); }
         else {
             printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
@@ -3499,6 +3645,7 @@ static int run(int argc, char **argv)
             t.copies = atoi(pos[0]);
             t.places = atoi(pos[1]);
             if (bd_target_set(cat, &t) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the target was not changed");
             save = 1;
         } else if (npos == 1) { usage(); bd_catalog_close(cat); return 1; }
         if (g_json) { J_OBJ(NULL); j_int("copies", t.copies); j_int("places", t.places); J_END(); }
@@ -3623,6 +3770,7 @@ static int run(int argc, char **argv)
                  pos[0], pos[1], impact[0] ? "\n" : "", impact);
         if (!confirm_typed(argc, argv, q, pos[0])) { bd_catalog_close(cat); return 1; }
         if (bd_media_mark_lost(cat, id, pos[1]) != BD_OK) return die(cat, "cannot mark the drive");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive was not marked");
         if (g_json) {
             J_OBJ(NULL);
             j_str("drive", pos[0]);
@@ -3644,6 +3792,7 @@ static int run(int argc, char **argv)
         int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { bd_catalog_close(cat); return 1; }
         if (bd_media_found(cat, id) != BD_OK) return die(cat, "cannot change the drive");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the drive does not count again yet");
         bd_media_status ms;
         memset(&ms, 0, sizeof(ms));
         if (bd_media_status_get(cat, id, &ms) != BD_OK) ms.last_check_ms = 0;
@@ -3667,6 +3816,9 @@ static int run(int argc, char **argv)
         bd_status s = bd_catalog_set_passphrase(cat, pass);
         memset(pass, 0, sizeof(pass));
         if (s != BD_OK) return fail(cat, s, "cannot set passphrase");
+        if (bd_catalog_save(cat) != BD_OK)
+            return die(cat, changing ? "cannot save catalog, so the passphrase was not changed: the earlier one still opens it"
+                                     : "cannot save catalog, so no passphrase was set");
         fprintf(msg_out(), "passphrase set\n");
         int copied = 0, failed = changing ? copy_db_to_drives(cat, "the new passphrase", &copied) : 0;
         if (changing && !copied && !failed)
@@ -3707,6 +3859,17 @@ static int run(int argc, char **argv)
             if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK)
                 return die(cat, "cannot write the recovery sheet, so no recovery key was made (an earlier one still works)");
             if (!sheet && bd_catalog_make_recovery_key(cat, key) != BD_OK) return die(cat, "cannot make a recovery key");
+            /* The key is said only once the catalog keeping it is saved: a
+             * key said and then not kept would open nothing. */
+            if (bd_catalog_save(cat) != BD_OK) {
+                memset(key, 0, sizeof(key));
+                /* The sheet just written holds that key: it opens nothing. */
+                if (sheet) remove_made(sheet);
+                return die(cat, sheet ? "cannot save catalog, so no recovery key was made and nothing changed (an earlier one "
+                                        "still works); the sheet just written, whose key opens nothing, was removed"
+                                      : "cannot save catalog, so no recovery key was made and nothing changed (an earlier one "
+                                        "still works)");
+            }
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
@@ -3739,6 +3902,7 @@ static int run(int argc, char **argv)
         if (on && !bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first (brodalf-cli passphrase <catalog>)");
         if (on && ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
         if (bd_catalog_set_file_encrypted(cat, on) != BD_OK) return die(cat, "cannot change catalog encryption");
+        if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the catalog file is as it was");
         if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); J_END(); }
         else printf("the catalog file is %s\n", on ? "encrypted from now on" : "no longer encrypted");
         save = 1;
@@ -3785,6 +3949,7 @@ static int run(int argc, char **argv)
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
             if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
             if (s != BD_OK) return die(cat, "cannot write the test data");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
             human_bytes(st.bytes_written, a, sizeof(a));
             human_bytes(st.bytes_planned, b, sizeof(b));
             if (g_json) {
@@ -3836,6 +4001,7 @@ static int run(int argc, char **argv)
             }
             if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
             if (s != BD_OK) return die(cat, "cannot read the test data back");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the test's result was not kept");
             human_bytes(st.bytes_planned, a, sizeof(a));
             human_bytes(st.bytes_bad, b, sizeof(b));
             human_bytes(st.first_bad_at > 0 ? st.first_bad_at : 0, c, sizeof(c));
@@ -3869,12 +4035,14 @@ static int run(int argc, char **argv)
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
             if (s == BD_ERR_INVALID || s == BD_ERR_NOT_FOUND) return drive_refused(cat, s);
             if (s != BD_OK) return die(cat, "cannot remove the test data");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog");
             if (g_json) { J_OBJ(NULL); j_str("drive", label); j_int("removed", removed); J_END(); }
             else printf("removed %lld test files from \"%s\"%s\n", (long long)removed, label,
                         ti.state == BD_DRIVE_TEST_WAITING ? "; its test was not read back" : "");
         } else if (strcmp(step, "unreadable") == 0) {
             if (ti.state != BD_DRIVE_TEST_WAITING) return refuse(cat, "no test data waits on this drive");
             if (bd_drive_test_unreadable(cat, id) != BD_OK) return die(cat, "cannot record the drive test");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so the test's result was not kept");
             if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "failed"); J_END(); }
             else printf("\"%s\" is recorded as failing the drive test: its copies do not count and nothing is backed up to it\n",
                         label);
@@ -4004,6 +4172,7 @@ static int run(int argc, char **argv)
             if (s == BD_ERR_CANCELLED) return stopped(cat, verify ? "read-back" : "check");
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
             if (s != BD_OK) return die(cat, "check failed");
+            if (bd_catalog_save(cat) != BD_OK) return die(cat, "cannot save catalog, so what the check found was not kept");
             if (g_json) {
                 J_OBJ(NULL);
                 j_int("copies", cs.copies);
@@ -4452,13 +4621,14 @@ static int run(int argc, char **argv)
     /* Lines BRODALF now leaves out by default, added to the saved list as
      * the catalog opened: said when that is saved. */
     int added = save ? bd_skip_list_new_defaults(cat) : 0;
+    if (save && (save == SAVE_CHANGES ? bd_catalog_save_changes(cat) : bd_catalog_save(cat)) != BD_OK)
+        return die(cat, "cannot save catalog");
     if (added > 0)
         fprintf(msg_out(),
                 "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
                 "files already in the catalog that %s leaves out are marked deleted at the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
-    if (save && (save == SAVE_CHANGES ? bd_catalog_save_changes(cat) : bd_catalog_save(cat)) != BD_OK)
-        return die(cat, "cannot save catalog");
+    if (save == 1) forget_cut(cat);
     g_cat = NULL;
     bd_catalog_close(cat);
     return problems ? 2 : 0;
@@ -4479,7 +4649,10 @@ int main(void)
     LocalFree(wargv);
     g_pos = calloc((size_t)argc + 1, sizeof(*g_pos));
     if (!argv || !g_pos) return 1;
+    g_run_done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    SetConsoleCtrlHandler(on_console_event, TRUE);
     int rc = run(argc, argv);
+    if (g_run_done) SetEvent(g_run_done);
     free(g_pos);
     return rc;
 }

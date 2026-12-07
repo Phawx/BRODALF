@@ -454,15 +454,25 @@ static void note_job_progress(bd_catalog *cat, int64_t job, const bd_backup_stat
 
 int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id)
 {
+    return bd_job_start_ex(cat, kind, media_id, NULL);
+}
+
+int64_t bd_job_start_ex(bd_catalog *cat, const char *kind, int64_t media_id, const char *detail)
+{
+    int64_t now = bd_now_ms(), id = 0;
     sqlite3_stmt *ins;
-    if (sqlite3_prepare_v2(cat->db, "INSERT INTO jobs(kind, media_id, started_ms, status) VALUES(?,?,?,'running')", -1, &ins, NULL) != SQLITE_OK)
-        return 0;
-    sqlite3_bind_text(ins, 1, kind, -1, SQLITE_STATIC);
-    if (media_id) sqlite3_bind_int64(ins, 2, media_id);
-    else sqlite3_bind_null(ins, 2);
-    sqlite3_bind_int64(ins, 3, bd_now_ms());
-    int64_t id = sqlite3_step(ins) == SQLITE_DONE ? sqlite3_last_insert_rowid(cat->db) : 0;
-    sqlite3_finalize(ins);
+    if (sqlite3_prepare_v2(cat->db, "INSERT INTO jobs(kind, media_id, started_ms, status) VALUES(?,?,?,'running')", -1, &ins, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(ins, 1, kind, -1, SQLITE_STATIC);
+        if (media_id) sqlite3_bind_int64(ins, 2, media_id);
+        else sqlite3_bind_null(ins, 2);
+        sqlite3_bind_int64(ins, 3, now);
+        id = sqlite3_step(ins) == SQLITE_DONE ? sqlite3_last_insert_rowid(cat->db) : 0;
+        sqlite3_finalize(ins);
+    }
+    /* "<catalog file>.job" names it until it ends, so a power cut or a
+     * crash meanwhile is told when the catalog next opens (jobcut.c). Also
+     * without a row: the job runs all the same. */
+    bd_jobs_running_add(cat, id, kind, media_id, detail, now);
     bd_job_power_begin(bd_option_get(cat, "low_priority"));
     /* There is no history to browse: only each drive's last backup and
      * check are shown, so older rows are dropped, never those. */
@@ -479,6 +489,7 @@ int64_t bd_job_start(bd_catalog *cat, const char *kind, int64_t media_id)
 void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t done, int64_t failed, int64_t bytes)
 {
     bd_job_power_end();
+    bd_jobs_running_remove(cat, job_id);
     sqlite3_stmt *u;
     if (!job_id || sqlite3_prepare_v2(cat->db, "UPDATE jobs SET finished_ms=?, status=?, files_done=?, files_failed=?, bytes_done=? WHERE id=?", -1, &u, NULL) != SQLITE_OK)
         return;
@@ -3658,7 +3669,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     }
     bd_progress_begin(cat, "restore", total_files, total_bytes);
     int64_t files_seen = 0;
-    int64_t job = bd_job_start(cat, "restore", 0);
+    int64_t job = bd_job_start_ex(cat, "restore", 0, dest_root);
 
     typedef struct {
         int64_t id, version_id, size, mtime, btime;
@@ -3815,7 +3826,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     bd_mkdirs(dest_folder);
     bd_progress_begin(cat, "restore", 1, rf.size);
     bd_report_file(cat, 0, rf.rel, rf.size);
-    int64_t job = bd_job_start(cat, "restore", 0);
+    int64_t job = bd_job_start_ex(cat, "restore", 0, dest_folder);
     int r = restore_file(cat, &run, &rf, dest, stats, log, log_ctx);
     bd_report(cat, 1, NULL, 1);
     bd_progress_end(cat);

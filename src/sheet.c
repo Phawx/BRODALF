@@ -6,6 +6,7 @@
  * images, no links. The passphrase is never written. */
 #include "internal.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -161,10 +162,28 @@ static const char STYLE[] =
     ".foot{color:#666;font-size:12px;margin-top:24px}"
     "@media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}";
 
+/* The sheet is written whole to a file of its own beside path,
+ * "<path>.brodalf-tmp" (or "<path>.1.brodalf-tmp" and on when a file has
+ * that name: never one already there), flushed to the disk, and only then
+ * renamed over path. A power cut or a crash part way leaves path as it was
+ * (a sheet printed before, or nothing), never half a sheet, and a sheet
+ * that could not be written whole is never there. */
 static bd_status write_sheet(bd_catalog *cat, const char *path, const char *recovery_key, int key_new)
 {
-    FILE *f = bd_fopen(path, "wb");
-    if (!f) return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    char *tmp = NULL;
+    FILE *f = NULL;
+    for (int n = 0; n < 100 && !f; n++) {
+        free(tmp);
+        tmp = n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        if (!tmp) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+        errno = 0;
+        f = bd_fopen_new(tmp);
+        if (!f && errno != EEXIST) break;
+    }
+    if (!f) {
+        free(tmp);
+        return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    }
     sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL, key_new};
     sqlite3_prepare_v2(cat->db,
                        "SELECT s.name, COUNT(*), COALESCE(SUM(v.size),0) FROM copies k"
@@ -265,9 +284,12 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     sqlite3_finalize(c.held);
     sqlite3_finalize(c.last);
     int bad = ferror(f);
+    if (!bad && bd_fsync(f) != 0) bad = 1;
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    if (s != BD_OK) bd_remove(path);
+    if (s == BD_OK && bd_rename_replace(tmp, path) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    if (s != BD_OK) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
+    free(tmp);
     return s;
 }
 
@@ -278,9 +300,11 @@ bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char 
 
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE])
 {
-    /* Written down first: a key kept before its sheet is written would
-     * replace the old one with a key that no sheet holds, when the sheet
-     * then cannot be written. */
+    /* Written down first, and the sheet in its place on the disk
+     * (write_sheet): a key kept before its sheet is there would replace the
+     * old one with a key that no sheet holds, when the sheet then cannot be
+     * written. The key is kept in the catalog only now; the catalog's next
+     * save is what makes it last. */
     bd_status s = bd_catalog_new_recovery_key(cat, out);
     if (s == BD_OK) s = write_sheet(cat, path, out, 1);
     if (s == BD_OK && (s = bd_catalog_keep_recovery_key(cat, out)) != BD_OK) bd_remove(path); /* its key opens nothing */

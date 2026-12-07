@@ -1,0 +1,352 @@
+/* Jobs cut short: "<catalog file>.job".
+ *
+ * While a job that writes or marks runs on a catalog (a backup, a restore,
+ * a check, a read back, compressing or uncompressing a drive, the drive
+ * test; not a scan, which a later scan simply does again), a small text
+ * file beside the catalog file names it. It is written as the job starts,
+ * to a temp file that is flushed and then renamed into place (a rename that
+ * lasts), rewritten as each of several jobs at once ends, and removed when
+ * the last one ends, however it ended. Found when the catalog opens, it
+ * says a job was cut short: a power cut, a crash, a forced shutdown or the
+ * program being ended, as nothing else leaves it there.
+ *
+ * The file, UTF-8 text, lines ending in "\n":
+ *
+ *   BRODALF jobs running, format 1
+ *   catalog<TAB><catalog id>
+ *   job<TAB><started, ms since 1970><TAB><kind><TAB><drive id><TAB><drive name><TAB><detail>
+ *   ...
+ *
+ * one job line for each job, in the order they started; kind is "backup",
+ * "restore", "check", "read back", "compress", "uncompress" or "drive
+ * test"; drive id and name are empty for a job without a drive (a
+ * restore), detail is where a restore writes, else empty. In each field a
+ * backslash, tab, line feed and carriage return are written \\, \t, \n and
+ * \r. A reader takes the job lines it can read and leaves out other lines,
+ * and fields after the sixth, so later formats can add some. A marker that
+ * names another catalog (one that was at this path before) is left out.
+ *
+ * Jobs a marker said were cut short are kept with the catalog until
+ * bd_catalog_job_cut_seen, and written with the jobs running into every
+ * marker until then, so a job that starts before the person is told does
+ * not wipe them out. */
+#include "internal.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define MARKER_HEAD "BRODALF jobs running, format "
+#define MARKER_FORMAT 1
+/* No marker BRODALF writes comes near this; a bigger file is not one. */
+#define MARKER_MAX (1024 * 1024)
+
+struct bd_job_running {
+    int64_t id;
+    bd_job_cut job;
+};
+
+static void jobs_lock(bd_catalog *cat)
+{
+    if (cat->jobs_lock) bd_mutex_lock(cat->jobs_lock);
+}
+
+static void jobs_unlock(bd_catalog *cat)
+{
+    if (cat->jobs_lock) bd_mutex_unlock(cat->jobs_lock);
+}
+
+/* ---- The text ----------------------------------------------------------- */
+
+typedef struct {
+    char *s;
+    size_t n, cap;
+    int failed;
+} text;
+
+static void put(text *t, const char *s, size_t n)
+{
+    if (t->failed) return;
+    if (t->n + n + 1 > t->cap) {
+        size_t cap = t->cap ? t->cap : 256;
+        while (cap < t->n + n + 1) cap *= 2;
+        char *more = realloc(t->s, cap);
+        if (!more) { t->failed = 1; return; }
+        t->s = more;
+        t->cap = cap;
+    }
+    memcpy(t->s + t->n, s, n);
+    t->n += n;
+    t->s[t->n] = '\0';
+}
+
+static void puts_t(text *t, const char *s)
+{
+    put(t, s, strlen(s));
+}
+
+static void put_field(text *t, const char *s)
+{
+    put(t, "\t", 1);
+    for (; *s; s++) {
+        switch (*s) {
+        case '\\': put(t, "\\\\", 2); break;
+        case '\t': put(t, "\\t", 2); break;
+        case '\n': put(t, "\\n", 2); break;
+        case '\r': put(t, "\\r", 2); break;
+        default: put(t, s, 1);
+        }
+    }
+}
+
+static void put_job(text *t, const bd_job_cut *j)
+{
+    char when[32];
+    snprintf(when, sizeof(when), "%lld", (long long)j->started_ms);
+    puts_t(t, "job");
+    put_field(t, when);
+    put_field(t, j->kind);
+    put_field(t, j->media_uuid);
+    put_field(t, j->media_label);
+    put_field(t, j->detail);
+    put(t, "\n", 1);
+}
+
+/* The marker as it is to be now: the jobs told cut short and not seen yet,
+ * then the jobs running. NULL when out of memory. Under the lock. */
+static char *marker_text(bd_catalog *cat, size_t *len)
+{
+    text t = {NULL, 0, 0, 0};
+    char head[64];
+    snprintf(head, sizeof(head), MARKER_HEAD "%d\n", MARKER_FORMAT);
+    puts_t(&t, head);
+    puts_t(&t, "catalog");
+    put_field(&t, cat->uuid);
+    put(&t, "\n", 1);
+    for (size_t i = 0; i < cat->n_jobs_cut; i++) put_job(&t, &cat->jobs_cut[i]);
+    for (size_t i = 0; i < cat->n_jobs_running; i++) put_job(&t, &cat->jobs_running[i].job);
+    if (t.failed) {
+        free(t.s);
+        return NULL;
+    }
+    *len = t.n;
+    return t.s;
+}
+
+/* One field of a line, its escapes undone, into out (cut to cap). *p moves
+ * past it and the tab after it. */
+static void get_field(const char **p, const char *end, char *out, size_t cap)
+{
+    size_t n = 0;
+    const char *s = *p;
+    while (s < end && *s != '\t') {
+        char c = *s++;
+        if (c == '\\' && s < end) {
+            char e = *s++;
+            c = e == 't' ? '\t' : e == 'n' ? '\n' : e == 'r' ? '\r' : e;
+        }
+        if (n + 1 < cap) out[n++] = c;
+    }
+    if (cap) out[n] = '\0';
+    if (s < end) s++; /* the tab */
+    *p = s;
+}
+
+/* ---- The file ----------------------------------------------------------- */
+
+/* Logged once a catalog: a marker that cannot be written or removed never
+ * stops a job. */
+static void note_failure(bd_catalog *cat, int removing)
+{
+    if (cat->job_mark_logged) return;
+    cat->job_mark_logged = 1;
+    if (removing)
+        bd_applog("cannot remove %s, which says which jobs are running: the next time the catalog opens, BRODALF says "
+                  "they were cut short",
+                  cat->job_path);
+    else
+        bd_applog("cannot write %s, which says which jobs are running: the job goes on, but if it is cut short, the next "
+                  "time the catalog opens BRODALF cannot say so",
+                  cat->job_path);
+}
+
+static void remove_marker(bd_catalog *cat)
+{
+    bd_stat_t st;
+    if (bd_remove(cat->job_path) != 0 && bd_stat(cat->job_path, &st) == 0) note_failure(cat, 1);
+}
+
+/* Write the marker as it is to be now, or remove it when it names no job.
+ * Under the lock. */
+static void write_marker(bd_catalog *cat)
+{
+    if (!cat->job_path) return;
+    if (!cat->n_jobs_running && !cat->n_jobs_cut) {
+        remove_marker(cat);
+        return;
+    }
+    size_t len = 0;
+    char *t = marker_text(cat, &len);
+    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, cat->job_path);
+    int ok = 0;
+    if (t && tmp) {
+        /* The temp name is BRODALF's own, beside the catalog and named
+         * after it: one left by a cut is replaced. */
+        FILE *f = bd_fopen(tmp, "wb");
+        if (f) {
+            ok = fwrite(t, 1, len, f) == len;
+            if (ok && bd_fsync(f) != 0) ok = 0;
+            if (fclose(f) != 0) ok = 0;
+            if (ok && bd_rename_replace(tmp, cat->job_path) != 0) ok = 0;
+            if (!ok) bd_remove(tmp);
+        }
+    }
+    if (!ok) note_failure(cat, 0);
+    free(t);
+    free(tmp);
+}
+
+/* ---- What the jobs call ------------------------------------------------- */
+
+void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,
+                         int64_t started_ms)
+{
+    /* A scan only reads and records: cut short, the next scan does it
+     * again. */
+    if (!cat || !kind || strcmp(kind, "scan") == 0 || strcmp(kind, "bit-rot scan") == 0) return;
+    struct bd_job_running r;
+    memset(&r, 0, sizeof(r));
+    r.id = job_id;
+    snprintf(r.job.kind, sizeof(r.job.kind), "%s", kind);
+    snprintf(r.job.detail, sizeof(r.job.detail), "%s", detail ? detail : "");
+    r.job.started_ms = started_ms;
+    sqlite3_stmt *q;
+    if (media_id && sqlite3_prepare_v2(cat->db, "SELECT uuid, label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            const char *uuid = (const char *)sqlite3_column_text(q, 0);
+            const char *label = (const char *)sqlite3_column_text(q, 1);
+            snprintf(r.job.media_uuid, sizeof(r.job.media_uuid), "%s", uuid ? uuid : "");
+            snprintf(r.job.media_label, sizeof(r.job.media_label), "%s", label ? label : "");
+        }
+        sqlite3_finalize(q);
+    }
+    jobs_lock(cat);
+    struct bd_job_running *more = realloc(cat->jobs_running, (cat->n_jobs_running + 1) * sizeof(*more));
+    if (more) {
+        cat->jobs_running = more;
+        cat->jobs_running[cat->n_jobs_running++] = r;
+        write_marker(cat);
+    } else {
+        note_failure(cat, 0);
+    }
+    jobs_unlock(cat);
+}
+
+void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id)
+{
+    if (!cat) return;
+    jobs_lock(cat);
+    for (size_t i = 0; i < cat->n_jobs_running; i++) {
+        if (cat->jobs_running[i].id != job_id) continue;
+        memmove(&cat->jobs_running[i], &cat->jobs_running[i + 1], (cat->n_jobs_running - i - 1) * sizeof(cat->jobs_running[0]));
+        cat->n_jobs_running--;
+        write_marker(cat);
+        break;
+    }
+    jobs_unlock(cat);
+}
+
+void bd_jobs_read(bd_catalog *cat)
+{
+    if (!cat || !cat->job_path) return;
+    FILE *f = bd_fopen(cat->job_path, "rb");
+    if (!f) return;
+    char *buf = malloc(MARKER_MAX + 1);
+    size_t n = buf ? fread(buf, 1, MARKER_MAX + 1, f) : 0;
+    fclose(f);
+    if (!buf || n > MARKER_MAX) {
+        free(buf);
+        return;
+    }
+    buf[n] = '\0';
+    const char *p = buf, *end = buf + n;
+    bd_job_cut *found = NULL;
+    size_t nfound = 0;
+    int ours = strncmp(buf, MARKER_HEAD, strlen(MARKER_HEAD)) == 0;
+    while (ours && p < end) {
+        const char *eol = memchr(p, '\n', (size_t)(end - p));
+        if (!eol) break; /* a line cut short is not read */
+        const char *q = p;
+        char tag[16];
+        get_field(&q, eol, tag, sizeof(tag));
+        if (strcmp(tag, "catalog") == 0) {
+            char id[64];
+            get_field(&q, eol, id, sizeof(id));
+            if (strcmp(id, cat->uuid) != 0) ours = 0; /* another catalog's, once at this path */
+        } else if (strcmp(tag, "job") == 0) {
+            bd_job_cut j;
+            char when[32];
+            memset(&j, 0, sizeof(j));
+            get_field(&q, eol, when, sizeof(when));
+            get_field(&q, eol, j.kind, sizeof(j.kind));
+            get_field(&q, eol, j.media_uuid, sizeof(j.media_uuid));
+            get_field(&q, eol, j.media_label, sizeof(j.media_label));
+            get_field(&q, eol, j.detail, sizeof(j.detail));
+            j.started_ms = strtoll(when, NULL, 10);
+            bd_job_cut *more = j.kind[0] ? realloc(found, (nfound + 1) * sizeof(*more)) : NULL;
+            if (more) {
+                found = more;
+                found[nfound++] = j;
+            }
+        }
+        p = eol + 1;
+    }
+    free(buf);
+    if (!ours) nfound = 0;
+    jobs_lock(cat);
+    free(cat->jobs_cut);
+    cat->jobs_cut = nfound ? found : NULL;
+    cat->n_jobs_cut = nfound;
+    if (!nfound) free(found);
+    jobs_unlock(cat);
+}
+
+void bd_jobs_free(bd_catalog *cat)
+{
+    free(cat->jobs_running);
+    free(cat->jobs_cut);
+    cat->jobs_running = NULL;
+    cat->jobs_cut = NULL;
+    cat->n_jobs_running = cat->n_jobs_cut = 0;
+    if (cat->jobs_lock) bd_mutex_free(cat->jobs_lock);
+    cat->jobs_lock = NULL;
+    free(cat->job_path);
+    cat->job_path = NULL;
+}
+
+/* ---- Public ------------------------------------------------------------- */
+
+int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out)
+{
+    if (out) memset(out, 0, sizeof(*out));
+    if (!cat) return 0;
+    jobs_lock(cat);
+    int found = cat->n_jobs_cut > 0;
+    if (found && out) {
+        *out = cat->jobs_cut[0];
+        out->count = (int)cat->n_jobs_cut;
+    }
+    jobs_unlock(cat);
+    return found;
+}
+
+void bd_catalog_job_cut_seen(bd_catalog *cat)
+{
+    if (!cat) return;
+    jobs_lock(cat);
+    free(cat->jobs_cut);
+    cat->jobs_cut = NULL;
+    cat->n_jobs_cut = 0;
+    write_marker(cat);
+    jobs_unlock(cat);
+}

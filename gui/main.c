@@ -4214,6 +4214,32 @@ static DWORD WINAPI worker(LPVOID arg)
             else swprintf(g_job_dest, 400, T(L"Restoring into %ls"), dw ? dw : L"");
             free(dw);
         }
+        /* A power cut, a crash or a forced shutdown in the middle of it
+         * leaves something to continue from: the restore is kept as the one
+         * that waits, and saved, before it starts. How it ends decides
+         * below what stays; a restore that waited before it, if another
+         * one, is put back. */
+        bd_restore_pending before;
+        int had_before = 0, same_before = 0, kept_early = 0;
+        memset(&before, 0, sizeof(before));
+        if (!j->version_id && !j->n_picks && j->dest) {
+            const char *rel0 = j->rel ? j->rel : "";
+            if (bd_restore_pending_get(g_cat, &before) == BD_OK) {
+                had_before = 1;
+                same_before = before.source_id == j->source_id && strcmp(before.rel_prefix, rel0) == 0 && strcmp(before.dest, j->dest) == 0;
+            }
+            if (bd_restore_pending_set(g_cat, j->source_id, rel0, j->dest, &ro, j->offer_root) == BD_OK) {
+                kept_early = 1;
+                if (bd_catalog_save(g_cat) != BD_OK) {
+                    wchar_t *e = widen(bd_catalog_error(g_cat)), line[1200];
+                    swprintf(line, 1200, T(L"The database could not be saved before the restore, so a power cut during it would leave "
+                                           L"nothing to continue from: %ls"),
+                             e ? e : T(L"unknown error"));
+                    free(e);
+                    post_text(WM_APP_LOG, line);
+                }
+            }
+        }
         if (j->version_id) {
             s = bd_restore_version_ex(g_cat, j->version_id, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
@@ -4288,22 +4314,23 @@ static DWORD WINAPI worker(LPVOID arg)
          * database, saved below: Continue goes on with it, after a restart
          * too. A restore that stopped at a full folder or an unplugged drive
          * waits the same way. The one that waited is forgotten once it is
-         * done. */
+         * done. Kept before it started (above): a restore that is done, or
+         * stopped or failed otherwise, leaves the one that waited before it
+         * as it was. */
         if (!j->version_id && !j->n_picks && j->dest) {
             const char *rel = j->rel ? j->rel : "";
             if ((s == BD_OK && (rs.files_offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE) {
                 if (bd_restore_pending_set(g_cat, j->source_id, rel, j->dest, &ro, j->offer_root) == BD_OK) j->pend = 1;
-            } else if (s == BD_OK) {
-                bd_restore_pending was;
-                if (bd_restore_pending_get(g_cat, &was) == BD_OK) {
-                    if (was.source_id == j->source_id && strcmp(was.rel_prefix, rel) == 0 && strcmp(was.dest, j->dest) == 0) {
-                        bd_restore_pending_clear(g_cat);
-                        j->pend = 2;
-                    }
-                    bd_restore_pending_free(&was);
-                }
+            } else if (had_before && !same_before) {
+                bd_restore_pending_set(g_cat, before.source_id, before.rel_prefix, before.dest, &before.opts, before.offer_root);
+            } else if (s == BD_OK && (had_before || kept_early)) {
+                bd_restore_pending_clear(g_cat);
+                if (same_before) j->pend = 2;
+            } else if (!had_before && kept_early) {
+                bd_restore_pending_clear(g_cat);
             }
         }
+        bd_restore_pending_free(&before);
         break;
     }
     }

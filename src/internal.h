@@ -392,9 +392,34 @@ int bd_media_file_write(const char *path, const bd_media_file *mf);
 int bd_tmp_names_load(bd_catalog *cat, char ***names, size_t *n);
 void bd_tmp_names_free(char **names, size_t n);
 /* 1 if a file on a drive whose name is base may be the copy of a file with
- * one of names: the same name (letter case aside), or that of a copy of it
- * kept alongside (x.v2.brodalf-tmp, x.v2-3.brodalf-tmp). */
+ * one of names: the same name (letter case aside, as bd_case_key folds
+ * it), or that of a copy of it kept alongside (x.v2.brodalf-tmp,
+ * x.v2-3.brodalf-tmp). */
 int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
+
+/* A path the way names are compared where letter case does not count:
+ * bd_fold_case (the platform's own folding: Windows' file system mapping,
+ * ASCII elsewhere), then ASCII to upper case. Two paths with the same key
+ * may name one file on a drive that ignores case (Windows, and FAT and
+ * exFAT anywhere). NULL when out of memory. Caller frees. */
+char *bd_case_key(const char *s);
+
+/* A drive's copies by their paths with letter case folded (bd_case_key):
+ * which copies a file on the drive may be, when its name differs from
+ * theirs only in case. Read from the catalog the first time it is asked;
+ * with follow set, read again when the catalog changed since (copies
+ * recorded meanwhile). */
+typedef struct bd_copy_folds bd_copy_folds;
+bd_copy_folds *bd_copy_folds_new(bd_catalog *cat, int64_t media_id, int follow);
+/* The copies whose path is rel, letter case aside: 1 with their ids in
+ * *ids (n of them; caller frees; NULL ids to only ask), 0 none, -1 cannot
+ * tell (out of memory, the catalog not read): taken as some. */
+int bd_copy_folds_find(bd_copy_folds *f, const char *rel, int64_t **ids, size_t *n);
+void bd_copy_folds_free(bd_copy_folds *f);
+/* Does a catalog row give rel, or a path that differs from it only in
+ * letter case, to a copy on the drive (exact first, then by f)? 1 yes, or
+ * when it cannot be told; 0 no. */
+int bd_copy_claimed(bd_catalog *cat, int64_t media_id, sqlite3_stmt *exact, bd_copy_folds *f, const char *rel);
 /* Before the deleted files (node_id, or all with 0) are forgotten: the
  * names of those named like temp files are kept (settings, as
  * kept_tmp_name:<name>), so their copies, which stay on the drives, are

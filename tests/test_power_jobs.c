@@ -810,6 +810,72 @@ static void test_copy_left_as_temp(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Names on a drive whose letter case differs from the catalog's -------- */
+
+/* Where a drive ignores letter case (Windows, and FAT and exFAT anywhere),
+ * a file's name there may differ in case from the path a copy row gives
+ * it: it is still that copy's file. A temp file left where a copy's rename
+ * did not last is kept, not removed as a leftover; a compress marks the
+ * copy to read back; a user's file named like a temp file with letters
+ * past ASCII in another case may still be a copy. Before: those compared
+ * paths byte for byte. */
+static void test_case_differs(void)
+{
+    write_file(at("cs/Src/Alpha.txt"), "alpha");
+    write_file(at("cs/Src/Bravo.txt"), "bravo");
+    bd_mkdirs(at("cs/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("cs/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("cs/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("cs/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2);
+    char dir[1300], a[1400], a_tmp[1500], b[1400], b_low[1400];
+    snprintf(dir, sizeof(dir), "%s/cs/drive/BRODALF/%s/Src", base, bd_catalog_uuid(cat));
+    snprintf(a, sizeof(a), "%s/Alpha.txt", dir);
+    snprintf(a_tmp, sizeof(a_tmp), "%s/ALPHA.TXT.brodalf-tmp", dir);
+    snprintf(b, sizeof(b), "%s/Bravo.txt", dir);
+    snprintf(b_low, sizeof(b_low), "%s/bravo.txt", dir);
+
+    /* Alpha's copy under its temp name, spelled in other letters. */
+    CHECK(bd_rename_noreplace(a, a_tmp) == 0);
+    set_old(a_tmp);
+    int64_t n = -1, bytes = -1, removed = -1;
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 0);
+    REQUIRE_OK(bd_media_remove_leftovers(cat, drive, &removed), cat);
+    CHECK(removed == 0 && file_is(a_tmp, "alpha"));
+    CHECK(bd_rename_noreplace(a_tmp, a) == 0);
+
+    /* Bravo's copy spelled in other letters: a compress marks it. */
+    CHECK(bd_rename_noreplace(b, b_low) == 0);
+    CHECK(bd_exec(cat, "UPDATE copies SET last_full_check_ms=123") == 0);
+    bd_test_fs_compressed = fake_compressed;
+    bd_test_fs_set_compressed = fake_set_compressed;
+    nfake_on = 0;
+    fake_calls = 0;
+    bd_compress_stats cs;
+    REQUIRE_OK(bd_media_set_compression(cat, drive, 1, &cs, quiet, NULL), cat);
+    bd_test_fs_compressed = NULL;
+    bd_test_fs_set_compressed = NULL;
+    nfake_on = 0;
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes d ON d.id=v.node_id"
+                          " WHERE d.name='Bravo.txt' AND c.last_full_check_ms IS NULL") == 1);
+    CHECK(bd_rename_noreplace(b_low, b) == 0);
+
+    /* Names past ASCII: a file named like a temp file, spelled in the other
+     * case, may be its copy (as the platform folds names; ASCII here). */
+    char *names[1] = {"Ébauche.brodalf-tmp"};
+    CHECK(bd_tmp_name_may_be_copy("ÉBAUCHE.BRODALF-TMP", names, 1));
+    CHECK(bd_tmp_name_may_be_copy("Ébauche.v2.brodalf-tmp", names, 1));
+    CHECK(!bd_tmp_name_may_be_copy("Other.brodalf-tmp", names, 1));
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -829,6 +895,7 @@ int main(void)
     test_forgotten_tmp_named();
     test_compress_drive();
     test_copy_left_as_temp();
+    test_case_differs();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

@@ -103,7 +103,9 @@ typedef struct {
     int on, counting;
     int64_t total_files, total_bytes;
     int64_t to_change;     /* counting: files whose compression changes */
-    sqlite3_stmt *unread;  /* counting: clears a copy's read-back time */
+    sqlite3_stmt *unread;  /* counting: clears a copy's read-back time, by its path */
+    sqlite3_stmt *unread_id; /* ... by its id */
+    bd_copy_folds *folds;  /* counting: the drive's copies, letter case aside */
     int db_failed;
     bd_compress_stats *stats;
     bd_log_fn log;
@@ -128,6 +130,22 @@ static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
                 sqlite3_bind_text(w->unread, 2, rel, -1, SQLITE_STATIC);
                 if (sqlite3_step(w->unread) != SQLITE_DONE) w->db_failed = 1;
                 sqlite3_reset(w->unread);
+                /* No copy has this very path: one whose path differs only
+                 * in letter case is this file where the drive ignores case
+                 * (all of them are marked: more read back, never fewer). */
+                if (!w->db_failed && sqlite3_changes(w->cat->db) == 0) {
+                    int64_t *ids = NULL;
+                    size_t n = 0;
+                    int found = bd_copy_folds_find(w->folds, rel, &ids, &n);
+                    if (found < 0) w->db_failed = 1;
+                    for (size_t i = 0; found > 0 && i < n && !w->db_failed; i++) {
+                        sqlite3_reset(w->unread_id);
+                        sqlite3_bind_int64(w->unread_id, 1, ids[i]);
+                        if (sqlite3_step(w->unread_id) != SQLITE_DONE) w->db_failed = 1;
+                        sqlite3_reset(w->unread_id);
+                    }
+                    free(ids);
+                }
             }
             free(path);
             if (w->db_failed) return 1;
@@ -218,7 +236,12 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
      * the catalog is saved so (a power cut while one is rewritten may tear
      * it). */
     if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET last_full_check_ms=NULL WHERE media_id=?1 AND path_on_media=?2", -1,
-                           &w.unread, NULL) != SQLITE_OK) {
+                           &w.unread, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "UPDATE copies SET last_full_check_ms=NULL WHERE id=?1", -1, &w.unread_id, NULL) !=
+            SQLITE_OK ||
+        !(w.folds = bd_copy_folds_new(cat, media_id, 0))) {
+        sqlite3_finalize(w.unread);
+        sqlite3_finalize(w.unread_id);
         free(dir);
         return bd_fail_db(cat, "mark the copies to read back");
     }
@@ -226,7 +249,10 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
     int txn = bd_exec(cat, "BEGIN") == 0;
     int walked = bd_walk(dir, compress_cb, NULL, &w);
     sqlite3_finalize(w.unread);
-    w.unread = NULL;
+    sqlite3_finalize(w.unread_id);
+    bd_copy_folds_free(w.folds);
+    w.unread = w.unread_id = NULL;
+    w.folds = NULL;
     if (txn && bd_exec(cat, w.db_failed || walked != 0 ? "ROLLBACK" : "COMMIT") != 0) w.db_failed = 1;
     if (w.db_failed || walked != 0) {
         free(dir);

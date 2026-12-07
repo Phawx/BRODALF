@@ -1322,7 +1322,38 @@ void bd_tmp_names_free(char **names, size_t n)
 
 static int same_letters(const char *a, const char *b, size_t n);
 
+char *bd_case_key(const char *s)
+{
+    char *k = bd_fold_case(s);
+    if (k)
+        for (char *p = k; *p; p++)
+            if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 'a' + 'A');
+    return k;
+}
+
+/* As below, on names folded (bd_case_key). */
+static int tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
+
 int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
+{
+    if (tmp_name_may_be_copy(base, names, n)) return 1;
+    /* Letters past ASCII whose case differs, as the platform folds them. */
+    int ascii = 1;
+    for (const char *p = base; *p && ascii; p++) ascii = (unsigned char)*p < 0x80;
+    if (ascii || !n) return 0;
+    char *fb = bd_case_key(base);
+    char **fn = calloc(n, sizeof(*fn));
+    int found = !fb || !fn; /* not known: taken as may be */
+    for (size_t i = 0; i < n && !found; i++)
+        if (!(fn[i] = bd_case_key(names[i]))) found = 1;
+    if (!found) found = tmp_name_may_be_copy(fb, fn, n);
+    for (size_t i = 0; fn && i < n; i++) free(fn[i]);
+    free(fn);
+    free(fb);
+    return found;
+}
+
+static int tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
 {
     size_t bl = strlen(base), m = sizeof(BD_TMP_MARKER) - 1;
     for (size_t i = 0; i < n; i++) {
@@ -1347,6 +1378,166 @@ int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
     return 0;
 }
 
+/* ---- Copies by their paths, letter case aside ---------------------------- */
+
+typedef struct {
+    char *key; /* bd_case_key(path_on_media) */
+    int64_t id;
+} fold_entry;
+
+/* v[0, sorted) is in key order; v[sorted, n) holds the copies recorded
+ * after (follow), in the order they came, until there are enough of them
+ * to sort them in. A copy whose path changed after it was read keeps its
+ * old key too: it only counts more paths as taken. */
+struct bd_copy_folds {
+    bd_catalog *cat;
+    int64_t media_id;
+    int follow, loaded; /* loaded: 1 read, -1 could not be */
+    int64_t read_at;    /* sqlite3_total_changes64 when last read */
+    int64_t max_id;     /* the highest copy id read */
+    fold_entry *v;
+    size_t n, sorted, cap;
+};
+
+static int fold_cmp(const void *a, const void *b)
+{
+    return strcmp(((const fold_entry *)a)->key, ((const fold_entry *)b)->key);
+}
+
+static void folds_clear(bd_copy_folds *f)
+{
+    for (size_t i = 0; i < f->n; i++) free(f->v[i].key);
+    free(f->v);
+    f->v = NULL;
+    f->n = f->sorted = f->cap = 0;
+    f->max_id = 0;
+    f->loaded = 0;
+}
+
+/* Read the drive's copies with an id above f->max_id onto the end. 0, or
+ * -1 (then nothing can be told). */
+static int folds_read(bd_copy_folds *f)
+{
+    f->read_at = sqlite3_total_changes64(f->cat->db);
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(f->cat->db, "SELECT path_on_media, id FROM copies WHERE id>?2 AND media_id=?1 ORDER BY id", -1, &q,
+                           NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, f->media_id);
+    sqlite3_bind_int64(q, 2, f->max_id);
+    int ok = 1, rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (f->n == f->cap) {
+            size_t ncap = f->cap ? f->cap * 2 : 256;
+            fold_entry *nv = realloc(f->v, ncap * sizeof(*nv));
+            if (!nv) { ok = 0; break; }
+            f->v = nv;
+            f->cap = ncap;
+        }
+        const char *p = (const char *)sqlite3_column_text(q, 0);
+        char *k = p ? bd_case_key(p) : NULL;
+        if (!k) { ok = 0; break; }
+        f->v[f->n].key = k;
+        f->v[f->n].id = sqlite3_column_int64(q, 1);
+        if (f->v[f->n].id > f->max_id) f->max_id = f->v[f->n].id;
+        f->n++;
+    }
+    if (ok && rc != SQLITE_DONE) ok = 0;
+    sqlite3_finalize(q);
+    if (ok && f->n - f->sorted > 1024) {
+        qsort(f->v, f->n, sizeof(*f->v), fold_cmp);
+        f->sorted = f->n;
+    }
+    return ok ? 0 : -1;
+}
+
+bd_copy_folds *bd_copy_folds_new(bd_catalog *cat, int64_t media_id, int follow)
+{
+    bd_copy_folds *f = calloc(1, sizeof(*f));
+    if (f) {
+        f->cat = cat;
+        f->media_id = media_id;
+        f->follow = follow;
+    }
+    return f;
+}
+
+int bd_copy_folds_find(bd_copy_folds *f, const char *rel, int64_t **ids, size_t *n)
+{
+    if (ids) *ids = NULL;
+    if (n) *n = 0;
+    if (!f) return -1;
+    if (!f->loaded) {
+        f->loaded = folds_read(f) == 0 ? 1 : -1;
+        if (f->loaded > 0 && f->sorted < f->n) {
+            qsort(f->v, f->n, sizeof(*f->v), fold_cmp);
+            f->sorted = f->n;
+        }
+    } else if (f->loaded > 0 && f->follow && f->read_at != sqlite3_total_changes64(f->cat->db)) {
+        if (folds_read(f) != 0) f->loaded = -1;
+    }
+    if (f->loaded < 0) return -1;
+    fold_entry want = {bd_case_key(rel), 0};
+    if (!want.key) return -1;
+    /* The first sorted entry with that key and every one after it, then
+     * those not sorted yet. */
+    size_t lo = 0, hi = f->sorted;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        if (fold_cmp(&f->v[mid], &want) < 0) lo = mid + 1;
+        else hi = mid;
+    }
+    size_t found = 0, cap = 0;
+    int64_t *got = NULL;
+    int ok = 1;
+    for (size_t i = lo; i < f->n && ok; i++) {
+        if (i < f->sorted && strcmp(f->v[i].key, want.key) != 0) {
+            i = f->sorted - 1; /* past the sorted ones that match */
+            continue;
+        }
+        if (i >= f->sorted && strcmp(f->v[i].key, want.key) != 0) continue;
+        if (ids && found == cap) {
+            size_t ncap = cap ? cap * 2 : 4;
+            int64_t *ng = realloc(got, ncap * sizeof(*ng));
+            if (!ng) { ok = 0; break; }
+            got = ng;
+            cap = ncap;
+        }
+        if (ids) got[found] = f->v[i].id;
+        found++;
+    }
+    free(want.key);
+    if (!ok) {
+        free(got);
+        return -1;
+    }
+    if (!found) return 0;
+    if (ids) *ids = got;
+    if (n) *n = found;
+    return 1;
+}
+
+void bd_copy_folds_free(bd_copy_folds *f)
+{
+    if (!f) return;
+    folds_clear(f);
+    free(f);
+}
+
+int bd_copy_claimed(bd_catalog *cat, int64_t media_id, sqlite3_stmt *exact, bd_copy_folds *f, const char *rel)
+{
+    (void)cat;
+    if (!exact) return 1;
+    sqlite3_reset(exact);
+    sqlite3_bind_int64(exact, 1, media_id);
+    sqlite3_bind_text(exact, 2, rel, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(exact);
+    sqlite3_reset(exact);
+    if (rc == SQLITE_ROW) return 1;
+    if (rc != SQLITE_DONE) return 1;
+    return bd_copy_folds_find(f, rel, NULL, NULL) != 0;
+}
+
 /* Half-written files: BRODALF's own, from a copy that stopped. Never a
  * copy: not a path a catalog row gives to a copy, nor one that may be the
  * copy of a user's file named like a temp file (x.brodalf-tmp, backed up
@@ -1356,7 +1547,9 @@ typedef struct {
     const char *dir;
     int64_t n, bytes, before_ns;
     int remove;
+    int64_t media_id;
     sqlite3_stmt *claimed;
+    bd_copy_folds *folds; /* the drive's copies, letter case aside */
     char **names;
     size_t nnames;
 } leftover_walk;
@@ -1368,15 +1561,11 @@ static int same_letters(const char *a, const char *b, size_t n)
     return 1;
 }
 
-/* Could the file at rel be the copy of a file named like a temp file? */
+/* Does a catalog row give the path rel to a copy? Letter case aside: on a
+ * drive that ignores it the file at rel is that copy's (bd_copy_claimed). */
 static int claimed_path(const leftover_walk *w, const char *rel)
 {
-    if (!w->claimed) return 1;
-    sqlite3_reset(w->claimed);
-    sqlite3_bind_text(w->claimed, 2, rel, -1, SQLITE_STATIC);
-    int taken = sqlite3_step(w->claimed) == SQLITE_ROW;
-    sqlite3_reset(w->claimed);
-    return taken;
+    return bd_copy_claimed(NULL, w->media_id, w->claimed, w->folds, rel);
 }
 
 static int maybe_copy(const leftover_walk *w, const char *rel)
@@ -1427,16 +1616,17 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n,
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
     if (dir) {
-        leftover_walk w = {dir, 0, 0, (bd_now_ms() - 3600 * 1000) * 1000000, remove, NULL, NULL, 0};
+        leftover_walk w = {dir, 0, 0, (bd_now_ms() - 3600 * 1000) * 1000000, remove, media_id, NULL, NULL, NULL, 0};
         int ok = sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &w.claimed,
                                     NULL) == SQLITE_OK;
-        if (ok) sqlite3_bind_int64(w.claimed, 1, media_id);
+        if (ok && !(w.folds = bd_copy_folds_new(cat, media_id, 0))) ok = 0;
         if (ok && bd_tmp_names_load(cat, &w.names, &w.nnames) != 0) ok = 0;
         /* Without knowing which may be copies, none is counted or removed. */
         if (ok) bd_walk(dir, leftover_cb, NULL, &w);
         *n = w.n;
         *bytes = w.bytes;
         sqlite3_finalize(w.claimed);
+        bd_copy_folds_free(w.folds);
         bd_tmp_names_free(w.names, w.nnames);
     }
     free(dir);
@@ -1699,11 +1889,12 @@ static int copy_from_temp(bd_catalog *cat, bd_store *store, int64_t media_id, co
     int ours = 0, done = 0;
     bd_stat_t ts;
     if (tmp && dest && bd_stat(tmp, &ts) == 0 && ts.is_file && !ts.is_link) {
+        /* Not a path a copy has, letter case aside. */
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &q, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(q, 1, media_id);
-            sqlite3_bind_text(q, 2, tmp_rel, -1, SQLITE_STATIC);
-            ours = sqlite3_step(q) == SQLITE_DONE;
+            bd_copy_folds *folds = bd_copy_folds_new(cat, media_id, 0);
+            ours = !bd_copy_claimed(cat, media_id, q, folds, tmp_rel);
+            bd_copy_folds_free(folds);
             sqlite3_finalize(q);
         }
         char **names = NULL;

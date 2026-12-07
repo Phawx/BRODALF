@@ -187,6 +187,13 @@ typedef struct {
     int tmp_named;     /* names of files named like temp files: 1 read, -1 cannot be, 0 not read yet */
     char **tmp_names;  /* ... those names (bd_tmp_names_load) */
     size_t ntmp_names;
+    /* Each drive's copies by their paths, letter case aside (path_claimed),
+     * read when first needed. */
+    struct {
+        int64_t media_id;
+        bd_copy_folds *f;
+    } *folds;
+    size_t nfolds;
 } backup_sql;
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -213,16 +220,35 @@ static void sql_end(backup_sql *sq)
     sq->tmp_names = NULL;
     sq->ntmp_names = 0;
     sq->tmp_named = 0;
+    for (size_t i = 0; i < sq->nfolds; i++) bd_copy_folds_free(sq->folds[i].f);
+    free(sq->folds);
+    sq->folds = NULL;
+    sq->nfolds = 0;
 }
 
-/* Is this path on the drive one a catalog row already gives to a copy? */
+/* Is this path on the drive one a catalog row already gives to a copy?
+ * Letter case aside: on a drive that ignores it, the file there is that
+ * copy's (bd_copy_claimed). 1 also when it cannot be told. */
 static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
 {
     sqlite3_stmt *q = sql_get(sq, SQL_CLAIMED);
     if (!q) return 1;
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
-    int taken = sqlite3_step(q) == SQLITE_ROW;
+    bd_copy_folds *f = NULL;
+    for (size_t i = 0; i < sq->nfolds && !f; i++)
+        if (sq->folds[i].media_id == media_id) f = sq->folds[i].f;
+    if (!f) {
+        void *nv = realloc(sq->folds, (sq->nfolds + 1) * sizeof(*sq->folds));
+        if (nv) {
+            sq->folds = nv;
+            /* Copies are recorded as the backup goes: read again then. */
+            if ((f = bd_copy_folds_new(sq->cat, media_id, 1)) != NULL) {
+                sq->folds[sq->nfolds].media_id = media_id;
+                sq->folds[sq->nfolds].f = f;
+                sq->nfolds++;
+            }
+        }
+    }
+    int taken = bd_copy_claimed(sq->cat, media_id, q, f, rel);
     sql_done(q);
     return taken;
 }
@@ -1992,7 +2018,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */

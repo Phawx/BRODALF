@@ -3,9 +3,19 @@ name: C core
 # Every push builds and tests, on any branch. A release is made only when
 # someone starts it by hand (Actions > C core > Run workflow), never because
 # a push or a version number changed.
+#
+# What a push or pull request changed (.github/changed.sh) decides how much
+# of the slow work runs: the power-cut test at 30 points only when the C
+# core, the command line, the test itself or the build changed, and its
+# short run otherwise; the benchmark only when the code, the build or the
+# benchmark changed. When what changed cannot be told, everything runs.
+# Once a week (Mondays, 03:17 UTC) everything runs, the Windows profile
+# too, with the power-cut test at 100 points and 2 seeds.
 on:
   push:
   pull_request:
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
       release:
@@ -22,6 +32,25 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      # "core": the C core (but platform_win32.c, which Linux does not
+      # build), the command line, third-party code, the power-cut test or
+      # the build; "bench": the code, the build or the benchmark (and both
+      # when this workflow or changed.sh changed). Either is true when
+      # what changed cannot be told (a new branch, a force push, a run by
+      # hand or on a schedule).
+      - name: What changed
+        id: changed
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FORCED: ${{ github.event.forced }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: >-
+          bash .github/changed.sh
+          'core=src/|cli/|third_party/|tests/crashfs/|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$!src/platform_win32\.c$'
+          'bench=src/|cli/|third_party/|tests/bench_many\.c$|tests/prof|cmake/|CMakeLists\.txt$|\.github/changed\.sh$|\.github/workflows/c-core\.yml$'
       - name: Check the translations
         if: runner.os == 'Linux'
         run: python3 tools/lang.py check
@@ -76,9 +105,18 @@ jobs:
             "BRODALF_TEST_FAT32=$($free[0]):\", "BRODALF_TEST_FAT32_UNIT=4096",
             "BRODALF_TEST_EXFAT=$($free[1]):\", "BRODALF_TEST_EXFAT_UNIT=32768",
             "BRODALF_TEST_SHARE=\\localhost\BrodalfTest", "BRODALF_TEST_SHARE_DIR=$share")
+      # The power-cut test (tests/crashfs/power_cut.py) cuts at 30 points
+      # and 1 seed, its default, when "core" changed; otherwise at 4 and no
+      # seeds, beside the points it always cuts (the start, the end and
+      # right after each flush), which still catch a flush left out, in
+      # about a third of the time.
       - name: Test
         if: runner.os == 'Linux'
-        run: ctest --test-dir build -C Release --output-on-failure
+        env:
+          CORE_CHANGED: ${{ steps.changed.outputs.core }}
+        run: |
+          if [ "$CORE_CHANGED" = false ]; then export BRODALF_POWER_CUT_POINTS=4 BRODALF_POWER_CUT_SEEDS=0; fi
+          ctest --test-dir build -C Release --output-on-failure -j "$(nproc)"
       # On Windows the checks of real disks, volumes, the share and shadow
       # copies run on their own, with all they print, which says what this
       # machine's disks, volumes and share are.
@@ -117,17 +155,19 @@ jobs:
             Format-List TimeCreated, Id, LevelDisplayName, Message
       # How long a scan, a backup, a check and a restore take, of 20,000
       # small files and of 1 GB in big files, in the job's summary, so a
-      # change that makes one slower shows on the next push.
+      # change that makes one slower shows on the next push that changed
+      # the code (and once a week).
       - name: Benchmark
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.changed.outputs.bench != 'false' }}
         shell: bash
         run: |
           if [ -x build/Release/bench_many.exe ]; then b=build/Release/bench_many.exe; else b=build/bench_many; fi
           "$b" 20000 1024
       # On Windows, where the time of each step goes (tests/prof_win.c),
-      # with a build that has the names of BRODALF's own functions.
+      # with a build that has the names of BRODALF's own functions. Once a
+      # week and when run by hand.
       - name: Profile the benchmark
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
         shell: bash
         run: |
           cmake --build build --config RelWithDebInfo --parallel --target bench_many
@@ -141,11 +181,30 @@ jobs:
             build/Release/brodalf.exe
             build/Release/brodalf-cli.exe
 
+  # The power-cut test at 100 points and 2 seeds: once a week, and for a
+  # release, which is published only when this passed for the same commit.
+  power-cut-deep:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.release)
+    runs-on: ubuntu-latest
+    # About 31 minutes on a 4-core Linux machine.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DBRODALF_BUILD_ID=${{ github.sha }}"
+          cmake --build build --parallel --target brodalf-cli crashfs
+      - name: Power cuts at 100 points and 2 seeds
+        run: >-
+          python3 tests/crashfs/power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so
+          --work "$RUNNER_TEMP/power-cut" --points 100 --seeds 2
+
   # Only when started by hand with "release" ticked: publishes the Windows
-  # app as release v<version>, if that release does not exist yet.
+  # app as release v<version>, if that release does not exist yet, and only
+  # when the builds, their tests and the long power-cut test all passed.
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: build
+    needs: [build, power-cut-deep]
     runs-on: ubuntu-latest
     permissions:
       contents: write

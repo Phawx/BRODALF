@@ -7,7 +7,8 @@ name: Window app
 # or when a step does not get the window, dialog, menu or job it expects
 # (failures.txt beside the screenshots says which).
 #
-# On every push: English, light, on one machine, apart from the C core
+# On a push that changed the app, the code under it or its build (see
+# "changes" below): English, light, on one machine, apart from the C core
 # workflow so that one stays quick. By hand (Actions > Window app > Run
 # workflow): all six, English, German and Spanish, light and dark, one
 # machine each. It builds the app the usual way and releases nothing.
@@ -18,20 +19,44 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch replaces a run still going; a run
-# started by hand is never cut short.
-concurrency:
-  group: window-app-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
-
 jobs:
+  # Whether this push changed the window app, the C core, the command
+  # line, third-party code, the build, the screenshot tool or this
+  # workflow (.github/changed.sh). True when that cannot be told (a new
+  # branch, a force push) and for a run by hand.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed
+        id: changed
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          FORCED: ${{ github.event.forced }}
+        run: >-
+          bash .github/changed.sh
+          'app=gui/|src/|cli/|third_party/|cmake/|CMakeLists\.txt$|tools/ui-screenshots/|\.github/workflows/ui-screenshots\.yml$|\.github/changed\.sh$'
+
   screenshots:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     strategy:
       fail-fast: false
       matrix:
         combo: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["en-light","en-dark","de-light","de-dark","es-light","es-dark"]') || fromJSON('["en-light"]') }}
     runs-on: windows-latest
     timeout-minutes: 45
+    # A newer push to the same branch that also runs this replaces a run
+    # still going; a push that does not run it (one that changed only the
+    # README, say) leaves it be, and a run started by hand is never cut
+    # short.
+    concurrency:
+      group: window-app-${{ github.ref }}-${{ github.event_name }}-${{ matrix.combo }}
+      cancel-in-progress: ${{ github.event_name == 'push' }}
     steps:
       - uses: actions/checkout@v4
       - name: Build
@@ -83,11 +108,12 @@ jobs:
   # The same screenshots on a branch of their own, ui-screenshots-images,
   # replaced at each run, for tools that can fetch a branch but not an
   # artifact. Only for a run started by hand and for pushes to the branches
-  # named here; it pushes to that one branch only, never to another.
+  # named here, when screenshots were taken; it pushes to that one branch
+  # only, never to another.
   images-branch:
     needs: screenshots
     if: >-
-      always() && (github.event_name == 'workflow_dispatch' ||
+      always() && needs.screenshots.result != 'skipped' && (github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && (github.ref == 'refs/heads/flow-tests' || github.ref == 'refs/heads/flow-review-fixes')))
     runs-on: ubuntu-latest
     concurrency:

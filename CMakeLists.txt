@@ -275,12 +275,14 @@ if(BRODALF_BUILD_TESTS)
     # Power cuts (Linux): every change a run of brodalf-cli makes to the
     # disk is recorded (tests/crashfs/crashfs.c, loaded with LD_PRELOAD),
     # then the run is cut short at many points and the disk rebuilt as a
-    # power cut or a pulled drive could leave it, on ext4 and on FAT. In
-    # each state the catalog must open, the drive check what the catalog
-    # counts, a second run finish, and a restore give the files back
-    # (tests/crashfs/power_cut.py; run it by hand with --points 0 for every
-    # point). 30 points and 1 seed, unless BRODALF_POWER_CUT_POINTS and
-    # BRODALF_POWER_CUT_SEEDS say otherwise (CI's short run on every push).
+    # power cut, a pulled drive or a drive that ignores flushes could leave
+    # it, on ext4 and on FAT, for 18 commands. In each state the catalog
+    # must open, the drive check what the catalog counts, a second run
+    # finish (and, cut in turn, leave a catalog that opens), and a restore
+    # give the files back (tests/crashfs/power_cut.py; run it by hand with
+    # --points 0 for every point). 8 points, 1 seed and 1 second cut, about
+    # 25 minutes on 4 cores, unless BRODALF_POWER_CUT_POINTS,
+    # BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND say otherwise.
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_Interpreter_FOUND)
@@ -290,7 +292,7 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/crashfs/power_cut.py
                              --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
                              --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
-            set_tests_properties(power_cut PROPERTIES TIMEOUT 1800)
+            set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
         endif()
     endif()
     # The tests make their folders and the catalogs' working copies in the

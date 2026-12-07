@@ -78,7 +78,7 @@ and the new secret, a catalog recovered from the drive opening with one
 the person has, and a new recovery key only with a sheet holding it.
 
 The second cut: for a few first cuts (BRODALF_POWER_CUT_SECOND, or
---second: how many, spread over the barriers below; default 2, "all" for
+--second: how many, spread over the barriers below; default 1, "all" for
 every barrier, 0 for none) cut under power, journal and drive-liar, the
 state is rebuilt, the command run again in it is recorded with that state
 as its starting point, and that run again is cut in turn, at its end and
@@ -94,11 +94,12 @@ Run as
 --points: crash points per scenario and file system, sampled, beside the
 points always cut (below); 0: every point. --seeds: random states per
 point for the journal and drive-liar kinds (0: none of them; the second
-cut still takes one). Their defaults, 30 and 1, are what ctest runs;
-BRODALF_POWER_CUT_POINTS, BRODALF_POWER_CUT_SEEDS and
-BRODALF_POWER_CUT_SECOND in the environment set others (CI's short run on
-every push, its weekly deep one), and the options set others still. An
-unknown --scenario is an error.
+cut still takes one). Their defaults, 8 points, 1 seed and a second cut
+of 1, are what ctest runs (about 25 minutes on 4 cores; 30 points and 2
+second cuts take about 50); BRODALF_POWER_CUT_POINTS,
+BRODALF_POWER_CUT_SEEDS and BRODALF_POWER_CUT_SECOND in the environment
+set others (CI's runs), and the options set others still. An unknown
+--scenario is an error.
 
 Always cut, however few points are asked for: the start and the end, and
 right after each barrier, where what lasts on the disk changes: each flush
@@ -1002,9 +1003,6 @@ class DriveSetup(Scenario):
     def afterwards(self, case, base, ctx, bad):
         standard_after(case, base, ctx, bad, status=False, backup_first=True)
 
-    def kept(self, root, rel):
-        return super().kept(root, rel)
-
 
 class Wiped(DriveSetup):
     """Setting a disk up again as a wiped drive: its copies are marked
@@ -1824,10 +1822,10 @@ def main():
     ap.add_argument("--cli", required=True)
     ap.add_argument("--shim", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--points", type=int, default=env_count("BRODALF_POWER_CUT_POINTS", 30))
+    ap.add_argument("--points", type=int, default=env_count("BRODALF_POWER_CUT_POINTS", 8))
     ap.add_argument("--seeds", type=int, default=env_count("BRODALF_POWER_CUT_SEEDS", 1))
     ap.add_argument("--second", type=lambda v: -1 if v == "all" else int(v),
-                    default=env_count("BRODALF_POWER_CUT_SECOND", 2, all_ok=True))
+                    default=env_count("BRODALF_POWER_CUT_SECOND", 1, all_ok=True))
     ap.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--fs", action="append", choices=["ext4", "fat"])

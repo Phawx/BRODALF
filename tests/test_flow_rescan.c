@@ -410,6 +410,65 @@ static void test_scan_saved_part_way(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Part 4: an edit within a FAT time step ---------------------------------- */
+
+/* Write a file again with the same size and modified time, as an edit
+ * within the 2 seconds FAT keeps modified times to leaves it. */
+static void rewrite_keeping_time(const char *path, const char *text)
+{
+    bd_stat_t st;
+    CHECK(bd_stat(path, &st) == 0);
+    FILE *f = bd_fopen(path, "r+b");
+    CHECK(f != NULL);
+    if (!f) return;
+    fputs(text, f);
+    fflush(f);
+    CHECK(bd_set_mtime(f, st.mtime_ns) == 0);
+    fclose(f);
+    bd_stat_t after;
+    CHECK(bd_stat(path, &after) == 0 && after.size == st.size && after.mtime_ns == st.mtime_ns);
+}
+
+static void age_file(const char *path)
+{
+    FILE *f = bd_fopen(path, "r+b");
+    CHECK(f && bd_set_mtime(f, (bd_now_ms() - 3600 * 1000) * 1000000) == 0);
+    if (f) fclose(f);
+}
+
+static void test_edit_within_time_step(void)
+{
+    bd_test_no_change_time = 1; /* as on FAT and exFAT: no change time */
+    write_file(at("racy/Docs/note.txt"), "first words");
+    write_file(at("racy/Docs/old.txt"), "written long ago");
+    age_file(at("racy/Docs/old.txt"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("racy/db.brodalf"), &cat), NULL);
+    int64_t src;
+    REQUIRE_OK(bd_source_add(cat, at("racy/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_new == 2);
+
+    /* Edited again at once, its size kept and its modified time the same
+     * (within FAT's 2 seconds): the next scan reads it again. A file read
+     * long after it was modified is not read again. */
+    rewrite_keeping_time(at("racy/Docs/note.txt"), "other words");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 1); /* 0.16.0: 0, and the edit never backed up */
+    CHECK(ss.bytes_hashed == (int64_t)strlen("other words"));
+
+    /* Read again while still that new, and once its time is old, no more. */
+    age_file(at("racy/Docs/note.txt"));
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 0 && ss.bytes_hashed == (int64_t)strlen("other words")); /* its time moved */
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    CHECK(ss.files_changed == 0 && ss.bytes_hashed == 0);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM file_change_times WHERE ctime_ns=-1") == 0);
+    bd_test_no_change_time = 0;
+    bd_catalog_close(cat);
+}
+
 static int no_disk(const char *root, bd_drive_hw *hw)
 {
     (void)root;
@@ -433,6 +492,7 @@ int main(void)
     test_unchanged_rescan_saves_nothing();
     test_copy_between_stopped_scans_kept();
     test_scan_saved_part_way();
+    test_edit_within_time_step();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

@@ -153,8 +153,10 @@ static const char *SCHEMA_SQL =
      * again though its size and modified time are the same: a program can
      * put a modified time back, not a change time. A file with no row (the
      * first scan by a BRODALF that keeps them) is recorded, not read.
-     * Written only when it changed. Earlier versions of BRODALF do not
-     * know this table and leave it be. */
+     * Written only when it changed. -1: no change time is known (FAT,
+     * exFAT) and the file was read within its modified-time step of when
+     * it was last modified, so it is read again at the next scan. Earlier
+     * versions of BRODALF do not know this table and leave it be. */
     "CREATE TABLE IF NOT EXISTS file_change_times("
     "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
     "  ctime_ns INTEGER NOT NULL);"

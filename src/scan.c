@@ -1111,6 +1111,12 @@ int bd_skip_match(const char *patterns, const char *rel_path, int is_dir)
 #define HASH_MAX_WORKERS 8
 /* How often a long scan saves what it read so far (scan_checkpoint). */
 #define SAVE_EVERY_MS (5 * 60 * 1000)
+/* The modified-time step of a file system that gives no change time (FAT
+ * and exFAT keep modified times to 2 seconds). */
+#define RACY_STEP_MS 2000
+/* file_change_times.ctime_ns for a file read too soon after it was last
+ * modified to be sure of it (racy_after_read): read again next scan. */
+#define CTIME_RACY (-1)
 
 int bd_test_scan_workers = 0;
 int64_t bd_test_scan_save_every_ms = 0;
@@ -1140,6 +1146,7 @@ typedef struct {
     int64_t node_id, old_version, size, mtime_ns, btime_ns;
     int64_t ctime_ns, old_ctime; /* its change time now (0: not known), and as kept (had_ctime) */
     int had_ctime;
+    int64_t read_ms; /* when the reading began */
     int efs; /* Windows encrypts it (EFS) */
     char expect[BD_HASH_HEX_LEN + 1]; /* with bitrot: the hash on record */
     /* From the worker. */
@@ -1175,7 +1182,7 @@ typedef struct {
     sqlite3_stmt *find_node, *find_parent, *insert_node, *touch_node, *update_file;
     sqlite3_stmt *find_version, *next_version_no, *insert_version;
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_seen, *note_damaged, *clear_damaged;
-    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online;
+    sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online, *clear_racy;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
@@ -1377,6 +1384,33 @@ static int note_traits(scan_ctx *c, int64_t node_id, const char *rel, const bd_s
     return 0;
 }
 
+/* With no change time (FAT, exFAT: modified times in steps of 2 seconds), a
+ * file whose modified time is within a step of when it was read may be
+ * edited again within that step, keeping its size: its size and times
+ * would then say nothing changed. Such a file is read again at the next
+ * scan, as git does with "racily clean" files; one read well after its
+ * modified time is sure. */
+static int racy_after_read(const hash_job *j)
+{
+    int64_t mtime_ms = j->mtime_ns / 1000000;
+    return mtime_ms > j->read_ms - 2 * RACY_STEP_MS && mtime_ms < j->read_ms + 3600 * 1000;
+}
+
+/* Keep or drop the mark that has a file read again (CTIME_RACY). 0, or -1
+ * (db_error set) on a database error. */
+static int racy_mark(scan_ctx *c, const hash_job *j)
+{
+    int marked = j->had_ctime && j->old_ctime == CTIME_RACY;
+    int racy = racy_after_read(j);
+    if (racy && !marked) return note_ctime(c, j->node_id, CTIME_RACY);
+    if (!racy && marked) {
+        sqlite3_reset(c->clear_racy);
+        sqlite3_bind_int64(c->clear_racy, 1, j->node_id);
+        if (sqlite3_step(c->clear_racy) != SQLITE_DONE) { c->db_error = 1; return -1; }
+    }
+    return 0;
+}
+
 /* Record one hashed file, as the scan always did. Frees the job's strings. */
 static void apply_hash(scan_ctx *c, hash_job *j)
 {
@@ -1403,6 +1437,7 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     /* Read now: its change time is kept, so it is not read again until
      * that moves (or its size or modified time do). */
     if (j->ctime_ns && (!j->had_ctime || j->old_ctime != j->ctime_ns) && note_ctime(c, j->node_id, j->ctime_ns) != 0) goto done;
+    if (!j->ctime_ns && racy_mark(c, j) != 0) goto done;
 
     if (j->bitrot) {
         /* Same size and time as before, but are the contents? A file that
@@ -1470,6 +1505,7 @@ static void pool_worker(void *arg)
         hash_job *j = &p->slot[p->claimed % HASH_SLOTS];
         p->claimed++;
         bd_mutex_unlock(p->m);
+        j->read_ms = bd_now_ms();
         j->rc = bd_hash_file(j->path, NULL, j->hash, &j->hashed);
         j->in_use = j->rc != 0 && bd_open_was_in_use();
         bd_mutex_lock(p->m);
@@ -2012,8 +2048,11 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
          * programs do that, VeraCrypt containers by default): read it again
          * as a changed file. The same checksum is no new version. A file
          * whose change time was never kept (scanned by an older BRODALF) is
-         * only recorded now; a cloud file is never read here. */
-        int ctime_moved = ctime_ns && had_ctime && old_ctime != ctime_ns && !st->online_only;
+         * only recorded now; a cloud file is never read here. One marked
+         * as read too soon after it was modified (racy_after_read) is read
+         * again too. */
+        int ctime_moved = ((ctime_ns && had_ctime && old_ctime != ctime_ns) || (had_ctime && old_ctime == CTIME_RACY)) &&
+                          !st->online_only;
         if (!ctime_moved) {
             if (ctime_ns && !had_ctime && !st->online_only) {
                 if (note_ctime(c, node_id, ctime_ns) != 0) return 1;
@@ -2093,6 +2132,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     j.bitrot = bitrot;
     if (bitrot) memcpy(j.expect, old_hash, sizeof(j.expect));
     if (pool_submit(c, &j) != 0) {
+        j.read_ms = bd_now_ms();
         j.rc = bd_hash_file(j.path, NULL, j.hash, &j.hashed);
         j.in_use = j.rc != 0 && bd_open_was_in_use();
         apply_hash(c, &j);
@@ -2451,6 +2491,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "INSERT INTO file_change_times(node_id, ctime_ns) VALUES(?1,?2)"
                        " ON CONFLICT(node_id) DO UPDATE SET ctime_ns=excluded.ctime_ns"},
+        {&c.clear_racy, "DELETE FROM file_change_times WHERE node_id=? AND ctime_ns=-1"}, /* CTIME_RACY */
         {&c.set_traits, "INSERT INTO file_traits(node_id, efs, size, data_bytes) VALUES(?1,?2,?3,?4)"
                         " ON CONFLICT(node_id) DO UPDATE SET efs=excluded.efs, size=excluded.size, data_bytes=excluded.data_bytes"},
         {&c.clear_traits, "DELETE FROM file_traits WHERE node_id=?"},

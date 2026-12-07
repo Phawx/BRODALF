@@ -768,6 +768,16 @@ static void rewrite_keeping_time(const char *path, const char *text)
     CHECK(bd_stat(path, &after) == 0 && after.size == st.size && after.mtime_ns == st.mtime_ns);
 }
 
+/* Its modified time an hour back, as a file read long after it was last
+ * modified: with no change time, one read within its file system's time
+ * step of being modified is read again at the next scan, as changed. */
+static void age_file(const char *path)
+{
+    FILE *f = bd_fopen(path, "r+b");
+    CHECK(f && bd_set_mtime(f, (bd_now_ms() - 3600 * 1000) * 1000000) == 0);
+    if (f) fclose(f);
+}
+
 static int bitrot_scan(bd_catalog *cat)
 {
     bd_scan_opts so = {1};
@@ -792,6 +802,8 @@ static void test_bitrot_kept(void)
     bd_test_no_change_time = 1; /* bit rot leaves the change time as it was */
     write_file(at("src/a.txt"), "alpha alpha");
     write_file(at("src/b.txt"), "beta beta");
+    age_file(at("src/a.txt"));
+    age_file(at("src/b.txt"));
     setup u = make_setup();
     scan(u.cat);
     backup(u.cat, u.drive);
@@ -840,6 +852,7 @@ static void test_bitrot_kept(void)
     CHECK(bitrot_scan(u.cat) == 1);
     CHECK(list_damaged(u.cat).n == 1);
     write_file(at("src/b.txt"), "beta, rewritten on purpose");
+    age_file(at("src/b.txt"));
     scan(u.cat);
     CHECK(list_damaged(u.cat).n == 0);
 

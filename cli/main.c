@@ -3835,6 +3835,18 @@ static int run(int argc, char **argv)
         int copied = 0, failed = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
+            /* A file there may be the sheet of the key that works now (one
+             * not printed yet, or one a run cut short left). The new sheet
+             * goes in place before the catalog keeping its key is saved, so
+             * written over it, a run cut short or a save that fails would
+             * leave the key that works with no sheet, and a sheet whose key
+             * opens nothing. */
+            if (sheet && path_exists(sheet)) {
+                fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
+                                "give --sheet a file name that is not there yet (no recovery key was made)\n", sheet);
+                bd_catalog_close(cat);
+                return 1;
+            }
             if (connect_drives(cat, argc, argv) != 0) { bd_catalog_close(cat); return 1; }
             if (ensure_unlocked(cat) != 0) { bd_catalog_close(cat); return 1; }
             /* Inside a backup root the next backup would copy the sheet, key

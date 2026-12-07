@@ -45,7 +45,22 @@ Run as
   power_cut.py --cli build/brodalf-cli --shim build/libcrashfs.so --work DIR
                [--points N] [--seeds N] [--jobs N] [--scenario NAME]... [--fs ext4|fat]...
 
---points: crash points per scenario and file system (0: every point).
+--points: crash points per scenario and file system, sampled, beside the
+points always cut (below); 0: every point. --seeds: random states per
+point for the journal kinds. Their defaults, 30 and 1, are what ctest runs;
+BRODALF_POWER_CUT_POINTS and BRODALF_POWER_CUT_SEEDS in the environment
+set others (CI's short run on every push, its weekly deep one), and the
+options set others still. An unknown --scenario is an error.
+
+Always cut, however few points are asked for: the start and the end, and
+right after each barrier, where what lasts on the disk changes: each flush
+in the catalog's folder (a save's data, and the folder once the save is
+renamed into place), each catalog save renamed into place (on this PC or a
+drive), and each group's new names flushed (on the drive or a restore's
+destination). A gap in the order of work (a copy counted before it lasts,
+a file named before its data lasts) shows there, and a sampled point
+rarely lands in that narrow window.
+
 The file system kinds: ext4 (BRODALF trusts syncfs there and flushes a group
 with one) and fat (the recorder says FAT, so BRODALF fsyncs each file and
 folder, as on FAT, exFAT and NTFS through FUSE).
@@ -677,10 +692,36 @@ class Case:
         self.model = Model(self.watch, lambda r: os.path.join(self.snap, os.path.basename(r)))
         self.effects, self.problems = build_effects(self.model, self.ops)
 
+    def barriers(self):
+        """The points right after each barrier (see the top of this file):
+        each flush in the catalog's folder, each catalog save renamed into
+        place, and each group's names flushed (a run of flushes right after
+        a rename, or a link and the temp name's unlink). A dozen or so per
+        scenario."""
+        flush = ("syncall", "fsync", "dsync", "fdatasync")
+        eff = self.effects
+        out = set()
+        start = 0  # where the run of flushes e is in began
+        for j, e in enumerate(eff):
+            if e["kind"] in flush:
+                if j == 0 or eff[j - 1]["kind"] not in flush:
+                    start = j
+                if (e.get("root") or "").endswith("/cat"):
+                    out.add(j + 1)
+                elif (j + 1 == len(eff) or eff[j + 1]["kind"] not in flush) and start > 0 and \
+                        eff[start - 1]["kind"] == "meta" and eff[start - 1]["op"] in ("rename", "link", "unlink"):
+                    out.add(j + 1)
+            elif e["kind"] == "meta" and e["op"] == "rename" and e["name"].endswith(".brodalf") and \
+                    not is_scratch(e["name"]):
+                out.add(j + 1)
+        return out
+
     def points(self, budget, rnd):
-        """Every point (budget 0), or: the start, the end and each moment
-        the catalog or a destination got a file under its real name; then
-        the moments around flushes and real names on the drive; then any."""
+        """Every point (budget 0), or: the start, the end and the barriers
+        (always), and budget points sampled: the start, the end and each
+        moment the catalog or a destination got a file under its real name;
+        then the moments around flushes and real names on the drive; then
+        any."""
         n = len(self.effects)
         allp = list(range(n + 1))
         if budget <= 0 or budget >= len(allp):
@@ -706,7 +747,7 @@ class Case:
         chosen |= set(rnd.sample(second, min(len(second), max(0, (budget * 4) // 5 - len(chosen)))))
         rest = [p for p in allp if p not in chosen]
         chosen |= set(rnd.sample(rest, min(len(rest), max(0, budget - len(chosen)))))
-        return sorted(chosen)
+        return sorted(chosen | {0, n} | self.barriers())
 
 
 def materialize(case, base, shown, content, mtimes):
@@ -899,18 +940,38 @@ def describe_point(case, k):
     return "after effect %d of %d (%s)" % (k, len(case.effects), what)
 
 
+def env_count(name, default):
+    """A count set in the environment, or default when it is not set."""
+    v = os.environ.get(name, "").strip()
+    if not v:
+        return default
+    try:
+        n = int(v)
+    except ValueError:
+        n = -1
+    if n < 0:
+        sys.exit("power_cut.py: %s is %r; it must be a whole number, 0 or more" % (name, v))
+    return n
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cli", required=True)
     ap.add_argument("--shim", required=True)
     ap.add_argument("--work", required=True)
-    ap.add_argument("--points", type=int, default=60)
-    ap.add_argument("--seeds", type=int, default=2)
+    ap.add_argument("--points", type=int, default=env_count("BRODALF_POWER_CUT_POINTS", 30))
+    ap.add_argument("--seeds", type=int, default=env_count("BRODALF_POWER_CUT_SEEDS", 1))
     ap.add_argument("--jobs", type=int, default=max(1, min(8, os.cpu_count() or 1)))
     ap.add_argument("--scenario", action="append")
     ap.add_argument("--fs", action="append", choices=["ext4", "fat"])
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
+    known = [s.name for s in SCENARIOS]
+    unknown = [n for n in a.scenario or [] if n not in known]
+    if unknown:
+        ap.error("no scenario named %s; the scenarios are %s" % (", ".join(unknown), ", ".join(known)))
+    if a.points < 0 or a.seeds < 0:
+        ap.error("--points and --seeds are 0 or more")
     cli = os.path.abspath(a.cli)
     shim = os.path.abspath(a.shim)
     work = os.path.abspath(a.work)

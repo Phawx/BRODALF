@@ -155,7 +155,7 @@ static int ensure_parent_dir(const char *path)
  * once used, so none is left running between uses, and sql_end finalizes
  * them when the backup ends. What they do, and the transactions they run
  * in, are as before. */
-enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_NAMED, SQL_COUNT };
+enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_COUNT };
 
 static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_CLAIMED: path_claimed */
@@ -179,14 +179,14 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_AT_PATH: dest_prepare */
     "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
-    /* SQL_NAMED: leftover_ours */
-    "SELECT 1 FROM nodes WHERE name=? COLLATE NOCASE LIMIT 1",
 };
 
 typedef struct {
     bd_catalog *cat;
     sqlite3_stmt *st[SQL_COUNT];
-    int tmp_named; /* the catalog knows files named like temp files: 1 yes, -1 no, 0 not looked yet */
+    int tmp_named;     /* names of files named like temp files: 1 read, -1 cannot be, 0 not read yet */
+    char **tmp_names;  /* ... those names (bd_tmp_names_load) */
+    size_t ntmp_names;
 } backup_sql;
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -209,6 +209,10 @@ static void sql_end(backup_sql *sq)
         sqlite3_finalize(sq->st[i]);
         sq->st[i] = NULL;
     }
+    bd_tmp_names_free(sq->tmp_names, sq->ntmp_names);
+    sq->tmp_names = NULL;
+    sq->ntmp_names = 0;
+    sq->tmp_named = 0;
 }
 
 /* Is this path on the drive one a catalog row already gives to a copy? */
@@ -225,31 +229,18 @@ static int path_claimed(backup_sql *sq, int64_t media_id, const char *rel)
 
 /* Is the file at rel on the drive, named like a temp file, a temp file
  * left by a copy that stopped (as at a power cut or an unplugged drive)?
- * Not if a catalog row gives the path to a copy, nor if a file the
- * catalog knows has its name (in any letter case): a user's file named
- * x.brodalf-tmp is backed up like any other, and the copy there may be
- * its copy, recorded or not. 1 if it is BRODALF's own. */
+ * Not if a catalog row gives the path to a copy, nor if it may be the copy
+ * of a user's file named x.brodalf-tmp, backed up like any other (recorded
+ * or not, forgotten since or not: bd_tmp_name_may_be_copy, which also
+ * knows the names of such copies kept alongside). 1 if it is BRODALF's
+ * own. */
 static int leftover_ours(backup_sql *sq, int64_t media_id, const char *rel)
 {
     if (path_claimed(sq, media_id, rel)) return 0;
-    /* Names are not indexed: whether any file has such a name is looked
-     * up once a backup, and almost always none has. */
-    if (!sq->tmp_named) {
-        sqlite3_stmt *any;
-        sq->tmp_named = 1;
-        if (sqlite3_prepare_v2(sq->cat->db, "SELECT 1 FROM nodes WHERE name LIKE '%" BD_TMP_MARKER "' LIMIT 1", -1, &any, NULL) ==
-            SQLITE_OK) {
-            if (sqlite3_step(any) == SQLITE_DONE) sq->tmp_named = -1;
-            sqlite3_finalize(any);
-        }
-    }
-    if (sq->tmp_named < 0) return 1;
-    sqlite3_stmt *q = sql_get(sq, SQL_NAMED);
-    if (!q) return 0;
-    sqlite3_bind_text(q, 1, bd_rel_basename(rel), -1, SQLITE_STATIC);
-    int named = sqlite3_step(q) == SQLITE_ROW;
-    sql_done(q);
-    return !named;
+    /* Read once a backup: almost always there are none. */
+    if (!sq->tmp_named) sq->tmp_named = bd_tmp_names_load(sq->cat, &sq->tmp_names, &sq->ntmp_names) == 0 ? 1 : -1;
+    if (sq->tmp_named < 0) return 0;
+    return !bd_tmp_name_may_be_copy(bd_rel_basename(rel), sq->tmp_names, sq->ntmp_names);
 }
 
 /* The path a copy has on the drive: as it is, or with the names hidden

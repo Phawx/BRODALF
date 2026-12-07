@@ -521,6 +521,73 @@ static void test_damaged_id_file(void)
     bd_catalog_close(cat);
 }
 
+/* ---- A user's file named like a temp file, forgotten ----------------------- */
+
+static void set_old(const char *path)
+{
+    FILE *f = bd_fopen(path, "r+b");
+    CHECK(f && bd_set_mtime(f, (bd_now_ms() - 30LL * 24 * 3600 * 1000) * 1000000) == 0);
+    if (f) fclose(f);
+}
+
+/* A user's file named x.brodalf-tmp, backed up, then deleted and
+ * forgotten (its copies stay on the drives, as forgetting says): its copy
+ * is never taken for a temp file, neither by leftovers nor by a backup
+ * that wants that temp name. Before: forgetting took its copy's row and
+ * its name from the catalog, and both removed the copy. */
+static void test_forgotten_tmp_named(void)
+{
+    write_file(at("tn/Src/x.brodalf-tmp"), "the user's own data");
+    set_old(at("tn/Src/x.brodalf-tmp"));
+    write_file(at("tn/Src/keep.txt"), "kept");
+    bd_mkdirs(at("tn/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("tn/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("tn/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("tn/drive"), "Stick", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 2);
+    char copy[1300];
+    snprintf(copy, sizeof(copy), "%s/tn/drive/BRODALF/%s/Src/x.brodalf-tmp", base, bd_catalog_uuid(cat));
+    CHECK(file_is(copy, "the user's own data"));
+
+    CHECK(bd_remove(at("tn/Src/x.brodalf-tmp")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    int64_t forgotten = 0;
+    REQUIRE_OK(bd_deleted_forget(cat, 0, &forgotten), cat);
+    CHECK(forgotten == 1);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == 1);
+
+    int64_t n = -1, bytes = -1, removed = -1;
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 0);
+    REQUIRE_OK(bd_media_remove_leftovers(cat, drive, &removed), cat);
+    CHECK(removed == 0);
+    CHECK(file_is(copy, "the user's own data"));
+
+    /* A new file x: its copy's temp name is that copy's name. */
+    write_file(at("tn/Src/x"), "a file called x");
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 1 && bs.files_failed == 0);
+    CHECK(file_is(copy, "the user's own data"));
+    snprintf(copy, sizeof(copy), "%s/tn/drive/BRODALF/%s/Src/x", base, bd_catalog_uuid(cat));
+    CHECK(file_is(copy, "a file called x"));
+
+    /* Saved with the catalog: still kept when it is opened again. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("tn/c.brodalf"), &cat), NULL);
+    REQUIRE_OK(bd_media_connect(cat, at("tn/drive"), &drive, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_leftovers(cat, drive, &n, &bytes), cat);
+    CHECK(n == 0);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     bd_test_hw_read = no_disk_known;
@@ -537,6 +604,7 @@ int main(void)
     test_restore_there_flushed();
     test_erased_saved_first();
     test_damaged_id_file();
+    test_forgotten_tmp_named();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

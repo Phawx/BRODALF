@@ -1223,12 +1223,99 @@ static int newest_rev_cb(void *ctx, const bd_catalog_copy_info *c)
     return 1;
 }
 
+#define KEPT_TMP_NAME "kept_tmp_name:"
+
+int bd_tmp_names_keep_forgotten(bd_catalog *cat, int64_t node_id)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
+                           " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                           " INSERT OR IGNORE INTO settings(key, value) SELECT DISTINCT '" KEPT_TMP_NAME "'||n.name, '1'"
+                           " FROM nodes n WHERE n.id IN (SELECT id FROM t) AND n.is_dir=0 AND n.name LIKE '%" BD_TMP_MARKER "'",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, node_id);
+    int rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+    sqlite3_finalize(q);
+    return rc;
+}
+
+int bd_tmp_names_load(bd_catalog *cat, char ***names, size_t *n)
+{
+    *names = NULL;
+    *n = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT name FROM nodes WHERE name LIKE '%" BD_TMP_MARKER "'"
+                           " UNION SELECT substr(key, length('" KEPT_TMP_NAME "')+1) FROM settings"
+                           " WHERE key LIKE '" KEPT_TMP_NAME "%'",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    size_t cap = 0;
+    int ok = 1, rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        const char *name = (const char *)sqlite3_column_text(q, 0);
+        if (!name || !*name) continue;
+        if (*n == cap) {
+            size_t ncap = cap ? cap * 2 : 8;
+            char **v = realloc(*names, ncap * sizeof(*v));
+            if (!v) { ok = 0; break; }
+            *names = v;
+            cap = ncap;
+        }
+        if (!((*names)[*n] = bd_strdup(name))) { ok = 0; break; }
+        (*n)++;
+    }
+    if (ok && rc != SQLITE_DONE) ok = 0;
+    sqlite3_finalize(q);
+    if (!ok) {
+        bd_tmp_names_free(*names, *n);
+        *names = NULL;
+        *n = 0;
+        return -1;
+    }
+    return 0;
+}
+
+void bd_tmp_names_free(char **names, size_t n)
+{
+    for (size_t i = 0; i < n; i++) free(names[i]);
+    free(names);
+}
+
+static int same_letters(const char *a, const char *b, size_t n);
+
+int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
+{
+    size_t bl = strlen(base), m = sizeof(BD_TMP_MARKER) - 1;
+    for (size_t i = 0; i < n; i++) {
+        const char *name = names[i];
+        size_t nl = strlen(name);
+        if (nl == bl && same_letters(base, name, bl)) return 1;
+        /* Kept alongside: <stem>.v<n>[-<k>].brodalf-tmp, stem the name
+         * without its last extension (.brodalf-tmp). */
+        const char *dot = strrchr(name, '.');
+        size_t stem = dot && dot != name ? (size_t)(dot - name) : nl;
+        if (bl <= stem + 2 + m || !same_letters(base, name, stem) || base[stem] != '.' || tolower((unsigned char)base[stem + 1]) != 'v')
+            continue;
+        size_t k = stem + 2, digits = 0;
+        while (k < bl - m && base[k] >= '0' && base[k] <= '9') { k++; digits++; }
+        if (digits && k < bl - m && base[k] == '-') {
+            k++;
+            digits = 0;
+            while (k < bl - m && base[k] >= '0' && base[k] <= '9') { k++; digits++; }
+        }
+        if (digits && k == bl - m) return 1;
+    }
+    return 0;
+}
+
 /* Half-written files: BRODALF's own, from a copy that stopped. Never a
  * copy: not a path a catalog row gives to a copy, nor one that may be the
  * copy of a user's file named like a temp file (x.brodalf-tmp, backed up
- * like any other), recorded or not: one with such a file's name, or with
- * the name of a copy of it kept alongside (x.v2.brodalf-tmp). names: the
- * names of such files in the catalog. */
+ * like any other), recorded or not, or forgotten since:
+ * bd_tmp_name_may_be_copy with names, from bd_tmp_names_load. */
 typedef struct {
     const char *dir;
     int64_t n, bytes, before_ns;
@@ -1255,28 +1342,7 @@ static int maybe_copy(const leftover_walk *w, const char *rel)
         sqlite3_reset(w->claimed);
         if (taken) return 1;
     }
-    const char *base = bd_rel_basename(rel);
-    size_t bl = strlen(base), m = sizeof(BD_TMP_MARKER) - 1;
-    for (size_t i = 0; i < w->nnames; i++) {
-        const char *name = w->names[i];
-        size_t nl = strlen(name);
-        if (nl == bl && same_letters(base, name, bl)) return 1;
-        /* Kept alongside: <stem>.v<n>[-<k>].brodalf-tmp, stem the name
-         * without its last extension (.brodalf-tmp). */
-        const char *dot = strrchr(name, '.');
-        size_t stem = dot && dot != name ? (size_t)(dot - name) : nl;
-        if (bl <= stem + 2 + m || !same_letters(base, name, stem) || base[stem] != '.' || tolower((unsigned char)base[stem + 1]) != 'v')
-            continue;
-        size_t k = stem + 2, digits = 0;
-        while (k < bl - m && base[k] >= '0' && base[k] <= '9') { k++; digits++; }
-        if (digits && k < bl - m && base[k] == '-') {
-            k++;
-            digits = 0;
-            while (k < bl - m && base[k] >= '0' && base[k] <= '9') { k++; digits++; }
-        }
-        if (digits && k == bl - m) return 1;
-    }
-    return 0;
+    return bd_tmp_name_may_be_copy(bd_rel_basename(rel), w->names, w->nnames);
 }
 
 static int leftover_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -1306,32 +1372,13 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n,
         int ok = sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &w.claimed,
                                     NULL) == SQLITE_OK;
         if (ok) sqlite3_bind_int64(w.claimed, 1, media_id);
-        sqlite3_stmt *q;
-        if (ok && sqlite3_prepare_v2(cat->db, "SELECT DISTINCT name FROM nodes WHERE name LIKE '%" BD_TMP_MARKER "'", -1, &q,
-                                     NULL) == SQLITE_OK) {
-            size_t cap = 0;
-            while (ok && sqlite3_step(q) == SQLITE_ROW) {
-                if (w.nnames == cap) {
-                    size_t ncap = cap ? cap * 2 : 8;
-                    char **v = realloc(w.names, ncap * sizeof(*v));
-                    if (!v) { ok = 0; break; }
-                    w.names = v;
-                    cap = ncap;
-                }
-                if (!(w.names[w.nnames] = bd_strdup((const char *)sqlite3_column_text(q, 0)))) ok = 0;
-                else w.nnames++;
-            }
-            sqlite3_finalize(q);
-        } else {
-            ok = 0;
-        }
+        if (ok && bd_tmp_names_load(cat, &w.names, &w.nnames) != 0) ok = 0;
         /* Without knowing which may be copies, none is counted or removed. */
         if (ok) bd_walk(dir, leftover_cb, NULL, &w);
         *n = w.n;
         *bytes = w.bytes;
         sqlite3_finalize(w.claimed);
-        for (size_t i = 0; i < w.nnames; i++) free(w.names[i]);
-        free(w.names);
+        bd_tmp_names_free(w.names, w.nnames);
     }
     free(dir);
     free(root);

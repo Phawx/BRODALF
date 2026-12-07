@@ -365,6 +365,25 @@ int bd_media_file_read(const char *path, bd_media_file *mf);
  * I/O error, the drive gone; or a folder has its name). */
 int bd_media_file_state(const char *path, bd_media_file *mf);
 int bd_media_file_write(const char *path, const bd_media_file *mf);
+
+/* Files named like temp files (x.brodalf-tmp) are backed up like any
+ * other, so a file with such a name on a drive may be a copy. The names
+ * that may be: those of the files the catalog knows (deleted ones too) and
+ * of those forgotten (bd_tmp_names_keep_forgotten), whose copies stayed on
+ * the drives. bd_tmp_names_load gives them (*names NULL and *n 0 when
+ * there are none): 0, or -1 when they cannot be read, and then no file
+ * named like a temp file is BRODALF's to remove. */
+int bd_tmp_names_load(bd_catalog *cat, char ***names, size_t *n);
+void bd_tmp_names_free(char **names, size_t n);
+/* 1 if a file on a drive whose name is base may be the copy of a file with
+ * one of names: the same name (letter case aside), or that of a copy of it
+ * kept alongside (x.v2.brodalf-tmp, x.v2-3.brodalf-tmp). */
+int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
+/* Before the deleted files (node_id, or all with 0) are forgotten: the
+ * names of those named like temp files are kept (settings, as
+ * kept_tmp_name:<name>), so their copies, which stay on the drives, are
+ * never taken for temp files. 0, or -1 (nothing should be forgotten). */
+int bd_tmp_names_keep_forgotten(bd_catalog *cat, int64_t node_id);
 bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const char *root);
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid);
 int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *kind, const char *label, int encrypted);

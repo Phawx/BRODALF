@@ -948,6 +948,13 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
         if (!deleted) return bd_fail(cat, BD_ERR_INVALID, "only a deleted file can be forgotten");
     }
     if (sqlite3_exec(cat->db, "BEGIN", NULL, NULL, NULL) != SQLITE_OK) return bd_fail_db(cat, "forget deleted files");
+    /* Their copies stay on the drives: one named like a temp file is never
+     * taken for one once the file is forgotten (its name is kept). */
+    if (bd_tmp_names_keep_forgotten(cat, node_id) != 0) {
+        bd_status s = bd_fail_db(cat, "forget deleted files");
+        sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+        return s;
+    }
     /* Count the files first; the folders' children go with them (ON DELETE CASCADE). */
     int64_t n = 0;
     if (sqlite3_prepare_v2(cat->db,

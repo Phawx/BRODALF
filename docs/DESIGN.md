@@ -479,10 +479,15 @@ the next copy take `<path>.1.brodalf-tmp`, and so on. On a drive, one left
 by a copy that stopped before (a power cut, an unplugged drive) is
 BRODALF's own and is removed and the name used, as it was always written
 over, but only when no copy row has that path and no file the catalog
-knows has that name: a user's file named `x.brodalf-tmp` is backed up
-like any other, and the file there may be its copy, recorded or not
-(`bd_media_remove_leftovers` leaves those too, and their copies kept
-alongside). Where a restore writes, nothing at a temp name is removed (it
+knows has that name, nor that of a copy of it kept alongside: a user's
+file named `x.brodalf-tmp` is backed up like any other, and the file there
+may be its copy, recorded or not (`bd_media_remove_leftovers` leaves those
+too). Forgetting deleted files keeps their copies on the drives, so the
+names of forgotten files named like temp files are kept in `settings`
+(`kept_tmp_name:<name>`, `bd_tmp_names_keep_forgotten`) and still count as
+names the catalog knows (`bd_tmp_names_load`). One forgotten before these
+names were kept left none: a copy of it older than an hour can still be
+taken for a temp file. Where a restore writes, nothing at a temp name is removed (it
 may be the user's own file); the next name is taken. A file named like a
 temp file is copied, or restored, in a group of its own, the group before
 it flushed first, so its name is never the temp name of a copy still

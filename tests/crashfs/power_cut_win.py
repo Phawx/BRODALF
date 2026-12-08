@@ -87,6 +87,7 @@ import random
 import shlex
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import time
@@ -284,18 +285,47 @@ def probe_exfat_top(env):
     size = 1 << 20
     buf = k.VirtualAlloc(None, size, 0x3000, 4)  # page-aligned, as reads that bypass the cache need
 
+    def disk_extent():
+        """(disk number, start, length) of the volume on its disk, asked of
+        the volume opened with no access (that flushes nothing)."""
+        h = k.CreateFileW(ctypes.c_wchar_p("\\\\.\\" + drive), 0, 7, None, 3, 0, None)
+        if h in (None, bad_h):
+            return None
+        out = ctypes.create_string_buffer(256)
+        got = wintypes.DWORD()
+        try:
+            # IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS
+            if not k.DeviceIoControl(wintypes.HANDLE(h), 0x00560000, None, 0, out, 256, ctypes.byref(got), None):
+                return None
+        finally:
+            k.CloseHandle(wintypes.HANDLE(h))
+        count, disk, start, length = struct.unpack_from("<I4xI4xqq", out.raw)
+        return (disk, start, length) if count == 1 else None
+
     def raw_find(needles, window=None):
+        # Read off the disk itself (\\.\PhysicalDriveN), not through the
+        # volume: a read through the volume's own handle may have the file
+        # system write out what waits first, which is what is looked for.
         # FILE_FLAG_NO_BUFFERING: what the device holds, not a cache's copy.
-        # window: read only that many bytes from the start (None: all).
-        h = k.CreateFileW(ctypes.c_wchar_p("\\\\.\\" + drive), 0x80000000, 7, None, 3, 0x20000000, None)
-        if h in (None, bad_h) or not buf:
+        # window: read only that many bytes from the volume's start (None:
+        # all of it).
+        ext = disk_extent()
+        if ext is None or not buf:
+            return None
+        disk, start, length = ext
+        h = k.CreateFileW(ctypes.c_wchar_p("\\\\.\\PhysicalDrive%d" % disk), 0x80000000, 7, None, 3,
+                          0x20000000, None)
+        if h in (None, bad_h):
             return None
         found = set()
         got = wintypes.DWORD()
         tail = b""
         read = 0
+        limit = length if window is None else min(window, length)
         try:
-            while window is None or read < window:
+            if not k.SetFilePointerEx(wintypes.HANDLE(h), ctypes.c_longlong(start), None, 0):
+                return None
+            while read < limit:
                 if not k.ReadFile(wintypes.HANDLE(h), ctypes.c_void_p(buf), size, ctypes.byref(got), None) or got.value == 0:
                     break
                 read += got.value
@@ -332,7 +362,7 @@ def probe_exfat_top(env):
         needles = {marker[:64], ("d" + tag).encode("utf-16-le"), name.encode("utf-16-le")}
         before = raw_find(needles, PROBE_WINDOW)
         if before is None:
-            print("exFAT probe: cannot read %s raw (administrator needed)" % drive)
+            print("exFAT probe: cannot read the disk under %s raw (administrator needed)" % drive)
             return None
         if before:
             continue  # the system wrote some of it already: no telling

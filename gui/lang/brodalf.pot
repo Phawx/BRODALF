@@ -12,19 +12,19 @@ msgstr ""
 msgid "bytes"
 msgstr ""
 
-#: gui/main.c:679 gui/main.c:8145
+#: gui/main.c:679 gui/main.c:8262
 msgid "KB"
 msgstr ""
 
-#: gui/main.c:679 gui/main.c:8145
+#: gui/main.c:679 gui/main.c:8262
 msgid "MB"
 msgstr ""
 
-#: gui/main.c:679 gui/main.c:8145 gui/brodalf.rc:211
+#: gui/main.c:679 gui/main.c:8262 gui/brodalf.rc:211
 msgid "GB"
 msgstr ""
 
-#: gui/main.c:679 gui/main.c:8145
+#: gui/main.c:679 gui/main.c:8262
 msgid "TB"
 msgstr ""
 
@@ -33,7 +33,7 @@ msgstr ""
 msgid "%lld bytes"
 msgstr ""
 
-#: gui/main.c:698 gui/main.c:13261 gui/main.c:19696
+#: gui/main.c:698 gui/main.c:13392 gui/main.c:19856
 msgid "never"
 msgstr ""
 
@@ -61,7 +61,7 @@ msgstr ""
 msgid "Restore"
 msgstr ""
 
-#: gui/main.c:847 gui/main.c:8460 gui/main.c:8629
+#: gui/main.c:847 gui/main.c:8577 gui/main.c:8746
 msgid "Drive"
 msgstr ""
 
@@ -81,7 +81,7 @@ msgstr ""
 msgid "Health"
 msgstr ""
 
-#: gui/main.c:848 gui/main.c:22628
+#: gui/main.c:848 gui/main.c:22788
 msgid "Last checked"
 msgstr ""
 
@@ -101,15 +101,15 @@ msgstr ""
 msgid "OK"
 msgstr ""
 
-#: gui/main.c:1947 gui/main.c:2598 gui/main.c:8691 gui/main.c:17378 ...
+#: gui/main.c:1947 gui/main.c:2598 gui/main.c:8808 gui/main.c:17538 ...
 msgid "Yes"
 msgstr ""
 
-#: gui/main.c:1948 gui/main.c:2598 gui/main.c:8691 gui/main.c:18344 ...
+#: gui/main.c:1948 gui/main.c:2598 gui/main.c:8808 gui/main.c:18504 ...
 msgid "No"
 msgstr ""
 
-#: gui/main.c:1948 gui/main.c:8793 gui/main.c:9066 gui/main.c:10756 ...
+#: gui/main.c:1948 gui/main.c:8910 gui/main.c:9183 gui/main.c:10884 ...
 msgid "Cancel"
 msgstr ""
 
@@ -1093,11 +1093,11 @@ msgid ""
 "%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."
 msgstr ""
 
-#: gui/main.c:4010 gui/main.c:9200
+#: gui/main.c:4010 gui/main.c:9317
 msgid "Bit-rot scan"
 msgstr ""
 
-#: gui/main.c:4010 gui/main.c:9200
+#: gui/main.c:4010 gui/main.c:9317
 msgid "Scan"
 msgstr ""
 
@@ -1584,7 +1584,7 @@ msgstr ""
 msgid "Scanning your backup roots..."
 msgstr ""
 
-#: gui/main.c:4637 gui/main.c:20352
+#: gui/main.c:4637 gui/main.c:20512
 msgid "Backing up..."
 msgstr ""
 
@@ -1661,7 +1661,7 @@ msgstr ""
 msgid "%ls Shutting down now stops it; what was done until then is kept."
 msgstr ""
 
-#: gui/main.c:4754 gui/main.c:21580
+#: gui/main.c:4754 gui/main.c:21740
 msgid "Stopping..."
 msgstr ""
 
@@ -1768,7 +1768,7 @@ msgid ""
 "What was done until then is kept. Plug the drive back in and start the job again: a backup copies only what the drive is still missing."
 msgstr ""
 
-#: gui/main.c:5021 gui/main.c:8988
+#: gui/main.c:5021 gui/main.c:9105
 msgid "Show the app log"
 msgstr ""
 
@@ -1820,7 +1820,7 @@ msgstr ""
 msgid "Close the database without saving"
 msgstr ""
 
-#: gui/main.c:5080 gui/main.c:9668 gui/main.c:9854 gui/main.c:10082 ...
+#: gui/main.c:5080 gui/main.c:9785 gui/main.c:9971 gui/main.c:10210 ...
 msgid "Not now"
 msgstr ""
 
@@ -1832,7 +1832,7 @@ msgstr ""
 msgid "The database could not be saved"
 msgstr ""
 
-#: gui/main.c:5122 gui/main.c:23317
+#: gui/main.c:5122 gui/main.c:23477
 msgid "Saved"
 msgstr ""
 
@@ -2011,7 +2011,7 @@ msgstr ""
 msgid "   - no longer backed up"
 msgstr ""
 
-#: gui/main.c:6150 gui/main.c:22020
+#: gui/main.c:6150 gui/main.c:22180
 msgid "Not on this PC"
 msgstr ""
 
@@ -2020,27 +2020,27 @@ msgstr ""
 msgid "%ls, not on this PC"
 msgstr ""
 
-#: gui/main.c:6237 gui/main.c:16312 gui/main.c:21987
+#: gui/main.c:6237 gui/main.c:16472 gui/main.c:22147
 msgid "Changed since backup"
 msgstr ""
 
-#: gui/main.c:6237 gui/main.c:16314 gui/main.c:21988 gui/main.c:22002
+#: gui/main.c:6237 gui/main.c:16474 gui/main.c:22148 gui/main.c:22162
 msgid "Not backed up"
 msgstr ""
 
-#: gui/main.c:6237 gui/main.c:7478 gui/main.c:16315 gui/main.c:21978
+#: gui/main.c:6237 gui/main.c:7478 gui/main.c:16475 gui/main.c:22138
 msgid "Copy damaged"
 msgstr ""
 
-#: gui/main.c:6237 gui/main.c:21981
+#: gui/main.c:6237 gui/main.c:22141
 msgid "May be damaged"
 msgstr ""
 
-#: gui/main.c:6238 gui/main.c:16313 gui/main.c:21985 gui/main.c:21991
+#: gui/main.c:6238 gui/main.c:16473 gui/main.c:22145 gui/main.c:22151
 msgid "Drive not plugged in"
 msgstr ""
 
-#: gui/main.c:6238 gui/main.c:16316 gui/main.c:21989
+#: gui/main.c:6238 gui/main.c:16476 gui/main.c:22149
 msgid "Deleted"
 msgstr ""
 
@@ -2202,7 +2202,7 @@ msgstr ""
 msgid "%lsHealth: %ls"
 msgstr ""
 
-#: gui/main.c:6955 gui/main.c:7747 gui/main.c:8357
+#: gui/main.c:6955 gui/main.c:7747 gui/main.c:8474
 msgid "unknown"
 msgstr ""
 
@@ -2298,11 +2298,11 @@ msgid ""
 "%ls    Marked %ls %ls: its copies no longer count and nothing is backed up to it\r\n"
 msgstr ""
 
-#: gui/main.c:7024 gui/main.c:10355 gui/main.c:15163 gui/main.c:15496
+#: gui/main.c:7024 gui/main.c:10483 gui/main.c:15317 gui/main.c:15650
 msgid "broken"
 msgstr ""
 
-#: gui/main.c:7024 gui/main.c:10355 gui/main.c:15163 gui/main.c:15496
+#: gui/main.c:7024 gui/main.c:10483 gui/main.c:15317 gui/main.c:15650
 msgid "lost"
 msgstr ""
 
@@ -2328,11 +2328,11 @@ msgid ""
 "You will get version %d, as it was on %ls (%ls). The newest version, %d (%ls), has no copy yet: back it up first to keep it."
 msgstr ""
 
-#: gui/main.c:7346 gui/main.c:13256
+#: gui/main.c:7346 gui/main.c:13387
 msgid "marked broken"
 msgstr ""
 
-#: gui/main.c:7346 gui/main.c:13256
+#: gui/main.c:7346 gui/main.c:13387
 msgid "marked lost"
 msgstr ""
 
@@ -2361,7 +2361,7 @@ msgid ""
 "Select a file or folder to see its versions and which drives hold them. Help > What the file list shows draws what each name and state means."
 msgstr ""
 
-#: gui/main.c:7386 gui/main.c:17251 gui/main.c:22603
+#: gui/main.c:7386 gui/main.c:17411 gui/main.c:22763
 msgid "Folder"
 msgstr ""
 
@@ -2382,11 +2382,11 @@ msgstr ""
 msgid "No: its backup root is not on this PC now"
 msgstr ""
 
-#: gui/main.c:7399 gui/main.c:17239 gui/main.c:17276
+#: gui/main.c:7399 gui/main.c:17399 gui/main.c:17436
 msgid "Files"
 msgstr ""
 
-#: gui/main.c:7399 gui/main.c:22008
+#: gui/main.c:7399 gui/main.c:22168
 #, c-format
 msgid "%lld of %lld available"
 msgstr ""
@@ -2402,11 +2402,11 @@ msgid_plural "%lld of %lld files have a copy of their newest version"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7405 gui/main.c:22571
+#: gui/main.c:7405 gui/main.c:22731
 msgid "Copies on"
 msgstr ""
 
-#: gui/main.c:7406 gui/main.c:8629 gui/main.c:19797
+#: gui/main.c:7406 gui/main.c:8746 gui/main.c:19957
 msgid "Plugged in"
 msgstr ""
 
@@ -2432,7 +2432,7 @@ msgstr ""
 msgid "No drive has a copy of it"
 msgstr ""
 
-#: gui/main.c:7421 gui/main.c:17239 gui/main.c:17531
+#: gui/main.c:7421 gui/main.c:17399 gui/main.c:17691
 msgid "Starred"
 msgstr ""
 
@@ -2444,7 +2444,7 @@ msgstr ""
 msgid "With its folder: also backed up to your extra places"
 msgstr ""
 
-#: gui/main.c:7424 gui/main.c:7625 gui/main.c:17252 gui/main.c:17276 ...
+#: gui/main.c:7424 gui/main.c:7625 gui/main.c:17412 gui/main.c:17436 ...
 msgid "Encrypted"
 msgstr ""
 
@@ -2479,15 +2479,15 @@ msgid ""
 "%ls of it is empty and takes no room. Its copies leave that out too, except on FAT32 and exFAT drives."
 msgstr ""
 
-#: gui/main.c:7459 gui/main.c:8460 gui/main.c:8462 gui/main.c:8726 ...
+#: gui/main.c:7459 gui/main.c:8577 gui/main.c:8579 gui/main.c:8843 ...
 msgid "Size"
 msgstr ""
 
-#: gui/main.c:7460 gui/main.c:22603
+#: gui/main.c:7460 gui/main.c:22763
 msgid "Modified"
 msgstr ""
 
-#: gui/main.c:7461 gui/main.c:22628
+#: gui/main.c:7461 gui/main.c:22788
 msgid "Version"
 msgstr ""
 
@@ -2512,7 +2512,7 @@ msgstr ""
 msgid "Copy missing"
 msgstr ""
 
-#: gui/main.c:7482 gui/main.c:18486
+#: gui/main.c:7482 gui/main.c:18646
 msgid "None yet"
 msgstr ""
 
@@ -2684,11 +2684,11 @@ msgstr ""
 msgid "Not plugged in. Last seen %ls"
 msgstr ""
 
-#: gui/main.c:7625 gui/main.c:18504
+#: gui/main.c:7625 gui/main.c:18664
 msgid "Encrypted, names hidden"
 msgstr ""
 
-#: gui/main.c:7625 gui/main.c:18492 gui/main.c:18504
+#: gui/main.c:7625 gui/main.c:18652 gui/main.c:18664
 msgid "Not encrypted"
 msgstr ""
 
@@ -2730,7 +2730,7 @@ msgid_plural "%ls, %lld copies recorded"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7651 gui/main.c:8726
+#: gui/main.c:7651 gui/main.c:8843
 msgid "Good copies"
 msgstr ""
 
@@ -2775,7 +2775,7 @@ msgid_plural "%lld files (%ls)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7674 gui/main.c:8629
+#: gui/main.c:7674 gui/main.c:8746
 msgid "Changed since"
 msgstr ""
 
@@ -2801,11 +2801,11 @@ msgid_plural "%lld files deleted from their folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7688 gui/main.c:8765
+#: gui/main.c:7688 gui/main.c:8882
 msgid "Older versions"
 msgstr ""
 
-#: gui/main.c:7694 gui/main.c:7697 gui/main.c:8629
+#: gui/main.c:7694 gui/main.c:7697 gui/main.c:8746
 msgid "Last backup"
 msgstr ""
 
@@ -2818,7 +2818,7 @@ msgstr ""
 msgid "Never backed up to"
 msgstr ""
 
-#: gui/main.c:7700 gui/main.c:7704 gui/main.c:8629
+#: gui/main.c:7700 gui/main.c:7704 gui/main.c:8746
 msgid "Last check"
 msgstr ""
 
@@ -2914,15 +2914,15 @@ msgstr ""
 msgid "Temperature"
 msgstr ""
 
-#: gui/main.c:7761 gui/main.c:8462 gui/main.c:17239
+#: gui/main.c:7761 gui/main.c:8579 gui/main.c:17399
 msgid "Note"
 msgstr ""
 
-#: gui/main.c:7765 gui/main.c:8460
+#: gui/main.c:7765 gui/main.c:8577
 msgid "Free space"
 msgstr ""
 
-#: gui/main.c:7765 gui/main.c:19817
+#: gui/main.c:7765 gui/main.c:19977
 #, c-format
 msgid "%ls free of %ls when last seen"
 msgstr ""
@@ -2941,15 +2941,15 @@ msgid ""
 "Its copies still restore if it turns up, but they no longer count toward your full copies, so the files it held are backed up again to your other drives. If you find it, choose Found it."
 msgstr ""
 
-#: gui/main.c:7815 gui/main.c:18755 gui/main.c:18769
+#: gui/main.c:7815 gui/main.c:18915 gui/main.c:18929
 msgid "Found it"
 msgstr ""
 
-#: gui/main.c:7815 gui/main.c:17249 gui/main.c:18769
+#: gui/main.c:7815 gui/main.c:17409 gui/main.c:18929
 msgid "It is gone..."
 msgstr ""
 
-#: gui/main.c:7815 gui/main.c:17216 gui/main.c:18755 gui/brodalf.rc:88
+#: gui/main.c:7815 gui/main.c:17376 gui/main.c:18915 gui/brodalf.rc:88
 msgid "Mark lost or broken..."
 msgstr ""
 
@@ -2975,7 +2975,7 @@ msgid ""
 "You have no backup drives yet. Set one up with Local backups > Set up a drive..., or Back up > Set up an external or removable drive..."
 msgstr ""
 
-#: gui/main.c:7889 gui/main.c:15190
+#: gui/main.c:7889 gui/main.c:15344
 msgid "  - extra place for starred files"
 msgstr ""
 
@@ -2984,7 +2984,7 @@ msgid ""
 "  - Cloud account from an earlier version (not supported in this version)"
 msgstr ""
 
-#: gui/main.c:7891 gui/main.c:15191
+#: gui/main.c:7891 gui/main.c:15345
 msgid "  - plugged in"
 msgstr ""
 
@@ -3004,11 +3004,31 @@ msgstr ""
 msgid "  - due for a check"
 msgstr ""
 
-#: gui/main.c:7948
+#: gui/main.c:7939
+msgid ""
+"It was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since. Check it in File Explorer: right-click the drive, Properties, Tools, Check. Until then BRODALF removes nothing on it."
+msgstr ""
+
+#: gui/main.c:7947
+#, c-format
+msgid ""
+"%ls was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since, so BRODALF leaves it as it is: check it first in File Explorer (right-click the drive, Properties, Tools, Check), then try again."
+msgstr ""
+
+#: gui/main.c:7984 gui/main.c:8023
+msgid "The drive that holds the database needs a check"
+msgstr ""
+
+#: gui/main.c:8002 gui/main.c:8014
+#, c-format
+msgid "%ls needs a check"
+msgstr ""
+
+#: gui/main.c:8064
 msgid "Many files changed at once"
 msgstr ""
 
-#: gui/main.c:7951
+#: gui/main.c:8067
 #, c-format
 msgid ""
 "%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet. That can mean ransomware: look at it before you back up to it."
@@ -3017,7 +3037,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7956
+#: gui/main.c:8072
 #, c-format
 msgid ""
 "%lld changed and %lld was deleted since the last backup to %ls. That can mean ransomware: look at them before you back up."
@@ -3026,7 +3046,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7961
+#: gui/main.c:8077
 #, c-format
 msgid ""
 "%lld file changed since the last backup to %ls. That can mean ransomware: look at it before you back up."
@@ -3035,33 +3055,33 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7964
+#: gui/main.c:8080
 #, c-format
 msgid "Review %lld file..."
 msgid_plural "Review %lld files..."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7973
+#: gui/main.c:8089
 #, c-format
 msgid "Not everything fits on %ls"
 msgstr ""
 
-#: gui/main.c:7974
+#: gui/main.c:8090
 #, c-format
 msgid "About %ls will not fit on it. That waits for another drive."
 msgstr ""
 
-#: gui/main.c:7975 gui/main.c:7986
+#: gui/main.c:8091 gui/main.c:8102
 msgid "See what goes where"
 msgstr ""
 
-#: gui/main.c:7981
+#: gui/main.c:8097
 #, c-format
 msgid "%ls cannot take files of 4 GB or more"
 msgstr ""
 
-#: gui/main.c:7983
+#: gui/main.c:8099
 #, c-format
 msgid ""
 "It is formatted as FAT32, so %lld file cannot go on it. Reformat it as exFAT or NTFS."
@@ -3070,42 +3090,42 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:7994
+#: gui/main.c:8110
 #, c-format
 msgid "%ls: its health data warns"
 msgstr ""
 
-#: gui/main.c:7997
+#: gui/main.c:8113
 msgid "Details"
 msgstr ""
 
-#: gui/main.c:8003
+#: gui/main.c:8119
 #, c-format
 msgid "%ls is due for a check"
 msgstr ""
 
-#: gui/main.c:8005
+#: gui/main.c:8121
 msgid "A check reads every copy on it back, to find any that went bad."
 msgstr ""
 
-#: gui/main.c:8006
+#: gui/main.c:8122
 msgid ""
 "Plug it in, and a check reads every copy on it back, to find any that went bad."
 msgstr ""
 
-#: gui/main.c:8007
+#: gui/main.c:8123
 #, c-format
 msgid "Check %ls"
 msgstr ""
 
-#: gui/main.c:8018
+#: gui/main.c:8135
 #, c-format
 msgid "%lld file in your backup roots changed without its date changing"
 msgid_plural "%lld files in your backup roots changed without their dates changing"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8021
+#: gui/main.c:8138
 msgid ""
 "A bit-rot scan found it changed although its size and time did not: damage, or a program that keeps its dates? Back up this version if the change is yours, or restore the good copy from a backup drive."
 msgid_plural ""
@@ -3113,20 +3133,20 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8025 gui/main.c:16274
+#: gui/main.c:8142 gui/main.c:16434
 msgid "Show it"
 msgid_plural "Show them"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8035
+#: gui/main.c:8152
 #, c-format
 msgid "%lld file was deleted from your backup roots"
 msgid_plural "%lld files were deleted from your backup roots"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8037
+#: gui/main.c:8154
 msgid ""
 "Its copies are still on your drives. You can restore it, keep tracking it, or forget it."
 msgid_plural ""
@@ -3134,18 +3154,18 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8039
+#: gui/main.c:8156
 msgid "Review it..."
 msgid_plural "Review them..."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8049
+#: gui/main.c:8166
 #, c-format
 msgid "%ls does not hold its files"
 msgstr ""
 
-#: gui/main.c:8050
+#: gui/main.c:8167
 #, c-format
 msgid ""
 "Its folder is there, but %lld file BRODALF knows in it is not, so it may be another folder with the same name. Nothing is marked deleted. Restore it from your backup drives, or say where it is now."
@@ -3154,118 +3174,118 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8058 gui/main.c:8067 gui/main.c:8990
+#: gui/main.c:8175 gui/main.c:8184 gui/main.c:9107
 msgid "Restore it..."
 msgstr ""
 
-#: gui/main.c:8059
+#: gui/main.c:8176
 msgid "Other choices..."
 msgstr ""
 
-#: gui/main.c:8062
+#: gui/main.c:8179
 #, c-format
 msgid "%ls cannot be found"
 msgstr ""
 
-#: gui/main.c:8064
+#: gui/main.c:8181
 msgid ""
 "The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore it from your backup drives."
 msgstr ""
 
-#: gui/main.c:8066
+#: gui/main.c:8183
 msgid "Where is it now?..."
 msgstr ""
 
-#: gui/main.c:8080 gui/main.c:22547
+#: gui/main.c:8197 gui/main.c:22707
 msgid "Files at ris&k..."
 msgstr ""
 
-#: gui/main.c:8082
+#: gui/main.c:8199
 #, c-format
 msgid "Files at ris&k (%lld)..."
 msgstr ""
 
-#: gui/main.c:8084
+#: gui/main.c:8201
 msgid "Files at ris&k (none)..."
 msgstr ""
 
-#: gui/main.c:8332 gui/main.c:8333 gui/main.c:8713 gui/main.c:8714 ...
+#: gui/main.c:8449 gui/main.c:8450 gui/main.c:8830 gui/main.c:8831 ...
 #, c-format
 msgid "%d of %d"
 msgstr ""
 
-#: gui/main.c:8337
+#: gui/main.c:8454
 msgid ""
 "Changed in the cloud, not on this PC: set it to Always keep on this device. "
 msgstr ""
 
-#: gui/main.c:8338
+#: gui/main.c:8455
 msgid "Online-only, never on this PC: set it to Always keep on this device. "
 msgstr ""
 
-#: gui/main.c:8339
+#: gui/main.c:8456
 msgid "Changed since its last backup. "
 msgstr ""
 
-#: gui/main.c:8340
+#: gui/main.c:8457
 msgid "On a drive with no place set."
 msgstr ""
 
-#: gui/main.c:8353 gui/main.c:14150
+#: gui/main.c:8470 gui/main.c:14281
 msgid "  (plugged in)"
 msgstr ""
 
-#: gui/main.c:8354
+#: gui/main.c:8471
 #, c-format
 msgid "%lld file"
 msgid_plural "%lld files"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8362
+#: gui/main.c:8479
 #, c-format
 msgid "%ls free%ls"
 msgstr ""
 
-#: gui/main.c:8362
+#: gui/main.c:8479
 msgid ", room for all of it"
 msgstr ""
 
-#: gui/main.c:8362
+#: gui/main.c:8479
 msgid ", not enough"
 msgstr ""
 
-#: gui/main.c:8364
+#: gui/main.c:8481
 msgid "(not set)"
 msgstr ""
 
-#: gui/main.c:8369
+#: gui/main.c:8486
 msgid " (kept in "
 msgstr ""
 
-#: gui/main.c:8388 gui/main.c:18738 gui/main.c:20016
+#: gui/main.c:8505 gui/main.c:18898 gui/main.c:20176
 #, c-format
 msgid "Back up to %ls"
 msgstr ""
 
-#: gui/main.c:8391
+#: gui/main.c:8508
 msgid "Plug it in to back up"
 msgstr ""
 
-#: gui/main.c:8391 gui/main.c:17208 gui/brodalf.rc:107
+#: gui/main.c:8508 gui/main.c:17368 gui/brodalf.rc:107
 msgid "Back up to it"
 msgstr ""
 
-#: gui/main.c:8408
+#: gui/main.c:8525
 msgid "No files yet. Add a folder and scan it first."
 msgstr ""
 
-#: gui/main.c:8410
+#: gui/main.c:8527
 #, c-format
 msgid "All %lld files have at least %d copies in %d different places."
 msgstr ""
 
-#: gui/main.c:8413
+#: gui/main.c:8530
 #, c-format
 msgid ""
 "%lld of %lld files (%ls) has fewer than %d copies in %d different places."
@@ -3274,199 +3294,199 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8416
+#: gui/main.c:8533
 #, c-format
 msgid "%lld has no copy of its current version at all."
 msgid_plural "%lld have no copy of their current version at all."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8422
+#: gui/main.c:8539
 #, c-format
 msgid ""
 " Also kept: %lld deleted files (%lld short of the target) and %lld older versions (%lld short)."
 msgstr ""
 
-#: gui/main.c:8434
+#: gui/main.c:8551
 msgid ""
 "None of your drives would help. Set up another drive, or one kept somewhere else."
 msgstr ""
 
-#: gui/main.c:8448
+#: gui/main.c:8565
 #, c-format
 msgid "... and %lld more"
 msgstr ""
 
-#: gui/main.c:8460
+#: gui/main.c:8577
 msgid "Kept in"
 msgstr ""
 
-#: gui/main.c:8460
+#: gui/main.c:8577
 msgid "Would fix"
 msgstr ""
 
-#: gui/main.c:8462 gui/main.c:8726 gui/main.c:8765 gui/main.c:8847 ...
+#: gui/main.c:8579 gui/main.c:8843 gui/main.c:8882 gui/main.c:8964 ...
 msgid "File"
 msgstr ""
 
-#: gui/main.c:8462 gui/main.c:17523 gui/brodalf.rc:35
+#: gui/main.c:8579 gui/main.c:17683 gui/brodalf.rc:35
 msgid "Copies"
 msgstr ""
 
-#: gui/main.c:8462 gui/main.c:8726 gui/main.c:17524
+#: gui/main.c:8579 gui/main.c:8843 gui/main.c:17684
 msgid "Places"
 msgstr ""
 
-#: gui/main.c:8484
+#: gui/main.c:8601
 msgid "Pick a drive in the list first."
 msgstr ""
 
-#: gui/main.c:8489
+#: gui/main.c:8606
 #, c-format
 msgid "Plug in %ls first, then try again."
 msgstr ""
 
-#: gui/main.c:8505 gui/main.c:12000
+#: gui/main.c:8622 gui/main.c:12131
 msgid "Could not change the target."
 msgstr ""
 
-#: gui/main.c:8509
+#: gui/main.c:8626
 msgid "The number of full copies to keep changed."
 msgstr ""
 
-#: gui/main.c:8629
+#: gui/main.c:8746
 msgid "Problems"
 msgstr ""
 
-#: gui/main.c:8629
+#: gui/main.c:8746
 msgid "As it is now"
 msgstr ""
 
-#: gui/main.c:8629
+#: gui/main.c:8746
 msgid "Not on it"
 msgstr ""
 
-#: gui/main.c:8646 gui/main.c:12094 gui/main.c:17900
+#: gui/main.c:8763 gui/main.c:12225 gui/main.c:18060
 msgid "Never"
 msgstr ""
 
-#: gui/main.c:8653
+#: gui/main.c:8770
 msgid "could not be read"
 msgstr ""
 
-#: gui/main.c:8653
+#: gui/main.c:8770
 msgid "being read..."
 msgstr ""
 
-#: gui/main.c:8658
+#: gui/main.c:8775
 msgid "(marked broken)"
 msgstr ""
 
-#: gui/main.c:8658
+#: gui/main.c:8775
 msgid "(marked lost)"
 msgstr ""
 
-#: gui/main.c:8662
+#: gui/main.c:8779
 msgid "(extra place)"
 msgstr ""
 
-#: gui/main.c:8668
+#: gui/main.c:8785
 msgid ", did not finish"
 msgstr ""
 
-#: gui/main.c:8669
+#: gui/main.c:8786
 msgid ", with problems"
 msgstr ""
 
-#: gui/main.c:8669
+#: gui/main.c:8786
 msgid ", stopped"
 msgstr ""
 
-#: gui/main.c:8670
+#: gui/main.c:8787
 msgid ", failed"
 msgstr ""
 
-#: gui/main.c:8675
+#: gui/main.c:8792
 msgid "copies not checked lately"
 msgstr ""
 
-#: gui/main.c:8675
+#: gui/main.c:8792
 msgid "every copy"
 msgstr ""
 
-#: gui/main.c:8678
+#: gui/main.c:8795
 msgid "marked broken: its copies no longer count"
 msgstr ""
 
-#: gui/main.c:8679
+#: gui/main.c:8796
 msgid "marked lost: its copies no longer count"
 msgstr ""
 
-#: gui/main.c:8681 gui/main.c:17842
+#: gui/main.c:8798 gui/main.c:18002
 #, c-format
 msgid "%lld missing or damaged"
 msgstr ""
 
-#: gui/main.c:8684
+#: gui/main.c:8801
 #, c-format
 msgid "%ls%lld never checked"
 msgstr ""
 
-#: gui/main.c:8688
+#: gui/main.c:8805
 #, c-format
 msgid "%lsdue for a check"
 msgstr ""
 
-#: gui/main.c:8696
+#: gui/main.c:8813
 msgid "No drives yet. Use Back up to set one up."
 msgstr ""
 
-#: gui/main.c:8699
+#: gui/main.c:8816
 msgid ""
 "Where each drive stands, from the database (the drives need not be plugged in). \"Changed since\": only an older version of the file is on the drive. Double-click a drive for its details."
 msgstr ""
 
-#: gui/main.c:8701
+#: gui/main.c:8818
 msgid "Your backup drives are listed here once you have set one up."
 msgstr ""
 
-#: gui/main.c:8737
+#: gui/main.c:8854
 msgid "No files yet. Add a backup root and scan it."
 msgstr ""
 
-#: gui/main.c:8740
+#: gui/main.c:8857
 msgid ""
 "The largest files in your backup roots, largest first (the top 200): where the space on your drives goes. To stop backing one up, pick it and choose Leave it out."
 msgstr ""
 
-#: gui/main.c:8742
+#: gui/main.c:8859
 msgid ""
 "The largest files in your backup roots are listed here once they are scanned."
 msgstr ""
 
-#: gui/main.c:8765
+#: gui/main.c:8882
 msgid "Space they use"
 msgstr ""
 
-#: gui/main.c:8765
+#: gui/main.c:8882
 msgid "Size now"
 msgstr ""
 
-#: gui/main.c:8773
+#: gui/main.c:8890
 msgid "No file has an older version on your drives yet."
 msgstr ""
 
-#: gui/main.c:8776
+#: gui/main.c:8893
 msgid ""
 "Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one. These files' older versions take the most space, most first (the top 200; \"Space they use\" is on all your drives together). To stop backing one up, pick it and choose Leave it out."
 msgstr ""
 
-#: gui/main.c:8779
+#: gui/main.c:8896
 msgid ""
 "Files whose older versions take space on your drives are listed here once they have changed and been backed up again."
 msgstr ""
 
-#: gui/main.c:8789
+#: gui/main.c:8906
 #, c-format
 msgid ""
 "Leave %ls out of backups from now on?\n"
@@ -3474,435 +3494,435 @@ msgid ""
 "Nothing is deleted: the copies already on your drives stay there and still restore. After the next scan it shows among the deleted files. To back it up again, take it off What to leave out in its backup root."
 msgstr ""
 
-#: gui/main.c:8793 gui/main.c:10523
+#: gui/main.c:8910 gui/main.c:10651
 msgid "Leave it out"
 msgid_plural "Leave them out"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8796 gui/main.c:9070
+#: gui/main.c:8913 gui/main.c:9187
 msgid "Could not record it."
 msgstr ""
 
-#: gui/main.c:8801
+#: gui/main.c:8918
 #, c-format
 msgid "Left out of backups from now on: %ls."
 msgstr ""
 
-#: gui/main.c:8834
+#: gui/main.c:8951
 msgid "none"
 msgstr ""
 
-#: gui/main.c:8847
+#: gui/main.c:8964
 msgid "Good copy on"
 msgstr ""
 
-#: gui/main.c:8857
+#: gui/main.c:8974
 msgid "No damaged files."
 msgstr ""
 
-#: gui/main.c:8860
+#: gui/main.c:8977
 msgid ""
 "These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this version. If not, press Restore the good copy... to get the copy on your drives back."
 msgstr ""
 
-#: gui/main.c:8863
+#: gui/main.c:8980
 msgid ""
 "A bit-rot scan (Tools > Bit-rot scan) reads every file again to look for them."
 msgstr ""
 
-#: gui/main.c:8868
+#: gui/main.c:8985
 msgid "Was going to"
 msgstr ""
 
-#: gui/main.c:8868
+#: gui/main.c:8985
 msgid "Backup has"
 msgstr ""
 
-#: gui/main.c:8868
+#: gui/main.c:8985
 msgid "Already there"
 msgstr ""
 
-#: gui/main.c:8877 gui/main.c:18694
+#: gui/main.c:8994 gui/main.c:18854
 msgid "a folder"
 msgstr ""
 
-#: gui/main.c:8888
+#: gui/main.c:9005
 msgid "The last restore left nothing alone."
 msgstr ""
 
-#: gui/main.c:8891
+#: gui/main.c:9008
 msgid ""
 "The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore it... to put it beside the one there, or in another folder."
 msgstr ""
 
-#: gui/main.c:8894
+#: gui/main.c:9011
 msgid ""
 "A file is left alone when a restore finds another file already where it would go."
 msgstr ""
 
-#: gui/main.c:8908
+#: gui/main.c:9025
 msgid "Deleted from its folder"
 msgstr ""
 
-#: gui/main.c:8909
+#: gui/main.c:9026
 #, c-format
 msgid "Changed (version %lld, the drive has %lld)"
 msgstr ""
 
-#: gui/main.c:8923
+#: gui/main.c:9040
 msgid "What happened"
 msgstr ""
 
-#: gui/main.c:8923
+#: gui/main.c:9040
 msgid "When"
 msgstr ""
 
-#: gui/main.c:8933
+#: gui/main.c:9050
 msgid "your drives"
 msgstr ""
 
-#: gui/main.c:8936
+#: gui/main.c:9053
 #, c-format
 msgid "Nothing changed since the copies on %ls were made."
 msgstr ""
 
-#: gui/main.c:8940
+#: gui/main.c:9057
 #, c-format
 msgid "%lld file changed since its copy on %ls was made (%ls)."
 msgid_plural "%lld files changed since their copies on %ls were made (%ls)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8943
+#: gui/main.c:9060
 #, c-format
 msgid "%lld file was deleted since its copy on %ls was made."
 msgid_plural "%lld files were deleted since their copies on %ls were made."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:8946
+#: gui/main.c:9063
 #, c-format
 msgid ""
 "%lld changed (%ls) and %lld deleted since their copies on %ls were made."
 msgstr ""
 
-#: gui/main.c:8949
+#: gui/main.c:9066
 #, c-format
 msgid " The first %d are listed."
 msgstr ""
 
-#: gui/main.c:8954
+#: gui/main.c:9071
 msgid ""
 "If you made these changes, back them up. If you did not, do not trust them as they are: restore the drive's copy, or a whole folder from the Restore tab."
 msgstr ""
 
-#: gui/main.c:8956
+#: gui/main.c:9073
 msgid ""
 "If you did not make these changes, do not trust them as they are: restore the drive's copy, or a whole folder from the Restore tab."
 msgstr ""
 
-#: gui/main.c:8964
+#: gui/main.c:9081
 msgid "What BRODALF reported"
 msgstr ""
 
-#: gui/main.c:8972
+#: gui/main.c:9089
 msgid "Nothing was reported."
 msgstr ""
 
-#: gui/main.c:8975
+#: gui/main.c:9092
 msgid ""
 "Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line."
 msgstr ""
 
-#: gui/main.c:8984
+#: gui/main.c:9101
 msgid "Status of every drive"
 msgstr ""
 
-#: gui/main.c:8984
+#: gui/main.c:9101
 msgid "Largest files"
 msgstr ""
 
-#: gui/main.c:8984
+#: gui/main.c:9101
 msgid "Damaged files"
 msgstr ""
 
-#: gui/main.c:8984
+#: gui/main.c:9101
 msgid "Left alone by the last restore"
 msgstr ""
 
-#: gui/main.c:8985
+#: gui/main.c:9102
 msgid "Changed since the copy on the drive"
 msgstr ""
 
-#: gui/main.c:8985
+#: gui/main.c:9102
 msgid "What went wrong"
 msgstr ""
 
-#: gui/main.c:8986
+#: gui/main.c:9103
 msgid "Older versions using the most space"
 msgstr ""
 
-#: gui/main.c:8987 gui/brodalf.rc:146
+#: gui/main.c:9104 gui/brodalf.rc:146
 msgid "Details..."
 msgstr ""
 
-#: gui/main.c:8987 gui/main.c:8988
+#: gui/main.c:9104 gui/main.c:9105
 msgid "Leave it out..."
 msgstr ""
 
-#: gui/main.c:8987
+#: gui/main.c:9104
 msgid "Back up this version"
 msgstr ""
 
-#: gui/main.c:8987 gui/main.c:15176 gui/main.c:16053 gui/main.c:17212 ...
+#: gui/main.c:9104 gui/main.c:15330 gui/main.c:16213 gui/main.c:17372 ...
 msgid "Open in Explorer"
 msgstr ""
 
-#: gui/main.c:8990
+#: gui/main.c:9107
 msgid "Restore the good copy..."
 msgstr ""
 
-#: gui/main.c:8991
+#: gui/main.c:9108
 msgid "Restore the drive's copy..."
 msgstr ""
 
-#: gui/main.c:9034 gui/main.c:9056
+#: gui/main.c:9151 gui/main.c:9173
 msgid "Pick a row in the list first."
 msgstr ""
 
-#: gui/main.c:9065
+#: gui/main.c:9182
 msgid ""
 "Back up this version of the file? It is recorded as a new version and backed up like any change; the older copies on your drives stay as they are."
 msgstr ""
 
-#: gui/main.c:9066 gui/main.c:13192 gui/main.c:16231 gui/main.c:24019
+#: gui/main.c:9183 gui/main.c:13323 gui/main.c:16391 gui/main.c:24180
 msgid "Back it up"
 msgid_plural "Back them up"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9130
+#: gui/main.c:9247
 msgid ""
 "The next scan takes what you left out off the list of files to back up."
 msgstr ""
 
-#: gui/main.c:9157
+#: gui/main.c:9274
 #, c-format
 msgid "Back up these changes to %ls"
 msgstr ""
 
-#: gui/main.c:9196
+#: gui/main.c:9313
 #, c-format
 msgid "Backup finished with %lld problem."
 msgid_plural "Backup finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9199
+#: gui/main.c:9316
 #, c-format
 msgid "%ls finished with %lld problem."
 msgid_plural "%ls finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9203 gui/main.c:9206
+#: gui/main.c:9320 gui/main.c:9323
 #, c-format
 msgid "Check finished with %lld problem."
 msgid_plural "Check finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9209
+#: gui/main.c:9326
 #, c-format
 msgid "Restore finished with %lld problem."
 msgid_plural "Restore finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9212
+#: gui/main.c:9329
 #, c-format
 msgid "Changing the compression finished with %lld problem."
 msgid_plural "Changing the compression finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9216
+#: gui/main.c:9333
 msgid "The drive failed the test."
 msgstr ""
 
-#: gui/main.c:9219
+#: gui/main.c:9336
 #, c-format
 msgid "Finished with %lld problem."
 msgid_plural "Finished with %lld problems."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9249 gui/main.c:21629 gui/main.c:21638
+#: gui/main.c:9366 gui/main.c:21789 gui/main.c:21798
 msgid "Show what went wrong"
 msgstr ""
 
-#: gui/main.c:9275
+#: gui/main.c:9392
 msgid "BRODALF files.csv"
 msgstr ""
 
-#: gui/main.c:9281
+#: gui/main.c:9398
 msgid "CSV file (*.csv)"
 msgstr ""
 
-#: gui/main.c:9281 gui/main.c:23595
+#: gui/main.c:9398 gui/main.c:23755
 msgid "All files"
 msgstr ""
 
-#: gui/main.c:9285
+#: gui/main.c:9402
 msgid "Export the file list"
 msgstr ""
 
-#: gui/main.c:9296
+#: gui/main.c:9413
 #, c-format
 msgid "Could not export the file list: %ls"
 msgstr ""
 
-#: gui/main.c:9296
+#: gui/main.c:9413
 msgid "the file could not be written."
 msgstr ""
 
-#: gui/main.c:9302
+#: gui/main.c:9419
 #, c-format
 msgid "Exported %lld files to %ls."
 msgstr ""
 
-#: gui/main.c:9466
+#: gui/main.c:9583
 msgid "At least 8 characters"
 msgstr ""
 
-#: gui/main.c:9468
+#: gui/main.c:9585
 msgid "Both match"
 msgstr ""
 
-#: gui/main.c:9524
+#: gui/main.c:9641
 msgid "Change the passphrase"
 msgstr ""
 
-#: gui/main.c:9525
+#: gui/main.c:9642
 msgid "New passphrase:"
 msgstr ""
 
-#: gui/main.c:9526
+#: gui/main.c:9643
 msgid "Change it"
 msgstr ""
 
-#: gui/main.c:9539
+#: gui/main.c:9656
 msgid "Enter the recovery key"
 msgstr ""
 
-#: gui/main.c:9581 gui/main.c:9597
+#: gui/main.c:9698 gui/main.c:9714
 msgid "That passphrase is not right."
 msgstr ""
 
-#: gui/main.c:9596
+#: gui/main.c:9713
 msgid "That recovery key is not right."
 msgstr ""
 
-#: gui/main.c:9632
+#: gui/main.c:9749
 msgid ""
 "Type the recovery key from your recovery sheet. Dashes and spaces do not matter."
 msgstr ""
 
-#: gui/main.c:9667
+#: gui/main.c:9784
 msgid ""
 "Unlocked with the recovery key. If you no longer know the passphrase, set a new one now. The recovery key keeps working.\n"
 "\n"
 "Set a new passphrase now?"
 msgstr ""
 
-#: gui/main.c:9668
+#: gui/main.c:9785
 msgid "Set a new passphrase"
 msgstr ""
 
-#: gui/main.c:9700 gui/main.c:9759
+#: gui/main.c:9817 gui/main.c:9876
 msgid "Could not unlock the encryption key."
 msgstr ""
 
-#: gui/main.c:9737
+#: gui/main.c:9854
 msgid ""
 "The new passphrase replaces the current one. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone."
 msgstr ""
 
-#: gui/main.c:9739
+#: gui/main.c:9856
 msgid ""
 "The passphrase protects encrypted drives and, if you choose, this database file. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone."
 msgstr ""
 
-#: gui/main.c:9778
+#: gui/main.c:9895
 msgid "Could not set the passphrase."
 msgstr ""
 
-#: gui/main.c:9788
+#: gui/main.c:9905
 msgid "Passphrase changed."
 msgstr ""
 
-#: gui/main.c:9788
+#: gui/main.c:9905
 msgid "Passphrase set."
 msgstr ""
 
-#: gui/main.c:9789
+#: gui/main.c:9906
 msgid ""
 "If it cannot be saved, nothing is changed: the passphrase the database had still opens it."
 msgstr ""
 
-#: gui/main.c:9790
+#: gui/main.c:9907
 msgid ""
 "If it cannot be saved, nothing is changed: the database stays without a passphrase."
 msgstr ""
 
-#: gui/main.c:9791
+#: gui/main.c:9908
 msgid ""
 "The new passphrase is set in BRODALF, but it is not in the database file yet: the file still opens with the old passphrase, and a power cut now would leave it that way. BRODALF tries again with your next change and when it closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it."
 msgstr ""
 
-#: gui/main.c:9794
+#: gui/main.c:9911
 msgid ""
 "The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
 msgstr ""
 
-#: gui/main.c:9797
+#: gui/main.c:9914
 msgid ""
 "The new passphrase is in the database file, which now opens with it, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the old passphrase. Keep both passphrases written down until it is saved. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:9800
+#: gui/main.c:9917
 msgid ""
 "The passphrase is in the database file, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
 msgstr ""
 
-#: gui/main.c:9806
+#: gui/main.c:9923
 msgid ""
 "The passphrase was not changed: the database could not be saved. The passphrase it had still opens it."
 msgstr ""
 
-#: gui/main.c:9808
+#: gui/main.c:9925
 msgid ""
 "No passphrase was set: the database could not be saved, so nothing was changed."
 msgstr ""
 
-#: gui/main.c:9817
+#: gui/main.c:9934
 #, c-format
 msgid ""
 "The passphrase is set, but the database file itself is not encrypted: %ls"
 msgstr ""
 
-#: gui/main.c:9825
+#: gui/main.c:9942
 msgid ""
 "The new passphrase is in the database file, which opens with it now, but the disk did not confirm that it lasts. Keep both passphrases written down until it is saved."
 msgstr ""
 
-#: gui/main.c:9827
+#: gui/main.c:9944
 msgid ""
 "The passphrase is in the database file, but the disk did not confirm that it lasts. No backup starts until it is saved."
 msgstr ""
 
-#: gui/main.c:9837
+#: gui/main.c:9954
 #, c-format
 msgid ""
 "%d drive plugged in now has a copy of the database that opens with the new passphrase."
@@ -3911,7 +3931,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9843
+#: gui/main.c:9960
 #, c-format
 msgid ""
 "A copy of the database could not be put on %d drive plugged in now; the log above says why."
@@ -3920,62 +3940,62 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:9848
+#: gui/main.c:9965
 msgid ""
 "The other drives get a copy with the new passphrase at their next backup. Until then, the database copy on each of them opens with the earlier passphrase."
 msgstr ""
 
-#: gui/main.c:9853
+#: gui/main.c:9970
 msgid ""
 "Print a recovery sheet now? It lists your drives and holds a recovery key, which opens your encrypted backups if you ever forget the passphrase."
 msgstr ""
 
-#: gui/main.c:9854
+#: gui/main.c:9971
 msgid "Print it"
 msgstr ""
 
-#: gui/main.c:9865
+#: gui/main.c:9982
 msgid ""
 "The old recovery key still opens the older copies of this database on your drives.\n"
 "\n"
 "Your files are encrypted with one key that does not change, and every copy of the database BRODALF put on a drive keeps it locked with the passphrase and recovery key it had then. BRODALF never changes or deletes what is on a drive, so whoever has the old recovery key and one of those drives can still read your encrypted backups, new ones too. If someone may have the old key, keep your drives where only you can reach them."
 msgstr ""
 
-#: gui/main.c:9870
+#: gui/main.c:9987
 msgid ""
 "The old passphrase still opens the older copies of this database on your drives.\n"
 "\n"
 "Your files are encrypted with one key that does not change, and every copy of the database BRODALF put on a drive keeps it locked with the passphrase it had then. BRODALF never changes or deletes what is on a drive, so whoever has the old passphrase and one of those drives can still read your encrypted backups, new ones too. If someone may know the old passphrase, keep your drives where only you can reach them."
 msgstr ""
 
-#: gui/main.c:9901 gui/main.c:10096 gui/main.c:10568 gui/main.c:15814
+#: gui/main.c:10018 gui/main.c:10224 gui/main.c:10696 gui/main.c:15974
 msgid "This drive is encrypted. Enter the passphrase to back up to it."
 msgstr ""
 
-#: gui/main.c:9949
+#: gui/main.c:10066
 #, c-format
 msgid "%ls (kept in %ls)"
 msgstr ""
 
-#: gui/main.c:9959
+#: gui/main.c:10076
 msgid "This drive is encrypted. Enter the passphrase to check its copies."
 msgstr ""
 
-#: gui/main.c:9968 gui/main.c:10161 gui/main.c:13598 gui/main.c:21242
+#: gui/main.c:10085 gui/main.c:10289 gui/main.c:13729 gui/main.c:21402
 msgid "This drive is encrypted. Enter the passphrase to read its copies."
 msgstr ""
 
-#: gui/main.c:9989
+#: gui/main.c:10114
 msgid ""
 "Some drives, mostly cheap USB sticks and memory cards, say they are bigger than they are and quietly lose what goes past their real size. The test fills the free space on the drive with test data, less what BRODALF keeps free there. Then you unplug the drive and plug it in again, and BRODALF reads it all back, compares it and removes its own test files. On a big drive this takes hours, and you can stop it. Nothing is backed up to the drive until the test data is read back. On a drive that holds less than it says, the test data can overwrite what is already on it."
 msgstr ""
 
-#: gui/main.c:10010
+#: gui/main.c:10138
 #, c-format
 msgid "Test the drive at %ls before backing up to it?"
 msgstr ""
 
-#: gui/main.c:10011 gui/main.c:15745
+#: gui/main.c:10139 gui/main.c:15905
 #, c-format
 msgid ""
 "%ls\n"
@@ -3983,25 +4003,25 @@ msgid ""
 "It has %ls free."
 msgstr ""
 
-#: gui/main.c:10013
+#: gui/main.c:10141
 msgid ""
 "Test it first\n"
 "Writes the test data now. Once it is read back and the drive passed, BRODALF offers to back up."
 msgstr ""
 
-#: gui/main.c:10014
+#: gui/main.c:10142
 msgid ""
 "Back up without testing\n"
 "You can test it later from its menu under Local backups."
 msgstr ""
 
-#: gui/main.c:10042
+#: gui/main.c:10170
 #, c-format
 msgid ""
 "%ls failed the drive test: it refused the test data. Its copies do not count, and nothing is backed up to it. Use another drive."
 msgstr ""
 
-#: gui/main.c:10048
+#: gui/main.c:10176
 #, c-format
 msgid ""
 "The test data is written to %ls. Unplug the drive now and plug it in again: BRODALF then offers to read the test data back. That way what is read comes from the drive itself, not from what Windows or the drive kept in memory. Nothing is backed up to it until then.\n"
@@ -4009,15 +4029,15 @@ msgid ""
 "Read it back now instead, because the drive cannot be unplugged?"
 msgstr ""
 
-#: gui/main.c:10053 gui/main.c:11601 gui/main.c:15805
+#: gui/main.c:10181 gui/main.c:11732 gui/main.c:15965
 msgid "Read it back now"
 msgstr ""
 
-#: gui/main.c:10053
+#: gui/main.c:10181
 msgid "I will unplug it"
 msgstr ""
 
-#: gui/main.c:10062
+#: gui/main.c:10190
 #, c-format
 msgid ""
 " %lld of its test files could not be removed: Test the drive... in its menu removes them."
@@ -4026,13 +4046,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10071
+#: gui/main.c:10199
 #, c-format
 msgid ""
 "The test data is gone from %ls, so there was nothing to read back. The drive did not fail, and the test is forgotten. Plug the drive in and test it again from its menu under Local backups.%ls"
 msgstr ""
 
-#: gui/main.c:10077
+#: gui/main.c:10205
 #, c-format
 msgid ""
 "The test data is gone from %ls, so there was nothing to read back. It was removed, or a power cut came while it was written. The drive did not fail, and the test is forgotten, so the drive should be tested again.%ls\n"
@@ -4040,17 +4060,17 @@ msgid ""
 "Write the test data again now? It fills the free space on the drive, and on a big drive this takes hours."
 msgstr ""
 
-#: gui/main.c:10082
+#: gui/main.c:10210
 msgid "Test it again"
 msgstr ""
 
-#: gui/main.c:10086
+#: gui/main.c:10214
 #, c-format
 msgid ""
 "%ls failed the drive test: %ls of the %ls of test data read back wrong or not at all. It holds less than it says, or loses what is written to it. Its copies do not count, and nothing is backed up to it: use another drive.%ls"
 msgstr ""
 
-#: gui/main.c:10093
+#: gui/main.c:10221
 #, c-format
 msgid ""
 "%ls passed the drive test: all %ls of test data read back as written.%ls\n"
@@ -4058,11 +4078,11 @@ msgid ""
 "Back up to it now?"
 msgstr ""
 
-#: gui/main.c:10095 gui/main.c:10567 gui/main.c:19235
+#: gui/main.c:10223 gui/main.c:10695 gui/main.c:19395
 msgid "Back up now"
 msgstr ""
 
-#: gui/main.c:10130
+#: gui/main.c:10258
 #, c-format
 msgid ""
 "Checks the copies on %ls that were not checked since they were written: it reads each one and compares it with its checksum, to be sure it was written right. It changes nothing on the drive, and starts only when you press it."
@@ -4071,77 +4091,77 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10140
+#: gui/main.c:10268
 msgid ""
 " Windows may still hold some of what was just written in memory. To read it from the drive itself, unplug the drive, plug it in again, and then press this."
 msgstr ""
 
-#: gui/main.c:10173
+#: gui/main.c:10301
 msgid ""
 "The drive is not plugged in any more. Plug it in, then press Check drive... to check its copies."
 msgstr ""
 
-#: gui/main.c:10189
+#: gui/main.c:10317
 #, c-format
 msgid ""
 "Some copies on %ls were never checked since they were written (the oldest %ls).%ls Checking changes nothing on the drive."
 msgstr ""
 
-#: gui/main.c:10191 gui/main.c:10195
+#: gui/main.c:10319 gui/main.c:10323
 msgid " That is longer than Settings asks for, so a check is due."
 msgstr ""
 
-#: gui/main.c:10194
+#: gui/main.c:10322
 #, c-format
 msgid ""
 "Some copies on %ls have not been checked since %ls.%ls Checking changes nothing on the drive."
 msgstr ""
 
-#: gui/main.c:10197
+#: gui/main.c:10325
 #, c-format
 msgid ""
 "Checking reads the copies on %ls and compares each one with its checksum. It changes nothing on the drive."
 msgstr ""
 
-#: gui/main.c:10200
+#: gui/main.c:10328
 #, c-format
 msgid ""
 "Check copies not checked lately\n"
 "Reads the copies not checked in the last %d days, and new ones. A full check spread over time."
 msgstr ""
 
-#: gui/main.c:10203
+#: gui/main.c:10331
 msgid ""
 "Check copies not checked lately\n"
 "Settings has this set to every copy, so it is the same as checking every copy."
 msgstr ""
 
-#: gui/main.c:10205
+#: gui/main.c:10333
 msgid ""
 "Check every copy\n"
 "Reads every copy and compares its size, time and checksum. Takes a while on a big drive."
 msgstr ""
 
-#: gui/main.c:10216
+#: gui/main.c:10344
 msgid "How should BRODALF check the drive?"
 msgstr ""
 
-#: gui/main.c:10339
+#: gui/main.c:10467
 #, c-format
 msgid "BRODALF could not use that drive: %ls"
 msgstr ""
 
-#: gui/main.c:10339
+#: gui/main.c:10467
 msgid "it is not a BRODALF drive for this database."
 msgstr ""
 
-#: gui/main.c:10354
+#: gui/main.c:10482
 #, c-format
 msgid ""
 "%ls is marked %ls, so nothing is backed up to it. If it is back and working, open Drives..., choose it and press Found it."
 msgstr ""
 
-#: gui/main.c:10385
+#: gui/main.c:10513
 #, c-format
 msgid ""
 "%lld file to back up is in a folder you chose to encrypt. Enter the passphrase to back it up too. Without it, everything else is backed up and it waits for the passphrase."
@@ -4150,12 +4170,12 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10400
+#: gui/main.c:10528
 #, c-format
 msgid "Many files changed at once. Back up to %ls?"
 msgstr ""
 
-#: gui/main.c:10402
+#: gui/main.c:10530
 #, c-format
 msgid ""
 "Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld was deleted."
@@ -4164,13 +4184,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10408
+#: gui/main.c:10536
 #, c-format
 msgid ""
 "%lld of the %lld files whose copies on your drives were up to date have changed since."
 msgstr ""
 
-#: gui/main.c:10411
+#: gui/main.c:10539
 #, c-format
 msgid ""
 "Of the %lld files whose copies on this drive were up to date, %lld have changed since and %lld was deleted."
@@ -4179,31 +4199,31 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10417
+#: gui/main.c:10545
 #, c-format
 msgid ""
 "%lld of the %lld files whose copies on this drive were up to date have changed since."
 msgstr ""
 
-#: gui/main.c:10420
+#: gui/main.c:10548
 msgid ""
 "That many at once can mean ransomware encrypted your files.\n"
 "\n"
 "This drive holds few or none of your files yet, so backing up now would put the changed files on it and count them toward your copies. If you did not change these files, look at them first, and restore from your other drives instead."
 msgstr ""
 
-#: gui/main.c:10424
+#: gui/main.c:10552
 msgid ""
 "That many at once can mean ransomware encrypted your files.\n"
 "\n"
 "Backing up overwrites nothing: the copies already on the drive stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from this drive instead."
 msgstr ""
 
-#: gui/main.c:10428 gui/main.c:19432
+#: gui/main.c:10556 gui/main.c:19592
 msgid "Show the changed files"
 msgstr ""
 
-#: gui/main.c:10435
+#: gui/main.c:10563
 #, c-format
 msgid ""
 "Back up anyway: %lld file, %ls to %ls\n"
@@ -4214,27 +4234,27 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10442
+#: gui/main.c:10570
 msgid "Scan your backup roots first?"
 msgstr ""
 
-#: gui/main.c:10443
+#: gui/main.c:10571
 #, c-format
 msgid ""
 "Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on %ls."
 msgstr ""
 
-#: gui/main.c:10445
+#: gui/main.c:10573
 msgid "Scan first, then back up"
 msgstr ""
 
-#: gui/main.c:10447
+#: gui/main.c:10575
 msgid ""
 "Back up anyway\n"
 "Only the database is saved to the drive."
 msgstr ""
 
-#: gui/main.c:10510
+#: gui/main.c:10638
 #, c-format
 msgid ""
 "%d file is bigger than every backup drive you have, so it can't be backed up:\n"
@@ -4245,7 +4265,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10519
+#: gui/main.c:10647
 msgid ""
 "Leave it out of backups, or back it up once you have a bigger drive. Leaving it out deletes nothing: it shows among the deleted files, and you can take it off What to leave out later."
 msgid_plural ""
@@ -4253,7 +4273,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10529
+#: gui/main.c:10657
 #, c-format
 msgid ""
 "%d file left out of backups from now on. The next scan takes it off the list of files to back up."
@@ -4262,7 +4282,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10563
+#: gui/main.c:10691
 #, c-format
 msgid ""
 "%ls is full: %lld file (%ls) did not fit. It waits for another drive.\n"
@@ -4275,7 +4295,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10579
+#: gui/main.c:10707
 #, c-format
 msgid "%ls is full: %lld file (%ls) did not fit. It waits for another drive."
 msgid_plural ""
@@ -4283,23 +4303,23 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10583
+#: gui/main.c:10711
 msgid ""
 "Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing."
 msgstr ""
 
-#: gui/main.c:10606 gui/main.c:14433
+#: gui/main.c:10734 gui/main.c:14564
 #, c-format
 msgid "    %d. %ls: %lld file (%ls)%ls\n"
 msgid_plural "    %d. %ls: %lld files (%ls)%ls\n"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10607 gui/main.c:14434
+#: gui/main.c:10735 gui/main.c:14565
 msgid ", plugged in"
 msgstr ""
 
-#: gui/main.c:10680
+#: gui/main.c:10808
 #, c-format
 msgid ""
 "%lld file is on drives that are not plugged in. Plug one in, then restore again."
@@ -4308,7 +4328,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10691
+#: gui/main.c:10819
 #, c-format
 msgid ""
 "Restore this version beside the file that is already there?\n"
@@ -4316,20 +4336,20 @@ msgid ""
 "Another file is already at %ls, so this version was left alone: nothing was overwritten. Beside it, it is named \"%ls\"."
 msgstr ""
 
-#: gui/main.c:10694
+#: gui/main.c:10822
 msgid "Restore beside it"
 msgstr ""
 
-#: gui/main.c:10706
+#: gui/main.c:10834
 msgid ""
 "The restore that waited for drives is done, but some files could not be restored: the log says why."
 msgstr ""
 
-#: gui/main.c:10708
+#: gui/main.c:10836
 msgid "The restore is complete: every file that has a copy is back."
 msgstr ""
 
-#: gui/main.c:10714
+#: gui/main.c:10842
 #, c-format
 msgid ""
 "%lld file is only on encrypted copies. Press Continue on the Restore tab and enter the passphrase to restore it."
@@ -4338,7 +4358,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10731
+#: gui/main.c:10859
 #, c-format
 msgid ""
 "%lld file is on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:\r\n"
@@ -4349,7 +4369,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:10752
+#: gui/main.c:10880
 #, c-format
 msgid ""
 "This restore needs %ls, but only %ls is free where it goes (%ls).\n"
@@ -4357,84 +4377,84 @@ msgid ""
 "Free up space there, or choose another folder. If you restore anyway, it stops once the disk is full and keeps what it restored; nothing there is overwritten."
 msgstr ""
 
-#: gui/main.c:10756
+#: gui/main.c:10884
 msgid "Restore anyway"
 msgstr ""
 
-#: gui/main.c:10917
+#: gui/main.c:11045
 #, c-format
 msgid "%ls is locked by BitLocker: unlock it in Explorer"
 msgstr ""
 
-#: gui/main.c:10918
+#: gui/main.c:11046
 #, c-format
 msgid ""
 "It is plugged in at %ls, but BRODALF cannot read anything on it until it is unlocked. Its copies are not touched. Unlock it with its password or recovery key, and BRODALF reads it as soon as it is."
 msgstr ""
 
-#: gui/main.c:10922
+#: gui/main.c:11050
 #, c-format
 msgid "The disk at %ls is locked by BitLocker: unlock it in Explorer"
 msgstr ""
 
-#: gui/main.c:10923
+#: gui/main.c:11051
 msgid ""
 "BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or recovery key, and BRODALF looks at it as soon as it is."
 msgstr ""
 
-#: gui/main.c:10926
+#: gui/main.c:11054
 msgid ""
 "Unlock it in Explorer\n"
 "Explorer asks for its password or recovery key."
 msgstr ""
 
-#: gui/main.c:10977
+#: gui/main.c:11105
 #, c-format
 msgid ""
 "%ls is plugged in at %ls but locked by BitLocker: unlock it in Explorer, then come back to BRODALF."
 msgstr ""
 
-#: gui/main.c:11008
+#: gui/main.c:11136
 #, c-format
 msgid "The drive ID file on %ls is damaged"
 msgstr ""
 
-#: gui/main.c:11010
+#: gui/main.c:11138
 msgid ""
 "BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive this is, and does not use the disk.\n"
 "\n"
 "To set the disk up again, BRODALF first moves the damaged file aside, as BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say which of your drives the disk is, and its copies on it keep counting, or set it up as a new drive."
 msgstr ""
 
-#: gui/main.c:11016
+#: gui/main.c:11144
 msgid ""
 "Move it aside and set the disk up again\n"
 "The file is renamed and kept. The copies on the disk stay where they are."
 msgstr ""
 
-#: gui/main.c:11017
+#: gui/main.c:11145
 msgid ""
 "Not now\n"
 "The disk is left as it is."
 msgstr ""
 
-#: gui/main.c:11042
+#: gui/main.c:11170
 #, c-format
 msgid ""
 "The damaged drive ID file on %ls could not be moved aside, so the disk was not set up: %ls"
 msgstr ""
 
-#: gui/main.c:11050
+#: gui/main.c:11178
 #, c-format
 msgid "The damaged drive ID file on %ls was moved aside, and kept, as %ls."
 msgstr ""
 
-#: gui/main.c:11070
+#: gui/main.c:11198
 #, c-format
 msgid "Is this %ls, wiped?"
 msgstr ""
 
-#: gui/main.c:11071
+#: gui/main.c:11199
 #, c-format
 msgid ""
 "The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial number and size. But BRODALF's folder on it is gone, so it was most likely reformatted or erased, and the %lld copy BRODALF recorded on it is gone with it."
@@ -4443,25 +4463,25 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:11079
+#: gui/main.c:11207
 msgid ""
 "Yes, it was wiped: back up to it again\n"
 "Its old copies stop counting. BRODALF puts its folder back and backs up to it; it keeps its name and where it is kept. Nothing else on the disk is touched."
 msgstr ""
 
-#: gui/main.c:11081
+#: gui/main.c:11209
 msgid ""
 "No, it is another disk\n"
 "BRODALF asks whether to set it up as a new backup drive."
 msgstr ""
 
-#: gui/main.c:11104
+#: gui/main.c:11232
 #, c-format
 msgid ""
 "If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."
 msgstr ""
 
-#: gui/main.c:11111 gui/main.c:13446 gui/main.c:13662
+#: gui/main.c:11239 gui/main.c:13577 gui/main.c:13793
 #, c-format
 msgid ""
 "Mark the %lld copy on %ls missing?\n"
@@ -4474,15 +4494,15 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:11116 gui/main.c:13451 gui/main.c:13667
+#: gui/main.c:11244 gui/main.c:13582 gui/main.c:13798
 msgid "Mark them missing"
 msgstr ""
 
-#: gui/main.c:11117 gui/main.c:13452 gui/main.c:13668
+#: gui/main.c:11245 gui/main.c:13583 gui/main.c:13799
 msgid "Enter the passphrase to back up to an encrypted drive."
 msgstr ""
 
-#: gui/main.c:11152
+#: gui/main.c:11280
 #, c-format
 msgid ""
 "The drive at %ls holds BRODALF backups made from another database, not the one open now. The newest copy of that database on it was saved %ls.\n"
@@ -4490,61 +4510,61 @@ msgid ""
 "If that database is yours, for example from your old PC, recover it to see and restore what this drive holds."
 msgstr ""
 
-#: gui/main.c:11157
+#: gui/main.c:11285
 msgid ""
 "Recover that database\n"
 "BRODALF copies it from the drive to this PC and opens it in place of the one open now. Nothing on the drive is changed."
 msgstr ""
 
-#: gui/main.c:11159
+#: gui/main.c:11287
 msgid ""
 "Set it up as a backup drive of this database too\n"
 "The two databases keep their backups in separate folders on it."
 msgstr ""
 
-#: gui/main.c:11170
+#: gui/main.c:11298
 msgid "This drive has backups from another database"
 msgstr ""
 
-#: gui/main.c:11210
+#: gui/main.c:11338
 #, c-format
 msgid ""
 "%ls (%ls) holds %ls, of which %ls is used. It is not one of your backup drives."
 msgstr ""
 
-#: gui/main.c:11212
+#: gui/main.c:11340
 #, c-format
 msgid ""
 "The drive at %ls holds %ls, of which %ls is used. It is not one of your backup drives."
 msgstr ""
 
-#: gui/main.c:11214
+#: gui/main.c:11342
 #, c-format
 msgid "\"%ls\" (%ls) was plugged in. It is not one of your backup drives."
 msgstr ""
 
-#: gui/main.c:11216
+#: gui/main.c:11344
 #, c-format
 msgid "The drive at %ls was plugged in. It is not one of your backup drives."
 msgstr ""
 
-#: gui/main.c:11218
+#: gui/main.c:11346
 msgid ""
 "Set it up as a backup drive\n"
 "You name it first. BRODALF then makes its own folder on it and backs up to it. Nothing else on the drive is touched."
 msgstr ""
 
-#: gui/main.c:11221
+#: gui/main.c:11349
 msgid ""
 "Never ask about this drive\n"
 "Settings... can ask about it again."
 msgstr ""
 
-#: gui/main.c:11230
+#: gui/main.c:11358
 msgid "Use this drive for backups?"
 msgstr ""
 
-#: gui/main.c:11249
+#: gui/main.c:11380
 #, c-format
 msgid ""
 "Remove the half-written file BRODALF left on %ls?\n"
@@ -4557,22 +4577,22 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:11256 gui/main.c:14894
+#: gui/main.c:11387 gui/main.c:15025
 msgid "Remove them"
 msgstr ""
 
-#: gui/main.c:11256
+#: gui/main.c:11387
 msgid "Leave them"
 msgstr ""
 
-#: gui/main.c:11260
+#: gui/main.c:11391
 #, c-format
 msgid "Removed %lld half-written file from the drive."
 msgid_plural "Removed %lld half-written files from the drive."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:11298
+#: gui/main.c:11429
 #, c-format
 msgid ""
 "%ls holds a newer copy of this database: revision %lld, written to the drive %ls. The open database is revision %lld, saved %ls.\n"
@@ -4580,7 +4600,7 @@ msgid ""
 "The open one may be an older copy, for example one recovered from a drive that missed the last backups. Then backups made since are only in the drive's copy, and a restore from the open one misses them."
 msgstr ""
 
-#: gui/main.c:11304
+#: gui/main.c:11435
 #, c-format
 msgid ""
 "%ls holds a copy of this database that the open one did not save: revision %lld, written to the drive %ls. The open database is revision %lld, saved %ls.\n"
@@ -4588,34 +4608,34 @@ msgid ""
 "Another copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them."
 msgstr ""
 
-#: gui/main.c:11311
+#: gui/main.c:11442
 msgid ""
 "\n"
 "\n"
 "The drive also holds two different copies of that revision: two copies of this database were used separately."
 msgstr ""
 
-#: gui/main.c:11314
+#: gui/main.c:11445
 msgid ""
 "Recover from this drive\n"
 "BRODALF copies its database to this PC and opens it in place of the one open now. The open one stays on this PC as it is, and nothing on the drive is changed."
 msgstr ""
 
-#: gui/main.c:11316
+#: gui/main.c:11447
 msgid ""
 "Keep the open database\n"
 "BRODALF does not ask again until it is opened again."
 msgstr ""
 
-#: gui/main.c:11326
+#: gui/main.c:11457
 msgid "This drive has another copy of this database: recover from it?"
 msgstr ""
 
-#: gui/main.c:11327
+#: gui/main.c:11458
 msgid "This drive has a newer database: recover from it?"
 msgstr ""
 
-#: gui/main.c:11335
+#: gui/main.c:11466
 #, c-format
 msgid ""
 "%ls holds two different copies of this database at revision %lld: two copies of it were used separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups the other does not know of.\n"
@@ -4623,12 +4643,12 @@ msgid ""
 "Both stay on the drive; nothing was overwritten. To see what the other one holds, use File > Recover the database from a backup drive... and choose that drive."
 msgstr ""
 
-#: gui/main.c:11384
+#: gui/main.c:11515
 #, c-format
 msgid "Is %ls a copy of another disk?"
 msgstr ""
 
-#: gui/main.c:11387
+#: gui/main.c:11518
 #, c-format
 msgid ""
 "It is plugged in twice, at %ls and at %ls. One of the two disks is most likely a copy of the other, made by cloning it, and what BRODALF copies to one is not on the other. So its copies do not count until a check reads every copy on it.\n"
@@ -4636,62 +4656,62 @@ msgid ""
 "Unplug the disk you do not keep as this drive first. BRODALF cannot tell two disks with the same drive ID apart."
 msgstr ""
 
-#: gui/main.c:11394
+#: gui/main.c:11525
 msgid ""
 "It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, so its copies do not count until a check reads every copy on it."
 msgstr ""
 
-#: gui/main.c:11402
+#: gui/main.c:11533
 msgid ""
 "Check it now\n"
 "Reads every copy on it and changes nothing there. Its copies count again once that is done."
 msgstr ""
 
-#: gui/main.c:11403
+#: gui/main.c:11534
 msgid ""
 "Not now\n"
 "Its copies do not count until it is checked. Drives... has Check for it."
 msgstr ""
 
-#: gui/main.c:11439
+#: gui/main.c:11570
 #, c-format
 msgid "Its copies were last checked %ls."
 msgstr ""
 
-#: gui/main.c:11442
+#: gui/main.c:11573
 #, c-format
 msgid ""
 "Some of its copies were never checked since they were written, the oldest %ls."
 msgstr ""
 
-#: gui/main.c:11444
+#: gui/main.c:11575
 msgid "It holds no copies yet."
 msgstr ""
 
-#: gui/main.c:11445
+#: gui/main.c:11576
 #, c-format
 msgid "Check %ls now?"
 msgstr ""
 
-#: gui/main.c:11446
+#: gui/main.c:11577
 #, c-format
 msgid ""
 "Its copies count again, as they were when it went. %ls A check reads every copy on it and changes nothing there: copies found missing or damaged stop counting, and the next backup writes them again."
 msgstr ""
 
-#: gui/main.c:11450
+#: gui/main.c:11581
 msgid ""
 "Check it now\n"
 "Reads every copy on it and compares each one with its checksum."
 msgstr ""
 
-#: gui/main.c:11451
+#: gui/main.c:11582
 msgid ""
 "Not now\n"
 "Drives... has Check for it."
 msgstr ""
 
-#: gui/main.c:11490
+#: gui/main.c:11621
 #, c-format
 msgid ""
 "Is the disk just plugged in at %ls the drive %ls?\n"
@@ -4699,60 +4719,60 @@ msgid ""
 "BRODALF does not know the disk at %ls, while the test data on %ls waits to be read back. If it is that drive, it lost what BRODALF wrote to it to know it again: it failed the test, its copies stop counting, and nothing is backed up to it."
 msgstr ""
 
-#: gui/main.c:11494
+#: gui/main.c:11625
 msgid "It is that drive"
 msgstr ""
 
-#: gui/main.c:11494
+#: gui/main.c:11625
 msgid "It is another disk"
 msgstr ""
 
-#: gui/main.c:11497
+#: gui/main.c:11628
 #, c-format
 msgid ""
 "%ls failed the drive test: its test data could not be read back. Its copies do not count, and nothing is backed up to it. Use another drive."
 msgstr ""
 
-#: gui/main.c:11505
+#: gui/main.c:11636
 msgid ""
 "This is in the database file, but the disk did not confirm that it lasts."
 msgstr ""
 
-#: gui/main.c:11506
+#: gui/main.c:11637
 msgid "This is not saved yet: the database could not be saved."
 msgstr ""
 
-#: gui/main.c:11513 gui/main.c:15463 gui/main.c:15501 gui/main.c:15538 ...
+#: gui/main.c:11644 gui/main.c:15617 gui/main.c:15655 gui/main.c:15692 ...
 msgid "The drive could not be marked."
 msgstr ""
 
-#: gui/main.c:11544
+#: gui/main.c:11675
 #, c-format
 msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up an external or removable drive... and pick it."
 msgstr ""
 
-#: gui/main.c:11566
+#: gui/main.c:11697
 #, c-format
 msgid "Extra place found: %ls."
 msgstr ""
 
-#: gui/main.c:11567
+#: gui/main.c:11698
 #, c-format
 msgid "%ls is plugged in."
 msgstr ""
 
-#: gui/main.c:11569
+#: gui/main.c:11700
 msgid ""
 " It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., choose it and press Found it."
 msgstr ""
 
-#: gui/main.c:11574
+#: gui/main.c:11705
 msgid ""
 " It holds files for the restore that is waiting: press Restore... to continue it."
 msgstr ""
 
-#: gui/main.c:11600
+#: gui/main.c:11731
 #, c-format
 msgid ""
 "%ls is plugged in again, and its test data waits to be read back.\n"
@@ -4760,143 +4780,143 @@ msgid ""
 "Read it back now?"
 msgstr ""
 
-#: gui/main.c:11616
+#: gui/main.c:11747
 msgid "Temporary and partly downloaded files"
 msgstr ""
 
-#: gui/main.c:11617
+#: gui/main.c:11748
 msgid "System files"
 msgstr ""
 
-#: gui/main.c:11618
+#: gui/main.c:11749
 msgid "Caches and things a program can download or build again"
 msgstr ""
 
-#: gui/main.c:11663
+#: gui/main.c:11794
 #, c-format
 msgid "What to leave out in %ls"
 msgstr ""
 
-#: gui/main.c:11665
+#: gui/main.c:11796
 #, c-format
 msgid ""
 "Scans of %ls leave out what matches these, as well as what the list for every backup root (Settings) leaves out. One per line: * matches anything, ? one character, a line ending in / matches folders, a line starting with / is a path from the top of the root. A file now left out shows among the deleted files, for you to keep or forget."
 msgstr ""
 
-#: gui/main.c:11670
+#: gui/main.c:11801
 msgid "Clear"
 msgstr ""
 
-#: gui/main.c:11673
+#: gui/main.c:11804
 msgid ""
 "Scans of every backup root leave out files and folders that match these, one per line. * matches anything, ? one character. End a line with / for folders only (and everything in them). A line with / at the start or in the middle, like Photos/Exports/, is a path inside a backup root. Lines starting with # are notes."
 msgstr ""
 
-#: gui/main.c:11705
+#: gui/main.c:11836
 msgid "Could not save the list."
 msgstr ""
 
-#: gui/main.c:11724
+#: gui/main.c:11855
 msgid "The skip list changed. Scanning your backup roots again."
 msgstr ""
 
-#: gui/main.c:11737
+#: gui/main.c:11868
 msgid "Enter the passphrase to encrypt the database file."
 msgstr ""
 
-#: gui/main.c:11745
+#: gui/main.c:11876
 msgid "Could not change the database encryption."
 msgstr ""
 
-#: gui/main.c:11750
+#: gui/main.c:11881
 msgid ""
 "The database file is now encrypted. BRODALF will ask for the passphrase when it opens."
 msgstr ""
 
-#: gui/main.c:11751
+#: gui/main.c:11882
 msgid "The database file is no longer encrypted."
 msgstr ""
 
-#: gui/main.c:11752
+#: gui/main.c:11883
 msgid "So the database file is not encrypted: it stays as it was."
 msgstr ""
 
-#: gui/main.c:11753
+#: gui/main.c:11884
 msgid "So the database file stays encrypted, as it was."
 msgstr ""
 
-#: gui/main.c:11754
+#: gui/main.c:11885
 msgid ""
 "The database file is set to be encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:11756
+#: gui/main.c:11887
 msgid ""
 "The database file is set to be no longer encrypted, but it is not saved that way yet. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:11758
+#: gui/main.c:11889
 msgid ""
 "The database file is now written encrypted, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:11761
+#: gui/main.c:11892
 msgid ""
 "The database file is now written without encryption, but the disk did not confirm that it lasts: a power cut soon could bring back the file as it was. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:11765
+#: gui/main.c:11896
 msgid "The database file was not encrypted: the database could not be saved."
 msgstr ""
 
-#: gui/main.c:11766
+#: gui/main.c:11897
 msgid "The database file stays encrypted: the database could not be saved."
 msgstr ""
 
-#: gui/main.c:11769
+#: gui/main.c:11900
 msgid "Passphrase forgotten. BRODALF will ask for it again when it needs it."
 msgstr ""
 
-#: gui/main.c:11774
+#: gui/main.c:11905
 msgid ""
 "BRODALF asks again about every drive that is not a backup drive when it is plugged in."
 msgstr ""
 
-#: gui/main.c:11780 gui/main.c:12040
+#: gui/main.c:11911 gui/main.c:12171
 #, c-format
 msgid ""
 "Check copies not checked lately now reads the copies not checked in %d days, and new ones."
 msgstr ""
 
-#: gui/main.c:11781 gui/main.c:12041
+#: gui/main.c:11912 gui/main.c:12172
 msgid "Check copies not checked lately now reads every copy on the drive."
 msgstr ""
 
-#: gui/main.c:11789 gui/main.c:12032
+#: gui/main.c:11920 gui/main.c:12163
 #, c-format
 msgid ""
 "A plugged-in drive whose copies have not been checked in %d days offers a check."
 msgstr ""
 
-#: gui/main.c:11790 gui/main.c:12033
+#: gui/main.c:11921 gui/main.c:12164
 msgid "Drives never offer a check by themselves."
 msgstr ""
 
-#: gui/main.c:11799 gui/main.c:12025
+#: gui/main.c:11930 gui/main.c:12156
 #, c-format
 msgid "Backups now keep %d MB free on each drive for the database's copies."
 msgstr ""
 
-#: gui/main.c:11806 gui/main.c:12018
+#: gui/main.c:11937 gui/main.c:12149
 msgid ""
 "Jobs now let other programs come first: they may take longer while the PC is busy."
 msgstr ""
 
-#: gui/main.c:11807 gui/main.c:12019
+#: gui/main.c:11938 gui/main.c:12150
 msgid "Jobs now run at normal speed, even while other programs are busy."
 msgstr ""
 
-#: gui/main.c:11811
+#: gui/main.c:11942
 msgid ""
 "Back up to several drives at once?\n"
 "\n"
@@ -4907,321 +4927,321 @@ msgid ""
 "When it is off (as it starts), drives are backed up one after another."
 msgstr ""
 
-#: gui/main.c:11820 gui/main.c:12012
+#: gui/main.c:11951 gui/main.c:12143
 msgid "Backups to every plugged-in drive now write to all of them at once."
 msgstr ""
 
-#: gui/main.c:11821 gui/main.c:12013
+#: gui/main.c:11952 gui/main.c:12144
 msgid "Backups to every plugged-in drive now go one drive after another."
 msgstr ""
 
-#: gui/main.c:11861
+#: gui/main.c:11992
 msgid "This database has no passphrase, so nothing is encrypted."
 msgstr ""
 
-#: gui/main.c:11862
+#: gui/main.c:11993
 msgid "This database has a passphrase, and BRODALF has it now."
 msgstr ""
 
-#: gui/main.c:11863
+#: gui/main.c:11994
 msgid "This database has a passphrase. BRODALF asks for it when it needs it."
 msgstr ""
 
-#: gui/main.c:11864 gui/main.c:18772
+#: gui/main.c:11995 gui/main.c:18932
 msgid "Change the passphrase..."
 msgstr ""
 
-#: gui/main.c:11864 gui/main.c:17257 gui/main.c:18772 gui/brodalf.rc:60
+#: gui/main.c:11995 gui/main.c:17417 gui/main.c:18932 gui/brodalf.rc:60
 msgid "Set a passphrase..."
 msgstr ""
 
-#: gui/main.c:11917
+#: gui/main.c:12048
 #, c-format
 msgid "With this goal, %lld file is short of copies now."
 msgid_plural "With this goal, %lld files are short of copies now."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:11922
+#: gui/main.c:12053
 msgid "With this goal, every file has enough copies now."
 msgstr ""
 
-#: gui/main.c:11941
+#: gui/main.c:12072
 msgid "Copies go from 1 to 16."
 msgstr ""
 
-#: gui/main.c:11943
+#: gui/main.c:12074
 msgid "There cannot be more places than copies."
 msgstr ""
 
-#: gui/main.c:11992
+#: gui/main.c:12123
 msgid "Keep 1 to 16 copies of every file, in no more places than copies."
 msgstr ""
 
-#: gui/main.c:12005
+#: gui/main.c:12136
 #, c-format
 msgid "The goal is now %d copies of every file, in %d different places."
 msgstr ""
 
-#: gui/main.c:12006
+#: gui/main.c:12137
 #, c-format
 msgid "The goal is now %d copy of every file."
 msgid_plural "The goal is now %d copies of every file."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12049
+#: gui/main.c:12180
 msgid "Could not save the settings."
 msgstr ""
 
-#: gui/main.c:12090
+#: gui/main.c:12221
 msgid "256 MB"
 msgstr ""
 
-#: gui/main.c:12090
+#: gui/main.c:12221
 msgid "512 MB"
 msgstr ""
 
-#: gui/main.c:12090
+#: gui/main.c:12221
 msgid "1 GB"
 msgstr ""
 
-#: gui/main.c:12090
+#: gui/main.c:12221
 msgid "2 GB"
 msgstr ""
 
-#: gui/main.c:12094
+#: gui/main.c:12225
 msgid "Every 3 months"
 msgstr ""
 
-#: gui/main.c:12094
+#: gui/main.c:12225
 msgid "Every 6 months"
 msgstr ""
 
-#: gui/main.c:12094
+#: gui/main.c:12225
 msgid "Every year"
 msgstr ""
 
-#: gui/main.c:12096
+#: gui/main.c:12227
 #, c-format
 msgid "Every %d days"
 msgstr ""
 
-#: gui/main.c:12098
+#: gui/main.c:12229
 msgid "Copies not checked in a week"
 msgstr ""
 
-#: gui/main.c:12098
+#: gui/main.c:12229
 msgid "Copies not checked in a month"
 msgstr ""
 
-#: gui/main.c:12099
+#: gui/main.c:12230
 msgid "Copies not checked in 3 months"
 msgstr ""
 
-#: gui/main.c:12099
+#: gui/main.c:12230
 msgid "Every copy"
 msgstr ""
 
-#: gui/main.c:12101
+#: gui/main.c:12232
 #, c-format
 msgid "Copies not checked in %d days"
 msgstr ""
 
-#: gui/main.c:12110
+#: gui/main.c:12241
 #, c-format
 msgid "Ask again about the %d drive you said never to ask about"
 msgid_plural "Ask again about the %d drives you said never to ask about"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12410
+#: gui/main.c:12541
 #, c-format
 msgid ""
 "The folder you chose is inside the backup root %ls. The next backup would copy the sheet, recovery key and all, to your drives, and a drive that is not encrypted keeps it as a plain file for good. Anyone with that drive could then read your encrypted ones."
 msgstr ""
 
-#: gui/main.c:12416
+#: gui/main.c:12547
 msgid "Choose another folder"
 msgstr ""
 
-#: gui/main.c:12417
+#: gui/main.c:12548
 msgid ""
 "Save it here anyway\n"
 "Move the file out of the backup root, or delete it, before the next backup."
 msgstr ""
 
-#: gui/main.c:12428
+#: gui/main.c:12559
 msgid "Save the recovery key inside a backup root?"
 msgstr ""
 
-#: gui/main.c:12443
+#: gui/main.c:12574
 msgid ""
 "Put a new recovery key on it\n"
 "It opens your encrypted backups if the passphrase is lost. The key on any earlier sheet stops working."
 msgstr ""
 
-#: gui/main.c:12445
+#: gui/main.c:12576
 msgid "Leave the recovery key off"
 msgstr ""
 
-#: gui/main.c:12455
+#: gui/main.c:12586
 msgid "Put a recovery key on the sheet?"
 msgstr ""
 
-#: gui/main.c:12456
+#: gui/main.c:12587
 msgid ""
 "Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the passphrase."
 msgstr ""
 
-#: gui/main.c:12463
+#: gui/main.c:12594
 msgid "Enter the passphrase to make a recovery key."
 msgstr ""
 
-#: gui/main.c:12468
+#: gui/main.c:12599
 msgid "BRODALF recovery sheet.html"
 msgstr ""
 
-#: gui/main.c:12475
+#: gui/main.c:12606
 msgid "Web page (*.html)"
 msgstr ""
 
-#: gui/main.c:12479
+#: gui/main.c:12610
 msgid "Save the recovery sheet"
 msgstr ""
 
-#: gui/main.c:12497
+#: gui/main.c:12628
 msgid "No new recovery key was made: the key on your last sheet still works."
 msgstr ""
 
-#: gui/main.c:12498
+#: gui/main.c:12629
 msgid "No recovery key was made."
 msgstr ""
 
-#: gui/main.c:12517
+#: gui/main.c:12648
 msgid "Could not write the recovery sheet."
 msgstr ""
 
-#: gui/main.c:12520
+#: gui/main.c:12651
 msgid ""
 "No new recovery key was made: the key on your last sheet still works. Make the sheet again to get a new one."
 msgstr ""
 
-#: gui/main.c:12522
+#: gui/main.c:12653
 msgid "No recovery key was made. Make the sheet again to get one."
 msgstr ""
 
-#: gui/main.c:12532
+#: gui/main.c:12663
 msgid ""
 "Made a new recovery key. Drives that are not plugged in learn it at their next backup."
 msgstr ""
 
-#: gui/main.c:12533
+#: gui/main.c:12664
 msgid ""
 "If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose key would open nothing, is removed."
 msgstr ""
 
-#: gui/main.c:12535
+#: gui/main.c:12666
 msgid ""
 "If it cannot be saved, nothing is changed: no recovery key is made, and the new sheet, whose key would open nothing, is removed."
 msgstr ""
 
-#: gui/main.c:12537
+#: gui/main.c:12668
 msgid ""
 "The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. BRODALF tries again with your next change and when it closes; once it is saved, only the new key works."
 msgstr ""
 
-#: gui/main.c:12540
+#: gui/main.c:12671
 msgid ""
 "The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your next change and when it closes; once it is saved, the key works."
 msgstr ""
 
-#: gui/main.c:12543
+#: gui/main.c:12674
 msgid ""
 "The new recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file with the key on your last sheet. Keep both sheets. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:12546
+#: gui/main.c:12677
 msgid ""
 "The recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm that it lasts: a power cut soon could bring back the file without it. Keep the sheet. BRODALF tries again with your next change and when it closes."
 msgstr ""
 
-#: gui/main.c:12557
+#: gui/main.c:12688
 msgid ""
 "No new recovery key was made: the database could not be saved, so nothing was changed. The key on your last sheet still works. The sheet just written, whose key would open nothing, was removed."
 msgstr ""
 
-#: gui/main.c:12560
+#: gui/main.c:12691
 msgid ""
 "No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written, whose key would open nothing, was removed."
 msgstr ""
 
-#: gui/main.c:12564
+#: gui/main.c:12695
 #, c-format
 msgid ""
 "No recovery key was made: the database could not be saved, so nothing was changed. The file at %ls is no longer the sheet BRODALF just wrote, so it was left as it is. If you find that sheet, its key opens nothing: delete it, and do not keep it as a recovery sheet."
 msgstr ""
 
-#: gui/main.c:12570
+#: gui/main.c:12701
 #, c-format
 msgid ""
 "No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written at %ls holds a key that opens nothing, and it could not be removed: delete it, and do not keep it as a recovery sheet."
 msgstr ""
 
-#: gui/main.c:12583
+#: gui/main.c:12714
 #, c-format
 msgid ""
 "The new recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet, and keep your last sheet too, until the database is saved."
 msgstr ""
 
-#: gui/main.c:12585
+#: gui/main.c:12716
 #, c-format
 msgid ""
 "The recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it lasts. Keep this sheet."
 msgstr ""
 
-#: gui/main.c:12596
+#: gui/main.c:12727
 #, c-format
 msgid ""
 "The new recovery sheet is at %ls. Keep it, and keep your last sheet too, until the database is saved."
 msgstr ""
 
-#: gui/main.c:12598
+#: gui/main.c:12729
 #, c-format
 msgid "The recovery sheet is at %ls. Keep it until the database is saved."
 msgstr ""
 
-#: gui/main.c:12611
+#: gui/main.c:12742
 msgid ""
 "The sheet is open in your browser. Print it and keep it somewhere safe, away from the PC and the drives. Then delete the file: anyone who finds the recovery key can read your encrypted backups."
 msgstr ""
 
-#: gui/main.c:12759
+#: gui/main.c:12890
 #, c-format
 msgid "\"%ls\" does not hold its files"
 msgstr ""
 
-#: gui/main.c:12760
+#: gui/main.c:12891
 #, c-format
 msgid "\"%ls\" cannot be reached on the network"
 msgstr ""
 
-#: gui/main.c:12761
+#: gui/main.c:12892
 #, c-format
 msgid "Plug in the disk with \"%ls\""
 msgstr ""
 
-#: gui/main.c:12762
+#: gui/main.c:12893
 #, c-format
 msgid "Where is \"%ls\" now?"
 msgstr ""
 
-#: gui/main.c:12763
+#: gui/main.c:12894
 #, c-format
 msgid "\"%ls\" cannot be found"
 msgstr ""
 
-#: gui/main.c:12765
+#: gui/main.c:12896
 #, c-format
 msgid ""
 "%ls is there, but %lld of the %lld files BRODALF knows in it is not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives."
@@ -5230,31 +5250,31 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12775
+#: gui/main.c:12906
 #, c-format
 msgid ""
 "%ls is on the network share %ls, which cannot be reached now, for example while this PC is away from that network. Connect to it and scan again. Nothing in it is marked deleted."
 msgstr ""
 
-#: gui/main.c:12779
+#: gui/main.c:12910
 #, c-format
 msgid ""
 "%ls is on %ls, and no disk is plugged in as %ls now. Plug that disk in and scan again. Nothing in it is marked deleted."
 msgstr ""
 
-#: gui/main.c:12782
+#: gui/main.c:12913
 #, c-format
 msgid ""
 "BRODALF backs up %ls. If you moved this backup root, choose where it is now. Its files keep their copies and history."
 msgstr ""
 
-#: gui/main.c:12785
+#: gui/main.c:12916
 #, c-format
 msgid ""
 "%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history."
 msgstr ""
 
-#: gui/main.c:12791
+#: gui/main.c:12922
 #, c-format
 msgid ""
 "\n"
@@ -5267,26 +5287,26 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12796
+#: gui/main.c:12927
 #, c-format
 msgid " %d more is not listed here."
 msgid_plural " %d more are not listed here."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12805
+#: gui/main.c:12936
 msgid ""
 "Skip it until the disk is plugged in\n"
 "BRODALF stops asking about this backup root. Once the disk is back, the next scan backs it up as usual."
 msgstr ""
 
-#: gui/main.c:12809
+#: gui/main.c:12940
 msgid ""
 "Wait until it can be reached\n"
 "BRODALF stops asking about this backup root. Once the network share can be reached again, the next scan backs it up as usual."
 msgstr ""
 
-#: gui/main.c:12813
+#: gui/main.c:12944
 #, c-format
 msgid ""
 "Use %ls\n"
@@ -5297,47 +5317,47 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12820
+#: gui/main.c:12951
 msgid "Choose where it is now..."
 msgstr ""
 
-#: gui/main.c:12820
+#: gui/main.c:12951
 msgid "It is somewhere else: choose where..."
 msgstr ""
 
-#: gui/main.c:12823
+#: gui/main.c:12954
 msgid ""
 "Restore it from my backup drives...\n"
 "BRODALF says which drives to plug in, then puts the files in a folder you choose."
 msgstr ""
 
-#: gui/main.c:12828
+#: gui/main.c:12959
 msgid ""
 "The files really were deleted\n"
 "The next scan marks them deleted. Their copies stay on your backup drives."
 msgstr ""
 
-#: gui/main.c:12832
+#: gui/main.c:12963
 msgid "Leave it where it is"
 msgstr ""
 
-#: gui/main.c:12833
+#: gui/main.c:12964
 msgid ""
 "Leave it for now\n"
 "Its files are not marked deleted. The next scan asks again."
 msgstr ""
 
-#: gui/main.c:12854
+#: gui/main.c:12985
 #, c-format
 msgid "Backup root \"%ls\" waits until its network share can be reached"
 msgstr ""
 
-#: gui/main.c:12855
+#: gui/main.c:12986
 #, c-format
 msgid "Backup root \"%ls\" waits for its disk to be plugged in"
 msgstr ""
 
-#: gui/main.c:12862
+#: gui/main.c:12993
 #, c-format
 msgid ""
 "Mark %lld file of \"%ls\" deleted?\n"
@@ -5350,15 +5370,15 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:12867
+#: gui/main.c:12998
 msgid "Mark them deleted"
 msgstr ""
 
-#: gui/main.c:12873
+#: gui/main.c:13004
 msgid "Choose where this backup root is now."
 msgstr ""
 
-#: gui/main.c:12882
+#: gui/main.c:13013
 #, c-format
 msgid ""
 "%ls is empty. If BRODALF backs up this folder, every file of \"%ls\" will look deleted.\n"
@@ -5368,51 +5388,51 @@ msgid ""
 "Use this empty folder anyway?"
 msgstr ""
 
-#: gui/main.c:12886
+#: gui/main.c:13017
 msgid "Use it anyway"
 msgstr ""
 
-#: gui/main.c:12893 gui/main.c:12984 gui/main.c:13059
+#: gui/main.c:13024 gui/main.c:13115 gui/main.c:13190
 #, c-format
 msgid "Backup root \"%ls\" is now at %ls"
 msgstr ""
 
-#: gui/main.c:12900 gui/main.c:12989 gui/main.c:13065
+#: gui/main.c:13031 gui/main.c:13120 gui/main.c:13196
 msgid "That folder cannot be used."
 msgstr ""
 
-#: gui/main.c:12959
+#: gui/main.c:13090
 #, c-format
 msgid "Which folder is \"%ls\"?"
 msgstr ""
 
-#: gui/main.c:12960
+#: gui/main.c:13091
 #, c-format
 msgid ""
 "When %ls was not there, BRODALF found the files of this backup root in %ls and backs that folder up now. %ls is back and holds the files too. Only one of the two is backed up: changes made in the other are not."
 msgstr ""
 
-#: gui/main.c:12964
+#: gui/main.c:13095
 #, c-format
 msgid ""
 "Back up %ls\n"
 "That is the real folder: the backup root goes back there."
 msgstr ""
 
-#: gui/main.c:12965
+#: gui/main.c:13096
 #, c-format
 msgid ""
 "Keep backing up %ls\n"
 "BRODALF stops asking about the old folder."
 msgstr ""
 
-#: gui/main.c:12966
+#: gui/main.c:13097
 msgid ""
 "Not now\n"
 "The next scan asks again."
 msgstr ""
 
-#: gui/main.c:13052
+#: gui/main.c:13183
 #, c-format
 msgid ""
 "Back up this folder as \"%ls\" from now on?\n"
@@ -5420,20 +5440,20 @@ msgid ""
 "Every file of \"%ls\" that has a copy is restored in %ls, and BRODALF could not find it at its old place, %ls. If you say yes, BRODALF backs up %ls as \"%ls\": its files keep their versions and their copies on your drives."
 msgstr ""
 
-#: gui/main.c:13056
+#: gui/main.c:13187
 msgid "Back it up from here"
 msgstr ""
 
-#: gui/main.c:13084
+#: gui/main.c:13215
 msgid "Select the backup root in the list first."
 msgstr ""
 
-#: gui/main.c:13114
+#: gui/main.c:13245
 #, c-format
 msgid "%ls is already backed up, as the backup root %ls."
 msgstr ""
 
-#: gui/main.c:13147 gui/main.c:24053
+#: gui/main.c:13278 gui/main.c:24214
 #, c-format
 msgid ""
 "\n"
@@ -5444,7 +5464,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13151
+#: gui/main.c:13282
 #, c-format
 msgid ""
 "Back up all of %ls, with the backup root inside it?\n"
@@ -5461,13 +5481,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13158
+#: gui/main.c:13289
 msgid "Make it part of the new root"
 msgid_plural "Make them part of the new root"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13167
+#: gui/main.c:13298
 #, c-format
 msgid ""
 "New backup root: %ls. The backup root that was inside it is now part of it:%ls"
@@ -5476,12 +5496,12 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13181
+#: gui/main.c:13312
 msgid ""
 "Choose a folder to back up. BRODALF will scan it and keep track of every file inside."
 msgstr ""
 
-#: gui/main.c:13187 gui/main.c:24014
+#: gui/main.c:13318 gui/main.c:24175
 #, c-format
 msgid ""
 "Back up %ls instead?\n"
@@ -5489,113 +5509,113 @@ msgid ""
 "%ls is a link to %ls. BRODALF does not follow links, so nothing would be backed up through it."
 msgstr ""
 
-#: gui/main.c:13215 gui/main.c:16239
+#: gui/main.c:13346 gui/main.c:16399
 #, c-format
 msgid "New backup root: %ls"
 msgstr ""
 
-#: gui/main.c:13260
+#: gui/main.c:13391
 #, c-format
 msgid "%lld copy, last checked %ls"
 msgid_plural "%lld copies, last checked %ls"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13266
+#: gui/main.c:13397
 #, c-format
 msgid "extra place, %lld starred file to copy (%ls)"
 msgid_plural "extra place, %lld starred files to copy (%ls)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13270
+#: gui/main.c:13401
 msgid "extra place, its starred files are up to date"
 msgstr ""
 
-#: gui/main.c:13275
+#: gui/main.c:13406
 #, c-format
 msgid "%lld file to copy, %ls (%ls free)"
 msgid_plural "%lld files to copy, %ls (%ls free)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13281
+#: gui/main.c:13412
 #, c-format
 msgid "up to date as of the scan %ls (%ls free)"
 msgstr ""
 
-#: gui/main.c:13283
+#: gui/main.c:13414
 #, c-format
 msgid "up to date (%ls free)"
 msgstr ""
 
-#: gui/main.c:13285
+#: gui/main.c:13416
 #, c-format
 msgid "%ls free"
 msgstr ""
 
-#: gui/main.c:13287
+#: gui/main.c:13418
 msgid ", encrypted, names hidden"
 msgstr ""
 
-#: gui/main.c:13287
+#: gui/main.c:13418
 msgid ", encrypted"
 msgstr ""
 
-#: gui/main.c:13296
+#: gui/main.c:13427
 msgid ", then "
 msgstr ""
 
-#: gui/main.c:13319
+#: gui/main.c:13450
 #, c-format
 msgid "Every plugged-in drive at once (%ls): %lld file to copy"
 msgid_plural "Every plugged-in drive at once (%ls): %lld files to copy"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13322
+#: gui/main.c:13453
 #, c-format
 msgid "Every plugged-in drive, one after another (%ls): %lld file to copy"
 msgid_plural "Every plugged-in drive, one after another (%ls): %lld files to copy"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13333
+#: gui/main.c:13464
 #, c-format
 msgid ""
 "Scan first, then back up to every plugged-in drive (the last scan was %ls)"
 msgstr ""
 
-#: gui/main.c:13334
+#: gui/main.c:13465
 #, c-format
 msgid "Scan first, then back up (the last scan was %ls)"
 msgstr ""
 
-#: gui/main.c:13341
+#: gui/main.c:13472
 msgid "Another drive or folder..."
 msgstr ""
 
-#: gui/main.c:13367
+#: gui/main.c:13498
 msgid "Choose the drive (or a folder on it) to back up to."
 msgstr ""
 
-#: gui/main.c:13396
+#: gui/main.c:13527
 #, c-format
 msgid ""
 "The same model, serial number and size as this disk. Last plugged in %ls."
 msgstr ""
 
-#: gui/main.c:13398
+#: gui/main.c:13529
 #, c-format
 msgid "%ls. Last plugged in %ls."
 msgstr ""
 
-#: gui/main.c:13400
+#: gui/main.c:13531
 #, c-format
 msgid "Last plugged in %ls."
 msgstr ""
 
-#: gui/main.c:13401
+#: gui/main.c:13532
 #, c-format
 msgid ""
 "%ls\n"
@@ -5606,37 +5626,37 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13409
+#: gui/main.c:13540
 msgid ""
 "No, set it up as a new drive\n"
 "The drives above keep counting their copies until you mark one lost."
 msgstr ""
 
-#: gui/main.c:13417
+#: gui/main.c:13548
 #, c-format
 msgid ""
 "The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone, but they still count toward the copies you want until it is set up again as that drive. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched."
 msgstr ""
 
-#: gui/main.c:13432
+#: gui/main.c:13563
 msgid "Is this disk your drive below, wiped?"
 msgid_plural "Is this disk one of your drives below, wiped?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13554
+#: gui/main.c:13685
 #, c-format
 msgid ""
 "This database's folder is not on the disk at %ls, so it cannot be %ls with its copies. Nothing was changed."
 msgstr ""
 
-#: gui/main.c:13558
+#: gui/main.c:13689
 #, c-format
 msgid ""
 "The disk at %ls was not set up again as %ls, and nothing was changed: %ls"
 msgstr ""
 
-#: gui/main.c:13570
+#: gui/main.c:13701
 #, c-format
 msgid ""
 "%ls is known again at %ls: its drive ID file was written back. Its %lld copy keeps counting, and is due to be read back."
@@ -5645,7 +5665,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13589
+#: gui/main.c:13720
 #, c-format
 msgid ""
 "Read back the %lld copy on %ls now?\n"
@@ -5658,21 +5678,21 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13594 gui/main.c:21047
+#: gui/main.c:13725 gui/main.c:21207
 msgid "Read back now"
 msgstr ""
 
-#: gui/main.c:13595
+#: gui/main.c:13726
 msgid ""
 "The copies were not read back now. Check drive... reads them when you choose."
 msgstr ""
 
-#: gui/main.c:13618
+#: gui/main.c:13749
 #, c-format
 msgid "Is this disk %ls?"
 msgstr ""
 
-#: gui/main.c:13620
+#: gui/main.c:13751
 #, c-format
 msgid ""
 "%ls\n"
@@ -5685,35 +5705,35 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13622 gui/main.c:13727
+#: gui/main.c:13753 gui/main.c:13858
 msgid ""
 "The disk still has BRODALF's folder for this database, with the copies in it. Only its drive ID file was damaged, and it is moved aside now, so BRODALF cannot tell which drive the disk is."
 msgstr ""
 
-#: gui/main.c:13624 gui/main.c:13729
+#: gui/main.c:13755 gui/main.c:13860
 msgid ""
 "The disk has BRODALF's folder for this database, with the copies in it, but no drive ID file, so BRODALF cannot tell which drive the disk is."
 msgstr ""
 
-#: gui/main.c:13628
+#: gui/main.c:13759
 msgid ""
 "It is that drive, with its copies\n"
 "Its drive ID file is written back. Its copies keep counting; each is due to be read back, which BRODALF then offers. Nothing else on the disk is touched."
 msgstr ""
 
-#: gui/main.c:13630
+#: gui/main.c:13761
 msgid ""
 "It is that drive, but wiped\n"
 "Its copies stop counting, and backups copy those files to it again."
 msgstr ""
 
-#: gui/main.c:13631
+#: gui/main.c:13762
 msgid ""
 "It is another disk: set it up as a new drive\n"
 "The copies in BRODALF's folder on it stay there, but count for no drive."
 msgstr ""
 
-#: gui/main.c:13705
+#: gui/main.c:13836
 #, c-format
 msgid ""
 "%ls\n"
@@ -5724,47 +5744,47 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13721
+#: gui/main.c:13852
 msgid ""
 "None of these: set it up as a new drive\n"
 "The copies in BRODALF's folder on it stay there, but count for no drive."
 msgstr ""
 
-#: gui/main.c:13723
+#: gui/main.c:13854
 msgid ""
 "Set it up as a new drive\n"
 "The copies in BRODALF's folder on it stay there, but count for no drive."
 msgstr ""
 
-#: gui/main.c:13731
+#: gui/main.c:13862
 msgid " If it is one of these drives, choose it."
 msgstr ""
 
-#: gui/main.c:13732
+#: gui/main.c:13863
 msgid ""
 " None of your drives that are not plugged in now could be it: none has its name or size."
 msgstr ""
 
-#: gui/main.c:13739
+#: gui/main.c:13870
 #, c-format
 msgid "Which drive is the disk at %ls?"
 msgstr ""
 
-#: gui/main.c:13813
+#: gui/main.c:13944
 msgid "Backup drive"
 msgstr ""
 
-#: gui/main.c:13836
+#: gui/main.c:13967
 #, c-format
 msgid ""
 "Another drive or extra place is already called \"%ls\". Give this one another name."
 msgstr ""
 
-#: gui/main.c:13840
+#: gui/main.c:13971
 msgid "Enter the passphrase to set up an encrypted drive."
 msgstr ""
 
-#: gui/main.c:13889
+#: gui/main.c:14020
 #, c-format
 msgid ""
 "Restore among the copies on a backup drive?\n"
@@ -5772,7 +5792,7 @@ msgid ""
 "That folder is in %ls, where BRODALF keeps the copies on a backup drive. Restored files do not belong there: choose a folder outside it."
 msgstr ""
 
-#: gui/main.c:13894
+#: gui/main.c:14025
 #, c-format
 msgid ""
 "Restore into a backup root?\n"
@@ -5780,11 +5800,11 @@ msgid ""
 "That folder is in the backup root %ls. What is restored there is backed up again, as new files, by the next backup."
 msgstr ""
 
-#: gui/main.c:13898
+#: gui/main.c:14029
 msgid "Restore there anyway"
 msgstr ""
 
-#: gui/main.c:13911
+#: gui/main.c:14042
 #, c-format
 msgid ""
 "%lld file is already where a restored file would go. What should the restore do with it?"
@@ -5793,35 +5813,35 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13914
+#: gui/main.c:14045
 #, c-format
 msgid ""
 "In %ls, other files already have the names of files being restored. BRODALF never overwrites anything."
 msgstr ""
 
-#: gui/main.c:13918
+#: gui/main.c:14049
 #, c-format
 msgid ""
 "Keep both\n"
 "Each file is restored beside the one there, with \"(restored %ls)\" added to its name."
 msgstr ""
 
-#: gui/main.c:13920
+#: gui/main.c:14051
 msgid ""
 "Leave them alone\n"
 "The restore skips them and lists them on the Restore tab, to compare."
 msgstr ""
 
-#: gui/main.c:13947
+#: gui/main.c:14078
 msgid ""
 "Everything here is already restored in that folder. BRODALF compared each file there with its backup, and none has changed since."
 msgstr ""
 
-#: gui/main.c:13950
+#: gui/main.c:14081
 msgid "There are no files here to restore."
 msgstr ""
 
-#: gui/main.c:13952
+#: gui/main.c:14083
 #, c-format
 msgid "%lld file here has no copy on any drive, so it cannot be restored."
 msgid_plural ""
@@ -5829,11 +5849,11 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13969
+#: gui/main.c:14100
 msgid "Select a backup root, a folder inside it, or a file to restore."
 msgstr ""
 
-#: gui/main.c:13987
+#: gui/main.c:14118
 #, c-format
 msgid ""
 "Also restore %lld file that was deleted from it?\n"
@@ -5846,25 +5866,25 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:13992
+#: gui/main.c:14123
 msgid "Restore them too"
 msgstr ""
 
-#: gui/main.c:13992
+#: gui/main.c:14123
 msgid "Only the files there now"
 msgstr ""
 
-#: gui/main.c:13999 gui/main.c:14399
+#: gui/main.c:14130 gui/main.c:14530
 msgid ""
 "Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten."
 msgstr ""
 
-#: gui/main.c:14000 gui/main.c:14398
+#: gui/main.c:14131 gui/main.c:14529
 msgid ""
 "Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."
 msgstr ""
 
-#: gui/main.c:14031
+#: gui/main.c:14162
 #, c-format
 msgid ""
 "Restoring %lld file needs these drives:\n"
@@ -5877,11 +5897,11 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14032
+#: gui/main.c:14163
 msgid "    (none)\n"
 msgstr ""
 
-#: gui/main.c:14034
+#: gui/main.c:14165
 #, c-format
 msgid ""
 "\n"
@@ -5892,7 +5912,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14036
+#: gui/main.c:14167
 #, c-format
 msgid ""
 "\n"
@@ -5903,7 +5923,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14042
+#: gui/main.c:14173
 #, c-format
 msgid ""
 "\n"
@@ -5914,13 +5934,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14048
+#: gui/main.c:14179
 msgid ""
 "\n"
 "BRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press Restore... again to continue with its files.\n"
 msgstr ""
 
-#: gui/main.c:14083
+#: gui/main.c:14214
 #, c-format
 msgid ""
 "A restore into %ls is waiting for these drives:\n"
@@ -5928,40 +5948,40 @@ msgid ""
 "%ls"
 msgstr ""
 
-#: gui/main.c:14084
+#: gui/main.c:14215
 msgid "    (none: it can finish now)\n"
 msgstr ""
 
-#: gui/main.c:14088
+#: gui/main.c:14219
 msgid ""
 "Continue the restore\n"
 "Restores what the drives plugged in now hold."
 msgstr ""
 
-#: gui/main.c:14089
+#: gui/main.c:14220
 msgid ""
 "Restore something else\n"
 "The waiting restore is forgotten."
 msgstr ""
 
-#: gui/main.c:14099
+#: gui/main.c:14230
 msgid "Continue the restore that is waiting?"
 msgstr ""
 
-#: gui/main.c:14151
+#: gui/main.c:14282
 msgid "Never backed up"
 msgstr ""
 
-#: gui/main.c:14152
+#: gui/main.c:14283
 msgid "New"
 msgstr ""
 
-#: gui/main.c:14225
+#: gui/main.c:14356
 msgid ""
 "No files have been deleted from your backup roots. When one is, it shows here with the drives that still hold it, until you choose what to do with it."
 msgstr ""
 
-#: gui/main.c:14229
+#: gui/main.c:14360
 #, c-format
 msgid "%lld file deleted from your backup roots%ls."
 msgid_plural ""
@@ -5969,43 +5989,43 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14231
+#: gui/main.c:14362
 msgid " (only the first ones are listed)"
 msgstr ""
 
-#: gui/main.c:14232
+#: gui/main.c:14363
 #, c-format
 msgid "%lld is new."
 msgid_plural "%lld are new."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14234
+#: gui/main.c:14365
 msgid ""
 "Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted)."
 msgstr ""
 
-#: gui/main.c:14250
+#: gui/main.c:14381
 msgid "Last seen"
 msgstr ""
 
-#: gui/main.c:14250
+#: gui/main.c:14381
 msgid "On drives"
 msgstr ""
 
-#: gui/main.c:14262
+#: gui/main.c:14393
 msgid "Select one or more files in the list first."
 msgstr ""
 
-#: gui/main.c:14281
+#: gui/main.c:14412
 msgid "Could not record that."
 msgstr ""
 
-#: gui/main.c:14291
+#: gui/main.c:14422
 msgid "Select the files to forget first."
 msgstr ""
 
-#: gui/main.c:14295
+#: gui/main.c:14426
 #, c-format
 msgid ""
 "Forget %d deleted file?\n"
@@ -6018,22 +6038,22 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14300
+#: gui/main.c:14431
 msgid "Forget"
 msgstr ""
 
-#: gui/main.c:14313
+#: gui/main.c:14444
 msgid "Could not forget them."
 msgstr ""
 
-#: gui/main.c:14317
+#: gui/main.c:14448
 #, c-format
 msgid "Forgot %lld deleted file. Its copies stay on the drives."
 msgid_plural "Forgot %lld deleted files. Their copies stay on the drives."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14428
+#: gui/main.c:14559
 #, c-format
 msgid ""
 "Restoring %lld deleted file needs these drives:\n"
@@ -6044,29 +6064,29 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14437
+#: gui/main.c:14568
 msgid ""
 "\n"
 "BRODALF restores what the plugged-in drives hold now. For the rest, plug in another drive and restore them again from Deleted files.\n"
 msgstr ""
 
-#: gui/main.c:14471
+#: gui/main.c:14602
 msgid "Restoring deleted files."
 msgstr ""
 
-#: gui/main.c:14483
+#: gui/main.c:14614
 msgid ""
 "Choose the folder to put this version in. It keeps the file's own name; nothing there is overwritten."
 msgstr ""
 
-#: gui/main.c:14509
+#: gui/main.c:14640
 #, c-format
 msgid ""
 "Restore it beside the file there\n"
 "As \"%ls\", in the same folder. Nothing is overwritten."
 msgstr ""
 
-#: gui/main.c:14510
+#: gui/main.c:14641
 #, c-format
 msgid ""
 "Restore all %d beside the files there\n"
@@ -6077,92 +6097,92 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:14524
+#: gui/main.c:14655
 msgid ""
 "Restore it to another folder...\n"
 "It keeps its own name there."
 msgstr ""
 
-#: gui/main.c:14533
+#: gui/main.c:14664
 msgid "Where should this file be restored?"
 msgstr ""
 
-#: gui/main.c:14890
+#: gui/main.c:15021
 msgid "Copies of files in use were left in a temporary folder"
 msgstr ""
 
-#: gui/main.c:14891
+#: gui/main.c:15022
 #, c-format
 msgid ""
 "A BRODALF that was ended before it could clean up left the copies it read files in use from: %ls in %ls. Nothing needs them: your files and your backups are not in there."
 msgstr ""
 
-#: gui/main.c:14908
+#: gui/main.c:15050
 #, c-format
 msgid ""
 "Removed the copies of files in use that an earlier BRODALF left (%ls)."
 msgstr ""
 
-#: gui/main.c:14910
+#: gui/main.c:15052
 #, c-format
 msgid ""
 "BRODALF stopped removing the copies of files in use that an earlier BRODALF left in %ls: the folder was not as BRODALF made it any more, so nothing more in it was deleted. Look at it before you delete it yourself."
 msgstr ""
 
-#: gui/main.c:14917
+#: gui/main.c:15059
 #, c-format
 msgid ""
 "Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing needs it."
 msgstr ""
 
-#: gui/main.c:14977
+#: gui/main.c:15119
 msgid "No files are in use any more."
 msgstr ""
 
-#: gui/main.c:14999
+#: gui/main.c:15132 gui/main.c:15153
 msgid "Could not write the list of files in use."
 msgstr ""
 
-#: gui/main.c:15006
+#: gui/main.c:15160
 msgid "Asking Windows for administrator permission to take a shadow copy..."
 msgstr ""
 
-#: gui/main.c:15019
+#: gui/main.c:15173
 msgid ""
 "Without administrator permission the files in use stay as they were last backed up."
 msgstr ""
 
-#: gui/main.c:15022
+#: gui/main.c:15176
 #, c-format
 msgid "Could not start the shadow copy helper (Windows error %lu)."
 msgstr ""
 
-#: gui/main.c:15052
+#: gui/main.c:15206
 #, c-format
 msgid "%d file outside your backup roots was left alone."
 msgid_plural "%d files outside your backup roots were left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15058
+#: gui/main.c:15212
 #, c-format
 msgid "The shadow copy did not work: %ls"
 msgstr ""
 
-#: gui/main.c:15058
+#: gui/main.c:15212
 msgid "no reason was given (see the app log)"
 msgstr ""
 
-#: gui/main.c:15063
+#: gui/main.c:15217
 #, c-format
 msgid "Read %d of %d files in use from a shadow copy. Scanning them now."
 msgstr ""
 
-#: gui/main.c:15098
+#: gui/main.c:15252
 msgid "No files were in use by another program at the last scan or backup."
 msgstr ""
 
-#: gui/main.c:15104
+#: gui/main.c:15258
 #, c-format
 msgid ""
 "%d file (%ls) is in use by another program, so BRODALF could not read it:\n"
@@ -6173,12 +6193,12 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15112
+#: gui/main.c:15266
 #, c-format
 msgid "    ... and %d more\n"
 msgstr ""
 
-#: gui/main.c:15116
+#: gui/main.c:15270
 msgid ""
 "\n"
 "You can close the program that has it open (an email program often keeps its mail files open) and scan again. Or Windows can take a shadow copy of the drive, a snapshot no program holds open, and BRODALF can read it from that. Windows will ask for administrator permission.\n"
@@ -6192,7 +6212,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15124
+#: gui/main.c:15278
 msgid ""
 "\n"
 "The shadow copy could not read it either. Close the program that has it open, then press Scan now, and Back up if you were backing up."
@@ -6202,513 +6222,513 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15163
+#: gui/main.c:15317
 #, c-format
 msgid "Marked %ls: its copies do not count"
 msgstr ""
 
-#: gui/main.c:15164
+#: gui/main.c:15318
 #, c-format
 msgid "Plugged in now at %ls, %ls free"
 msgstr ""
 
-#: gui/main.c:15165
+#: gui/main.c:15319
 #, c-format
 msgid "Not plugged in. %ls free when last seen (%ls)"
 msgstr ""
 
-#: gui/main.c:15166 gui/main.c:19781
+#: gui/main.c:15320 gui/main.c:19941
 msgid "Not plugged in"
 msgstr ""
 
-#: gui/main.c:15169
+#: gui/main.c:15323
 msgid "Its test data waits to be read back"
 msgstr ""
 
-#: gui/main.c:15171
+#: gui/main.c:15325
 msgid "Failed the drive test: its copies do not count"
 msgstr ""
 
-#: gui/main.c:15173
+#: gui/main.c:15327
 msgid "Back up to it now"
 msgstr ""
 
-#: gui/main.c:15174
+#: gui/main.c:15328
 msgid "Check every copy on it"
 msgstr ""
 
-#: gui/main.c:15175 gui/main.c:17211
+#: gui/main.c:15329 gui/main.c:17371
 msgid "Check copies not checked lately"
 msgstr ""
 
-#: gui/main.c:15177
+#: gui/main.c:15331
 msgid "Compress the copies on it..."
 msgstr ""
 
-#: gui/main.c:15181
+#: gui/main.c:15335
 msgid "Read back or remove the test data..."
 msgstr ""
 
-#: gui/main.c:15181
+#: gui/main.c:15335
 msgid "Test the drive..."
 msgstr ""
 
-#: gui/main.c:15184
+#: gui/main.c:15338
 msgid "Plugged in again but not found, or in another folder now..."
 msgstr ""
 
-#: gui/main.c:15185
+#: gui/main.c:15339
 msgid "It is in another folder now: find it..."
 msgstr ""
 
-#: gui/main.c:15187
+#: gui/main.c:15341
 msgid "Where it stands, name, where it is kept, hardware details..."
 msgstr ""
 
-#: gui/main.c:15188
+#: gui/main.c:15342
 msgid "Found it: count its copies again"
 msgstr ""
 
-#: gui/main.c:15188
+#: gui/main.c:15342
 msgid "Mark it lost or broken..."
 msgstr ""
 
-#: gui/main.c:15191
+#: gui/main.c:15345
 msgid "  - marked lost or broken"
 msgstr ""
 
-#: gui/main.c:15191
+#: gui/main.c:15345
 msgid "  - found"
 msgstr ""
 
-#: gui/main.c:15205
+#: gui/main.c:15359
 msgid "No backup drives yet"
 msgstr ""
 
-#: gui/main.c:15207
+#: gui/main.c:15361
 msgid "Set up an external or removable drive..."
 msgstr ""
 
-#: gui/main.c:15208
+#: gui/main.c:15362
 msgid "Add an extra place for starred files..."
 msgstr ""
 
-#: gui/main.c:15209 gui/main.c:17201 gui/main.c:17209 gui/main.c:19453
+#: gui/main.c:15363 gui/main.c:17361 gui/main.c:17369 gui/main.c:19613
 msgid "Back up to every plugged-in drive"
 msgstr ""
 
-#: gui/main.c:15210
+#: gui/main.c:15364
 msgid "All drives..."
 msgstr ""
 
-#: gui/main.c:15211 gui/main.c:17217
+#: gui/main.c:15365 gui/main.c:17377
 msgid "Status of every drive..."
 msgstr ""
 
-#: gui/main.c:15212
+#: gui/main.c:15366
 msgid "Files at risk, and which drive to plug in..."
 msgstr ""
 
-#: gui/main.c:15220 gui/main.c:21779
+#: gui/main.c:15374 gui/main.c:21939
 msgid "&New database..."
 msgstr ""
 
-#: gui/main.c:15221
+#: gui/main.c:15375
 msgid "&Open database..."
 msgstr ""
 
-#: gui/main.c:15222
+#: gui/main.c:15376
 msgid "&Recover the database from a backup drive..."
 msgstr ""
 
-#: gui/main.c:15224
+#: gui/main.c:15378
 msgid "&Print a recovery sheet..."
 msgstr ""
 
-#: gui/main.c:15225
+#: gui/main.c:15379
 msgid "&Export the file list (CSV)..."
 msgstr ""
 
-#: gui/main.c:15227
+#: gui/main.c:15381
 msgid "E&xit"
 msgstr ""
 
-#: gui/main.c:15228
+#: gui/main.c:15382
 msgid "&File"
 msgstr ""
 
-#: gui/main.c:15231
+#: gui/main.c:15385
 msgid "&Primary Database"
 msgstr ""
 
-#: gui/main.c:15231
+#: gui/main.c:15385
 msgid "&Next backup"
 msgstr ""
 
-#: gui/main.c:15231
+#: gui/main.c:15385
 msgid "L&ocal backups"
 msgstr ""
 
-#: gui/main.c:15232
+#: gui/main.c:15386
 msgid "&Starred files and extra places"
 msgstr ""
 
-#: gui/main.c:15232
+#: gui/main.c:15386
 msgid "&Encryption"
 msgstr ""
 
-#: gui/main.c:15232
+#: gui/main.c:15386
 msgid "Res&tore"
 msgstr ""
 
-#: gui/main.c:15238
+#: gui/main.c:15392
 msgid "Ne&xt tab"
 msgstr ""
 
-#: gui/main.c:15239
+#: gui/main.c:15393
 msgid "Pre&vious tab"
 msgstr ""
 
-#: gui/main.c:15241
+#: gui/main.c:15395
 msgid "&Find a file or folder"
 msgstr ""
 
-#: gui/main.c:15242
+#: gui/main.c:15396
 msgid "Status of every &drive..."
 msgstr ""
 
-#: gui/main.c:15243
+#: gui/main.c:15397
 msgid "Files at ris&k, and which drive to plug in..."
 msgstr ""
 
-#: gui/main.c:15244
+#: gui/main.c:15398
 msgid "Lar&gest files..."
 msgstr ""
 
-#: gui/main.c:15245
+#: gui/main.c:15399
 msgid "Older &versions using the most space..."
 msgstr ""
 
-#: gui/main.c:15246
+#: gui/main.c:15400
 msgid "Deleted f&iles..."
 msgstr ""
 
-#: gui/main.c:15247
+#: gui/main.c:15401
 msgid "Da&maged files (found by a bit-rot scan)..."
 msgstr ""
 
-#: gui/main.c:15248
+#: gui/main.c:15402
 msgid "Files that were in &use at the last scan..."
 msgstr ""
 
-#: gui/main.c:15249
+#: gui/main.c:15403
 msgid "Files t&he last restore left alone..."
 msgstr ""
 
-#: gui/main.c:15251
+#: gui/main.c:15405
 msgid "&Refresh"
 msgstr ""
 
-#: gui/main.c:15254
+#: gui/main.c:15408
 msgid "Like Windows (its app mode, light or dark)"
 msgstr ""
 
-#: gui/main.c:15255
+#: gui/main.c:15409
 msgid "Light"
 msgstr ""
 
-#: gui/main.c:15256
+#: gui/main.c:15410
 msgid "Dark"
 msgstr ""
 
-#: gui/main.c:15258
+#: gui/main.c:15412
 msgid "&Appearance"
 msgstr ""
 
-#: gui/main.c:15260
+#: gui/main.c:15414
 msgid "Like Windows (its display language)"
 msgstr ""
 
-#: gui/main.c:15264
+#: gui/main.c:15418
 msgid "&Language"
 msgstr ""
 
-#: gui/main.c:15265
+#: gui/main.c:15419
 msgid "&View"
 msgstr ""
 
-#: gui/main.c:15268
+#: gui/main.c:15422
 msgid "&Add a backup root..."
 msgstr ""
 
-#: gui/main.c:15269
+#: gui/main.c:15423
 msgid "S&can the backup roots for changes now"
 msgstr ""
 
-#: gui/main.c:15270
+#: gui/main.c:15424
 msgid "&Bit-rot scan: read every file again..."
 msgstr ""
 
-#: gui/main.c:15271
+#: gui/main.c:15425
 msgid "Change &where a backup root is..."
 msgstr ""
 
-#: gui/main.c:15273
+#: gui/main.c:15427
 msgid "Back &up..."
 msgstr ""
 
-#: gui/main.c:15274
+#: gui/main.c:15428
 msgid "Back up to &every plugged-in drive"
 msgstr ""
 
-#: gui/main.c:15275
+#: gui/main.c:15429
 msgid "Chec&k a drive..."
 msgstr ""
 
-#: gui/main.c:15277
+#: gui/main.c:15431
 msgid "&Restore what is selected..."
 msgstr ""
 
-#: gui/main.c:15278
+#: gui/main.c:15432
 msgid "Restore &deleted files..."
 msgstr ""
 
-#: gui/main.c:15280
+#: gui/main.c:15434
 msgid "Set up an e&xternal or removable drive..."
 msgstr ""
 
-#: gui/main.c:15281
+#: gui/main.c:15435
 msgid "Add an extra &place for starred files..."
 msgstr ""
 
-#: gui/main.c:15282
+#: gui/main.c:15436
 msgid "S&tar or unstar what is selected"
 msgstr ""
 
-#: gui/main.c:15283
+#: gui/main.c:15437
 msgid "E&ncrypt what is selected, or stop..."
 msgstr ""
 
-#: gui/main.c:15285
+#: gui/main.c:15439
 msgid "Backup dr&ives and extra places"
 msgstr ""
 
-#: gui/main.c:15287
+#: gui/main.c:15441
 msgid "Stop the running &job"
 msgstr ""
 
-#: gui/main.c:15289
+#: gui/main.c:15443
 msgid "&Settings..."
 msgstr ""
 
-#: gui/main.c:15290
+#: gui/main.c:15444
 msgid "&Tools"
 msgstr ""
 
-#: gui/main.c:15293
+#: gui/main.c:15447
 msgid "Show the app &log"
 msgstr ""
 
-#: gui/main.c:15294
+#: gui/main.c:15448
 msgid "Show saved error &reports"
 msgstr ""
 
-#: gui/main.c:15295
+#: gui/main.c:15449
 msgid "What the file list &shows"
 msgstr ""
 
-#: gui/main.c:15296
+#: gui/main.c:15450
 msgid "&About BRODALF"
 msgstr ""
 
-#: gui/main.c:15297
+#: gui/main.c:15451
 msgid "&Help"
 msgstr ""
 
-#: gui/main.c:15419
+#: gui/main.c:15573
 #, c-format
 msgid "It also holds %lld older version"
 msgid_plural "It also holds %lld older versions"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15420
+#: gui/main.c:15574
 #, c-format
 msgid " and %lld deleted file."
 msgid_plural " and %lld deleted files."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15421
+#: gui/main.c:15575
 msgid ""
 "A backup copies only the current versions of files still in their folders, so these are never backed up again: without it, each has one copy fewer."
 msgstr ""
 
-#: gui/main.c:15425
+#: gui/main.c:15579
 #, c-format
 msgid " %lld of them is then short of the %d copies you want"
 msgid_plural " %lld of them are then short of the %d copies you want"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15427
+#: gui/main.c:15581
 #, c-format
 msgid ", and %lld has no copy left."
 msgid_plural ", and %lld have no copy left."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15430
+#: gui/main.c:15584
 #, c-format
 msgid "What is left of them is on: %ls."
 msgstr ""
 
-#: gui/main.c:15431
+#: gui/main.c:15585
 msgid "No other drive holds any of them."
 msgstr ""
 
-#: gui/main.c:15440
+#: gui/main.c:15594
 #, c-format
 msgid "What happened to %ls?"
 msgstr ""
 
-#: gui/main.c:15443
+#: gui/main.c:15597
 msgid ""
 "It is gone\n"
 "The folder or the account is no longer there."
 msgstr ""
 
-#: gui/main.c:15444
+#: gui/main.c:15598
 msgid ""
 "It is broken\n"
 "Its files cannot be read."
 msgstr ""
 
-#: gui/main.c:15455
+#: gui/main.c:15609
 msgid ""
 "BRODALF stops copying starred files there. Your full copies do not change: extra places never count toward them. Nothing there is deleted, and Found it undoes this."
 msgstr ""
 
-#: gui/main.c:15468
+#: gui/main.c:15622
 #, c-format
 msgid "%ls is marked broken. BRODALF no longer copies starred files there."
 msgstr ""
 
-#: gui/main.c:15469
+#: gui/main.c:15623
 #, c-format
 msgid "%ls is marked gone. BRODALF no longer copies starred files there."
 msgstr ""
 
-#: gui/main.c:15474
+#: gui/main.c:15628
 msgid ""
 "BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this with Found it."
 msgstr ""
 
-#: gui/main.c:15478
+#: gui/main.c:15632
 msgid ""
 "It is lost\n"
 "You do not know where it is."
 msgstr ""
 
-#: gui/main.c:15479
+#: gui/main.c:15633
 msgid ""
 "It is broken\n"
 "It no longer works, or its files cannot be read."
 msgstr ""
 
-#: gui/main.c:15515
+#: gui/main.c:15669
 #, c-format
 msgid "Full copy %d goes from %lld of %lld files to %lld of %lld.\n"
 msgstr ""
 
-#: gui/main.c:15519
+#: gui/main.c:15673
 #, c-format
 msgid "%lld file will need to be backed up again, to another drive.\n"
 msgid_plural "%lld files will need to be backed up again, to another drive.\n"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15522
+#: gui/main.c:15676
 msgid ""
 "No full copy changes: every file it held has enough good copies elsewhere."
 msgstr ""
 
-#: gui/main.c:15529
+#: gui/main.c:15683
 #, c-format
 msgid ""
 "\n"
 "Nothing on %ls is deleted. If you find it, choose Found it and its copies count again."
 msgstr ""
 
-#: gui/main.c:15531
+#: gui/main.c:15685
 #, c-format
 msgid "Stop counting the copies on %ls?"
 msgstr ""
 
-#: gui/main.c:15532
+#: gui/main.c:15686
 #, c-format
 msgid "Mark %ls as broken"
 msgstr ""
 
-#: gui/main.c:15532
+#: gui/main.c:15686
 #, c-format
 msgid "Mark %ls as lost"
 msgstr ""
 
-#: gui/main.c:15533
+#: gui/main.c:15687
 msgid "I understand what this does"
 msgstr ""
 
-#: gui/main.c:15543
+#: gui/main.c:15697
 #, c-format
 msgid ""
 "%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."
 msgstr ""
 
-#: gui/main.c:15566
+#: gui/main.c:15720
 #, c-format
 msgid "%ls is back: BRODALF copies starred files there again."
 msgstr ""
 
-#: gui/main.c:15568
+#: gui/main.c:15722
 #, c-format
 msgid "%ls is back: its copies count again."
 msgstr ""
 
-#: gui/main.c:15570
+#: gui/main.c:15724
 #, c-format
 msgid ""
 "%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, to be sure they are still good."
 msgstr ""
 
-#: gui/main.c:15596
+#: gui/main.c:15750
 msgid ""
 "An extra place keeps its old description: describe it in at least two words, saying what it is and where it lives, like \"Dropbox folder on the laptop\"."
 msgstr ""
 
-#: gui/main.c:15600
+#: gui/main.c:15754
 #, c-format
 msgid ""
 "Another drive or extra place is already called \"%ls\", so %ls keeps its old name."
 msgstr ""
 
-#: gui/main.c:15601
+#: gui/main.c:15755
 msgid "this place"
 msgstr ""
 
-#: gui/main.c:15601
+#: gui/main.c:15755
 msgid "this drive"
 msgstr ""
 
-#: gui/main.c:15617
+#: gui/main.c:15771
 msgid "The drive could not be changed."
 msgstr ""
 
-#: gui/main.c:15649
+#: gui/main.c:15803
 msgid "Plug the drive in first."
 msgstr ""
 
-#: gui/main.c:15657
+#: gui/main.c:15817
 #, c-format
 msgid ""
 "Compression is on for %ls: Windows keeps BRODALF's copies there smaller, and makes them whole again as they are read.\n"
@@ -6716,20 +6736,20 @@ msgid ""
 "Turn it off? Every copy on the drive is made whole again, which needs room for them to grow back to their full size, and takes about as long as reading and writing every copy there."
 msgstr ""
 
-#: gui/main.c:15660
+#: gui/main.c:15820
 msgid "Turn it off"
 msgstr ""
 
-#: gui/main.c:15660
+#: gui/main.c:15820
 msgid "Leave it on"
 msgstr ""
 
-#: gui/main.c:15663
+#: gui/main.c:15823
 #, c-format
 msgid "%ls cannot be compressed. %ls"
 msgstr ""
 
-#: gui/main.c:15668
+#: gui/main.c:15828
 #, c-format
 msgid ""
 "Windows can compress the copies on %ls with its own file compression. They stay ordinary files that any Windows PC reads without BRODALF; they just take less room on the drive.\n"
@@ -6741,101 +6761,101 @@ msgid ""
 "Compress the copies on this drive now?"
 msgstr ""
 
-#: gui/main.c:15674
+#: gui/main.c:15834
 msgid "Compress"
 msgstr ""
 
-#: gui/main.c:15692
+#: gui/main.c:15852
 #, c-format
 msgid ""
 "Choose the folder %ls is in now: the one that holds its BRODALF folder."
 msgstr ""
 
-#: gui/main.c:15697
+#: gui/main.c:15857
 #, c-format
 msgid ""
 "%ls holds no BRODALF folder of this database, so %ls is not there. Choose the folder that holds the BRODALF folder, not the BRODALF folder itself."
 msgstr ""
 
-#: gui/main.c:15725
+#: gui/main.c:15885
 #, c-format
 msgid "Was %ls plugged in again, but not found?"
 msgstr ""
 
-#: gui/main.c:15727
+#: gui/main.c:15887
 msgid ""
 "Its test data waits to be read back. A drive that holds less than it says often loses what BRODALF wrote to it to know it again: plugged in again, it does not show up, Windows asks to format it, or BRODALF does not know it. Then it failed the test: its copies stop counting, and nothing is backed up to it."
 msgstr ""
 
-#: gui/main.c:15730
+#: gui/main.c:15890
 msgid ""
 "It was not found\n"
 "Record that it failed the drive test."
 msgstr ""
 
-#: gui/main.c:15731
+#: gui/main.c:15891
 msgid ""
 "It is in another folder now\n"
 "Choose the folder that holds its BRODALF folder."
 msgstr ""
 
-#: gui/main.c:15735
+#: gui/main.c:15895
 #, c-format
 msgid "What should BRODALF do with the test data on %ls?"
 msgstr ""
 
-#: gui/main.c:15736
+#: gui/main.c:15896
 #, c-format
 msgid ""
 "%ls of test data was written %ls. Read it back after the drive was unplugged and plugged in again, so what is read comes from the drive itself."
 msgstr ""
 
-#: gui/main.c:15739
+#: gui/main.c:15899
 msgid ""
 "Read it back\n"
 "Compares it with what was written, then removes the test files."
 msgstr ""
 
-#: gui/main.c:15740
+#: gui/main.c:15900
 msgid ""
 "Remove it without reading it back\n"
 "Deletes BRODALF's own test files and nothing else, and forgets this test."
 msgstr ""
 
-#: gui/main.c:15743
+#: gui/main.c:15903
 #, c-format
 msgid "Test whether %ls holds what it says?"
 msgstr ""
 
-#: gui/main.c:15749
+#: gui/main.c:15909
 #, c-format
 msgid " It failed the last test, %ls."
 msgstr ""
 
-#: gui/main.c:15749
+#: gui/main.c:15909
 #, c-format
 msgid " It passed the last test, %ls."
 msgstr ""
 
-#: gui/main.c:15751
+#: gui/main.c:15911
 msgid ""
 "Test it\n"
 "Writes the test data now."
 msgstr ""
 
-#: gui/main.c:15753
+#: gui/main.c:15913
 msgid ""
 "Remove the test files left on it\n"
 "Deletes BRODALF's own test files and nothing else."
 msgstr ""
 
-#: gui/main.c:15777
+#: gui/main.c:15937
 #, c-format
 msgid ""
 "%ls failed the drive test: its test data could not be read back. Its copies do not count, and nothing is backed up to it."
 msgstr ""
 
-#: gui/main.c:15803
+#: gui/main.c:15963
 #, c-format
 msgid ""
 "The test data on %ls waits to be read back, so nothing is backed up to it until then.\n"
@@ -6843,13 +6863,13 @@ msgid ""
 "Read it back now?"
 msgstr ""
 
-#: gui/main.c:15809
+#: gui/main.c:15969
 #, c-format
 msgid ""
 "%ls failed the drive test, so nothing is backed up to it. If you think the test went wrong, test it again from its menu: once it passes, its copies count again."
 msgstr ""
 
-#: gui/main.c:15886
+#: gui/main.c:16046
 #, c-format
 msgid ""
 "BRODALF %ls\n"
@@ -6859,66 +6879,66 @@ msgid ""
 "https://github.com/Phawx/BRODALF"
 msgstr ""
 
-#: gui/main.c:15930
+#: gui/main.c:16090
 msgid ""
 "Look for damaged files on this PC?\n"
 "\n"
 "A bit-rot scan reads every file in your backup roots again and compares it with its checksum, to find files that changed although their size and time did not. It takes as long as the first scan did. Nothing is changed or backed up."
 msgstr ""
 
-#: gui/main.c:15933
+#: gui/main.c:16093
 msgid "Start the scan"
 msgstr ""
 
-#: gui/main.c:16054
+#: gui/main.c:16214
 msgid "Restore..."
 msgstr ""
 
-#: gui/main.c:16060 gui/main.c:17236
+#: gui/main.c:16220 gui/main.c:17396
 msgid "Unstar it"
 msgstr ""
 
-#: gui/main.c:16060
+#: gui/main.c:16220
 msgid "Starred with its folder"
 msgstr ""
 
-#: gui/main.c:16060
+#: gui/main.c:16220
 msgid "Star it: also back it up to the extra places"
 msgstr ""
 
-#: gui/main.c:16062 gui/main.c:17273
+#: gui/main.c:16222 gui/main.c:17433
 msgid "Stop encrypting it..."
 msgstr ""
 
-#: gui/main.c:16062
+#: gui/main.c:16222
 msgid "Encrypted with its folder"
 msgstr ""
 
-#: gui/main.c:16062
+#: gui/main.c:16222
 msgid "Encrypt it on every drive..."
 msgstr ""
 
-#: gui/main.c:16067
+#: gui/main.c:16227
 msgid "Stop backing up this root..."
 msgstr ""
 
-#: gui/main.c:16067
+#: gui/main.c:16227
 msgid "Back up this root again"
 msgstr ""
 
-#: gui/main.c:16068
+#: gui/main.c:16228
 msgid "What to leave out in this root..."
 msgstr ""
 
-#: gui/main.c:16069
+#: gui/main.c:16229
 msgid "Change where it is..."
 msgstr ""
 
-#: gui/main.c:16072
+#: gui/main.c:16232
 msgid "Wait for its disk or network share"
 msgstr ""
 
-#: gui/main.c:16098
+#: gui/main.c:16258
 #, c-format
 msgid ""
 "Stop backing up %ls?\n"
@@ -6926,48 +6946,48 @@ msgid ""
 "Scans leave it alone and nothing new from it is backed up. Everything BRODALF knows about it stays, and its copies on your drives stay and still restore. You can back it up again at any time."
 msgstr ""
 
-#: gui/main.c:16101
+#: gui/main.c:16261
 msgid "Stop backing it up"
 msgstr ""
 
-#: gui/main.c:16104
+#: gui/main.c:16264
 #, c-format
 msgid "%ls is no longer backed up."
 msgstr ""
 
-#: gui/main.c:16112
+#: gui/main.c:16272
 #, c-format
 msgid "%ls is backed up again. Scanning it."
 msgstr ""
 
-#: gui/main.c:16123
+#: gui/main.c:16283
 #, c-format
 msgid ""
 "Backup root \"%ls\" no longer waits for its disk: when a scan cannot find it, BRODALF asks where it is."
 msgstr ""
 
-#: gui/main.c:16125
+#: gui/main.c:16285
 #, c-format
 msgid ""
 "Backup root \"%ls\" waits for its disk or network share: while it is not there, scans skip it without asking and BRODALF does not look for it anywhere else. Nothing in it is marked deleted."
 msgstr ""
 
-#: gui/main.c:16157
+#: gui/main.c:16317
 msgid "Restore this version..."
 msgstr ""
 
-#: gui/main.c:16158
+#: gui/main.c:16318
 msgid "Open in Explorer (on its drive)"
 msgstr ""
 
-#: gui/main.c:16197
+#: gui/main.c:16357
 #, c-format
 msgid ""
 "\n"
 "%ls\\%ls leads to %ls"
 msgstr ""
 
-#: gui/main.c:16221
+#: gui/main.c:16381
 #, c-format
 msgid ""
 "Back up the folder this link leads to?\n"
@@ -6982,7 +7002,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16228
+#: gui/main.c:16388
 #, c-format
 msgid ""
 "\n"
@@ -6993,7 +7013,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16267
+#: gui/main.c:16427
 #, c-format
 msgid ""
 "%lld file changed although its size and modified time did not: damage on this PC's disk (bit rot), or a program that keeps a file's dates when it changes it?\n"
@@ -7006,34 +7026,34 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16311
+#: gui/main.c:16471
 msgid "Available"
 msgstr ""
 
-#: gui/main.c:16317
+#: gui/main.c:16477
 msgid "Partly available"
 msgstr ""
 
-#: gui/main.c:16362
+#: gui/main.c:16522
 msgid "(no copies)"
 msgstr ""
 
-#: gui/main.c:16508
+#: gui/main.c:16668
 msgid "No files or folders match."
 msgstr ""
 
-#: gui/main.c:16513
+#: gui/main.c:16673
 #, c-format
 msgid "Nothing matches \"%ls\". Esc goes back to the folders."
 msgstr ""
 
-#: gui/main.c:16515
+#: gui/main.c:16675
 #, c-format
 msgid ""
 "The first %d files and folders that match \"%ls\". Type more of the name to find fewer."
 msgstr ""
 
-#: gui/main.c:16517
+#: gui/main.c:16677
 #, c-format
 msgid ""
 "%d file or folder matches \"%ls\". Select it to see where its copies are."
@@ -7042,429 +7062,429 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16607
+#: gui/main.c:16767
 msgid "Searching..."
 msgstr ""
 
-#: gui/main.c:16890
+#: gui/main.c:17050
 msgid "under a second"
 msgstr ""
 
-#: gui/main.c:16893
+#: gui/main.c:17053
 #, c-format
 msgid "%d second"
 msgid_plural "%d seconds"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16896
+#: gui/main.c:17056
 #, c-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:16897
+#: gui/main.c:17057
 #, c-format
 msgid "%.1f hours"
 msgstr ""
 
-#: gui/main.c:16898
+#: gui/main.c:17058
 #, c-format
 msgid "%.1f days"
 msgstr ""
 
-#: gui/main.c:16909
+#: gui/main.c:17069
 msgid ""
 "Encrypting takes some extra time while each copy is written, and checking or restoring an encrypted copy takes the same again. Encrypted copies need the passphrase to restore."
 msgstr ""
 
-#: gui/main.c:16923
+#: gui/main.c:17083
 #, c-format
 msgid ""
 "This PC encrypts about %ls a second. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore."
 msgstr ""
 
-#: gui/main.c:16928
+#: gui/main.c:17088
 #, c-format
 msgid ""
 "This PC encrypts about %ls a second, so the %ls you picked take about %ls of extra work, done while each copy is written. On a USB hard drive a backup takes about as long as before; on a fast SSD it can take up to %ls longer. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore."
 msgstr ""
 
-#: gui/main.c:16935
+#: gui/main.c:17095
 #, c-format
 msgid ""
 "This PC encrypts about %ls a second, slower than a USB hard drive writes, so the %ls you picked add about %ls to a full backup of them (%ls of work in all). Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore."
 msgstr ""
 
-#: gui/main.c:17183
+#: gui/main.c:17343
 msgid "Add backup root..."
 msgstr ""
 
-#: gui/main.c:17184
+#: gui/main.c:17344
 msgid "Star it"
 msgstr ""
 
-#: gui/main.c:17185
+#: gui/main.c:17345
 msgid "Encrypt it..."
 msgstr ""
 
-#: gui/main.c:17186
+#: gui/main.c:17346
 msgid "Bit-rot scan..."
 msgstr ""
 
-#: gui/main.c:17187
+#: gui/main.c:17347
 msgid "Change where a root is..."
 msgstr ""
 
-#: gui/main.c:17188
+#: gui/main.c:17348
 msgid "What to leave out..."
 msgstr ""
 
-#: gui/main.c:17189
+#: gui/main.c:17349
 msgid "Deleted files..."
 msgstr ""
 
-#: gui/main.c:17190 gui/main.c:18732
+#: gui/main.c:17350 gui/main.c:18892
 msgid "Damaged files..."
 msgstr ""
 
-#: gui/main.c:17191
+#: gui/main.c:17351
 msgid "In use at the last scan..."
 msgstr ""
 
-#: gui/main.c:17192
+#: gui/main.c:17352
 msgid "Largest files..."
 msgstr ""
 
-#: gui/main.c:17193
+#: gui/main.c:17353
 msgid "Older versions..."
 msgstr ""
 
-#: gui/main.c:17194
+#: gui/main.c:17354
 msgid "Export the list (CSV)..."
 msgstr ""
 
-#: gui/main.c:17196
+#: gui/main.c:17356
 msgid "What the next backup copies to:"
 msgstr ""
 
-#: gui/main.c:17200 gui/main.c:18739
+#: gui/main.c:17360 gui/main.c:18899
 msgid "Back up..."
 msgstr ""
 
-#: gui/main.c:17202 gui/main.c:17214
+#: gui/main.c:17362 gui/main.c:17374
 msgid "Changed since its last backup..."
 msgstr ""
 
-#: gui/main.c:17203 gui/main.c:17218
+#: gui/main.c:17363 gui/main.c:17378
 msgid "Files at risk..."
 msgstr ""
 
-#: gui/main.c:17204
+#: gui/main.c:17364
 msgid "Refresh"
 msgstr ""
 
-#: gui/main.c:17207 gui/main.c:19962
+#: gui/main.c:17367 gui/main.c:20122
 msgid "Set up a drive..."
 msgstr ""
 
-#: gui/main.c:17210
+#: gui/main.c:17370
 msgid "Check every copy"
 msgstr ""
 
-#: gui/main.c:17213
+#: gui/main.c:17373
 msgid "Compress copies..."
 msgstr ""
 
-#: gui/main.c:17215
+#: gui/main.c:17375
 msgid "Name and where it is kept..."
 msgstr ""
 
-#: gui/main.c:17219
+#: gui/main.c:17379
 msgid "Back up to several drives at once"
 msgstr ""
 
-#: gui/main.c:17231
+#: gui/main.c:17391
 msgid ""
 "Starred files are backed up to your drives like every file, and also to the extra places below: a second, secondary backup of the files that matter most, such as your Dropbox, OneDrive or Google Drive folder on this PC, a network share or a folder on another disk. BRODALF only copies files into the folder; that folder's own app does any syncing. Copies in extra places never count toward your full copies."
 msgstr ""
 
-#: gui/main.c:17235
+#: gui/main.c:17395
 msgid "Star what is selected in Primary Database"
 msgstr ""
 
-#: gui/main.c:17237 gui/main.c:17274
+#: gui/main.c:17397 gui/main.c:17434
 msgid "Show it in Primary Database"
 msgstr ""
 
-#: gui/main.c:17239 gui/main.c:17276
+#: gui/main.c:17399 gui/main.c:17436
 msgid "Backup root"
 msgstr ""
 
-#: gui/main.c:17239
+#: gui/main.c:17399
 msgid "Starred on"
 msgstr ""
 
-#: gui/main.c:17243
+#: gui/main.c:17403
 msgid "Extra places"
 msgstr ""
 
-#: gui/main.c:17244
+#: gui/main.c:17404
 msgid "Add an extra place..."
 msgstr ""
 
-#: gui/main.c:17245
+#: gui/main.c:17405
 msgid "Back up starred files to it"
 msgstr ""
 
-#: gui/main.c:17246
+#: gui/main.c:17406
 msgid "Change its size limit..."
 msgstr ""
 
-#: gui/main.c:17248
+#: gui/main.c:17408
 msgid "Description and details..."
 msgstr ""
 
-#: gui/main.c:17251
+#: gui/main.c:17411
 msgid "Extra place"
 msgstr ""
 
-#: gui/main.c:17251
+#: gui/main.c:17411
 msgid "Found now"
 msgstr ""
 
-#: gui/main.c:17251
+#: gui/main.c:17411
 msgid "Size limit"
 msgstr ""
 
-#: gui/main.c:17251
+#: gui/main.c:17411
 msgid "Starred files there"
 msgstr ""
 
-#: gui/main.c:17252
+#: gui/main.c:17412
 msgid "Waiting"
 msgstr ""
 
-#: gui/main.c:17252
+#: gui/main.c:17412
 msgid "Over the limit"
 msgstr ""
 
-#: gui/main.c:17252
+#: gui/main.c:17412
 msgid "Space used"
 msgstr ""
 
-#: gui/main.c:17258 gui/brodalf.rc:62
+#: gui/main.c:17418 gui/brodalf.rc:62
 msgid "Forget the passphrase until it is needed"
 msgstr ""
 
-#: gui/main.c:17259
+#: gui/main.c:17419
 msgid "Make a new recovery key..."
 msgstr ""
 
-#: gui/main.c:17260
+#: gui/main.c:17420
 msgid "Print the recovery sheet..."
 msgstr ""
 
-#: gui/main.c:17261
+#: gui/main.c:17421
 msgid "Set up an encrypted drive..."
 msgstr ""
 
-#: gui/main.c:17262 gui/brodalf.rc:61
+#: gui/main.c:17422 gui/brodalf.rc:61
 msgid "Encrypt the database file"
 msgstr ""
 
-#: gui/main.c:17265
+#: gui/main.c:17425
 msgid "What"
 msgstr ""
 
-#: gui/main.c:17265
+#: gui/main.c:17425
 msgid "What it means"
 msgstr ""
 
-#: gui/main.c:17270 gui/main.c:18530
+#: gui/main.c:17430 gui/main.c:18690
 msgid "Folders encrypted on every drive and extra place they are copied to:"
 msgstr ""
 
-#: gui/main.c:17271
+#: gui/main.c:17431
 msgid "Encrypt what is selected in Primary Database"
 msgstr ""
 
-#: gui/main.c:17272
+#: gui/main.c:17432
 msgid "Choose a folder to encrypt..."
 msgstr ""
 
-#: gui/main.c:17276
+#: gui/main.c:17436
 msgid "Encrypting them takes"
 msgstr ""
 
-#: gui/main.c:17276
+#: gui/main.c:17436
 msgid "Chosen on"
 msgstr ""
 
-#: gui/main.c:17282
+#: gui/main.c:17442
 msgid ""
 "Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already where one would go is left alone and listed below, so you can compare the two."
 msgstr ""
 
-#: gui/main.c:17284
+#: gui/main.c:17444
 msgid "Restore what is selected in Primary Database..."
 msgstr ""
 
-#: gui/main.c:17285
+#: gui/main.c:17445
 msgid "Restore everything..."
 msgstr ""
 
-#: gui/main.c:17286
+#: gui/main.c:17446
 msgid "Restore deleted files..."
 msgstr ""
 
-#: gui/main.c:17287
+#: gui/main.c:17447
 msgid "Continue the restore that waits for drives"
 msgstr ""
 
-#: gui/main.c:17289
+#: gui/main.c:17449
 msgid "Files the last restore left alone"
 msgstr ""
 
-#: gui/main.c:17291
+#: gui/main.c:17451
 msgid "Show them in a window..."
 msgstr ""
 
-#: gui/main.c:17293
+#: gui/main.c:17453
 msgid "Where it would go"
 msgstr ""
 
-#: gui/main.c:17293
+#: gui/main.c:17453
 msgid "Backed-up size"
 msgstr ""
 
-#: gui/main.c:17293
+#: gui/main.c:17453
 msgid "Backed-up modified"
 msgstr ""
 
-#: gui/main.c:17293
+#: gui/main.c:17453
 msgid "Size there"
 msgstr ""
 
-#: gui/main.c:17294
+#: gui/main.c:17454
 msgid "Modified there"
 msgstr ""
 
-#: gui/main.c:17294
+#: gui/main.c:17454
 msgid "Newer"
 msgstr ""
 
-#: gui/main.c:17349
+#: gui/main.c:17509
 msgid "(the whole backup root)"
 msgstr ""
 
-#: gui/main.c:17372
+#: gui/main.c:17532
 msgid "Too big for this drive (FAT32)"
 msgstr ""
 
-#: gui/main.c:17372
+#: gui/main.c:17532
 msgid "Not there yet"
 msgstr ""
 
-#: gui/main.c:17372
+#: gui/main.c:17532
 msgid "An older version"
 msgstr ""
 
-#: gui/main.c:17400
+#: gui/main.c:17560
 #, c-format
 msgid ""
 "\r\n"
 "Left out: backup root %ls, because the last scan did not find %lld of its files in its folder. Say where it is now, or scan again."
 msgstr ""
 
-#: gui/main.c:17404
+#: gui/main.c:17564
 #, c-format
 msgid ""
 "\r\n"
 "Left out: backup root %ls, which waits for its disk to be plugged in."
 msgstr ""
 
-#: gui/main.c:17406
+#: gui/main.c:17566
 #, c-format
 msgid ""
 "\r\n"
 "Left out: backup root %ls, which is there again. Scan it first."
 msgstr ""
 
-#: gui/main.c:17408
+#: gui/main.c:17568
 #, c-format
 msgid ""
 "\r\n"
 "Left out: backup root %ls, because its folder cannot be found."
 msgstr ""
 
-#: gui/main.c:17468
+#: gui/main.c:17628
 #, c-format
 msgid "Any drive: every file short of %d copies in %d places"
 msgstr ""
 
-#: gui/main.c:17482
+#: gui/main.c:17642
 #, c-format
 msgid "%ls (extra place)"
 msgstr ""
 
-#: gui/main.c:17484
+#: gui/main.c:17644
 msgid "starred files only"
 msgstr ""
 
-#: gui/main.c:17487
+#: gui/main.c:17647
 msgid "not found now"
 msgstr ""
 
-#: gui/main.c:17491
+#: gui/main.c:17651
 msgid "plugged in"
 msgstr ""
 
-#: gui/main.c:17491
+#: gui/main.c:17651
 msgid "not plugged in"
 msgstr ""
 
-#: gui/main.c:17522
+#: gui/main.c:17682
 msgid "In this extra place"
 msgstr ""
 
-#: gui/main.c:17522
+#: gui/main.c:17682
 msgid "On this drive"
 msgstr ""
 
-#: gui/main.c:17528
+#: gui/main.c:17688
 #, c-format
 msgid "Copy %d"
 msgstr ""
 
-#: gui/main.c:17555
+#: gui/main.c:17715
 msgid "Nothing to back up yet. Add a backup root first."
 msgstr ""
 
-#: gui/main.c:17557
+#: gui/main.c:17717
 #, c-format
 msgid ""
 "Every file has the %d copies in %d places you want. Nothing waits for a backup."
 msgstr ""
 
-#: gui/main.c:17559
+#: gui/main.c:17719
 #, c-format
 msgid "Every file scanned so far has the %d copies in %d places you want."
 msgstr ""
 
-#: gui/main.c:17561
+#: gui/main.c:17721
 #, c-format
 msgid ""
 "%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"
 msgstr ""
 
-#: gui/main.c:17563
+#: gui/main.c:17723
 #, c-format
 msgid ", and %lld of them have no copy anywhere"
 msgstr ""
 
-#: gui/main.c:17567
+#: gui/main.c:17727
 #, c-format
 msgid ""
 " %lld backup root has not finished a scan yet, so not all its files are counted: scan to finish it."
@@ -7473,28 +7493,28 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17571
+#: gui/main.c:17731
 msgid ""
 "\r\n"
 "Each Copy column is one full copy: ✓ means the file is in it, – that it is not."
 msgstr ""
 
-#: gui/main.c:17579
+#: gui/main.c:17739
 #, c-format
 msgid "Plug in %ls to back up to it.\r\n"
 msgstr ""
 
-#: gui/main.c:17583
+#: gui/main.c:17743
 #, c-format
 msgid ""
 "This drive is up to date as of the scan %ls: the next backup to it copies nothing."
 msgstr ""
 
-#: gui/main.c:17585
+#: gui/main.c:17745
 msgid "This drive is up to date: the next backup to it copies nothing."
 msgstr ""
 
-#: gui/main.c:17587
+#: gui/main.c:17747
 #, c-format
 msgid ""
 "The next backup to this drive copies %lld file (%ls): %lld new, %lld changed. A changed file goes alongside its older copy; nothing on the drive is overwritten."
@@ -7503,27 +7523,27 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17594
+#: gui/main.c:17754
 #, c-format
 msgid ""
 "\r\n"
 "Free on it: %ls%ls."
 msgstr ""
 
-#: gui/main.c:17594
+#: gui/main.c:17754
 msgid " (read just now)"
 msgstr ""
 
-#: gui/main.c:17594
+#: gui/main.c:17754
 msgid " (when it was last plugged in)"
 msgstr ""
 
-#: gui/main.c:17598
+#: gui/main.c:17758
 #, c-format
 msgid " About %ls will not fit and waits for another drive."
 msgstr ""
 
-#: gui/main.c:17601
+#: gui/main.c:17761
 #, c-format
 msgid ""
 " %lld file is 4 GB or more and cannot go on this drive, because it is FAT32; reformat it as exFAT or NTFS to back it up here."
@@ -7532,20 +7552,20 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17608
+#: gui/main.c:17768
 #, c-format
 msgid ""
 "\r\n"
 "It copies what the scans found; the oldest scan of your backup roots was %ls."
 msgstr ""
 
-#: gui/main.c:17610
+#: gui/main.c:17770
 msgid ""
 "\r\n"
 "Your backup roots have not been scanned yet, so there is nothing to copy. Press Scan now."
 msgstr ""
 
-#: gui/main.c:17613
+#: gui/main.c:17773
 #, c-format
 msgid ""
 "\r\n"
@@ -7556,14 +7576,14 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17618
+#: gui/main.c:17778
 #, c-format
 msgid ""
 "\r\n"
 "Warning: %lld of the %lld files whose copies on your drives were up to date have changed or were deleted at once, and this drive holds too few of them to tell them apart. That can mean ransomware. Look at Changed since its last backup... before backing up."
 msgstr ""
 
-#: gui/main.c:17623
+#: gui/main.c:17783
 #, c-format
 msgid ""
 "\r\n"
@@ -7574,19 +7594,19 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17629
+#: gui/main.c:17789
 #, c-format
 msgid ""
 "\r\n"
 "Warning: %lld of the %lld files whose copies on this drive were up to date have changed at once. That can mean ransomware. Look at Changed since its last backup... before backing up."
 msgstr ""
 
-#: gui/main.c:17641
+#: gui/main.c:17801
 msgid ""
 "An extra place takes only starred files, as a second, secondary backup; its copies do not count toward your full copies."
 msgstr ""
 
-#: gui/main.c:17643
+#: gui/main.c:17803
 #, c-format
 msgid "%lld starred file (%ls) in all; %lld of them is there as it is now."
 msgid_plural ""
@@ -7594,173 +7614,173 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17648
+#: gui/main.c:17808
 #, c-format
 msgid ""
 "\r\n"
 "The next backup to it copies %lld (%ls)."
 msgstr ""
 
-#: gui/main.c:17652
+#: gui/main.c:17812
 #, c-format
 msgid " It may take at most %ls of starred files."
 msgstr ""
 
-#: gui/main.c:17655
+#: gui/main.c:17815
 #, c-format
 msgid " %lld file (%ls) would go over that and is not copied there."
 msgid_plural " %lld files (%ls) would go over that and are not copied there."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17660
+#: gui/main.c:17820
 msgid ""
 "\r\n"
 "Nothing is starred yet: star files or folders on the Primary Database tab."
 msgstr ""
 
-#: gui/main.c:17661
+#: gui/main.c:17821
 msgid ""
 "\r\n"
 "The folder was not found the last time BRODALF looked."
 msgstr ""
 
-#: gui/main.c:17677
+#: gui/main.c:17837
 #, c-format
 msgid ""
 "\r\n"
 "The list shows the first %d of %lld files, by backup root and path."
 msgstr ""
 
-#: gui/main.c:17785
+#: gui/main.c:17945
 #, c-format
 msgid "Plugged in (%d)"
 msgstr ""
 
-#: gui/main.c:17785
+#: gui/main.c:17945
 #, c-format
 msgid "Not plugged in (%d)"
 msgstr ""
 
-#: gui/main.c:17786
+#: gui/main.c:17946
 #, c-format
 msgid "Lost or broken, copies not counted (%d)"
 msgstr ""
 
-#: gui/main.c:17825
+#: gui/main.c:17985
 msgid "Where it is kept: not set"
 msgstr ""
 
-#: gui/main.c:17831 gui/main.c:19809
+#: gui/main.c:17991 gui/main.c:19969
 #, c-format
 msgid "Plugged in at %ls"
 msgstr ""
 
-#: gui/main.c:17834
+#: gui/main.c:17994
 #, c-format
 msgid "Last seen %ls"
 msgstr ""
 
-#: gui/main.c:17836
+#: gui/main.c:17996
 msgid "Not seen yet"
 msgstr ""
 
-#: gui/main.c:17839
+#: gui/main.c:17999
 #, c-format
 msgid "%lld copy"
 msgid_plural "%lld copies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:17855 gui/main.c:19817
+#: gui/main.c:18015 gui/main.c:19977
 #, c-format
 msgid "%ls free of %ls"
 msgstr ""
 
-#: gui/main.c:17859
+#: gui/main.c:18019
 msgid "Size not known yet"
 msgstr ""
 
-#: gui/main.c:17863
+#: gui/main.c:18023
 msgid "Not read yet"
 msgstr ""
 
-#: gui/main.c:17864
+#: gui/main.c:18024
 msgid "Not reported"
 msgstr ""
 
-#: gui/main.c:17866
+#: gui/main.c:18026
 msgid "Failing"
 msgstr ""
 
-#: gui/main.c:17869
+#: gui/main.c:18029
 msgid "Warning"
 msgstr ""
 
-#: gui/main.c:17872
+#: gui/main.c:18032
 msgid "Good"
 msgstr ""
 
-#: gui/main.c:17882
+#: gui/main.c:18042
 #, c-format
 msgid "%ls h"
 msgstr ""
 
-#: gui/main.c:17886
+#: gui/main.c:18046
 #, c-format
 msgid "%d%% worn"
 msgstr ""
 
-#: gui/main.c:17892
+#: gui/main.c:18052
 msgid "No copies yet"
 msgstr ""
 
-#: gui/main.c:17902
+#: gui/main.c:18062
 msgid "Some copies never checked"
 msgstr ""
 
-#: gui/main.c:17905 gui/main.c:19790
+#: gui/main.c:18065 gui/main.c:19950
 msgid "Due for a check"
 msgstr ""
 
-#: gui/main.c:18173
+#: gui/main.c:18333
 msgid "Select a drive to see where it stands, its space and its health."
 msgstr ""
 
-#: gui/main.c:18174
+#: gui/main.c:18334
 msgid ""
 "No backup drives yet. Set up a drive... makes one: an external or removable drive, or a folder on one."
 msgstr ""
 
-#: gui/main.c:18185
+#: gui/main.c:18345
 #, c-format
 msgid ""
 "    Set up %ls, %lld copies recorded\r\n"
 "\r\n"
 msgstr ""
 
-#: gui/main.c:18281
+#: gui/main.c:18441
 msgid "Not in the last scan: renamed, moved or deleted?"
 msgstr ""
 
-#: gui/main.c:18331
+#: gui/main.c:18491
 msgid "No limit"
 msgstr ""
 
-#: gui/main.c:18333
+#: gui/main.c:18493
 #, c-format
 msgid "%lld of %lld (%ls)"
 msgstr ""
 
-#: gui/main.c:18343
+#: gui/main.c:18503
 msgid "Marked broken"
 msgstr ""
 
-#: gui/main.c:18343
+#: gui/main.c:18503
 msgid "Marked lost"
 msgstr ""
 
-#: gui/main.c:18357
+#: gui/main.c:18517
 #, c-format
 msgid ""
 "Extra places: a second, secondary backup of your %lld starred file (%ls)%ls"
@@ -7769,117 +7789,117 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18359
+#: gui/main.c:18519
 msgid ". None yet: Add an extra place... sets one up."
 msgstr ""
 
-#: gui/main.c:18440
+#: gui/main.c:18600
 msgid "not measured yet"
 msgstr ""
 
-#: gui/main.c:18479 gui/main.c:18481 gui/brodalf.rc:58
+#: gui/main.c:18639 gui/main.c:18641 gui/brodalf.rc:58
 msgid "Passphrase"
 msgstr ""
 
-#: gui/main.c:18479
+#: gui/main.c:18639
 msgid "Not set"
 msgstr ""
 
-#: gui/main.c:18479
+#: gui/main.c:18639
 msgid "Each kind of encryption needs one: Set a passphrase... above."
 msgstr ""
 
-#: gui/main.c:18481
+#: gui/main.c:18641
 msgid "Set, entered for now"
 msgstr ""
 
-#: gui/main.c:18481
+#: gui/main.c:18641
 msgid "Set"
 msgstr ""
 
-#: gui/main.c:18482
+#: gui/main.c:18642
 msgid ""
 "BRODALF can encrypt, and read encrypted copies, until you press Forget the passphrase or close it."
 msgstr ""
 
-#: gui/main.c:18483
+#: gui/main.c:18643
 msgid "Not entered now: BRODALF asks for it when a job needs it."
 msgstr ""
 
-#: gui/main.c:18486
+#: gui/main.c:18646
 msgid "Recovery key"
 msgstr ""
 
-#: gui/main.c:18486
+#: gui/main.c:18646
 msgid "Made"
 msgstr ""
 
-#: gui/main.c:18487
+#: gui/main.c:18647
 msgid ""
 "It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten."
 msgstr ""
 
-#: gui/main.c:18488
+#: gui/main.c:18648
 msgid "Make a new recovery key... puts one on a recovery sheet to print."
 msgstr ""
 
-#: gui/main.c:18492
+#: gui/main.c:18652
 msgid "This database file"
 msgstr ""
 
-#: gui/main.c:18493
+#: gui/main.c:18653
 msgid ""
 "The list of your files and where their copies are. BRODALF asks for the passphrase when it opens it."
 msgstr ""
 
-#: gui/main.c:18494
+#: gui/main.c:18654
 msgid ""
 "The list of your files and where their copies are. Tick Encrypt the database file above to encrypt it."
 msgstr ""
 
-#: gui/main.c:18503
+#: gui/main.c:18663
 msgid " (extra place)"
 msgstr ""
 
-#: gui/main.c:18506
+#: gui/main.c:18666
 msgid ""
 "Plain copies, except the folders you chose below. It stays as it was set up."
 msgstr ""
 
-#: gui/main.c:18507
+#: gui/main.c:18667
 msgid ""
 "Every copy on it is encrypted, and the names of its files and folders are hidden."
 msgstr ""
 
-#: gui/main.c:18508
+#: gui/main.c:18668
 msgid ""
 "Every copy on it is encrypted. Its file and folder names stay readable."
 msgstr ""
 
-#: gui/main.c:18514
+#: gui/main.c:18674
 msgid "Drives and extra places"
 msgstr ""
 
-#: gui/main.c:18514
+#: gui/main.c:18674
 msgid "No drives yet"
 msgstr ""
 
-#: gui/main.c:18515
+#: gui/main.c:18675
 msgid ""
 "Set up an encrypted drive... above sets up a drive with every copy on it encrypted."
 msgstr ""
 
-#: gui/main.c:18522
+#: gui/main.c:18682
 msgid ""
 "Nothing is encrypted unless you choose it, and every kind is optional: use none, any one of them, or all of them together."
 msgstr ""
 
-#: gui/main.c:18532
+#: gui/main.c:18692
 msgid ""
 "none yet. Choose a folder to encrypt just it, also on drives that are not encrypted. Everything else stays plain, which is quicker to back up and to restore."
 msgstr ""
 
-#: gui/main.c:18537
+#: gui/main.c:18697
 #, c-format
 msgid ""
 "%lld file (%ls), encrypted wherever it is copied. Its name stays readable, with .bdenc after it."
@@ -7888,14 +7908,14 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18541
+#: gui/main.c:18701
 #, c-format
 msgid "%lld encrypted copy so far"
 msgid_plural "%lld encrypted copies so far"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18545
+#: gui/main.c:18705
 #, c-format
 msgid ""
 "%lld file still waits for a first encrypted copy, which the next backups make."
@@ -7904,7 +7924,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18552
+#: gui/main.c:18712
 #, c-format
 msgid ""
 "%lld plain copy was made before you chose to encrypt them. It stays as it is, since BRODALF never overwrites or deletes anything on a drive."
@@ -7913,47 +7933,47 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18623
+#: gui/main.c:18783
 msgid ""
 "Select a backup root, a folder or a file on the Primary Database tab to see which drives restoring it needs.\n"
 msgstr ""
 
-#: gui/main.c:18626
+#: gui/main.c:18786
 #, c-format
 msgid "Selected on the Primary Database tab: %ls\n"
 msgstr ""
 
-#: gui/main.c:18639
+#: gui/main.c:18799
 msgid "    There is nothing in it to restore.\n"
 msgstr ""
 
-#: gui/main.c:18641
+#: gui/main.c:18801
 #, c-format
 msgid ""
 "Restoring it takes these drives, in this order:\n"
 "%ls"
 msgstr ""
 
-#: gui/main.c:18642
+#: gui/main.c:18802
 #, c-format
 msgid "%lld file has no copy on any drive.\n"
 msgid_plural "%lld files have no copy on any drive.\n"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18644
+#: gui/main.c:18804
 msgid ""
 "BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.\n"
 msgstr ""
 
-#: gui/main.c:18651
+#: gui/main.c:18811
 #, c-format
 msgid ""
 "\n"
 "Last restore, %ls: %ls\n"
 msgstr ""
 
-#: gui/main.c:18659
+#: gui/main.c:18819
 #, c-format
 msgid ""
 "\n"
@@ -7961,11 +7981,11 @@ msgid ""
 "%ls"
 msgstr ""
 
-#: gui/main.c:18660
+#: gui/main.c:18820
 msgid "    (none: it can finish now; press Continue)\n"
 msgstr ""
 
-#: gui/main.c:18663
+#: gui/main.c:18823
 #, c-format
 msgid ""
 "    %lld file is back: it was compared with its backup, and has not changed since.\n"
@@ -7974,7 +7994,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18667
+#: gui/main.c:18827
 #, c-format
 msgid ""
 "    %lld file of the same size is there, to compare when it continues.\n"
@@ -7983,7 +8003,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18671
+#: gui/main.c:18831
 #, c-format
 msgid ""
 "    %lld other file is where a restored one would go: it is left alone.\n"
@@ -7992,85 +8012,85 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:18682
+#: gui/main.c:18842
 #, c-format
 msgid ""
 "Files the last restore left alone (%d), because another file was already where each would go. Nothing was overwritten:"
 msgstr ""
 
-#: gui/main.c:18685
+#: gui/main.c:18845
 msgid "Files the last restore left alone: none."
 msgstr ""
 
-#: gui/main.c:18697
+#: gui/main.c:18857
 msgid "The backed-up copy"
 msgstr ""
 
-#: gui/main.c:18698
+#: gui/main.c:18858
 msgid "The file there"
 msgstr ""
 
-#: gui/main.c:18699
+#: gui/main.c:18859
 msgid "Same time, other size"
 msgstr ""
 
-#: gui/main.c:18699
+#: gui/main.c:18859
 msgid "Same time and size"
 msgstr ""
 
-#: gui/main.c:18731
+#: gui/main.c:18891
 #, c-format
 msgid "Damaged files (%lld)..."
 msgstr ""
 
-#: gui/main.c:18896
+#: gui/main.c:19056
 msgid "Could not star it."
 msgstr ""
 
-#: gui/main.c:18896
+#: gui/main.c:19056
 msgid "Could not unstar it."
 msgstr ""
 
-#: gui/main.c:18900
+#: gui/main.c:19060
 #, c-format
 msgid "Starred %ls. %ls"
 msgstr ""
 
-#: gui/main.c:18901
+#: gui/main.c:19061
 msgid "The next backup to each extra place copies it there."
 msgstr ""
 
-#: gui/main.c:18902
+#: gui/main.c:19062
 msgid ""
 "Add an extra place on the Starred files tab to give it a second, secondary copy there."
 msgstr ""
 
-#: gui/main.c:18904
+#: gui/main.c:19064
 #, c-format
 msgid ""
 "Unstarred %ls. Its copies in extra places stay there; nothing new of it goes there."
 msgstr ""
 
-#: gui/main.c:18911
+#: gui/main.c:19071
 msgid ""
 "Starred files are copied to your extra places as a second, secondary backup, and you have none yet. Add one now, like your Dropbox or OneDrive folder on this PC?"
 msgstr ""
 
-#: gui/main.c:18912
+#: gui/main.c:19072
 msgid "Add an extra place"
 msgstr ""
 
-#: gui/main.c:18920 gui/main.c:19026
+#: gui/main.c:19080 gui/main.c:19186
 msgid ""
 "Select a backup root, a folder or a file on the Primary Database tab first."
 msgstr ""
 
-#: gui/main.c:18926
+#: gui/main.c:19086
 msgid ""
 "It is already starred, with a folder above it. Unstar that folder on the Starred files tab to change it."
 msgstr ""
 
-#: gui/main.c:18955
+#: gui/main.c:19115
 #, c-format
 msgid ""
 "Stop encrypting %ls?\n"
@@ -8078,35 +8098,35 @@ msgid ""
 "New copies of it are then plain. The encrypted copies already on your drives stay as they are and still restore with the passphrase."
 msgstr ""
 
-#: gui/main.c:18957
+#: gui/main.c:19117
 msgid "Stop encrypting"
 msgstr ""
 
-#: gui/main.c:18959
+#: gui/main.c:19119
 msgid "Could not change the encryption."
 msgstr ""
 
-#: gui/main.c:18961
+#: gui/main.c:19121
 #, c-format
 msgid "New copies of %ls are plain from now on."
 msgstr ""
 
-#: gui/main.c:18972
+#: gui/main.c:19132
 msgid ""
 "Encrypting needs a passphrase, and none is set yet. Without it, encrypted copies cannot be read, by you or anyone.\n"
 "\n"
 "Set one now?"
 msgstr ""
 
-#: gui/main.c:18973 gui/brodalf.rc:181
+#: gui/main.c:19133 gui/brodalf.rc:181
 msgid "Set a passphrase"
 msgstr ""
 
-#: gui/main.c:18985 gui/main.c:19009
+#: gui/main.c:19145 gui/main.c:19169
 msgid "Could not encrypt it."
 msgstr ""
 
-#: gui/main.c:18996
+#: gui/main.c:19156
 #, c-format
 msgid ""
 "Encrypt %ls?\n"
@@ -8121,154 +8141,154 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19003
+#: gui/main.c:19163
 #, c-format
 msgid ""
 "What it means for time: %ls\n"
 "\n"
 msgstr ""
 
-#: gui/main.c:19004
+#: gui/main.c:19164
 msgid ""
 "Copies already on your drives stay as they are, since BRODALF never overwrites or deletes anything there: new copies and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered."
 msgstr ""
 
-#: gui/main.c:19006
+#: gui/main.c:19166
 msgid "Encrypt"
 msgstr ""
 
-#: gui/main.c:19012
+#: gui/main.c:19172
 #, c-format
 msgid ""
 "%ls is encrypted on every drive and extra place from now on (%lld files, %ls)."
 msgstr ""
 
-#: gui/main.c:19032
+#: gui/main.c:19192
 msgid ""
 "It is already encrypted, with a folder above it. Change that folder on the Encryption tab."
 msgstr ""
 
-#: gui/main.c:19044
+#: gui/main.c:19204
 msgid ""
 "Choose a folder in one of your backup roots. Its files are encrypted on every drive and extra place they are copied to."
 msgstr ""
 
-#: gui/main.c:19050
+#: gui/main.c:19210
 msgid ""
 "That folder is not in any of your backup roots, so BRODALF does not back it up. Choose a folder inside a backup root, or add it as a backup root first."
 msgstr ""
 
-#: gui/main.c:19053
+#: gui/main.c:19213
 msgid "It is already encrypted, or a folder above it is."
 msgstr ""
 
-#: gui/main.c:19113
+#: gui/main.c:19273
 msgid "Size limit of an extra place"
 msgstr ""
 
-#: gui/main.c:19115
+#: gui/main.c:19275
 msgid "Most it may take (leave empty for no limit):"
 msgstr ""
 
-#: gui/main.c:19119 gui/brodalf.rc:89
+#: gui/main.c:19279 gui/brodalf.rc:89
 msgid "Save"
 msgstr ""
 
-#: gui/main.c:19142
+#: gui/main.c:19302
 msgid ""
 "Describe it in at least two words, saying what it is and where it lives, like \"Dropbox folder on the laptop\" or \"NAS share in the office\". It is how you tell your extra places apart later."
 msgstr ""
 
-#: gui/main.c:19149
+#: gui/main.c:19309
 msgid ""
 "Type the most it may take in GB, like 2 or 15.5, or leave it empty for no limit."
 msgstr ""
 
-#: gui/main.c:19172
+#: gui/main.c:19332
 msgid ""
 "Choose the folder for a second copy of your starred files: your Dropbox, OneDrive or Google Drive folder on this PC, a network share, or a folder on another disk."
 msgstr ""
 
-#: gui/main.c:19176
+#: gui/main.c:19336
 msgid "That folder is already one of your backup drives or extra places."
 msgstr ""
 
-#: gui/main.c:19182
+#: gui/main.c:19342
 msgid "this PC"
 msgstr ""
 
-#: gui/main.c:19184
+#: gui/main.c:19344
 #, c-format
 msgid "%ls folder on %ls"
 msgstr ""
 
-#: gui/main.c:19184
+#: gui/main.c:19344
 msgid "Backup"
 msgstr ""
 
-#: gui/main.c:19186
+#: gui/main.c:19346
 #, c-format
 msgid ""
 "Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Nothing is copied until you back up to it."
 msgstr ""
 
-#: gui/main.c:19200
+#: gui/main.c:19360
 msgid "Enter the passphrase to encrypt the copies in the extra place."
 msgstr ""
 
-#: gui/main.c:19209
+#: gui/main.c:19369
 #, c-format
 msgid ""
 "Another drive or extra place is already called \"%ls\". Add the place again with another description."
 msgstr ""
 
-#: gui/main.c:19218
+#: gui/main.c:19378
 msgid "Could not add the extra place."
 msgstr ""
 
-#: gui/main.c:19221
+#: gui/main.c:19381
 #, c-format
 msgid "Extra place added: %ls, at %ls. Only starred files go there."
 msgstr ""
 
-#: gui/main.c:19233
+#: gui/main.c:19393
 #, c-format
 msgid "Back up your %lld starred file (%ls) to it now?"
 msgid_plural "Back up your %lld starred files (%ls) to it now?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19237
+#: gui/main.c:19397
 msgid ""
 "Nothing is starred yet. Star files or folders on the Primary Database tab (Star it, or right-click), then back up to the extra place."
 msgstr ""
 
-#: gui/main.c:19251
+#: gui/main.c:19411
 #, c-format
 msgid ""
 "How much of your starred files %ls may hold in all, so a small free account does not fill up. Files that would go over it are not copied there; your drives still get them."
 msgstr ""
 
-#: gui/main.c:19256
+#: gui/main.c:19416
 msgid "Could not change the size limit."
 msgstr ""
 
-#: gui/main.c:19259
+#: gui/main.c:19419
 #, c-format
 msgid "%ls may now take at most %ls of starred files."
 msgstr ""
 
-#: gui/main.c:19260
+#: gui/main.c:19420
 #, c-format
 msgid "%ls now takes every starred file (no limit)."
 msgstr ""
 
-#: gui/main.c:19310
+#: gui/main.c:19470
 msgid ""
 "Nothing is backed up to the drives plugged in now: they failed the drive test, or their test data waits to be read back. Their menus under Local backups say which, and what to do."
 msgstr ""
 
-#: gui/main.c:19321
+#: gui/main.c:19481
 #, c-format
 msgid ""
 "%d drive is left out of this backup: it failed the drive test, or its test data waits to be read back."
@@ -8277,17 +8297,17 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19330
+#: gui/main.c:19490
 msgid ""
 "Some of what this backs up is encrypted. Enter the passphrase to back up."
 msgstr ""
 
-#: gui/main.c:19331
+#: gui/main.c:19491
 msgid ""
 "Some of what this backs up is encrypted. Enter the passphrase to back it all up. Without it, BRODALF backs up what needs no passphrase, and the rest waits for it."
 msgstr ""
 
-#: gui/main.c:19345
+#: gui/main.c:19505
 #, c-format
 msgid ""
 "%d encrypted drive is left out of this backup: it needs the passphrase."
@@ -8296,26 +8316,26 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19400
+#: gui/main.c:19560
 #, c-format
 msgid "%ls: of %lld files, %lld changed and %lld was deleted\n"
 msgid_plural "%ls: of %lld files, %lld changed and %lld were deleted\n"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19404
+#: gui/main.c:19564
 #, c-format
 msgid "%ls: %lld of %lld files changed\n"
 msgstr ""
 
-#: gui/main.c:19408
+#: gui/main.c:19568
 msgid ""
 "Your backup roots have not been scanned yet, so BRODALF does not know of any files to back up.\n"
 "\n"
 "Scan first, then back up to every plugged-in drive?"
 msgstr ""
 
-#: gui/main.c:19426
+#: gui/main.c:19586
 #, c-format
 msgid ""
 "Since their copies were made:\n"
@@ -8324,17 +8344,17 @@ msgid ""
 "That many at once can mean ransomware encrypted your files. Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from a drive instead."
 msgstr ""
 
-#: gui/main.c:19434
+#: gui/main.c:19594
 msgid ""
 "Back up anyway\n"
 "The copies already on the drives are kept."
 msgstr ""
 
-#: gui/main.c:19444
+#: gui/main.c:19604
 msgid "Many files changed at once. Back up to every plugged-in drive?"
 msgstr ""
 
-#: gui/main.c:19470
+#: gui/main.c:19630
 #, c-format
 msgid ""
 "%d more plugged-in drive is left for the next backup: at most 16 at a time."
@@ -8343,137 +8363,137 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19599
+#: gui/main.c:19759
 msgid ""
 "A restore is waiting for more drives. Restoring everything forgets it (what it restored stays).\n"
 "\n"
 "Restore everything instead?"
 msgstr ""
 
-#: gui/main.c:19708
+#: gui/main.c:19868
 #, c-format
 msgid "today at %ls"
 msgstr ""
 
-#: gui/main.c:19709
+#: gui/main.c:19869
 #, c-format
 msgid "yesterday at %ls"
 msgstr ""
 
-#: gui/main.c:19713
+#: gui/main.c:19873
 #, c-format
 msgid "%ls at %ls"
 msgstr ""
 
-#: gui/main.c:19740
+#: gui/main.c:19900
 msgid "Broken: not counted"
 msgstr ""
 
-#: gui/main.c:19740
+#: gui/main.c:19900
 msgid "Lost: not counted"
 msgstr ""
 
-#: gui/main.c:19745
+#: gui/main.c:19905
 msgid "Not found now"
 msgstr ""
 
-#: gui/main.c:19750
+#: gui/main.c:19910
 #, c-format
 msgid "%lld starred file to copy"
 msgid_plural "%lld starred files to copy"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19753 gui/main.c:19793
+#: gui/main.c:19913 gui/main.c:19953
 msgid "Up to date"
 msgstr ""
 
-#: gui/main.c:19756
+#: gui/main.c:19916
 msgid "Found"
 msgstr ""
 
-#: gui/main.c:19762
+#: gui/main.c:19922
 msgid "Failed the drive test"
 msgstr ""
 
-#: gui/main.c:19767
+#: gui/main.c:19927
 msgid "Test data to read back"
 msgstr ""
 
-#: gui/main.c:19772
+#: gui/main.c:19932
 msgid "Health warning"
 msgstr ""
 
-#: gui/main.c:19777
+#: gui/main.c:19937
 #, c-format
 msgid "%lld bad copy"
 msgid_plural "%lld bad copies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19787
+#: gui/main.c:19947
 #, c-format
 msgid "%lld file to back up"
 msgid_plural "%lld files to back up"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19805
+#: gui/main.c:19965
 #, c-format
 msgid "Kept in: %ls"
 msgstr ""
 
-#: gui/main.c:19807
+#: gui/main.c:19967
 msgid "Marked broken: its copies do not count."
 msgstr ""
 
-#: gui/main.c:19808
+#: gui/main.c:19968
 msgid "Marked lost: its copies do not count."
 msgstr ""
 
-#: gui/main.c:19809
+#: gui/main.c:19969
 #, c-format
 msgid "Found at %ls"
 msgstr ""
 
-#: gui/main.c:19812
+#: gui/main.c:19972
 #, c-format
 msgid "Not found now. Last found %ls."
 msgstr ""
 
-#: gui/main.c:19812
+#: gui/main.c:19972
 #, c-format
 msgid "Not plugged in. Last seen %ls."
 msgstr ""
 
-#: gui/main.c:19820
+#: gui/main.c:19980
 #, c-format
 msgid "Copies on it: %ls"
 msgstr ""
 
-#: gui/main.c:19824
+#: gui/main.c:19984
 #, c-format
 msgid "Last backup: %ls. Last check: %ls."
 msgstr ""
 
-#: gui/main.c:19827
+#: gui/main.c:19987
 msgid ""
 "Click to see it on Starred files and extra places. Right-click for what you can do with it."
 msgstr ""
 
-#: gui/main.c:19828
+#: gui/main.c:19988
 msgid ""
 "Click to see it on Local backups. Right-click for what you can do with it."
 msgstr ""
 
-#: gui/main.c:19859
+#: gui/main.c:20019
 #, c-format
 msgid "Read back from the drive: %lld file (%ls)."
 msgid_plural "Read back from the drive: %lld files (%ls)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19864
+#: gui/main.c:20024
 #, c-format
 msgid ""
 "Written, not read back yet (striped): %lld file (%ls). Its checksum was right as it was written; Check drive... reads it back from the drive, best after the drive was unplugged and plugged in again."
@@ -8482,53 +8502,53 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19940
+#: gui/main.c:20100
 msgid "No database is open"
 msgstr ""
 
-#: gui/main.c:19942
+#: gui/main.c:20102
 msgid ""
 "Open your database, or create a new one. To start again from a backup drive, use File > Recover the database from a backup drive."
 msgstr ""
 
-#: gui/main.c:19947
+#: gui/main.c:20107
 msgid "Reading where your files stand..."
 msgstr ""
 
-#: gui/main.c:19951 gui/main.c:20372
+#: gui/main.c:20111 gui/main.c:20532
 msgid "Nothing to back up yet"
 msgstr ""
 
-#: gui/main.c:19953
+#: gui/main.c:20113
 msgid ""
 "Add a folder to back up. BRODALF keeps a list of every file in it and copies them to your backup drives."
 msgstr ""
 
-#: gui/main.c:19954
+#: gui/main.c:20114
 msgid "Add a folder to back up..."
 msgstr ""
 
-#: gui/main.c:19959
+#: gui/main.c:20119
 msgid "No backup drive yet"
 msgstr ""
 
-#: gui/main.c:19961
+#: gui/main.c:20121
 msgid ""
 "Your files have no copies yet. Set up a USB stick or another drive, and BRODALF copies every file to it."
 msgstr ""
 
-#: gui/main.c:19967
+#: gui/main.c:20127
 msgid "BRODALF could not tell how many copies your files have"
 msgstr ""
 
-#: gui/main.c:19974
+#: gui/main.c:20134
 #, c-format
 msgid "%lld backup root is not scanned yet"
 msgid_plural "%lld backup roots are not scanned yet"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19976
+#: gui/main.c:20136
 msgid ""
 "Its files are counted once a scan of it finishes. A scan you stop keeps what it read, and the next one goes on from there."
 msgid_plural ""
@@ -8536,82 +8556,82 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19980 gui/main.c:19987 gui/main.c:21614
+#: gui/main.c:20140 gui/main.c:20147 gui/main.c:21774
 msgid "Scan now"
 msgstr ""
 
-#: gui/main.c:19985
+#: gui/main.c:20145
 msgid "No files found yet"
 msgstr ""
 
-#: gui/main.c:19986
+#: gui/main.c:20146
 msgid ""
 "The last scan found no files in your backup roots. Scan now looks again."
 msgstr ""
 
-#: gui/main.c:19993
+#: gui/main.c:20153
 #, c-format
 msgid "Every file has %d copies, in %d different places"
 msgstr ""
 
-#: gui/main.c:19995
+#: gui/main.c:20155
 #, c-format
 msgid "Every file has %d copy"
 msgid_plural "Every file has %d copies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:19999
+#: gui/main.c:20159
 #, c-format
 msgid "%lld file. Last backup %ls; last scan %ls."
 msgid_plural "%lld files. Last backup %ls; last scan %ls."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20007
+#: gui/main.c:20167
 #, c-format
 msgid "%lld file has no copy yet"
 msgid_plural "%lld files have no copy yet"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20009
+#: gui/main.c:20169
 #, c-format
 msgid "%lld file does not have %d copies yet"
 msgid_plural "%lld files do not have %d copies yet"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20014
+#: gui/main.c:20174
 #, c-format
 msgid "A backup to %ls copies %lld file (%ls)."
 msgid_plural "A backup to %ls copies %lld files (%ls)."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20022
+#: gui/main.c:20182
 msgid "Your backup drive is not plugged in. Plug it in to back up."
 msgid_plural "None of your backup drives are plugged in. Plug one in to back up."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20026
+#: gui/main.c:20186
 msgid ""
 "The drives plugged in already have them. Plug in another drive to give them their next copy."
 msgstr ""
 
-#: gui/main.c:20027
+#: gui/main.c:20187
 msgid "Which drive to plug in..."
 msgstr ""
 
-#: gui/main.c:20032
+#: gui/main.c:20192
 #, c-format
 msgid " %lld of them has no copy at all."
 msgid_plural " %lld of them have no copy at all."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20038
+#: gui/main.c:20198
 #, c-format
 msgid ""
 " %lld backup root is not scanned yet, so not all its files are counted."
@@ -8620,724 +8640,724 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20092
+#: gui/main.c:20252
 #, c-format
 msgid "Database: %ls"
 msgstr ""
 
-#: gui/main.c:20093
+#: gui/main.c:20253
 #, c-format
 msgid "Goal: %d copies in %d places"
 msgstr ""
 
-#: gui/main.c:20094
+#: gui/main.c:20254
 #, c-format
 msgid "Goal: %d copy"
 msgid_plural "Goal: %d copies"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20098
+#: gui/main.c:20258
 #, c-format
 msgid "Last scan %ls"
 msgstr ""
 
-#: gui/main.c:20100
+#: gui/main.c:20260
 msgid "Not scanned yet"
 msgstr ""
 
-#: gui/main.c:20102
+#: gui/main.c:20262
 msgid "No database open"
 msgstr ""
 
-#: gui/main.c:20154
+#: gui/main.c:20314
 #, c-format
 msgid "Goal: %d copies of every file, in %d different places."
 msgstr ""
 
-#: gui/main.c:20156
+#: gui/main.c:20316
 #, c-format
 msgid "Goal: %d copy of every file."
 msgid_plural "Goal: %d copies of every file."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20206 gui/main.c:20365
+#: gui/main.c:20366 gui/main.c:20525
 #, c-format
 msgid "Full copy %d of %d"
 msgstr ""
 
-#: gui/main.c:20354
+#: gui/main.c:20514
 msgid "Checking..."
 msgstr ""
 
-#: gui/main.c:20355
+#: gui/main.c:20515
 msgid "Compressing..."
 msgstr ""
 
-#: gui/main.c:20356
+#: gui/main.c:20516
 msgid "Testing..."
 msgstr ""
 
-#: gui/main.c:20358
+#: gui/main.c:20518
 msgid "In use..."
 msgstr ""
 
-#: gui/main.c:20374
+#: gui/main.c:20534
 #, c-format
 msgid "Complete; %lld file not read back yet"
 msgid_plural "Complete; %lld files not read back yet"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20376
+#: gui/main.c:20536
 #, c-format
 msgid "Complete: %lld file (%ls)"
 msgid_plural "Complete: %lld files (%ls)"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20378
+#: gui/main.c:20538
 #, c-format
 msgid "%lld of %lld files, %lld not read back yet"
 msgid_plural "%lld of %lld files, %lld not read back yet"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20380
+#: gui/main.c:20540
 #, c-format
 msgid "%lld of %lld files (%ls of %ls)"
 msgstr ""
 
-#: gui/main.c:20447
+#: gui/main.c:20607
 #, c-format
 msgid "+%d more"
 msgid_plural "+%d more"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:20455
+#: gui/main.c:20615
 msgid "See them all"
 msgstr ""
 
-#: gui/main.c:20523
+#: gui/main.c:20683
 msgid "Change..."
 msgstr ""
 
-#: gui/main.c:20840
+#: gui/main.c:21000
 msgid "Show fewer warnings"
 msgstr ""
 
-#: gui/main.c:20841
+#: gui/main.c:21001
 #, c-format
 msgid "%d more warning"
 msgid_plural "%d more warnings"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:21001
+#: gui/main.c:21161
 #, c-format
 msgid "A backup to %ls and %d more drive was cut short"
 msgid_plural "A backup to %ls and %d more drives was cut short"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:21003
+#: gui/main.c:21163
 #, c-format
 msgid "A backup to %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21004
+#: gui/main.c:21164
 msgid "A backup was cut short"
 msgstr ""
 
-#: gui/main.c:21007
+#: gui/main.c:21167
 #, c-format
 msgid "A restore into %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21008
+#: gui/main.c:21168
 msgid "A restore was cut short"
 msgstr ""
 
-#: gui/main.c:21011
+#: gui/main.c:21171
 #, c-format
 msgid "A check of %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21012
+#: gui/main.c:21172
 msgid "A check of a drive was cut short"
 msgstr ""
 
-#: gui/main.c:21015
+#: gui/main.c:21175
 #, c-format
 msgid "Reading back the copies on %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21016
+#: gui/main.c:21176
 msgid "Reading back the copies on a drive was cut short"
 msgstr ""
 
-#: gui/main.c:21020
+#: gui/main.c:21180
 #, c-format
 msgid "Compressing the copies on %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21021
+#: gui/main.c:21181
 #, c-format
 msgid "Making the copies on %ls whole again was cut short"
 msgstr ""
 
-#: gui/main.c:21022
+#: gui/main.c:21182
 msgid "Changing the compression of a drive was cut short"
 msgstr ""
 
-#: gui/main.c:21025
+#: gui/main.c:21185
 #, c-format
 msgid "The drive test of %ls was cut short"
 msgstr ""
 
-#: gui/main.c:21026
+#: gui/main.c:21186
 msgid "A drive test was cut short"
 msgstr ""
 
-#: gui/main.c:21029
+#: gui/main.c:21189
 msgid "A job was cut short"
 msgstr ""
 
-#: gui/main.c:21032
+#: gui/main.c:21192
 #, c-format
 msgid ""
 "It started %ls and was stopped by a power cut, a crash or BRODALF being shut down. What it finished and saved before then is kept."
 msgstr ""
 
-#: gui/main.c:21041
+#: gui/main.c:21201
 msgid ""
 " Some drives lose what was written to them last when the power goes, so read back the copies on them that were not read back yet."
 msgstr ""
 
-#: gui/main.c:21043
+#: gui/main.c:21203
 msgid ""
 " Some drives lose what was written to them last when the power goes, so read back the copies on it that were not read back yet."
 msgstr ""
 
-#: gui/main.c:21049
+#: gui/main.c:21209
 msgid " Plug them in to do that."
 msgstr ""
 
-#: gui/main.c:21049 gui/main.c:21062 gui/main.c:21073 gui/main.c:21082
+#: gui/main.c:21209 gui/main.c:21222 gui/main.c:21233 gui/main.c:21242
 msgid " Plug it in to do that."
 msgstr ""
 
-#: gui/main.c:21056
+#: gui/main.c:21216
 msgid ""
 " Changing the compression rewrites the copies on the drive, and some drives lose what was written to them last when the power goes, so check every copy on it."
 msgstr ""
 
-#: gui/main.c:21060
+#: gui/main.c:21220
 msgid "Check it now"
 msgstr ""
 
-#: gui/main.c:21068
+#: gui/main.c:21228
 msgid " Check it again to be sure of every copy on it."
 msgstr ""
 
-#: gui/main.c:21068
+#: gui/main.c:21228
 msgid " Read its copies back again to be sure of them."
 msgstr ""
 
-#: gui/main.c:21071
+#: gui/main.c:21231
 msgid "Check it again"
 msgstr ""
 
-#: gui/main.c:21071
+#: gui/main.c:21231
 msgid "Read back again"
 msgstr ""
 
-#: gui/main.c:21077
+#: gui/main.c:21237
 msgid " Its test did not finish: test it again."
 msgstr ""
 
-#: gui/main.c:21080
+#: gui/main.c:21240
 msgid "Test it again..."
 msgstr ""
 
-#: gui/main.c:21088
+#: gui/main.c:21248
 msgid ""
 " It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten."
 msgstr ""
 
-#: gui/main.c:21091
+#: gui/main.c:21251
 msgid "Continue the restore"
 msgstr ""
 
-#: gui/main.c:21094
+#: gui/main.c:21254
 msgid ""
 " Restore it again to finish it. What is already restored stays as it is, and nothing is overwritten."
 msgstr ""
 
-#: gui/main.c:21120
+#: gui/main.c:21280
 msgid "The last save was finished as the database opened"
 msgstr ""
 
-#: gui/main.c:21122
+#: gui/main.c:21282
 msgid ""
 "A power cut or a crash cut that save short. BRODALF checked what it had written and finished it. The log says more."
 msgstr ""
 
-#: gui/main.c:21145
+#: gui/main.c:21305
 #, c-format
 msgid ""
 "The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the database opened: %ls"
 msgstr ""
 
-#: gui/main.c:21303
+#: gui/main.c:21463
 msgid "Looked for your drives"
 msgstr ""
 
-#: gui/main.c:21303
+#: gui/main.c:21463
 msgid "Scan finished"
 msgstr ""
 
-#: gui/main.c:21303
+#: gui/main.c:21463
 msgid "Backup finished"
 msgstr ""
 
-#: gui/main.c:21304 gui/main.c:21304
+#: gui/main.c:21464 gui/main.c:21464
 msgid "Check finished"
 msgstr ""
 
-#: gui/main.c:21304
+#: gui/main.c:21464
 msgid "Restore finished"
 msgstr ""
 
-#: gui/main.c:21305
+#: gui/main.c:21465
 msgid "Files in use read"
 msgstr ""
 
-#: gui/main.c:21305
+#: gui/main.c:21465
 msgid "Compression changed"
 msgstr ""
 
-#: gui/main.c:21305
+#: gui/main.c:21465
 msgid "Drive test finished"
 msgstr ""
 
-#: gui/main.c:21306
+#: gui/main.c:21466
 msgid "Your changes are saved"
 msgstr ""
 
-#: gui/main.c:21307
+#: gui/main.c:21467
 msgid "Looking for drives stopped"
 msgstr ""
 
-#: gui/main.c:21307
+#: gui/main.c:21467
 msgid "Scan stopped"
 msgstr ""
 
-#: gui/main.c:21307
+#: gui/main.c:21467
 msgid "Backup stopped"
 msgstr ""
 
-#: gui/main.c:21308 gui/main.c:21308
+#: gui/main.c:21468 gui/main.c:21468
 msgid "Check stopped"
 msgstr ""
 
-#: gui/main.c:21308
+#: gui/main.c:21468
 msgid "Restore stopped"
 msgstr ""
 
-#: gui/main.c:21309
+#: gui/main.c:21469
 msgid "Reading files in use stopped"
 msgstr ""
 
-#: gui/main.c:21309
+#: gui/main.c:21469
 msgid "Compressing stopped"
 msgstr ""
 
-#: gui/main.c:21309
+#: gui/main.c:21469
 msgid "Drive test stopped"
 msgstr ""
 
-#: gui/main.c:21310
+#: gui/main.c:21470
 msgid "Saving stopped"
 msgstr ""
 
-#: gui/main.c:21311
+#: gui/main.c:21471
 msgid "Looking for drives failed"
 msgstr ""
 
-#: gui/main.c:21311
+#: gui/main.c:21471
 msgid "Scan failed"
 msgstr ""
 
-#: gui/main.c:21311
+#: gui/main.c:21471
 msgid "Backup failed"
 msgstr ""
 
-#: gui/main.c:21312 gui/main.c:21312
+#: gui/main.c:21472 gui/main.c:21472
 msgid "Check failed"
 msgstr ""
 
-#: gui/main.c:21312
+#: gui/main.c:21472
 msgid "Restore failed"
 msgstr ""
 
-#: gui/main.c:21313
+#: gui/main.c:21473
 msgid "Reading files in use failed"
 msgstr ""
 
-#: gui/main.c:21313
+#: gui/main.c:21473
 msgid "Compressing failed"
 msgstr ""
 
-#: gui/main.c:21313
+#: gui/main.c:21473
 msgid "Drive test could not finish"
 msgstr ""
 
-#: gui/main.c:21314
+#: gui/main.c:21474
 msgid "Saving failed"
 msgstr ""
 
-#: gui/main.c:21394
+#: gui/main.c:21554
 msgid "Nothing is running."
 msgstr ""
 
-#: gui/main.c:21581
+#: gui/main.c:21741
 msgid "What was done until now is kept."
 msgstr ""
 
-#: gui/main.c:21603
+#: gui/main.c:21763
 #, c-format
 msgid "%ls: %ls was unplugged or stopped answering"
 msgstr ""
 
-#: gui/main.c:21604
+#: gui/main.c:21764
 msgid ""
 "What was done until then is kept. Plug the drive in again and start it again."
 msgstr ""
 
-#: gui/main.c:21611
+#: gui/main.c:21771
 msgid ""
 "BRODALF may not know about every new or changed file yet: a backup now copies what the scans so far found. Scan again when you can."
 msgstr ""
 
-#: gui/main.c:21620 gui/main.c:21736 gui/main.c:21808 gui/main.c:21848
+#: gui/main.c:21780 gui/main.c:21896 gui/main.c:21968 gui/main.c:22008
 msgid "Show the log"
 msgstr ""
 
-#: gui/main.c:21624
+#: gui/main.c:21784
 #, c-format
 msgid "Scan finished, but %ls does not hold its files"
 msgstr ""
 
-#: gui/main.c:21625
+#: gui/main.c:21785
 #, c-format
 msgid "Scan finished, but %ls cannot be found"
 msgstr ""
 
-#: gui/main.c:21626
+#: gui/main.c:21786
 #, c-format
 msgid "Scan finished, but %d backup root cannot be found"
 msgid_plural "Scan finished, but %d backup roots cannot be found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:21633
+#: gui/main.c:21793
 msgid "The test data is gone from the drive"
 msgstr ""
 
-#: gui/main.c:21644
+#: gui/main.c:21804
 msgid "Show the damaged files"
 msgstr ""
 
-#: gui/main.c:21653
+#: gui/main.c:21813
 msgid "Open the folder"
 msgstr ""
 
-#: gui/main.c:21656
+#: gui/main.c:21816
 #, c-format
 msgid "Compare the %d left alone..."
 msgid_plural "Compare the %d left alone..."
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:21670
+#: gui/main.c:21830
 #, c-format
 msgid "%ls, but the save is not confirmed"
 msgstr ""
 
-#: gui/main.c:21671
+#: gui/main.c:21831
 #, c-format
 msgid ""
 "The disk did not confirm the database's save: %ls. What the job did is in the database file, but a power cut soon could still lose it."
 msgstr ""
 
-#: gui/main.c:21674
+#: gui/main.c:21834
 #, c-format
 msgid "%ls, but not saved yet"
 msgstr ""
 
-#: gui/main.c:21675
+#: gui/main.c:21835
 #, c-format
 msgid ""
 "The database could not be saved: %ls. What the job did shows in this window, but it is not in the database file yet, so a power cut now would lose it."
 msgstr ""
 
-#: gui/main.c:21682
+#: gui/main.c:21842
 msgid "Save now"
 msgstr ""
 
-#: gui/main.c:21736 gui/main.c:21808 gui/main.c:21848
+#: gui/main.c:21896 gui/main.c:21968 gui/main.c:22008
 msgid "Hide the log"
 msgstr ""
 
-#: gui/main.c:21778
+#: gui/main.c:21938
 msgid "&Open a database..."
 msgstr ""
 
-#: gui/main.c:21790
+#: gui/main.c:21950
 msgid "Sto&p"
 msgstr ""
 
-#: gui/main.c:21791
+#: gui/main.c:21951
 msgid "Check what was just &written"
 msgstr ""
 
-#: gui/main.c:21973
+#: gui/main.c:22133
 msgid "Almost empty"
 msgstr ""
 
-#: gui/main.c:21974
+#: gui/main.c:22134
 msgid "Disk not plugged in"
 msgstr ""
 
-#: gui/main.c:21975
+#: gui/main.c:22135
 msgid "Cannot be found"
 msgstr ""
 
-#: gui/main.c:21976
+#: gui/main.c:22136
 msgid "No longer backed up"
 msgstr ""
 
-#: gui/main.c:21979
+#: gui/main.c:22139
 msgid "Changed in the cloud"
 msgstr ""
 
-#: gui/main.c:21980
+#: gui/main.c:22140
 msgid "Online-only"
 msgstr ""
 
-#: gui/main.c:21992 gui/main.c:22004
+#: gui/main.c:22152 gui/main.c:22164
 #, c-format
 msgid "On %ls"
 msgstr ""
 
-#: gui/main.c:21999
+#: gui/main.c:22159
 #, c-format
 msgid "%d may be damaged"
 msgid_plural "%d may be damaged"
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:22139
+#: gui/main.c:22299
 #, c-format
 msgid "older version on %ls"
 msgstr ""
 
-#: gui/main.c:22422 gui/main.c:22437
+#: gui/main.c:22582 gui/main.c:22597
 msgid "Blue"
 msgstr ""
 
-#: gui/main.c:22423 gui/main.c:22437 gui/main.c:22437
+#: gui/main.c:22583 gui/main.c:22597 gui/main.c:22597
 msgid "Red"
 msgstr ""
 
-#: gui/main.c:22441
+#: gui/main.c:22601
 msgid "Letter.docx"
 msgstr ""
 
-#: gui/main.c:22441
+#: gui/main.c:22601
 msgid "No state: a good copy is on a drive that is plugged in."
 msgstr ""
 
-#: gui/main.c:22442
+#: gui/main.c:22602
 msgid "Taxes 2025.pdf"
 msgstr ""
 
-#: gui/main.c:22442
+#: gui/main.c:22602
 msgid ""
 "Its copy is on a drive that is not plugged in: in grey under Copies on."
 msgstr ""
 
-#: gui/main.c:22443
+#: gui/main.c:22603
 msgid "Thesis.docx"
 msgstr ""
 
-#: gui/main.c:22443
+#: gui/main.c:22603
 msgid "Faded: not on this PC, and no drive that is plugged in has it."
 msgstr ""
 
-#: gui/main.c:22444
+#: gui/main.c:22604
 msgid "Notes.txt"
 msgstr ""
 
-#: gui/main.c:22444
+#: gui/main.c:22604
 msgid "It has no copy yet: the next backup copies it."
 msgstr ""
 
-#: gui/main.c:22445
+#: gui/main.c:22605
 msgid "Budget.xlsx"
 msgstr ""
 
-#: gui/main.c:22445
+#: gui/main.c:22605
 msgid "Only an older version is backed up; the next backup copies it."
 msgstr ""
 
-#: gui/main.c:22446
+#: gui/main.c:22606
 msgid "Holiday.jpg"
 msgstr ""
 
-#: gui/main.c:22446
+#: gui/main.c:22606
 msgid ""
 "Its copy on the plugged-in drive is missing or damaged; back up again to fix it."
 msgstr ""
 
-#: gui/main.c:22447
+#: gui/main.c:22607
 msgid "Old plan.docx"
 msgstr ""
 
-#: gui/main.c:22447
+#: gui/main.c:22607
 msgid "Name struck through: gone from its folder; its copies are still kept."
 msgstr ""
 
-#: gui/main.c:22448
+#: gui/main.c:22608
 msgid "Song.mp3"
 msgstr ""
 
-#: gui/main.c:22448
+#: gui/main.c:22608
 msgid ""
 "A bit-rot scan found it changed while its size and time stayed the same."
 msgstr ""
 
-#: gui/main.c:22449
+#: gui/main.c:22609
 msgid "Photos"
 msgstr ""
 
-#: gui/main.c:22449
+#: gui/main.c:22609
 msgid ""
 "A folder: how many files in it have a good copy on a plugged-in drive."
 msgstr ""
 
-#: gui/main.c:22450
+#: gui/main.c:22610
 msgid "Passport.pdf"
 msgstr ""
 
-#: gui/main.c:22450
+#: gui/main.c:22610
 msgid ""
 "Star: also copied to your extra places. Lock: encrypted wherever it is copied."
 msgstr ""
 
-#: gui/main.c:22477
+#: gui/main.c:22637
 msgid ""
 "Each file and folder shows its name, its state, the drives its copies are on (in grey when not plugged in), when it was changed, its type and its size. Point at a name for all of it in words; a file's versions are in its details."
 msgstr ""
 
-#: gui/main.c:22540
+#: gui/main.c:22700
 msgid "&Add backup root..."
 msgstr ""
 
-#: gui/main.c:22541
+#: gui/main.c:22701
 msgid "&Scan now"
 msgstr ""
 
-#: gui/main.c:22542
+#: gui/main.c:22702
 msgid "&Back up..."
 msgstr ""
 
-#: gui/main.c:22543
+#: gui/main.c:22703
 msgid "&Check drive..."
 msgstr ""
 
-#: gui/main.c:22544
+#: gui/main.c:22704
 msgid "&Restore..."
 msgstr ""
 
-#: gui/main.c:22545
+#: gui/main.c:22705
 msgid "&Drives..."
 msgstr ""
 
-#: gui/main.c:22546
+#: gui/main.c:22706
 msgid "Settin&gs..."
 msgstr ""
 
-#: gui/main.c:22571 gui/main.c:22603
+#: gui/main.c:22731 gui/main.c:22763
 msgid "Name"
 msgstr ""
 
-#: gui/main.c:22571
+#: gui/main.c:22731
 msgid "Status"
 msgstr ""
 
-#: gui/main.c:22571
+#: gui/main.c:22731
 msgid "Date modified"
 msgstr ""
 
-#: gui/main.c:22571
+#: gui/main.c:22731
 msgid "Type"
 msgstr ""
 
-#: gui/main.c:22595
+#: gui/main.c:22755
 msgid "Search files and folders by name"
 msgstr ""
 
-#: gui/main.c:22603
+#: gui/main.c:22763
 msgid "Where it is"
 msgstr ""
 
-#: gui/main.c:22628
+#: gui/main.c:22788
 msgid "Where"
 msgstr ""
 
-#: gui/main.c:22628
+#: gui/main.c:22788
 msgid "Path on drive"
 msgstr ""
 
-#: gui/main.c:22807
+#: gui/main.c:22967
 msgid "Stopping the job and saving the database..."
 msgstr ""
 
-#: gui/main.c:22851
+#: gui/main.c:23011
 #, c-format
 msgid ""
 "Windows shut down or signed out while BRODALF was busy (%ls). BRODALF stopped it and kept what was done until then; start it again to finish it."
 msgstr ""
 
-#: gui/main.c:23002
+#: gui/main.c:23162
 msgid "&Copy"
 msgstr ""
 
-#: gui/main.c:23136
+#: gui/main.c:23296
 msgid "Stop the running job (Esc). What was done until then is kept."
 msgstr ""
 
-#: gui/main.c:23382
+#: gui/main.c:23542
 #, c-format
 msgid ""
 " This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose it: %ls"
 msgstr ""
 
-#: gui/main.c:23384
+#: gui/main.c:23544
 #, c-format
 msgid " The database could not be saved, so this is not saved yet: %ls"
 msgstr ""
 
-#: gui/main.c:23421
+#: gui/main.c:23581
 msgid ""
 "Some of what this needs is encrypted: an encrypted drive, or folders you chose to encrypt. Enter the passphrase to continue."
 msgstr ""
 
-#: gui/main.c:23439
+#: gui/main.c:23599
 #, c-format
 msgid ""
 "%lld file is only on encrypted copies. Enter the passphrase to restore it too."
@@ -9346,47 +9366,47 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:23519
+#: gui/main.c:23679
 msgid "Closing once your changes are saved..."
 msgstr ""
 
-#: gui/main.c:23523
+#: gui/main.c:23683
 msgid "Stop looking for drives and close?"
 msgstr ""
 
-#: gui/main.c:23523
+#: gui/main.c:23683
 msgid "Stop the scan and close?"
 msgstr ""
 
-#: gui/main.c:23524
+#: gui/main.c:23684
 msgid "Stop the backup and close?"
 msgstr ""
 
-#: gui/main.c:23524
+#: gui/main.c:23684
 msgid "Stop the check and close?"
 msgstr ""
 
-#: gui/main.c:23525
+#: gui/main.c:23685
 msgid "Stop the restore and close?"
 msgstr ""
 
-#: gui/main.c:23525
+#: gui/main.c:23685
 msgid "Stop checking the copies and close?"
 msgstr ""
 
-#: gui/main.c:23526
+#: gui/main.c:23686
 msgid "Stop reading the files in use and close?"
 msgstr ""
 
-#: gui/main.c:23527
+#: gui/main.c:23687
 msgid "Stop compressing the drive and close?"
 msgstr ""
 
-#: gui/main.c:23527
+#: gui/main.c:23687
 msgid "Stop the drive test and close?"
 msgstr ""
 
-#: gui/main.c:23530
+#: gui/main.c:23690
 #, c-format
 msgid ""
 "%ls\n"
@@ -9394,32 +9414,32 @@ msgid ""
 "What was done until then is kept. BRODALF closes as soon as the job has stopped."
 msgstr ""
 
-#: gui/main.c:23532
+#: gui/main.c:23692
 msgid "Stop and close"
 msgstr ""
 
-#: gui/main.c:23532
+#: gui/main.c:23692
 msgid "Keep it running"
 msgstr ""
 
-#: gui/main.c:23541
+#: gui/main.c:23701
 msgid ""
 "BRODALF is still working. Close it when the status bar says the job is done."
 msgstr ""
 
-#: gui/main.c:23595 gui/main.c:23618
+#: gui/main.c:23755 gui/main.c:23778
 msgid "BRODALF databases (*.brodalf)"
 msgstr ""
 
-#: gui/main.c:23600
+#: gui/main.c:23760
 msgid "Open a BRODALF database"
 msgstr ""
 
-#: gui/main.c:23619
+#: gui/main.c:23779
 msgid "My backups.brodalf"
 msgstr ""
 
-#: gui/main.c:23635
+#: gui/main.c:23795
 #, c-format
 msgid ""
 "Keep the database on a backup drive?\n"
@@ -9427,106 +9447,106 @@ msgid ""
 "%ls is a BRODALF backup drive. A database kept there is lost with the drive, and it cannot be opened while the drive is not plugged in. Keep it on this PC instead, in Documents for example: every backup puts a copy of the database on the drive anyway."
 msgstr ""
 
-#: gui/main.c:23640
+#: gui/main.c:23800
 msgid "Keep it there"
 msgstr ""
 
-#: gui/main.c:23640
+#: gui/main.c:23800
 msgid "Choose another place"
 msgstr ""
 
-#: gui/main.c:23644
+#: gui/main.c:23804
 msgid ""
 "A file with that name is already there. Choose another name, so nothing is overwritten."
 msgstr ""
 
-#: gui/main.c:23656
+#: gui/main.c:23816
 msgid ""
 "Find it...\n"
 "Look for it in another folder or on another drive"
 msgstr ""
 
-#: gui/main.c:23659
+#: gui/main.c:23819
 #, c-format
 msgid ""
 "Open the last database\n"
 "%ls"
 msgstr ""
 
-#: gui/main.c:23664
+#: gui/main.c:23824
 msgid ""
 "Open a database...\n"
 "A .brodalf file you made before"
 msgstr ""
 
-#: gui/main.c:23666
+#: gui/main.c:23826
 msgid ""
 "Create a new database...\n"
 "Choose the folders to back up, then where to keep the database file"
 msgstr ""
 
-#: gui/main.c:23668
+#: gui/main.c:23828
 msgid ""
 "Recover the database from a backup drive...\n"
 "When you do not have the database file here: start from the newest copy on your drives"
 msgstr ""
 
-#: gui/main.c:23679
+#: gui/main.c:23839
 msgid "Which database do you want to use?"
 msgstr ""
 
-#: gui/main.c:23680
+#: gui/main.c:23840
 msgid ""
 "A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves."
 msgstr ""
 
-#: gui/main.c:23683
+#: gui/main.c:23843
 #, c-format
 msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
 msgstr ""
 
-#: gui/main.c:23685
+#: gui/main.c:23845
 msgid "Your last database cannot be found"
 msgstr ""
 
-#: gui/main.c:23716
+#: gui/main.c:23876
 msgid "This database is encrypted. Enter its passphrase to open it."
 msgstr ""
 
-#: gui/main.c:23751
+#: gui/main.c:23911
 #, c-format
 msgid ""
 "The database file holds what was done, but the disk did not confirm its last save as it closed, so a power cut soon could still lose what was done since the save before: %ls"
 msgstr ""
 
-#: gui/main.c:23753
+#: gui/main.c:23913
 #, c-format
 msgid ""
 "The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"
 msgstr ""
 
-#: gui/main.c:23813
+#: gui/main.c:23974
 #, c-format
 msgid "%ls - BRODALF"
 msgstr ""
 
-#: gui/main.c:23841
+#: gui/main.c:24002
 msgid ""
 "Database recovered from a backup drive. Scanning your backup roots to see whether they are on this PC and what changed since that copy was saved."
 msgstr ""
 
-#: gui/main.c:23844
+#: gui/main.c:24005
 msgid ""
 "New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up."
 msgstr ""
 
-#: gui/main.c:23846
+#: gui/main.c:24007
 msgid ""
 "Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up."
 msgstr ""
 
-#: gui/main.c:23858
+#: gui/main.c:24019
 #, c-format
 msgid ""
 "BRODALF now leaves out %d more kind of file by default, so it was added to your list in What to leave out. Files already backed up that it matches show among the deleted files after the scan."
@@ -9535,73 +9555,73 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:23870
+#: gui/main.c:24031
 #, c-format
 msgid ""
 "A restore into %ls is still waiting for drives. Plug them in and press Continue on the Restore tab."
 msgstr ""
 
-#: gui/main.c:23884
+#: gui/main.c:24045
 #, c-format
 msgid ""
 "This database is inside the backup root %ls. BRODALF leaves it out of that root's backups: every backup puts a copy of it on the drive instead."
 msgstr ""
 
-#: gui/main.c:23906
+#: gui/main.c:24067
 msgid ""
 "It has no backup roots yet: use Add backup root to choose what to back up."
 msgstr ""
 
-#: gui/main.c:23919
+#: gui/main.c:24080
 #, c-format
 msgid ""
 "BRODALF cannot read %ls. Each of your backup drives keeps a copy of the database, and BRODALF can recover the newest one."
 msgstr ""
 
-#: gui/main.c:23922
+#: gui/main.c:24083
 msgid ""
 "Recover it from a backup drive... (recommended)\n"
 "Start from the newest copy on your drives"
 msgstr ""
 
-#: gui/main.c:23923
+#: gui/main.c:24084
 msgid "Open another database..."
 msgstr ""
 
-#: gui/main.c:23934
+#: gui/main.c:24095
 msgid "This database file is damaged"
 msgstr ""
 
-#: gui/main.c:23937
+#: gui/main.c:24098
 msgid "Hide the details"
 msgstr ""
 
-#: gui/main.c:23938
+#: gui/main.c:24099
 msgid "Show the details"
 msgstr ""
 
-#: gui/main.c:23956
+#: gui/main.c:24117
 msgid ""
 "Recover this copy instead of opening it?\n"
 "\n"
 "It is a copy of a database on a backup drive. Opening it would save your changes over it, and BRODALF never changes what is on a backup drive. Recover copies it to this PC and opens that copy; the one on the drive stays as it is."
 msgstr ""
 
-#: gui/main.c:23959
+#: gui/main.c:24120
 msgid "Recover it"
 msgstr ""
 
-#: gui/main.c:23987
+#: gui/main.c:24148
 msgid "The database could not be opened."
 msgstr ""
 
-#: gui/main.c:24033
+#: gui/main.c:24194
 #, c-format
 msgid ""
 "%ls is inside %ls, which is in the list already. Its files are backed up with it."
 msgstr ""
 
-#: gui/main.c:24057
+#: gui/main.c:24218
 #, c-format
 msgid ""
 "Back up all of %ls instead?\n"
@@ -9618,88 +9638,88 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:24063
+#: gui/main.c:24224
 msgid "Back up all of it"
 msgstr ""
 
-#: gui/main.c:24090
+#: gui/main.c:24251
 msgid "Choose a folder to back up (a backup root)."
 msgstr ""
 
-#: gui/main.c:24148
+#: gui/main.c:24309
 msgid "Choose where to keep the new database file"
 msgstr ""
 
-#: gui/main.c:24161
+#: gui/main.c:24322
 #, c-format
 msgid "%ls was not added: %ls"
 msgstr ""
 
-#: gui/main.c:24170
+#: gui/main.c:24331
 msgid "The database could not be created."
 msgstr ""
 
-#: gui/main.c:24250
+#: gui/main.c:24411
 msgid "Look again"
 msgstr ""
 
-#: gui/main.c:24251
+#: gui/main.c:24412
 msgid "Choose the folder..."
 msgstr ""
 
-#: gui/main.c:24261
+#: gui/main.c:24422
 msgid "No copy of a BRODALF database was found."
 msgstr ""
 
-#: gui/main.c:24262
+#: gui/main.c:24423
 msgid ""
 "BRODALF looked at the top of every drive plugged into this PC, and in the backup drives of the database that is open. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
 "Plug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it."
 msgstr ""
 
-#: gui/main.c:24266
+#: gui/main.c:24427
 msgid ""
 "BRODALF looked at the top of every drive plugged into this PC. Every backup puts the newest copy of the database in the BRODALF folder of its drive.\n"
 "\n"
 "Plug in one of your backup drives and press Look again. If you back up to a folder rather than a whole drive, press Choose the folder and pick it."
 msgstr ""
 
-#: gui/main.c:24292
+#: gui/main.c:24453
 #, c-format
 msgid "revision %lld"
 msgstr ""
 
-#: gui/main.c:24293
+#: gui/main.c:24454
 msgid "saved by BRODALF 0.6 or older"
 msgstr ""
 
-#: gui/main.c:24294
+#: gui/main.c:24455
 #, c-format
 msgid ""
 "Database saved %ls (%ls)\n"
 "%ls"
 msgstr ""
 
-#: gui/main.c:24307
+#: gui/main.c:24468
 msgid ""
 "Your drives hold copies of more than one database. Which one is yours?"
 msgstr ""
 
-#: gui/main.c:24308
+#: gui/main.c:24469
 msgid "Each is the newest copy found of that database."
 msgstr ""
 
-#: gui/main.c:24391
+#: gui/main.c:24552
 msgid "Choose where to keep your database on this PC"
 msgstr ""
 
-#: gui/main.c:24439
+#: gui/main.c:24600
 msgid ""
 "This copy may be from before the passphrase or recovery key was last changed: it opens with the one of then. Try the earlier one."
 msgstr ""
 
-#: gui/main.c:24479
+#: gui/main.c:24640
 #, c-format
 msgid ""
 "The newest copy of your database is damaged, so BRODALF opened the next older one, from another drive: revision %lld, saved %ls (%ls).\n"
@@ -9712,7 +9732,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:24491
+#: gui/main.c:24652
 #, c-format
 msgid ""
 "The newest copy of your database on the drive is damaged, so BRODALF opened the next older one: revision %lld, saved %ls.\n"
@@ -9725,7 +9745,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:24505
+#: gui/main.c:24666
 #, c-format
 msgid ""
 "%lld file in this database has a stored path that would lead outside the folder you restore to. A restore leaves it out and lists it as failed; the log names it."
@@ -9734,26 +9754,26 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:24522
+#: gui/main.c:24683
 msgid ""
 "No copy of the database on your drives could be opened: each one BRODALF tried is damaged."
 msgstr ""
 
-#: gui/main.c:24523
+#: gui/main.c:24684
 msgid ""
 "No copy of the database on the drive could be opened: each one BRODALF tried is damaged."
 msgstr ""
 
-#: gui/main.c:24524
+#: gui/main.c:24685
 msgid "The database could not be recovered."
 msgstr ""
 
-#: gui/main.c:24546
+#: gui/main.c:24707
 msgid ""
 "Choose the backup drive, or the folder that holds the copy of your database."
 msgstr ""
 
-#: gui/main.c:24550
+#: gui/main.c:24711
 msgid "No copy of a BRODALF database was found there."
 msgstr ""
 

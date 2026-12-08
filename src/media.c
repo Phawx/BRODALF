@@ -1919,7 +1919,12 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(dir);
     free(root);
     leftovers(cat, media_id, 0, &stats->leftovers, &stats->leftover_bytes);
-    if (stats->leftovers)
+    if (stats->leftovers && bd_media_needs_check(cat, media_id) == 1)
+        bd_logf(log, log_ctx,
+                "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they stay until the drive "
+                "is checked",
+                (long long)stats->leftovers, (long long)stats->leftover_bytes);
+    else if (stats->leftovers)
         bd_logf(log, log_ctx, "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they can be removed",
                 (long long)stats->leftovers, (long long)stats->leftover_bytes);
     stats->long_paths = bd_media_long_paths(cat, media_id, NULL);

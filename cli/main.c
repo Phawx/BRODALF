@@ -4042,11 +4042,18 @@ static int run(int argc, char **argv)
             printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
                    (long long)removed);
         } else {
+            /* On a drive that needs a check (said as it was connected),
+             * they stay until it is checked. */
+            int kept = bd_media_needs_check(cat, media_id) == 1;
             printf(n == 1 ? "%lld half-written file (%s) from a copy that stopped is on \"%s\": a file ending in .brodalf-tmp, BRODALF's\n"
-                            "own, not one of your files or copies. To remove it (and nothing else): add --remove\n"
+                            "own, not one of your files or copies. %s"
                           : "%lld half-written files (%s) from a copy that stopped are on \"%s\": files ending in .brodalf-tmp,\n"
-                            "BRODALF's own, not your files or copies. To remove them (and nothing else): add --remove\n",
-                   (long long)n, size, label);
+                            "BRODALF's own, not your files or copies. %s",
+                   (long long)n, size, label,
+                   kept ? (n == 1 ? "It stays until the drive is checked; then, to remove it (and nothing else): add --remove\n"
+                                  : "They stay until the drive is checked; then, to remove them (and nothing else): add --remove\n")
+                        : (n == 1 ? "To remove it (and nothing else): add --remove\n"
+                                  : "To remove them (and nothing else): add --remove\n"));
         }
         save = 1;
     } else if (strcmp(cmd, "drives") == 0) {
@@ -4577,11 +4584,18 @@ static int run(int argc, char **argv)
                 if (!verify && cs.leftovers) {
                     char size[32];
                     human_bytes(cs.leftover_bytes, size, sizeof(size));
-                    printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; to remove it (BRODALF's\n"
-                                               "own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n"
-                                             : "%lld half-written files (%s) from a copy that stopped are on it; to remove them\n"
-                                               "(BRODALF's own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n",
-                           (long long)cs.leftovers, size, pos[0]);
+                    if (bd_media_needs_check(cat, media_id) == 1)
+                        printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; it stays until the\n"
+                                                   "drive is checked\n"
+                                                 : "%lld half-written files (%s) from a copy that stopped are on it; they stay until\n"
+                                                   "the drive is checked\n",
+                               (long long)cs.leftovers, size);
+                    else
+                        printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; to remove it (BRODALF's\n"
+                                                   "own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n"
+                                                 : "%lld half-written files (%s) from a copy that stopped are on it; to remove them\n"
+                                                   "(BRODALF's own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n",
+                               (long long)cs.leftovers, size, pos[0]);
                 }
             }
             if (cs.missing || cs.bad) problems = 1;

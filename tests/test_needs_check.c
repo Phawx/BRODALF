@@ -164,12 +164,24 @@ static void mark_clean(void)
     ndirty = 0;
 }
 
+/* One character of a path, as compared: either slash alike, and on
+ * Windows letter case aside. */
+static int path_char(char c)
+{
+    if (c == '\\') return '/';
+#ifdef _WIN32
+    if (c >= 'A' && c <= 'Z') return c - 'A' + 'a';
+#endif
+    return (unsigned char)c;
+}
+
 static int fake_needs_check(const char *path)
 {
     asked++;
-    for (int i = 0; i < ndirty; i++) {
-        size_t n = strlen(dirty[i]);
-        if (strncmp(path, dirty[i], n) == 0 && (path[n] == '\0' || path[n] == '/' || path[n] == '\\')) return 1;
+    for (int i = 0; path && i < ndirty; i++) {
+        size_t n = strlen(dirty[i]), k = 0;
+        while (k < n && path[k] && path_char(path[k]) == path_char(dirty[i][k])) k++;
+        if (k == n && (path[n] == '\0' || path[n] == '/' || path[n] == '\\')) return 1;
     }
     return 0;
 }

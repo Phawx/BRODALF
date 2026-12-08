@@ -481,7 +481,26 @@ def walk_tree(model_label, host):
     return out
 
 
+# How finely each kind of volume keeps a file's modified time, in ns: FAT32
+# to 2 s, and exFAT too as Windows sets it (its 10 ms part is not used:
+# 1700000000.123 reads back 1700000002 on both); NTFS and ReFS to 100 ns.
+TIME_STEP_NS = {"fat32": 2000000000, "exfat": 2000000000}
+
+
+def same_time(fs, got, want):
+    """The time read back is the one set, as finely as that volume keeps it."""
+    step = TIME_STEP_NS.get(fs)
+    if step is None:
+        return got // 100 == want // 100
+    return abs(got - want) < step
+
+
 class Case:
+    def time_fs(self, key):
+        """The kind of volume a path in the record is on: the drive is on the
+        volume being tested, the rest on the runner's own (NTFS)."""
+        return self.fs if key.split("/", 1)[0].lower() == "drive" else "ntfs"
+
     def __init__(self, scen, env, fs, exfat_top):
         self.scen = scen
         self.env = env
@@ -558,7 +577,7 @@ class Case:
             elif got[0] == "file":
                 if got[1] != sha(st.content[iid]):
                     bad.append("%s holds other bytes than the record wrote (%d by the record)" % (name, len(st.content[iid])))
-                if iid in timed and st.mtimes.get(iid) is not None and got[2] // 100 != st.mtimes[iid] // 100:
+                if iid in timed and st.mtimes.get(iid) is not None and not same_time(self.time_fs(key), got[2], st.mtimes[iid]):
                     bad.append("%s was modified at %d, the record says %d" % (name, got[2], st.mtimes[iid]))
         return ["the record is not complete: " + b for b in bad[:20]]
 

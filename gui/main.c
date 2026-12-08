@@ -3103,7 +3103,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n half-written files from a copy that stopped are on the drive (%n bytes); they can be removed",
      N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They can be removed.")},
     {"%n half-written files from a copy that stopped are on the drive (%n bytes); they stay until the drive is checked",
-     N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They stay until the drive is checked.")},
+     N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They stay until the drive is checked."), 0},
     {"link not followed, so %p is not backed up: %p", N_(L"A link was not followed, so %ls is not backed up: %ls")},
     {"online-only, changed in the cloud and not backed up: %p", N_(L"Online only and changed in the cloud, so it is not backed up: %ls")},
     {"backup root %p waits for its disk to be plugged in; skipped (nothing marked deleted)",

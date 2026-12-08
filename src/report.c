@@ -141,12 +141,17 @@ bd_status bd_last_database_set(const char *path)
     if (!file) return BD_ERR_NOT_FOUND;
     char *tmp = bd_sprintf("%s.tmp", file), *dir = dir_of(file);
     bd_status s = BD_ERR_IO;
-    if (tmp && dir && bd_mkdirs(dir) == 0) {
-        FILE *f = bd_fopen(tmp, "wb");
+    /* On a volume that needs a check (bd_needs_check) nothing there is
+     * written over or replaced: the file is written only where there is
+     * none, and only through a temp file made new. */
+    bd_stat_t st;
+    int check = bd_needs_check(file) == 1;
+    if (tmp && dir && bd_mkdirs(dir) == 0 && (!check || bd_stat_ex(file, &st) == 1)) {
+        FILE *f = check ? bd_fopen_new(tmp) : bd_fopen(tmp, "wb");
         if (f) {
             int ok = fprintf(f, "%s\n", path) > 0;
             if (fclose(f) != 0) ok = 0;
-            if (ok && bd_rename_replace(tmp, file) == 0) s = BD_OK;
+            if (ok && (check ? bd_rename_noreplace(tmp, file) : bd_rename_replace(tmp, file)) == 0) s = BD_OK;
             else bd_remove(tmp);
         }
     }
@@ -262,7 +267,11 @@ void bd_applog(const char *fmt, ...)
         fclose(g_log);
         g_log = NULL;
     }
-    if (g_log && size > LOG_LIMIT) {
+    /* Not moved over the last .old on a volume that needs a check
+     * (bd_needs_check): it grows on instead, as long as this process runs. */
+    static int keep_growing;
+    if (g_log && size > LOG_LIMIT && !keep_growing && bd_needs_check(g_log_path) == 1) keep_growing = 1;
+    if (g_log && size > LOG_LIMIT && !keep_growing) {
         fclose(g_log);
         g_log = NULL;
         char *old = bd_sprintf("%s.old", g_log_path);
@@ -558,7 +567,8 @@ char *bd_report_save(const char *what_happened)
     strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tm);
     char *path = bd_sprintf("%s%cbrodalf-error-%s.txt", dir, BD_SEP, stamp);
     free(dir);
-    FILE *f = path ? bd_fopen(path, "wb") : NULL;
+    /* Over nothing on a volume that needs a check (bd_needs_check). */
+    FILE *f = !path ? NULL : bd_needs_check(path) == 1 ? bd_fopen_new(path) : bd_fopen(path, "wb");
     if (!f) { free(path); free(body); return NULL; }
     fprintf(f,
             "BRODALF error report\n"

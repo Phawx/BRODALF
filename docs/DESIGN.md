@@ -920,7 +920,8 @@ and go on as usual. So:
   kept: `bd_media_remove_leftovers` refuses, saying why, and a copy, the
   drive's ID file, the catalog's copies and the newest list on the drive
   take the next free temp name (`x.1.brodalf-tmp` and on). A backup writes
-  its copies as usual, and they count once written and checked.
+  its copies as usual, and they count once written and checked; a folder
+  on the drive that a move leaves empty stays.
 - The catalog still saves, every time. A `.saving` left by an earlier
   save, and the catalog file itself unless this process saved it, are
   set aside, renamed to the first free `<catalog file>.kept1` to `.kept99`

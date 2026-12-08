@@ -331,7 +331,16 @@ asks you to scan again when you can.
 Nothing on a drive is ever overwritten, moved or deleted, apart from
 BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
 stopped copy leaves (removed only when you say so) and the drive test's
-test files (see Testing a drive). Files go under
+test files (see Testing a drive). On a drive that was not closed properly
+(a power cut, or pulled out while in use) and that Windows has not checked
+since, BRODALF removes and writes over none of those either, until you
+check the drive in File Explorer (right-click the drive, Properties,
+Tools, Check): a power cut on FAT32 or exFAT can leave two files sharing
+one place on the disk, and removing one would spoil the other. It says so
+once (in the warnings bar, or on the command line), and goes on backing
+up as usual; see
+[A drive that was not closed properly](docs/DESIGN.md#a-drive-that-was-not-closed-properly-fat-and-exfat).
+Files go under
 `BRODALF\<database id>\<backup root>\<path>`. When a file changes, the new
 version goes alongside the old copy, under `.versions\<backup root>\...\`
 as `name.v2.ext`, `name.v3.ext` and so on. Each copy is written under a
@@ -998,6 +1007,7 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/test_still_missing.c`, `tests/test_read_back.c`, `tests/test_drive_content.c` | What the review of 0.15.0 found |
 | `tests/test_big.c` | A 100,000-file database: whole-database steps must stay quick |
 | `tests/test_windows_volumes.c` | FAT32, exFAT, long paths and a share, on the Windows CI runner |
+| `tests/test_needs_check.c`, `tests/needs_check_hook.c` | A drive that needs a check: nothing left there removed or written over (a test hook, no Windows needed) |
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
@@ -1387,8 +1397,10 @@ which describes the current implementation.
   the flows walked in 0.15.0: `flow_main`, `flow_scan`, `flow_drives`,
   `flow_restore`, `flow_cli`; `flow_tests` (real disk details),
   `flow_shadow` (shadow copies), `windows_volumes` (Windows only: FAT32,
-  exFAT, long paths, a share); the command line: `cli_exit_codes`,
-  `cli_flow`, `cli_flow_drives`, `cli_restore`; `many_files`;
+  exFAT, long paths, a share); `needs_check` (a drive Windows says needs
+  a check: nothing left there removed or written over); the command line:
+  `cli_exit_codes`, `cli_flow`, `cli_flow_drives`, `cli_restore`,
+  `cli_needs_check` (GCC and Clang, not Windows); `many_files`;
   `big_database` (100,000 files: every whole-database step a backup or
   the window takes must stay under 10 s); the review of 0.15.0:
   `still_missing`, `read_back`, `drive_content`; `power_cut` (Linux:
@@ -1555,6 +1567,15 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+A drive that was not closed properly (not in a release yet, tested on
+Linux through a test hook only): a real FAT32 or exFAT stick pulled out
+while in use, then plugged in again, to see that Windows marks it as
+needing a check and that BRODALF says so (in the warnings bar and on the
+command line), removes nothing on it and still backs up and saves the
+database; the same after a power cut; the warning gone once the stick is
+checked in File Explorer, and the database's `.kept` files removed at the
+next save; and a drive on NTFS, whose mark should behave the same way.
 
 Since 0.15.0 the Windows runner does these items from the lists below for
 real: a FAT32 volume with a file of 4 GB or more, exFAT and FAT32 modified

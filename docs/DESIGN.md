@@ -893,6 +893,68 @@ stop a job between files as Ctrl+C does, and what it finished is saved.
 The handler reaches the open catalog under a lock that closing takes
 too, so it never stops a catalog being closed or freed.
 
+### A drive that was not closed properly (FAT and exFAT)
+
+On FAT32 and exFAT a rename is not one step on the disk: a new directory
+entry is written and the old one removed, and a rename over a file
+removes that file first. A power cut, or a drive pulled out while in
+use, between those steps can leave two names pointing at the same space
+on the disk (cross-linked). Removing or truncating either name then frees
+space the other still uses: the next file written there takes it, and
+the other file is spoiled with nothing to say so. Windows marks a volume
+that was not closed properly ("dirty") and keeps the mark until the
+volume is checked (File Explorer: the drive's Properties, Tools, Check;
+`chkdsk`), which mends such names.
+
+`bd_volume_needs_check(path)` reads that mark for the volume holding path:
+1 it needs a check, 0 it does not, -1 not known (Windows:
+`FSCTL_IS_VOLUME_DIRTY` on the volume, opened with no access to its
+data; elsewhere always -1, taken as not). The rule, `bd_needs_check`
+asked at each step: on a volume that needs a check BRODALF removes,
+truncates or writes over none of its own leftovers or scratch files,
+and makes no rename that replaces a file, unless this same run made
+that file. A new file, and a rename that replaces nothing, free nothing
+and go on as usual. So:
+
+- Half-written `.brodalf-tmp` files on a drive are counted as before and
+  kept: `bd_media_remove_leftovers` refuses, saying why, and a copy, the
+  drive's ID file, the catalog's copies and the newest list on the drive
+  take the next free temp name (`x.1.brodalf-tmp` and on). A backup writes
+  its copies as usual, and they count once written and checked.
+- The catalog still saves, every time. A `.saving` left by an earlier
+  save, and the catalog file itself unless this process saved it, are
+  set aside, renamed to the first free `<catalog file>.kept1` to `.kept99`
+  (renamed, so nothing is freed); the save then takes the name with no
+  replace. The process's later saves replace its own file as usual. Once
+  the volume no longer needs a check, the next save removes the kept
+  files (only `.kept` and digits). A scan of a backup root holding the
+  catalog skips them, as the catalog's other side files.
+- The marker of jobs running is written, rewritten and removed only when
+  this process wrote it; one left by an earlier run stays, logged once.
+  The `.lock` file is empty, holds no space, and is left as it is.
+- The drive test (write and remove), compressing or uncompressing a drive,
+  the recovery sheet and the list of files over a file already there, and
+  removing test data or the shadow copy's leftover list are refused,
+  saying why. The app's own files: the last-database note is written only
+  when there is none, the log is not rotated, an error report is a new
+  file, and stale working copies in the temp folder are left.
+
+The command line says it once a command for the drive that holds the
+catalog and once for each drive used (`brodalf: drive "Stick" (E:\) was
+not closed properly ...`), on stderr like a job cut short; the window
+puts it in its warnings bar, once a session for each drive, and in the
+log. Neither stops anything else: backups, checks and restores go on.
+
+What this cannot do: a new file may still be given space a stale name
+points at, as Windows only knows which space is in use once the volume is
+checked; that is why the check is asked for, and why nothing is removed
+meanwhile. A drive pulled out and back during a run is asked again at
+the next step. Whether a FAT32 or exFAT drive keeps the mark after being
+pulled and plugged in again, and what `FSCTL_IS_VOLUME_DIRTY` answers on
+a real stick, needs a real PC. Tests set `bd_test_volume_needs_check`
+(`tests/test_needs_check.c`, and `tests/cli_needs_check.cmake` with
+`brodalf-cli-needs-check`, a test-only build of the command line).
+
 ## The .brodalf file
 
 16-byte header (`BRODALF\x1a`, format version, flags) followed by one zstd

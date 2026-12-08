@@ -386,6 +386,34 @@ int bd_root_locked(const char *root)
     return root && (bd_test_volume_locked ? bd_test_volume_locked(root) : bd_volume_locked(root));
 }
 
+int (*bd_test_volume_needs_check)(const char *path) = NULL;
+
+int bd_needs_check(const char *path)
+{
+    if (!path || !*path) return -1;
+    return bd_test_volume_needs_check ? bd_test_volume_needs_check(path) : bd_volume_needs_check(path);
+}
+
+int bd_remove_left(const char *path)
+{
+    if (bd_needs_check(path) == 1) return 1;
+    return bd_remove(path) == 0 ? 0 : -1;
+}
+
+int bd_path_needs_check(const char *path)
+{
+    return bd_needs_check(path);
+}
+
+int bd_media_needs_check(bd_catalog *cat, int64_t media_id)
+{
+    if (!cat) return -1;
+    char *root = bd_connected_root(cat, media_id);
+    int r = bd_needs_check(root);
+    free(root);
+    return r;
+}
+
 static bd_status fail_locked(bd_catalog *cat, const char *root);
 static bd_status fail_id_file(bd_catalog *cat, const char *root, int state);
 void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;

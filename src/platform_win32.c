@@ -2290,6 +2290,48 @@ int bd_volume_locked(const char *path)
     return GetLastError() == (DWORD)BD_FVE_E_LOCKED_VOLUME;
 }
 
+#ifndef FSCTL_IS_VOLUME_DIRTY
+#define FSCTL_IS_VOLUME_DIRTY CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 30, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#endif
+#ifndef VOLUME_IS_DIRTY
+#define VOLUME_IS_DIRTY 0x00000001
+#endif
+
+/* The volume holding path, opened with no access at all (which needs no
+ * administrator rights and keeps nobody from using it, Check included):
+ * by its GUID path (\\?\Volume{...} without the backslash at its end,
+ * which would open its top folder instead), or \\.\X: for a drive letter
+ * that has none. Its file system, whichever it is, answers
+ * FSCTL_IS_VOLUME_DIRTY (FILE_ANY_ACCESS). A share, a subst drive letter
+ * or anything else that is not a volume of this PC fails on the way:
+ * cannot tell. */
+int bd_volume_needs_check(const char *path)
+{
+    if (!path || !path[0]) return -1;
+    wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8], dev[MAX_PATH + 8];
+    if (!w) return -1;
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
+    free(w);
+    if (!ok) return -1;
+    if (GetVolumeNameForVolumeMountPointW(vol, dev, MAX_PATH + 8)) {
+        size_t n = wcslen(dev);
+        if (n && dev[n - 1] == L'\\') dev[n - 1] = 0;
+    } else if (((vol[0] >= L'A' && vol[0] <= L'Z') || (vol[0] >= L'a' && vol[0] <= L'z')) && vol[1] == L':' &&
+               vol[2] == L'\\' && !vol[3]) {
+        swprintf(dev, MAX_PATH + 8, L"\\\\.\\%lc:", vol[0]);
+    } else {
+        return -1;
+    }
+    HANDLE h = CreateFileW(dev, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    ULONG flags = 0;
+    DWORD got = 0;
+    BOOL asked = DeviceIoControl(h, FSCTL_IS_VOLUME_DIRTY, NULL, 0, &flags, sizeof(flags), &got, NULL);
+    CloseHandle(h);
+    if (!asked || got < sizeof(flags)) return -1;
+    return (flags & VOLUME_IS_DIRTY) ? 1 : 0;
+}
+
 int bd_fs_compressed(const char *path)
 {
     wchar_t *w = to_wide(path);

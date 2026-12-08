@@ -234,6 +234,23 @@ void bd_scan_forget_disks(bd_catalog *cat);
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);
+/* bd_volume_needs_check for the volume holding path (1 it needs a check, 0
+ * not, -1 cannot be told; -1 for NULL or ""), or for tests
+ * bd_test_volume_needs_check when set.
+ *
+ * On a volume that needs a check, a power cut or an unplugging may have left
+ * two names sharing the same space on the disk (FAT and exFAT write a
+ * rename as two steps): a leftover of Brodalf's and the file it was being
+ * renamed to, say. Removing, truncating or writing over the one then
+ * spoils the other. So there Brodalf removes, truncates and writes over
+ * none of the files it finds left over from before (its own leftovers
+ * included), and renames over none: only files this same run made new. */
+extern int (*bd_test_volume_needs_check)(const char *path);
+int bd_needs_check(const char *path);
+/* Remove a leftover of Brodalf's own found on the disk (a file an earlier
+ * run left, not one this run made): 0 removed, 1 kept as its volume needs a
+ * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
+int bd_remove_left(const char *path);
 /* For tests: called on each catalog copy just written to a drive. */
 extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: a copy can still be restored from (its drive is not lost or broken),

@@ -353,6 +353,18 @@ int bd_fs_name(const char *path, char *out, size_t cap);
  * password or recovery key). 0 if not, or if it cannot be told; always 0
  * elsewhere than Windows. */
 int bd_volume_locked(const char *path);
+/* Does the file system of the volume holding path say it needs a check?
+ * Windows keeps a volume marked so ("dirty") from when it was in use at a
+ * power cut or was pulled out while being written to, and on NTFS also
+ * when it found damage, until it is checked (chkdsk, Explorer's Check).
+ * On FAT and exFAT, which keep no log, a cut between the two halves of a
+ * rename can leave two names using one chain of clusters: removing either
+ * frees clusters the other still uses (docs/DESIGN.md). 1 it needs a
+ * check, 0 it does not, -1 it cannot be told (a share, a file system that
+ * does not say, an error). Asks the file system only: no administrator
+ * rights, nothing changed. Always -1 elsewhere than Windows. Core code
+ * asks through bd_needs_check (internal.h), which tests can stand in for. */
+int bd_volume_needs_check(const char *path);
 int bd_fs_compressed(const char *path);
 int bd_fs_set_compressed(const char *path, int on);
 int64_t bd_fs_size_on_disk(const char *path);

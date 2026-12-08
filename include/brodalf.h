@@ -770,8 +770,24 @@ int64_t bd_media_long_paths(bd_catalog *cat, int64_t media_id, const char *root)
 bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
 /* Remove the half-written files bd_media_check counted in leftovers: only
  * BRODALF's own .brodalf-tmp files in its folder on the drive, never a
- * copy. *removed is how many went. */
+ * copy. *removed is how many went. On a drive that needs a check
+ * (bd_media_needs_check) it removes nothing and fails with BD_ERR_INVALID. */
 bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *removed);
+
+/* Does the volume holding path need a check? A FAT or exFAT drive that was
+ * not closed properly (a power cut, or pulled out while in use) stays so
+ * on Windows until it is checked (File Explorer: the drive's Properties,
+ * Tools, Check). There a rename cut short can have left two names sharing
+ * one file's space on the disk, so removing or writing over the one spoils
+ * the other. Until it is checked BRODALF removes, truncates and writes over
+ * nothing it finds there, its own leftovers included, and renames over
+ * nothing there: only files the same run made new. Backups still write new
+ * copies there; what is left over stays, counted as before. 1 it needs a
+ * check, 0 it does not, -1 it cannot be told (always, elsewhere than
+ * Windows): then BRODALF does as on a drive that needs none. */
+int bd_path_needs_check(const char *path);
+/* The same for a drive where it is plugged in now (-1 when it is not). */
+int bd_media_needs_check(bd_catalog *cat, int64_t media_id);
 
 /* Read back and hash every copy on a connected drive that has not been
  * read back in max_age_days (0: every copy). Copies never read back since

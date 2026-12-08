@@ -116,6 +116,10 @@ typedef struct {
 static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     compress_walk *w = ctx;
+    /* The drive's ID file is left as it is, and not counted: it is tiny,
+     * and torn by a power cut while it was rewritten, the drive could not
+     * be told. */
+    if (st->is_file && strcmp(rel, BD_MEDIA_FILE) == 0) return 0;
     if (w->counting) {
         if (st->is_file) {
             w->total_files++;
@@ -124,7 +128,7 @@ static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
              * counts as read back. */
             char *path = bd_path_join(w->dir, rel);
             if (!path) return 1;
-            if (fs_compressed(path) != w->on && strcmp(rel, BD_MEDIA_FILE) != 0) {
+            if (fs_compressed(path) != w->on) {
                 w->to_change++;
                 sqlite3_reset(w->unread);
                 sqlite3_bind_text(w->unread, 2, rel, -1, SQLITE_STATIC);
@@ -181,9 +185,7 @@ static int compress_cb(void *ctx, const char *rel, const bd_stat_t *st)
     s->files++;
     s->bytes += st->size;
     bd_report_file(w->cat, s->files, rel, st->size);
-    /* The drive's ID file is left as it is: it is tiny, and torn by a power
-     * cut while it was rewritten, the drive could not be told. */
-    if (fs_compressed(path) != w->on && strcmp(rel, BD_MEDIA_FILE) != 0) {
+    if (fs_compressed(path) != w->on) {
         int rc = fs_set_compressed(path, w->on);
         if (rc == 0) {
             s->changed++;

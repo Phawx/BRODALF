@@ -40,21 +40,25 @@ macro(run code what)
     endif()
 endmacro()
 
-macro(has what text part)
+# Functions, not macros: a macro's arguments are read again as code, and a
+# text with a backslash in it (a Windows path) breaks that.
+function(has what text part)
     string(FIND "${text}" "${part}" at)
     if(at EQUAL -1)
         message(SEND_ERROR "${what}: \"${part}\" not said in:\n${text}")
-        math(EXPR failures "${failures} + 1")
+        math(EXPR n "${failures} + 1")
+        set(failures ${n} PARENT_SCOPE)
     endif()
-endmacro()
+endfunction()
 
-macro(lacks what text part)
+function(lacks what text part)
     string(FIND "${text}" "${part}" at)
     if(NOT at EQUAL -1)
         message(SEND_ERROR "${what}: \"${part}\" said in:\n${text}")
-        math(EXPR failures "${failures} + 1")
+        math(EXPR n "${failures} + 1")
+        set(failures ${n} PARENT_SCOPE)
     endif()
-endmacro()
+endfunction()
 
 # How often part is said in text, in N.
 macro(times text part)

@@ -289,8 +289,11 @@ void bd_jobs_read(bd_catalog *cat)
     size_t nfound = 0;
     int ours = strncmp(buf, MARKER_HEAD, strlen(MARKER_HEAD)) == 0;
     while (ours && p < end) {
-        const char *eol = memchr(p, '\n', (size_t)(end - p));
-        if (!eol) break; /* a line cut short is not read */
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        if (!nl) break; /* a line cut short is not read */
+        /* A line ended "\r\n" (the file written or edited as text on
+         * Windows) reads the same: a field's own \r is written "\\r". */
+        const char *eol = nl > p && nl[-1] == '\r' ? nl - 1 : nl;
         const char *q = p;
         char tag[16];
         get_field(&q, eol, tag, sizeof(tag));
@@ -317,7 +320,7 @@ void bd_jobs_read(bd_catalog *cat)
                 found[nfound++] = j;
             }
         }
-        p = eol + 1;
+        p = nl + 1;
     }
     free(buf);
     if (!ours) nfound = 0;

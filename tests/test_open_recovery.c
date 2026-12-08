@@ -669,6 +669,32 @@ static void test_jobs_cut(void)
     bd_catalog_job_cut_seen(cat);
     bd_catalog_close(cat);
 
+    /* The same marker with Windows line ends (written or edited as text
+     * there) reads the same, drive and all. */
+    {
+        size_t an = 0;
+        char *a = (char *)slurp(aside, &an);
+        char *crlf = a ? malloc(an * 2 + 1) : NULL;
+        CHECK(a != NULL && crlf != NULL);
+        if (a && crlf) {
+            size_t k = 0;
+            for (size_t i = 0; i < an; i++) {
+                if (a[i] == '\n') crlf[k++] = '\r';
+                crlf[k++] = a[i];
+            }
+            crlf[k] = 0;
+            write_file(marker, crlf);
+            REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+            CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "backup") == 0 && jc.media_id == d &&
+                  strcmp(jc.media_label, "Drive D") == 0);
+            bd_catalog_job_cut_seen(cat);
+            bd_catalog_close(cat);
+            CHECK(!exists(marker));
+        }
+        free(crlf);
+        free(a);
+    }
+
     /* A drive ID this catalog does not know (an older copy of it, say):
      * no drive, only the name it had. */
     {

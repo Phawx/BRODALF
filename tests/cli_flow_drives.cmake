@@ -166,6 +166,13 @@ file(REMOVE "${e_id}")
 run(1 "E with no ID file" drive "${cat}" "${WORK}/E" Spare)
 has("E with no ID file" "no drive ID file")
 has("E with no ID file" "--same NAME")
+# A folder with no copy of the catalog in it, as a setup cut short leaves,
+# is set up as before.
+get_filename_component(e_folder "${e_id}" DIRECTORY)
+get_filename_component(cat_id "${e_folder}" NAME)
+file(MAKE_DIRECTORY "${WORK}/G/BRODALF/${cat_id}")
+run(0 "a setup cut short, set up again" drive "${cat}" "${WORK}/G" G)
+lacks("a setup cut short, set up again" "no drive ID file")
 run(1 "--same and --wiped" drive "${cat}" "${WORK}/E" Spare --same E --wiped E --yes)
 has("--same and --wiped" "give one of --same, --wiped and --new")
 run(1 "--same and --encrypt" drive "${cat}" "${WORK}/E" Spare --same E --encrypt --yes)

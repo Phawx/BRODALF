@@ -399,9 +399,11 @@ while the drive is plugged in elsewhere with its ID file
 (`BD_ERR_EXISTS`: the disk is another one, a copy). A disk whose serial
 number is not the drive's is told when its hardware is read, as when a
 drive is plugged in: its copies stop counting until a check of every
-copy on it. A disk with this catalog's folder and no ID file is not set
-up as a new drive unasked: the command line says to give `--same NAME`
-or `--new`.
+copy on it. A disk with this catalog's folder, copies of the catalog in
+it (as every backup leaves) and no ID file is not set up as a new drive
+unasked, as its copies would then count twice: the command line says to
+give `--same NAME` or `--new`. One whose folder holds no copy of the
+catalog, as a setup cut short leaves, is set up as before.
 
 The drive test (`src/drivetest.c`: test data written, the drive plugged in
 again, read back) saves the catalog itself at each step where the drive

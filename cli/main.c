@@ -340,6 +340,14 @@ static char *catalog_folder(bd_catalog *cat, const char *root)
     return p;
 }
 
+/* bd_find_catalog_copies: one was found. */
+static int found_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    (void)info;
+    *(int *)ctx = 1;
+    return 1;
+}
+
 /* Remove a file this command made itself. */
 static void remove_made(const char *path)
 {
@@ -3695,19 +3703,25 @@ static int run(int argc, char **argv)
         }
         char *folder = catalog_folder(cat, pos[0]);
         if (!folder) return die(cat, "out of memory");
-        /* This catalog's folder with no ID file in it: a drive set up
-         * before, whose ID file went, is not taken for a new disk unasked. */
+        /* This catalog's folder, with copies of the catalog that backups
+         * put there, and no ID file: a drive backed up to before, whose ID
+         * file went, is not taken for a new disk unasked (its copies would
+         * count twice). A folder with none, as a setup cut short leaves,
+         * is set up as before. */
         if (!damaged && !wiped_label && !same_label && !is_new && path_exists(folder)) {
             char *idf = malloc(strlen(folder) + 16);
             int none = idf && (sprintf(idf, "%s/BRODALF.media", folder), !path_exists(idf));
             free(idf);
-            if (none) {
+            int backed_up = 0;
+            if (none) bd_find_catalog_copies(folder, found_copy_cb, &backed_up);
+            if (backed_up) {
                 free(folder);
                 char m[1600];
                 snprintf(m, sizeof(m),
-                         "%s holds this catalog's BRODALF folder but no drive ID file, so it cannot be told which drive it\n"
-                         "is; nothing was set up. Add --same NAME if it is that drive with its copies still on it (they keep\n"
-                         "counting, and are read back to be sure), or --new to set it up as a new drive",
+                         "%s holds this catalog's BRODALF folder, with copies of the catalog, but no drive ID file, so it\n"
+                         "cannot be told which drive it is; nothing was set up. Add --same NAME if it is that drive with its\n"
+                         "copies still on it (they keep counting, and are read back to be sure), or --new to set it up as a\n"
+                         "new drive",
                          pos[0]);
                 return refuse(cat, m);
             }

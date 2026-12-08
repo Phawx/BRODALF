@@ -38,6 +38,41 @@
 #include "brodalf.h"
 #include "resource.h"
 
+/* Text formatted into a fixed buffer. Under msvcrt, swprintf and vswprintf
+ * hand over to _vsnwprintf, which leaves the buffer without its ending zero
+ * when the text does not fit. So every call in this file goes through
+ * these two: the buffer always ends, and a text cut short ends with an
+ * ellipsis, so the cut shows. They return the length written, or -1 when
+ * the text was cut, as before. The long texts whose last words matter are
+ * given room sized from their text (wadd, and the questions about a
+ * drive). */
+static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+{
+    if (!buf || cap == 0) return -1;
+    int r = vswprintf(buf, cap, fmt, ap);
+    if (r >= 0 && (size_t)r < cap) return r;
+    buf[cap - 1] = 0;
+    if (cap >= 3) {
+        size_t at = cap - 2;
+        if (buf[at - 1] >= 0xD800 && buf[at - 1] <= 0xDBFF) at--; /* not half a character */
+        buf[at] = 0x2026;
+        buf[at + 1] = 0;
+    }
+    return -1;
+}
+
+static int bd_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int r = bd_vswprintf(buf, cap, fmt, ap);
+    va_end(ap);
+    return r;
+}
+
+#define swprintf bd_swprintf
+#define vswprintf bd_vswprintf
+
 #define COUNT_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 #define APP_NAME L"BRODALF"
@@ -591,6 +626,20 @@ static wchar_t *widen(const char *s)
     return w;
 }
 
+/* A buffer for a question with a path in it: room for its own text, at
+ * most a few hundred characters in any language (QUESTION_ROOM leaves
+ * plenty), and for the path, however long, so the question's end is never
+ * cut off. *cap gets its size; the caller frees it. NULL if there is no
+ * memory. */
+#define QUESTION_ROOM 2048
+static wchar_t *question_buf(size_t *cap, const wchar_t *path)
+{
+    *cap = QUESTION_ROOM + (path ? wcslen(path) : 0);
+    wchar_t *q = calloc(*cap, sizeof(wchar_t));
+    if (!q) *cap = 0;
+    return q;
+}
+
 static char *narrow(const wchar_t *w)
 {
     if (!w) w = L"";
@@ -739,9 +788,10 @@ static int g_close_after, g_running_kind;
  * meanwhile, such as a drive being plugged in, wait in the queue and start
  * when the UI is done. */
 static int g_ui_depth;
-/* A first passphrase is set but could not be saved yet: no backup or
- * compression starts until it is (keys_saved_before_job), so nothing is
- * encrypted with a key a power cut could take away. */
+/* A first passphrase is set but could not be saved yet (1), or is in the
+ * database file but the disk did not confirm it lasts (2): no backup or
+ * compression starts until it is saved (keys_saved_before_job), so nothing
+ * is encrypted with a key a power cut could take away. */
 static int g_keys_unsaved;
 /* The keyboard: the shortcuts in the menus, the control that had the
  * focus when the window was last active, and the one that had it when a
@@ -1762,6 +1812,7 @@ typedef struct job {
     int in_use_only;    /* scan: only the files in use, from the shadow copy (bd_scan_opts.in_use) */
     int compress_on;    /* compress: turn compression on (else off) */
     int just_written;   /* verify: only the copies not read back since they were written */
+    int id_back;        /* verify, just_written: after the drive's ID file was written back (bd_media_id_rewrite), every copy */
     int test_step;      /* drive test: 1 write the test data (after setting up a new drive with label), 2 read it back, 3 remove it */
     bd_drive_test_stats test; /* drive test: what it found */
     int64_t test_removed; /* drive test, step 3: test files removed */
@@ -1776,6 +1827,7 @@ typedef struct job {
     int saving;         /* refresh: a change made in the window is saved */
     int no_save;        /* refresh: only the figures, after a save that failed and the person said Not now */
     int save_failed;    /* the save after the job failed: 1 after a job that went well, 2 after one that did not */
+    bd_status save_status; /* how (BD_ERR_NOT_CONFIRMED: it reached the file, but the disk did not confirm it lasts) */
     wchar_t save_why[600]; /* and why, as the engine said it */
     int skip_figures;   /* another job is waiting: it reads the figures after it */
     int64_t next_media; /* the Next backup tab's drive (g_next_media) as the job started, and */
@@ -1823,6 +1875,7 @@ typedef struct preview_read {
 static void start_backup(job *b, int offer_scan);
 static int damaged_id_ui(const char *root8);
 static void add_disk_at(char *root);
+static void add_disk_at_ex(char *root, int id_aside);
 static bd_status run_shadow(job *j);
 static void free_conflicts(conflict_row *c, int n);
 struct figures;
@@ -2857,7 +2910,7 @@ static struct {
     wchar_t where[MAX_PATH * 2]; /* a restore: where it was writing */
     wchar_t key[80];
 } g_cut;
-static int g_cut_told;               /* told this session: the note after a shutdown is not told again for it */
+static int g_cut_told;               /* told for the database open now: the note after a shutdown is not told again for it */
 static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
 static void cut_warning(void);
 static void shadow_left_warning(void);
@@ -3558,6 +3611,19 @@ static int is_brodalf_drive(const char *root)
     return ok;
 }
 
+/* The disk at root has this database's BRODALF folder (where its copies
+ * are), with or without its drive ID file. */
+static int has_db_folder(const char *root)
+{
+    char path[1024];
+    size_t n = strlen(root);
+    snprintf(path, sizeof(path), "%s%sBRODALF\\%s", root, (n && root[n - 1] == '\\') ? "" : "\\", bd_catalog_uuid(g_cat));
+    wchar_t *w = widen(path);
+    DWORD a = w ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
+    free(w);
+    return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && !(a & FILE_ATTRIBUTE_REPARSE_POINT);
+}
+
 /* A disk just plugged in may not be readable at once (Windows may still
  * be mounting it, or giving it its letter): before it counts as a disk
  * that is none of this database's drives, its BRODALF folder is looked for
@@ -4119,7 +4185,14 @@ static DWORD WINAPI worker(LPVOID arg)
         /* After a backup: only the copies never read back since they were written. */
         if (j->just_written) s = bd_media_verify_unread(g_cat, j->media_id, &cs, job_log, j);
         else s = bd_media_verify(g_cat, j->media_id, days, &cs, job_log, j);
-        if (j->just_written) {
+        if (j->just_written && j->id_back) {
+            /* After its ID file was written back: every copy on it was due. */
+            wchar_t name[600];
+            media_name(j->media_id, name, 600);
+            swprintf(j->summary, SUMMARY_LEN, T(L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
+                     name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+                     cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
+        } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
             wchar_t name[600];
             media_name(j->media_id, name, 600);
@@ -4293,23 +4366,31 @@ static DWORD WINAPI worker(LPVOID arg)
         /* A power cut, a crash or a forced shutdown in the middle of it
          * leaves something to continue from: the restore is kept as the one
          * that waits, and saved, before it starts. How it ends decides
-         * below what stays; a restore that waited before it, if another
-         * one, is put back. */
+         * below what stays. The database keeps one waiting restore: when
+         * another one waits already (queued behind it, or started where
+         * nothing asked about it), that one is kept as it is, and this one
+         * is neither kept early nor kept to continue, which is said. */
         bd_restore_pending before;
-        int had_before = 0, same_before = 0, kept_early = 0;
+        int had_before = 0, same_before = 0, kept_early = 0, other_waits = 0;
         memset(&before, 0, sizeof(before));
         if (!j->version_id && !j->n_picks && j->dest) {
             const char *rel0 = j->rel ? j->rel : "";
             if (bd_restore_pending_get(g_cat, &before) == BD_OK) {
                 had_before = 1;
                 same_before = before.source_id == j->source_id && strcmp(before.rel_prefix, rel0) == 0 && strcmp(before.dest, j->dest) == 0;
+                other_waits = !same_before;
             }
-            if (bd_restore_pending_set(g_cat, j->source_id, rel0, j->dest, &ro, j->offer_root) == BD_OK) {
+            if (!other_waits && bd_restore_pending_set(g_cat, j->source_id, rel0, j->dest, &ro, j->offer_root) == BD_OK) {
                 kept_early = 1;
-                if (bd_catalog_save(g_cat) != BD_OK) {
+                bd_status ks = bd_catalog_save(g_cat);
+                if (ks != BD_OK) {
                     wchar_t *e = widen(bd_catalog_error(g_cat)), line[1200];
-                    swprintf(line, 1200, T(L"The database could not be saved before the restore, so a power cut during it would leave "
-                                           L"nothing to continue from: %ls"),
+                    swprintf(line, 1200,
+                             ks == BD_ERR_NOT_CONFIRMED
+                                 ? T(L"The disk did not confirm the database's save before the restore, so a power cut during it could "
+                                     L"leave nothing to continue from: %ls")
+                                 : T(L"The database could not be saved before the restore, so a power cut during it would leave "
+                                     L"nothing to continue from: %ls"),
                              e ? e : T(L"unknown error"));
                     free(e);
                     post_text(WM_APP_LOG, line);
@@ -4395,10 +4476,23 @@ static DWORD WINAPI worker(LPVOID arg)
          * as it was. */
         if (!j->version_id && !j->n_picks && j->dest) {
             const char *rel = j->rel ? j->rel : "";
-            if ((s == BD_OK && (rs.files_offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE) {
+            int waits = (s == BD_OK && (rs.files_offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE;
+            if (waits && other_waits) {
+                /* The one that waited first stays: never written over. Said
+                 * in the log, since a summary of a stop is written anew. */
+                wchar_t *bw = widen(before.dest), *tw = widen(j->dest), line[MAX_PATH * 4 + 400];
+                swprintf(line, MAX_PATH * 4 + 400,
+                         T(L"What is left of the restore into %ls is not kept to continue later: a restore into %ls waits already, and "
+                           L"BRODALF keeps one waiting restore at a time. Continue that one, then restore this one again."),
+                         tw ? tw : L"", bw ? bw : L"");
+                line[MAX_PATH * 4 + 399] = 0;
+                free(bw);
+                free(tw);
+                post_text(WM_APP_LOG, line);
+            } else if (waits) {
                 if (bd_restore_pending_set(g_cat, j->source_id, rel, j->dest, &ro, j->offer_root) == BD_OK) j->pend = 1;
-            } else if (had_before && !same_before) {
-                bd_restore_pending_set(g_cat, before.source_id, before.rel_prefix, before.dest, &before.opts, before.offer_root);
+            } else if (other_waits) {
+                /* Left as it was. */
             } else if (s == BD_OK && (had_before || kept_early)) {
                 bd_restore_pending_clear(g_cat);
                 if (same_before) j->pend = 2;
@@ -4436,15 +4530,22 @@ static DWORD WINAPI worker(LPVOID arg)
      * (stop_job). */
     /* A save that fails is no "kept": what the job did is in the window
      * only, and the window says so and offers to try again (save_failed). */
-    if (!j->scan_saves && !j->no_save && bd_catalog_save_changes(g_cat) != BD_OK) {
+    bd_status saved_s = BD_OK;
+    if (!j->scan_saves && !j->no_save && (saved_s = bd_catalog_save_changes(g_cat)) != BD_OK) {
         wchar_t *e = widen(bd_catalog_error(g_cat));
         swprintf(j->save_why, 600, L"%ls", e ? e : T(L"unknown error"));
+        j->save_why[599] = 0;
         free(e);
         j->save_failed = j->status == BD_OK ? 1 : 2;
+        j->save_status = saved_s;
         /* A job's own ending is told as it was, with this added where the
          * window shows it (unsaved_line, jp_result). */
         if (j->kind == JOB_REFRESH)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Your changes are not saved yet: the database could not be saved (%ls)."), j->save_why);
+            swprintf(j->summary, SUMMARY_LEN,
+                     saved_s == BD_ERR_NOT_CONFIRMED
+                         ? T(L"Your changes are in the database file, but the disk did not confirm that they last (%ls).")
+                         : T(L"Your changes are not saved yet: the database could not be saved (%ls)."),
+                     j->save_why);
     }
     bd_catalog_set_progress(g_cat, NULL, NULL);
     /* What the window shows of the drives and files, read now while the
@@ -4892,8 +4993,15 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
         title = T(L"Stopped. What was done until then is kept.");
         icon = TD_INFORMATION_ICON;
         break;
-    default:
-        break; /* BD_ERR_DB, BD_ERR_NOMEM and codes this window does not know: a fault */
+    case BD_ERR_NOT_CONFIRMED:
+        title = T(L"The disk did not confirm the save.");
+        advice = T(L"What was done is in the database file, but a power cut soon could still lose it. BRODALF tries again with your "
+                   L"next change, and when it closes.");
+        break;
+    case BD_OK:
+    case BD_ERR_DB:
+    case BD_ERR_NOMEM:
+        break; /* BD_ERR_DB, BD_ERR_NOMEM and codes this window does not know (no default, so a new code is a warning here): a fault */
     }
     if (drive_gone && (s == BD_ERR_IO || s == BD_ERR_NOT_FOUND || s == BD_ERR_DRIVE_GONE)) {
         title = T(L"A drive was unplugged or stopped answering during the job.");
@@ -4933,29 +5041,43 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
 /* ---- Saving, and a save that fails -------------------------------------- */
 
 /* The database could not be saved: what that means, plainly, and what to
- * do. why is the engine's own reason. closing: 0 after a change or a job
- * (Try again, or Not now: what was done stays in the window and goes with
- * the next save); SAVE_CLOSING_APP or SAVE_CLOSING_DB when BRODALF or the
+ * do. why is the engine's own reason, s the save's status:
+ * BD_ERR_NOT_CONFIRMED is a save that reached the file (it holds what was
+ * done, and opens with it) but that the disk did not confirm lasts, which
+ * is said so, not as "not saved". closing: 0 after a change or a job (Try
+ * again, or Not now: what was done stays in the window and goes with the
+ * next save); SAVE_CLOSING_APP or SAVE_CLOSING_DB when BRODALF or the
  * database closes (Try again, close without saving, or Cancel to keep it
- * open; can_keep 0 leaves Cancel out). */
+ * open; can_keep 0 leaves Cancel out). what (NULL: as fits s) is what it
+ * means. */
 enum { SAVE_RETRY = 680, SAVE_LATER, SAVE_DROP, SAVE_KEEP };
 enum { SAVE_CLOSING_APP = 1, SAVE_CLOSING_DB };
 
-static int ask_save_failed_ex(HWND owner, const wchar_t *why, int closing, int can_keep, const wchar_t *what)
+static int ask_save_failed_ex(HWND owner, bd_status s, const wchar_t *why, int closing, int can_keep, const wchar_t *what)
 {
-    wchar_t content[2400];
+    int unconfirmed = s == BD_ERR_NOT_CONFIRMED;
+    if (!what && unconfirmed)
+        what = closing ? T(L"The database file holds what was done, but the disk did not confirm that it lasts, so a power cut soon "
+                           L"after it closes could still lose it. Your files and the copies already on your drives are not "
+                           L"touched: a scan and a backup catch up.")
+                       : T(L"What was just done is in the database file, but the disk did not confirm that it lasts, so a power "
+                           L"cut soon could still lose it. BRODALF tries again with your next change, and when it closes.");
     if (!what) what = closing ? T(L"If it closes now, the database file stays as it was last saved, and what was done since then is "
                                       L"not in it. Your files and the copies already on your drives are not touched: a scan and a "
                                       L"backup catch up.")
                                   : T(L"What was just done shows in this window, but it is not in the database file yet, so a power "
                                       L"cut now would lose it. BRODALF tries again with your next change, and when it closes.");
+    wchar_t content[2400];
     swprintf(content, 2400, L"%ls%ls%ls", why && *why ? why : L"", why && *why ? L"\n\n" : L"", what);
     TASKDIALOG_BUTTON b[2] = {
-        {SAVE_RETRY, T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
+        {SAVE_RETRY, unconfirmed ? T(L"Try again\nSaving again tries to make it last.")
+                                 : T(L"Try again\nAfter making room on its disk, or plugging that disk in again.")},
         {closing ? SAVE_DROP : SAVE_LATER,
-         closing == SAVE_CLOSING_APP ? T(L"Close BRODALF without saving")
-         : closing                   ? T(L"Close the database without saving")
-                                     : T(L"Not now")},
+         closing == SAVE_CLOSING_APP && unconfirmed ? T(L"Close BRODALF anyway")
+         : closing == SAVE_CLOSING_APP              ? T(L"Close BRODALF without saving")
+         : closing && unconfirmed                   ? T(L"Close the database anyway")
+         : closing                                  ? T(L"Close the database without saving")
+                                                    : T(L"Not now")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -4966,7 +5088,7 @@ static int ask_save_failed_ex(HWND owner, const wchar_t *why, int closing, int c
     tc.dwCommonButtons = closing && can_keep ? TDCBF_CANCEL_BUTTON : 0;
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
-    tc.pszMainInstruction = T(L"The database could not be saved");
+    tc.pszMainInstruction = unconfirmed ? T(L"The disk did not confirm the save") : T(L"The database could not be saved");
     tc.pszContent = content;
     tc.cButtons = 2;
     tc.pButtons = b;
@@ -4980,9 +5102,9 @@ static int ask_save_failed_ex(HWND owner, const wchar_t *why, int closing, int c
     return closing ? (can_keep ? SAVE_KEEP : SAVE_DROP) : SAVE_LATER;
 }
 
-static int ask_save_failed(HWND owner, const wchar_t *why, int closing, int can_keep)
+static int ask_save_failed(HWND owner, bd_status s, const wchar_t *why, int closing, int can_keep)
 {
-    return ask_save_failed_ex(owner, why, closing, can_keep, NULL);
+    return ask_save_failed_ex(owner, s, why, closing, can_keep, NULL);
 }
 
 /* Save on this thread, with "Saving..." in the status bar while it runs.
@@ -5024,34 +5146,51 @@ static void figures_later(int no_save)
 
 static void log_append(const wchar_t *text);
 
+/* What the log says of a change (line) the person said Not now to saving:
+ * not in the database file yet, or (unconfirmed: a save reached the file
+ * but the disk did not confirm it) in the file but not sure to last. */
+static void log_not_saved(const wchar_t *line, int unconfirmed)
+{
+    if (!line) return;
+    size_t n = wcslen(line) + 300;
+    wchar_t *m = malloc(n * sizeof(wchar_t));
+    if (!m) return;
+    swprintf(m, n, unconfirmed ? T(L"In the database file, but the disk did not confirm that it lasts: %ls")
+                               : T(L"Not saved yet (the database could not be saved): %ls"),
+             line);
+    m[n - 1] = 0;
+    log_append(m);
+    free(m);
+}
+
 /* A decision that changes what counts, or how copies are written, is saved
  * before the window says it is done, the way a new passphrase is: line is
  * what the log then says. A save that fails says plainly that nothing is
  * saved yet and offers to try again; on Not now the log says the decision
- * is not saved yet. 1 once it is in the database file. */
+ * is not saved yet. A save the disk did not confirm (BD_ERR_NOT_CONFIRMED)
+ * is said as that: the decision is in the file, and saving again tries to
+ * make it last; one such save in the loop is enough for that, since a
+ * later save that fails before reaching the file leaves the file as it
+ * was. 1 once it is in the database file and the disk confirmed it, -1 in
+ * the file but not confirmed, 0 not in the file. */
 static int save_decision_ex(const wchar_t *line, const wchar_t *what)
 {
+    int reached = 0;
     for (;;) {
-        if (save_here(0) == BD_OK) {
+        bd_status s = save_here(0);
+        if (s == BD_OK) {
             if (line) log_append(line);
             figures_later(0);
             return 1;
         }
+        if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        int c = ask_save_failed_ex(g_main, e, 0, 0, what);
+        int c = ask_save_failed_ex(g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0, what);
         free(e);
         if (c == SAVE_RETRY) continue;
-        if (line) {
-            size_t n = wcslen(line) + 300;
-            wchar_t *m = malloc(n * sizeof(wchar_t));
-            if (m) {
-                swprintf(m, n, T(L"Not saved yet (the database could not be saved): %ls"), line);
-                log_append(m);
-                free(m);
-            }
-        }
+        log_not_saved(line, reached);
         figures_later(1);
-        return 0;
+        return reached ? -1 : 0;
     }
 }
 
@@ -5061,19 +5200,24 @@ static int save_decision(const wchar_t *line) { return save_decision_ex(line, NU
  * saved is saved and the file written once (it must be writable now), so
  * the file has the keys a snapshot taken next holds, and the change is
  * saved straight after (keys_save_after), or taken back. If this first
- * save fails, nothing is changed. 1 to go on. */
+ * save fails, nothing is changed; nor if the disk did not confirm it, since
+ * the change must then be sure to be saved. 1 to go on. */
 static int keys_save_first(void)
 {
     bd_catalog_mark_changed(g_cat);
     for (;;) {
-        if (save_here(0) == BD_OK) return 1;
+        bd_status s = save_here(0);
+        if (s == BD_OK) return 1;
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        int c = ask_save_failed_ex(g_main, e, 0, 0,
+        int c = ask_save_failed_ex(g_main, s, e, 0, 0,
                                    T(L"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it "
                                      L"changes either, so that the change is sure to be saved."));
         free(e);
         if (c != SAVE_RETRY) {
-            log_append(T(L"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."));
+            log_append(s == BD_ERR_NOT_CONFIRMED
+                           ? T(L"Nothing about the passphrase or the recovery key was changed: the disk did not confirm the database's "
+                               L"save first.")
+                           : T(L"Nothing about the passphrase or the recovery key was changed: the database could not be saved first."));
             return 0;
         }
     }
@@ -5086,24 +5230,38 @@ static int keys_save_first(void)
  * the keys the file on the disk still has, and nothing changed. line: what
  * the log says once saved; back: what the question says it means when it
  * cannot be saved; kept: the same when the change cannot be taken back (no
- * snapshot, or it could not be put back), and stays in the window only.
- * 1 saved, 0 taken back, -1 kept but not saved. Frees snap. */
-static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wchar_t *back, const wchar_t *kept)
+ * snapshot, or it could not be put back), and stays in the window only;
+ * unconfirmed: the same when a save reached the file but the disk did not
+ * confirm it lasts (BD_ERR_NOT_CONFIRMED). The file then opens with the new
+ * keys, so the change is never taken back, not even after a later Try
+ * again that fails before reaching the file: what the window has is what
+ * the file has. KEYS_SAVED, KEYS_BACK (taken back), KEYS_KEPT (kept, not
+ * saved), KEYS_UNCONFIRMED (in the file, not confirmed). Frees snap. */
+enum { KEYS_BACK = 0, KEYS_SAVED = 1, KEYS_KEPT = -1, KEYS_UNCONFIRMED = -2 };
+
+static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wchar_t *back, const wchar_t *kept,
+                           const wchar_t *unconfirmed)
 {
-    int r;
+    int r, reached = 0;
     for (;;) {
-        if (save_here(0) == BD_OK) {
+        bd_status s = save_here(0);
+        if (s == BD_OK) {
             if (line) log_append(line);
             figures_later(0);
-            r = 1;
+            r = KEYS_SAVED;
             break;
         }
+        if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        int c = ask_save_failed_ex(g_main, e, 0, 0, snap ? back : kept);
+        int c = ask_save_failed_ex(g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0, reached ? unconfirmed : snap ? back : kept);
         free(e);
         if (c == SAVE_RETRY) continue;
-        if (snap && bd_catalog_keys_restore(g_cat, snap) == BD_OK) {
-            r = 0;
+        if (reached) {
+            /* In the file: never taken back. */
+            log_not_saved(line, 1);
+            r = KEYS_UNCONFIRMED;
+        } else if (snap && bd_catalog_keys_restore(g_cat, snap) == BD_OK) {
+            r = KEYS_BACK;
         } else {
             if (snap) {
                 /* Could not be put back: as without a snapshot. */
@@ -5113,16 +5271,8 @@ static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wc
                 log_append(m);
                 MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
             }
-            if (line) {
-                size_t n = wcslen(line) + 300;
-                wchar_t *m = malloc(n * sizeof(wchar_t));
-                if (m) {
-                    swprintf(m, n, T(L"Not saved yet (the database could not be saved): %ls"), line);
-                    log_append(m);
-                    free(m);
-                }
-            }
-            r = -1;
+            log_not_saved(line, 0);
+            r = KEYS_KEPT;
         }
         figures_later(1);
         break;
@@ -5131,31 +5281,35 @@ static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wc
     return r;
 }
 
-/* A save failed (why: the engine's reason), or Save now was pressed
- * (save_first: try once before asking): Try again until it is saved or the
- * person says Not now. */
-static void save_retry_ui(HWND owner, const wchar_t *why, int save_first)
+/* A save failed (why: the engine's reason, s its status), or Save now was
+ * pressed (save_first: try once before asking): Try again until it is
+ * saved or the person says Not now. */
+static void save_retry_ui(HWND owner, bd_status s, const wchar_t *why, int save_first)
 {
     if (!g_cat) return;
     wchar_t *e = NULL;
     g_ui_depth++; /* nothing starts while the question is up */
     if (save_first) {
-        if (save_here(0) == BD_OK) {
+        if ((s = save_here(0)) == BD_OK) {
             log_append(T(L"The database is saved."));
             g_ui_depth--;
             return;
         }
         e = widen(bd_catalog_error(g_cat));
     }
+    /* Once a save reached the file, it holds what was done (a later save
+     * that fails before reaching it leaves it so). */
+    int reached = s == BD_ERR_NOT_CONFIRMED;
     for (;;) {
-        int c = ask_save_failed(owner, e ? e : why, 0, 0);
+        int c = ask_save_failed(owner, reached ? BD_ERR_NOT_CONFIRMED : s, e ? e : why, 0, 0);
         free(e);
         e = NULL;
         if (c != SAVE_RETRY) break;
-        if (save_here(0) == BD_OK) {
+        if ((s = save_here(0)) == BD_OK) {
             log_append(T(L"The database is saved."));
             break;
         }
+        if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
         e = widen(bd_catalog_error(g_cat));
     }
     g_ui_depth--;
@@ -5168,18 +5322,21 @@ static void save_retry_ui(HWND owner, const wchar_t *why, int save_first)
 static int save_before_close(int closing, int can_keep)
 {
     if (!g_cat) return 1;
-    int go = 1;
+    int go = 1, reached = 0;
     g_ui_depth++;
     for (;;) {
-        if (save_here(1) == BD_OK) break;
+        bd_status s = save_here(1);
+        if (s == BD_OK) break;
+        if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
         char *e8 = xstrdup(bd_catalog_error(g_cat));
         bd_applog("the database could not be saved before closing: %s", e8 ? e8 : "");
         wchar_t *e = widen(e8);
         free(e8);
-        int c = ask_save_failed(g_main, e, closing, can_keep);
+        int c = ask_save_failed(g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, closing, can_keep);
         free(e);
         if (c == SAVE_RETRY) continue;
         if (c == SAVE_KEEP) go = 0;
+        else if (reached) bd_applog("closing although the disk did not confirm the last save, as the person chose");
         else bd_applog("closing without saving, as the person chose");
         break;
     }
@@ -5201,25 +5358,39 @@ static int close_now(HWND hwnd)
 }
 
 /* A backup or compression is next while a first passphrase is not saved
- * yet: saved now, or the job does not start. 1 to start it. */
+ * yet, or is in the file but the disk did not confirm it lasts
+ * (g_keys_unsaved 2): saved now, or the job does not start, since a power
+ * cut could lose the key every copy it writes would be encrypted with. 1 to
+ * start it. */
 static int keys_saved_before_job(void)
 {
-    int ok = 0;
+    int ok = 0, reached = g_keys_unsaved == 2;
     g_ui_depth++;
     for (;;) {
-        if (save_here(0) == BD_OK) {
+        bd_status s = save_here(0);
+        if (s == BD_OK) {
             ok = 1;
             break;
         }
+        if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
         wchar_t *e = widen(bd_catalog_error(g_cat));
-        int c = ask_save_failed_ex(g_main, e, 0, 0,
-                                   T(L"The passphrase you set is not in the database file yet, so a power cut would lose it, and with "
-                                     L"it every copy encrypted with it. So the backup does not start until the database is saved."));
+        int c = ask_save_failed_ex(
+            g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0,
+            reached ? T(L"The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut "
+                        L"could still lose it, and with it every copy encrypted with it. So the backup does not start until the disk "
+                        L"confirms a save.")
+                    : T(L"The passphrase you set is not in the database file yet, so a power cut would lose it, and with "
+                        L"it every copy encrypted with it. So the backup does not start until the database is saved."));
         free(e);
         if (c != SAVE_RETRY) break;
     }
     g_ui_depth--;
-    if (!ok) log_append(T(L"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."));
+    if (!ok && reached) {
+        g_keys_unsaved = 2;
+        log_append(T(L"The backup did not start: the disk did not confirm that the passphrase you set lasts."));
+    } else if (!ok) {
+        log_append(T(L"The backup did not start: the passphrase you set is not saved yet, because the database could not be saved."));
+    }
     return ok;
 }
 
@@ -6713,24 +6884,33 @@ static const drive_fig *fig_of(int64_t id)
 /* Growing wide-text buffer. */
 typedef struct { wchar_t *p; size_t len, cap; } wtext;
 
+/* Room is made for the whole line first, so a long one is never cut. */
 static void wadd(wtext *t, const wchar_t *fmt, ...)
 {
-    wchar_t line[2048];
-    va_list ap;
+    va_list ap, again;
     va_start(ap, fmt);
-    vswprintf(line, 2048, fmt, ap);
-    va_end(ap);
-    size_t n = wcslen(line);
+    va_copy(again, ap);
+    int need = _vscwprintf(fmt, again);
+    va_end(again);
+    if (need < 0) {
+        va_end(ap);
+        return;
+    }
+    size_t n = (size_t)need;
     if (t->len + n + 1 > t->cap) {
         size_t cap = t->cap ? t->cap * 2 : 4096;
         while (cap < t->len + n + 1) cap *= 2;
         wchar_t *grown = realloc(t->p, cap * sizeof(wchar_t));
-        if (!grown) return;
+        if (!grown) {
+            va_end(ap);
+            return;
+        }
         t->p = grown;
         t->cap = cap;
     }
-    wcscpy(t->p + t->len, line);
-    t->len += n;
+    vswprintf(t->p + t->len, n + 1, fmt, ap);
+    va_end(ap);
+    t->len += wcslen(t->p + t->len);
 }
 
 /* What the drive's own health data says about it, or NULL. */
@@ -9613,8 +9793,14 @@ static int set_passphrase_ui(void)
                      L"closes. Keep the new passphrase written down: once the file is saved, it is the one that opens it.")
                  : T(L"The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. "
                      L"Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries "
-                     L"again with your next change, before a backup, and when it closes."));
-    if (saved == 0) {
+                     L"again with your next change, before a backup, and when it closes."),
+        changing ? T(L"The new passphrase is in the database file, which now opens with it, but the disk did not confirm that it "
+                     L"lasts: a power cut soon could bring back the file with the old passphrase. Keep both passphrases written "
+                     L"down until it is saved. BRODALF tries again with your next change and when it closes.")
+                 : T(L"The passphrase is in the database file, but the disk did not confirm that it lasts: a power cut soon could "
+                     L"bring back the file without it. Until it is saved, no backup starts, so nothing is encrypted with a key "
+                     L"that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."));
+    if (saved == KEYS_BACK) {
         /* Taken back: as before, and said so. */
         free(file_why);
         const wchar_t *m = changing ? T(L"The passphrase was not changed: the database could not be saved. The passphrase it had still "
@@ -9624,7 +9810,8 @@ static int set_passphrase_ui(void)
         MessageBoxW(g_main, m, APP_NAME, MB_ICONINFORMATION);
         return 0;
     }
-    if (saved < 0 && !changing) g_keys_unsaved = 1;
+    if (saved == KEYS_KEPT && !changing) g_keys_unsaved = 1;
+    if (saved == KEYS_UNCONFIRMED && !changing) g_keys_unsaved = 2;
     if (file_why) {
         wchar_t msg[1600];
         swprintf(msg, 1600, T(L"The passphrase is set, but the database file itself is not encrypted: %ls"), file_why);
@@ -9632,7 +9819,17 @@ static int set_passphrase_ui(void)
         MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         free(file_why);
     }
-    if (saved < 0) return 1; /* set, not saved yet: nothing goes on the drives, and no sheet is offered */
+    /* Set, not saved yet, or in the file but not confirmed: nothing goes
+     * on the drives, and no sheet is offered. */
+    if (saved == KEYS_UNCONFIRMED) {
+        const wchar_t *m = changing ? T(L"The new passphrase is in the database file, which opens with it now, but the disk did not "
+                                        L"confirm that it lasts. Keep both passphrases written down until it is saved.")
+                                    : T(L"The passphrase is in the database file, but the disk did not confirm that it lasts. No "
+                                        L"backup starts until it is saved.");
+        log_append(m);
+        return 1;
+    }
+    if (saved < 0) return 1;
     if (changing) {
         int failed = 0, done = copy_db_to_plugged(&failed);
         wchar_t msg[600];
@@ -10133,7 +10330,7 @@ static void start_backup(job *b, int offer_scan)
             /* Its drive ID file is damaged: set up again on a yes. */
             char *r = xstrdup(b->root);
             job_free(b);
-            if (damaged_id_ui(r) > 0) add_disk_at(r);
+            if (damaged_id_ui(r) > 0) add_disk_at_ex(r, 1);
             else free(r);
             return;
         }
@@ -10801,14 +10998,20 @@ static int64_t g_not_wiped_id;
 static int damaged_id_ui(const char *root8)
 {
     if (!root8 || bd_media_id_damaged(g_cat, root8) != 1) return 0;
-    wchar_t *w = widen(root8), head[800], content[2000];
-    swprintf(head, 800, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
-    swprintf(content, 2000, L"%ls",
+    wchar_t *w = widen(root8);
+    size_t cap;
+    wchar_t *head = question_buf(&cap, w);
+    if (!head) {
+        free(w);
+        return -1;
+    }
+    swprintf(head, cap, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
+    const wchar_t *content =
              T(L"BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is "
                L"damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive "
                L"this is, and does not use the disk.\n\nTo set the disk up again, BRODALF first moves the damaged file aside, as "
-               L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say whether the "
-               L"disk is one of your drives or a new one."));
+               L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say which of "
+               L"your drives the disk is, and its copies on it keep counting, or set it up as a new drive.");
     TASKDIALOG_BUTTON b[2] = {
         {4340, T(L"Move it aside and set the disk up again\nThe file is renamed and kept. The copies on the disk stay where they are.")},
         {4341, T(L"Not now\nThe disk is left as it is.")},
@@ -10827,7 +11030,9 @@ static int damaged_id_ui(const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 4341;
     int pressed = 4341;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed != 4340) {
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(head);
+    if (FAILED(shown) || pressed != 4340) {
         free(w);
         return -1;
     }
@@ -10857,10 +11062,13 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     media_one o;
     media_get(id, 1, &o);
     if (!o.found) return 0;
-    wchar_t name[600], head[800], content[1600];
+    wchar_t name[600], head[800];
+    size_t cap;
+    wchar_t *content = question_buf(&cap, root);
+    if (!content) return 1;
     drive_name(o.label, o.location, name, 600);
     swprintf(head, 800, T(L"Is this %ls, wiped?"), name);
-    swprintf(content, 1600, TN(o.info.copies, L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
+    swprintf(content, cap, TN(o.info.copies, L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
                                               L"number and size. But BRODALF's folder on it is gone, so it was most likely reformatted or "
                                               L"erased, and the %lld copy BRODALF recorded on it is gone with it.",
                                L"The disk plugged in at %ls is the same disk as your backup drive %ls: the same model, serial "
@@ -10887,7 +11095,9 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
     tc.pButtons = b;
     tc.nDefaultButton = 662;
     int pressed = 662;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(content);
+    if (FAILED(shown)) return 1;
     if (pressed == 661) {
         g_not_wiped_id = id;
         wchar_t line[900];
@@ -10979,6 +11189,12 @@ static void offer_new_disk(const wchar_t *root)
     if (GetWindowsDirectoryW(windir, MAX_PATH) && towupper(windir[0]) == towupper(root[0])) return; /* the system disk */
     if (disk_serial(root, serial, 16) && disk_ignored(serial)) return;
     char *root8 = narrow(root);
+    if (root8 && has_db_folder(root8)) {
+        /* This database's folder is on it, but no drive ID file: not
+         * wiped, so asked which drive it is (offer_id_missing), with Cancel. */
+        add_disk_at(root8);
+        return;
+    }
     int answered = root8 && (offer_erased_drive(root, root8) || offer_other_database(root, root8));
     free(root8);
     if (answered) return;
@@ -11282,9 +11498,13 @@ static int unknown_is_tested_drive(const wchar_t *root)
                                       L"nothing is backed up to it. Use another drive."),
                          name);
                 /* Saved before it is said. */
-                if (!save_decision(msg)) {
+                int sv = save_decision(msg);
+                if (sv != 1) {
                     size_t k = wcslen(msg);
-                    swprintf(msg + k, 1800 - k, L"\n\n%ls", T(L"This is not saved yet: the database could not be saved."));
+                    swprintf(msg + k, 1800 - k, L"\n\n%ls",
+                             sv < 0 ? T(L"This is in the database file, but the disk did not confirm that it lasts.")
+                                    : T(L"This is not saved yet: the database could not be saved."));
+                    msg[1799] = 0;
                 }
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
                 update_drives_label();
@@ -11328,7 +11548,7 @@ static void after_damaged_id(const job *j)
         log_append(line);
         if (!arrived) continue;
         char *r = xstrdup(root);
-        if (damaged_id_ui(r) > 0) add_disk_at(r);
+        if (damaged_id_ui(r) > 0) add_disk_at_ex(r, 1);
         else free(r);
     }
 }
@@ -11534,8 +11754,14 @@ static void settings_command(int cmd)
                                     on ? T(L"The database file is set to be encrypted, but it is not saved that way yet. BRODALF tries "
                                            L"again with your next change and when it closes.")
                                        : T(L"The database file is set to be no longer encrypted, but it is not saved that way yet. BRODALF "
-                                           L"tries again with your next change and when it closes."));
-        if (saved == 0)
+                                           L"tries again with your next change and when it closes."),
+                                    on ? T(L"The database file is now written encrypted, but the disk did not confirm that it lasts: a "
+                                           L"power cut soon could bring back the file as it was. BRODALF tries again with your next "
+                                           L"change and when it closes.")
+                                       : T(L"The database file is now written without encryption, but the disk did not confirm that it "
+                                           L"lasts: a power cut soon could bring back the file as it was. BRODALF tries again with "
+                                           L"your next change and when it closes."));
+        if (saved == KEYS_BACK)
             log_append(on ? T(L"The database file was not encrypted: the database could not be saved.")
                           : T(L"The database file stays encrypted: the database could not be saved."));
     } else if (cmd == ID_MENU_LOCK) {
@@ -11948,6 +12174,228 @@ static void cmd_settings(void)
         SendMessageW(CTL(ID_LOCAL_PARALLEL), BM_SETCHECK, bd_option_get(g_cat, "parallel_copies") > 0 ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
+/* ---- Deleting only what BRODALF made -------------------------------------
+ *
+ * BRODALF deletes only its own files, and only when they are still the
+ * very files it made: a file is opened without following a link (a
+ * junction or symbolic link is opened as itself), checked through that
+ * handle, and deleted through the same handle, so what is deleted is what
+ * was checked, whatever happens to the path meanwhile. */
+
+/* Which file a handle is: the volume's serial number and the file's index
+ * on it, as Windows gives them for that handle. */
+typedef struct {
+    int known;
+    DWORD volume, index_hi, index_lo;
+} file_ident;
+
+/* What h is (0 if Windows does not say): with plain, 1 when it is a file
+ * that is neither a folder nor a link. */
+static int file_ident_of(HANDLE h, file_ident *id, int *plain)
+{
+    BY_HANDLE_FILE_INFORMATION fi;
+    memset(id, 0, sizeof(*id));
+    if (plain) *plain = 0;
+    if (!GetFileInformationByHandle(h, &fi)) return 0;
+    id->known = 1;
+    id->volume = fi.dwVolumeSerialNumber;
+    id->index_hi = fi.nFileIndexHigh;
+    id->index_lo = fi.nFileIndexLow;
+    if (plain) *plain = !(fi.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+    return 1;
+}
+
+/* The file at path now, opened as itself (not what a link there leads
+ * to). known is 0 when it cannot be opened or is not a plain file. */
+static file_ident file_ident_at(const wchar_t *path)
+{
+    file_ident id;
+    memset(&id, 0, sizeof(id));
+    HANDLE h = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                           FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) return id;
+    int plain = 0;
+    if (!file_ident_of(h, &id, &plain) || !plain) memset(&id, 0, sizeof(id));
+    CloseHandle(h);
+    return id;
+}
+
+/* Marks the file or empty folder h (opened with DELETE access) to be
+ * deleted as its last handle closes. A read-only file loses that mark
+ * first, through the same handle (opened with FILE_WRITE_ATTRIBUTES). */
+static int delete_by_handle(HANDLE h)
+{
+    FILE_DISPOSITION_INFO di;
+    di.DeleteFile = TRUE;
+    if (SetFileInformationByHandle(h, FileDispositionInfo, &di, sizeof(di))) return 1;
+    if (GetLastError() != ERROR_ACCESS_DENIED) return 0;
+    FILE_BASIC_INFO bi;
+    if (!GetFileInformationByHandleEx(h, FileBasicInfo, &bi, sizeof(bi)) || !(bi.FileAttributes & FILE_ATTRIBUTE_READONLY)) return 0;
+    bi.FileAttributes &= ~(DWORD)FILE_ATTRIBUTE_READONLY;
+    if (!bi.FileAttributes) bi.FileAttributes = FILE_ATTRIBUTE_NORMAL;
+    /* Times of 0 are left as they are. */
+    bi.CreationTime.QuadPart = bi.LastAccessTime.QuadPart = bi.LastWriteTime.QuadPart = bi.ChangeTime.QuadPart = 0;
+    if (!SetFileInformationByHandle(h, FileBasicInfo, &bi, sizeof(bi))) return 0;
+    return SetFileInformationByHandle(h, FileDispositionInfo, &di, sizeof(di)) != 0;
+}
+
+/* Deletes the file at path only if it is still the very file id names (a
+ * plain file, not a link): 1 deleted, 0 left as it is because it is not
+ * that file any more (or not there), -1 left as it is because Windows did
+ * not let it be deleted. */
+static int delete_if_same_file(const wchar_t *path, const file_ident *id)
+{
+    if (!id->known) return 0;
+    HANDLE h = CreateFileW(path, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 0 : -1;
+    }
+    file_ident now;
+    int plain = 0, r;
+    if (!file_ident_of(h, &now, &plain) || !plain || now.volume != id->volume || now.index_hi != id->index_hi ||
+        now.index_lo != id->index_lo)
+        r = 0;
+    else
+        r = delete_by_handle(h) ? 1 : -1;
+    CloseHandle(h);
+    return r;
+}
+
+/* NtCreateFile, to open a name inside a folder that is already open (by
+ * its handle, not by a path), which Win32 cannot do. */
+typedef struct { USHORT Length, MaximumLength; PWSTR Buffer; } nt_ustr;
+typedef struct {
+    ULONG Length;
+    HANDLE RootDirectory;
+    nt_ustr *ObjectName;
+    ULONG Attributes;
+    PVOID SecurityDescriptor, SecurityQualityOfService;
+} nt_oattr;
+typedef struct {
+    union { LONG Status; PVOID Pointer; } u;
+    ULONG_PTR Information;
+} nt_iosb;
+typedef LONG(NTAPI *nt_create_file_fn)(PHANDLE, ACCESS_MASK, nt_oattr *, nt_iosb *, PLARGE_INTEGER, ULONG, ULONG, ULONG, ULONG, PVOID,
+                                       ULONG);
+#define NT_OBJ_CASE_INSENSITIVE 0x40
+#define NT_FILE_OPEN 1
+#define NT_FILE_DIRECTORY_FILE 0x1
+#define NT_FILE_SYNCHRONOUS_IO_NONALERT 0x20
+#define NT_FILE_NON_DIRECTORY_FILE 0x40
+#define NT_FILE_OPEN_REPARSE_POINT 0x00200000
+#define NT_STATUS_OBJECT_NAME_NOT_FOUND ((LONG)0xC0000034L)
+
+/* Opens name (no path, just a name) inside the open folder dir as itself:
+ * a link there is opened as the link, not followed. folder: 1 it must be a
+ * folder, 0 a file. Others may still read and write it, but not rename or
+ * delete it while it is open. INVALID_HANDLE_VALUE when it cannot be
+ * opened; *absent then says it is not there. */
+static HANDLE open_in_folder(HANDLE dir, const wchar_t *name, int folder, ACCESS_MASK access, int *absent)
+{
+    static nt_create_file_fn create;
+    if (absent) *absent = 0;
+    if (!create) {
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        create = nt ? (nt_create_file_fn)(void (*)(void))GetProcAddress(nt, "NtCreateFile") : NULL;
+    }
+    size_t n = wcslen(name);
+    if (!create || !n || n > 255 || wcschr(name, L'\\') || wcschr(name, L'/') || wcscmp(name, L".") == 0 || wcscmp(name, L"..") == 0)
+        return INVALID_HANDLE_VALUE;
+    nt_ustr u = {(USHORT)(n * sizeof(wchar_t)), (USHORT)(n * sizeof(wchar_t)), (PWSTR)name};
+    nt_oattr oa = {sizeof(nt_oattr), dir, &u, NT_OBJ_CASE_INSENSITIVE, NULL, NULL};
+    nt_iosb io;
+    memset(&io, 0, sizeof(io));
+    HANDLE h = NULL;
+    LONG st = create(&h, access | SYNCHRONIZE, &oa, &io, NULL, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NT_FILE_OPEN,
+                     (folder ? NT_FILE_DIRECTORY_FILE : NT_FILE_NON_DIRECTORY_FILE) | NT_FILE_SYNCHRONOUS_IO_NONALERT |
+                         NT_FILE_OPEN_REPARSE_POINT,
+                     NULL, 0);
+    if (st < 0 || !h) {
+        if (absent) *absent = st == NT_STATUS_OBJECT_NAME_NOT_FOUND;
+        return INVALID_HANDLE_VALUE;
+    }
+    return h;
+}
+
+/* The full path Windows gives for an open handle (long names, \\?\C:\...). */
+static int handle_path(HANDLE h, wchar_t *buf, DWORD cap)
+{
+    DWORD n = GetFinalPathNameByHandleW(h, buf, cap, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+    return n > 0 && n < cap;
+}
+
+/* Is h a folder (folder 1) or a file (0), and not a link, at the path
+ * want (compared without regard to case)? */
+static int handle_is(HANDLE h, int folder, const wchar_t *want)
+{
+    BY_HANDLE_FILE_INFORMATION fi;
+    wchar_t got[1100];
+    if (!GetFileInformationByHandle(h, &fi) || (fi.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) ||
+        !(fi.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != !folder)
+        return 0;
+    return handle_path(h, got, 1100) && _wcsicmp(got, want) == 0;
+}
+
+/* What an open folder holds, read through its handle (not . and ..). */
+typedef struct {
+    wchar_t name[256];
+    DWORD attrs;
+} dir_entry;
+
+static int list_folder(HANDLE dir, dir_entry **out, int *count)
+{
+    *out = NULL;
+    *count = 0;
+    int cap = 0, first = 1;
+    size_t bufsize = 64 * 1024;
+    unsigned char *buf = malloc(bufsize);
+    if (!buf) return 0;
+    for (;;) {
+        if (!GetFileInformationByHandleEx(dir, first ? FileFullDirectoryRestartInfo : FileFullDirectoryInfo, buf, (DWORD)bufsize)) {
+            int done = GetLastError() == ERROR_NO_MORE_FILES;
+            free(buf);
+            if (!done) {
+                free(*out);
+                *out = NULL;
+                *count = 0;
+            }
+            return done;
+        }
+        first = 0;
+        for (unsigned char *p = buf;;) {
+            FILE_FULL_DIR_INFO *e = (FILE_FULL_DIR_INFO *)p;
+            size_t len = e->FileNameLength / sizeof(wchar_t);
+            int dot = (len == 1 && e->FileName[0] == L'.') || (len == 2 && e->FileName[0] == L'.' && e->FileName[1] == L'.');
+            if (!dot) {
+                if (len == 0 || len > 255) { /* not a name BRODALF makes: kept as an empty name, which matches nothing */
+                    len = 0;
+                }
+                if (*count == cap) {
+                    int nc = cap ? cap * 2 : 32;
+                    dir_entry *m = realloc(*out, sizeof(dir_entry) * (size_t)nc);
+                    if (!m) {
+                        free(buf);
+                        free(*out);
+                        *out = NULL;
+                        *count = 0;
+                        return 0;
+                    }
+                    *out = m;
+                    cap = nc;
+                }
+                dir_entry *d = &(*out)[(*count)++];
+                wmemcpy(d->name, e->FileName, len);
+                d->name[len] = 0;
+                d->attrs = e->FileAttributes;
+            }
+            if (!e->NextEntryOffset) break;
+            p += e->NextEntryOffset;
+        }
+    }
+}
+
 /* ---- Recovery sheet ---------------------------------------------------- */
 
 /* Write the recovery sheet and open it for printing. with_key: 1 always
@@ -12077,6 +12525,9 @@ static void cmd_sheet(int with_key)
     }
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
+        /* Which file the sheet is, read now it is written: if the key is
+         * taken back, it is removed only if it is still that file. */
+        file_ident sheet = file_ident_at(path);
         int saved = keys_save_after(
             snap, T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."),
             had_key ? T(L"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose "
@@ -12088,25 +12539,55 @@ static void cmd_sheet(int with_key)
                         L"BRODALF tries again with your next change and when it closes; once it is saved, only the new key works.")
                     : T(L"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does "
                         L"not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your "
-                        L"next change and when it closes; once it is saved, the key works."));
-        if (saved == 0) {
+                        L"next change and when it closes; once it is saved, the key works."),
+            had_key ? T(L"The new recovery key is on the sheet and in the database file, which it opens now, but the disk did not "
+                        L"confirm that it lasts: a power cut soon could bring back the file with the key on your last sheet. Keep "
+                        L"both sheets. BRODALF tries again with your next change and when it closes.")
+                    : T(L"The recovery key is on the sheet and in the database file, which it opens now, but the disk did not confirm "
+                        L"that it lasts: a power cut soon could bring back the file without it. Keep the sheet. BRODALF tries "
+                        L"again with your next change and when it closes."));
+        if (saved == KEYS_BACK) {
             /* Taken back: the sheet just written holds a key that opens
-             * nothing, so it does not stay looking like a recovery sheet. */
+             * nothing, so it does not stay looking like a recovery sheet;
+             * removed only if it is still the very file written (the
+             * question above waited for the person). */
             wchar_t msg[MAX_PATH * 2 + 600];
-            if (DeleteFileW(path))
+            int gone = delete_if_same_file(path, &sheet);
+            if (gone > 0)
                 wcscpy(msg, had_key ? T(L"No new recovery key was made: the database could not be saved, so nothing was changed. The "
                                         L"key on your last sheet still works. The sheet just written, whose key would open nothing, "
                                         L"was removed.")
                                     : T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet "
                                         L"just written, whose key would open nothing, was removed."));
+            else if (gone == 0)
+                swprintf(msg, MAX_PATH * 2 + 600,
+                         T(L"No recovery key was made: the database could not be saved, so nothing was changed. The file at %ls is "
+                           L"no longer the sheet BRODALF just wrote, so it was left as it is. If you find that sheet, its key opens "
+                           L"nothing: delete it, and do not keep it as a recovery sheet."),
+                         path);
             else
                 swprintf(msg, MAX_PATH * 2 + 600,
                          T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written "
                            L"at %ls holds a key that opens nothing, and it could not be removed: delete it, and do not keep it as a "
                            L"recovery sheet."),
                          path);
+            msg[MAX_PATH * 2 + 599] = 0;
             log_append(msg);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+            return;
+        }
+        if (saved == KEYS_UNCONFIRMED) {
+            /* In the file: the sheet stays, and is the one to keep. */
+            wchar_t msg[MAX_PATH * 2 + 600];
+            swprintf(msg, MAX_PATH * 2 + 600,
+                     had_key ? T(L"The new recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm "
+                                 L"that it lasts. Keep this sheet, and keep your last sheet too, until the database is saved.")
+                             : T(L"The recovery sheet is at %ls. Its key is in the database file, but the disk did not confirm that it "
+                                 L"lasts. Keep this sheet."),
+                     path);
+            msg[MAX_PATH * 2 + 599] = 0;
+            log_append(msg);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
             return;
         }
         if (saved < 0) {
@@ -12927,8 +13408,13 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     b[nb].nButtonID = 4209;
     b[nb].pszButtonText = T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.");
     nb++;
-    wchar_t content[1200];
-    swprintf(content, 1200, T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
+    size_t cap;
+    wchar_t *content = question_buf(&cap, w);
+    if (!content) {
+        free(w);
+        return -1;
+    }
+    swprintf(content, cap, T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
                               L"BRODALF recorded on it are gone, but they still count toward the copies you want until it is set up "
                               L"again as that drive. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else "
                               L"on the disk is touched."),
@@ -12949,7 +13435,9 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     tc.pButtons = b;
     tc.nDefaultButton = 4209;
     int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(content);
+    if (FAILED(shown) || pressed == IDCANCEL) return -1;
     if (pressed == 4209) return 0;
     int k = pressed - 4206;
     if (k < 0 || k >= n || !o[k].found) return -1;
@@ -12965,9 +13453,322 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     return ids[k];
 }
 
+/* ---- A disk whose drive ID file is missing or was moved aside ------------
+ *
+ * The disk still has this database's BRODALF folder, with the copies in
+ * it, but no drive ID file: it was damaged and moved aside
+ * (damaged_id_ui), or is missing. It is not wiped, so the question is not
+ * the wiped one: the person says which drive it is (bd_media_id_rewrite:
+ * its ID file is written back, its copies keep counting, each due for a
+ * read back, which is offered and starts only on a yes), that drive but
+ * wiped after all (as offer_maybe_erased), or a new drive. */
+
+/* Two serial numbers that each tell a disk apart (not short, not all
+ * zeros or spaces) and differ. */
+static int serials_differ(const char *a, const char *b)
+{
+    char x[128], y[128];
+    const char *s[2] = {a, b};
+    char *d[2] = {x, y};
+    for (int k = 0; k < 2; k++) {
+        size_t n = 0, real = 0;
+        for (const char *p = s[k]; p && *p && n < 127; p++) {
+            if (*p == ' ' && n == 0) continue;
+            d[k][n++] = *p >= 'a' && *p <= 'z' ? (char)(*p - 'a' + 'A') : *p;
+        }
+        while (n && d[k][n - 1] == ' ') n--;
+        d[k][n] = 0;
+        for (size_t i = 0; i < n; i++)
+            if (d[k][i] != '0' && d[k][i] != ' ') real = 1;
+        if (n < 4 || !real) return 0;
+    }
+    return strcmp(x, y) != 0;
+}
+
+static int same_root8(const char *a, const char *b)
+{
+    size_t na = strlen(a), nb = strlen(b);
+    while (na && (a[na - 1] == '\\' || a[na - 1] == '/')) na--;
+    while (nb && (b[nb - 1] == '\\' || b[nb - 1] == '/')) nb--;
+    return na == nb && _strnicmp(a, b, na) == 0;
+}
+
+/* The drives the disk at root could be, most likely first (up to max in
+ * ids): those bd_media_maybe_erased gives (the one with this disk's model,
+ * serial number and size first), then, since such a drive may well have
+ * been plugged in lately, the other drives not plugged in and not marked
+ * lost or broken with the same name as the disk (vlabel) or about its
+ * size, unless its serial number tells it apart from this disk, or its
+ * last place, another folder, still holds this database's ID file (it is
+ * there). */
+static int id_missing_candidates(const char *root8, const char *vlabel, int64_t *ids, int max)
+{
+    int64_t found[4];
+    int nf = bd_media_maybe_erased(g_cat, root8, vlabel, found, 4), n = 0;
+    for (int i = 0; i < nf && n < max; i++) ids[n++] = found[i];
+    if (n >= max) return n;
+    bd_drive_hw hw;
+    int have_hw = bd_drive_hw_read(root8, &hw) == 0;
+    int64_t total = 0;
+    wchar_t *w = widen(root8);
+    ULARGE_INTEGER avail, tot, freeb;
+    if (w && GetDiskFreeSpaceExW(w, &avail, &tot, &freeb)) total = (int64_t)tot.QuadPart;
+    free(w);
+    drive_list dl = load_drives();
+    for (int pass = 0; pass < 2 && n < max; pass++) {
+        /* pass 0: the same name; pass 1: about the same size */
+        for (int i = 0; i < dl.n && n < max; i++) {
+            const drive_snap *d = &dl.items[i];
+            int dup = 0;
+            for (int k = 0; k < n; k++)
+                if (ids[k] == d->id) dup = 1;
+            if (dup || strcmp(d->kind, "drive") != 0 || d->secondary || d->connected || d->lost_ms) continue;
+            int named = vlabel && *vlabel && _stricmp(d->label, vlabel) == 0;
+            int sized = (total > 0 && d->total > 0 && (d->total > total ? d->total - total : total - d->total) * 50 <= total) ||
+                        (have_hw && hw.disk_bytes > 0 && d->has_hw && d->hw.disk_bytes == hw.disk_bytes);
+            if (pass == 0 ? !named : (named || !sized)) continue;
+            if (have_hw && d->has_hw && serials_differ(hw.serial, d->hw.serial)) continue;
+            if (d->root[0] && !same_root8(d->root, root8) && is_brodalf_drive(d->root)) continue;
+            ids[n++] = d->id;
+        }
+    }
+    free(dl.items);
+    return n;
+}
+
+/* Drive id is the disk at root8 with its copies: its ID file is written
+ * back (on this yes), then a read back of every copy on it is offered. */
+static void id_rewrite_ui(int64_t id, const char *root8)
+{
+    media_one o;
+    media_get(id, 1, &o);
+    if (!o.found) return;
+    wchar_t name[600], *w = widen(root8);
+    drive_name(o.label, o.location, name, 600);
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    bd_status s = bd_media_id_rewrite(g_cat, id, root8);
+    SetCursor(old);
+    if (s != BD_OK && s != BD_ERR_NOT_CONFIRMED) {
+        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[2000];
+        if (s == BD_ERR_NOT_FOUND)
+            swprintf(msg, 2000, T(L"This database's folder is not on the disk at %ls, so it cannot be %ls with its copies. Nothing was "
+                                  L"changed."),
+                     w ? w : L"", name);
+        else
+            swprintf(msg, 2000, T(L"The disk at %ls was not set up again as %ls, and nothing was changed: %ls"), w ? w : L"", name,
+                     e && *e ? e : T(L"unknown error"));
+        log_append(msg);
+        if (s == BD_ERR_NOT_FOUND) MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        else report_status(g_main, s, 0, msg);
+        free(e);
+        free(w);
+        return;
+    }
+    /* The engine saved it: said only now, and as far as the disk confirmed it. */
+    wchar_t line[2000];
+    swprintf(line, 2000,
+             TN(o.info.copies, L"%ls is known again at %ls: its drive ID file was written back. Its %lld copy keeps counting, and is due "
+                               L"to be read back.",
+                L"%ls is known again at %ls: its drive ID file was written back. Its %lld copies keep counting, and each is due "
+                L"to be read back."),
+             name, w ? w : L"", (long long)o.info.copies);
+    log_append(line);
+    if (s == BD_ERR_NOT_CONFIRMED) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        report_status(g_main, s, 0, e ? e : L"");
+        free(e);
+    }
+    free(w);
+    figures_later(s == BD_OK ? 0 : 1); /* not the same question again */
+    update_drives_label();
+    rebuild_tree();
+    show_detail();
+    if (o.info.copies <= 0) return;
+    wchar_t q[1600];
+    swprintf(q, 1600,
+             TN(o.info.copies, L"Read back the %lld copy on %ls now?\n\nIt is read and compared with its checksum, to be sure it is still "
+                               L"right. It changes nothing on the drive.",
+                L"Read back the %lld copies on %ls now?\n\nEach is read and compared with its checksum, to be sure it is still "
+                L"right. It changes nothing on the drive. On a big drive it takes a while."),
+             (long long)o.info.copies, name);
+    if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Read back now"), T(L"Not now")) != IDYES) {
+        log_append(T(L"The copies were not read back now. Check drive... reads them when you choose."));
+        return;
+    }
+    if (o.info.encrypted && !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to read its copies."))) return;
+    job *v = new_job(JOB_VERIFY);
+    if (!v) return;
+    v->media_id = id;
+    v->just_written = 1;
+    v->id_back = 1;
+    enqueue(v);
+}
+
+/* The three choices for drive id. 1 done (the ID file written back, or j
+ * queued as that drive wiped: j is taken), 0 set it up as a new drive, -1
+ * cancelled. */
+static int id_missing_choice(job *j, int64_t id, int aside)
+{
+    media_one o;
+    media_get(id, 1, &o);
+    if (!o.found) return -1;
+    wchar_t name[600], head[800], content[2000], seen[96];
+    drive_name(o.label, o.location, name, 600);
+    format_time_ms(o.info.last_seen_ms, seen, 96);
+    swprintf(head, 800, T(L"Is this disk %ls?"), name);
+    swprintf(content, 2000,
+             TN(o.info.copies, L"%ls\n\n%ls was last plugged in %ls, and holds %lld copy.",
+                L"%ls\n\n%ls was last plugged in %ls, and holds %lld copies."),
+             aside ? T(L"The disk still has BRODALF's folder for this database, with the copies in it. Only its drive ID file was "
+                       L"damaged, and it is moved aside now, so BRODALF cannot tell which drive the disk is.")
+                   : T(L"The disk has BRODALF's folder for this database, with the copies in it, but no drive ID file, so BRODALF "
+                       L"cannot tell which drive the disk is."),
+             name, seen, (long long)o.info.copies);
+    TASKDIALOG_BUTTON b[3] = {
+        {4360, T(L"It is that drive, with its copies\nIts drive ID file is written back. Its copies keep counting; each is due to be "
+                 L"read back, which BRODALF then offers. Nothing else on the disk is touched.")},
+        {4361, T(L"It is that drive, but wiped\nIts copies stop counting, and backups copy those files to it again.")},
+        {4362, T(L"It is another disk: set it up as a new drive\nThe copies in BRODALF's folder on it stay there, but count for "
+                 L"no drive.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = 3;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4360;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
+    if (pressed == 4362) return 0;
+    if (pressed == 4360) {
+        char *root = j->root;
+        j->root = NULL;
+        job_free(j);
+        id_rewrite_ui(id, root);
+        free(root);
+        return 1;
+    }
+    if (pressed != 4361) return -1;
+    /* Its copies stop counting: asked twice, like marking a drive lost. */
+    wchar_t msg[1600];
+    swprintf(msg, 1600, TN(o.info.copies, L"Mark the %lld copy on %ls missing?\n\nIt stops counting toward the copies you want, and the "
+                                          L"next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel.",
+                           L"Mark the %lld copies on %ls missing?\n\nThey stop counting toward the copies you want, and the "
+                           L"next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."),
+             (long long)o.info.copies, name);
+    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Mark them missing"), T(L"Cancel")) != IDYES) return -1;
+    if (o.info.encrypted && !unlock_ui(T(L"Enter the passphrase to back up to an encrypted drive."))) return -1;
+    /* That drive again: it keeps its own name, place and encryption. */
+    free(j->label);
+    free(j->location);
+    j->label = j->location = NULL;
+    j->erased_id = id;
+    enqueue(j);
+    return 1;
+}
+
+/* The disk at j->root has this database's folder but no drive ID file
+ * (aside: it was damaged and just moved aside). Which drive it could be is
+ * asked first (the drives that could be it; none: a new drive is the only
+ * choice), then the three choices for that drive. 1 done (j taken), 0 set
+ * it up as a new drive, -1 cancelled. */
+static int offer_id_missing(job *j, int aside)
+{
+    wchar_t *w = widen(j->root), vname[MAX_PATH + 1] = L"";
+    if (w && w[0] && w[1] == L':') {
+        wchar_t vroot[8];
+        swprintf(vroot, 8, L"%lc:\\", w[0]);
+        GetVolumeInformationW(vroot, vname, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0);
+    }
+    char *v8 = narrow(vname);
+    int64_t ids[3];
+    int n = id_missing_candidates(j->root, v8 ? v8 : "", ids, 3);
+    free(v8);
+    media_one o[3];
+    wchar_t name[3][600], text[3][1000];
+    TASKDIALOG_BUTTON b[4];
+    int nb = 0;
+    for (int i = 0; i < n; i++) {
+        media_get(ids[i], 1, &o[i]);
+        if (!o[i].found) continue;
+        wchar_t seen[96];
+        drive_name(o[i].label, o[i].location, name[i], 600);
+        format_time_ms(o[i].info.last_seen_ms, seen, 96);
+        swprintf(text[i], 1000, TN(o[i].info.copies, L"%ls\nLast plugged in %ls. It holds %lld copy.", L"%ls\nLast plugged in %ls. It holds %lld copies."),
+                 name[i], seen, (long long)o[i].info.copies);
+        b[nb].nButtonID = 4370 + i;
+        b[nb].pszButtonText = text[i];
+        nb++;
+    }
+    int one = nb == 1;
+    if (one) {
+        /* One drive could be it: its three choices straight away. */
+        for (int i = 0; i < n; i++)
+            if (o[i].found) {
+                free(w);
+                return id_missing_choice(j, ids[i], aside);
+            }
+    }
+    b[nb].nButtonID = 4379;
+    b[nb].pszButtonText = nb ? T(L"None of these: set it up as a new drive\nThe copies in BRODALF's folder on it stay there, but count "
+                                 L"for no drive.")
+                             : T(L"Set it up as a new drive\nThe copies in BRODALF's folder on it stay there, but count for no drive.");
+    nb++;
+    wchar_t content[1600];
+    swprintf(content, 1600, L"%ls%ls",
+             aside ? T(L"The disk still has BRODALF's folder for this database, with the copies in it. Only its drive ID file was "
+                       L"damaged, and it is moved aside now, so BRODALF cannot tell which drive the disk is.")
+                   : T(L"The disk has BRODALF's folder for this database, with the copies in it, but no drive ID file, so BRODALF "
+                       L"cannot tell which drive the disk is."),
+             nb > 1 ? T(L" If it is one of these drives, choose it.")
+                    : T(L" None of your drives that are not plugged in now could be it: none has its name or size."));
+    size_t cap;
+    wchar_t *head = question_buf(&cap, w);
+    if (!head) {
+        free(w);
+        return -1;
+    }
+    swprintf(head, cap, T(L"Which drive is the disk at %ls?"), w ? w : L"");
+    free(w);
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = content;
+    tc.cButtons = (UINT)nb;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4379;
+    int pressed = IDCANCEL;
+    HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
+    free(head);
+    if (FAILED(shown) || pressed == IDCANCEL) return -1;
+    if (pressed == 4379) return 0;
+    int k = pressed - 4370;
+    if (k < 0 || k >= n || !o[k].found) return -1;
+    return id_missing_choice(j, ids[k], aside);
+}
+
 /* Set up a disk (or a folder on one) as backup storage and back up to it.
- * Takes root. */
-static void add_disk_at(char *root)
+ * Takes root. id_aside: its damaged drive ID file was just moved aside
+ * (damaged_id_ui), so it is asked about as a disk with this database's
+ * folder but no ID file (offer_id_missing), not as a wiped one. */
+static void add_disk_at(char *root) { add_disk_at_ex(root, 0); }
+
+static void add_disk_at_ex(char *root, int id_aside)
 {
     if (!root) return;
     job *j = new_job(JOB_BACKUP);
@@ -12985,7 +13786,20 @@ static void add_disk_at(char *root)
         }
         /* A damaged drive ID file: moved aside on a yes, and the disk set
          * up as one with none. */
-        if (is_brodalf_drive(j->root) && damaged_id_ui(j->root) < 0) { job_free(j); return; }
+        if (is_brodalf_drive(j->root)) {
+            int d = damaged_id_ui(j->root);
+            if (d < 0) { job_free(j); return; }
+            if (d > 0) id_aside = 1;
+        }
+        int asked_which = 0;
+        if (!is_brodalf_drive(j->root) && (id_aside || has_db_folder(j->root))) {
+            /* This database's folder is still on it, copies and all: not
+             * wiped. Which drive it is, or a new one. */
+            int r = offer_id_missing(j, id_aside);
+            if (r < 0) { job_free(j); return; }
+            if (r > 0) return; /* j taken */
+            asked_which = 1;
+        }
         if (!is_brodalf_drive(j->root)) {
             wchar_t *w = widen(j->root), vname[MAX_PATH + 1] = L"";
             const wchar_t *slash = w ? wcsrchr(w, L'\\') : NULL;
@@ -13005,7 +13819,7 @@ static void add_disk_at(char *root)
                 free(j->location);
                 j->label = narrow(g_label_buf);
                 j->location = narrow(g_label_location);
-                int64_t wiped = pass == 0 ? offer_maybe_erased(j->root, j->label) : 0;
+                int64_t wiped = pass == 0 && !asked_which ? offer_maybe_erased(j->root, j->label) : 0;
                 if (wiped < 0) { job_free(j); return; }
                 if (wiped > 0) {
                     /* That drive again: it keeps its own name, place and encryption. */
@@ -13787,24 +14601,7 @@ static void in_use_free(in_use_list *l)
  * a scan or backup that met files in use, and the person says yes. */
 static wchar_t g_shadow_dir[MAX_PATH];
 
-/* Delete the files in dir (not in folders inside it) and dir itself. */
-static void remove_flat_dir(const wchar_t *dir)
-{
-    wchar_t pattern[MAX_PATH + 8];
-    swprintf(pattern, MAX_PATH + 8, L"%ls\\*", dir);
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW(pattern, &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            wchar_t f[MAX_PATH * 2];
-            swprintf(f, MAX_PATH * 2, L"%ls\\%ls", dir, fd.cFileName);
-            DeleteFileW(f);
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
-    RemoveDirectoryW(dir);
-}
+static int shadow_left_remove_folder(const wchar_t *dir);
 
 /* g_shadow_dir holds list.txt (written here) and out\, which the helper
  * makes itself so that only administrators can write to it. */
@@ -13818,10 +14615,14 @@ static void shadow_cleanup(void)
 {
     if (g_cat) bd_substitutes_clear(g_cat);
     if (!g_shadow_dir[0]) return;
-    wchar_t out[MAX_PATH + 8];
-    shadow_out_dir(out, MAX_PATH + 8);
-    remove_flat_dir(out);
-    remove_flat_dir(g_shadow_dir);
+    /* As a folder an earlier BRODALF left: only BRODALF's own files, each
+     * checked and deleted through a handle (shadow_left_remove_folder). A
+     * folder that is not removed whole is offered again after a restart. */
+    if (shadow_left_remove_folder(g_shadow_dir) <= 0) {
+        char *d8 = narrow(g_shadow_dir);
+        bd_applog("the shadow copy folder was not removed whole, or was not as BRODALF made it: %s", d8 ? d8 : "");
+        free(d8);
+    }
     g_shadow_dir[0] = 0;
 }
 
@@ -13834,10 +14635,14 @@ static void shadow_cleanup(void)
  * window offers to remove them, and removes nothing by itself. Only a
  * folder laid out as BRODALF makes it is offered (list.txt, and out\\ with
  * 1.bin, 2.bin... and result.txt, no links), and only those files are
- * deleted: anything else in it, and the folder is left alone. */
+ * deleted: anything else in it, and the folder is left alone. The folders
+ * are held open while their files are deleted, each file through its own
+ * handle once checked (shadow_left_remove_folder), so a folder swapped for
+ * a link meanwhile leads nowhere else. */
 static int g_shadow_left_n;          /* such folders found */
 static int64_t g_shadow_left_bytes;  /* what is in them */
 static wchar_t g_shadow_left_one[MAX_PATH]; /* the folder, when there is one */
+static wchar_t g_shadow_left_changed[MAX_PATH]; /* a folder not as BRODALF made it any more, found as it was being removed */
 
 /* The process number in the folder's name, as run_shadow writes it; 0 when
  * it is not such a name. */
@@ -13879,52 +14684,156 @@ static int shadow_left_name_ok(const wchar_t *f, int in_out)
     return _wcsicmp(d, L".bin") == 0;
 }
 
-/* 1 when dir holds only what BRODALF puts there (bytes: how much); with
- * remove, those files are deleted and the folders removed, and 1 means the
- * folder is gone. */
+/* Removes the folder dir, which shadow_left_folder found laid out as
+ * BRODALF makes it. dir and its out folder are each opened as themselves
+ * (a link is not followed) and held open for the whole removal, so they
+ * cannot be renamed, swapped for a link or deleted meanwhile; each is
+ * checked through its handle (a folder, not a link, at the path it should
+ * be at). What they hold is read through those handles and checked before
+ * anything is deleted; then each file is opened by its name inside its
+ * verified folder, checked (a plain file of that name) and deleted through
+ * its own handle; the folders go last, the same way. 1 when the folder is
+ * gone, 0 when Windows did not let all of it be deleted, -1 when something
+ * was not as BRODALF makes it, and nothing more was deleted. */
+static int shadow_left_remove_folder(const wchar_t *dir)
+{
+    const wchar_t *slash = wcsrchr(dir, L'\\');
+    if (!slash || !slash[1] || slash == dir) return -1;
+    wchar_t parent[MAX_PATH + 8], want[1100], want_out[1100], want_f[1100];
+    size_t pl = (size_t)(slash - dir);
+    if (pl >= MAX_PATH) return -1;
+    wmemcpy(parent, dir, pl);
+    parent[pl] = 0;
+    if (pl == 2 && parent[1] == L':') wcscat(parent, L"\\");
+    /* Where dir should be: in the temporary folder, as Windows finds it now. */
+    HANDLE hp = CreateFileW(parent, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+                            FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (hp == INVALID_HANDLE_VALUE) return -1;
+    int ok = handle_path(hp, want, 1000);
+    CloseHandle(hp);
+    if (!ok) return -1;
+    size_t wl = wcslen(want);
+    if (wl && want[wl - 1] == L'\\') want[--wl] = 0;
+    if (swprintf(want + wl, 1100 - wl, L"\\%ls", slash + 1) < 0 || swprintf(want_out, 1100, L"%ls\\out", want) < 0) return -1;
+
+    HANDLE hd = CreateFileW(dir, FILE_LIST_DIRECTORY | DELETE | FILE_READ_ATTRIBUTES | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                            NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (hd == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 1 : 0;
+    }
+    int r = 1, absent = 0, n_top = 0, n_out = 0;
+    dir_entry *top = NULL, *outs = NULL;
+    HANDLE ho = INVALID_HANDLE_VALUE;
+    if (!handle_is(hd, 1, want)) {
+        r = -1;
+        goto done;
+    }
+    ho = open_in_folder(hd, L"out", 1, FILE_LIST_DIRECTORY | DELETE | FILE_READ_ATTRIBUTES, &absent);
+    if (ho == INVALID_HANDLE_VALUE && !absent) {
+        r = 0;
+        goto done;
+    }
+    if (ho != INVALID_HANDLE_VALUE && !handle_is(ho, 1, want_out)) {
+        r = -1;
+        goto done;
+    }
+    /* Everything is checked before anything is deleted. */
+    if (!list_folder(hd, &top, &n_top) || (ho != INVALID_HANDLE_VALUE && !list_folder(ho, &outs, &n_out))) {
+        r = 0;
+        goto done;
+    }
+    for (int i = 0; i < n_top && r > 0; i++) {
+        int link = (top[i].attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0, folder = (top[i].attrs & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (folder && !link && ho != INVALID_HANDLE_VALUE && _wcsicmp(top[i].name, L"out") == 0) continue;
+        if (link || folder || !shadow_left_name_ok(top[i].name, 0)) r = -1;
+    }
+    for (int i = 0; i < n_out && r > 0; i++)
+        if ((outs[i].attrs & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) || !shadow_left_name_ok(outs[i].name, 1)) r = -1;
+    if (r < 0) goto done;
+    /* The files, out's then dir's own: each opened inside its verified
+     * folder, checked, and deleted through its handle. */
+    for (int pass = 0; pass < 2 && r >= 0; pass++) {
+        HANDLE in = pass == 0 ? ho : hd;
+        dir_entry *list = pass == 0 ? outs : top;
+        int n = pass == 0 ? n_out : n_top;
+        const wchar_t *at = pass == 0 ? want_out : want;
+        if (in == INVALID_HANDLE_VALUE) continue;
+        for (int i = 0; i < n; i++) {
+            if (list[i].attrs & FILE_ATTRIBUTE_DIRECTORY) continue; /* out, which goes below */
+            int gone = 0;
+            HANDLE hf = open_in_folder(in, list[i].name, 0, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, &gone);
+            if (hf == INVALID_HANDLE_VALUE) {
+                if (!gone) r = 0; /* in use, or not allowed: left */
+                continue;
+            }
+            if (swprintf(want_f, 1100, L"%ls\\%ls", at, list[i].name) < 0 || !handle_is(hf, 0, want_f)) {
+                CloseHandle(hf);
+                r = -1;
+                break;
+            }
+            if (!delete_by_handle(hf)) r = 0;
+            CloseHandle(hf);
+        }
+    }
+    if (r < 0) goto done;
+    /* The folders last, out first; a folder that still holds something
+     * (a file left above, or one put there since) is not deleted. */
+    if (ho != INVALID_HANDLE_VALUE) {
+        if (!delete_by_handle(ho)) r = 0;
+        CloseHandle(ho);
+        ho = INVALID_HANDLE_VALUE;
+    }
+    if (r > 0 && !delete_by_handle(hd)) r = 0;
+done:
+    free(top);
+    free(outs);
+    if (ho != INVALID_HANDLE_VALUE) CloseHandle(ho);
+    CloseHandle(hd);
+    if (r > 0 && GetFileAttributesW(dir) != INVALID_FILE_ATTRIBUTES) r = 0;
+    return r;
+}
+
+/* 1 when dir holds only what BRODALF puts there (bytes: how much). With
+ * remove, those files are deleted and the folders removed
+ * (shadow_left_remove_folder): 1 means the folder is gone, -1 that it was
+ * not as BRODALF made it any more, and was left. */
 static int shadow_left_folder(const wchar_t *dir, int remove, int64_t *bytes)
 {
+    if (remove) return shadow_left_remove_folder(dir);
     DWORD a = GetFileAttributesW(dir);
     if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY) || (a & FILE_ATTRIBUTE_REPARSE_POINT)) return 0;
     wchar_t out[MAX_PATH + 8];
     swprintf(out, MAX_PATH + 8, L"%ls\\out", dir);
-    for (int pass = 0; pass < (remove ? 2 : 1); pass++) {
-        /* pass 0: look; pass 1: delete what was looked at */
-        for (int in_out = 1; in_out >= 0; in_out--) {
-            const wchar_t *where = in_out ? out : dir;
-            wchar_t pattern[MAX_PATH + 16];
-            swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
-            WIN32_FIND_DATAW fd;
-            HANDLE h = FindFirstFileW(pattern, &fd);
-            if (h == INVALID_HANDLE_VALUE) {
-                if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
-                continue;
-            }
-            int ok = 1;
-            do {
-                if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
-                int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
-                int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-                if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
-                if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
-                    ok = 0;
-                    break;
-                }
-                if (pass == 0 && bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
-                if (pass == 1) {
-                    wchar_t f[MAX_PATH * 2];
-                    swprintf(f, MAX_PATH * 2, L"%ls\\%ls", where, fd.cFileName);
-                    if (!DeleteFileW(f) && SetFileAttributesW(f, FILE_ATTRIBUTE_NORMAL)) DeleteFileW(f);
-                }
-            } while (FindNextFileW(h, &fd));
-            FindClose(h);
-            if (!ok) return 0;
-            if (pass == 1 && in_out) RemoveDirectoryW(out);
+    out[MAX_PATH + 7] = 0;
+    /* Looked at only: nothing is deleted here. */
+    for (int in_out = 1; in_out >= 0; in_out--) {
+        const wchar_t *where = in_out ? out : dir;
+        wchar_t pattern[MAX_PATH + 16];
+        swprintf(pattern, MAX_PATH + 16, L"%ls\\*", where);
+        pattern[MAX_PATH + 15] = 0;
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW(pattern, &fd);
+        if (h == INVALID_HANDLE_VALUE) {
+            if (in_out && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return 0;
+            continue;
         }
+        int ok = 1;
+        do {
+            if (wcscmp(fd.cFileName, L".") == 0 || wcscmp(fd.cFileName, L"..") == 0) continue;
+            int link = (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+            int folder = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+            if (!in_out && folder && !link && _wcsicmp(fd.cFileName, L"out") == 0) continue;
+            if (link || folder || !shadow_left_name_ok(fd.cFileName, in_out)) {
+                ok = 0;
+                break;
+            }
+            if (bytes) *bytes += ((int64_t)fd.nFileSizeHigh << 32) | fd.nFileSizeLow;
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+        if (!ok) return 0;
     }
-    if (!remove) return 1;
-    RemoveDirectoryW(dir);
-    return GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES;
+    return 1;
 }
 
 /* Look for such folders (remove: and remove them). How many are left. */
@@ -13936,6 +14845,7 @@ static int shadow_left_look(int remove)
     g_shadow_left_n = 0;
     g_shadow_left_bytes = 0;
     g_shadow_left_one[0] = 0;
+    if (remove) g_shadow_left_changed[0] = 0;
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW(pattern, &fd);
     if (h == INVALID_HANDLE_VALUE) return 0;
@@ -13947,11 +14857,19 @@ static int shadow_left_look(int remove)
         if (swprintf(dir, MAX_PATH, L"%ls%ls", tmp, fd.cFileName) < 0) continue;
         int64_t bytes = 0;
         if (!shadow_left_folder(dir, 0, &bytes)) continue;
-        if (remove && shadow_left_folder(dir, 1, NULL)) {
+        int removed = remove ? shadow_left_folder(dir, 1, NULL) : 0;
+        if (removed > 0) {
             char *d8 = narrow(dir);
             bd_applog("removed the shadow copy folder an earlier BRODALF left: %s", d8 ? d8 : "");
             free(d8);
             continue;
+        }
+        if (removed < 0) {
+            char *d8 = narrow(dir);
+            bd_applog("stopped removing the shadow copy folder an earlier BRODALF left, which was not as BRODALF made it any more: %s",
+                      d8 ? d8 : "");
+            free(d8);
+            wcscpy(g_shadow_left_changed, dir);
         }
         g_shadow_left_n++;
         g_shadow_left_bytes += bytes;
@@ -13988,6 +14906,13 @@ static void shadow_left_remove(void)
     if (!left) {
         format_bytes(before, size, 64);
         swprintf(msg, MAX_PATH + 600, T(L"Removed the copies of files in use that an earlier BRODALF left (%ls)."), size);
+    } else if (g_shadow_left_changed[0]) {
+        swprintf(msg, MAX_PATH + 600, T(L"BRODALF stopped removing the copies of files in use that an earlier BRODALF left in %ls: the "
+                                        L"folder was not as BRODALF made it any more, so nothing more in it was deleted. Look at it "
+                                        L"before you delete it yourself."),
+                 g_shadow_left_changed);
+        msg[MAX_PATH + 599] = 0;
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
     } else {
         swprintf(msg, MAX_PATH + 600, T(L"Some copies of files in use that an earlier BRODALF left could not be removed, in %ls: Windows "
                                         L"did not let BRODALF delete them. Delete that folder as administrator, or leave it: nothing "
@@ -14632,21 +15557,25 @@ static void mark_found_ui(const drive_snap *d)
 {
     wchar_t name[600], line[800];
     drive_name(d->label, d->location, name, 600);
-    if (bd_media_found(g_cat, d->id) == BD_OK && ui_save() == BD_OK) {
-        if (d->secondary) swprintf(line, 800, T(L"%ls is back: BRODALF copies starred files there again."), name);
-        else if (d->connected)
-            swprintf(line, 800, T(L"%ls is back: its copies count again."), name);
-        else
-            swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
-                                L"to be sure they are still good."), name);
-        log_append(line);
-        if (d->secondary) return;
-        if (d->connected) offer_found_check(d->id);
-        else if (g_n_found_check < 16) {
-            int known = 0;
-            for (int k = 0; k < g_n_found_check; k++) known |= g_found_check[k] == d->id;
-            if (!known) g_found_check[g_n_found_check++] = d->id;
-        }
+    if (bd_media_found(g_cat, d->id) != BD_OK) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+        free(e);
+        return;
+    }
+    if (d->secondary) swprintf(line, 800, T(L"%ls is back: BRODALF copies starred files there again."), name);
+    else if (d->connected)
+        swprintf(line, 800, T(L"%ls is back: its copies count again."), name);
+    else
+        swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
+                            L"to be sure they are still good."), name);
+    /* Saved before it is said (save_decision); what follows only once it is. */
+    if (!save_decision(line) || d->secondary) return;
+    if (d->connected) offer_found_check(d->id);
+    else if (g_n_found_check < 16) {
+        int known = 0;
+        for (int k = 0; k < g_n_found_check; k++) known |= g_found_check[k] == d->id;
+        if (!known) g_found_check[g_n_found_check++] = d->id;
     }
 }
 
@@ -17929,11 +18858,18 @@ static int path_to_source(const char *path, int64_t *source_id, char **rel)
     return found && *rel;
 }
 
-/* Save after a change; say why if it could not be made. 1 if saved. */
+/* Save after a change; say why if it could not be made. 1 if saved, or in
+ * the database file but the disk did not confirm it (said so). */
 static int save_or_say(bd_status s, const wchar_t *what)
 {
     if (s == BD_OK) s = ui_save();
     if (s == BD_OK) return 1;
+    if (s == BD_ERR_NOT_CONFIRMED) {
+        wchar_t *e = widen(bd_catalog_error(g_cat));
+        report_status(g_main, s, 0, e ? e : L"");
+        free(e);
+        return 1;
+    }
     wchar_t *e = widen(bd_catalog_error(g_cat)), m[1400];
     swprintf(m, 1400, L"%ls\n\n%ls", what, e && *e ? e : L"");
     MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
@@ -20231,19 +21167,29 @@ static void cut_check(void)
     if (c.media_id > 0 || c.media_label[0]) {
         drive_list dl = load_drives();
         int same = 0;
-        for (int i = 0; i < dl.n && c.media_id > 0; i++)
-            if (dl.items[i].id == c.media_id) {
-                g_cut.media_id = dl.items[i].id;
-                drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
-                same = 1;
-            }
-        for (int i = 0; i < dl.n && c.media_id <= 0; i++)
-            if (strcmp(dl.items[i].label, c.media_label) == 0) {
-                if (!same++) {
+        if (c.media_id > 0) {
+            /* Known by its ID: that drive or none, never another by name. */
+            for (int i = 0; i < dl.n; i++)
+                if (dl.items[i].id == c.media_id) {
+                    g_cut.media_id = dl.items[i].id;
+                    drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
+                    same = 1;
+                }
+        } else {
+            /* Only a name: the one drive called so, whatever the case of
+             * its letters (names are told apart without it). */
+            wchar_t *want = widen(c.media_label);
+            for (int i = 0; i < dl.n && want; i++) {
+                wchar_t *have = widen(dl.items[i].label);
+                int match = have && CompareStringOrdinal(have, -1, want, -1, TRUE) == CSTR_EQUAL;
+                free(have);
+                if (match && !same++) {
                     g_cut.media_id = dl.items[i].id;
                     drive_name(dl.items[i].label, dl.items[i].location, g_cut.drive, 300);
                 }
             }
+            free(want);
+        }
         free(dl.items);
         if (same != 1) {
             g_cut.media_id = 0;
@@ -20720,9 +21666,17 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         jp_save_to(&g_jp_ok);
         wchar_t was[600];
         swprintf(was, 600, L"%ls", g_jp_title);
-        swprintf(g_jp_title, 600, T(L"%ls, but not saved yet"), was);
-        swprintf(g_jp_line, SUMMARY_LEN + 400, T(L"The database could not be saved: %ls. What the job did shows in this window, but it is "
-                                                 L"not in the database file yet, so a power cut now would lose it."), j->save_why);
+        if (j->save_status == BD_ERR_NOT_CONFIRMED) {
+            swprintf(g_jp_title, 600, T(L"%ls, but the save is not confirmed"), was);
+            swprintf(g_jp_line, SUMMARY_LEN + 400, T(L"The disk did not confirm the database's save: %ls. What the job did is in the "
+                                                     L"database file, but a power cut soon could still lose it."), j->save_why);
+        } else {
+            swprintf(g_jp_title, 600, T(L"%ls, but not saved yet"), was);
+            swprintf(g_jp_line, SUMMARY_LEN + 400, T(L"The database could not be saved: %ls. What the job did shows in this window, but "
+                                                     L"it is not in the database file yet, so a power cut now would lose it."), j->save_why);
+        }
+        g_jp_title[599] = 0;
+        g_jp_line[SUMMARY_LEN + 399] = 0;
         g_jp_state = JP_FAILED;
         g_jp_act[0] = JA_SAVE;
         SetWindowTextW(g_jp_btn[0], T(L"Save now"));
@@ -20756,7 +21710,7 @@ static void jp_action(int k)
         if (g_cat) enqueue(new_job(JOB_SCAN));
         break;
     case JA_SAVE:
-        if (g_cat) save_retry_ui(g_main, NULL, 1);
+        if (g_cat) save_retry_ui(g_main, BD_OK, NULL, 1);
         break;
     }
 }
@@ -22376,7 +23330,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             } else if (j->save_failed) {
                 /* Not "saved": said plainly, with Try again. */
                 log_append(j->summary);
-                if (!j->no_save && !kept) save_retry_ui(hwnd, j->save_why, 0);
+                if (!j->no_save && !kept) save_retry_ui(hwnd, j->save_status, j->save_why, 0);
             } else if (!j->no_save) {
                 jp_saved();
             }
@@ -22423,7 +23377,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (j->save_failed) {
             /* What it did is not "kept" until it is saved. */
             size_t at = wcslen(line);
-            swprintf(line + at, SUMMARY_LEN + 1300 - at, T(L" The database could not be saved, so this is not saved yet: %ls"), j->save_why);
+            swprintf(line + at, SUMMARY_LEN + 1300 - at,
+                     j->save_status == BD_ERR_NOT_CONFIRMED
+                         ? T(L" This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose "
+                             L"it: %ls")
+                         : T(L" The database could not be saved, so this is not saved yet: %ls"),
+                     j->save_why);
+            line[SUMMARY_LEN + 1299] = 0;
         }
         /* The job panel says how it ended, with what to do about it;
          * looking for drives leaves the last job's ending there. */
@@ -22496,7 +23456,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* Its drive ID file is damaged: moved aside on a yes, and
                  * the disk set up again from the start. */
                 char *r = xstrdup(j->root);
-                if (damaged_id_ui(r) > 0) add_disk_at(r);
+                if (damaged_id_ui(r) > 0) add_disk_at_ex(r, 1);
                 else free(r);
             } else if (j->status != BD_OK && j->status != BD_ERR_PASSPHRASE) {
                 report_status(hwnd, j->status, job_drive_gone(j), j->summary);
@@ -22782,10 +23742,15 @@ static void close_database(void)
     goal_join();
     /* Saved already when the person could be asked (save_before_close);
      * once more here, and a failure is written down, not passed over. */
-    if (bd_catalog_save_all(g_cat) != BD_OK) {
-        bd_applog("the database could not be saved as it closed: %s", bd_catalog_error(g_cat));
+    bd_status cs = bd_catalog_save_all(g_cat);
+    if (cs != BD_OK) {
+        bd_applog("the database could not be saved as it closed (%s): %s", bd_status_name(cs), bd_catalog_error(g_cat));
         wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1200];
-        swprintf(msg, 1200, T(L"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"),
+        swprintf(msg, 1200,
+                 cs == BD_ERR_NOT_CONFIRMED
+                     ? T(L"The database file holds what was done, but the disk did not confirm its last save as it closed, so a power "
+                         L"cut soon could still lose what was done since the save before: %ls")
+                     : T(L"The database could not be saved as it closed, so what was done since it was last saved is not in it: %ls"),
                  e ? e : T(L"unknown error"));
         free(e);
         log_append(msg);
@@ -22810,6 +23775,7 @@ static void close_database(void)
     g_last_restore[0] = 0;
     g_keys_unsaved = 0;
     memset(&g_cut, 0, sizeof(g_cut));
+    g_cut_told = 0; /* the next database's own cut-short job is its own to tell */
     g_open_note[0] = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;

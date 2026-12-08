@@ -251,11 +251,22 @@ def win_compress(path, on, is_dir):
 
 # ---- The exFAT probe ------------------------------------------------------------
 
+PROBE_WINDOW = 64 << 20
+
+
 def probe_exfat_top(env):
     """What a flush of an exFAT volume's top folder writes out, read off the
     volume raw: 'whole', or 'none' (it did not write a new file's data and
     entries; whether it has the device write its cache out cannot be seen).
-    None when it cannot tell (not Windows, not administrator)."""
+    None when it cannot tell (not Windows, not administrator, or the
+    system's own writer got there first every time).
+
+    The volume is new and nearly empty, so a new file's data and entries
+    are put near its start: only its first PROBE_WINDOW bytes are read,
+    which takes a fraction of a second, so the look before the flush most
+    often comes before the system's own writer (which writes what waits
+    about every second). A look that finds nothing after the flush reads
+    the whole volume before saying none."""
     if os.name != "nt":
         print("exFAT probe: only on Windows")
         return None
@@ -273,18 +284,21 @@ def probe_exfat_top(env):
     size = 1 << 20
     buf = k.VirtualAlloc(None, size, 0x3000, 4)  # page-aligned, as reads that bypass the cache need
 
-    def raw_find(needles):
+    def raw_find(needles, window=None):
         # FILE_FLAG_NO_BUFFERING: what the device holds, not a cache's copy.
+        # window: read only that many bytes from the start (None: all).
         h = k.CreateFileW(ctypes.c_wchar_p("\\\\.\\" + drive), 0x80000000, 7, None, 3, 0x20000000, None)
         if h in (None, bad_h) or not buf:
             return None
         found = set()
         got = wintypes.DWORD()
         tail = b""
+        read = 0
         try:
-            while True:
+            while window is None or read < window:
                 if not k.ReadFile(wintypes.HANDLE(h), ctypes.c_void_p(buf), size, ctypes.byref(got), None) or got.value == 0:
                     break
+                read += got.value
                 chunk = tail + ctypes.string_at(buf, got.value)
                 for n in needles:
                     if n in chunk:
@@ -316,7 +330,7 @@ def probe_exfat_top(env):
         with open(os.path.join(folder, name), "wb") as f:
             f.write(marker)
         needles = {marker[:64], ("d" + tag).encode("utf-16-le"), name.encode("utf-16-le")}
-        before = raw_find(needles)
+        before = raw_find(needles, PROBE_WINDOW)
         if before is None:
             print("exFAT probe: cannot read %s raw (administrator needed)" % drive)
             return None
@@ -325,11 +339,17 @@ def probe_exfat_top(env):
         if not flush_top():
             print("exFAT probe: the top folder's flush failed")
             return "none"
-        after = raw_find(needles)
+        after = raw_find(needles, PROBE_WINDOW)
         if after != needles:
-            print("exFAT probe: after the top folder's flush, %d of 3 (data, the new folder's entry, the file's "
-                  "entry) are on the volume: taken as none" % len(after or ()))
-            return "none"
+            # Not in the window: perhaps put further on. The whole volume
+            # says; by then the system's writer may have written it, so
+            # only a miss there counts, and a find is no telling.
+            whole = raw_find(needles)
+            if whole != needles:
+                print("exFAT probe: after the top folder's flush, %d of 3 (data, the new folder's entry, the file's "
+                      "entry) are on the volume: taken as none" % len(whole or ()))
+                return "none"
+            continue
         wins += 1
     if wins < 3:
         print("exFAT probe: the system kept writing first; cannot tell")

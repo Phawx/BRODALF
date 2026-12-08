@@ -23,6 +23,7 @@
 
 #include "zstd.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -336,6 +337,9 @@ static int note_work_file(void *ctx, const char *rel, const bd_stat_t *st)
  * a working copy goes only when bd_work_in_use says its owner is gone. */
 static void remove_stale_work_files(const char *tmp, const char *own_id)
 {
+    /* Left there, as everything left over is, on a volume that needs a
+     * check (bd_needs_check). */
+    if (bd_needs_check(tmp) == 1) return;
     work_ids w = {0};
     w.own = own_id;
     bd_walk(tmp, note_work_file, NULL, &w);
@@ -1028,6 +1032,53 @@ static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *
                    "cannot tell whether %s holds this save: the disk did not answer", dest);
 }
 
+/* On a volume that needs a check (bd_needs_check), a save writes over,
+ * truncates and replaces nothing it did not make itself: on FAT and exFAT a
+ * rename that a power cut or an unplugging cut short can leave the catalog
+ * file and its save (".saving") sharing one file's space on the disk, and
+ * removing or writing over the one spoils the other. So a save of it left
+ * over, and the catalog file itself unless this process saved it there,
+ * are set aside under the first free name of <dest>.kept1 to
+ * <dest>.kept<KEPT_MAX> (renamed: nothing on the disk is freed), and the
+ * save then takes its name, never over a file. A cut between the two
+ * leaves .saving alone, which opening finishes. Once the volume is
+ * checked, the next save of the catalog removes them (remove_kept). */
+#define KEPT_MAX 99
+
+/* Set the file at path aside as the first free <dest>.keptN. 0, or -1. */
+static int set_aside_kept(const char *dest, const char *path)
+{
+    for (int i = 1; i <= KEPT_MAX; i++) {
+        char *k = bd_sprintf("%s.kept%d", dest, i);
+        if (!k) return -1;
+        bd_stat_t st;
+        int there = bd_stat_ex(k, &st);
+        int rc = there == 1 ? bd_rename_noreplace(path, k) : 0;
+        free(k);
+        if (there == 1) return rc == -1 ? -1 : 0; /* -2: renamed, not confirmed; it is not over anything */
+        if (there < 0) return -1;
+    }
+    return -1;
+}
+
+/* The files saves set aside beside the catalog (set_aside_kept), once its
+ * volume is known not to need a check: they are earlier saves of it,
+ * BRODALF's own. Looked for once while the catalog is open. */
+static void remove_kept(bd_catalog *cat)
+{
+    if (cat->kept_cleared || bd_needs_check(cat->path) != 0) return;
+    cat->kept_cleared = 1;
+    for (int i = 1; i <= KEPT_MAX; i++) {
+        char *k = bd_sprintf("%s.kept%d", cat->path, i);
+        if (!k) return;
+        bd_stat_t st;
+        int there = bd_stat_ex(k, &st);
+        if (there == 0 && st.is_file && !st.is_link) bd_remove(k);
+        free(k);
+        if (there == 1) return; /* they are set aside under the first free name */
+    }
+}
+
 bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
 {
     if (!cat || !cat->db) return BD_ERR_INVALID;
@@ -1047,6 +1098,10 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     /* .saving is never removed while it may be the only whole copy
      * (keep_saving). */
     int keep_saving = 0, had_dest = 1;
+    /* On a volume that needs a check: .saving is removed on failure only
+     * if this save made it (saving_ours). */
+    int check = bd_needs_check(dest) == 1, saving_ours = 0;
+    int dest_ours = cat->path && strcmp(dest, cat->path) == 0 && cat->path_ours;
     bd_stat_t dst;
     if ((!cat->in_memory && !snapshot) || !saving) { status = bd_fail(cat, BD_ERR_NOMEM, "out of memory"); goto done; }
     if (cat->path && strcmp(dest, cat->path) == 0 && bd_stat_ex(dest, &dst) == 1 && bd_stat_ex(saving, &dst) == 0 &&
@@ -1075,8 +1130,16 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
         if (rc != SQLITE_DONE) { status = bd_fail_db(cat, "cannot snapshot catalog"); goto done; }
     }
 
-    out = bd_fopen(saving, "wb");
+    if (check && bd_stat_ex(saving, &dst) != 1 && set_aside_kept(dest, saving) != 0) {
+        keep_saving = 1;
+        status = bd_fail(cat, BD_ERR_IO,
+                         "cannot set aside %s, left by an earlier save, on a drive that needs a check: check the drive "
+                         "(File Explorer: right-click it, Properties, Tools, Check), then save again", saving);
+        goto done;
+    }
+    out = check ? bd_fopen_new(saving) : bd_fopen(saving, "wb");
     if (!out) { status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving); goto done; }
+    saving_ours = 1;
     unsigned char header[16];
     memcpy(header, BD_MAGIC, 8);
     put_u32(header + 8, BD_FORMAT_VERSION);
@@ -1101,13 +1164,26 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     if (bd_fsync(out) != 0) { status = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", saving); goto done; }
     if (fclose(out) != 0) { out = NULL; status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving); goto done; }
     out = NULL;
-    int rc = bd_rename_replace(saving, dest);
+    int rc;
+    if (!check || dest_ours) {
+        rc = bd_rename_replace(saving, dest);
+    } else if (had_dest && bd_stat_ex(dest, &dst) != 1 && set_aside_kept(dest, dest) != 0) {
+        status = bd_fail(cat, BD_ERR_IO,
+                         "cannot set aside %s on a drive that needs a check: check the drive (File Explorer: right-click "
+                         "it, Properties, Tools, Check), then save again", dest);
+        goto done;
+    } else {
+        rc = bd_rename_noreplace(saving, dest);
+    }
     if (rc != 0) status = rename_failed(cat, saving, dest, rc, had_dest, &keep_saving);
+    /* It has its name (also when the disk did not confirm that lasts). */
+    if ((rc == 0 || rc == -2) && cat->path && strcmp(dest, cat->path) == 0) cat->path_ours = 1;
+    if (status == BD_OK && cat->path && strcmp(dest, cat->path) == 0) remove_kept(cat);
 
 done:
     if (sink.sealer) bd_seal_end(sink.sealer);
     if (out) fclose(out);
-    if (status != BD_OK && saving && !keep_saving) bd_remove(saving);
+    if (status != BD_OK && saving && !keep_saving && (saving_ours || !check)) bd_remove(saving);
     if (snapshot) { bd_remove(snapshot); free(snapshot); }
     if (image) { bd_wipe(image, (size_t)image_len); sqlite3_free(image); }
     free(saving);
@@ -1123,7 +1199,8 @@ bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
 {
     FILE *in = bd_fopen(cat->path, "rb");
     if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
-    FILE *out = bd_fopen(dest, "wb");
+    /* Over nothing on a volume that needs a check (bd_needs_check). */
+    FILE *out = bd_needs_check(dest) == 1 ? bd_fopen_new(dest) : bd_fopen(dest, "wb");
     if (!out) {
         fclose(in);
         return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
@@ -1805,11 +1882,25 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
     /* Copy under a temporary name and rename at the end, so a half-written
      * catalog never sits at dest_path. */
     char *tmp = bd_sprintf("%s.recovering", dest_path);
-    FILE *out = tmp ? bd_fopen(tmp, "wb") : NULL;
+    int nomem = !tmp;
+    FILE *out = NULL;
+    /* On a volume that needs a check (bd_needs_check), one left by a
+     * recovery cut short stays as it is: the next free temp name. */
+    if (tmp && bd_needs_check(dest_path) == 1) {
+        out = bd_fopen_new(tmp);
+        if (!out && errno == EEXIST) {
+            char *base = tmp;
+            out = bd_fopen_temp(base, &tmp);
+            if (!out && errno == ENOMEM) nomem = 1;
+            free(base);
+        }
+    } else if (tmp) {
+        out = bd_fopen(tmp, "wb");
+    }
     bd_status s = BD_OK;
     if (!out) {
         snprintf(g_open_error, sizeof(g_open_error), "cannot write %s", dest_path);
-        s = tmp ? BD_ERR_IO : BD_ERR_NOMEM;
+        s = nomem ? BD_ERR_NOMEM : BD_ERR_IO;
     } else {
         unsigned char buf[65536];
         size_t n = sizeof(header);

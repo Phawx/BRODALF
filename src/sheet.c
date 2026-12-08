@@ -170,6 +170,16 @@ static const char STYLE[] =
  * that could not be written whole is never there. */
 static bd_status write_sheet(bd_catalog *cat, const char *path, const char *recovery_key, int key_new)
 {
+    /* On a drive that needs a check (bd_needs_check) nothing there is
+     * replaced: on FAT and exFAT the file at path may share its space on
+     * the disk with another name, which replacing it would spoil. */
+    bd_stat_t pst;
+    int check = bd_needs_check(path) == 1;
+    if (check && bd_stat_ex(path, &pst) != 1)
+        return bd_fail(cat, BD_ERR_IO,
+                       "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name or "
+                       "place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
+                       path);
     char *tmp = NULL;
     FILE *f = NULL;
     for (int n = 0; n < 100 && !f; n++) {
@@ -287,7 +297,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     if (!bad && bd_fsync(f) != 0) bad = 1;
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    int rc = s == BD_OK ? bd_rename_replace(tmp, path) : -1;
+    int rc = s != BD_OK ? -1 : check ? bd_rename_noreplace(tmp, path) : bd_rename_replace(tmp, path);
     if (s == BD_OK && rc == -2) {
         /* It has its name, but the disk did not confirm it: a key kept on
          * it could be left with no sheet by a power cut. A new key's sheet,

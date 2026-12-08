@@ -4,6 +4,7 @@
 #include "internal.h"
 #include "platform.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -206,9 +207,19 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
                            " ORDER BY s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files");
-    FILE *f = bd_fopen(path, "wb");
+    /* On a drive that needs a check (bd_needs_check) nothing there is
+     * written over: on FAT and exFAT a file there may share its space on
+     * the disk with another name, which writing over it would spoil. */
+    int check = bd_needs_check(path) == 1;
+    errno = 0;
+    FILE *f = check ? bd_fopen_new(path) : bd_fopen(path, "wb");
     if (!f) {
         sqlite3_finalize(q);
+        if (check && errno == EEXIST)
+            return bd_fail(cat, BD_ERR_IO,
+                           "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name "
+                           "or place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
+                           path);
         return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     }
     /* A byte order mark, so Excel reads the names as UTF-8. */

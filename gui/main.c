@@ -3102,6 +3102,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The newest copy of the database on the drive (revision %ls) is damaged. The next backup puts a new one there.")},
     {"%n half-written files from a copy that stopped are on the drive (%n bytes); they can be removed",
      N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They can be removed.")},
+    {"%n half-written files from a copy that stopped are on the drive (%n bytes); they stay until the drive is checked",
+     N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They stay until the drive is checked."), 0},
     {"link not followed, so %p is not backed up: %p", N_(L"A link was not followed, so %ls is not backed up: %ls")},
     {"online-only, changed in the cloud and not backed up: %p", N_(L"Online only and changed in the cloud, so it is not backed up: %ls")},
     {"backup root %p waits for its disk to be plugged in; skipped (nothing marked deleted)",
@@ -7918,6 +7920,122 @@ static int set_text_changed(HWND h, const wchar_t *text)
     return 1;
 }
 
+/* ---- Drives that need a check ---------------------------------------------
+ *
+ * A drive that was not closed properly (a power cut, or pulled out while in
+ * use) and that Windows has not checked since (bd_media_needs_check): on
+ * FAT and exFAT a rename cut short can leave two names sharing one file's
+ * space on the disk, and removing or writing over the one spoils the other.
+ * Until it is checked BRODALF removes nothing there (the engine sees to
+ * that). Each drive is asked once while it is plugged in where it is (again
+ * when it is plugged in again), and the database's own drive as the
+ * database opens; each is told once in the log, and in a warning that goes
+ * when it is closed. Nothing waits for an answer. */
+static void drive_name(const char *label, const char *location, wchar_t *out, size_t cap);
+static struct { int64_t id; char root[512]; int needs; } g_ck[64];
+static int g_n_ck;
+static int g_ck_db = -1; /* the database's drive needs a check: -1 not asked yet */
+
+static const wchar_t *needs_check_text(void)
+{
+    return T(L"It was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since. "
+             L"Check it in File Explorer: right-click the drive, Properties, Tools, Check. Until then BRODALF removes nothing on it.");
+}
+
+/* For a step BRODALF does not take on such a drive: where says which. */
+static void needs_check_refuse(const wchar_t *where)
+{
+    wchar_t msg[1400];
+    swprintf(msg, 1400, T(L"%ls was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it "
+                          L"since, so BRODALF leaves it as it is: check it first in File Explorer (right-click the drive, Properties, "
+                          L"Tools, Check), then try again."),
+             where);
+    MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+}
+
+static void needs_check_forget(void)
+{
+    g_n_ck = 0;
+    g_ck_db = -1;
+}
+
+/* Is the narrow path p on the drive at root (the same, or inside it)? */
+static int needs_check_under(const char *p, const char *root)
+{
+    size_t n = strlen(root);
+    while (n && (root[n - 1] == '\\' || root[n - 1] == '/')) n--;
+    if (!n || _strnicmp(p, root, n) != 0) return 0;
+    return !p[n] || p[n] == '\\' || p[n] == '/';
+}
+
+static void needs_check_warnings(const drive_list *dl)
+{
+    wchar_t line[1400];
+    /* A drive no longer plugged in where it was is asked again when it is. */
+    for (int k = 0; k < g_n_ck;) {
+        int still = 0;
+        for (int i = 0; i < dl->n && !still; i++)
+            still = dl->items[i].id == g_ck[k].id && dl->items[i].connected && strcmp(dl->items[i].root, g_ck[k].root) == 0;
+        if (still) k++;
+        else g_ck[k] = g_ck[--g_n_ck];
+    }
+    char *db = g_cat_path[0] ? narrow(g_cat_path) : NULL;
+    if (g_ck_db < 0 && db) {
+        g_ck_db = bd_path_needs_check(db) == 1;
+        if (g_ck_db) {
+            swprintf(line, 1400, L"%ls. %ls", T(L"The drive that holds the database needs a check"), needs_check_text());
+            log_append(line);
+        }
+    }
+    for (int i = 0; i < dl->n; i++) {
+        const drive_snap *d = &dl->items[i];
+        if (strcmp(d->kind, "drive") != 0 || !d->connected) continue;
+        int k = 0;
+        while (k < g_n_ck && g_ck[k].id != d->id) k++;
+        wchar_t name[600];
+        drive_name(d->label, d->location, name, 600);
+        if (k == g_n_ck && g_n_ck < (int)(sizeof(g_ck) / sizeof(g_ck[0]))) {
+            g_ck[k].id = d->id;
+            snprintf(g_ck[k].root, sizeof(g_ck[k].root), "%s", d->root);
+            g_ck[k].needs = bd_media_needs_check(g_cat, d->id) == 1;
+            g_n_ck++;
+            if (g_ck[k].needs) {
+                wchar_t title[700];
+                swprintf(title, 700, T(L"%ls needs a check"), name);
+                swprintf(line, 1400, L"%ls. %ls", title, needs_check_text());
+                log_append(line);
+            }
+        }
+        /* Said as the database's drive, when it holds the database. */
+        int said = g_ck_db == 1 && db && needs_check_under(db, d->root);
+        if (k < g_n_ck && g_ck[k].needs && !said) {
+            wchar_t key[80];
+            swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
+            warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+            if (w) {
+                swprintf(w->title, 200, T(L"%ls needs a check"), name);
+                swprintf(w->text, 900, L"%ls", needs_check_text());
+            }
+        }
+    }
+    free(db);
+    if (g_ck_db == 1) {
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, L"needscheck:db");
+        if (w) {
+            swprintf(w->title, 200, L"%ls", T(L"The drive that holds the database needs a check"));
+            swprintf(w->text, 900, L"%ls", needs_check_text());
+        }
+    }
+}
+
+/* The drive with this ID is known to need a check (needs_check_warnings). */
+static int needs_check_known(int64_t id)
+{
+    for (int k = 0; k < g_n_ck; k++)
+        if (g_ck[k].id == id) return g_ck[k].needs;
+    return bd_media_needs_check(g_cat, id) == 1;
+}
+
 /* What the header, the warnings and the status bar show: the drives as
  * they are now, and the figures read at the end of the last job. */
 static void update_drives_label(void)
@@ -8009,6 +8127,7 @@ static void update_drives_label(void)
             }
             free(l);
         }
+        needs_check_warnings(&dl);
         free(dl.items);
         /* Damaged files in the backup roots: said here, not only in the log. */
         if (g_figs && g_figs->n_damaged > 0) {
@@ -9976,6 +10095,14 @@ static void enqueue_verify(int64_t id)
  * remove it. The test data is not encrypted: no passphrase. */
 static void enqueue_test(int64_t id, int step)
 {
+    /* Writing the test data and removing it: not on a drive that needs a
+     * check (needs_check_warnings). */
+    if (step != 2 && needs_check_known(id)) {
+        wchar_t name[600];
+        media_name(id, name, 600);
+        needs_check_refuse(name);
+        return;
+    }
     job *t = new_job(JOB_TEST);
     if (!t) return;
     t->media_id = id;
@@ -9997,6 +10124,9 @@ static const wchar_t *test_explained(void)
  * without, -1 cancel. Not asked for a network drive. */
 static int ask_drive_test_first(const char *root)
 {
+    /* Not offered on a drive that needs a check (needs_check_warnings): the
+     * test fills what its records say is free. */
+    if (bd_path_needs_check(root) == 1) return 0;
     wchar_t *w = widen(root), vroot[8], freeb[64], head[300], content[2000];
     if (!w || !w[0]) {
         free(w);
@@ -11246,6 +11376,9 @@ static void offer_leftovers(job *j)
     media_get(j->media_id, 0, &o);
     wchar_t name[600], msg[1400];
     drive_name(o.found ? o.label : "", o.found ? o.location : "", name, 600);
+    /* Not offered on a drive that needs a check: on FAT and exFAT one may
+     * share its space with the copy it was being renamed to. */
+    if (needs_check_known(j->media_id)) return;
     swprintf(msg, 1400, TN(j->leftovers, L"Remove the half-written file BRODALF left on %ls?\n\nA copy to it stopped partway, "
                                         L"for example at a power cut, and left %lld file ending in .brodalf-tmp. It is BRODALF's own, "
                                         L"not one of your files or copies, and nothing else is removed.",
@@ -14900,6 +15033,17 @@ static void shadow_left_remove(void)
     int64_t before = g_shadow_left_bytes;
     wchar_t one[MAX_PATH], size[64], msg[MAX_PATH + 600];
     wcscpy(one, g_shadow_left_one);
+    /* Nothing is removed on a drive that needs a check (needs_check_warnings). */
+    wchar_t tmp[MAX_PATH];
+    char *t8 = GetTempPathW(MAX_PATH, tmp) ? narrow(tmp) : NULL;
+    int check = t8 && bd_path_needs_check(t8) == 1;
+    free(t8);
+    if (check) {
+        wchar_t vol[MAX_PATH];
+        if (!GetVolumePathNameW(tmp, vol, MAX_PATH)) wcscpy(vol, tmp);
+        needs_check_refuse(vol);
+        return;
+    }
     HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     int left = shadow_left_look(1);
     SetCursor(old);
@@ -14978,7 +15122,19 @@ static bd_status run_shadow(job *j)
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     swprintf(g_shadow_dir, MAX_PATH, L"%lsbrodalf-shadow-%lu", tmp, (unsigned long)GetCurrentProcessId());
-    CreateDirectoryW(g_shadow_dir, NULL);
+    if (!CreateDirectoryW(g_shadow_dir, NULL) && GetLastError() == ERROR_ALREADY_EXISTS) {
+        /* Left by an earlier BRODALF that had this process number: on a
+         * drive that needs a check nothing in it is written over. */
+        char *d8 = narrow(g_shadow_dir);
+        int check = d8 && bd_path_needs_check(d8) == 1;
+        free(d8);
+        if (check) {
+            in_use_free(&l);
+            g_shadow_dir[0] = 0;
+            swprintf(j->summary, SUMMARY_LEN, T(L"Could not write the list of files in use."));
+            return BD_ERR_IO;
+        }
+    }
     wchar_t list[MAX_PATH + 16], out[MAX_PATH + 8], params[MAX_PATH * 2 + 160], exe[MAX_PATH];
     swprintf(list, MAX_PATH + 16, L"%ls\\list.txt", g_shadow_dir);
     shadow_out_dir(out, MAX_PATH + 8);
@@ -15651,6 +15807,12 @@ static void compress_drive_ui(int64_t id)
     }
     wchar_t name[600];
     media_name(id, name, 600);
+    /* Every copy is rewritten where it is: not on a drive that needs a
+     * check (needs_check_warnings). */
+    if (needs_check_known(id)) {
+        needs_check_refuse(name);
+        return;
+    }
     wtext msg = {NULL, 0, 0};
     int yes;
     if (on) {
@@ -23779,6 +23941,7 @@ static void close_database(void)
     g_open_note[0] = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
+    needs_check_forget();
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
     g_locked = 0;

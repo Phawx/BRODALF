@@ -2,6 +2,7 @@
 
 #include "blake3.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -164,6 +165,32 @@ char *bd_media_catalog_dir(const bd_catalog *cat, const char *root)
     char *d = bd_path_join(m, cat->uuid);
     free(m);
     return d;
+}
+
+FILE *bd_fopen_temp(const char *path, char **tmp_out)
+{
+    *tmp_out = NULL;
+    for (int i = 0; i < 1000; i++) {
+        char *tmp = i ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, i) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        if (!tmp) {
+            errno = ENOMEM;
+            return NULL;
+        }
+        errno = 0;
+        FILE *f = bd_fopen_new(tmp);
+        if (f) {
+            *tmp_out = tmp;
+            return f;
+        }
+        int e = errno;
+        free(tmp);
+        if (e != EEXIST) {
+            errno = e;
+            return NULL;
+        }
+    }
+    errno = EEXIST;
+    return NULL;
 }
 
 char *bd_connected_root(bd_catalog *cat, int64_t media_id)

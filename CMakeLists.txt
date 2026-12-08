@@ -223,6 +223,19 @@ if(BRODALF_BUILD_TESTS)
              COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli> -DFIXTURE=$<TARGET_FILE:cli_fixture>
                      -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-flow-drives
                      -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_flow_drives.cmake)
+    # A drive that needs a check, as the command line tells it (said once,
+    # nothing removed). brodalf-cli-needs-check is brodalf-cli with a test
+    # hook (tests/needs_check_hook.c) that says which folders need a check;
+    # it is built for this test only and never shipped.
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang" AND NOT WIN32)
+        add_executable(brodalf-cli-needs-check cli/main.c tests/needs_check_hook.c)
+        target_link_libraries(brodalf-cli-needs-check PRIVATE brodalf_core)
+        target_include_directories(brodalf-cli-needs-check PRIVATE src)
+        add_test(NAME cli_needs_check
+                 COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:brodalf-cli-needs-check>
+                         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli-needs-check
+                         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_needs_check.cmake)
+    endif()
     # What the 0.15.0 review found still missing.
     add_executable(test_still_missing tests/test_still_missing.c)
     target_link_libraries(test_still_missing PRIVATE brodalf_core)
@@ -249,6 +262,13 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_open_recovery PRIVATE brodalf_core)
     target_include_directories(test_open_recovery PRIVATE src)
     add_test(NAME open_recovery COMMAND test_open_recovery)
+    # A drive or folder that needs a check (Windows' volume dirty flag, after
+    # a FAT or exFAT drive was not closed properly): nothing left there is
+    # removed or written over. The volume's answer comes from a test hook.
+    add_executable(test_needs_check tests/test_needs_check.c)
+    target_link_libraries(test_needs_check PRIVATE brodalf_core)
+    target_include_directories(test_needs_check PRIVATE src)
+    add_test(NAME needs_check COMMAND test_needs_check)
     # The window app's version (gui/brodalf.rc, gui/brodalf.manifest) is the
     # one in project() above, so they cannot drift apart again.
     add_test(NAME version_match
@@ -340,7 +360,7 @@ if(BRODALF_BUILD_TESTS)
     set_tests_properties(flow_rescan open_recovery PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
-    set_tests_properties(power_jobs PROPERTIES
+    set_tests_properties(power_jobs needs_check PROPERTIES
                          FIXTURES_REQUIRED brodalf_test_tmp
                          ENVIRONMENT "TMPDIR=${BRODALF_TEST_TMP};TMP=${BRODALF_TEST_TMP};TEMP=${BRODALF_TEST_TMP}")
 endif()

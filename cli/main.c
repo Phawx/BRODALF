@@ -1190,6 +1190,8 @@ static const char *target_refused_tail(void)
     return ": nothing was done (is the drive plugged in?)";
 }
 
+static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *target);
+
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
@@ -1197,6 +1199,7 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
+    if (s == BD_OK) tell_drive_needs_check(cat, *id, target);
     return s;
 }
 
@@ -1382,6 +1385,62 @@ static void say_line(const char *line)
     clear_progress();
     fprintf(stderr, "%s\n", line);
     bd_applog("%s", line);
+}
+
+/* A drive that was not closed properly and that Windows has not checked
+ * since (bd_path_needs_check): until it is, BRODALF removes nothing on it.
+ * Said once a command for the catalog's drive and for each drive used, as
+ * the catalog opens and as each drive is connected. */
+#define NOT_CLOSED_WORDS                                                                                         \
+    "was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it " \
+    "since. Check it in File Explorer: right-click the drive, Properties, Tools, Check. Until then BRODALF "   \
+    "removes nothing on it"
+static const char *g_check_told_catalog; /* the catalog, when its drive was said */
+static int64_t g_check_told[32];
+static int g_n_check_told;
+
+static void tell_catalog_needs_check(const char *path)
+{
+    if (g_check_told_catalog || bd_path_needs_check(path) != 1) return;
+    g_check_told_catalog = path;
+    char line[2400];
+    snprintf(line, sizeof(line),
+             "brodalf: the drive that holds the catalog (%s) " NOT_CLOSED_WORDS
+             ": the catalog files it saves over are kept beside it (as %s.kept1 and on).",
+             path, path);
+    say_line(line);
+}
+
+/* Is path on the drive at root (the same path, or one inside it)? */
+static int path_under(const char *path, const char *root)
+{
+    size_t n = strlen(root);
+    while (n && (root[n - 1] == '/' || root[n - 1] == '\\')) n--;
+    for (size_t i = 0; i < n; i++) {
+        char a = path[i], b = root[i];
+        if (!a) return 0;
+        if (a == '\\') a = '/';
+        if (b == '\\') b = '/';
+#ifdef _WIN32
+        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+        if (b >= 'A' && b <= 'Z') b = (char)(b - 'A' + 'a');
+#endif
+        if (a != b) return 0;
+    }
+    return !path[n] || path[n] == '/' || path[n] == '\\';
+}
+
+static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *target)
+{
+    for (int i = 0; i < g_n_check_told; i++)
+        if (g_check_told[i] == id) return;
+    if (bd_media_needs_check(cat, id) != 1) return;
+    if (g_n_check_told < (int)(sizeof(g_check_told) / sizeof(g_check_told[0]))) g_check_told[g_n_check_told++] = id;
+    /* Said already, as the drive that holds the catalog. */
+    if (g_check_told_catalog && path_under(g_check_told_catalog, target)) return;
+    char line[2400];
+    snprintf(line, sizeof(line), "brodalf: drive \"%s\" (%s) " NOT_CLOSED_WORDS ".", label_of(cat, id), target);
+    say_line(line);
 }
 
 /* What opening did that the person should know (a save cut short that it
@@ -3396,6 +3455,7 @@ static int run(int argc, char **argv)
     if (strcmp(cmd, "new") == 0) {
         bd_status cs = bd_catalog_create(path, &cat);
         if (cs != BD_OK) return fail(NULL, cs, "cannot create catalog");
+        tell_catalog_needs_check(path);
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
         if (rc) return rc;
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog");
@@ -3450,6 +3510,7 @@ static int run(int argc, char **argv)
     g_catalog_open = 1;
 #endif
     tell_opened(cat);
+    tell_catalog_needs_check(path);
     int save = 0; /* 1: save; SAVE_CHANGES: save only more than readings */
     int problems = 0; /* done, but with something to look at: exit 2 */
     set_cat(cat);
@@ -3837,6 +3898,7 @@ static int run(int argc, char **argv)
         free(aside);
         if (bd_media_init(cat, pos[0], pos[1], (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id) != BD_OK)
             return die(cat, "cannot set up drive");
+        tell_drive_needs_check(cat, id, pos[0]);
         const char *location = opt(argc, argv, "--location");
         if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog, so the drive was not set up");
@@ -3951,6 +4013,9 @@ static int run(int argc, char **argv)
         human_bytes(bytes, size, sizeof(size));
         const char *label = label_of(cat, media_id);
         int64_t removed = 0;
+        /* Said as the drive was connected (tell_drive_needs_check). */
+        if (n && remove && bd_media_needs_check(cat, media_id) == 1)
+            return refuse(cat, "nothing was removed: " BD_WHY_NEEDS_CHECK);
         if (n && remove) {
             char q[1200];
             snprintf(q, sizeof(q),
@@ -3977,11 +4042,18 @@ static int run(int argc, char **argv)
             printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
                    (long long)removed);
         } else {
+            /* On a drive that needs a check (said as it was connected),
+             * they stay until it is checked. */
+            int kept = bd_media_needs_check(cat, media_id) == 1;
             printf(n == 1 ? "%lld half-written file (%s) from a copy that stopped is on \"%s\": a file ending in .brodalf-tmp, BRODALF's\n"
-                            "own, not one of your files or copies. To remove it (and nothing else): add --remove\n"
+                            "own, not one of your files or copies. %s"
                           : "%lld half-written files (%s) from a copy that stopped are on \"%s\": files ending in .brodalf-tmp,\n"
-                            "BRODALF's own, not your files or copies. To remove them (and nothing else): add --remove\n",
-                   (long long)n, size, label);
+                            "BRODALF's own, not your files or copies. %s",
+                   (long long)n, size, label,
+                   kept ? (n == 1 ? "It stays until the drive is checked; then, to remove it (and nothing else): add --remove\n"
+                                  : "They stay until the drive is checked; then, to remove them (and nothing else): add --remove\n")
+                        : (n == 1 ? "To remove it (and nothing else): add --remove\n"
+                                  : "To remove them (and nothing else): add --remove\n"));
         }
         save = 1;
     } else if (strcmp(cmd, "drives") == 0) {
@@ -4240,6 +4312,9 @@ static int run(int argc, char **argv)
         if (bd_drive_test_get(cat, id, &ti) != BD_OK) return die(cat, "cannot read the drive test");
         bd_drive_test_stats st;
         char a[32], b[32], c[32];
+        if ((strcmp(step, "write") == 0 || strcmp(step, "remove") == 0) && bd_media_needs_check(cat, id) == 1)
+            return refuse(cat, strcmp(step, "write") == 0 ? "the drive was not tested: " BD_WHY_NEEDS_CHECK
+                                                         : "no test data was removed: " BD_WHY_NEEDS_CHECK);
         if (strcmp(step, "write") == 0) {
             char q[1200];
             snprintf(q, sizeof(q),
@@ -4427,6 +4502,9 @@ static int run(int argc, char **argv)
                 printf("compression is %s for BRODALF's folder on this drive\n", on ? "on" : "off");
                 if (why) puts(why);
             }
+        } else if (bd_media_needs_check(cat, media_id) == 1) {
+            return refuse(cat, strcmp(pos[1], "on") == 0 ? "nothing was compressed: " BD_WHY_NEEDS_CHECK
+                                                         : "nothing was made whole again: " BD_WHY_NEEDS_CHECK);
         } else {
             bd_compress_stats cs;
             int want = strcmp(pos[1], "on") == 0;
@@ -4506,11 +4584,18 @@ static int run(int argc, char **argv)
                 if (!verify && cs.leftovers) {
                     char size[32];
                     human_bytes(cs.leftover_bytes, size, sizeof(size));
-                    printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; to remove it (BRODALF's\n"
-                                               "own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n"
-                                             : "%lld half-written files (%s) from a copy that stopped are on it; to remove them\n"
-                                               "(BRODALF's own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n",
-                           (long long)cs.leftovers, size, pos[0]);
+                    if (bd_media_needs_check(cat, media_id) == 1)
+                        printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; it stays until the\n"
+                                                   "drive is checked\n"
+                                                 : "%lld half-written files (%s) from a copy that stopped are on it; they stay until\n"
+                                                   "the drive is checked\n",
+                               (long long)cs.leftovers, size);
+                    else
+                        printf(cs.leftovers == 1 ? "%lld half-written file (%s) from a copy that stopped is on it; to remove it (BRODALF's\n"
+                                                   "own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n"
+                                                 : "%lld half-written files (%s) from a copy that stopped are on it; to remove them\n"
+                                                   "(BRODALF's own, nothing else): brodalf-cli leftovers <catalog> %s --remove\n",
+                               (long long)cs.leftovers, size, pos[0]);
                 }
             }
             if (cs.missing || cs.bad) problems = 1;

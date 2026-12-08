@@ -71,6 +71,12 @@ struct bd_catalog {
      * that the person should be told (bd_catalog_open_note). */
     int damaged;
     const char *open_note;
+    /* The file at path is one this process saved there (a save of it
+     * reached its name), so a save may replace it even on a volume that
+     * needs a check (bd_needs_check); and the files a save set aside there
+     * (<path>.kept1 ...) have been looked for and removed, once it was
+     * checked. */
+    int path_ours, kept_cleared;
     /* Jobs cut short (jobcut.c): the jobs running now that leave
      * "<catalog file>.job" while they run, and those a marker left there
      * said were cut short, until bd_catalog_job_cut_seen. Under jobs_lock
@@ -82,6 +88,10 @@ struct bd_catalog {
     struct bd_mutex *jobs_lock;
     char *job_path;
     int job_mark_logged; /* a marker that could not be written or removed was logged */
+    /* The marker at job_path is one this process wrote: on a volume that
+     * needs a check (bd_needs_check) only such a one is replaced or
+     * removed. */
+    int job_ours;
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -234,6 +244,28 @@ void bd_scan_forget_disks(bd_catalog *cat);
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);
+/* bd_volume_needs_check for the volume holding path (1 it needs a check, 0
+ * not, -1 cannot be told; -1 for NULL or ""), or for tests
+ * bd_test_volume_needs_check when set.
+ *
+ * On a volume that needs a check, a power cut or an unplugging may have left
+ * two names sharing the same space on the disk (FAT and exFAT write a
+ * rename as two steps): a leftover of Brodalf's and the file it was being
+ * renamed to, say. Removing, truncating or writing over the one then
+ * spoils the other. So there Brodalf removes, truncates and writes over
+ * none of the files it finds left over from before (its own leftovers
+ * included), and renames over none: only files this same run made new. */
+extern int (*bd_test_volume_needs_check)(const char *path);
+int bd_needs_check(const char *path);
+/* Remove a leftover of Brodalf's own found on the disk (a file an earlier
+ * run left, not one this run made): 0 removed, 1 kept as its volume needs a
+ * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
+int bd_remove_left(const char *path);
+/* A temp file of Brodalf's own for path, made new: the first of
+ * path.brodalf-tmp, path.1.brodalf-tmp, ... not already there (what is
+ * there is left as it is). *tmp_out gets its name; NULL when none could be
+ * made (errno says why). */
+FILE *bd_fopen_temp(const char *path, char **tmp_out);
 /* For tests: called on each catalog copy just written to a drive. */
 extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: a copy can still be restored from (its drive is not lost or broken),

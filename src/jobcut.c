@@ -159,7 +159,11 @@ static void note_failure(bd_catalog *cat, int removing)
 {
     if (cat->job_mark_logged) return;
     cat->job_mark_logged = 1;
-    if (removing)
+    if (removing == 2)
+        bd_applog("left %s, which says which jobs were running, as it is: the drive it is on needs a check, and until "
+                  "then BRODALF writes over and removes nothing there it did not make itself",
+                  cat->job_path);
+    else if (removing)
         bd_applog("cannot remove %s, which says which jobs are running: the next time the catalog opens, BRODALF says "
                   "they were cut short",
                   cat->job_path);
@@ -185,8 +189,17 @@ static void note_failure(bd_catalog *cat, int removing)
 static void remove_marker(bd_catalog *cat, int made_last)
 {
     bd_stat_t st;
+    /* One left by an earlier run stays on a volume that needs a check: on
+     * FAT and exFAT it may share its space on the disk with its temp name. */
+    if (!cat->job_ours && bd_needs_check(cat->job_path) == 1) {
+        if (bd_stat_ex(cat->job_path, &st) != 1) note_failure(cat, 2);
+        return;
+    }
     if (bd_remove(cat->job_path) != 0 && bd_stat(cat->job_path, &st) == 0) note_failure(cat, 1);
-    else if (made_last) bd_removal_lasts(cat->job_path);
+    else {
+        cat->job_ours = 0;
+        if (made_last) bd_removal_lasts(cat->job_path);
+    }
 }
 
 /* Write the marker as it is to be now, or remove it when it names no job.
@@ -199,21 +212,36 @@ static void write_marker(bd_catalog *cat, int made_last)
         return;
     }
     size_t len = 0;
+    /* On a volume that needs a check (bd_needs_check) nothing left there by
+     * an earlier run is written over or replaced, the marker included (on
+     * FAT and exFAT it may share its space on the disk with its temp
+     * name): with one there that this process did not write, none is
+     * written, and its temp file is one made new. */
+    bd_stat_t st;
+    int check = bd_needs_check(cat->job_path) == 1;
+    if (check && !cat->job_ours && bd_stat_ex(cat->job_path, &st) != 1) {
+        note_failure(cat, 2);
+        return;
+    }
     char *t = marker_text(cat, &len);
-    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, cat->job_path);
-    int ok = 0;
-    if (t && tmp) {
+    char *tmp = check ? NULL : bd_sprintf("%s" BD_TMP_MARKER, cat->job_path);
+    int ok = 0, renamed = 0;
+    if (t && (tmp || check)) {
         /* The temp name is BRODALF's own, beside the catalog and named
          * after it: one left by a cut is replaced. */
-        FILE *f = bd_fopen(tmp, "wb");
+        FILE *f = check ? bd_fopen_temp(cat->job_path, &tmp) : bd_fopen(tmp, "wb");
         if (f) {
             ok = fwrite(t, 1, len, f) == len;
             if (ok && bd_fsync(f) != 0) ok = 0;
             if (fclose(f) != 0) ok = 0;
-            if (ok && bd_rename_replace(tmp, cat->job_path) != 0) ok = 0;
-            if (!ok) bd_remove(tmp);
+            int rc = !ok ? -1 : check && !cat->job_ours ? bd_rename_noreplace(tmp, cat->job_path)
+                                                        : bd_rename_replace(tmp, cat->job_path);
+            renamed = rc == 0 || rc == -2;
+            if (rc != 0) ok = 0;
+            if (!ok && !renamed) bd_remove(tmp);
         }
     }
+    if (renamed) cat->job_ours = 1;
     if (!ok) note_failure(cat, 0);
     free(t);
     free(tmp);

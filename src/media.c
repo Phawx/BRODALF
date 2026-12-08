@@ -63,15 +63,24 @@ int bd_media_file_state(const char *path, bd_media_file *mf)
  * written and flushed under a temp name first, then takes its name. */
 static int media_file_put(const char *path, const bd_media_file *mf)
 {
-    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
-    if (!tmp) return -1;
+    char *tmp = NULL;
+    FILE *f;
     /* A temp file there is left by a write cut short: BRODALF's own. Its
      * name is removed and the file made new, never written through: cut
      * between the ID file taking its name (a link on most systems) and the
      * temp name going, it is a second name of the ID file itself, which
-     * may since have been set aside as damaged and must stay as it is. */
-    bd_remove(tmp);
-    FILE *f = bd_fopen_new(tmp);
+     * may since have been set aside as damaged and must stay as it is. On
+     * a drive that needs a check even its name stays (on FAT and exFAT
+     * removing it would free the ID file's own space): the next temp name
+     * is taken. */
+    if (bd_needs_check(path) == 1) {
+        f = bd_fopen_temp(path, &tmp);
+    } else {
+        tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
+        if (!tmp) return -1;
+        bd_remove(tmp);
+        f = bd_fopen_new(tmp);
+    }
     if (!f) { free(tmp); return -1; }
     fprintf(f,
             "brodalf_media=1\n"
@@ -384,6 +393,34 @@ int (*bd_test_volume_locked)(const char *root) = NULL;
 int bd_root_locked(const char *root)
 {
     return root && (bd_test_volume_locked ? bd_test_volume_locked(root) : bd_volume_locked(root));
+}
+
+int (*bd_test_volume_needs_check)(const char *path) = NULL;
+
+int bd_needs_check(const char *path)
+{
+    if (!path || !*path) return -1;
+    return bd_test_volume_needs_check ? bd_test_volume_needs_check(path) : bd_volume_needs_check(path);
+}
+
+int bd_remove_left(const char *path)
+{
+    if (bd_needs_check(path) == 1) return 1;
+    return bd_remove(path) == 0 ? 0 : -1;
+}
+
+int bd_path_needs_check(const char *path)
+{
+    return bd_needs_check(path);
+}
+
+int bd_media_needs_check(bd_catalog *cat, int64_t media_id)
+{
+    if (!cat) return -1;
+    char *root = bd_connected_root(cat, media_id);
+    int r = bd_needs_check(root);
+    free(root);
+    return r;
 }
 
 static bd_status fail_locked(bd_catalog *cat, const char *root);
@@ -1704,7 +1741,7 @@ static int leftover_cb(void *ctx, const char *rel, const bd_stat_t *st)
     if (maybe_copy(w, rel)) return 0;
     if (w->remove) {
         char *p = bd_path_join(w->dir, rel);
-        if (p && bd_remove(p) == 0) { w->n++; w->bytes += st->size; }
+        if (p && bd_remove_left(p) == 0) { w->n++; w->bytes += st->size; }
         free(p);
         return 0;
     }
@@ -1749,7 +1786,12 @@ bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int6
 bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *removed)
 {
     int64_t n = 0, bytes = 0;
+    if (removed) *removed = 0;
     if (!bd_media_present(cat, media_id)) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
+    /* On FAT and exFAT a leftover may share its space on the disk with the
+     * copy it was being renamed to: removing it would spoil that copy. */
+    if (bd_media_needs_check(cat, media_id) == 1)
+        return bd_fail(cat, BD_ERR_INVALID, "nothing was removed: " BD_WHY_NEEDS_CHECK);
     leftovers(cat, media_id, 1, &n, &bytes);
     if (removed) *removed = n;
     return BD_OK;
@@ -1877,7 +1919,12 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(dir);
     free(root);
     leftovers(cat, media_id, 0, &stats->leftovers, &stats->leftover_bytes);
-    if (stats->leftovers)
+    if (stats->leftovers && bd_media_needs_check(cat, media_id) == 1)
+        bd_logf(log, log_ctx,
+                "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they stay until the drive "
+                "is checked",
+                (long long)stats->leftovers, (long long)stats->leftover_bytes);
+    else if (stats->leftovers)
         bd_logf(log, log_ctx, "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they can be removed",
                 (long long)stats->leftovers, (long long)stats->leftover_bytes);
     stats->long_paths = bd_media_long_paths(cat, media_id, NULL);
@@ -2656,6 +2703,20 @@ static bd_status put_catalog_copy(bd_catalog *cat, int64_t media_id, char *name_
     }
     snprintf(tmp, sizeof(tmp), "%s" BD_TMP_MARKER, rel);
     char *staged = there < 0 ? NULL : store->ops->staging_path(store, tmp);
+    /* On a drive that needs a check (bd_needs_check) a temp file left there
+     * (or its save, ".saving") stays as it is: the copy is written under
+     * the next temp name with neither, made new. */
+    int check = bd_media_needs_check(cat, media_id) == 1;
+    for (int n = 1; check && staged && n < 100; n++) {
+        bd_stat_t sst;
+        char *sv = bd_sprintf("%s.saving", staged);
+        int free_name = sv && bd_stat_ex(staged, &sst) == 1 && bd_stat_ex(sv, &sst) == 1;
+        free(sv);
+        if (free_name) break;
+        free(staged);
+        snprintf(tmp, sizeof(tmp), "%s.%d" BD_TMP_MARKER, rel, n);
+        staged = store->ops->staging_path(store, tmp);
+    }
     if (!staged) {
         s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
     } else {
@@ -2672,7 +2733,9 @@ static bd_status put_catalog_copy(bd_catalog *cat, int64_t media_id, char *name_
         else if (s == BD_OK && store->ops->move(store, tmp, rel, 0) != 0)
             s = bd_fail(cat, BD_ERR_IO, "cannot copy the catalog: %s", store->err);
     }
-    if (s != BD_OK) store->ops->remove(store, tmp);
+    /* Not on a drive that needs a check when there was no name to write
+     * under: what is at tmp then is not this copy. */
+    if (s != BD_OK && (staged || !check)) store->ops->remove(store, tmp);
     if (staged && s != BD_OK) bd_remove(staged);
     free(staged);
     bd_store_close(store);

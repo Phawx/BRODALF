@@ -1007,6 +1007,16 @@ int bd_volume_locked(const char *path)
     return 0;
 }
 
+/* No portable way to ask: Linux keeps a FAT volume's "not unmounted
+ * cleanly" mark to itself (it only logs it as it mounts), and reading the
+ * boot sector needs the raw device. Cannot tell, so Brodalf does as it
+ * always did. Tests stand in for it with bd_test_volume_needs_check. */
+int bd_volume_needs_check(const char *path)
+{
+    (void)path;
+    return -1;
+}
+
 int bd_fs_can_compress(const char *path)
 {
     (void)path;

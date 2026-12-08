@@ -82,7 +82,9 @@ static int l_upload(bd_store *s, const char *staged, const char *rel, bd_remote_
     if (!p) return -1;
     int rc = 0;
     if (strcmp(p, staged) != 0) {
-        rc = ensure_parent(s, p) == 0 && bd_rename_replace(staged, p) == 0 ? 0 : -1;
+        /* Over nothing on a drive that needs a check (bd_needs_check). */
+        int check = bd_needs_check(p) == 1;
+        rc = ensure_parent(s, p) == 0 && (check ? bd_rename_noreplace(staged, p) : bd_rename_replace(staged, p)) == 0 ? 0 : -1;
         if (rc != 0) { bd_remove(staged); snprintf(s->err, sizeof(s->err), "cannot write %s", p); }
     }
     free(p);
@@ -106,18 +108,36 @@ static void drop_empty_parents(bd_store *s, char *path)
     }
 }
 
+static char *parent_dir(const char *path);
+
+/* Whether a rename from a to b can leave a folder empty: only when it
+ * moves the file to another folder. */
+static int leaves_folder(const char *a, const char *b)
+{
+    char *da = parent_dir(a), *db = parent_dir(b);
+    int other = !da || !db || strcmp(da, db) != 0;
+    free(da);
+    free(db);
+    return other;
+}
+
 static int l_move(bd_store *s, const char *from, const char *to, int replace)
 {
     char *a = full(s, from), *b = full(s, to);
     int rc = -1;
     bd_stat_t st;
+    /* On a drive that needs a check (bd_needs_check) nothing is replaced
+     * and no folder removed. Asked only where either could happen, so a
+     * copy renamed beside its temp name asks nothing more. */
+    int check = a && replace && bd_needs_check(a) == 1;
     if (a && b && ensure_parent(s, b) == 0) {
-        if (!replace && bd_stat(b, &st) == 0) rc = 1;
-        else rc = replace ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b);
+        if ((!replace || check) && bd_stat(b, &st) == 0) rc = 1;
+        else rc = replace && !check ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b);
     }
     if (rc == -2) snprintf(s->err, sizeof(s->err), "the drive did not confirm that %s was moved to %s", from, to);
     else if (rc < 0) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from, to);
-    else if (rc == 0) drop_empty_parents(s, a);
+    else if (rc == 1 && replace) snprintf(s->err, sizeof(s->err), "%s is there, on a drive that needs a check", to);
+    else if (rc == 0 && !check && leaves_folder(a, b) && bd_needs_check(a) != 1) drop_empty_parents(s, a);
     free(a);
     free(b);
     return rc;
@@ -190,6 +210,9 @@ static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
     }
     free(ready);
     bd_settle_files(ga, gb, k, gr, NULL);
+    /* No folder is removed on a drive that needs a check (bd_needs_check):
+     * asked once, when one could be left empty. */
+    int check = -1;
     for (size_t j = 0; j < k; j++) {
         size_t i = at[j];
         result[i] = gr[j];
@@ -197,7 +220,10 @@ static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
         /* Renamed within its folder (a copy's temp name is beside its own
          * name): no folder was left empty. */
         char *da = parent_dir(a[i]), *db = parent_dir(b[i]);
-        if (da && db && strcmp(da, db) != 0) drop_empty_parents(s, a[i]);
+        if (da && db && strcmp(da, db) != 0) {
+            if (check < 0) check = bd_needs_check(a[i]) == 1;
+            if (!check) drop_empty_parents(s, a[i]);
+        }
         free(da);
         free(db);
     }

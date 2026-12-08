@@ -223,6 +223,13 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
         free(dir);
         return bd_fail(cat, BD_ERR_INVALID, "%s", no);
     }
+    /* Each copy is rewritten where it is: nothing on a drive that needs a
+     * check is written over (bd_needs_check). */
+    if (bd_needs_check(dir) == 1) {
+        free(dir);
+        return bd_fail(cat, BD_ERR_INVALID, "%s: " BD_WHY_NEEDS_CHECK,
+                       on ? "nothing was compressed" : "nothing was made whole again");
+    }
     bd_status s = BD_OK;
     compress_walk w;
     memset(&w, 0, sizeof(w));

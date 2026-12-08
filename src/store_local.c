@@ -82,7 +82,9 @@ static int l_upload(bd_store *s, const char *staged, const char *rel, bd_remote_
     if (!p) return -1;
     int rc = 0;
     if (strcmp(p, staged) != 0) {
-        rc = ensure_parent(s, p) == 0 && bd_rename_replace(staged, p) == 0 ? 0 : -1;
+        /* Over nothing on a drive that needs a check (bd_needs_check). */
+        int check = bd_needs_check(p) == 1;
+        rc = ensure_parent(s, p) == 0 && (check ? bd_rename_noreplace(staged, p) : bd_rename_replace(staged, p)) == 0 ? 0 : -1;
         if (rc != 0) { bd_remove(staged); snprintf(s->err, sizeof(s->err), "cannot write %s", p); }
     }
     free(p);
@@ -111,13 +113,17 @@ static int l_move(bd_store *s, const char *from, const char *to, int replace)
     char *a = full(s, from), *b = full(s, to);
     int rc = -1;
     bd_stat_t st;
+    /* On a drive that needs a check (bd_needs_check) nothing is replaced
+     * and no folder removed. */
+    int check = a && bd_needs_check(a) == 1;
     if (a && b && ensure_parent(s, b) == 0) {
-        if (!replace && bd_stat(b, &st) == 0) rc = 1;
-        else rc = replace ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b);
+        if ((!replace || check) && bd_stat(b, &st) == 0) rc = 1;
+        else rc = replace && !check ? bd_rename_replace(a, b) : bd_rename_noreplace(a, b);
     }
     if (rc == -2) snprintf(s->err, sizeof(s->err), "the drive did not confirm that %s was moved to %s", from, to);
     else if (rc < 0) snprintf(s->err, sizeof(s->err), "cannot move %s to %s", from, to);
-    else if (rc == 0) drop_empty_parents(s, a);
+    else if (rc == 1 && replace) snprintf(s->err, sizeof(s->err), "%s is there, on a drive that needs a check", to);
+    else if (rc == 0 && !check) drop_empty_parents(s, a);
     free(a);
     free(b);
     return rc;

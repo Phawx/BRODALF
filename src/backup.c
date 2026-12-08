@@ -350,12 +350,14 @@ typedef struct {
 } temp_waiting;
 
 /* Remove a temp file left on a drive by a copy that stopped (dest_prepare
- * tells it is one). 1: it is gone. */
+ * tells it is one). 1: it is gone. On a drive that needs a check it stays
+ * (bd_remove_left), still counted as a leftover, and the copy takes the
+ * next temp name. */
 static int clear_leftover(const char *path)
 {
     bd_stat_t st;
     if (bd_stat(path, &st) != 0 || !st.is_file || st.is_link) return 0;
-    return bd_remove(path) == 0;
+    return bd_remove_left(path) == 0;
 }
 
 /* The name of the n-th temp file tried for dest: dest.brodalf-tmp, then

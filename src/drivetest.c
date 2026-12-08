@@ -111,20 +111,6 @@ static int remove_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return 0;
 }
 
-/* Remove BRODALF's test files from the drive, then their folder if that
- * leaves it empty. Nothing else is touched. */
-static void remove_test_files(const char *dir, int64_t *removed, int64_t *left)
-{
-    remove_walk w = {dir, 0, 0};
-    bd_stat_t st;
-    if (bd_stat(dir, &st) == 0 && st.is_dir) {
-        bd_walk(dir, remove_cb, NULL, &w);
-        bd_rmdir_empty(dir);
-    }
-    if (removed) *removed = w.removed;
-    if (left) *left = w.left;
-}
-
 typedef struct { int64_t n; } count_walk;
 
 static int count_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -132,6 +118,27 @@ static int count_cb(void *ctx, const char *rel, const bd_stat_t *st)
     count_walk *w = ctx;
     if (st->is_file && !strchr(rel, '/') && is_test_name(rel)) w->n++;
     return 0;
+}
+
+/* Remove BRODALF's test files from the drive, then their folder if that
+ * leaves it empty. Nothing else is touched. On a drive that needs a check
+ * (bd_needs_check) none goes: all are left. */
+static void remove_test_files(const char *dir, int64_t *removed, int64_t *left)
+{
+    remove_walk w = {dir, 0, 0};
+    bd_stat_t st;
+    if (bd_stat(dir, &st) == 0 && st.is_dir) {
+        if (bd_needs_check(dir) == 1) {
+            count_walk c = {0};
+            bd_walk(dir, count_cb, NULL, &c);
+            w.left = c.n;
+        } else {
+            bd_walk(dir, remove_cb, NULL, &w);
+            bd_rmdir_empty(dir);
+        }
+    }
+    if (removed) *removed = w.removed;
+    if (left) *left = w.left;
 }
 
 /* The drive's root, when it is plugged in and answers; else fails. */
@@ -270,6 +277,14 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     if (!dir) {
         free(root);
         return BD_ERR_NOMEM;
+    }
+    /* Test data from an earlier test would have to go, and the test fills
+     * what the drive's records say is free: not on a drive that needs a
+     * check (bd_needs_check). */
+    if (bd_needs_check(root) == 1) {
+        free(dir);
+        free(root);
+        return bd_fail(cat, BD_ERR_INVALID, "the drive was not tested: " BD_WHY_NEEDS_CHECK);
     }
     /* Test data from an earlier test goes first: it would only take room.
      * A test that waits for it is forgotten, and saved so, before any of
@@ -648,8 +663,13 @@ bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *remov
     bd_status s = drive_root(cat, media_id, &root);
     if (s != BD_OK) return s;
     char *dir = test_dir(cat, root);
+    int check = bd_needs_check(root) == 1;
     free(root);
     if (!dir) return BD_ERR_NOMEM;
+    if (check) {
+        free(dir);
+        return bd_fail(cat, BD_ERR_INVALID, "no test data was removed: " BD_WHY_NEEDS_CHECK);
+    }
     /* Forgotten, and saved so, before any test file goes: a power cut
      * between would leave a saved catalog waiting for test data partly
      * gone. */

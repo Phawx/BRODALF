@@ -788,6 +788,13 @@ bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *
 int bd_path_needs_check(const char *path);
 /* The same for a drive where it is plugged in now (-1 when it is not). */
 int bd_media_needs_check(bd_catalog *cat, int64_t media_id);
+/* Why BRODALF did not remove or change something on such a drive, after
+ * the words for what it did not do ("nothing was removed: "). */
+#define BD_WHY_NEEDS_CHECK                                                                                         \
+    "the drive was not closed properly (a power cut, or it was pulled out while in use) and Windows has not "      \
+    "checked it since; check it in File Explorer (right-click the drive, Properties, Tools, Check): until then "  \
+    "BRODALF removes nothing on it"
+
 
 /* Read back and hash every copy on a connected drive that has not been
  * read back in max_age_days (0: every copy). Copies never read back since

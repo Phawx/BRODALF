@@ -392,10 +392,11 @@ static int plain_drive(bd_catalog *cat, int64_t media_id, char **label)
     return plain;
 }
 
-/* A file's bytes copied to to, flushed to the disk. 0 or -1. */
-static int copy_flushed(const char *from, const char *to)
+/* A file's bytes copied to to, flushed to the disk; to made new when
+ * fresh (never written over). 0 or -1. */
+static int copy_flushed(const char *from, const char *to, int fresh)
 {
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(to, "wb") : NULL;
+    FILE *in = bd_fopen(from, "rb"), *out = !in ? NULL : fresh ? bd_fopen_new(to) : bd_fopen(to, "wb");
     int bad = !in || !out;
     char buf[65536];
     size_t n;
@@ -535,9 +536,19 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
      * its own. */
     int same = s == BD_OK && made && strcmp(rel, plain_rel) == 0 && as_list_before(cat, store, media_id, prefix, rev, skip, made);
     char *staged = s == BD_OK && made && !same ? store->ops->staging_path(store, tmp) : NULL;
+    /* On a drive that needs a check (bd_needs_check) a temp file left
+     * there stays as it is: the next free temp name is taken. */
+    int fresh = staged && bd_needs_check(staged) == 1;
+    for (int n = 1; fresh && staged && n < 100; n++) {
+        bd_stat_t sst;
+        if (bd_stat_ex(staged, &sst) == 1) break;
+        free(staged);
+        snprintf(tmp, sizeof(tmp), "%s.%d" BD_TMP_MARKER, rel, n);
+        staged = store->ops->staging_path(store, tmp);
+    }
     if (s == BD_OK && made && !same && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
     if (staged) {
-        if (copy_flushed(made, staged) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: cannot write %s", what, staged);
+        if (copy_flushed(made, staged, fresh) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: cannot write %s", what, staged);
         if (s == BD_OK && store->ops->upload(store, staged, tmp, &st) != 0)
             s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
         /* Not replacing: a list that turned up meanwhile stays. */
@@ -611,10 +622,20 @@ static char *app_name_on_drive(size_t i)
 /* Copy from to the new file to, through a temp name: never over a file. */
 static int copy_new_file(const char *from, const char *to)
 {
-    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, to);
-    if (!tmp) return -1;
-    bd_remove(tmp); /* half-written by an earlier copy that stopped: BRODALF's own */
-    FILE *in = bd_fopen(from, "rb"), *out = in ? bd_fopen(tmp, "wb") : NULL;
+    char *tmp = NULL;
+    FILE *out = NULL;
+    if (bd_needs_check(to) == 1) {
+        /* One left there stays as it is, on a drive that needs a check
+         * (bd_needs_check): a temp file made new. */
+        out = bd_fopen_temp(to, &tmp);
+        if (!out) return -1;
+    } else {
+        tmp = bd_sprintf("%s" BD_TMP_MARKER, to);
+        if (!tmp) return -1;
+        bd_remove(tmp); /* half-written by an earlier copy that stopped: BRODALF's own */
+    }
+    FILE *in = bd_fopen(from, "rb");
+    if (in && !out) out = bd_fopen(tmp, "wb");
     int bad = !in || !out;
     char buf[65536];
     size_t n;

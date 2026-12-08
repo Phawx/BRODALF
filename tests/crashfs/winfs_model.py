@@ -95,7 +95,9 @@ FAT32 and exFAT (no log):
     exFAT the driver's source is not published: --exfat-top says what a
     flush of the top folder is taken to do: whole (as FAT32), device (the
     device's cache only) or none (nothing at all; the worst case, and the
-    default). power_cut_win.py's probe can settle it on real Windows.
+    default). power_cut_win.py's probe settles it on Windows (it reads the
+    disk under the volume raw before and after the flush); on CI's runner
+    it finds whole.
   - A flush of any other folder does nothing [FAT] (not even the device).
   - A rename written through is not counted (worst case: Microsoft
     documents MOVEFILE_WRITE_THROUGH for moves done as a copy [MOVE];

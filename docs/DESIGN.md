@@ -651,8 +651,15 @@ few waits on the disk as the system allows:
   hardware); that NTFS's log
   is written in order; that a flush of a FAT volume's top folder writes
   out the whole volume, as the FAT driver's published source does it,
-  and that exFAT's driver, whose source is not published, does the same
-  (CI shows only that the flush succeeds there).
+  and that exFAT's driver, whose source is not published, does the same.
+  For exFAT, CI's power-cut job asks Windows itself before it tests
+  (`power_cut_win.py --exfat-top probe`): it writes a file in a new
+  folder, reads the disk under the volume raw (around the file system),
+  flushes the top folder and reads again. On the Windows runner of
+  December 2026 the flush wrote the file's data and both new entries, 3
+  times of 3, so exFAT is tested as FAT32 is; were it ever to find less,
+  the job tests the worst case (the flush does nothing) and fails. What
+  no probe can see is whether a USB drive then writes out its own cache.
 - Linux on ext4, XFS or btrfs with Linux 5.8 or later: one `syncfs` for
   the data and one for the names. There `syncfs` has the disk write out
   its cache and reports a write that failed; before 5.8 it reported

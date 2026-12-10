@@ -1570,7 +1570,9 @@ static class Shots {
             Tab(2);
             Diskpart("attach-new.txt");
             IntPtr q = WaitDialog(30000, IntPtr.Zero);
+            string asked = "";
             if (q != IntPtr.Zero) {
+                asked = DialogWords(q);
                 Shot(q, "new-disk-plugged-in");
                 ClickTask(q, 640);
                 WaitGone(q, 3000);
@@ -1578,12 +1580,39 @@ static class Shots {
                 if (label != IntPtr.Zero) { Shot(label, "new-disk-set-it-up"); Dismiss(label); }
                 else Fail("no dialog to name the new disk after Set it up");
             } else Fail("no question when a new disk was plugged in");
+            // Asked once: Windows can say a disk arrived twice (attaching a
+            // virtual disk does), and the second look for drives must not
+            // ask about the same disk again.
+            NotAskedAgain("after-new-disk", asked, 10000);
             WaitIdle("after-new-disk", 30000);
             Plug("detach-new.txt", @"N:\", false);
             Thread.Sleep(2000);
             WaitIdle("new-disk-unplugged", 30000);
             Tab(0);
         });
+    }
+
+    // Fails when, within ms, the question already answered (its words and
+    // buttons, as DialogWords reads them) comes up again. Any other
+    // question is left for WaitIdle.
+    static void NotAskedAgain(string tag, string words, int ms) {
+        if (words.Length == 0) return;
+        Stopwatch sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < ms) {
+            Alive(tag);
+            IntPtr d = TopDialog();
+            if (d != IntPtr.Zero) {
+                Thread.Sleep(600);
+                d = TopDialog();
+                if (d == IntPtr.Zero) continue;
+                if (DialogWords(d) != words) return;
+                Shot(d, tag + "-asked-again");
+                Fail(tag + ": the same question came up again after it was answered");
+                Dismiss(d);
+                return;
+            }
+            Thread.Sleep(150);
+        }
     }
 
     // After a question is answered: the next question, or none once the job runs.
@@ -1677,6 +1706,10 @@ static class Shots {
                     picked = true;
                 } else {
                     Shot(d, name + "-question-" + i);
+                    // Which drives a restore needs names drives, or says
+                    // that it needs none; never a list of "(none)".
+                    if (DialogWords(d).Contains("(none)\n") || DialogWords(d).Contains("(none)\r"))
+                        Fail(name + ": the restore's question lists its drives as \"(none)\"");
                     // After the folder is chosen, a task dialog asks what
                     // to do with files already where restored files would
                     // go: leave them alone, which this run checks for. It

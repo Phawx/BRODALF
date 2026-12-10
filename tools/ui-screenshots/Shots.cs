@@ -1316,6 +1316,8 @@ static class Shots {
         RestoreResult(@"C:\BrodalfRestore");
         DialogStep("after-restore-files-left-alone", "ID_M_CONFLICTS", false);
         Restore("restore-photos-again", @"C:\BrodalfRestore", "Photos");
+        // A deleted letter put back where it was (UX review 7).
+        PutBack("put-back-a-deleted-letter", @"C:\BrodalfDemo\Data\Documents\Letters\Car insurance.docx", "Documents", "Letters", "Car insurance");
 
         // A bit-rot scan, to show a scan running.
         JobStep("bit-rot-scan", delegate { Command("ID_M_BITROT"); });
@@ -1682,6 +1684,50 @@ static class Shots {
     }
 
     // A restore: the folder picker is pointed at dest (it has no box to type in).
+    // Restore one deleted file from Tools > Restore what is selected...: the
+    // first question offers to put it back where it was, which this takes.
+    // The file must then be back in its folder, with no folder picker asked.
+    static void PutBack(string name, string want, params string[] path) {
+        Step(name, delegate {
+            Tab(0);
+            if (!Select(path)) { Fail(name + ": the deleted file is not in the list"); return; }
+            long logAt = AppLogLength();
+            sawBusy = false;
+            Command("ID_M_RESTORE");
+            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            bool offered = false;
+            for (int i = 1; i <= 4 && d != IntPtr.Zero; i++) {
+                bool picker = false;
+                foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
+                if (picker) {
+                    Shot(d, name + "-a-folder-picker");
+                    Fail(name + ": a folder picker came up although the file was to go back where it was");
+                    Dismiss(d);
+                    return;
+                }
+                if (IsPassphrase(d)) {
+                    SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
+                    Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+                } else if (!offered && IsTaskDialog(d)) {
+                    Shot(d, name + "-where-should-it-go");
+                    ClickTask(d, 4401);
+                    offered = true;
+                } else {
+                    Shot(d, name + "-question-" + i);
+                    Yes(d, true);
+                }
+                if (!WaitGone(d, 5000)) Fail(name + ": a dialog did not close when answered");
+                d = NextDialogOrBusy(3000);
+            }
+            if (!offered) Fail(name + ": nothing offered to put the deleted file back where it was");
+            Running(name);
+            WaitIdle(name + "-finished", 240000);
+            Shot(main, name + "-finished");
+            if (!JobRan(logAt)) Fail("no job ran for " + name);
+            if (!File.Exists(want)) Fail(name + ": " + want + " is not back where it was");
+        });
+    }
+
     static void Restore(string name, string dest, params string[] treePath) {
         Step(name, delegate {
             Tab(0);

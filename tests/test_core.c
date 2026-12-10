@@ -2354,6 +2354,41 @@ static int collect_deleted(void *ctx, const bd_deleted_info *d)
     return 0;
 }
 
+/* Deleted files put back where they were (the window app's first choice,
+ * UX review 7): restored into the backup root itself, they land at their
+ * own places, and the next scan no longer lists them as deleted. */
+static void test_put_back(void)
+{
+    write_file(at("putback/R/Photos/2025/IMG_0001.jpg"), "photo");
+    write_file(at("putback/R/keep.txt"), "keep");
+    bd_mkdirs(at("putback/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("putback/p.brodalf"), &cat), NULL);
+    int64_t src, drive, count = -1;
+    REQUIRE_OK(bd_source_add(cat, at("putback/R"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("putback/drive"), "Blue", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bd_remove(at("putback/R/Photos/2025/IMG_0001.jpg")) == 0);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_list_deleted(cat, 0, 0, NULL, NULL, &count), cat);
+    CHECK(count == 1);
+    bd_restore_opts ro;
+    memset(&ro, 0, sizeof(ro));
+    ro.deleted_only = 1;
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore_ex(cat, src, "Photos/2025/IMG_0001.jpg", at("putback/R"), &ro, &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 1);
+    CHECK(file_equals(at("putback/R/Photos/2025/IMG_0001.jpg"), "photo"));
+    CHECK(!exists(at("putback/R/IMG_0001.jpg")) && file_equals(at("putback/R/keep.txt"), "keep"));
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_list_deleted(cat, 0, 0, NULL, NULL, &count), cat);
+    CHECK(count == 0);
+    bd_catalog_close(cat);
+}
+
 /* Files deleted from their folder that a drive still holds, and getting
  * them back. */
 static void test_deleted_files(void)
@@ -3972,6 +4007,7 @@ int main(void)
     test_lost_drive();
     test_copies_on();
     test_deleted_files();
+    test_put_back();
     test_bitrot_and_sizes();
     test_multi_copy();
     test_backup_many();

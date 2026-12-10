@@ -1795,6 +1795,8 @@ typedef struct job {
     int64_t leftovers;  /* check: half-written files left on the drive */
     int64_t offline;    /* restore: files on drives not plugged in */
     int deleted;        /* restore: only files deleted from their folder */
+    int put_back;       /* restore: into their own backup roots, where they were (a scan follows) */
+    int64_t restored;   /* restore: files restored */
     int64_t version_id; /* restore: this one version of a file, into dest */
     int with_deleted;   /* restore: the files deleted from it too, as they were last seen */
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
@@ -4479,9 +4481,15 @@ static DWORD WINAPI worker(LPVOID arg)
         {
             /* Only what happened: the counts that are not zero. */
             wchar_t *dw = widen(j->dest);
-            swprintf(j->summary, SUMMARY_LEN, TN(rs.files_restored, L"Restored %lld file (%ls) into %ls.", L"Restored %lld files (%ls) into %ls."),
-                     (long long)rs.files_restored, size, dw ? dw : L"");
+            if (j->put_back)
+                swprintf(j->summary, SUMMARY_LEN, TN(rs.files_restored, L"Put %lld file (%ls) back where it was.",
+                                                     L"Put %lld files (%ls) back where they were."),
+                         (long long)rs.files_restored, size);
+            else
+                swprintf(j->summary, SUMMARY_LEN, TN(rs.files_restored, L"Restored %lld file (%ls) into %ls.", L"Restored %lld files (%ls) into %ls."),
+                         (long long)rs.files_restored, size, dw ? dw : L"");
             free(dw);
+            j->restored = rs.files_restored;
         }
         if (rs.files_already_there)
             say(j, TN(rs.files_already_there, L" %lld was already there.", L" %lld were already there."), (long long)rs.files_already_there);
@@ -10875,6 +10883,9 @@ static void after_restore(job *j)
         g_last_restore_ms = (int64_t)((t - 116444736000000000ULL) / 10000ULL);
         swprintf(g_last_restore, SUMMARY_LEN, L"%ls", j->summary);
     }
+    /* Put back in their roots: a scan finds them there, so they are no
+     * longer listed as deleted and the warning about them goes (UX review 7). */
+    if (j->put_back && j->restored > 0) enqueue(new_job(JOB_SCAN));
     /* What the restore left alone replaces the last restore's list. */
     free_conflicts(g_conflicts, g_n_conflicts);
     g_conflicts = j->conf;
@@ -14283,6 +14294,9 @@ static void say_nothing_to_restore(const bd_restore_counts *rc)
  * deleted from it offers them too. The files on plain copies come first;
  * the passphrase is asked for after, only if some files are only on
  * encrypted ones. */
+static int ask_put_back(const int64_t *roots, int n);
+static char *root_path_of(int64_t source_id);
+
 static void restore_selection(int whole, int64_t source_id)
 {
     node_ref all = {0}, *r = whole ? &all : sel_ref();
@@ -14318,10 +14332,17 @@ static void restore_selection(int whole, int64_t source_id)
     /* With one root its files go straight into the folder chosen; with
      * several, each root gets a folder of its own there. */
     int flat = r->source_id || root_count() <= 1;
-    char *dest = pick_folder(g_main, flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
-                                          : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
+    /* A deleted file or folder: back where it was, first (UX review 7). */
+    int back = 0;
+    if (!whole && r->state == BD_STATE_DELETED && r->source_id) {
+        back = ask_put_back(&r->source_id, 1);
+        if (!back) return;
+    }
+    char *dest = back == 1 ? root_path_of(r->source_id)
+                           : pick_folder(g_main, flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
+                                                      : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
     if (!dest) return;
-    if (!restore_dest_ok(r->source_id, dest)) { free(dest); return; }
+    if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return; }
 
     /* Which drives this needs, in order, and what is there already. */
     plan_text p;
@@ -14396,6 +14417,7 @@ static void restore_selection(int whole, int64_t source_id)
     j->dest = dest;
     j->with_deleted = ro.with_deleted;
     j->keep_both = ro.keep_both;
+    j->put_back = back == 1;
     j->from_ok = 1;
     swprintf(j->from, 300, L"%ls", p.rf.names);
     j->from_changes = bd_catalog_changes(g_cat);
@@ -14706,6 +14728,63 @@ static char *pick_dest(const char *dest, const char *root, int several)
     return p;
 }
 
+/* A backup root's folder as the database has it now, NULL if it is not
+ * there (the last scan could not find it) or no longer backed up. */
+typedef struct { int64_t id; char *path; } root_path_find;
+
+static int root_path_cb(void *ctx, const bd_source_info *info)
+{
+    root_path_find *f = ctx;
+    if (info->source_id != f->id) return 0;
+    if (info->active && !info->missing && info->path) f->path = xstrdup(info->path);
+    return 1;
+}
+
+static char *root_path_of(int64_t source_id)
+{
+    root_path_find f = {source_id, NULL};
+    bd_list_sources(g_cat, root_path_cb, &f);
+    wchar_t *w = f.path ? widen(f.path) : NULL;
+    if (f.path && (!w || !is_folder(w))) {
+        free(f.path);
+        f.path = NULL;
+    }
+    free(w);
+    return f.path;
+}
+
+/* Where deleted files go back (UX review 7): where they were, in their own
+ * roots, first, as almost everyone wants; another folder second. 1 back
+ * where they were, 2 another folder, 0 neither. */
+static int ask_put_back(const int64_t *roots, int n)
+{
+    for (int i = 0; i < n; i++) {
+        char *p = root_path_of(roots[i]);
+        if (!p) return 2; /* a root that is not there: only another folder */
+        free(p);
+    }
+    TASKDIALOG_BUTTON b[2] = {
+        {4401, TN(n, L"Put it back where it was\nIn its backup root, as it was last seen. Nothing there is overwritten.",
+                  L"Put them back where they were\nIn their backup roots, as they were last seen. Nothing there is overwritten.")},
+        {4402, T(L"Choose another folder...\nFolders inside keep their structure; nothing there is overwritten.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainInstruction = TN(n, L"Where should the deleted file go?", L"Where should the deleted files go?");
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4401;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 2;
+    return pressed == 4401 ? 1 : pressed == 4402 ? 2 : 0;
+}
+
 static void cmd_deleted(void)
 {
     g_del_pick = NULL;
@@ -14724,15 +14803,31 @@ static void cmd_deleted(void)
     g_del_npick = 0;
     if (r != IDOK || n <= 0) { del_rows_free(picks, n); return; }
 
-    char *dest = NULL;
+    char *dest = NULL, **dests = NULL;
     del_plan *p = calloc(1, sizeof(del_plan));
     if (!p) goto out;
     int several = 0;
     for (int i = 1; i < n; i++) if (picks[i].source_id != picks[0].source_id) several = 1;
-    dest = pick_folder(g_main, several ? T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten.")
-                                       : T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten."));
-    if (!dest) goto out;
-    if (!restore_dest_ok(several ? 0 : picks[0].source_id, dest)) goto out;
+    int back = 0;
+    {
+        int64_t *roots = calloc((size_t)n, sizeof(int64_t));
+        if (!roots) goto out;
+        for (int i = 0; i < n; i++) roots[i] = picks[i].source_id;
+        back = ask_put_back(roots, n);
+        free(roots);
+    }
+    if (!back) goto out;
+    dests = calloc((size_t)n, sizeof(char *));
+    if (!dests) goto out;
+    if (back == 1) {
+        for (int i = 0; i < n; i++) dests[i] = root_path_of(picks[i].source_id);
+        dest = xstrdup(dests[0]);
+    } else {
+        dest = pick_folder(g_main, several ? T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten.")
+                                           : T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten."));
+        if (!dest || !restore_dest_ok(several ? 0 : picks[0].source_id, dest)) goto out;
+        for (int i = 0; i < n; i++) dests[i] = pick_dest(dest, picks[i].root, several);
+    }
 
     int64_t total = 0;
     bd_restore_counts sum;
@@ -14743,9 +14838,7 @@ static void cmd_deleted(void)
     for (int i = 0; i < n; i++) {
         bd_restore_counts one;
         memset(&one, 0, sizeof(one));
-        char *d = pick_dest(dest, picks[i].root, several);
-        if (d) bd_restore_plan_counts(g_cat, picks[i].source_id, picks[i].rel, d, &ro, del_plan_cb, p, &one);
-        free(d);
+        if (dests[i]) bd_restore_plan_counts(g_cat, picks[i].source_id, picks[i].rel, dests[i], &ro, del_plan_cb, p, &one);
         sum.files += one.files;
         sum.files_no_copy += one.files_no_copy;
         sum.files_checked += one.files_checked;
@@ -14777,9 +14870,7 @@ static void cmd_deleted(void)
     {
         /* Whether it fits, from the plan above (bd_restore_room would plan
          * each again). */
-        char *d = pick_dest(dest, picks[0].root, several);
-        int64_t freeb = d ? bd_free_space_at(d) : -1;
-        free(d);
+        int64_t freeb = dests[0] ? bd_free_space_at(dests[0]) : -1;
         if (!restore_fits(p->all_bytes, freeb, dest)) goto out;
     }
     job *j = new_job(JOB_RESTORE);
@@ -14795,16 +14886,22 @@ static void cmd_deleted(void)
     for (int i = 0; i < n; i++) {
         j->pick_src[i] = picks[i].source_id;
         j->pick_rel[i] = picks[i].rel;
-        j->pick_dest[i] = pick_dest(dest, picks[i].root, several);
+        j->pick_dest[i] = dests[i];
+        dests[i] = NULL;
         picks[i].rel = NULL;
         j->n_picks = i + 1;
     }
     j->deleted = 1;
+    j->put_back = back == 1;
     j->dest = dest;
     dest = NULL;
-    log_append(T(L"Restoring deleted files."));
+    log_append(back == 1 ? T(L"Putting deleted files back where they were.") : T(L"Restoring deleted files."));
     enqueue(j);
 out:
+    if (dests) {
+        for (int i = 0; i < n; i++) free(dests[i]);
+        free(dests);
+    }
     free(p);
     free(dest);
     del_rows_free(picks, n);

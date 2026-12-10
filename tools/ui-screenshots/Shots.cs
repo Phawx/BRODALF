@@ -1720,7 +1720,7 @@ static class Shots {
             Command("ID_M_RESTORE");
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
             bool offered = false;
-            for (int i = 1; i <= 4 && d != IntPtr.Zero; i++) {
+            for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
                 bool picker = false;
                 foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
                 if (picker) {
@@ -1762,7 +1762,7 @@ static class Shots {
             Click("ID_REST_SEL");
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
             bool picked = false;
-            for (int i = 1; i <= 4 && d != IntPtr.Zero; i++) {
+            for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
                 bool picker = false;
                 foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
                 if (IsPassphrase(d)) {

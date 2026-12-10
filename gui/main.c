@@ -10957,6 +10957,7 @@ typedef struct {
     int nid;
     int64_t bytes;    /* what the files restored take (as bd_restore_room counts them) */
     restore_from rf;  /* the plugged-in drives it restores from, by name */
+    int64_t enc_files; /* files it takes from plugged-in encrypted drives */
 } plan_text;
 
 static int plan_text_cb(void *ctx, const bd_restore_step *st)
@@ -10970,6 +10971,7 @@ static int plan_text_cb(void *ctx, const bd_restore_step *st)
     wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls\n", L"    %d. %ls: %lld files (%ls)%ls\n"), ++p->n, name,
          (long long)st->files, size, st->connected ? T(L", plugged in") : L"");
     if (!st->connected) p->any_offline = 1;
+    else if (st->files > 0 && media_encryption(st->media_id).encrypted) p->enc_files += st->files;
     if (p->nid < 64) p->ids[p->nid++] = st->media_id;
     return 0;
 }
@@ -14558,8 +14560,21 @@ static void restore_selection(int whole, int64_t source_id)
     /* Whether it fits, from the plan above rather than a plan of its own
      * (bd_restore_room). */
     if (!restore_fits(p.bytes, bd_free_space_at(dest), dest)) { free(dest); return; }
+    /* Files that come from an encrypted drive: the passphrase is asked for
+     * now, before anything starts, not after a run that could not read
+     * them (UX review 12). Without it the rest is still restored. */
+    int asked_pass = 0;
+    if (p.enc_files > 0 && bd_catalog_has_passphrase(g_cat) && !bd_catalog_is_unlocked(g_cat)) {
+        wchar_t why[400];
+        swprintf(why, 400, TN(p.enc_files, L"%lld file comes from an encrypted drive. Enter the passphrase to restore it too.",
+                              L"%lld files come from an encrypted drive. Enter the passphrase to restore them too."),
+                 (long long)p.enc_files);
+        unlock_ui(why);
+        asked_pass = 1;
+    }
     job *j = new_job(JOB_RESTORE);
     if (!j) { free(dest); return; }
+    j->retried = asked_pass; /* asked once already: not again at the end */
     j->source_id = r->source_id;
     j->rel = xstrdup(rel);
     j->dest = dest;

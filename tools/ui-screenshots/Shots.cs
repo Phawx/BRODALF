@@ -1205,6 +1205,30 @@ static class Shots {
         DialogStep("view-largest-files", "ID_M_LARGEST", false);
         DialogStep("view-older-versions-using-the-most-space", "ID_M_VERSIONS", false);
         DialogStep("view-deleted-files", "ID_M_DELETED", false);
+        // The buttons that act on a pick stay off until a row is picked (UX review 10).
+        Step("deleted-files-buttons-wait-for-a-pick", delegate {
+            Command("ID_M_DELETED");
+            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            if (d == IntPtr.Zero) { Fail("no deleted files dialog"); return; }
+            IntPtr files = N.GetDlgItem(d, Id("IDC_DEL_FILES"));
+            if (N.IsWindowEnabled(files)) Fail("Restore selected is on with nothing picked");
+            string ack = Text(N.GetDlgItem(d, Id("IDC_DEL_ACK")));
+            if (ack.IndexOf("all", StringComparison.OrdinalIgnoreCase) < 0) Fail("with nothing picked the seen button reads \"" + ack + "\"");
+            IntPtr lv = N.GetDlgItem(d, Id("IDC_DEL_LIST"));
+            using (Remote rm = new Remote(proc.Id)) {
+                if ((int)Send(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero) > 0) {
+                    LVITEM it = new LVITEM();
+                    it.stateMask = it.state = 0x0003;
+                    rm.Write(0, Remote.Bytes(it));
+                    Send(lv, LVM_SETITEMSTATE, IntPtr.Zero, rm.At(0));
+                    Thread.Sleep(500);
+                    if (!N.IsWindowEnabled(files)) Fail("Restore selected stays off after a row is picked");
+                    Shot(d, "deleted-files-one-picked");
+                } else Fail("the deleted files list is empty");
+            }
+            Dismiss(d);
+            WaitIdle("deleted-files-buttons-after", 20000);
+        });
         DialogStep("view-damaged-files", "ID_M_DAMAGED", false);
         DialogStep("view-files-in-use", "ID_M_IN_USE", false);
         DialogStep("view-files-the-restore-left-alone", "ID_M_CONFLICTS", false);

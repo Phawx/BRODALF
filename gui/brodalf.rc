@@ -158,7 +158,7 @@ BEGIN
     CONTROL "", IDC_DEL_LIST, "SysListView32", LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 46, 464, 206
     PUSHBUTTON "Restore selected files...", IDC_DEL_FILES, 8, 260, 102, 14
     PUSHBUTTON "Restore their folders...", IDC_DEL_FOLDERS, 114, 260, 98, 14
-    PUSHBUTTON "Keep tracking them", IDC_DEL_ACK, 216, 260, 90, 14
+    PUSHBUTTON "Mark all new as seen", IDC_DEL_ACK, 216, 260, 90, 14
     PUSHBUTTON "Forget selected...", IDC_DEL_FORGET, 310, 260, 92, 14
     DEFPUSHBUTTON "Close", IDCANCEL, 422, 260, 50, 14
 END

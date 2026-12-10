@@ -2942,7 +2942,7 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 /* The warnings, under the header: each with a title, a sentence and up
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
-       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT };
+       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 
 /* A job the database's last session left cut short by a power cut, a
@@ -7790,7 +7790,12 @@ static void drive_form(HWND lv, const drive_snap *d)
     int is_drive = strcmp(d->kind, "drive") == 0;
     kv_row(lv, KV_HEAD, d->secondary ? T(L"This extra place") : T(L"This drive"), NULL);
     format_time_ms(d->last_seen_ms, when, 64);
-    if (!is_drive) kv_row(lv, KV_FACT, T(L"State"), L"%ls", T(L"Cloud account from an earlier version (not supported in this version)"));
+    if (!is_drive && !d->lost_ms)
+        kv_row(lv, KV_FACT, T(L"State"), L"%ls",
+               T(L"Cloud account from an earlier version. This version cannot read or write it, so a restore cannot use its copies. "
+                 L"Stop counting it to back those files up again to your drives."));
+    else if (!is_drive)
+        kv_row(lv, KV_FACT, T(L"State"), L"%ls", T(L"Cloud account from an earlier version, no longer counted."));
     else if (d->lost_ms) {
         wchar_t lost[64];
         format_time_ms(d->lost_ms, lost, 64);
@@ -7992,14 +7997,19 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         g_drive_note_warn = note && !d->lost_ms;
         SetDlgItemTextW(dlg, IDC_DRIVE_NOTE, note ? note : L"");
         if (!note) dialog_drop_rows(dlg, IDC_DRIVE_NOTE, IDC_DRIVE_LOST);
-        SetDlgItemTextW(dlg, IDC_DRIVE_LOST, d->lost_ms ? T(L"Found it") : d->secondary ? T(L"It is gone...") : T(L"Mark lost or broken..."));
+        int legacy = strcmp(d->kind, "drive") != 0; /* a cloud account from an earlier version */
+        SetDlgItemTextW(dlg, IDC_DRIVE_LOST, d->lost_ms ? T(L"Found it")
+                                             : legacy ? T(L"Stop counting it...")
+                                             : d->secondary ? T(L"It is gone...") : T(L"Mark lost or broken..."));
         if (d->secondary) {
             /* An extra place, not a drive: its own words. */
             SetWindowTextW(dlg, T(L"Extra place details"));
             SetDlgItemTextW(dlg, IDC_DRIVE_NAME_TEXT, T(L"Description (at least two words, like \"Dropbox folder on the laptop\"):"));
             SetDlgItemTextW(dlg, IDC_DRIVE_LOC_TEXT, T(L"Where it is (optional):"));
         }
-        EnableWindow(GetDlgItem(dlg, IDC_DRIVE_LOST), strcmp(d->kind, "drive") == 0);
+        /* A cloud account from an earlier version can at least stop being
+         * counted (UX review 10): nothing else can be done with it here. */
+        (void)legacy;
         /* Checking, which other messages point here for (UX review 6):
          * while it is plugged in. */
         if (d->secondary || strcmp(d->kind, "drive") != 0) ShowWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), SW_HIDE);
@@ -8197,6 +8207,8 @@ static void needs_check_warnings(const drive_list *dl)
             if (w) {
                 swprintf(w->title, 200, T(L"%ls needs a check"), name);
                 swprintf(w->text, 900, L"%ls", needs_check_text());
+                /* The step that resolves it, one press away (UX review 10). */
+                warn_button(w, 0, WA_DISK_PROPS, d->id, L"%ls", T(L"Open its properties"));
             }
         }
     }
@@ -8206,6 +8218,7 @@ static void needs_check_warnings(const drive_list *dl)
         if (w) {
             swprintf(w->title, 200, L"%ls", T(L"The drive that holds the database needs a check"));
             swprintf(w->text, 900, L"%ls", needs_check_text());
+            warn_button(w, 0, WA_DISK_PROPS, 0, L"%ls", T(L"Open its properties"));
         }
     }
 }
@@ -9276,6 +9289,18 @@ static void table_report(HWND lv)
                     T(L"Everything BRODALF reported while the job ran, in order. The app log keeps it too, with the time of each line."));
 }
 
+/* A button that acts on one row waits until a row is picked. */
+static void table_buttons(HWND dlg)
+{
+    HWND lv = GetDlgItem(dlg, IDC_TABLE_LIST);
+    int picked = ListView_GetNextItem(lv, -1, LVNI_SELECTED) >= 0;
+    if (g_table_mode == TABLE_REPORT || g_table_mode == TABLE_CHANGED)
+        EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_mode == TABLE_REPORT || g_table_n > 0 || g_table_backup_text[0]);
+    else
+        EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_n > 0 && picked);
+    EnableWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), g_table_nvers > 0 && picked);
+}
+
 static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     INT_PTR themed;
@@ -9306,8 +9331,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         else if (g_table_mode == TABLE_REPORT) table_report(lv);
         else if (g_table_mode == TABLE_VERSIONS) table_versions(lv);
         else table_conflicts(lv);
-        EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_n > 0 || g_table_mode == TABLE_REPORT);
-        EnableWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), g_table_nvers > 0);
+        table_buttons(dlg);
         if (g_table_mode == TABLE_CHANGED && g_table_backup_text[0]) {
             /* "These changes are mine": back them up, first, then restore. */
             HWND ob = GetDlgItem(dlg, IDC_TABLE_OPEN), rb = GetDlgItem(dlg, IDC_TABLE_RESTORE);
@@ -9359,7 +9383,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             if (g_table_mode == TABLE_LARGEST || g_table_mode == TABLE_VERSIONS) {
                 if (table_leave_out(dlg, lv, item, row)) g_table_left_out = 1;
-                EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), ListView_GetItemCount(lv) > 0);
+                table_buttons(dlg);
                 return TRUE;
             }
             if (g_table_mode == TABLE_DAMAGED) {
@@ -9377,8 +9401,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 while (ListView_DeleteColumn(lv, 0)) {}
                 g_table_nvers = 0;
                 table_damaged(lv);
-                EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_n > 0);
-                EnableWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), g_table_nvers > 0);
+                table_buttons(dlg);
                 return TRUE;
             }
             if (g_table_mode == TABLE_CONFLICTS) {
@@ -9397,6 +9420,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         NMHDR *nh = (NMHDR *)lp;
         if ((g_table_mode == TABLE_DRIVES || g_table_mode == TABLE_CONFLICTS) && nh->idFrom == IDC_TABLE_LIST && nh->code == NM_DBLCLK)
             SendMessageW(dlg, WM_COMMAND, IDC_TABLE_OPEN, 0);
+        if (nh->idFrom == IDC_TABLE_LIST && nh->code == LVN_ITEMCHANGED) table_buttons(dlg);
         if (nh->idFrom == IDC_TABLE_LIST && nh->code == LVN_GETEMPTYMARKUP && g_table_empty[0]) {
             /* An empty list says so inside itself. */
             NMLVEMPTYMARKUP *em = (NMLVEMPTYMARKUP *)lp;
@@ -13478,8 +13502,10 @@ static void cmd_relocate(void)
     const source_place *sp = NULL;
     for (int i = 0; i < l.n; i++)
         if ((r && l.items[i].id == r->source_id) || (!r && l.n == 1)) sp = &l.items[i];
-    if (!sp)
-        MessageBoxW(g_main, T(L"Select the backup root in the list first."), APP_NAME, MB_ICONINFORMATION);
+    if (!sp) {
+        show_tab(TAB_DB);
+        MessageBoxW(g_main, T(L"Pick the backup root on the Primary Database tab first, then choose this again."), APP_NAME, MB_ICONINFORMATION);
+    }
     else
         relocate_one(sp);
     source_places_free(&l);
@@ -14421,7 +14447,10 @@ static void restore_selection(int whole, int64_t source_id)
     node_ref all = {0}, *r = whole ? &all : sel_ref();
     all.source_id = source_id;
     if (!r) {
-        MessageBoxW(g_main, T(L"Select a backup root, a folder inside it, or a file to restore."), APP_NAME, MB_ICONINFORMATION);
+        /* Say where the picking is done, and go there. */
+        show_tab(TAB_DB);
+        MessageBoxW(g_main, T(L"Pick what to restore on the Primary Database tab first: a backup root, a folder inside it, or a file. "
+                              L"Then choose Restore again."), APP_NAME, MB_ICONINFORMATION);
         return;
     }
     const char *rel = r->rel ? r->rel : "";
@@ -14682,6 +14711,20 @@ static int deleted_pick(HWND lv, int folders)
     return g_del_npick;
 }
 
+/* What can be done with what is selected (UX review 10): the buttons that
+ * need a selection are off without one, and the one for new files says
+ * whether it marks the selected ones or all the new ones as seen. */
+static void deleted_buttons(HWND dlg)
+{
+    int sel = ListView_GetSelectedCount(GetDlgItem(dlg, IDC_DEL_LIST)) > 0;
+    LONG_PTR fresh = GetWindowLongPtrW(dlg, DWLP_USER);
+    EnableWindow(GetDlgItem(dlg, IDC_DEL_FILES), g_del_n > 0 && sel);
+    EnableWindow(GetDlgItem(dlg, IDC_DEL_FOLDERS), g_del_n > 0 && sel);
+    EnableWindow(GetDlgItem(dlg, IDC_DEL_FORGET), g_del_n > 0 && sel);
+    SetDlgItemTextW(dlg, IDC_DEL_ACK, sel ? T(L"Mark as seen") : T(L"Mark all new as seen"));
+    EnableWindow(GetDlgItem(dlg, IDC_DEL_ACK), sel ? g_del_n > 0 : fresh > 0);
+}
+
 static void deleted_fill(HWND dlg)
 {
     HWND lv = GetDlgItem(dlg, IDC_DEL_LIST);
@@ -14706,14 +14749,12 @@ static void deleted_fill(HWND dlg)
                  (long long)total, total > g_del_n ? T(L" (only the first ones are listed)") : L"");
         swprintf(fresh_text, 100, TN(fresh, L"%lld is new.", L"%lld are new."), (long long)fresh);
         swprintf(text, 700, L"%ls %ls %ls", gone, fresh_text,
-                 T(L"Select files to restore them, keep tracking them (they stay in the database and on your drives), or forget them "
-                   L"(BRODALF stops tracking them; nothing on the drives is deleted)."));
+                 T(L"Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or "
+                   L"forget them (BRODALF stops tracking them; nothing on the drives is deleted)."));
     }
     SetDlgItemTextW(dlg, IDC_DEL_SUMMARY, text);
-    EnableWindow(GetDlgItem(dlg, IDC_DEL_FILES), g_del_n > 0);
-    EnableWindow(GetDlgItem(dlg, IDC_DEL_FOLDERS), g_del_n > 0);
-    EnableWindow(GetDlgItem(dlg, IDC_DEL_ACK), fresh > 0);
-    EnableWindow(GetDlgItem(dlg, IDC_DEL_FORGET), g_del_n > 0);
+    SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)fresh);
+    deleted_buttons(dlg);
 }
 
 static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -14801,6 +14842,7 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR *)lp;
         if (nh->idFrom == IDC_DEL_LIST && nh->code == NM_DBLCLK) SendMessageW(dlg, WM_COMMAND, IDC_DEL_FILES, 0);
+        if (nh->idFrom == IDC_DEL_LIST && nh->code == LVN_ITEMCHANGED) deleted_buttons(dlg);
         return TRUE;
     }
     }
@@ -16011,6 +16053,25 @@ static void mark_lost_ui(const drive_snap *d)
     wchar_t name[600], head[700];
     drive_name(d->label, d->location, name, 600);
     swprintf(head, 700, T(L"What happened to %ls?"), name);
+    if (strcmp(d->kind, "drive") != 0) {
+        /* A cloud account from an earlier version (UX review 10). */
+        wchar_t q[1400];
+        swprintf(q, 1400, T(L"Stop counting the copies in %ls?\n\nThis version of BRODALF cannot read or write cloud accounts from "
+                            L"earlier versions, so a restore cannot use them. BRODALF stops counting its copies and backs those files up "
+                            L"again to your drives. Nothing in the account is deleted, and Found it undoes this."),
+                 name);
+        if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, T(L"Stop counting it"), T(L"Cancel")) != IDYES) return;
+        if (bd_media_mark_lost(g_cat, d->id, "lost") != BD_OK) {
+            wchar_t *e = engine_words(g_cat);
+            MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
+            free(e);
+            return;
+        }
+        wchar_t line[800];
+        swprintf(line, 800, T(L"%ls is no longer counted. Back up to copy its files to your drives."), name);
+        save_decision(line);
+        return;
+    }
     if (d->secondary) {
         TASKDIALOG_BUTTON pb[2] = {
             {650, T(L"It is gone\nThe folder or the account is no longer there.")},
@@ -16498,7 +16559,12 @@ static void menu_command(int cmd)
     case ID_M_ADD_PLACE: cmd_add_place(); break;
     case ID_M_STAR: toggle_star_selected(); break;
     case ID_M_ENCRYPT: toggle_encrypt_selected(); break;
-    case ID_M_REFRESH: break; /* every tab is filled again after each command */
+    case ID_M_REFRESH:
+        /* Look for the drives again (one plugged in that Windows did not
+         * tell about, free space), then the figures and the preview are
+         * worked out again (UX review 10). */
+        if (g_cat && !g_busy) enqueue(new_job(JOB_DRIVES));
+        break;
     }
 }
 
@@ -19335,6 +19401,8 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_DB_STAR), r && st != 2);
     set_toggle(ID_DB_ENCRYPT, en != 0);
     EnableWindow(CTL(ID_DB_ENCRYPT), r && en != 2);
+    /* Nothing to move until there is a root. */
+    EnableWindow(CTL(ID_DB_RELOCATE), root_count() > 0);
     wchar_t dmg[64];
     if (g_figs && g_figs->n_damaged > 0) swprintf(dmg, 64, T(L"Damaged files (%lld)..."), (long long)g_figs->n_damaged);
     else swprintf(dmg, 64, L"%ls", T(L"Damaged files..."));
@@ -20116,7 +20184,7 @@ static void page_command(int id, int code)
     case ID_NEXT_CHANGED: if (g_next_media && show_changed(g_next_media)) back_up_changes(g_next_media); break;
     case ID_NEXT_RISK:
     case ID_LOCAL_RISK: cmd_risk(); break;
-    case ID_NEXT_REFRESH: break; /* every page is filled again after a command */
+    case ID_NEXT_REFRESH: menu_command(ID_M_REFRESH); break; /* the drives looked for again, then the preview */
 
     case ID_LOCAL_ADD: add_disk(); break;
     case ID_LOCAL_STATUS: cmd_table(TABLE_DRIVES); break;
@@ -20591,6 +20659,12 @@ static void header_refresh(void)
         g_verdict_tone = TONE_NEUTRAL;
         g_verdict_glyph = GLYPH_INFO;
         swprintf(g_verdict, 400, L"%ls", T(L"BRODALF could not tell how many copies your files have"));
+        /* Never a failure with nothing to do (UX review 10): a scan works
+         * the figures out again. */
+        swprintf(g_verdict_sub, 600, L"%ls",
+                 T(L"Reading the figures from the database failed; the app log says why. Scan now works them out again."));
+        swprintf(btn, 200, L"%ls", T(L"Scan now"));
+        g_next_kind = NEXT_SCAN;
     } else if (f->risk.roots_not_scanned > 0 && f->risk.files_at_risk == 0) {
         /* A root that never finished a scan has files the catalog does
          * not know yet: "every file has its copies" would not be true. */
@@ -21951,6 +22025,28 @@ static void cut_act(int act, int64_t arg)
     }
 }
 
+/* Windows' own Properties of the drive (a drive's ID, or 0 for the one
+ * that holds the database), where Tools has its disk check. */
+static void disk_properties(int64_t id)
+{
+    wchar_t vol[MAX_PATH + 1] = L"";
+    wchar_t *path = NULL;
+    if (id) {
+        drive_list dl = load_drives();
+        const drive_snap *d = find_drive(&dl, id);
+        if (d && d->root[0]) path = widen(d->root);
+        free(dl.items);
+    } else if (g_cat_path[0]) {
+        path = _wcsdup(g_cat_path);
+    }
+    if (path && GetVolumePathNameW(path, vol, MAX_PATH + 1) && vol[0]) {
+        if (!SHObjectProperties(g_main, SHOP_FILEPATH, vol, NULL))
+            MessageBoxW(g_main, T(L"Windows did not open the drive's properties. Open them in File Explorer: right-click the drive, "
+                                  L"Properties, Tools, Check."), APP_NAME, MB_ICONINFORMATION);
+    }
+    free(path);
+}
+
 /* A warning's button was pressed. */
 static void warn_action(int row, int k)
 {
@@ -21978,6 +22074,7 @@ static void warn_action(int row, int k)
     case WA_RESTORE_ROOT: restore_selection(1, arg); break;
     case WA_DELETED: cmd_deleted(); break;
     case WA_SHADOW_LEFT: shadow_left_remove(); break;
+    case WA_DISK_PROPS: disk_properties(arg); break;
     }
 }
 
@@ -22969,6 +23066,12 @@ static void draw_toggle_button(const DRAWITEMSTRUCT *di, int on)
         if (!g_hc) edge = ui_link();
     }
     if (pressed && !g_hc) face = mix(face, g_dark ? RGB(255, 255, 255) : RGB(0, 0, 0), 8);
+    /* Off: no face of its own and a faint edge, so it does not look like
+     * something to press (UX review 10: Star it with no database open). */
+    if (disabled && !on && !g_hc) {
+        face = under;
+        edge = mix(under, edge, 50);
+    }
     RECT b = {r.left + S(1), r.top + S(1), r.right - S(1), r.bottom - S(1)};
     round_box(dc, &b, S(8), face, edge);
     COLORREF tc = g_hc && on ? GetSysColor(COLOR_HIGHLIGHTTEXT) : disabled ? ui_sub() : ui_text();
@@ -23599,6 +23702,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_INITMENUPOPUP:
         if ((HMENU)wp == g_menu_local && !g_busy) fill_storage_menus();
+        if (GetMenu(hwnd) && (HMENU)wp == GetSubMenu(GetMenu(hwnd), 2) && g_cat && !g_busy)
+            EnableMenuItem((HMENU)wp, ID_M_RELOCATE, MF_BYCOMMAND | (root_count() > 0 ? MF_ENABLED : MF_GRAYED));
         return 0;
     case WM_LBUTTONDOWN: {
         POINT p = {(short)LOWORD(lp), (short)HIWORD(lp)};

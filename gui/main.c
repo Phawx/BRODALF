@@ -3134,6 +3134,27 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
        CL_LONG_PATHS, CL_LONG_PATHS_ON };
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
+    /* The engine says "catalog"; the window says "database" (UX review 9). */
+    {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},
+    {"%p is not a BRODALF catalog", N_(L"%ls is not a BRODALF database.")},
+    {"%p is damaged: it has no catalog id", N_(L"%ls is damaged: it has no database ID.")},
+    {"%p is damaged: it does not start as a BRODALF catalog does", N_(L"%ls is damaged: it does not start as a BRODALF database does.")},
+    {"%p is not in the catalog", N_(L"%ls is not in the database.")},
+    {"the drive ID on %p belongs to a different catalog", N_(L"The drive ID on %ls belongs to another database.")},
+    {"%p has no drive ID file for this catalog", N_(L"%ls has no drive ID file for this database.")},
+    {"%p has no BRODALF drive ID for this catalog", N_(L"%ls has no BRODALF drive ID for this database.")},
+    {"%p is already set up for this catalog as \"%s\"", N_(L"%ls is already set up as the drive \"%ls\".")},
+    {"%p is already set up for this catalog", N_(L"%ls is already set up as a drive of this database.")},
+    {"unlock the catalog with its passphrase first", N_(L"Enter the database's passphrase first.")},
+    {"unlock the catalog with its current passphrase first", N_(L"Enter the database's current passphrase first.")},
+    {"this catalog has no recovery key", N_(L"This database has no recovery key.")},
+    {"this catalog has no passphrase", N_(L"This database has no passphrase.")},
+    {"that file or folder is not in the catalog; scan first", N_(L"That file or folder is not in the database yet. Scan first.")},
+    {"that file is not in the catalog", N_(L"That file is not in the database.")},
+    {"no such file in the catalog", N_(L"That file is not in the database.")},
+    {"enter the passphrase to save an encrypted catalog", N_(L"Enter the passphrase to save the encrypted database.")},
+    {"cannot upgrade catalog", N_(L"The database could not be updated for this version of BRODALF.")},
+    {"cannot copy the catalog: %s", N_(L"The database could not be copied: %ls")},
     {"scanning %p", N_(L"Scanning %ls")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
@@ -3491,7 +3512,44 @@ static wchar_t *core_line(const char *message)
     }
     wchar_t *w = widen(message);
     if (w && w[0] >= L'a' && w[0] <= L'z') w[0] = (wchar_t)(w[0] - L'a' + L'A');
+    /* An engine line with no path in it: "database", as the window says,
+     * not "catalog" (UX review 9). A path is left exactly as it is. */
+    if (w && !wcschr(w, L'\\') && !wcschr(w, L'/')) {
+        size_t n = wcslen(w), cap = n * 2 + 2;
+        wchar_t *o = malloc(cap * sizeof(wchar_t));
+        if (o) {
+            size_t k = 0;
+            for (size_t i = 0; i < n;) {
+                int start = i == 0 || !iswalpha(w[i - 1]);
+                if (start && (wcsncmp(w + i, L"catalog", 7) == 0 || wcsncmp(w + i, L"Catalog", 7) == 0)) {
+                    size_t e = i + 7;
+                    int plural = w[e] == L's';
+                    if (plural) e++;
+                    if (!iswalpha(w[e])) {
+                        const wchar_t *r = w[i] == L'C' ? L"Database" : L"database";
+                        while (*r) o[k++] = *r++;
+                        if (plural) o[k++] = L's';
+                        i = e;
+                        continue;
+                    }
+                }
+                o[k++] = w[i++];
+            }
+            o[k] = 0;
+            free(w);
+            w = o;
+        }
+    }
     return w;
+}
+
+/* The engine's reason for what just failed, as the window says it: in the
+ * language shown where it knows the line, and "database", not "catalog"
+ * (UX review 9). malloc'd. */
+static wchar_t *engine_words(bd_catalog *cat)
+{
+    const char *m = bd_catalog_error(cat);
+    return core_line(m ? m : "");
 }
 
 static void job_log(void *ctx, const char *message)
@@ -4491,7 +4549,7 @@ static DWORD WINAPI worker(LPVOID arg)
                 kept_early = 1;
                 bd_status ks = bd_catalog_save(g_cat);
                 if (ks != BD_OK) {
-                    wchar_t *e = widen(bd_catalog_error(g_cat)), line[1200];
+                    wchar_t *e = engine_words(g_cat), line[1200];
                     swprintf(line, 1200,
                              ks == BD_ERR_NOT_CONFIRMED
                                  ? T(L"The disk did not confirm the database's save before the restore, so a power cut during it could "
@@ -4630,8 +4688,11 @@ static DWORD WINAPI worker(LPVOID arg)
                  w ? w : L"");
         free(w);
     } else if (s != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
-        swprintf(j->summary, SUMMARY_LEN, T(L"Stopped: %ls"), e ? e : T(L"unknown error"));
+        /* Failed, not "Stopped": that word is for a job the user stopped
+         * (UX review 9). */
+        const char *why = bd_catalog_error(g_cat);
+        wchar_t *e = why && *why ? core_line(why) : NULL;
+        swprintf(j->summary, SUMMARY_LEN, T(L"Failed: %ls"), e ? e : T(L"unknown error"));
         free(e);
     }
     /* Which database copies went on which drives, and what plugging a
@@ -4645,7 +4706,7 @@ static DWORD WINAPI worker(LPVOID arg)
      * only, and the window says so and offers to try again (save_failed). */
     bd_status saved_s = BD_OK;
     if (!j->scan_saves && !j->no_save && (saved_s = bd_catalog_save_changes(g_cat)) != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         swprintf(j->save_why, 600, L"%ls", e ? e : T(L"unknown error"));
         j->save_why[599] = 0;
         free(e);
@@ -5128,7 +5189,10 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     }
     char *u = narrow(what);
     bd_applog("problem: %s", u ? u : "");
+    /* The engine's own words, as the window says them (UX review 9). */
+    wchar_t *said = u && *u ? core_line(u) : NULL;
     free(u);
+    if (said) what = said;
     wchar_t content[3000];
     swprintf(content, 3000, L"%ls%ls%ls", what && *what ? what : L"", what && *what && advice ? L"\n\n" : L"", advice ? advice : L"");
     TASKDIALOG_BUTTON b[1] = {{660, T(L"Show the app log")}};
@@ -5149,6 +5213,7 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(owner, content, APP_NAME, MB_ICONWARNING);
     else if (pressed == 660) show_app_log(owner);
+    free(said);
 }
 
 /* ---- Saving, and a save that fails -------------------------------------- */
@@ -5297,7 +5362,7 @@ static int save_decision_ex(const wchar_t *line, const wchar_t *what)
             return 1;
         }
         if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         int c = ask_save_failed_ex(g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0, what);
         free(e);
         if (c == SAVE_RETRY) continue;
@@ -5321,7 +5386,7 @@ static int keys_save_first(void)
     for (;;) {
         bd_status s = save_here(0);
         if (s == BD_OK) return 1;
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         int c = ask_save_failed_ex(g_main, s, e, 0, 0,
                                    T(L"Nothing about the passphrase or the recovery key was changed: BRODALF saves the database before it "
                                      L"changes either, so that the change is sure to be saved."));
@@ -5365,7 +5430,7 @@ static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wc
             break;
         }
         if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         int c = ask_save_failed_ex(g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0, reached ? unconfirmed : snap ? back : kept);
         free(e);
         if (c == SAVE_RETRY) continue;
@@ -5378,7 +5443,7 @@ static int keys_save_after(bd_keys_snapshot *snap, const wchar_t *line, const wc
         } else {
             if (snap) {
                 /* Could not be put back: as without a snapshot. */
-                wchar_t *w = widen(bd_catalog_error(g_cat)), m[1600];
+                wchar_t *w = engine_words(g_cat), m[1600];
                 swprintf(m, 1600, T(L"The change could not be taken back either (%ls): %ls"), w ? w : T(L"unknown error"), kept);
                 free(w);
                 log_append(m);
@@ -5408,7 +5473,7 @@ static void save_retry_ui(HWND owner, bd_status s, const wchar_t *why, int save_
             g_ui_depth--;
             return;
         }
-        e = widen(bd_catalog_error(g_cat));
+        e = engine_words(g_cat);
     }
     /* Once a save reached the file, it holds what was done (a later save
      * that fails before reaching it leaves it so). */
@@ -5423,7 +5488,7 @@ static void save_retry_ui(HWND owner, bd_status s, const wchar_t *why, int save_
             break;
         }
         if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
-        e = widen(bd_catalog_error(g_cat));
+        e = engine_words(g_cat);
     }
     g_ui_depth--;
 }
@@ -5486,7 +5551,7 @@ static int keys_saved_before_job(void)
             break;
         }
         if (s == BD_ERR_NOT_CONFIRMED) reached = 1;
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         int c = ask_save_failed_ex(
             g_main, reached ? BD_ERR_NOT_CONFIRMED : s, e, 0, 0,
             reached ? T(L"The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut "
@@ -8737,7 +8802,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             bd_status s = bd_target_set(g_cat, &t);
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(dlg, e ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
                 free(e);
                 return TRUE;
@@ -9028,7 +9093,7 @@ static int table_leave_out(HWND dlg, HWND lv, int item, int row)
              file);
     if (ask_verbs(dlg, msg, MB_YESNO | MB_ICONQUESTION, T(L"Leave it out"), T(L"Cancel")) != IDYES) return 0;
     if (bd_leave_out(g_cat, g_table_nodes[row]) != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(dlg, e ? e : T(L"Could not record it."), APP_NAME, MB_ICONWARNING);
         free(e);
         return 0;
@@ -9302,7 +9367,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                                      L"change; the older copies on your drives stay as they are."), MB_YESNO | MB_ICONQUESTION, T(L"Back it up"), T(L"Cancel")) != IDYES)
                     return TRUE;
                 if (bd_damaged_accept(g_cat, g_table_nodes[row]) != BD_OK) {
-                    wchar_t *e = widen(bd_catalog_error(g_cat));
+                    wchar_t *e = engine_words(g_cat);
                     MessageBoxW(dlg, e ? e : T(L"Could not record it."), APP_NAME, MB_ICONWARNING);
                     free(e);
                     return TRUE;
@@ -9528,7 +9593,7 @@ static void cmd_export(void)
     SetCursor(old);
     free(u);
     if (s != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat)), m[1200];
+        wchar_t *e = engine_words(g_cat), m[1200];
         swprintf(m, 1200, T(L"Could not export the file list: %ls"), e && *e ? e : T(L"the file could not be written."));
         MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
         free(e);
@@ -9813,7 +9878,7 @@ static INT_PTR CALLBACK pass_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                     free_secret(c);
                     if (st != BD_OK) {
                         SecureZeroMemory(g_pass_buf, sizeof(g_pass_buf));
-                        wchar_t *e = st == BD_ERR_PASSPHRASE ? NULL : widen(bd_catalog_error(g_cat));
+                        wchar_t *e = st == BD_ERR_PASSPHRASE ? NULL : engine_words(g_cat);
                         pass_error(dlg, IDC_PASS_CUR_ERROR, e && e[0] ? e : T(L"That passphrase is not right."));
                         free(e);
                         pass_select(dlg, IDC_PASS_CUR);
@@ -9957,7 +10022,7 @@ static int unlock_ui(const wchar_t *why)
     if (!p) return 0;
     free_secret(p);
     if (s != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not unlock the encryption key."));
         free(e);
         return 0;
@@ -9982,7 +10047,7 @@ static int copy_db_to_plugged(int *failed)
             continue;
         }
         ++*failed;
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         if (e) log_append(e);
         free(e);
     }
@@ -10016,7 +10081,7 @@ static int set_passphrase_ui(void)
             g_pass_changing = 1;
             p = ask_passphrase(g_main, IDD_NEW_PASSPHRASE, text);
         } else if (typed) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             report_status(g_main, us, 0, e && e[0] ? e : T(L"Could not unlock the encryption key."));
             free(e);
         }
@@ -10035,14 +10100,14 @@ static int set_passphrase_ui(void)
     free_secret(p);
     if (s != BD_OK) {
         bd_catalog_keys_free(snap);
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not set the passphrase."));
         free(e);
         return 0;
     }
     wchar_t *file_why = NULL;
     if (g_pass_catalog && bd_catalog_set_file_encrypted(g_cat, 1) != BD_OK) {
-        file_why = widen(bd_catalog_error(g_cat));
+        file_why = engine_words(g_cat);
         if (!file_why) file_why = _wcsdup(T(L"unknown error"));
     }
     int saved = keys_save_after(
@@ -10610,7 +10675,7 @@ static void start_backup(job *b, int offer_scan)
             return;
         }
         if (cs != BD_OK || !id) {
-            wchar_t *e = widen(bd_catalog_error(g_cat)), m[1200];
+            wchar_t *e = engine_words(g_cat), m[1200];
             swprintf(m, 1200, T(L"BRODALF could not use that drive: %ls"), e && *e ? e : T(L"it is not a BRODALF drive for this database."));
             MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
             free(e);
@@ -11316,7 +11381,7 @@ static int damaged_id_ui(const char *root8)
     }
     char *aside = NULL;
     if (bd_media_id_set_aside(g_cat, root8, &aside) != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1600];
+        wchar_t *e = engine_words(g_cat), msg[1600];
         swprintf(msg, 1600, T(L"The damaged drive ID file on %ls could not be moved aside, so the disk was not set up: %ls"), w ? w : L"",
                  e && *e ? e : T(L"unknown error"));
         MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
@@ -11812,7 +11877,7 @@ static int unknown_is_tested_drive(const wchar_t *root)
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
                 update_drives_label();
             } else {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
                 free(e);
             }
@@ -12009,7 +12074,7 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             free(u);
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(dlg, e ? e : T(L"Could not save the list."), APP_NAME, MB_ICONWARNING);
                 free(e);
                 return TRUE;
@@ -12049,7 +12114,7 @@ static void settings_command(int cmd)
         bd_status s = snap ? bd_catalog_set_file_encrypted(g_cat, on) : BD_ERR_DB;
         if (s != BD_OK) {
             bd_catalog_keys_free(snap);
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not change the database encryption."));
             free(e);
             return;
@@ -12304,7 +12369,7 @@ static int settings_apply(HWND dlg)
     if (t.copies != was.copies || t.places != was.places) {
         bd_status s = bd_target_set(g_cat, &t);
         if (s != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             MessageBoxW(dlg, e && e[0] ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
             free(e);
             return 0;
@@ -12353,7 +12418,7 @@ static int settings_apply(HWND dlg)
     if (changed) {
         bd_status s = ui_save();
         if (s != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             report_status(dlg, s, 0, e && e[0] ? e : T(L"Could not save the settings."));
             free(e);
             return 0;
@@ -12777,7 +12842,7 @@ static void cmd_sheet(int with_key)
     if (same_key) {
         if (!unlock_ui(T(L"Enter the passphrase to put the recovery key on the sheet."))) return;
         if (bd_catalog_kept_recovery_key(g_cat, key) != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             wchar_t msg[900];
             swprintf(msg, 900, T(L"BRODALF could not read the recovery key the database keeps (%ls). Print the sheet again and "
                                  L"choose a new recovery key instead."),
@@ -12846,7 +12911,7 @@ static void cmd_sheet(int with_key)
     if (s != BD_OK) {
         SecureZeroMemory(key, sizeof(key));
         bd_catalog_keys_free(snap);
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         report_status(g_main, s, 0, e && e[0] ? e : T(L"Could not write the recovery sheet."));
         free(e);
         if (with_key)
@@ -13229,7 +13294,7 @@ static int relocate_source(const source_place *sp)
             return 1;
         }
         free(chosen);
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"That folder cannot be used."), APP_NAME, MB_ICONWARNING);
         free(e);
     }
@@ -13318,7 +13383,7 @@ static void ask_old_places(void)
                     log_append(line);
                     moved = 1;
                 } else {
-                    wchar_t *e = widen(bd_catalog_error(g_cat));
+                    wchar_t *e = engine_words(g_cat);
                     MessageBoxW(g_main, e ? e : T(L"That folder cannot be used."), APP_NAME, MB_ICONWARNING);
                     free(e);
                 }
@@ -13394,7 +13459,7 @@ static void offer_root_here(int64_t source_id, const char *dest)
                 places_changed();
                 enqueue(new_job(JOB_SCAN));
             } else {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(g_main, e ? e : T(L"That folder cannot be used."), APP_NAME, MB_ICONWARNING);
                 free(e);
             }
@@ -13492,7 +13557,7 @@ static int offer_take_in(const char *folder)
                   T(L"Cancel")) == IDYES) {
         int64_t id;
         if (bd_source_add_holding(g_cat, folder, &id) != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             MessageBoxW(g_main, e, APP_NAME, MB_ICONWARNING);
             free(e);
         } else {
@@ -13535,7 +13600,7 @@ static void cmd_add_folder(void)
     wchar_t line[MAX_PATH * 8 + 600];
     if (bd_source_add_ex(g_cat, folder, &id, &is_new) != BD_OK) {
         if (!offer_take_in(folder)) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             MessageBoxW(g_main, e, APP_NAME, MB_ICONWARNING);
             free(e);
         }
@@ -13882,7 +13947,7 @@ static void id_rewrite_ui(int64_t id, const char *root8)
     bd_status s = bd_media_id_rewrite(g_cat, id, root8);
     SetCursor(old);
     if (s != BD_OK && s != BD_ERR_NOT_CONFIRMED) {
-        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[2000];
+        wchar_t *e = engine_words(g_cat), msg[2000];
         if (s == BD_ERR_NOT_FOUND)
             swprintf(msg, 2000, T(L"This database's folder is not on the disk at %ls, so it cannot be %ls with its copies. Nothing was "
                                   L"changed."),
@@ -13907,7 +13972,7 @@ static void id_rewrite_ui(int64_t id, const char *root8)
              name, w ? w : L"", (long long)o.info.copies);
     log_append(line);
     if (s == BD_ERR_NOT_CONFIRMED) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         report_status(g_main, s, 0, e ? e : L"");
         free(e);
     }
@@ -14687,7 +14752,7 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(dlg, e ? e : T(L"Could not record that."), APP_NAME, MB_ICONWARNING);
                 free(e);
             }
@@ -14719,7 +14784,7 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 MessageBoxW(dlg, e ? e : T(L"Could not forget them."), APP_NAME, MB_ICONWARNING);
                 free(e);
             } else {
@@ -15967,7 +16032,7 @@ static void mark_lost_ui(const drive_snap *d)
         int pp = IDCANCEL;
         if (FAILED(task_dialog(&pc, &pp, NULL, NULL)) || (pp != 650 && pp != 651)) return;
         if (bd_media_mark_lost(g_cat, d->id, pp == 651 ? "broken" : "lost") != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
             free(e);
             return;
@@ -16005,7 +16070,7 @@ static void mark_lost_ui(const drive_snap *d)
     sets_snap before = read_sets();
     bd_status st = bd_media_mark_lost(g_cat, d->id, why);
     if (st != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
         free(e);
         return;
@@ -16042,7 +16107,7 @@ static void mark_lost_ui(const drive_snap *d)
     free(t.p);
     if (!ok) return;
     if (bd_media_mark_lost(g_cat, d->id, why) != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
         free(e);
         return;
@@ -16066,7 +16131,7 @@ static void mark_found_ui(const drive_snap *d)
     wchar_t name[600], line[800];
     drive_name(d->label, d->location, name, 600);
     if (bd_media_found(g_cat, d->id) != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
         free(e);
         return;
@@ -16121,7 +16186,7 @@ static void edit_drive(int64_t id)
         else mark_lost_ui(d);
     }
     if (st != BD_OK) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be changed."), APP_NAME, MB_ICONWARNING);
         free(e);
     }
@@ -16284,7 +16349,7 @@ static void drive_test_ui(const drive_snap *d)
     if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 4320) {
         if (bd_drive_test_unreadable(g_cat, d->id) != BD_OK) {
-            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t *e = engine_words(g_cat);
             MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
             free(e);
             return;
@@ -16757,7 +16822,7 @@ static void ask_links(void)
                     already_root_line(id, a.targets[i], line, COUNT_OF(line));
                 }
             } else {
-                wchar_t *e = widen(bd_catalog_error(g_cat));
+                wchar_t *e = engine_words(g_cat);
                 swprintf(line, COUNT_OF(line), L"%ls", e ? e : L"");
                 free(e);
             }
@@ -19409,12 +19474,12 @@ static int save_or_say(bd_status s, const wchar_t *what)
     if (s == BD_OK) s = ui_save();
     if (s == BD_OK) return 1;
     if (s == BD_ERR_NOT_CONFIRMED) {
-        wchar_t *e = widen(bd_catalog_error(g_cat));
+        wchar_t *e = engine_words(g_cat);
         report_status(g_main, s, 0, e ? e : L"");
         free(e);
         return 1;
     }
-    wchar_t *e = widen(bd_catalog_error(g_cat)), m[1400];
+    wchar_t *e = engine_words(g_cat), m[1400];
     swprintf(m, 1400, L"%ls\n\n%ls", what, e && *e ? e : L"");
     MessageBoxW(g_main, m, APP_NAME, MB_ICONWARNING);
     free(e);
@@ -24380,16 +24445,49 @@ static bd_status open_maybe_encrypted(const char *path, bd_catalog **out)
     return o.s;
 }
 
+static int g_open_asking; /* the start screen asks again after a failed open: no way out of our own here */
+
 static void show_open_error(bd_status s, const wchar_t *fallback)
 {
-    wchar_t *e = widen(bd_open_error());
+    const char *oe = bd_open_error();
+    wchar_t *e = oe && *oe ? core_line(oe) : NULL;
     const wchar_t *why = e && e[0] ? e : fallback;
     /* Picking a file that is not a database is not a bug. Nor is one that
      * is open in another BRODALF window (a named mutex says so; Windows
      * drops it if that BRODALF crashed). */
     if (s == BD_ERR_LOCKED) MessageBoxW(g_main, why, APP_NAME, MB_ICONINFORMATION);
-    else if (s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND || s == BD_ERR_EXISTS) MessageBoxW(g_main, why, APP_NAME, MB_ICONERROR);
-    else report_status(g_main, s, 0, why);
+    else if (s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND || s == BD_ERR_EXISTS) {
+        /* A sentence with a way out (UX review 9): open another, or recover
+         * from a drive. The start screen offers both itself next. */
+        const wchar_t *title = s == BD_ERR_FORMAT ? T(L"That file is not a BRODALF database BRODALF can open.")
+                             : s == BD_ERR_NOT_FOUND ? T(L"That database is not there.")
+                                                     : T(L"Something with that name is already there.");
+        const wchar_t *advice = s == BD_ERR_FORMAT ? T(L"Choose another .brodalf file, or recover your database from a backup drive. "
+                                                       L"If a newer BRODALF made it, update BRODALF to open it.")
+                              : s == BD_ERR_NOT_FOUND ? T(L"Choose where it is now, or recover it from a backup drive.")
+                                                      : T(L"BRODALF never overwrites anything. Choose another name or place.");
+        wchar_t content[2400];
+        swprintf(content, COUNT_OF(content), L"%ls\n\n%ls", why, advice);
+        TASKDIALOG_BUTTON b[2] = {{CHOICE_OPEN, T(L"Open another database...")}, {CHOICE_RECOVER, T(L"Recover from a backup drive...")}};
+        TASKDIALOGCONFIG tc;
+        memset(&tc, 0, sizeof(tc));
+        tc.cbSize = sizeof(tc);
+        tc.hwndParent = g_main;
+        tc.hInstance = g_inst;
+        tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+        tc.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+        tc.pszWindowTitle = APP_NAME;
+        tc.pszMainIcon = s == BD_ERR_EXISTS ? TD_INFORMATION_ICON : TD_WARNING_ICON;
+        tc.pszMainInstruction = title;
+        tc.pszContent = content;
+        tc.cButtons = g_open_asking || s == BD_ERR_EXISTS ? 0 : 2;
+        tc.pButtons = b;
+        int pressed = IDCLOSE;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(g_main, content, APP_NAME, MB_ICONWARNING);
+        else if (pressed == CHOICE_OPEN) PostMessageW(g_main, WM_COMMAND, ID_M_OPEN_DB, 0);
+        else if (pressed == CHOICE_RECOVER) PostMessageW(g_main, WM_COMMAND, ID_M_RECOVER_DB, 0);
+    } else
+        report_status(g_main, s, 0, why);
     free(e);
 }
 
@@ -24404,7 +24502,7 @@ static void close_database(void)
     bd_status cs = bd_catalog_save_all(g_cat);
     if (cs != BD_OK) {
         bd_applog("the database could not be saved as it closed (%s): %s", bd_status_name(cs), bd_catalog_error(g_cat));
-        wchar_t *e = widen(bd_catalog_error(g_cat)), msg[1200];
+        wchar_t *e = engine_words(g_cat), msg[1200];
         swprintf(msg, 1200,
                  cs == BD_ERR_NOT_CONFIRMED
                      ? T(L"The database file holds what was done, but the disk did not confirm its last save as it closed, so a power "
@@ -24641,7 +24739,7 @@ static int try_open(const wchar_t *path)
      * wrong. The words are the older test, for an engine that says only
      * that. */
     if (s != BD_OK && (bd_open_damaged() || (s == BD_ERR_FORMAT && strstr(bd_open_error(), " is damaged")))) {
-        wchar_t *why = widen(bd_open_error());
+        wchar_t *why = core_line(bd_open_error());
         wcsncpy(g_damaged_db, path, MAX_PATH * 2 - 1);
         int c = damaged_database(path, why);
         free(why);
@@ -24826,7 +24924,7 @@ static int new_database_ui(void)
             for (int i = 0; i < g_newdb.n; i++) {
                 int64_t id;
                 if (bd_source_add(g_cat, g_newdb.paths[i], &id) == BD_OK) continue;
-                wchar_t *e = widen(bd_catalog_error(g_cat)), *w = widen(g_newdb.paths[i]), msg[2048];
+                wchar_t *e = engine_words(g_cat), *w = widen(g_newdb.paths[i]), msg[2048];
                 swprintf(msg, 2048, T(L"%ls was not added: %ls"), w ? w : L"", e ? e : L"");
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
                 free(e);
@@ -25362,7 +25460,17 @@ static int recover_database_ui(void)
 
 /* choice: what the user picked in the File menu, or 0 to ask (when
  * BRODALF starts). Cancelling a step asks again only when BRODALF asked. */
+static void open_database_ask(int choice);
+
 static void open_database_ui(int choice)
+{
+    int was = g_open_asking;
+    g_open_asking = choice == 0;
+    open_database_ask(choice);
+    g_open_asking = was;
+}
+
+static void open_database_ask(int choice)
 {
     int asked = choice == 0;
     for (;;) {

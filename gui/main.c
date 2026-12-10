@@ -143,6 +143,7 @@ enum {
     ID_LOCAL_VERIFY,
     ID_LOCAL_OPEN,
     ID_LOCAL_COMPRESS,
+    ID_LOCAL_TEST,
     ID_LOCAL_CHANGED,
     ID_LOCAL_EDIT,
     ID_LOCAL_LOST,
@@ -7872,6 +7873,10 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             SetDlgItemTextW(dlg, IDC_DRIVE_LOC_TEXT, T(L"Where it is (optional):"));
         }
         EnableWindow(GetDlgItem(dlg, IDC_DRIVE_LOST), strcmp(d->kind, "drive") == 0);
+        /* Checking, which other messages point here for (UX review 6):
+         * while it is plugged in. */
+        if (d->secondary || strcmp(d->kind, "drive") != 0) ShowWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), SW_HIDE);
+        else EnableWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), d->connected && !g_busy);
         wchar_t *name = widen(d->label), *loc = widen(d->location);
         SetDlgItemTextW(dlg, IDC_DRIVE_NAME, name);
         fill_places_combo(GetDlgItem(dlg, IDC_DRIVE_LOCATION), loc);
@@ -7889,10 +7894,10 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         }
         if (LOWORD(wp) == IDCANCEL) { EndDialog(dlg, IDCANCEL); return TRUE; }
-        if (LOWORD(wp) == IDC_DRIVE_LOST) {
+        if (LOWORD(wp) == IDC_DRIVE_LOST || LOWORD(wp) == IDC_DRIVE_CHECK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
-            EndDialog(dlg, IDC_DRIVE_LOST);
+            EndDialog(dlg, LOWORD(wp));
             return TRUE;
         }
         break;
@@ -7920,8 +7925,8 @@ static void no_drive_message(void)
         if (strcmp(dl.items[i].kind, "drive") == 0 && !dl.items[i].secondary) any = 1;
     free(dl.items);
     MessageBoxW(g_main, any ? T(L"Plug in a backup drive first.")
-                            : T(L"You have no backup drives yet. Set one up with Local backups > Set up a drive..., or Back up > Set "
-                                L"up an external or removable drive..."),
+                            : T(L"You have no backup drives yet. Set one up with Set up a drive... under Local backups, or Tools > Backup "
+                                L"drives and extra places > Set up an external or removable drive..."),
                 APP_NAME, MB_ICONINFORMATION);
 }
 
@@ -10219,7 +10224,7 @@ static int ask_drive_test_first(const char *root)
     swprintf(content, 2000, T(L"%ls\n\nIt has %ls free."), test_explained(), freeb);
     TASKDIALOG_BUTTON b[2] = {
         {4330, T(L"Test it first\nWrites the test data now. Once it is read back and the drive passed, BRODALF offers to back up.")},
-        {4331, T(L"Back up without testing\nYou can test it later from its menu under Local backups.")},
+        {4331, T(L"Back up without testing\nYou can test it later with Test the drive... under Local backups.")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -10267,8 +10272,8 @@ static void after_test(const job *j)
     format_bytes(j->test.bytes_planned, total, 64);
     format_bytes(j->test.bytes_bad, bad, 64);
     if (j->test.files_left)
-        swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: Test the drive... in its menu removes them.",
-                               L" %lld of its test files could not be removed: Test the drive... in its menu removes them."),
+        swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: Test the drive... under Local backups removes it.",
+                               L" %lld of its test files could not be removed: Test the drive... under Local backups removes them."),
                  (long long)j->test.files_left);
     if (j->test.data_gone) {
         /* Nothing was read back: no result, and the test is forgotten.
@@ -10277,7 +10282,7 @@ static void after_test(const job *j)
         media_get(j->media_id, 0, &o);
         if (!o.found || !o.info.connected) {
             swprintf(msg, 2400, T(L"The test data is gone from %ls, so there was nothing to read back. The drive did not fail, and the "
-                                  L"test is forgotten. Plug the drive in and test it again from its menu under Local backups.%ls"),
+                                  L"test is forgotten. Plug the drive in, select it under Local backups and choose Test the drive... to test it again.%ls"),
                      name, left);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
             return;
@@ -11633,7 +11638,7 @@ static void offer_suspect_check(int64_t id)
     free(other);
     TASKDIALOG_BUTTON b[2] = {
         {4204, T(L"Check it now\nReads every copy on it and changes nothing there. Its copies count again once that is done.")},
-        {4205, T(L"Not now\nIts copies do not count until it is checked. Drives... has Check for it.")},
+        {4205, T(L"Not now\nIts copies do not count until it is checked. Check every copy under Local backups checks it.")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -11681,7 +11686,7 @@ static void offer_found_check(int64_t id)
              last);
     TASKDIALOG_BUTTON b[2] = {
         {4210, T(L"Check it now\nReads every copy on it and compares each one with its checksum.")},
-        {4211, T(L"Not now\nDrives... has Check for it.")},
+        {4211, T(L"Not now\nCheck every copy under Local backups checks it later.")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -11775,7 +11780,7 @@ static void after_damaged_id(const job *j)
         }
         wchar_t *w = widen(root), line[1200];
         swprintf(line, 1200, T(L"The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use "
-                               L"the disk again, choose Set up an external or removable drive... and pick it."),
+                               L"the disk again, choose Set up a drive... under Local backups and pick it."),
                  w ? w : L"");
         free(w);
         log_append(line);
@@ -15941,7 +15946,7 @@ static void edit_drive(int64_t id)
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_DRIVE), g_main, drive_proc);
     g_edit_drive = NULL;
     bd_status st = BD_OK;
-    if (r == IDOK || r == IDC_DRIVE_LOST) {
+    if (r == IDOK || r == IDC_DRIVE_LOST || r == IDC_DRIVE_CHECK) {
         char *name = narrow(g_edit_name), *loc = narrow(g_edit_location);
         if (name && *name && strcmp(name, d->label) != 0) {
             if (d->secondary && !good_description(g_edit_name))
@@ -15973,6 +15978,7 @@ static void edit_drive(int64_t id)
     update_drives_label();
     rebuild_tree();
     show_detail();
+    if (st == BD_OK && r == IDC_DRIVE_CHECK) check_drive(id);
 }
 
 static void open_in_explorer(const wchar_t *path)
@@ -16165,7 +16171,7 @@ static void drive_action(int64_t id, int action)
         wchar_t name[600], msg[1200];
         drive_name(d->label, d->location, name, 600);
         swprintf(msg, 1200, T(L"%ls failed the drive test, so nothing is backed up to it. If you think the test went wrong, test it again "
-                              L"from its menu: once it passes, its copies count again."),
+                              L"with Test the drive... under Local backups: once it passes, its copies count again."),
                  name);
         MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
     } else if (action == 0) {
@@ -17042,7 +17048,7 @@ static const int g_db_btns[] = {ID_DB_ADD, ID_DB_STAR, ID_DB_ENCRYPT, ID_DB_BITR
                                 ID_DB_DELETED, ID_DB_DAMAGED, ID_DB_IN_USE, ID_DB_LARGEST, ID_DB_VERSIONS, ID_DB_EXPORT};
 static const int g_next_btns[] = {ID_NEXT_BACKUP, ID_NEXT_ALL, ID_NEXT_CHANGED, ID_NEXT_RISK, ID_NEXT_REFRESH};
 static const int g_local_btns[] = {ID_LOCAL_BACKUP, ID_LOCAL_ADD, ID_LOCAL_ALL, ID_LOCAL_CHECK, ID_LOCAL_VERIFY, ID_LOCAL_OPEN,
-                                   ID_LOCAL_COMPRESS, ID_LOCAL_CHANGED, ID_LOCAL_EDIT, ID_LOCAL_LOST, ID_LOCAL_STATUS, ID_LOCAL_RISK, ID_LOCAL_PARALLEL};
+                                   ID_LOCAL_COMPRESS, ID_LOCAL_TEST, ID_LOCAL_CHANGED, ID_LOCAL_EDIT, ID_LOCAL_LOST, ID_LOCAL_STATUS, ID_LOCAL_RISK, ID_LOCAL_PARALLEL};
 static const int g_star_btns[] = {ID_STAR_ADD, ID_STAR_REMOVE, ID_STAR_SHOW};
 static const int g_place_btns[] = {ID_PLACE_ADD, ID_PLACE_BACKUP, ID_PLACE_LIMIT, ID_PLACE_OPEN, ID_PLACE_EDIT, ID_PLACE_LOST};
 static const int g_enc_btns[] = {ID_ENC_PASS, ID_ENC_LOCK, ID_ENC_KEY, ID_ENC_SHEET, ID_ENC_DRIVE, ID_ENC_CATALOG};
@@ -17051,7 +17057,7 @@ static const int g_rest_btns[] = {ID_REST_SEL, ID_REST_ALL, ID_REST_DELETED, ID_
 static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE};
 
 /* What each row of a page's list is. */
-typedef struct { int64_t id; int connected, lost, secondary; } media_row;
+typedef struct { int64_t id; int connected, lost, secondary, test_waiting; } media_row;
 static media_row g_local_rows[256], g_place_rows[256], g_next_opts[65];
 static int g_local_n, g_place_n, g_next_nopts;
 static mark_key *g_next_rows, *g_star_rows, *g_enc_rows;
@@ -17569,6 +17575,7 @@ static void create_pages(HWND hwnd)
     page_button(TAB_LOCAL, T(L"Check copies not checked lately"), ID_LOCAL_VERIFY);
     page_button(TAB_LOCAL, T(L"Open in Explorer"), ID_LOCAL_OPEN);
     page_button(TAB_LOCAL, T(L"Compress copies..."), ID_LOCAL_COMPRESS);
+    page_button(TAB_LOCAL, T(L"Test the drive..."), ID_LOCAL_TEST);
     page_button(TAB_LOCAL, T(L"Changed since its last backup..."), ID_LOCAL_CHANGED);
     page_button(TAB_LOCAL, T(L"Name and where it is kept..."), ID_LOCAL_EDIT);
     page_button(TAB_LOCAL, T(L"Mark lost or broken..."), ID_LOCAL_LOST);
@@ -18588,6 +18595,7 @@ static void fill_local(void)
             m->connected = d->connected;
             m->lost = d->lost_ms != 0;
             m->secondary = 0;
+            m->test_waiting = d->drive_test == BD_DRIVE_TEST_WAITING;
             if (d->id == keep) sel = g_local_n;
             g_local_n++;
         }
@@ -19124,6 +19132,7 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_LOCAL_VERIFY), m && m->connected);
     EnableWindow(CTL(ID_LOCAL_OPEN), m && m->connected);
     EnableWindow(CTL(ID_LOCAL_COMPRESS), m && m->connected && !m->secondary);
+    EnableWindow(CTL(ID_LOCAL_TEST), m && (m->connected || m->test_waiting) && !m->secondary && !m->lost);
     EnableWindow(CTL(ID_LOCAL_CHANGED), m != NULL);
     EnableWindow(CTL(ID_LOCAL_EDIT), m != NULL);
     EnableWindow(CTL(ID_LOCAL_LOST), m != NULL);
@@ -19274,7 +19283,7 @@ static void set_star(int64_t source_id, const char *rel, int on)
     if (on)
         swprintf(line, 1600, T(L"Starred %ls. %ls"), w ? w : L"",
                  places ? T(L"The next backup to each extra place copies it there.")
-                        : T(L"Add an extra place on the Starred files tab to give it a second, secondary copy there."));
+                        : T(L"Add an extra place on the Starred files and extra places tab to give it a second, secondary copy there."));
     else
         swprintf(line, 1600, T(L"Unstarred %ls. Its copies in extra places stay there; nothing new of it goes there."), w ? w : L"");
     free(w);
@@ -19298,7 +19307,7 @@ static void toggle_star_selected(void)
     const char *rel = r->rel ? r->rel : "";
     int st = bd_starred(g_cat, r->source_id, rel);
     if (st == 2) {
-        MessageBoxW(g_main, T(L"It is already starred, with a folder above it. Unstar that folder on the Starred files tab to change it."),
+        MessageBoxW(g_main, T(L"It is already starred, with a folder above it. Unstar that folder on the Starred files and extra places tab to change it."),
                     APP_NAME, MB_ICONINFORMATION);
         return;
     }
@@ -19683,7 +19692,7 @@ static void cmd_backup_all(int offer_scan)
     free(dl.items);
     if (!n && tested) {
         MessageBoxW(g_main, T(L"Nothing is backed up to the drives plugged in now: they failed the drive test, or their test data waits "
-                              L"to be read back. Their menus under Local backups say which, and what to do."),
+                              L"to be read back. Right-click each under Local backups to see which, and what to do."),
                     APP_NAME, MB_ICONINFORMATION);
         return;
     }
@@ -19892,6 +19901,7 @@ static void page_command(int id, int code)
     case ID_LOCAL_VERIFY:
     case ID_LOCAL_OPEN:
     case ID_LOCAL_COMPRESS:
+    case ID_LOCAL_TEST:
     case ID_LOCAL_CHANGED:
     case ID_LOCAL_EDIT:
     case ID_LOCAL_LOST: {
@@ -19903,6 +19913,7 @@ static void page_command(int id, int code)
         else if (id == ID_LOCAL_VERIFY) drive_action(mid, 1);
         else if (id == ID_LOCAL_OPEN) drive_action(mid, 6);
         else if (id == ID_LOCAL_COMPRESS) compress_drive_ui(mid);
+        else if (id == ID_LOCAL_TEST) drive_action(mid, 7);
         else if (id == ID_LOCAL_CHANGED) {
             if (show_changed(mid)) back_up_changes(mid);
         }
@@ -23447,6 +23458,34 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             AppendMenuW(pm, MF_STRING, 1, T(L"&Copy"));
             if (TrackPopupMenu(pm, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd, NULL) == 1) detail_copy(row);
             DestroyMenu(pm);
+            return 0;
+        }
+        /* A drive's own menu, as on the header's drive cards, on a right
+         * click (or the menu key) on Local backups or the extra places (UX
+         * review 6: messages send people to "its menu" there). */
+        if (((HWND)wp == CTL(ID_LOCAL_LIST) || (HWND)wp == CTL(ID_PLACE_LIST)) && g_cat && !g_busy && !g_ui_depth) {
+            HWND lvw = (HWND)wp;
+            int x = (int)(short)LOWORD(lp), y = (int)(short)HIWORD(lp), row = ListView_GetNextItem(lvw, -1, LVNI_SELECTED);
+            if (x != -1 || y != -1) {
+                LVHITTESTINFO hi;
+                memset(&hi, 0, sizeof(hi));
+                hi.pt.x = x;
+                hi.pt.y = y;
+                ScreenToClient(lvw, &hi.pt);
+                row = ListView_HitTest(lvw, &hi);
+                if (row >= 0) ListView_SetItemState(lvw, row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            } else {
+                RECT ir;
+                if (row >= 0 && ListView_GetItemRect(lvw, row, &ir, LVIR_BOUNDS)) {
+                    POINT pt = {ir.left + S(20), ir.bottom};
+                    ClientToScreen(lvw, &pt);
+                    x = pt.x;
+                    y = pt.y;
+                }
+            }
+            int r = row >= 0 ? lv_index(lvw, row) : -1;
+            int local = lvw == CTL(ID_LOCAL_LIST);
+            if (r >= 0 && r < (local ? g_local_n : g_place_n)) drive_popup(local ? g_local_rows[r].id : g_place_rows[r].id, x, y);
             return 0;
         }
         if (((HWND)wp == g_tree || (HWND)wp == g_list || (HWND)wp == g_files) && g_cat && !g_busy && !g_ui_depth) {

@@ -1235,8 +1235,12 @@ static class Shots {
         DialogStep("tab-2-back-up-to-blue-the-preview", "ID_NEXT_BACKUP", true);
         Tab(2);
         if (ListSelect("ID_LOCAL_LIST", "Blue")) {
+            // Its own menu on a right click, and Test the drive... beside
+            // the other buttons (UX review 6: messages point to both).
+            ContextMenu("tab-3-right-click-blue", "ID_LOCAL_LIST", "SysListView32");
             DialogStep("tab-3-name-and-where-it-is-kept", "ID_LOCAL_EDIT", true);
             DialogStep("tab-3-compress-copies", "ID_LOCAL_COMPRESS", true);
+            DialogStep("tab-3-test-the-drive", "ID_LOCAL_TEST", true);
             DialogStep("tab-3-mark-lost-or-broken", "ID_LOCAL_LOST", true);
             DialogStep("tab-3-files-changed-since", "ID_LOCAL_CHANGED", true);
         }

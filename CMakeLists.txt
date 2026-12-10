@@ -313,6 +313,10 @@ if(BRODALF_BUILD_TESTS)
                              --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
                              --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
             set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
+            # Every button, menu item and tab a message of the window app
+            # sends people to is there (tests/message_targets.py).
+            add_test(NAME message_targets
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/message_targets.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

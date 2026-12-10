@@ -133,6 +133,7 @@ import random
 import shutil
 import stat
 import subprocess
+import re
 import sys
 import time
 
@@ -1612,6 +1613,18 @@ def materialize(case, base, shown, content, mtimes):
 LASTING_AT_END = ("power", "names", "journal", "drive-power", "drive-journal")
 
 
+
+HIDDEN_PART = re.compile(r"[A-Za-z2-7]{24}(\.bdenc)?$")
+
+
+def moved_aside_to(q):
+    """Whether q may be where a copy found damaged was moved aside: under
+    .versions, or on a drive that hides names a path of hidden names."""
+    if "/.versions/" in "/" + q.replace("\\", "/").lower():
+        return True
+    parts = q.replace("\\", "/").split("/")
+    return "BRODALF" in parts and all(HIDDEN_PART.match(x) for x in parts[parts.index("BRODALF") + 2:])
+
 def check_state(case, base, k, variant, shown, content, setter, level=1, run=None, ctx=None):
     """The checks after one cut. Returns a list of problems. run is the run
     cut: the first one (level 1) or a run again (level 2), which gets
@@ -1673,6 +1686,9 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
             if now.get(p) != h and b == "drive" and os.path.basename(p) == "BRODALF.media" and \
                     any(now.get(p + s) == h for s in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
                 continue  # a damaged drive ID file set aside, kept, when told to set the drive up again
+            if p not in now and b == "drive" and any(v == h and q not in at_cut[b] and moved_aside_to(q)
+                                                    for q, v in now.items()):
+                continue  # a copy found damaged, moved aside whole under .versions, so the good one goes back to its place
             if p not in now:
                 bad.append("%s/%s, there after the cut, is gone" % (b, p))
             elif now[p] != h:

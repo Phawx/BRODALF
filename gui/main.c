@@ -3136,6 +3136,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"root there.")},
     {"source file missing, scan again: %p", N_(L"Gone from its folder while backing up; scan again: %ls")},
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
+    {"the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %p",
+     N_(L"Repaired: the copy found damaged was moved aside (under .versions on the drive), and the good copy goes back to its place: %ls")},
+    {"the drive did not confirm that the damaged copy of %p was moved aside; the good copy goes alongside it",
+     N_(L"The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it.")},
+    {"cannot move the damaged copy of %p aside: %e; the good copy goes alongside it",
+     N_(L"Could not move the damaged copy of %ls aside (%ls), so the good copy goes alongside it.")},
+    {"cannot move the damaged copy of %p aside; the good copy goes alongside it",
+     N_(L"Could not move the damaged copy of %ls aside, so the good copy goes alongside it.")},
     {"the copy is there again as it was, so it counts again: %p", N_(L"The copy is there again as it was, so it counts again: %ls")},
     {"the folder %p has the name of BRODALF's own folder on the drives; its new copies go to %p instead",
      N_(L"The folder %ls has the name of BRODALF's own folder on the drives, so its new copies go to %ls instead.")},
@@ -3897,7 +3905,7 @@ static bd_status run_backup_many(job *j)
         if (s == BD_OK) s = first_err;
     }
     g_job_dest[0] = 0;
-    int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, need_key = 0, roots_out = 0,
+    int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
             no_catalog = 0, no_list = 0, damaged = 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
@@ -3914,6 +3922,7 @@ static bd_status run_backup_many(job *j)
         no_room_bytes += bs[i].bytes_no_room;
         if (bs[i].files_bigger_than_drives > j->bigger) j->bigger = bs[i].files_bigger_than_drives;
         alongside += bs[i].copies_alongside;
+        repaired += bs[i].copies_repaired;
         if (bs[i].files_in_use > j->in_use) j->in_use = bs[i].files_in_use;
         media_name(j->many[i], name, 600);
         format_bytes(bs[i].bytes_copied, size, 64);
@@ -3959,6 +3968,10 @@ static bd_status run_backup_many(job *j)
             (long long)no_list);
     if (alongside)
         say(j, T(L" %lld went alongside an older copy (under .versions): nothing there was overwritten."), (long long)alongside);
+    if (repaired)
+        say(j, TN(repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
+                  L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
+            (long long)repaired);
     if (no_room) {
         format_bytes(no_room_bytes, size, 64);
         say(j, TN(no_room, L" %lld copy (%ls) did not fit and waits for another drive.", L" %lld copies (%ls) did not fit and wait for another drive."),
@@ -4118,6 +4131,10 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.copies_alongside)
                 say(j, T(L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten."),
                     (long long)bs.copies_alongside);
+            if (bs.copies_repaired)
+                say(j, TN(bs.copies_repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
+                          L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
+                    (long long)bs.copies_repaired);
             if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
             if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
             if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
@@ -17790,6 +17807,10 @@ static void fill_next(void)
                             L"The next backup to this drive copies %lld files (%ls): %lld new, %lld changed. A changed file goes "
                             L"alongside its older copy; nothing on the drive is overwritten."),
                      (long long)pv.files_to_copy, a, (long long)pv.files_new, (long long)pv.files_changed);
+            if (pv.files_to_copy && pv.files_again)
+                wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first.",
+                            L" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."),
+                     (long long)pv.files_again);
             if (pv.free_bytes >= 0) {
                 format_bytes(pv.free_bytes, b, 64);
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));

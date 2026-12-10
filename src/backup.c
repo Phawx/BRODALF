@@ -4,7 +4,11 @@
  * plain files in their folders, readable without BRODALF. Nothing on a
  * drive is ever overwritten, moved or deleted: a new version of a file
  * whose older version is already at that path goes alongside it, under
- * .versions/<root name>/<folder>/<name>.v<N><ext>. Every copy is written
+ * .versions/<root name>/<folder>/<name>.v<N><ext>. The one exception: a
+ * copy a check found damaged is moved aside (renamed, never changed) to
+ * .versions/.../<name>.damaged<ext>, so the good copy written again goes
+ * back to its usual place, where anyone copying the drive by hand finds
+ * it. Every copy is written
  * to a temp name, checked against the catalog hash, synced, and only then
  * given its name, so a failed write never leaves a file that looks good.
  *
@@ -177,7 +181,7 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     "SELECT id, path_on_media, stored_size, encrypted FROM copies"
     " WHERE version_id=? AND media_id=? AND state='missing'",
     /* SQL_AT_PATH: dest_prepare */
-    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash FROM copies c"
+    "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, c.state='bad' FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
 };
 
@@ -303,6 +307,29 @@ static char *alongside_path(backup_sql *sq, bd_store *store, const char *dest_re
         if (k == 1) snprintf(tag, sizeof(tag), "v%lld", (long long)version_no);
         else snprintf(tag, sizeof(tag), "v%lld-%d", (long long)version_no, k);
         char *plain = versions_rel_path(dest_rel, tag);
+        char *rel = plain ? on_drive(store, plain) : NULL;
+        free(plain);
+        if (!rel) return NULL;
+        bd_remote_stat st;
+        int r = store->ops->stat(store, rel, &st);
+        if (r == 1 && !path_claimed(sq, store->media_id, rel)) return rel;
+        free(rel);
+        if (r < 0) return NULL;
+    }
+    return NULL;
+}
+
+/* A free name under .versions for the file at dest_rel (its plain path)
+ * with a tag instead of vN: <stem>.<tag><ext>, or <tag>-2 and so on when
+ * that name is taken. What comes back is as on the drive; NULL when the
+ * drive cannot be read. */
+static char *tagged_free_path(backup_sql *sq, bd_store *store, const char *dest_rel, const char *tag)
+{
+    for (int k = 1; k < 1000; k++) {
+        char t[48];
+        if (k == 1) snprintf(t, sizeof(t), "%s", tag);
+        else snprintf(t, sizeof(t), "%s-%d", tag, k);
+        char *plain = versions_rel_path(dest_rel, t);
         char *rel = plain ? on_drive(store, plain) : NULL;
         free(plain);
         if (!rel) return NULL;
@@ -541,6 +568,7 @@ typedef struct {
     const char *orig;
     FILE *out;  /* open while the copy is written */
     int failed, alongside, sealed;
+    int repaired; /* goes back to its usual place, where a copy found damaged was moved aside */
     int64_t bytes;
 } pending_copy;
 
@@ -1109,7 +1137,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         goto drop;
     }
     int64_t row_copy = 0, row_version = 0, row_size = 0;
-    int row_missing = 0, row_sealed = 0;
+    int row_missing = 0, row_sealed = 0, row_bad = 0;
     char row_hash[BD_HASH_HEX_LEN + 1] = "";
     sqlite3_stmt *q = sql_get(sq, SQL_AT_PATH);
     if (q) {
@@ -1122,6 +1150,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             row_size = sqlite3_column_int64(q, 3);
             row_sealed = sqlite3_column_int(q, 4);
             snprintf(row_hash, sizeof(row_hash), "%s", (const char *)sqlite3_column_text(q, 5));
+            row_bad = sqlite3_column_int(q, 6);
         }
         sql_done(q);
     }
@@ -1148,7 +1177,37 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             }
         } else {
             use_main = 1;
+            /* Its damaged copy was moved aside by a backup that then
+             * could not write the good one. */
+            if (row_copy && row_bad) p->repaired = 1;
         }
+    } else if (row_copy && row_bad && row_version == it->version_id) {
+        /* This version's own copy is here, and a check found it damaged.
+         * Writing the good copy alongside would leave the damaged file
+         * where anyone copying the drive by hand (or following the
+         * recovery sheet) takes it. So the damaged file is moved aside,
+         * whole, to .versions as <name>.damaged<ext>, and the good copy
+         * goes back to the usual place. Nothing is deleted or changed. If
+         * the move cannot be done, the good copy goes alongside as
+         * before. A cut after the move leaves the usual place empty, and
+         * the copy recorded there (damaged) is written again there next
+         * time. */
+        char *aside = tagged_free_path(sq, store, main_rel, "damaged");
+        int mv = aside ? store->ops->move(store, main_disk, aside, 0) : -1;
+        const char *shown = store->hide_names ? it->orig : main_rel;
+        if (mv == 0) {
+            use_main = 1;
+            p->repaired = 1;
+            bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %s",
+                    shown);
+        } else if (mv == -2) {
+            bd_logf(log, log_ctx, "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
+                    shown);
+        } else {
+            bd_logf(log, log_ctx, "cannot move the damaged copy of %s aside%s%s; the good copy goes alongside it", shown,
+                    aside ? ": " : "", aside ? store->err : "");
+        }
+        free(aside);
     } else if (!row_copy && !tracked_by_case(sq, media_id, it, main_disk)) {
         /* A file the catalog does not know, probably written by a backup
          * whose catalog was never saved. If it is exactly this version, it
@@ -1353,6 +1412,7 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     stats->bytes_copied += p->bytes;
     if (it->efs && !p->sealed) stats->files_efs_plain++;
     if (p->alongside) stats->copies_alongside++;
+    if (p->repaired) stats->copies_repaired++;
 }
 
 static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
@@ -2432,11 +2492,14 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                            " COALESCE(SUM(t.enc),0), COALESCE(SUM(t.enc*t.size),0),"
                            " COALESCE(SUM(t.big),0), COALESCE(SUM(t.big*t.size),0),"
                            " COALESCE(SUM(t.big*t.enc),0), COALESCE(SUM(t.big*t.enc*t.size),0),"
-                           " COALESCE(SUM(CASE WHEN t.big=0 AND t.enc=0 AND ?5=0 THEN t.holes ELSE 0 END),0) FROM (SELECT size, older, enc, holes,"
+                           " COALESCE(SUM(CASE WHEN t.big=0 AND t.enc=0 AND ?5=0 THEN t.holes ELSE 0 END),0), COALESCE(SUM(t.again),0)"
+                           " FROM (SELECT size, older AND NOT again AS older, enc, holes, again,"
                            "  ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4 AS big FROM ("
                            " SELECT v.size AS size,"
                            " EXISTS(SELECT 1 FROM copies oc JOIN versions ov ON ov.id=oc.version_id"
                            "   WHERE ov.node_id=n.id AND oc.media_id=?1) AS older,"
+                           " EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=v.id AND rc.media_id=?1"
+                           "   AND rc.state IN ('bad','missing')) AS again,"
                            " " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
                            "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes"
@@ -2464,6 +2527,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         big_sealed_files = sqlite3_column_int64(q, 7);
         big_sealed_bytes = sqlite3_column_int64(q, 8);
         holes = sqlite3_column_int64(q, 9); /* in plain copies */
+        out->files_again = sqlite3_column_int64(q, 10);
+        out->files_new = out->files_to_copy - out->files_changed - out->files_again;
     }
     /* Holes take no room on a drive that keeps them. */
     if (!drive_keeps_holes(root)) holes = 0;

@@ -2008,6 +2008,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         j_int("bytes_to_copy", p->bytes_to_copy);
         j_int("files_new", p->files_new);
         j_int("files_changed", p->files_changed);
+        j_int("files_again", p->files_again);
         j_int("free_bytes", p->free_bytes);
         j_bool("free_is_current", p->free_is_current);
         j_int("reserve_bytes", p->reserve_bytes);
@@ -2036,9 +2037,13 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     if (label) printf("%s:\n", label);
     print_scan_age(p->last_scan_ms, p->files_to_copy == 0 && p->roots_left_out == 0, p->roots_left_out);
     if (cat && p->roots_left_out) bd_list_roots_left_out(cat, 0, print_left_out, NULL, NULL);
-    printf("to copy: %lld files (%s): %lld new to this drive, %lld changed since their copy here\n",
+    printf("to copy: %lld files (%s): %lld new to this drive, %lld changed since their copy here",
            (long long)p->files_to_copy, size, (long long)p->files_new, (long long)p->files_changed);
+    if (p->files_again) printf(", %lld whose copy here was found missing or damaged", (long long)p->files_again);
+    putchar('\n');
     if (p->files_changed) puts("changed files go alongside their older copies, under .versions; nothing is overwritten");
+    if (p->files_again)
+        puts("copies found missing or damaged are written again at their place; a damaged one is moved aside first, under .versions");
     if (p->free_bytes >= 0) {
         char res[32];
         human_bytes(p->free_bytes, free_s, sizeof(free_s));
@@ -2910,6 +2915,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
         j_int("copies_alongside", bs->copies_alongside);
+        j_int("copies_repaired", bs->copies_repaired);
         j_int("files_rehashed", bs->files_rehashed);
         j_int("files_online_only", bs->files_online_only);
         j_int("files_too_big", bs->files_too_big);
@@ -2945,6 +2951,10 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     if (bs->copies_alongside)
         printf("%lld went alongside an older copy (under .versions), so nothing was overwritten\n",
                (long long)bs->copies_alongside);
+    if (bs->copies_repaired)
+        printf("%lld damaged cop%s repaired: the good cop%s back at %s place, the damaged file%s moved aside under .versions\n",
+               (long long)bs->copies_repaired, bs->copies_repaired == 1 ? "y" : "ies", bs->copies_repaired == 1 ? "y is" : "ies are",
+               bs->copies_repaired == 1 ? "its" : "their", bs->copies_repaired == 1 ? "" : "s");
     if (bs->files_rehashed)
         printf("%lld had changed since the scan and were backed up as they are now\n", (long long)bs->files_rehashed);
     if (bs->folders_made)
@@ -3176,6 +3186,7 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->files_bigger_than_drives = first->files_bigger_than_drives;
     bs->bytes_bigger_than_drives = first->bytes_bigger_than_drives;
     bs->copies_alongside += first->copies_alongside;
+    bs->copies_repaired += first->copies_repaired;
     bs->files_rehashed += first->files_rehashed;
     bs->files_online_only = first->files_online_only;
     bs->files_need_passphrase = first->files_need_passphrase;

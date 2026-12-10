@@ -89,6 +89,7 @@ import shutil
 import stat
 import struct
 import subprocess
+import re
 import sys
 import time
 
@@ -777,6 +778,18 @@ def torn_ok(case, variant):
     return variant == "noflush" or (case.scen.name == "compress" and variant != "kill")
 
 
+
+HIDDEN_PART = re.compile(r"[A-Za-z2-7]{24}(\.bdenc)?$")
+
+
+def moved_aside_to(q):
+    """Whether q may be where a copy found damaged was moved aside: under
+    .versions, or on a drive that hides names a path of hidden names."""
+    if "/.versions/" in "/" + q.replace("\\", "/").lower():
+        return True
+    parts = q.replace("\\", "/").split("/")
+    return "BRODALF" in parts and all(HIDDEN_PART.match(x) for x in parts[parts.index("BRODALF") + 2:])
+
 def check_state(case, wpc, wdr, k, variant, st, shown):
     """The checks after one cut. Returns a list of problems."""
     env = case.env
@@ -909,6 +922,9 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
             if now.get(p) != h and lb == "DRIVE" and p.rsplit("/", 1)[-1].lower() == "brodalf.media" and \
                     any(now.get(p + x) == h for x in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
                 continue  # a damaged drive ID file set aside, kept, when told to set the drive up again
+            if p not in now and lb == "DRIVE" and any(v == h and q not in at_cut[lb] and moved_aside_to(q)
+                                                       for q, v in now.items()):
+                continue  # a copy found damaged, moved aside whole under .versions, so the good one goes back to its place
             if p not in now:
                 bad.append("%s/%s, there after the cut, is gone" % (lb.lower(), p))
             elif now[p] != h:

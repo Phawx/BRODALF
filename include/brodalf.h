@@ -943,6 +943,9 @@ typedef struct {
     int64_t files_no_room;    /* did not fit: they wait for another drive */
     int64_t bytes_no_room;
     int64_t copies_alongside; /* written under .versions because the usual place held an older version or a file BRODALF did not write */
+    /* Copies a check found damaged, written again at their usual place; the
+     * damaged file was moved aside, under .versions as <name>.damaged<ext>. */
+    int64_t copies_repaired;
     int64_t files_rehashed;   /* changed since the scan: read again, recorded as a new version and copied */
     int64_t files_in_use;     /* another program had them open (counted in files_failed too) */
     int64_t files_online_only; /* cloud files not on this PC: not copied, so as not to download them */
@@ -1050,6 +1053,8 @@ typedef struct {
     int64_t bytes_to_copy;
     int64_t files_new;         /* of those, none of its versions is on the drive */
     int64_t files_changed;     /* of those, an older version is: the new one goes alongside it */
+    int64_t files_again;       /* of those, this version's copy there was found missing or damaged: written again
+                                * at its place (a damaged one is moved aside first); not counted in files_new or files_changed */
     int64_t free_bytes;        /* now when plugged in, else as last seen; -1 unknown */
     int free_is_current;       /* read just now */
     int64_t reserve_bytes;     /* kept free on every drive for the catalog's copies */

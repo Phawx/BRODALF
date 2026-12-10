@@ -846,8 +846,29 @@ static void test_moves_guard_and_progress(void)
     write_file(at(p), "file 20, first versioX");
     REQUIRE_OK(bd_media_verify(cat, d1, 0, &cs, quiet, NULL), cat);
     CHECK(cs.rehashed == 60 && cs.bad == 1);
+    {
+        /* The damaged copy is written again, not counted as a change. */
+        bd_backup_preview_info pv0;
+        REQUIRE_OK(bd_backup_preview(cat, d1, 0, &pv0), cat);
+        CHECK(pv0.files_to_copy == 1 && pv0.files_again == 1 && pv0.files_changed == 0 && pv0.files_new == 0);
+    }
     REQUIRE_OK(bd_backup(cat, d1, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 1);
+    /* The good copy goes back to its usual place; the damaged file is moved
+     * aside, whole, under .versions. */
+    CHECK(bs.copies_repaired == 1 && bs.copies_alongside == 0);
+    CHECK(file_equals(at(p), "file 20, first version"));
+    {
+        char aside[1200];
+        snprintf(aside, sizeof(aside), "g/d1/BRODALF/%s/.versions/Work/keep/f20.damaged.txt", bd_catalog_uuid(cat));
+        CHECK(file_equals(at(aside), "file 20, first versioX"));
+    }
+    {
+        sqlite3_stmt *q;
+        CHECK(sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE state<>'ok'", -1, &q, NULL) == SQLITE_OK);
+        CHECK(sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 0) == 0);
+        sqlite3_finalize(q);
+    }
     bd_catalog_set_progress(cat, NULL, NULL);
 
     /* A second drive: it would take everything, and it has room. */

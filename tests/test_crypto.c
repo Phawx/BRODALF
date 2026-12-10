@@ -665,7 +665,9 @@ int main(void)
     CHECK(file_equals(at("c.brodalf"), saved, (size_t)saved_n) && !exists(at("c.brodalf.saving")));
     bd_test_random_fail = 0;
     REQUIRE_OK(bd_backup(cat, vault, 0, &bs, quiet, NULL), cat);
-    CHECK(bs.files_copied == 3 && bs.files_failed == 0 && bs.copies_alongside == 3);
+    /* secret.txt goes alongside; the two damaged copies were moved aside
+     * by the run that failed, and are written again at their places. */
+    CHECK(bs.files_copied == 3 && bs.files_failed == 0 && bs.copies_alongside == 1 && bs.copies_repaired == 2);
     REQUIRE_OK(bd_media_check(cat, vault, &cs, quiet, NULL), cat);
     CHECK(cs.bad == 0 && cs.missing == 0 && cs.ok == cs.copies);
 

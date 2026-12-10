@@ -246,6 +246,87 @@ static void test_recovery_key(void)
     bd_catalog_close(cat);
 }
 
+/* The recovery key kept in an encrypted database file (UX review 3): the
+ * sheet can be made again with the same key; a plain file never keeps it;
+ * it survives a recovery from a drive; it opens only beside its own
+ * recovery block. */
+static void test_kept_recovery_key(void)
+{
+    char key[BD_RECOVERY_KEY_SIZE], key2[BD_RECOVERY_KEY_SIZE], got[BD_RECOVERY_KEY_SIZE], v[512], old_kept[512];
+    write_file(at("kk/src/note.txt"), "kept");
+    bd_mkdirs(at("kk/vault"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("kk/k.brodalf"), &cat), NULL);
+    int64_t src, vault;
+    REQUIRE_OK(bd_source_add(cat, at("kk/src"), &src), cat);
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS), cat);
+    REQUIRE_OK(bd_media_init(cat, at("kk/vault"), "Vault", BD_MEDIA_ENCRYPTED, &vault), cat);
+
+    /* A plain database file: the key is never kept. */
+    REQUIRE_OK(bd_catalog_make_recovery_key(cat, key), cat);
+    CHECK(!bd_catalog_has_kept_recovery_key(cat) && !bd_setting_get(cat, "recovery_key_kept", v, sizeof(v)));
+    CHECK(bd_catalog_kept_recovery_key(cat, got) == BD_ERR_INVALID && got[0] == 0);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!contains(at("kk/k.brodalf"), key));
+    /* Encrypting the file afterwards cannot keep a key it never saw. */
+    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 1), cat);
+    CHECK(!bd_catalog_has_kept_recovery_key(cat));
+
+    /* Made while the file is encrypted: kept, and the same key comes back. */
+    REQUIRE_OK(bd_catalog_make_recovery_key(cat, key2), cat);
+    CHECK(bd_catalog_has_kept_recovery_key(cat));
+    REQUIRE_OK(bd_catalog_kept_recovery_key(cat, got), cat);
+    CHECK(strcmp(got, key2) == 0);
+    CHECK(bd_setting_get(cat, "recovery_key_kept", v, sizeof(v)) && !strstr(v, key2));
+    bd_catalog_lock_key(cat);
+    CHECK(bd_catalog_has_kept_recovery_key(cat)); /* told without the passphrase */
+    CHECK(bd_catalog_kept_recovery_key(cat, got) == BD_ERR_PASSPHRASE && got[0] == 0);
+    REQUIRE_OK(bd_catalog_unlock(cat, PASS), cat);
+
+    /* A new passphrase keeps it; saved and opened again, it is there. */
+    REQUIRE_OK(bd_catalog_set_passphrase(cat, PASS2), cat);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, vault), cat);
+    char backup[1400];
+    snprintf(backup, sizeof(backup), "kk/vault/BRODALF/%s/catalog-r%08lld.brodalf", bd_catalog_uuid(cat),
+             (long long)bd_catalog_revision(cat));
+    bd_catalog_close(cat);
+    CHECK(!contains(at("kk/k.brodalf"), key2));
+    REQUIRE_OK(bd_catalog_open_with(at("kk/k.brodalf"), PASS2, &cat), NULL);
+    REQUIRE_OK(bd_catalog_kept_recovery_key(cat, got), cat);
+    CHECK(strcmp(got, key2) == 0);
+    bd_catalog_close(cat);
+
+    /* Recovered from the drive, with the recovery key itself: still kept. */
+    CHECK(!contains(at(backup), key2));
+    REQUIRE_OK(bd_catalog_recover(at(backup), at("kk/new.brodalf")), NULL);
+    REQUIRE_OK(bd_catalog_open_with_recovery(at("kk/new.brodalf"), key2, &cat), NULL);
+    CHECK(bd_catalog_has_kept_recovery_key(cat));
+    REQUIRE_OK(bd_catalog_kept_recovery_key(cat, got), cat);
+    CHECK(strcmp(got, key2) == 0);
+    /* And the sheet made again carries that same key. */
+    REQUIRE_OK(bd_write_recovery_sheet(cat, at("kk/again.html"), got), cat);
+    CHECK(contains(at("kk/again.html"), key2));
+
+    /* A kept key left from another recovery key (a BRODALF from before
+     * this, which knows nothing of it, made a new one) opens nothing. */
+    CHECK(bd_setting_get(cat, "recovery_key_kept", old_kept, sizeof(old_kept)));
+    REQUIRE_OK(bd_catalog_make_recovery_key(cat, key), cat);
+    CHECK(bd_setting_set(cat, "recovery_key_kept", old_kept) == 0);
+    CHECK(bd_catalog_kept_recovery_key(cat, got) == BD_ERR_INVALID && got[0] == 0);
+
+    /* The file no longer encrypted: the kept key goes with it. */
+    REQUIRE_OK(bd_catalog_make_recovery_key(cat, key), cat);
+    CHECK(bd_catalog_has_kept_recovery_key(cat));
+    REQUIRE_OK(bd_catalog_set_file_encrypted(cat, 0), cat);
+    CHECK(!bd_catalog_has_kept_recovery_key(cat) && !bd_setting_get(cat, "recovery_key_kept", v, sizeof(v)));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("kk/new.brodalf"), &cat), NULL);
+    CHECK(!bd_setting_get(cat, "recovery_key_kept", v, sizeof(v)));
+    bd_catalog_close(cat);
+}
+
 /* ---- Hidden names on an encrypted drive -------------------------------- */
 
 typedef struct { int files, dirs, plain_named, odd; } hidden_walk;
@@ -295,7 +376,8 @@ static int media_hidden_cb(void *ctx, const bd_media_info *m)
 /* The settings a change of keys touches, as one string, to compare. */
 static void key_settings(bd_catalog *cat, char *out, size_t cap)
 {
-    static const char *const keys[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog"};
+    static const char *const keys[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
+                                       "recovery_key_kept"};
     size_t n = 0;
     out[0] = '\0';
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
@@ -623,6 +705,7 @@ int main(void)
     CHECK(!bd_catalog_file_needs_passphrase(at("c.brodalf")));
     bd_catalog_close(cat);
     test_recovery_key();
+    test_kept_recovery_key();
     test_keys_snapshot();
     test_hidden_names();
 

@@ -3086,7 +3086,7 @@ bd_status bd_scan(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *lo
 struct disk_seen {
     char *key;
     int rc;
-    char model[128], serial[128];
+    char model[128], serial[128], volume_serial[64];
     int64_t disk_bytes;
 };
 
@@ -3101,8 +3101,8 @@ void bd_scan_forget_disks(bd_catalog *cat)
 }
 
 /* The disk each backup root is on (root_disks): a drive on the same disk
- * does not count as a copy. Only the disk's identity (model, serial, size)
- * is read, no health, and once per volume while the catalog is open: a
+ * does not count as a copy. Only the disk's identity (model, serial, size,
+ * and the volume's serial number for a disk that does not tell its own) is read, no health, and once per volume while the catalog is open: a
  * volume that is not as it was (another disk at the same drive letter) is
  * read again. A row is written only when it changes. */
 static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
@@ -3110,9 +3110,9 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     typedef struct { int64_t id; char *path; } src;
     const src *list = roots;
     sqlite3_stmt *put = NULL, *get = NULL;
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms) VALUES(?,?,?,?,?)",
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms, volume_serial) VALUES(?,?,?,?,?,?)",
                            -1, &put, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes FROM root_disks WHERE source_id=?", -1, &get, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes, volume_serial FROM root_disks WHERE source_id=?", -1, &get, NULL) != SQLITE_OK) {
         sqlite3_finalize(put);
         return;
     }
@@ -3135,6 +3135,7 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
                 snprintf(now.serial, sizeof(now.serial), "%s", hw.serial);
                 now.disk_bytes = hw.disk_bytes;
             }
+            if (now.rc == 0) snprintf(now.volume_serial, sizeof(now.volume_serial), "%s", hw.volume_serial);
             d = &now;
             struct disk_seen *more = keyed ? realloc(cat->disks_seen, (cat->n_disks_seen + 1) * sizeof(*more)) : NULL;
             if (more) {
@@ -3144,17 +3145,19 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
                 if (more[cat->n_disks_seen].key) d = &more[cat->n_disks_seen++];
             }
         }
-        int known = d->rc == 0 && d->serial[0];
+        int known = d->rc == 0 && d->serial[0], vol = d->rc == 0 && d->volume_serial[0];
         /* As the row has it already: nothing to write. */
         sqlite3_reset(get);
         sqlite3_bind_int64(get, 1, list[i].id);
         if (sqlite3_step(get) == SQLITE_ROW) {
             const char *m = (const char *)sqlite3_column_text(get, 0), *sn = (const char *)sqlite3_column_text(get, 1);
+            const char *vs = (const char *)sqlite3_column_text(get, 3);
             int null_bytes = sqlite3_column_type(get, 2) == SQLITE_NULL;
             int64_t b = sqlite3_column_int64(get, 2);
             int same = known ? m && sn && strcmp(m, d->model) == 0 && strcmp(sn, d->serial) == 0 &&
                                    (d->disk_bytes >= 0 ? !null_bytes && b == d->disk_bytes : null_bytes)
                              : !m && !sn && null_bytes;
+            if (same) same = vol ? vs && strcmp(vs, d->volume_serial) == 0 : !vs;
             sqlite3_reset(get);
             if (same) continue;
         }
@@ -3172,6 +3175,8 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
             sqlite3_bind_null(put, 4);
         }
         sqlite3_bind_int64(put, 5, bd_now_ms());
+        if (vol) sqlite3_bind_text(put, 6, d->volume_serial, -1, SQLITE_TRANSIENT);
+        else sqlite3_bind_null(put, 6);
         sqlite3_step(put);
     }
     sqlite3_finalize(put);

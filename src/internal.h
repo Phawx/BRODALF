@@ -222,8 +222,16 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 /* SQL: the physical disk a drive is on, as last read: two drives that are
  * partitions of one disk share it, and count as one copy. A drive whose
  * disk cannot be told is a disk of its own. */
+/* SQL: where a drive or backup root is, to tell two that one disk failure
+ * would lose together: its physical disk when the disk's serial number
+ * can be read; else the volume it is on, by the volume's serial number (two
+ * folders on one volume, the case where the disk says nothing about itself,
+ * UX review 5). NULL when neither can be told. */
+#define BD_SQL_VOL_KEY(h)                                                                                     \
+    "COALESCE(" BD_SQL_HW_KEY(h) ", CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4"              \
+    " AND trim(" h ".volume_serial,'0- ')<>'' THEN 'v:'||upper(trim(" h ".volume_serial)) END)"
 #define BD_SQL_DISK(mid) \
-    "COALESCE((SELECT " BD_SQL_HW_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
+    "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
 /* How many distinct disks hold the copies c (an aggregate). */
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
 /* Work out again which drives do not count by their disk (temp.uncounted). */

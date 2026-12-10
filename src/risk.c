@@ -86,7 +86,10 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
         memset(stats, 0, sizeof(*stats));
         if (sqlite3_prepare_v2(cat->db,
                                FILES_CTE "SELECT (SELECT COUNT(*) FROM f), COUNT(*), COALESCE(SUM(cp=0),0),"
-                                         " COALESCE(SUM(size),0) FROM r",
+                                         " COALESCE(SUM(size),0),"
+                                         " COALESCE(SUM(CASE WHEN cp=0 AND oo<>2 THEN EXISTS(SELECT 1 FROM copies c"
+                                         "  JOIN temp.uncounted uc ON uc.media_id=c.media_id JOIN media um ON um.id=c.media_id"
+                                         "  WHERE c.version_id=r.v AND c.state='ok' AND um.retired_ms IS NULL) ELSE 0 END),0) FROM r",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "count files at risk");
         bind_target(q, &t, source_id);
@@ -95,6 +98,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
             stats->files_at_risk = sqlite3_column_int64(q, 1);
             stats->files_no_copy = sqlite3_column_int64(q, 2);
             stats->bytes_at_risk = sqlite3_column_int64(q, 3);
+            stats->files_uncounted_only = sqlite3_column_int64(q, 4);
         }
         sqlite3_finalize(q);
         /* Deleted files (their last version) and older versions. */

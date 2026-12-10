@@ -255,6 +255,15 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
  * on the drives afterwards (bd_catalog_copy_to_media), so they get it. */
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
+/* While the database file itself is encrypted (bd_catalog_set_file_encrypted),
+ * the recovery key is kept in it too, sealed with the encryption key, so a
+ * recovery sheet can be made again with the same key and nobody has to keep
+ * track of it but the sheet. A plain database file never keeps it.
+ * bd_catalog_has_kept_recovery_key: 1 if this one keeps it (no passphrase
+ * needed to tell). bd_catalog_kept_recovery_key: the key, the catalog
+ * unlocked. */
+int bd_catalog_has_kept_recovery_key(bd_catalog *cat);
+bd_status bd_catalog_kept_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE]);
 /* Case, dashes and spaces do not matter. BD_ERR_PASSPHRASE if wrong. */
 bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key);
 /* 1 if the file at path is an encrypted catalog that a recovery key opens
@@ -2016,7 +2025,8 @@ typedef struct {
 typedef struct {
     int64_t files_total;    /* live files in the catalog (or the source) */
     int64_t files_at_risk;  /* short of the target */
-    int64_t files_no_copy;  /* no good copy of the current version anywhere */
+    int64_t files_no_copy;  /* no good copy of the current version that counts (files_uncounted_only of them have one
+                               that does not) */
     int64_t bytes_at_risk;
     /* Files deleted from their folder, and older versions of files, whose
      * copies BRODALF still tracks: those with a good copy, and of them those
@@ -2029,6 +2039,11 @@ typedef struct {
      * (bd_source_info.last_scan_ms 0): the files they hold are not all in
      * the catalog yet, so the counts above say nothing of them. */
     int64_t roots_not_scanned;
+    /* Of files_no_copy, those with a good copy of the current version only
+     * on a drive that does not count (bd_media_info.uncounted: on the same
+     * disk as a backup root, failing, cloned, failing its drive test), not
+     * lost (UX review 5: "no copy at all" was not true of them). */
+    int64_t files_uncounted_only;
 } bd_risk_stats;
 
 typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);

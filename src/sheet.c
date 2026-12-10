@@ -262,9 +262,13 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
             fputs("<p class=\"key\">", f);
             put_html(f, recovery_key);
             fputs("</p>\n<p>This key opens the catalog and every encrypted drive, like the passphrase. Anyone who has it can "
-                  "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC. "
-                  "Making a new recovery sheet replaces this key.</p>\n"
-                  "<p>To recover with this key, use a drive whose database copy has it: the list of drives below says "
+                  "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC. ", f);
+            fputs((key_new ? bd_catalog_file_encrypted(cat) : bd_catalog_has_kept_recovery_key(cat))
+                      ? "The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
+                        "Making a new recovery key replaces it.</p>\n"
+                      : "Making a new recovery key replaces this key.</p>\n",
+                  f);
+            fputs("<p>To recover with this key, use a drive whose database copy has it: the list of drives below says "
                   "which. Each drive gets one at its next backup. A copy written before this key opens with the "
                   "passphrase or key the database had then.</p>\n",
                   f);

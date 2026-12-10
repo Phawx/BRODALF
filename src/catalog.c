@@ -230,7 +230,7 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS root_disks("
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
-    "  read_ms INTEGER NOT NULL);"
+    "  read_ms INTEGER NOT NULL, volume_serial TEXT);"
     /* Files whose contents changed while a backup copied them, and how
      * often, across runs: twice is a file another program keeps writing
      * (backup.c). Earlier versions of BRODALF do not know this table and
@@ -676,6 +676,9 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT limit_bytes FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN limit_bytes INTEGER"},
         /* Schema 8 (0.8.0) lacks this. */
         {"SELECT hide_names FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN hide_names INTEGER NOT NULL DEFAULT 0"},
+        /* Before 0.19.0 a root's disk was told only by its serial number.
+         * An older BRODALF leaves the column be (it names its columns). */
+        {"SELECT volume_serial FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN volume_serial TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);

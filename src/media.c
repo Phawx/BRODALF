@@ -431,7 +431,7 @@ void bd_refresh_uncounted(bd_catalog *cat)
 {
     bd_exec(cat, "DELETE FROM temp.uncounted;"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT m.id, 1 FROM media m WHERE m.kind='drive'"
-                 " AND EXISTS(SELECT 1 FROM root_disks rd WHERE " BD_SQL_HW_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
+                 " AND EXISTS(SELECT 1 FROM root_disks rd WHERE " BD_SQL_VOL_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT h.media_id, 2 FROM media_hardware h"
                  " WHERE h.health='failing';"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;"

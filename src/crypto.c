@@ -898,6 +898,8 @@ int bd_catalog_file_encrypted(bd_catalog *cat)
     return bd_setting_get(cat, "encrypt_catalog", v, sizeof(v)) && strcmp(v, "1") == 0;
 }
 
+static void forget_kept_recovery_key(bd_catalog *cat);
+
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
 {
     if (on && !cat->have_key) return bd_fail(cat, BD_ERR_PASSPHRASE, "set or enter the passphrase first");
@@ -907,7 +909,10 @@ bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
         bd_status s = bd_catalog_keep_in_memory(cat);
         if (s != BD_OK) return s;
     }
-    return bd_setting_set(cat, "encrypt_catalog", on ? "1" : "0") == 0 ? BD_OK : bd_fail_db(cat, "change catalog encryption");
+    if (bd_setting_set(cat, "encrypt_catalog", on ? "1" : "0") != 0) return bd_fail_db(cat, "change catalog encryption");
+    /* A plain file never keeps the recovery key (see below). */
+    if (!on) forget_kept_recovery_key(cat);
+    return BD_OK;
 }
 
 void bd_wipe(void *p, size_t n)
@@ -988,6 +993,90 @@ bd_status bd_catalog_new_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_
     return BD_OK;
 }
 
+/* ---- The recovery key kept in an encrypted database ---------------------- *
+ * The drives and folder copies are all encrypted with the one master key,
+ * which the database keeps wrapped by the passphrase and by the recovery
+ * key: an encrypted database file opened with its passphrase already opens
+ * every drive. What the person would still have to keep track of is the
+ * recovery key, shown once on the sheet. So while the database file itself
+ * is encrypted, the recovery key is kept in it as well, as
+ * "recovery_key_kept": sealed with the master key (XChaCha20-Poly1305,
+ * nonce(24) mac(16) key(30), in hex), with the recovery block it belongs to
+ * as associated data, so it opens only beside that very block. Only whoever
+ * has the master key can read it, and the master key already opens
+ * everything the recovery key does. A plain database file never keeps it:
+ * it goes when the file stops being encrypted. A BRODALF from before this
+ * leaves the setting alone; it is opened only by one that knows it. */
+
+#define KEPT_AD_LABEL "BRODALF kept recovery key v1"
+
+static void kept_ad(const char *block_hex, uint8_t *ad, size_t *n)
+{
+    size_t l = strlen(KEPT_AD_LABEL), b = strlen(block_hex);
+    memcpy(ad, KEPT_AD_LABEL, l);
+    memcpy(ad + l, block_hex, b);
+    *n = l + b;
+}
+
+static void forget_kept_recovery_key(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key='recovery_key_kept'", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+/* block_hex: the recovery block this key wraps the master key into. */
+static void keep_sealed_recovery_key(bd_catalog *cat, const char *recovery_key, const char *block_hex)
+{
+    char norm[RECOVERY_CHARS + 1];
+    uint8_t sealed[24 + 16 + RECOVERY_CHARS], ad[64 + BD_KEY_BLOCK * 2];
+    size_t adn;
+    if (!cat->have_key || recovery_normalize(recovery_key, norm) != 0 || random_bytes(sealed, 24) != 0) {
+        forget_kept_recovery_key(cat);
+        return;
+    }
+    kept_ad(block_hex, ad, &adn);
+    crypto_aead_lock(sealed + 40, sealed + 24, cat->key, sealed, ad, adn, (const uint8_t *)norm, RECOVERY_CHARS);
+    crypto_wipe(norm, sizeof(norm));
+    char hex[sizeof(sealed) * 2 + 1];
+    to_hex(sealed, sizeof(sealed), hex);
+    if (bd_setting_set(cat, "recovery_key_kept", hex) != 0) forget_kept_recovery_key(cat);
+}
+
+int bd_catalog_has_kept_recovery_key(bd_catalog *cat)
+{
+    char hex[(24 + 16 + RECOVERY_CHARS) * 2 + 1];
+    return bd_catalog_file_encrypted(cat) && bd_catalog_has_recovery_key(cat) &&
+           bd_setting_get(cat, "recovery_key_kept", hex, sizeof(hex));
+}
+
+bd_status bd_catalog_kept_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE])
+{
+    out[0] = '\0';
+    char hex[(24 + 16 + RECOVERY_CHARS) * 2 + 1], block_hex[BD_KEY_BLOCK * 2 + 1];
+    uint8_t sealed[24 + 16 + RECOVERY_CHARS], ad[64 + BD_KEY_BLOCK * 2];
+    char norm[RECOVERY_CHARS + 1];
+    size_t adn;
+    if (!bd_catalog_file_encrypted(cat) || !bd_setting_get(cat, "recovery_block", block_hex, sizeof(block_hex)) ||
+        !bd_setting_get(cat, "recovery_key_kept", hex, sizeof(hex)) || strlen(hex) != sizeof(sealed) * 2 ||
+        from_hex(hex, sealed, sizeof(sealed)) != 0)
+        return bd_fail(cat, BD_ERR_INVALID, "this database does not keep its recovery key");
+    if (!cat->have_key) return bd_fail(cat, BD_ERR_PASSPHRASE, "unlock the catalog with its passphrase first");
+    kept_ad(block_hex, ad, &adn);
+    if (crypto_aead_unlock((uint8_t *)norm, sealed + 24, cat->key, sealed, ad, adn, sealed + 40, RECOVERY_CHARS) != 0)
+        return bd_fail(cat, BD_ERR_INVALID, "the recovery key kept in this database does not belong to its recovery key now");
+    norm[RECOVERY_CHARS] = '\0';
+    size_t j = 0;
+    for (int i = 0; i < RECOVERY_CHARS; i++) {
+        if (i && i % RECOVERY_GROUP == 0) out[j++] = '-';
+        out[j++] = norm[i];
+    }
+    out[j] = '\0';
+    crypto_wipe(norm, sizeof(norm));
+    return BD_OK;
+}
+
 bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key)
 {
     if (!bd_catalog_has_passphrase(cat)) return bd_fail(cat, BD_ERR_INVALID, "set a passphrase first");
@@ -1004,6 +1093,11 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
     to_hex(block, BD_KEY_BLOCK, hex);
     if (bd_setting_set(cat, "recovery_block", hex) != 0) return bd_fail_db(cat, "store the recovery key");
     note_key_change(cat, "recovery_key_rev");
+    /* In an encrypted database file the key itself is kept too, so the
+     * sheet can be made again; in a plain one, never. A kept key that
+     * cannot be stored only means it is not kept: the recovery key works. */
+    if (bd_catalog_file_encrypted(cat)) keep_sealed_recovery_key(cat, recovery_key, hex);
+    else forget_kept_recovery_key(cat);
     return BD_OK;
 }
 
@@ -1033,11 +1127,13 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
  * the catalog file or not each change several things at once: the wrapped
  * keys ("key_block", "recovery_block"), the revision from which a copy of
  * the database has each ("passphrase_rev", "recovery_key_rev"), whether the
- * file is encrypted ("encrypt_catalog"), and the master key in memory. A
+ * file is encrypted ("encrypt_catalog"), the recovery key kept in an
+ * encrypted file ("recovery_key_kept"), and the master key in memory. A
  * snapshot keeps them all, so a change whose save fails can be taken back
  * whole. */
 
-static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog"};
+static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
+                                            "recovery_key_kept"};
 #define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
 
 struct bd_keys_snapshot {

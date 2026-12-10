@@ -1191,6 +1191,7 @@ static const char *target_refused_tail(void)
 }
 
 static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *target);
+static void tell_drive_does_not_count(bd_catalog *cat, int64_t id);
 
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
@@ -1200,6 +1201,7 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
     if (s == BD_OK) tell_drive_needs_check(cat, *id, target);
+    if (s == BD_OK) tell_drive_does_not_count(cat, *id);
     return s;
 }
 
@@ -1440,6 +1442,36 @@ static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *targ
     if (g_check_told_catalog && path_under(g_check_told_catalog, target)) return;
     char line[2400];
     snprintf(line, sizeof(line), "brodalf: drive \"%s\" (%s) " NOT_CLOSED_WORDS ".", label_of(cat, id), target);
+    say_line(line);
+}
+
+/* A drive whose copies do not count because it is on the same disk as the
+ * files it backs up, or as another drive (bd_media_info.uncounted 1,
+ * same_disk_as): said once a command, as it is set up and as it is
+ * connected, since a backup to it looks like any other. */
+static int64_t g_count_told[32];
+static int g_n_count_told;
+
+static int read_count_info(void *ctx, const bd_media_info *m)
+{
+    char *out = ctx;
+    if (m->lost_ms) return 0;
+    if (m->uncounted == 1)
+        snprintf(out, 600, "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
+                            "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label);
+    else if (m->same_disk_as && m->same_disk_as[0])
+        snprintf(out, 600, "brodalf: warning: drive \"%s\" is on the same disk as the drive \"%s\", so one disk failure "
+                            "would lose both: copies on the two count as one.", m->label, m->same_disk_as);
+    return 0;
+}
+
+static void tell_drive_does_not_count(bd_catalog *cat, int64_t id)
+{
+    for (int i = 0; i < g_n_count_told; i++)
+        if (g_count_told[i] == id) return;
+    char line[600] = "";
+    if (bd_media_get(cat, id, 0, read_count_info, line) != BD_OK || !line[0]) return;
+    if (g_n_count_told < (int)(sizeof(g_count_told) / sizeof(g_count_told[0]))) g_count_told[g_n_count_told++] = id;
     say_line(line);
 }
 
@@ -1697,7 +1729,7 @@ static void risk_help_json(const char *key, const bd_risk_help *h)
 
 static int print_risk_help(void *ctx, const bd_risk_help *h)
 {
-    (void)ctx;
+    if (ctx) ++*(int *)ctx;
     if (g_json) { risk_help_json(NULL, h); return 0; }
     char size[32];
     human_bytes(h->bytes, size, sizeof(size));
@@ -2116,7 +2148,7 @@ static void print_sets(const bd_set_progress *sets, int n)
              "    reads them back (best after the drive was unplugged and plugged in again)");
 }
 
-typedef struct { bd_catalog *cat; int64_t only; int shown; } status_ctx;
+typedef struct { bd_catalog *cat; int64_t only; int shown, encrypted; } status_ctx;
 
 static int print_status(void *ctx, const bd_media_info *m)
 {
@@ -2125,6 +2157,7 @@ static int print_status(void *ctx, const bd_media_info *m)
     bd_media_status st;
     if (bd_media_status_get(sc->cat, m->media_id, &st) != BD_OK) return 0;
     sc->shown++;
+    if (m->encrypted && !m->lost_ms) sc->encrypted++;
     if (g_json) {
         J_OBJ(NULL);
         j_str("drive", m->label);
@@ -2366,6 +2399,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         j_int("files_total", st.files_total);
         j_int("files_at_risk", st.files_at_risk);
         j_int("files_no_copy", st.files_no_copy);
+        j_int("files_uncounted_only", st.files_uncounted_only);
         j_int("bytes_at_risk", st.bytes_at_risk);
         j_int("deleted_kept", st.deleted_kept);
         j_int("deleted_short", st.deleted_short);
@@ -2384,8 +2418,14 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
     char size[32];
     human_bytes(st.bytes_at_risk, size, sizeof(size));
     printf("target: %d %s in %d %s\n", t.copies, t.copies == 1 ? "copy" : "copies", t.places, t.places == 1 ? "place" : "places");
-    printf("%lld of %lld files are short of it (%s), %lld with no copy at all\n", (long long)st.files_at_risk,
-           (long long)st.files_total, size, (long long)st.files_no_copy);
+    /* "No copy at all" only of files that have none: a copy on a drive
+     * that does not count is still there (UX review 5, CLI A6). */
+    int64_t none = st.files_no_copy - st.files_uncounted_only;
+    printf("%lld of %lld files are short of it (%s), %lld with no copy at all", (long long)st.files_at_risk,
+           (long long)st.files_total, size, (long long)none);
+    if (st.files_uncounted_only)
+        printf(", %lld with copies only where they do not count (drives says why)", (long long)st.files_uncounted_only);
+    putchar('\n');
     if (st.roots_not_scanned)
         printf("%lld backup roots have not finished a scan yet, so their files are not all counted here: scan to finish\n",
                (long long)st.roots_not_scanned);
@@ -2400,7 +2440,11 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         if (rp.limit && st.files_at_risk > rp.shown)
             printf("  ... and %lld more (--all lists them all)\n", (long long)(st.files_at_risk - rp.shown));
         puts("back up to these next:");
-        bd_list_risk_help(cat, print_risk_help, NULL);
+        int helps = 0;
+        bd_list_risk_help(cat, print_risk_help, &helps);
+        if (!helps)
+            puts("  none of your drives: set up another drive (drive <catalog> <root> <label>), on another disk than your "
+                 "files; drives says why a drive does not count");
     }
     return st.files_at_risk > 0 || st.roots_not_scanned > 0;
 }
@@ -3910,6 +3954,7 @@ static int run(int argc, char **argv)
         if (bd_media_init(cat, pos[0], pos[1], (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id) != BD_OK)
             return die(cat, "cannot set up drive");
         tell_drive_needs_check(cat, id, pos[0]);
+        tell_drive_does_not_count(cat, id);
         const char *location = opt(argc, argv, "--location");
         if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog, so the drive was not set up");
@@ -4174,7 +4219,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0;
+        int copied = 0, failed = 0, kept = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -4257,8 +4302,15 @@ static int run(int argc, char **argv)
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
-        } else if (sheet && bd_write_recovery_sheet(cat, sheet, NULL) != BD_OK) {
-            return die(cat, "cannot write the recovery sheet");
+        } else if (sheet) {
+            /* An encrypted catalog keeps its recovery key: the sheet gets
+             * the same key again, and nothing changes. */
+            kept = bd_catalog_has_kept_recovery_key(cat) && bd_catalog_is_unlocked(cat) &&
+                   bd_catalog_kept_recovery_key(cat, key) == BD_OK;
+            if (bd_write_recovery_sheet(cat, sheet, kept ? key : NULL) != BD_OK) {
+                memset(key, 0, sizeof(key));
+                return die(cat, "cannot write the recovery sheet");
+            }
         }
         if (g_json) {
             J_OBJ(NULL);
@@ -4268,6 +4320,7 @@ static int run(int argc, char **argv)
                 j_int("drives_failed", failed);
             }
             if (sheet) j_str("sheet", sheet);
+            if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
             J_END();
         } else {
             if (make) printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. It replaces any earlier key.\n", key);
@@ -4277,6 +4330,10 @@ static int run(int argc, char **argv)
             if (sheet && make)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
+            else if (sheet && kept)
+                printf("wrote the recovery sheet to %s, with the recovery key the encrypted catalog keeps (the same key as "
+                       "before); print it and keep it somewhere safe, away from the drives and the PC, then delete the file\n",
+                       sheet);
             else if (sheet) printf("wrote the recovery sheet to %s; print it and keep it with your drives\n", sheet);
         }
         memset(key, 0, sizeof(key));
@@ -4969,12 +5026,18 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "status") == 0) {
         int64_t only = 0;
         if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
-        status_ctx sc = {cat, only, 0};
+        status_ctx sc = {cat, only, 0, 0};
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_media(cat, print_status, &sc);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot read the drives");
         if (!sc.shown && !g_json) puts("no drives yet (drive <catalog> <root> <label> sets one up)");
+        /* Encrypted copies with nothing but the passphrase to open them. */
+        if (sc.encrypted && bd_catalog_has_passphrase(cat) && !bd_catalog_has_recovery_key(cat))
+            fprintf(msg_out(), "warning: %s encrypted and there is no recovery key yet: if the passphrase is forgotten, %s "
+                               "copies can never be read, by you or anyone. brodalf-cli recovery-key <catalog> --sheet "
+                               "FILE.html makes one and its sheet to print.\n",
+                    sc.encrypted == 1 ? "a drive is" : "drives are", sc.encrypted == 1 ? "its" : "their");
         bd_set_progress sets[16];
         int n = 0;
         if (!g_json && !only && sc.shown && bd_backup_sets(cat, sets, 16, &n) == BD_OK) {

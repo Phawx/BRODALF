@@ -2877,7 +2877,7 @@ static int g_verdict_tone = TONE_NEUTRAL, g_verdict_glyph = GLYPH_INFO;
 static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
-enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN };
+enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
 static RECT g_goal_link;
@@ -3867,6 +3867,36 @@ static void collect_conflicts(job *j)
 /* Back up to several drives and extra places: all at once (each file read
  * once and written to every one) with the parallel_copies option, else
  * one after another. */
+/* A backup to a drive whose copies do not count, because it is on the
+ * same disk as the files or as another drive (UX review 5): it looks like
+ * any other backup, so the summary says so. */
+typedef struct { int uncounted; char same[256]; } count_find;
+
+static int count_find_cb(void *ctx, const bd_media_info *m)
+{
+    count_find *c = ctx;
+    if (m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    c->uncounted = m->uncounted;
+    snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
+    return 0;
+}
+
+static void say_not_counted(job *j, int64_t id)
+{
+    count_find c;
+    memset(&c, 0, sizeof(c));
+    if (bd_media_get(g_cat, id, 0, count_find_cb, &c) != BD_OK) return;
+    if (c.uncounted == 1)
+        say(j, L" %ls", T(L"These copies do not count as a backup: this drive is on the same disk as your files, so one disk "
+                          L"failure would lose both. Use a drive on another disk."));
+    else if (c.same[0]) {
+        wchar_t *other = widen(c.same);
+        say(j, T(L" This drive is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one."),
+            other ? other : L"");
+        free(other);
+    }
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -4128,6 +4158,7 @@ static DWORD WINAPI worker(LPVOID arg)
             format_bytes(bs.bytes_copied, size, 64);
             swprintf(j->summary, SUMMARY_LEN, T(L"Backup done: %lld files copied (%ls), %lld already there, %lld failed."),
                      (long long)bs.files_copied, size, (long long)bs.files_already_there, (long long)bs.files_failed);
+            say_not_counted(j, id);
             if (bs.copies_alongside)
                 say(j, T(L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten."),
                     (long long)bs.copies_alongside);
@@ -6704,6 +6735,7 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
+    int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     /* The Next backup tab's rows, for the drive it showed as the job
      * started (pend_media, 0 any drive), read when the catalog was as
      * changes says (bd_catalog_changes): the tab shows them while both
@@ -6853,6 +6885,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     if (f->has_sets) read_set_names(f->set_on, &f->dl, 0, f->sd, &f->nsd);
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
+    f->keyless = bd_catalog_has_passphrase(g_cat) && !bd_catalog_has_recovery_key(g_cat);
     bd_list_sources(g_cat, fig_source_cb, f);
     f->pend_media = next_media;
     f->has_pend = next_rows;
@@ -9805,6 +9838,25 @@ static void offer_new_passphrase(HWND owner)
         set_passphrase_ui();
 }
 
+/* No recovery key yet, and something encrypted: asked once more, with
+ * what it means (UX review 3). drive: the encrypted drive just set up, or
+ * NULL. */
+static void ask_sheet_again(const wchar_t *drive)
+{
+    if (!g_cat || !g_main || !bd_catalog_has_passphrase(g_cat) || bd_catalog_has_recovery_key(g_cat)) return;
+    wchar_t msg[900];
+    if (drive && drive[0])
+        swprintf(msg, 900,
+                 T(L"Without a recovery key, a forgotten passphrase means the copies on %ls can never be read, by you or anyone. "
+                   L"Make the recovery sheet now?"),
+                 drive);
+    else
+        swprintf(msg, 900, L"%ls",
+                 T(L"Without a recovery key, a forgotten passphrase means your encrypted copies can never be read, by you or "
+                   L"anyone. Make the recovery sheet now?"));
+    if (ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING, T(L"Make the sheet now"), T(L"Later")) == IDYES) cmd_sheet(1);
+}
+
 static void free_secret(char *p)
 {
     if (!p) return;
@@ -9827,7 +9879,13 @@ static int unlock_ui(const wchar_t *why)
     bd_status s = BD_ERR_PASSPHRASE;
     g_pass_try = unlock_try;
     g_pass_try_ctx = &s;
-    char *p = ask_unlock_secret(g_main, why, bd_catalog_has_recovery_key(g_cat), &recovery);
+    /* With no recovery key, the passphrase is the only way in: said so,
+     * so a forgotten one is not met for the first time here. */
+    int has_key = bd_catalog_has_recovery_key(g_cat);
+    wchar_t text[600];
+    if (has_key) swprintf(text, 600, L"%ls", why);
+    else swprintf(text, 600, L"%ls %ls", why, T(L"There is no recovery key: only the passphrase opens the encrypted copies."));
+    char *p = ask_unlock_secret(g_main, text, has_key, &recovery);
     g_pass_try = NULL;
     if (!p) return 0;
     free_secret(p);
@@ -9985,10 +10043,13 @@ static int set_passphrase_ui(void)
                    L"each of them opens with the earlier passphrase."));
     }
     if (changing && g_main) warn_old_secret(0);
-    if (!changing && g_main &&
-        ask_verbs(g_main, T(L"Print a recovery sheet now? It lists your drives and holds a recovery key, which opens your "
-                            L"encrypted backups if you ever forget the passphrase."), MB_YESNO | MB_ICONQUESTION, T(L"Print it"), T(L"Not now")) == IDYES)
-        cmd_sheet(1);
+    if (!changing && g_main) {
+        if (ask_verbs(g_main, T(L"Print a recovery sheet now? It lists your drives and holds a recovery key, which opens your "
+                                L"encrypted backups if you ever forget the passphrase."), MB_YESNO | MB_ICONQUESTION, T(L"Print it"), T(L"Not now")) == IDYES)
+            cmd_sheet(1);
+        /* Declined, or the sheet was not made: once more, with what it means. */
+        ask_sheet_again(NULL);
+    }
     return 1;
 }
 
@@ -12615,8 +12676,12 @@ static int ask_sheet_in_root(const char *root)
 static void cmd_sheet(int with_key)
 {
     char key[BD_RECOVERY_KEY_SIZE] = "";
+    int same_key = 0; /* the recovery key the encrypted database keeps, on the sheet again */
     if (bd_catalog_has_passphrase(g_cat) && !with_key) {
-        TASKDIALOG_BUTTON b[2] = {
+        int kept = bd_catalog_has_kept_recovery_key(g_cat);
+        TASKDIALOG_BUTTON b[3] = {
+            {602, T(L"Put the same recovery key on it\nThe encrypted database keeps the key, so this sheet holds the one your "
+                  L"earlier sheet has. Both keep working.")},
             {600, T(L"Put a new recovery key on it\nIt opens your encrypted backups if the passphrase is lost. "
                   L"The key on any earlier sheet stops working.")},
             {601, T(L"Leave the recovery key off")},
@@ -12631,13 +12696,27 @@ static void cmd_sheet(int with_key)
         tc.pszWindowTitle = APP_NAME;
         tc.pszMainInstruction = T(L"Put a recovery key on the sheet?");
         tc.pszContent = T(L"Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the passphrase.");
-        tc.cButtons = 2;
-        tc.pButtons = b;
+        tc.cButtons = kept ? 3 : 2;
+        tc.pButtons = kept ? b : b + 1;
         int pressed = IDCANCEL;
-        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 600 && pressed != 601)) return;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 600 && pressed != 601 && pressed != 602)) return;
         with_key = pressed == 600;
+        same_key = pressed == 602;
     }
     if (with_key && !unlock_ui(T(L"Enter the passphrase to make a recovery key."))) return;
+    if (same_key) {
+        if (!unlock_ui(T(L"Enter the passphrase to put the recovery key on the sheet."))) return;
+        if (bd_catalog_kept_recovery_key(g_cat, key) != BD_OK) {
+            wchar_t *e = widen(bd_catalog_error(g_cat));
+            wchar_t msg[900];
+            swprintf(msg, 900, T(L"BRODALF could not read the recovery key the database keeps (%ls). Print the sheet again and "
+                                 L"choose a new recovery key instead."),
+                     e && e[0] ? e : T(L"unknown error"));
+            free(e);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            return;
+        }
+    }
 
     /* Where the sheet goes comes first: a new key replaces the old one, so
      * it is made only once there is somewhere to write it down. */
@@ -12655,15 +12734,21 @@ static void cmd_sheet(int with_key)
         of.lpstrDefExt = L"html";
         of.lpstrTitle = T(L"Save the recovery sheet");
         of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-        if (!GetSaveFileNameW(&of)) return;
-        if (!with_key) break;
+        if (!GetSaveFileNameW(&of)) {
+            SecureZeroMemory(key, sizeof(key));
+            return;
+        }
+        if (!with_key && !same_key) break;
         char *p8 = narrow(path);
         char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
         free(p8);
         if (!holder) break;
         int choice = ask_sheet_in_root(holder);
         free(holder);
-        if (choice == 0) return;
+        if (choice == 0) {
+            SecureZeroMemory(key, sizeof(key));
+            return;
+        }
         if (choice == 2) break;
     }
 
@@ -12685,7 +12770,8 @@ static void cmd_sheet(int with_key)
     bd_status s = !p8                ? BD_ERR_NOMEM
                   : with_key && !snap ? BD_ERR_DB
                   : with_key         ? bd_catalog_new_recovery_sheet(g_cat, p8, key)
-                                     : bd_write_recovery_sheet(g_cat, p8, NULL);
+                                     : bd_write_recovery_sheet(g_cat, p8, same_key ? key : NULL);
+    if (same_key) SecureZeroMemory(key, sizeof(key));
     free(p8);
     if (s != BD_OK) {
         SecureZeroMemory(key, sizeof(key));
@@ -12784,7 +12870,7 @@ static void cmd_sheet(int with_key)
         copy_db_to_plugged(&failed);
     }
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
-    if (with_key)
+    if (with_key || same_key)
         MessageBoxW(g_main, T(L"The sheet is open in your browser. Print it and keep it somewhere safe, away from the PC and "
                             L"the drives. Then delete the file: anyone who finds the recovery key can read your encrypted "
                             L"backups."), APP_NAME, MB_ICONINFORMATION);
@@ -13943,6 +14029,53 @@ static int offer_id_missing(job *j, int aside)
  * Takes root. id_aside: its damaged drive ID file was just moved aside
  * (damaged_id_ui), so it is asked about as a disk with this database's
  * folder but no ID file (offer_id_missing), not as a wiped one. */
+/* The volume serial number of the volume path is on, 0 if it cannot be
+ * read. */
+static DWORD volume_serial_of(const char *path8)
+{
+    wchar_t *w = widen(path8), vol[MAX_PATH + 1];
+    DWORD serial = 0;
+    if (w && GetVolumePathNameW(w, vol, MAX_PATH + 1) && !GetVolumeInformationW(vol, NULL, 0, &serial, NULL, NULL, NULL, 0))
+        serial = 0;
+    free(w);
+    return serial;
+}
+
+typedef struct { DWORD serial; wchar_t name[600]; } same_volume_find;
+
+static int same_volume_cb(void *ctx, const bd_source_info *info)
+{
+    same_volume_find *f = ctx;
+    if (!info->active || !info->path || f->name[0]) return 0;
+    if (volume_serial_of(info->path) != f->serial) return 0;
+    wchar_t *w = widen(info->path);
+    swprintf(f->name, 600, L"%ls", w ? w : L"");
+    free(w);
+    return 0;
+}
+
+/* Before a new drive is set up (UX review 5): one on the same volume as
+ * a backup root, such as a folder on the PC's own disk, is no backup, as
+ * one disk failure would lose both. Said, with the choice to pick another
+ * drive. 1 to set it up all the same, 0 not to. */
+static int same_volume_ok(const char *root8)
+{
+    same_volume_find f;
+    memset(&f, 0, sizeof(f));
+    f.serial = volume_serial_of(root8);
+    if (!f.serial) return 1;
+    bd_list_sources(g_cat, same_volume_cb, &f);
+    if (!f.name[0]) return 1;
+    wchar_t *w = widen(root8), msg[1800];
+    swprintf(msg, 1800,
+             T(L"Set up %ls on the same disk as your files?\n\nYour files in %ls are on that disk too, so one disk failure "
+               L"would lose both: copies there do not count as a backup. A drive on another disk, such as a USB drive, keeps "
+               L"them safe."),
+             w ? w : L"", f.name);
+    free(w);
+    return ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Set it up anyway"), T(L"Choose another drive")) == IDYES;
+}
+
 static void add_disk_at(char *root) { add_disk_at_ex(root, 0); }
 
 static void add_disk_at_ex(char *root, int id_aside)
@@ -13978,6 +14111,11 @@ static void add_disk_at_ex(char *root, int id_aside)
             asked_which = 1;
         }
         if (!is_brodalf_drive(j->root)) {
+            if (!same_volume_ok(j->root)) {
+                job_free(j);
+                add_disk();
+                return;
+            }
             wchar_t *w = widen(j->root), vname[MAX_PATH + 1] = L"";
             const wchar_t *slash = w ? wcsrchr(w, L'\\') : NULL;
             int whole = !w || wcslen(w) <= 3 || !slash || !slash[1];
@@ -14014,9 +14152,11 @@ static void add_disk_at_ex(char *root, int id_aside)
                 MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
             }
             if (g_label_encrypt) {
-                int ok = bd_catalog_has_passphrase(g_cat) ? unlock_ui(T(L"Enter the passphrase to set up an encrypted drive."))
-                                                          : set_passphrase_ui();
+                int had = bd_catalog_has_passphrase(g_cat);
+                int ok = had ? unlock_ui(T(L"Enter the passphrase to set up an encrypted drive.")) : set_passphrase_ui();
                 if (!ok) { job_free(j); return; }
+                /* A new passphrase asked about the sheet already. */
+                if (had) ask_sheet_again(g_label_buf);
                 j->flags = BD_MEDIA_ENCRYPTED | (g_label_hide ? BD_MEDIA_HIDE_NAMES : 0);
             }
             /* A whole drive: test that it holds what it says first? Asked,
@@ -18113,14 +18253,20 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     /* When its copies were last read back to check them. */
     if (d->copies == 0) swprintf(v->checked, 96, L"%ls", T(L"No copies yet"));
     else {
+        /* Only a check that read copies back: when they were written is
+         * not "checked" (UX review 4). oldest_check_ms is a real check
+         * only when every copy was read back since it was written. */
         int64_t last = g && g->has_ms ? g->ms.last_check_ms : 0;
-        if (last <= 0) last = d->oldest_check_ms;
+        if (last <= 0 && !d->oldest_unread_ms) last = d->oldest_check_ms;
         if (last > 0) {
             friendly_time(last, v->checked, 96);
             v->checked[0] = (wchar_t)towupper(v->checked[0]);
         } else
             swprintf(v->checked, 96, L"%ls", T(L"Never"));
-        if (d->oldest_unread_ms) {
+        if (d->oldest_unread_ms && last <= 0) {
+            swprintf(v->checked2, 96, L"%ls", T(L"Copies not read back yet"));
+            v->checked2_tone = TONE_WARN;
+        } else if (d->oldest_unread_ms) {
             swprintf(v->checked2, 96, L"%ls", T(L"Some copies never checked"));
             v->checked2_tone = TONE_WARN;
         } else if (d->check_due) {
@@ -18701,13 +18847,20 @@ static void fill_encrypt(void)
         enc_state_row(sl, T(L"Passphrase"), T(L"Not set"), 0, T(L"Each kind of encryption needs one: Set a passphrase... above."), 0, ID_ENC_PASS);
     else {
         enc_state_row(sl, T(L"Passphrase"), unlocked ? T(L"Set, entered for now") : T(L"Set"), 1,
-                      unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press Forget the passphrase or close it.")
-                               : T(L"Not entered now: BRODALF asks for it when a job needs it."),
+                      unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press Forget the passphrase or close it. "
+                                   L"The key your encrypted drives use is kept in this database, locked by the passphrase: you "
+                                   L"only need to remember the passphrase.")
+                               : T(L"Not entered now: BRODALF asks for it when a job needs it. The key your encrypted drives use is "
+                                   L"kept in this database, locked by the passphrase: you only need to remember the passphrase."),
                       0, ID_ENC_PASS);
-        int key = bd_catalog_has_recovery_key(g_cat);
-        enc_state_row(sl, T(L"Recovery key"), key ? T(L"Made") : T(L"None yet"), key,
-                      key ? T(L"It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten.")
-                          : T(L"Make a new recovery key... puts one on a recovery sheet to print."),
+        int key = bd_catalog_has_recovery_key(g_cat), kept = key && bd_catalog_has_kept_recovery_key(g_cat);
+        enc_state_row(sl, T(L"Recovery key"), kept ? T(L"Made, kept in this database") : key ? T(L"Made") : T(L"None yet"), key,
+                      kept ? T(L"It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten. "
+                               L"This encrypted database keeps it too, so Print the recovery sheet... can print it again with "
+                               L"the same key.")
+                      : key ? T(L"It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten.")
+                            : T(L"Without one, a forgotten passphrase means encrypted copies can never be read. Make a new "
+                                L"recovery key... puts one on a recovery sheet to print."),
                       0, 0);
     }
     int file_enc = bd_catalog_file_encrypted(g_cat);
@@ -20099,9 +20252,9 @@ static void header_refresh(void)
     g_ncards = 0;
     g_last_backup_ms = 0;
     figures *f = g_cat ? g_figs : NULL;
-    int primaries = 0, plugged = 0;
-    int64_t best_id = 0, best_files = 0, best_bytes = 0;
-    wchar_t best_name[128] = L"";
+    int primaries = 0, plugged = 0, n_enc = 0, n_unread = 0;
+    int64_t best_id = 0, best_files = 0, best_bytes = 0, unread_id = 0;
+    wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"";
     if (f) {
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < f->dl.n; i++) {
@@ -20110,6 +20263,21 @@ static void header_refresh(void)
                 if ((pass == 0) != (d->secondary == 0)) continue;
                 const drive_fig *g = &f->d[i];
                 if (g->has_ms && g->ms.last_backup_end_ms > g_last_backup_ms) g_last_backup_ms = g->ms.last_backup_end_ms;
+                if (pass == 0 && d->encrypted && !d->lost_ms && n_enc++ == 0) {
+                    wchar_t *w = widen(d->label);
+                    swprintf(enc_name, 128, L"%ls", w ? w : L"");
+                    free(w);
+                }
+                /* Copies written and never read back: a plugged-in drive first. */
+                if (pass == 0 && !d->lost_ms && d->copies > 0 && d->oldest_unread_ms > 0) {
+                    n_unread++;
+                    if (!unread_id || (d->connected && !test_holds(d))) {
+                        if (d->connected && !test_holds(d)) unread_id = d->id;
+                        wchar_t *w = widen(d->label);
+                        swprintf(unread_name, 128, L"%ls", w ? w : L"");
+                        free(w);
+                    }
+                }
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
@@ -20221,11 +20389,31 @@ static void header_refresh(void)
         swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%lld file. Last backup %ls; last scan %ls.",
                                         L"%lld files. Last backup %ls; last scan %ls."),
                  (long long)f->risk.files_total, lb, ls);
+        /* Green counts copies whose checksums were right as they were
+         * written; what was never read back since is said beside it, with
+         * the check that does it (UX review 4). */
+        if (n_unread > 0) {
+            size_t len = wcslen(g_verdict_sub);
+            if (n_unread == 1)
+                swprintf(g_verdict_sub + len, 600 - len, T(L" Copies on %ls are not read back yet."), unread_name);
+            else
+                swprintf(g_verdict_sub + len, 600 - len, T(L" Copies on %d drives are not read back yet."), n_unread);
+            if (unread_id) {
+                swprintf(btn, 200, T(L"Check %ls"), unread_name);
+                g_next_kind = NEXT_CHECK;
+                g_next_id = unread_id;
+            }
+        }
     } else {
-        int64_t n = f->risk.files_at_risk, none = f->risk.files_no_copy;
+        int64_t n = f->risk.files_at_risk, none = f->risk.files_no_copy, only = f->risk.files_uncounted_only;
         g_verdict_tone = TONE_WARN;
         g_verdict_glyph = GLYPH_BANG;
-        if (none >= n)
+        /* Copied only to a drive that does not count, such as a folder on
+         * the disk the files are on (UX review 5): not "no copy yet", which
+         * reads as wrong right after a backup to it. */
+        if (none >= n && only >= n)
+            swprintf(g_verdict, 400, TN(n, L"%lld file has no copy that counts", L"%lld files have no copy that counts"), (long long)n);
+        else if (none >= n)
             swprintf(g_verdict, 400, TN(n, L"%lld file has no copy yet", L"%lld files have no copy yet"), (long long)n);
         else
             swprintf(g_verdict, 400, TN(n, L"%lld file does not have %d copies yet", L"%lld files do not have %d copies yet"), (long long)n,
@@ -20239,6 +20427,16 @@ static void header_refresh(void)
             g_next_kind = NEXT_BACKUP;
             g_next_id = best_id;
         } else {
+            if (only > 0 && plugged > 0) {
+                swprintf(g_verdict_sub, 600, L"%ls",
+                         TN(only, L"Its only copy is on a drive that does not count, such as one on the same disk as your files "
+                                  L"(Local backups says why). Set up a backup drive on another disk.",
+                            L"Their only copies are on a drive that does not count, such as one on the same disk as your files "
+                            L"(Local backups says why). Set up a backup drive on another disk."));
+                swprintf(btn, 200, L"%ls", T(L"Set up a drive..."));
+                g_next_kind = NEXT_ADD_DRIVE;
+                goto verdict_sub_done;
+            }
             if (plugged == 0)
                 swprintf(g_verdict_sub, 600, L"%ls",
                          TN(primaries, L"Your backup drive is not plugged in. Plug it in to back up.",
@@ -20248,6 +20446,7 @@ static void header_refresh(void)
                          T(L"The drives plugged in already have them. Plug in another drive to give them their next copy."));
             swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
             g_next_kind = NEXT_RISK;
+        verdict_sub_done:;
         }
         if (none > 0 && none < n) {
             size_t len = wcslen(g_verdict_sub);
@@ -20260,6 +20459,28 @@ static void header_refresh(void)
                      TN(f->risk.roots_not_scanned, L" %lld backup root is not scanned yet, so not all its files are counted.",
                         L" %lld backup roots are not scanned yet, so not all their files are counted."),
                      (long long)f->risk.roots_not_scanned);
+        }
+    }
+    /* Encrypted drives with nothing but the passphrase to open them
+     * (UX review 3): never green, and the one thing to do is the sheet. */
+    if (f && f->keyless && n_enc > 0 && g_verdict_tone != TONE_NEUTRAL) {
+        if (g_verdict_tone == TONE_SAFE) {
+            g_verdict_tone = TONE_WARN;
+            g_verdict_glyph = GLYPH_BANG;
+            if (n_enc == 1) swprintf(g_verdict, 400, T(L"%ls is encrypted and there is no recovery key yet"), enc_name);
+            else swprintf(g_verdict, 400, T(L"%d encrypted drives and no recovery key yet"), n_enc);
+            swprintf(g_verdict_sub, 600, L"%ls",
+                     TN(n_enc, L"Every file has its copies, but if the passphrase is forgotten, the copies on it can never be read. "
+                               L"A recovery sheet holds a key that opens them.",
+                        L"Every file has its copies, but if the passphrase is forgotten, the copies on them can never be read. "
+                        L"A recovery sheet holds a key that opens them."));
+            swprintf(btn, 200, L"%ls", T(L"Make the recovery sheet..."));
+            g_next_kind = NEXT_SHEET;
+        } else {
+            size_t len = wcslen(g_verdict_sub);
+            swprintf(g_verdict_sub + len, 600 - len, L"%ls%ls", len ? L" " : L"",
+                     TN(n_enc, L"An encrypted drive has no recovery key yet: File > Print a recovery sheet... makes one.",
+                        L"Encrypted drives have no recovery key yet: File > Print a recovery sheet... makes one."));
         }
     }
     if (g_next_btn) {
@@ -21946,6 +22167,8 @@ static void header_next(void)
     case NEXT_BACKUP: drive_action(g_next_id, 0); break;
     case NEXT_RISK: cmd_risk(); break;
     case NEXT_SCAN: enqueue(new_job(JOB_SCAN)); break;
+    case NEXT_SHEET: cmd_sheet(1); break;
+    case NEXT_CHECK: check_drive(g_next_id); break;
     }
 }
 

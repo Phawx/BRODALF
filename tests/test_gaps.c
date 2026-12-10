@@ -372,6 +372,18 @@ static int fake_hw(const char *root, bd_drive_hw *hw)
         {"disk-FAIL", "Toshiba Canvio", "Z8T4P1QXA", "failing", 1000204886016},
         {"disk-WIPE", "SanDisk Extreme", "32154D2A8F11", "good", 1000170586112},
     };
+    /* A disk that gives no serial number, only its volume's (as a Windows
+     * PC's own disk behind some controllers): told apart by the volume. */
+    static const struct { const char *mark, *volume; } volumes[] = {
+        {"vol-C", "1A2B-3C4D"},
+        {"vol-D", "5E6F-7A8B"},
+        {"vol-ZERO", "0000-0000"},
+    };
+    for (size_t i = 0; i < sizeof(volumes) / sizeof(volumes[0]); i++) {
+        if (!strstr(root, volumes[i].mark)) continue;
+        snprintf(hw->volume_serial, sizeof(hw->volume_serial), "%s", volumes[i].volume);
+        return 0;
+    }
     for (size_t i = 0; i < sizeof(disks) / sizeof(disks[0]); i++) {
         if (!strstr(root, disks[i].mark)) continue;
         snprintf(hw->model, sizeof(hw->model), "%s", disks[i].model);
@@ -484,6 +496,62 @@ static void test_one_disk(void)
     REQUIRE_OK(bd_backup(cat, fail, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 3);
     CHECK(at_risk(cat).n == 3); /* 0.11.0: 0 */
+    bd_catalog_close(cat);
+}
+
+/* The same, where the disk gives no serial number and only the volume can
+ * be told: a drive that is a folder on the volume the files are on is no
+ * backup (UX review 5: before 0.19.0 it counted as a second copy). */
+static void test_one_volume(void)
+{
+    make_files("vol-C-files/Docs", 3, "vol");
+    bd_mkdirs(at("onevol/vol-C-backup"));
+    bd_mkdirs(at("onevol/vol-C-backup2"));
+    bd_mkdirs(at("onevol/vol-D"));
+    bd_mkdirs(at("onevol/vol-ZERO-a"));
+    bd_mkdirs(at("onevol/vol-ZERO-b"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("onevol/db.brodalf"), &cat), NULL);
+    bd_target t;
+    memset(&t, 0, sizeof(t));
+    t.copies = 2;
+    t.places = 1;
+    REQUIRE_OK(bd_target_set(cat, &t), cat);
+    int64_t src, same, same2, other, z1, z2;
+    REQUIRE_OK(bd_source_add(cat, at("vol-C-files/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("onevol/vol-C-backup"), "Folder on C", 0, &same), cat);
+    CHECK(media_of(cat, same).uncounted == 1); /* 0.18.0: 0 */
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, same, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 3);
+    CHECK(at_risk(cat).n == 3); /* 0.18.0: 0 */
+    bd_risk_stats rk;
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_no_copy == 3 && rk.files_uncounted_only == 3);
+
+    /* Two folders on one volume: one copy, not two. */
+    REQUIRE_OK(bd_media_init(cat, at("onevol/vol-C-backup2"), "Folder on C 2", 0, &same2), cat);
+    CHECK(strcmp(media_of(cat, same).same, "Folder on C 2") == 0);
+
+    /* Another volume counts. */
+    REQUIRE_OK(bd_media_init(cat, at("onevol/vol-D"), "D", 0, &other), cat);
+    CHECK(media_of(cat, other).uncounted == 0 && media_of(cat, other).same[0] == 0);
+    REQUIRE_OK(bd_backup(cat, other, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_no_copy == 0 && rk.files_uncounted_only == 0);
+
+    /* A volume serial of zeros says nothing: two such drives stay two. */
+    REQUIRE_OK(bd_media_init(cat, at("onevol/vol-ZERO-a"), "Z1", 0, &z1), cat);
+    REQUIRE_OK(bd_media_init(cat, at("onevol/vol-ZERO-b"), "Z2", 0, &z2), cat);
+    CHECK(media_of(cat, z1).uncounted == 0 && media_of(cat, z1).same[0] == 0);
+
+    /* A later run that does not scan knows the root's volume too. */
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+    REQUIRE_OK(bd_catalog_open(at("onevol/db.brodalf"), &cat), NULL);
+    CHECK(media_of(cat, same).uncounted == 1);
     bd_catalog_close(cat);
 }
 
@@ -1400,6 +1468,7 @@ int main(void)
     test_links();
     test_changes_during_copy();
     test_one_disk();
+    test_one_volume();
     test_wiped_drive();
     test_mass_change_new_drive();
     test_damaged_catalog_copy();

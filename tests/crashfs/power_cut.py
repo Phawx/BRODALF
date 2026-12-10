@@ -584,6 +584,14 @@ def must(cli, base, args, code=0, env=None):
 
 
 def json_of(out):
+    """The JSON a --json command printed. Warnings go to stderr, which the
+    run merges into out, ahead of it: start at the first line that opens
+    the JSON."""
+    lines = out.splitlines(True)
+    for i, line in enumerate(lines):
+        if line.lstrip()[:1] in ("[", "{"):
+            out = "".join(lines[i:])
+            break
     try:
         return json.loads(out)
     except ValueError:
@@ -1686,8 +1694,8 @@ def check_state(case, base, k, variant, shown, content, setter, level=1, run=Non
             if now.get(p) != h and b == "drive" and os.path.basename(p) == "BRODALF.media" and \
                     any(now.get(p + s) == h for s in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
                 continue  # a damaged drive ID file set aside, kept, when told to set the drive up again
-            if p not in now and b == "drive" and any(v == h and q not in at_cut[b] and moved_aside_to(q)
-                                                    for q, v in now.items()):
+            if now.get(p) != h and b == "drive" and any(v == h and q not in at_cut[b] and moved_aside_to(q)
+                                                        for q, v in now.items()):
                 continue  # a copy found damaged, moved aside whole under .versions, so the good one goes back to its place
             if p not in now:
                 bad.append("%s/%s, there after the cut, is gone" % (b, p))

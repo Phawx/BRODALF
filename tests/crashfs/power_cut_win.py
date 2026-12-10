@@ -889,7 +889,10 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
         if name not in ("drive-setup", "recover"):
             rc, out = run(["status", CAT, "D", "--json"])
             try:
-                s = json.loads(out)[0]
+                # A warning (stderr, merged into out) may come before the JSON.
+                lines = out.splitlines(True)
+                start = next((i for i, x in enumerate(lines) if x.lstrip()[:1] in ("[", "{")), 0)
+                s = json.loads("".join(lines[start:]))[0]
                 if s["files_behind"] or s["files_not_here"] or s["copies_bad"]:
                     bad.append("afterwards the drive is short: %d behind, %d not on it, %d damaged" %
                                (s["files_behind"], s["files_not_here"], s["copies_bad"]))
@@ -922,8 +925,8 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
             if now.get(p) != h and lb == "DRIVE" and p.rsplit("/", 1)[-1].lower() == "brodalf.media" and \
                     any(now.get(p + x) == h for x in [".damaged"] + [".damaged-%d" % i for i in range(2, 100)]):
                 continue  # a damaged drive ID file set aside, kept, when told to set the drive up again
-            if p not in now and lb == "DRIVE" and any(v == h and q not in at_cut[lb] and moved_aside_to(q)
-                                                       for q, v in now.items()):
+            if now.get(p) != h and lb == "DRIVE" and any(v == h and q not in at_cut[lb] and moved_aside_to(q)
+                                                          for q, v in now.items()):
                 continue  # a copy found damaged, moved aside whole under .versions, so the good one goes back to its place
             if p not in now:
                 bad.append("%s/%s, there after the cut, is gone" % (lb.lower(), p))

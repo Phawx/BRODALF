@@ -3004,7 +3004,7 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG };
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
@@ -5173,7 +5173,7 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
     case BD_ERR_IO:
         title = T(L"BRODALF could not read or write a file or a drive.");
         advice = T(L"A drive may be full, unplugged or failing, or another program may have the file open. What was done until then "
-                   L"is kept. Check the drive and try again; the app log says more.");
+                   L"is kept. Check the drive and try again; the app log (Help > Show the app log) says more.");
         break;
     case BD_ERR_NOT_FOUND:
         title = T(L"Something BRODALF needed was not there.");
@@ -7576,6 +7576,29 @@ static void detail_where(const drive_snap *d, wchar_t *out, size_t cap)
     free(loc);
 }
 
+/* The backup root the open database file is in (0: none): its details say
+ * the file is left out of its backups. */
+static int64_t g_db_root_id;
+
+static int db_root_cb(void *ctx, const bd_source_info *info)
+{
+    if (info->path && strcmp(info->path, (const char *)ctx) == 0) {
+        g_db_root_id = info->source_id;
+        return 1;
+    }
+    return 0;
+}
+
+static void db_root_refresh(void)
+{
+    g_db_root_id = 0;
+    char *p8 = g_cat && g_cat_path[0] ? narrow(g_cat_path) : NULL;
+    char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
+    if (holder) bd_list_sources(g_cat, db_root_cb, holder);
+    free(holder);
+    free(p8);
+}
+
 static void show_detail(void)
 {
     SendMessageW(g_list, LVM_DELETEALLITEMS, 0, 0);
@@ -7620,6 +7643,10 @@ static void show_detail(void)
                TN(r->files_total, L"%lld of %lld file has a copy of its newest version", L"%lld of %lld files have a copy of their newest version"),
                (long long)r->files_backed_up, (long long)r->files_total);
     }
+    if (r->root && g_db_root_id && r->source_id == g_db_root_id)
+        kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
+               T(L"This database file is in this backup root. BRODALF leaves it out of the root's backups: every backup puts a copy "
+                 L"of it on the drive instead."));
     if (r->is_dir && r->copies_on && *r->copies_on) {
         kv_row(g_detail, KV_FACT, T(L"Copies on"), L"%ls", r->copies_on);
         kv_row(g_detail, KV_FACT, T(L"Plugged in"), L"%ls", r->copies_plugged && *r->copies_plugged ? r->copies_plugged : T(L"None of them"));
@@ -13383,6 +13410,7 @@ static int relocate_source(const source_place *sp)
 static void places_changed(void)
 {
     ui_save(); /* says so when it is done if it could not be saved */
+    db_root_refresh(); /* a root added or moved may hold the database file now */
     rebuild_tree();
     show_detail();
 }
@@ -21067,7 +21095,8 @@ static void header_refresh(void)
         /* Never a failure with nothing to do (UX review 10): a scan works
          * the figures out again. */
         swprintf(g_verdict_sub, 600, L"%ls",
-                 T(L"Reading the figures from the database failed; the app log says why. Scan now works them out again."));
+                 T(L"Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out "
+                   L"again."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
     } else if (f->risk.roots_not_scanned > 0 && f->risk.files_at_risk == 0) {
@@ -22827,8 +22856,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
     } else if (j->status != BD_OK) {
         g_jp_state = JP_FAILED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_fail_title[k]));
-        g_jp_act[0] = JA_REPORTS;
-        SetWindowTextW(g_jp_btn[0], T(L"Show the log"));
+        /* Not "Show the log": the button beside it shows and hides the log
+         * under the tabs (UX review 18). This one opens the list of what
+         * went wrong, or else the app log file. */
+        g_jp_act[0] = j->n_report ? JA_REPORTS : JA_APP_LOG;
+        SetWindowTextW(g_jp_btn[0], j->n_report ? T(L"Show what went wrong") : T(L"Show the app log"));
     } else if (j->kind == JOB_SCAN && j->roots_missing && g_figs && g_figs->n_missing > 0) {
         g_jp_state = JP_PROBLEM;
         if (g_figs->n_missing == 1 && g_figs->missing_gone[0] > 0)
@@ -22918,6 +22950,7 @@ static void jp_action(int k)
         if (g_n_report) cmd_table(TABLE_REPORT);
         else show_app_log(g_main);
         break;
+    case JA_APP_LOG: show_app_log(g_main); break;
     case JA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_BACKUP:
@@ -25071,6 +25104,7 @@ static void close_database(void)
     g_cat_path[0] = 0;
     g_ntest_stopped = 0;
     g_nroots_asked = 0;
+    g_db_root_id = 0;
     later_notes_clear();
     figures_free(g_figs);
     g_figs = NULL;
@@ -25198,19 +25232,23 @@ static void database_opened(const wchar_t *path, int created, int recovered)
         log_append(line);
     }
     /* A database inside a backup root is left out of that root's backups
-     * (the scan skips it), so say so where it was just saved. */
+     * (the scan skips it). Said once, where it was just saved; after that
+     * the root's details on the Files tab say it, not every open (UX review 18). */
     char *p8 = narrow(path);
     char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
     free(p8);
+    db_root_refresh();
     if (holder) {
-        wchar_t *h = widen(holder), msg[MAX_PATH * 2 + 512];
-        swprintf(msg, MAX_PATH * 2 + 512,
-                 T(L"This database is inside the backup root %ls. BRODALF leaves it out of that root's backups: every backup "
-                   L"puts a copy of it on the drive instead."),
-                 h ? h : L"");
-        log_append(msg);
-        if (created || recovered) MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
-        free(h);
+        if (created || recovered) {
+            wchar_t *h = widen(holder), msg[MAX_PATH * 2 + 512];
+            swprintf(msg, MAX_PATH * 2 + 512,
+                     T(L"This database is inside the backup root %ls. BRODALF leaves it out of that root's backups: every backup "
+                       L"puts a copy of it on the drive instead."),
+                     h ? h : L"");
+            log_append(msg);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+            free(h);
+        }
         free(holder);
     }
     job *d = new_job(JOB_DRIVES), *s = roots > 0 ? new_job(JOB_SCAN) : NULL;

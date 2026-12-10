@@ -1590,7 +1590,23 @@ static class Shots {
             Shot(main, name + "-stopping");
             WaitIdle(name, 60000);
             Shot(main, name + "-after");
+            NoTwinButtons(name);
         });
+    }
+
+    // The job panel's buttons and the log's own button never read the
+    // same while they do different things (UX review 18: two "Show the log").
+    static void NoTwinButtons(string name) {
+        string[] ids = { "ID_BTN_JOB1", "ID_BTN_JOB2", "ID_BTN_LOGTOGGLE" };
+        List<string> seen = new List<string>();
+        foreach (string id in ids) {
+            IntPtr b = Control(Id(id), null);
+            if (b == IntPtr.Zero || !N.IsWindowVisible(b)) continue;
+            string t = Text(b).Replace("&", "");
+            if (t.Length == 0) continue;
+            if (seen.Contains(t)) Fail(name + ": two buttons under the tabs both read \"" + t + "\"");
+            seen.Add(t);
+        }
     }
 
     // Start a check of the selected drive (the red one), unplug it under the check.
@@ -1611,6 +1627,7 @@ static class Shots {
             Shot(main, name);
             WaitIdle(name, 120000);
             Shot(main, name + "-after");
+            NoTwinButtons(name);
             Tab(2);
             Shot(main, "tab-3-red-unplugged-again");
             ListSelect("ID_LOCAL_LIST", "Red");

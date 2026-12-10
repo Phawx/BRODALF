@@ -217,7 +217,8 @@ jobs:
   # disk), the catalog on the runner's own NTFS. A short run on a push or a
   # pull request that changed the C core, src/platform_win32.c, the test,
   # the build or this workflow (or when what changed cannot be told); a
-  # deep one once a week and when run by hand.
+  # deep one once a week and when run by hand. A release is published only
+  # when the deep run passed on every file system for the same commit.
   #
   # Time, not yet measured on a runner: the short run checks about 200
   # different states on each file system (about 240 on NTFS, which also
@@ -340,10 +341,11 @@ jobs:
 
   # Only when started by hand with "release" ticked: publishes the Windows
   # app as release v<version>, if that release does not exist yet, and only
-  # when the builds, their tests and the long power-cut test all passed.
+  # when the builds, their tests and the long power-cut tests, on Linux and
+  # on Windows, all passed.
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.release
-    needs: [build, power-cut-deep]
+    needs: [build, power-cut-deep, power-cut-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write

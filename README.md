@@ -19,7 +19,19 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.17.0** (2026-12-07) checks drives about 3x faster and saves
+Version **0.18.0** (2026-12-10) is about power cuts, crashes and saves
+that fail. A job cut short is said when the database next opens, with the
+step that makes sure of what it did; a save cut short is finished; a
+damaged database file or drive ID file is told from a missing one and
+recovered or set aside, never deleted; each decision is saved before it
+is said to be done; and on a drive Windows says needs a check, BRODALF
+removes or replaces nothing it did not make. The power-cut test now also
+runs on Windows CI, on virtual NTFS, ReFS, FAT32 and exFAT disks. No power
+was really cut, and none of it has been tried on a real Windows PC or on
+real USB drives yet: see
+[Open items](#open-items-what-still-needs-trying-on-a-real-windows-pc).
+
+0.17.0 (2026-12-07) checks drives about 3x faster and saves
 the database with much less work (on Linux, a restore with every drive
 away on 100,000 files takes 1 s instead of 11 minutes). A test that cuts the power under
 BRODALF in a model of the disk, on Linux, runs on every CI push; it found
@@ -1313,6 +1325,27 @@ on a local machine needs to pick the work up without the chat history.
   that the new flushes are made. 0.16.0's command-line tool was seen
   scanning, checking and backing up a database 0.17.0 saved, and 0.17.0
   then restoring every file as it was.
+- v0.18.0 (2026-12-10): power cuts, crashes and saves that fail, by
+  design (see [Power cuts](docs/DESIGN.md#power-cuts-and-crashes)). A job
+  cut short is recorded in `<catalog file>.job` and said when the
+  database next opens; a save cut short is finished on opening; a damaged
+  database leads to recovery from the drives, trying older copies; a
+  damaged drive ID file is moved aside as `BRODALF.media.damaged` and the
+  drive set up again as itself (`--same`); a waiting restore is saved
+  before it starts; a save the disk did not confirm is told apart from a
+  failed one; decisions in the window are saved before they are said to
+  be done; on a volume Windows marks as needing a check nothing BRODALF
+  did not make in this run is removed or replaced, and a database saved
+  there sets the old file aside as `.keptN`. On Windows, FAT32 and exFAT
+  are flushed whole before copies in folders an earlier run made count,
+  and the light flush is used only on NTFS on a disk of this PC. A new
+  disk is asked about once, and a restore that needs no drive says so.
+  Tests: the Linux power-cut test covers 19 commands, drives that ignore
+  flushes and a second cut; a new one records `brodalf-cli.exe` on
+  Windows CI on NTFS, ReFS, FAT32 and exFAT virtual disks. A release now
+  waits for the long runs of both. The database format is unchanged:
+  0.17.0's command-line tool was seen scanning, checking and backing up a
+  database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 
@@ -1568,8 +1601,18 @@ drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
 
-A drive that was not closed properly (not in a release yet, tested on
-Linux through a test hook only): a real FAT32 or exFAT stick pulled out
+Everything new in 0.18.0 (built by CI; power cuts simulated from what
+BRODALF recorded, on Linux and on Windows virtual disks, never a real
+cut; none of it on a real PC yet): a real power cut, and a drive pulled,
+during each job, then opening the database to see the job cut short
+said and its step offered; the exFAT top-folder flush on real sticks
+(CI's virtual disk was probed, Microsoft does not publish the driver);
+USB bridges and drives that may not honour flushes; a damaged drive ID
+file moved aside in the window and the drive set up again as itself;
+the new questions and warnings in the window, in the three languages.
+
+A drive that was not closed properly (in 0.18.0, tested on Linux
+through a test hook only): a real FAT32 or exFAT stick pulled out
 while in use, then plugged in again, to see that Windows marks it as
 needing a check and that BRODALF says so (in the warnings bar and on the
 command line), removes nothing on it and still backs up and saves the

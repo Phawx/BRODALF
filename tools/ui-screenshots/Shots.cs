@@ -1269,7 +1269,29 @@ static class Shots {
             DialogStep("tab-3-files-changed-since", "ID_LOCAL_CHANGED", true);
         }
         DialogStep("tab-3-status-of-every-drive", "ID_LOCAL_STATUS", true);
-        DialogStep("tab-3-set-up-a-drive", "ID_LOCAL_ADD", true);
+        // Set up a drive...: a list of the plugged-in drives with their
+        // size and free space, and Other folder... last (UX review 13).
+        Step("tab-3-set-up-a-drive", delegate {
+            Click("ID_LOCAL_ADD");
+            if (!WaitMenu(8000)) {
+                IntPtr d = TopDialog();
+                Fail("no list of drives came up for Set up a drive..." + (d != IntPtr.Zero ? ": a dialog did" : ""));
+                if (d != IntPtr.Zero) { Shot(d, "tab-3-set-up-a-drive-no-menu"); Dismiss(d); }
+                return;
+            }
+            ShotWithMenus("tab-3-set-up-a-drive");
+            IntPtr m = Send(Windows("#32768")[0], MN_GETHMENU, IntPtr.Zero, IntPtr.Zero);
+            int count = N.GetMenuItemCount(m);
+            if (count < 3) Fail("the list of drives has " + count + " lines, not a heading, the drives and Other folder...");
+            // Up from nothing picks the last line: Other folder..., which
+            // opens the folder picker as before.
+            Key(VK_UP);
+            Key(VK_RETURN);
+            IntPtr f = WaitDialog(8000, IntPtr.Zero);
+            if (f == IntPtr.Zero) Fail("Other folder... opened no folder picker");
+            else { Shot(f, "tab-3-set-up-a-drive-other-folder"); Dismiss(f); }
+            WaitIdle("tab-3-set-up-a-drive-after", 20000);
+        }, CloseMenus);
         Tab(3);
         if (ListSelect("ID_PLACE_LIST", null)) {
             DialogStep("tab-4-change-its-size-limit", "ID_PLACE_LIMIT", true);

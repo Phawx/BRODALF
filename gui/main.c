@@ -2795,7 +2795,7 @@ static int draw_chip(HDC dc, int x, int y, int h, const wchar_t *s, int tone, in
     return w;
 }
 
-enum { GLYPH_CHECK, GLYPH_BANG, GLYPH_CROSS, GLYPH_PLAY, GLYPH_PAUSE, GLYPH_INFO, GLYPH_DOTS };
+enum { GLYPH_CHECK, GLYPH_BANG, GLYPH_CROSS, GLYPH_PLAY, GLYPH_PAUSE, GLYPH_INFO, GLYPH_DOTS, GLYPH_LOCK };
 
 /* A round state icon with its glyph drawn in lines, so no font is needed. */
 static void draw_state_icon(HDC dc, int x, int y, int size, int tone, int glyph)
@@ -2847,6 +2847,18 @@ static void draw_state_icon(HDC dc, int x, int y, int size, int tone, int glyph)
         MoveToEx(dc, cx + u / 2 + 1, cy - u, NULL);
         LineTo(dc, cx + u / 2 + 1, cy + u);
         break;
+    case GLYPH_LOCK: {
+        /* A padlock: the shackle in a line, the body filled. */
+        POINT p[6] = {{cx - u / 2, cy}, {cx - u / 2, cy - u / 2}, {cx - u / 4, cy - u}, {cx + u / 4, cy - u}, {cx + u / 2, cy - u / 2},
+                      {cx + u / 2, cy}};
+        Polyline(dc, p, 6);
+        SelectObject(dc, GetStockObject(DC_BRUSH));
+        SelectObject(dc, GetStockObject(NULL_PEN));
+        SetDCBrushColor(dc, tone_on_fill(tone));
+        Rectangle(dc, cx - u, cy - u / 6, cx + u + 1, cy + u + 1);
+        SelectObject(dc, pen);
+        break;
+    }
     case GLYPH_DOTS:
         for (int k = -1; k <= 1; k++) {
             MoveToEx(dc, cx + k * u, cy, NULL);
@@ -2899,7 +2911,7 @@ static void load_ui_icons(void)
 typedef struct {
     int64_t id;
     wchar_t name[128], where[200], path[400], chip[120], tip[900];
-    int tone, connected, lost, secondary;
+    int tone, connected, lost, secondary, encrypted;
     int64_t total, freeb, held;
 } hd_card;
 
@@ -2929,7 +2941,7 @@ static int64_t g_next_id;
 enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
-static RECT g_goal_link;
+static RECT g_goal_link, g_add_drive_link;
 
 /* The backup roots as last read: how many, which are missing, the last scan. */
 static int g_nroots;
@@ -3654,6 +3666,14 @@ static int restore_from_cb(void *ctx, const bd_restore_step *st)
     return 0;
 }
 
+/* The progress title names the drive a check or a test is on. */
+static void job_dest_drive(const wchar_t *fmt, int64_t id)
+{
+    wchar_t name[600];
+    media_name(id, name, 600);
+    swprintf(g_job_dest, 400, fmt, name);
+}
+
 static void job_progress(void *ctx, const bd_progress *p)
 {
     (void)ctx;
@@ -3672,7 +3692,7 @@ static void job_progress(void *ctx, const bd_progress *p)
                         : strcmp(ph, "test read") == 0 ? T(L"test files read") : T(L"copies read");
     /* Which drive, and how many there are: a backup to several drives
      * starts over for each, and the line says so. */
-    if ((strcmp(ph, "backup") == 0 || strcmp(ph, "restore") == 0) && g_job_dest[0]) verb = g_job_dest;
+    if (g_job_dest[0]) verb = g_job_dest;
     /* Copies were just recorded, on the job's own thread: the full-copy
      * bars grow with them, at most once a second. */
     if (p->recorded && strcmp(ph, "backup") == 0) post_live_sets();
@@ -4347,6 +4367,7 @@ static DWORD WINAPI worker(LPVOID arg)
         bd_check_stats cs;
         memset(&cs, 0, sizeof(cs));
         int days = bd_option_get(g_cat, "verify_days");
+        job_dest_drive(T(L"Checking copies on %ls"), j->media_id);
         /* After a backup: only the copies never read back since they were written. */
         if (j->just_written) s = bd_media_verify_unread(g_cat, j->media_id, &cs, job_log, j);
         else s = bd_media_verify(g_cat, j->media_id, days, &cs, job_log, j);
@@ -4380,7 +4401,9 @@ static DWORD WINAPI worker(LPVOID arg)
     case JOB_CHECK: {
         bd_check_stats cs;
         memset(&cs, 0, sizeof(cs));
+        job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
+        g_job_dest[0] = 0;
         swprintf(j->summary, SUMMARY_LEN, T(L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
                  (long long)cs.copies, (long long)cs.ok, (long long)cs.bad,
                  (long long)cs.missing, cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
@@ -4420,6 +4443,7 @@ static DWORD WINAPI worker(LPVOID arg)
         wchar_t name[600], total[64];
         media_name(id, name, 600);
         memset(&j->test, 0, sizeof(j->test));
+        job_dest_drive(j->test_step == 2 ? T(L"Reading the test data back from %ls") : T(L"Writing test data to %ls"), id);
         if (j->test_step == 3) {
             s = bd_drive_test_remove(g_cat, id, &j->test_removed);
             swprintf(j->summary, SUMMARY_LEN, TN(j->test_removed, L"Removed %lld test file from %ls. Nothing else on the drive was touched.",
@@ -4722,6 +4746,7 @@ static DWORD WINAPI worker(LPVOID arg)
                      j->save_why);
     }
     bd_catalog_set_progress(g_cat, NULL, NULL);
+    g_job_dest[0] = 0;
     /* What the window shows of the drives and files, read now while the
      * catalog is still the worker's. A refresh keeps the bar and its line
      * for the job before it. */
@@ -8081,6 +8106,7 @@ static void cmd_drives(void)
         wchar_t *label = widen(d->label), *loc = widen(d->location), text[600];
         swprintf(text, 600, L"%ls%ls%ls%ls", label, *loc ? L"  (" : L"", loc, *loc ? L")" : L"");
         if (d->secondary) wcsncat(text, T(L"  - extra place for starred files"), 599 - wcslen(text));
+        if (d->encrypted) wcsncat(text, T(L"  - encrypted"), 599 - wcslen(text));
         if (strcmp(d->kind, "drive") != 0) wcsncat(text, T(L"  - Cloud account from an earlier version (not supported in this version)"), 599 - wcslen(text));
         else if (d->connected) wcsncat(text, T(L"  - plugged in"), 599 - wcslen(text));
         if (d->lost_ms) wcsncat(text, strcmp(d->lost_why, "broken") == 0 ? T(L"  - marked broken") : T(L"  - marked lost"), 599 - wcslen(text));
@@ -13788,9 +13814,61 @@ static void cmd_backup(void)
     cmd_backup_at(g_buttons[2]);
 }
 
+/* Set up a drive: the plugged-in drives to choose from, with their label,
+ * size and free space, then any folder (UX review 13). Windows' own drive
+ * is left out, and so are CD drives and network drives. */
 static void add_disk(void)
 {
-    char *root = pick_folder(g_main, T(L"Choose the drive (or a folder on it) to back up to."));
+    HMENU m = CreatePopupMenu();
+    wchar_t roots[26][4], sys[MAX_PATH] = L"";
+    int n = 0;
+    GetWindowsDirectoryW(sys, MAX_PATH);
+    drive_list dl = g_cat ? load_drives() : (drive_list){0};
+    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"Choose a drive to back up to:"));
+    DWORD mask = GetLogicalDrives();
+    for (int i = 0; i < 26; i++) {
+        if (!(mask & (1u << i))) continue;
+        wchar_t root[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
+        UINT type = GetDriveTypeW(root);
+        if (type != DRIVE_REMOVABLE && type != DRIVE_FIXED) continue;
+        if (towupper(sys[0]) == root[0] && sys[1] == L':') continue;
+        wchar_t label[MAX_PATH + 1] = L"";
+        UINT old = SetErrorMode(SEM_FAILCRITICALERRORS);
+        BOOL ok = GetVolumeInformationW(root, label, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0);
+        ULARGE_INTEGER total = {0}, freeb = {0};
+        if (ok) ok = GetDiskFreeSpaceExW(root, NULL, &total, &freeb);
+        SetErrorMode(old);
+        if (!ok) continue; /* no disk in it, or locked */
+        wchar_t sz[64], fr[64], text[600];
+        format_bytes((int64_t)total.QuadPart, sz, 64);
+        format_bytes((int64_t)freeb.QuadPart, fr, 64);
+        swprintf(text, 600, T(L"%ls (%lc:)  -  %ls free of %ls"), label[0] ? label : (type == DRIVE_REMOVABLE ? T(L"Removable drive") : T(L"Local disk")),
+                 root[0], fr, sz);
+        for (int k = 0; k < dl.n; k++) {
+            const drive_snap *d = &dl.items[k];
+            if (d->connected && towupper((wchar_t)(unsigned char)d->root[0]) == root[0] && d->root[1] == ':') {
+                wchar_t *w = widen(d->label);
+                size_t len = wcslen(text);
+                swprintf(text + len, 600 - len, T(L"  -  already set up as %ls"), w ? w : L"");
+                free(w);
+                break;
+            }
+        }
+        wcscpy(roots[n], root);
+        AppendMenuW(m, MF_STRING, (UINT_PTR)(ID_MENU_DRIVE_BASE + n), text);
+        n++;
+    }
+    free(dl.items);
+    if (!n) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"No other drive is plugged in."));
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(m, MF_STRING, ID_MENU_OTHER, T(L"Other folder..."));
+    POINT p;
+    GetCursorPos(&p);
+    int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0, g_main, NULL);
+    DestroyMenu(m);
+    char *root = NULL;
+    if (cmd == ID_MENU_OTHER) root = pick_folder(g_main, T(L"Choose the drive (or a folder on it) to back up to."));
+    else if (cmd >= ID_MENU_DRIVE_BASE && cmd < ID_MENU_DRIVE_BASE + n) root = narrow(roots[cmd - ID_MENU_DRIVE_BASE]);
     if (root) add_disk_at(root);
 }
 
@@ -18895,6 +18973,10 @@ static void fill_local(void)
             if (strcmp(d->kind, "drive") != 0 || d->secondary) continue;
             local_view_fill(&g_local_view[g_local_n], d);
             drive_name(d->label, d->location, names[g_local_n], 160);
+            if (d->encrypted) {
+                size_t len = wcslen(names[g_local_n]);
+                swprintf(names[g_local_n] + len, 160 - len, L" %ls", T(L"(encrypted)"));
+            }
             g_local_groups[g_local_view[g_local_n].group - 1]++;
             media_row *m = &g_local_rows[g_local_n];
             m->id = d->id;
@@ -20426,6 +20508,28 @@ static void tip_line(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
 
 /* ---- What the header shows ---------------------------------------------- */
 
+/* Drives whose test was stopped in this session: kept until the test
+ * runs again and finishes, or the database closes. */
+static int64_t g_test_stopped[32];
+static int g_ntest_stopped;
+
+static int test_stopped(int64_t id)
+{
+    for (int i = 0; i < g_ntest_stopped; i++)
+        if (g_test_stopped[i] == id) return 1;
+    return 0;
+}
+
+static void test_stopped_mark(int64_t id, int stopped)
+{
+    for (int i = 0; i < g_ntest_stopped; i++)
+        if (g_test_stopped[i] == id) {
+            if (!stopped) g_test_stopped[i] = g_test_stopped[--g_ntest_stopped];
+            return;
+        }
+    if (stopped && g_ntest_stopped < 32) g_test_stopped[g_ntest_stopped++] = id;
+}
+
 static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
 {
     c->tone = TONE_NEUTRAL;
@@ -20459,6 +20563,11 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
     if (d->drive_test == BD_DRIVE_TEST_WAITING) {
         c->tone = TONE_WARN;
         swprintf(c->chip, 120, L"%ls", T(L"Test data to read back"));
+        return;
+    }
+    if (test_stopped(d->id)) {
+        c->tone = TONE_WARN;
+        swprintf(c->chip, 120, L"%ls", T(L"Test not finished"));
         return;
     }
     if (replace_advice(d)) {
@@ -20496,6 +20605,7 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
     wchar_t a[96], b[96];
     c->tip[0] = 0;
     tip_line(c->tip, 900, L"%ls", c->name);
+    if (d->encrypted) tip_line(c->tip, 900, L"%ls", T(L"Encrypted: what is on it can only be read with the passphrase."));
     if (c->where[0]) tip_line(c->tip, 900, T(L"Kept in: %ls"), c->where);
     if (d->lost_ms)
         tip_line(c->tip, 900, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"Marked broken: its copies do not count.")
@@ -20616,6 +20726,7 @@ static void header_refresh(void)
                 c->connected = d->connected;
                 c->lost = d->lost_ms != 0;
                 c->secondary = d->secondary;
+                c->encrypted = d->encrypted;
                 c->total = d->total;
                 c->freeb = d->freeb;
                 c->held = d->bytes_held;
@@ -21231,6 +21342,7 @@ static void paint_card(HDC dc, int i)
         if (ic) DrawIconEx(dc, x, iy, ic, isz, isz, 0, NULL, DI_NORMAL);
         if (c->lost) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_CROSS);
         else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_SAFE, GLYPH_CHECK);
+        if (c->encrypted) draw_state_icon(dc, x - S(2), iy - S(2), S(10), TONE_NEUTRAL, GLYPH_LOCK);
         int tx = x + isz + S(8), tr_ = r->right - S(8), room = tr_ - tx;
         int nw = text_w(dc, g_font_semi, c->name);
         if (nw > room * 45 / 100) nw = room * 45 / 100;
@@ -21246,6 +21358,7 @@ static void paint_card(HDC dc, int i)
     if (ic) DrawIconEx(dc, x, y + S(2), ic, isz, isz, 0, NULL, DI_NORMAL);
     if (c->lost) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_CROSS);
     else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_SAFE, GLYPH_CHECK);
+    if (c->encrypted) draw_state_icon(dc, x - S(3), y - S(1), S(14), TONE_NEUTRAL, GLYPH_LOCK);
     int tx = x + isz + S(10), tr_ = r->right - S(10);
     RECT nr = {tx, r->top + S(6), tr_, r->top + S(6) + font_h(g_font_semi)};
     draw_str(dc, g_font_semi, ui_text(), c->name, nr, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -21291,8 +21404,22 @@ static void header_paint(HDC dc, const RECT *rc)
         const wchar_t *chg = T(L"Change...");
         SetRect(&g_goal_link, gr.left + gw, gr.top, gr.left + gw + text_w(dc, g_font, chg), gr.bottom);
         draw_str(dc, g_font, ui_link(), chg, g_goal_link, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-    } else
+        /* Once there is a drive, the header's Set up a drive... button
+         * gives way to other steps: a second drive is set up from here
+         * (UX review 13). */
+        SetRectEmpty(&g_add_drive_link);
+        if (g_ncards > 0) {
+            const wchar_t *add = T(L"Add another drive...");
+            int ax = g_goal_link.right + S(16), aw = text_w(dc, g_font, add);
+            if (ax + aw <= gr.right) {
+                SetRect(&g_add_drive_link, ax, gr.top, ax + aw, gr.bottom);
+                draw_str(dc, g_font, ui_link(), add, g_add_drive_link, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+            }
+        }
+    } else {
         SetRectEmpty(&g_goal_link);
+        SetRectEmpty(&g_add_drive_link);
+    }
     for (int i = 0; i < g_ncard_shown; i++) paint_card(dc, i);
     if (g_card_more) paint_card(dc, CARD_MORE);
 }
@@ -21446,7 +21573,8 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         POINT p;
         GetCursorPos(&p);
         ScreenToClient(hwnd, &p);
-        if (card_at(p.x, p.y) >= 0 || (!IsRectEmpty(&g_goal_link) && PtInRect(&g_goal_link, p))) {
+        if (card_at(p.x, p.y) >= 0 || (!IsRectEmpty(&g_goal_link) && PtInRect(&g_goal_link, p)) ||
+            (!IsRectEmpty(&g_add_drive_link) && PtInRect(&g_add_drive_link, p))) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
         }
@@ -21476,6 +21604,8 @@ static LRESULT CALLBACK header_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         else if (i >= 0) select_media_row(g_cards[i].id, g_cards[i].secondary);
         else if (!IsRectEmpty(&g_goal_link) && PtInRect(&g_goal_link, p) && g_cat && !g_busy && !g_ui_depth)
             PostMessageW(g_main, WM_COMMAND, MAKEWPARAM(ID_M_SETTINGS, 0), 0);
+        else if (!IsRectEmpty(&g_add_drive_link) && PtInRect(&g_add_drive_link, p) && g_cat && !g_busy && !g_ui_depth)
+            PostMessageW(g_main, WM_COMMAND, MAKEWPARAM(ID_M_ADD_DISK, 0), 0);
         return 0;
     }
     case WM_RBUTTONUP: {
@@ -24138,6 +24268,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         int stopping = g_stopping != 0;
+        /* A drive test that was stopped is marked on its card until it
+         * runs again (UX review 13). */
+        if (j->kind == JOB_TEST && j->media_id) test_stopped_mark(j->media_id, j->status == BD_ERR_CANCELLED);
         if (j->figs) {
             figures_free(g_figs);
             g_figs = j->figs;
@@ -24635,6 +24768,7 @@ static void close_database(void)
     bd_catalog_close(g_cat);
     g_cat = NULL;
     g_cat_path[0] = 0;
+    g_ntest_stopped = 0;
     figures_free(g_figs);
     g_figs = NULL;
     g_figs_gen++;

@@ -8,8 +8,10 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
@@ -1127,22 +1129,107 @@ int bd_cpu_count(void)
 
 unsigned bd_drive_letters(void) { return 0; }
 
-/* The lock file is the lock: a crash leaves it behind, and the user is
- * told it can be removed. */
-static char posix_lock_token;
+/* The lock file holds "<process id> <computer name>" and is held with
+ * flock() while the catalog is open; the kernel lets go of that when the
+ * process ends, crash or not, so a lock file left behind is taken over.
+ * Where flock() is not there (some network folders) the process id is
+ * checked instead: a lock whose process no longer runs on this computer is
+ * taken over too. A lock from another computer is never taken over. */
+typedef struct {
+    int fd;
+} posix_lock;
+
+static void lock_host(char *out, size_t cap)
+{
+    if (gethostname(out, cap) != 0) out[0] = 0;
+    out[cap - 1] = 0;
+    for (char *c = out; *c; c++)
+        if (*c == ' ' || *c == '\n') *c = '_';
+}
 
 int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void **handle)
 {
     (void)catalog_path;
     *handle = NULL;
-    int rc = bd_create_exclusive(lock_path);
-    if (rc == 0) *handle = &posix_lock_token;
-    return rc;
+    char *p = dup_native(lock_path);
+    if (!p) return -1;
+    char me[256];
+    lock_host(me, sizeof(me));
+    for (int attempt = 0; attempt < 5; attempt++) {
+        int fd = open(p, O_RDWR | O_CREAT | O_CLOEXEC, 0666);
+        if (fd < 0) {
+            free(p);
+            return -1;
+        }
+        int flocked = 1;
+        if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+            if (errno == EWOULDBLOCK || errno == EINTR) {
+                close(fd);
+                free(p);
+                return 1;
+            }
+            flocked = 0; /* not supported here: go by the process id */
+        }
+        /* Another process may have removed the file (released it) and a
+         * third made a new one between our open and our lock. */
+        struct stat a, b;
+        if (fstat(fd, &a) != 0 || stat(p, &b) != 0 || a.st_ino != b.st_ino || a.st_dev != b.st_dev) {
+            close(fd);
+            continue;
+        }
+        char buf[300];
+        ssize_t n = pread(fd, buf, sizeof(buf) - 1, 0);
+        buf[n > 0 ? n : 0] = 0;
+        long pid = 0;
+        char host[256] = "";
+        if (n > 0 && sscanf(buf, "%ld %255s", &pid, host) >= 1 && pid > 0 && pid != (long)getpid()) {
+            if (host[0] && strcmp(host, me) != 0) {
+                /* Another computer's: its process cannot be looked at. */
+                close(fd);
+                free(p);
+                return 2;
+            }
+            if (kill((pid_t)pid, 0) == 0 || errno == EPERM) {
+                if (!flocked) {
+                    close(fd);
+                    free(p);
+                    return 1;
+                }
+                /* Held by flock() by nobody, yet the process runs: an
+                 * older BRODALF that did not flock(), or a new process
+                 * that reused the number. The flock() is what counts. */
+            }
+        }
+        char line[300];
+        int len = snprintf(line, sizeof(line), "%ld %s\n", (long)getpid(), me);
+        if (ftruncate(fd, 0) != 0 || pwrite(fd, line, (size_t)len, 0) != (ssize_t)len) {
+            close(fd);
+            free(p);
+            return -1;
+        }
+        posix_lock *h = malloc(sizeof(*h));
+        if (!h) {
+            close(fd);
+            free(p);
+            return -1;
+        }
+        h->fd = fd;
+        *handle = h;
+        free(p);
+        return 0;
+    }
+    free(p);
+    return 1;
 }
 
 void bd_catalog_lock_release(void *handle, const char *lock_path)
 {
-    if (handle) bd_remove(lock_path);
+    if (!handle) return;
+    posix_lock *h = handle;
+    /* Removed while still held, so nobody takes a file about to go. */
+    bd_remove(lock_path);
+    close(h->fd);
+    free(h);
 }
 
 #endif

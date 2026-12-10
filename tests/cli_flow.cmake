@@ -104,7 +104,9 @@ file(RENAME "${WORK}/F-away" "${WORK}/F")
 
 if(NOT CMAKE_HOST_WIN32)
     # On Windows the window holds a mutex; elsewhere the lock file says it.
-    file(WRITE "${cat}.lock" "")
+    # One left by a process that has ended is taken over (test_core), so
+    # this one names a process on another computer, which never is.
+    file(WRITE "${cat}.lock" "12345 another-computer-entirely\n")
     run(4 "the catalog open elsewhere" backup "${cat}" "${WORK}/E")
     file(REMOVE "${cat}.lock")
 endif()

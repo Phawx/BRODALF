@@ -275,9 +275,11 @@ int bd_work_in_use(const char *marker_path, char **paths, size_t n);
 /* Keep a second BRODALF from opening the same catalog. On Windows a named
  * mutex (Local\BRODALF-catalog-<hash of the full path>) plus the lock file
  * held open without sharing; both go away when the process ends, crash or
- * not. Elsewhere the lock file is created and must be removed on release.
+ * not. Elsewhere the lock file holds the process id and is held with
+ * flock(); one left by a process that has ended is taken over.
  * 0 taken (*handle set), 1 another BRODALF on this computer has it, 2 the
- * lock file is held (on Windows: open elsewhere, maybe another computer),
+ * lock file is held (on Windows: open elsewhere, maybe another computer;
+ * elsewhere: by a process on another computer),
  * -1 other errors. */
 int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void **handle);
 void bd_catalog_lock_release(void *handle, const char *lock_path);

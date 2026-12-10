@@ -18,7 +18,8 @@
  * every catalog. A "<file>.lock" file sits next to the catalog. On Windows a named mutex
  * derived from the catalog's full path is held too, and the lock file is
  * kept open without sharing, so both are released by Windows if BRODALF
- * crashes; elsewhere a lock file left by a crash has to be removed by hand. */
+ * crashes; elsewhere the lock file holds the process id and is held with
+ * flock(), and one left by a crash is taken over. */
 #include "internal.h"
 
 #include "zstd.h"
@@ -489,7 +490,11 @@ static bd_status take_lock(bd_catalog *cat)
 #else
     if (rc == 1)
         return bd_fail(cat, BD_ERR_LOCKED,
-                       "%s is open in another BRODALF window. If none is running, delete %s and try again.",
+                       "%s is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.",
+                       cat->path);
+    if (rc == 2)
+        return bd_fail(cat, BD_ERR_LOCKED,
+                       "%s is in use by BRODALF on another computer. If BRODALF is not running there, delete %s and try again.",
                        cat->path, cat->lock_path);
 #endif
     if (rc != 0) return bd_fail(cat, BD_ERR_IO, "cannot create lock file %s", cat->lock_path);

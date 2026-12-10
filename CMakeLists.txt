@@ -313,6 +313,12 @@ if(BRODALF_BUILD_TESTS)
                              --cli $<TARGET_FILE:brodalf-cli> --shim $<TARGET_FILE:crashfs>
                              --work ${CMAKE_CURRENT_BINARY_DIR}/power-cut)
             set_tests_properties(power_cut PROPERTIES TIMEOUT 3600)
+            # The command line's dead ends (UX review 11): Ctrl+C at a
+            # prompt, a lock left by a killed command, help and version,
+            # mistakes that are not crashes, drives told apart.
+            add_test(NAME cli_dead_ends
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_dead_ends.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-dead-ends)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

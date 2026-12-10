@@ -15,6 +15,7 @@
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #endif
@@ -2357,6 +2358,49 @@ static int collect_deleted(void *ctx, const bd_deleted_info *d)
 /* Deleted files put back where they were (the window app's first choice,
  * UX review 7): restored into the backup root itself, they land at their
  * own places, and the next scan no longer lists them as deleted. */
+/* A lock file left by a command that was killed does not lock the catalog
+ * for good: its process is gone, so the next open takes it over. One held
+ * by a running process still refuses (UX review 11). */
+static void test_stale_lock(void)
+{
+#ifndef _WIN32
+    bd_mkdirs(at("stale"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("stale/s.brodalf"), &cat), NULL);
+    bd_catalog_close(cat);
+    /* A process that has ended. */
+    pid_t gone = fork();
+    if (gone == 0) _exit(0);
+    waitpid(gone, NULL, 0);
+    char line[300];
+    char host[256] = "";
+    gethostname(host, sizeof(host) - 1);
+    snprintf(line, sizeof(line), "%ld %s\n", (long)gone, host);
+    write_file(at("stale/s.brodalf.lock"), line);
+    cat = NULL;
+    CHECK(bd_catalog_open(at("stale/s.brodalf"), &cat) == BD_OK);
+    if (cat) bd_catalog_close(cat);
+    CHECK(!exists(at("stale/s.brodalf.lock")));
+    /* An empty one, as an older BRODALF left after a crash. */
+    write_file(at("stale/s.brodalf.lock"), "");
+    cat = NULL;
+    CHECK(bd_catalog_open(at("stale/s.brodalf"), &cat) == BD_OK);
+    /* Held: a second open, even in this process, is refused. */
+    bd_catalog *other = NULL;
+    CHECK(bd_catalog_open(at("stale/s.brodalf"), &other) == BD_ERR_LOCKED);
+    CHECK(bd_open_error() && strstr(bd_open_error(), "in use by another BRODALF") != NULL);
+    if (other) bd_catalog_close(other);
+    if (cat) bd_catalog_close(cat);
+    /* Another computer's lock is never taken over. */
+    write_file(at("stale/s.brodalf.lock"), "12345 a-computer-that-is-not-this-one\n");
+    cat = NULL;
+    CHECK(bd_catalog_open(at("stale/s.brodalf"), &cat) == BD_ERR_LOCKED);
+    if (cat) bd_catalog_close(cat);
+    CHECK(exists(at("stale/s.brodalf.lock")));
+    remove(at("stale/s.brodalf.lock"));
+#endif
+}
+
 static void test_put_back(void)
 {
     write_file(at("putback/R/Photos/2025/IMG_0001.jpg"), "photo");
@@ -4008,6 +4052,7 @@ int main(void)
     test_copies_on();
     test_deleted_files();
     test_put_back();
+    test_stale_lock();
     test_bitrot_and_sizes();
     test_multi_copy();
     test_backup_many();

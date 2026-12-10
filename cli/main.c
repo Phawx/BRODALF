@@ -23,9 +23,8 @@
 #include <unistd.h>
 #endif
 
-static void usage(void)
-{
-    puts("usage: brodalf-cli <command> <catalog.brodalf> [arguments] [--json]\n"
+static const char g_usage_text[] =
+        ("usage: brodalf-cli <command> <catalog.brodalf> [arguments] [--json]\n"
          "\n"
          "The catalog and its backup roots\n"
          "  new      <catalog> [folder]...             create a new catalog, with the folders to back up\n"
@@ -229,7 +228,84 @@ static void usage(void)
          "variables BRODALF_PASSPHRASE and (when setting one) BRODALF_NEW_PASSPHRASE.\n"
          "With --recovery-key, the recovery key is asked for instead of the\n"
          "passphrase (never give it on the command line), or taken from the\n"
-         "environment variable BRODALF_RECOVERY_KEY.");
+         "environment variable BRODALF_RECOVERY_KEY.\n");
+
+static const char *const g_commands[] = {
+    "add", "at-risk", "backup", "changed", "check", "compress", "deleted", "deleted-ack", "deleted-forget", "drive",
+    "drive-found", "drive-location", "drive-lost", "drive-rename", "drive-test", "drives", "encrypt-catalog",
+    "encrypt-folder", "encrypted-folders", "export", "largest", "leftovers", "need", "new", "old-versions", "option",
+    "passphrase", "pending", "place", "place-limit", "places", "plain-folder", "preview", "recover", "recovery-key",
+    "restore", "restore-plan", "restore-version", "root-move", "root-resume", "root-stop", "roots", "scan", "search",
+    "sets", "sheet", "skip", "sources", "star", "stars", "status", "target", "tree", "unstar", "verify", "versions",
+    "wait"};
+#define N_COMMANDS (sizeof(g_commands) / sizeof(g_commands[0]))
+
+static int command_known(const char *cmd)
+{
+    for (size_t i = 0; i < N_COMMANDS; i++)
+        if (strcmp(cmd, g_commands[i]) == 0) return 1;
+    return 0;
+}
+
+/* The known command nearest to a mistyped one (edits needed, at most 2). */
+static const char *command_near(const char *cmd)
+{
+    const char *best = NULL;
+    size_t best_d = 3, n = strlen(cmd);
+    if (n > 40) return NULL;
+    for (size_t c = 0; c < N_COMMANDS; c++) {
+        const char *k = g_commands[c];
+        size_t m = strlen(k), row[64];
+        if (m > 60) continue;
+        for (size_t j = 0; j <= m; j++) row[j] = j;
+        for (size_t i = 1; i <= n; i++) {
+            size_t diag = row[0];
+            row[0] = i;
+            for (size_t j = 1; j <= m; j++) {
+                size_t up = row[j], v = diag + (cmd[i - 1] != k[j - 1]);
+                if (up + 1 < v) v = up + 1;
+                if (row[j - 1] + 1 < v) v = row[j - 1] + 1;
+                diag = up;
+                row[j] = v;
+            }
+        }
+        if (row[m] < best_d) {
+            best_d = row[m];
+            best = k;
+        }
+    }
+    return best;
+}
+
+/* The lines of the help that are about cmd (its line and the indented
+ * ones under it), to out. 0 if the help has none. */
+static int command_help(FILE *out, const char *cmd)
+{
+    if (strcmp(cmd, "sources") == 0) cmd = "roots"; /* its old name */
+    size_t n = strlen(cmd);
+    int printing = 0, found = 0;
+    for (const char *line = g_usage_text; *line;) {
+        const char *end = strchr(line, '\n');
+        size_t len = end ? (size_t)(end - line) : strlen(line);
+        if (len > 2 + n && strncmp(line, "  ", 2) == 0 && strncmp(line + 2, cmd, n) == 0 && line[2 + n] == ' ') printing = found = 1;
+        else if (printing && !(len > 20 && strspn(line, " ") >= 20)) printing = 0;
+        if (printing) fprintf(out, "%.*s\n", (int)len, line);
+        line = end ? end + 1 : line + len;
+    }
+    return found;
+}
+
+static const char *g_cmd; /* the command being run, for usage() */
+
+/* Arguments that do not fit the command: what it takes, on stderr. */
+static void usage(void)
+{
+    if (g_cmd && command_known(g_cmd)) {
+        fprintf(stderr, "brodalf: %s was not given what it needs. It takes:\n", g_cmd);
+        if (!command_help(stderr, g_cmd)) fprintf(stderr, "  (brodalf-cli help lists every command)\n");
+        return;
+    }
+    fputs(g_usage_text, stderr);
 }
 
 /* ---- JSON output --------------------------------------------------------- */
@@ -676,6 +752,54 @@ static int positional(int argc, char **argv, const char **out, int cap)
 }
 
 /* Read a line from the terminal without echo. */
+/* Ctrl+C (or the terminal closed, or a stop asked) while a question waits
+ * for an answer ends the command at once: nothing more is done, nothing
+ * is saved, and the catalog is let go (UX review 11). */
+static void prompt_cancelled(void)
+{
+    fprintf(stderr, "\nbrodalf: cancelled\n");
+    fflush(stderr);
+    bd_catalog *c = g_cat;
+    if (c) {
+        set_cat(NULL);
+        bd_catalog_close(c);
+    }
+    exit(130);
+}
+
+#ifndef _WIN32
+static volatile sig_atomic_t g_prompt_cut;
+static void on_prompt_signal(int sig)
+{
+    (void)sig;
+    g_prompt_cut = 1;
+}
+#endif
+
+/* One line from the person at the terminal; NULL at the end of input. A
+ * signal while it waits does not restart the read (prompt_cancelled). */
+static char *prompt_read(char *buf, int cap)
+{
+#ifdef _WIN32
+    return fgets(buf, cap, stdin);
+#else
+    struct sigaction sa, o_int, o_term, o_hup;
+    memset(&sa, 0, sizeof(sa));
+    sa.sa_handler = on_prompt_signal;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; /* no SA_RESTART: the read returns */
+    g_prompt_cut = 0;
+    sigaction(SIGINT, &sa, &o_int);
+    sigaction(SIGTERM, &sa, &o_term);
+    sigaction(SIGHUP, &sa, &o_hup);
+    char *got = fgets(buf, cap, stdin);
+    sigaction(SIGINT, &o_int, NULL);
+    sigaction(SIGTERM, &o_term, NULL);
+    sigaction(SIGHUP, &o_hup, NULL);
+    return g_prompt_cut ? NULL : got;
+#endif
+}
+
 static int read_secret(const char *prompt, char *buf, size_t cap)
 {
     fprintf(stderr, "%s", prompt);
@@ -692,7 +816,11 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         BOOL ok = ReadConsoleW(in, wbuf, 511, &n, NULL);
         SetConsoleMode(in, mode);
         fputc('\n', stderr);
-        if (!ok) return -1;
+        /* Ctrl+C ends the read with nothing in it (not even Enter). */
+        if (!ok || n == 0) {
+            SecureZeroMemory(wbuf, sizeof(wbuf));
+            prompt_cancelled();
+        }
         while (n > 0 && (wbuf[n - 1] == L'\n' || wbuf[n - 1] == L'\r')) n--;
         wbuf[n] = 0;
         int len = WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, buf, (int)cap, NULL, NULL);
@@ -708,12 +836,13 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         tcsetattr(STDIN_FILENO, TCSAFLUSH, &quiet_t);
     }
 #endif
-    char *got = fgets(buf, (int)cap, stdin);
+    char *got = prompt_read(buf, (int)cap);
 #ifndef _WIN32
     if (tty) {
         tcsetattr(STDIN_FILENO, TCSAFLUSH, &old);
         fputc('\n', stderr);
     }
+    if (g_prompt_cut) prompt_cancelled();
 #endif
     if (!got) return -1;
     buf[strcspn(buf, "\r\n")] = '\0';
@@ -732,7 +861,12 @@ static int confirm_typed(int argc, char **argv, const char *question, const char
     char buf[512];
     fprintf(stderr, "%s\nType \"%s\" to go ahead: ", question, expect);
     fflush(stderr);
-    if (!fgets(buf, sizeof(buf), stdin)) return 0;
+    if (!prompt_read(buf, (int)sizeof(buf))) {
+#ifndef _WIN32
+        if (g_prompt_cut) prompt_cancelled();
+#endif
+        return 0;
+    }
     buf[strcspn(buf, "\r\n")] = '\0';
     if (strcmp(buf, expect) != 0) { fprintf(stderr, "brodalf: nothing was changed\n"); return 0; }
     return 1;
@@ -826,10 +960,16 @@ static int ensure_unlocked(bd_catalog *cat)
             fprintf(stderr, "brodalf: this catalog has no recovery key; unlock it with the passphrase\n");
             return -1;
         }
-        if (get_recovery_key(secret, sizeof(secret)) != 0) return -1;
+        if (get_recovery_key(secret, sizeof(secret)) != 0) {
+            fprintf(stderr, "brodalf: no recovery key was given: type it when asked, or set BRODALF_RECOVERY_KEY\n");
+            return -1;
+        }
         s = bd_catalog_unlock_recovery(cat, secret);
     } else {
-        if (get_passphrase(secret, sizeof(secret)) != 0) return -1;
+        if (get_passphrase(secret, sizeof(secret)) != 0) {
+            fprintf(stderr, "brodalf: no passphrase was given: type it when asked, or set BRODALF_PASSPHRASE\n");
+            return -1;
+        }
         s = bd_catalog_unlock(cat, secret);
     }
     memset(secret, 0, sizeof(secret));
@@ -1101,7 +1241,12 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
     fprintf(stderr, "Type the name of the drive it is, to mark its copies missing and back up to it again as that drive,\n"
                     "or press Enter to set it up as a new drive: ");
     fflush(stderr);
-    if (!fgets(buf, sizeof(buf), stdin)) return 1;
+    if (!prompt_read(buf, (int)sizeof(buf))) {
+#ifndef _WIN32
+        if (g_prompt_cut) prompt_cancelled();
+#endif
+        return 1;
+    }
     buf[strcspn(buf, "\r\n")] = '\0';
     if (!buf[0]) return 0;
     if (label_count(cat, buf) > 1) {
@@ -1180,6 +1325,87 @@ static int g_target_locked;
 /* ... or because its drive ID file is damaged (set it up again). */
 static int g_target_damaged;
 
+/* ... or, when no drive ID was found there, what is there instead. */
+enum { TARGET_NOT_THERE = 1, TARGET_A_NAME, TARGET_OURS_NO_ID, TARGET_OTHER_CATALOG, TARGET_PLAIN };
+static int g_target_kind;
+static char g_target_what[1600];
+
+typedef struct {
+    const char *ours;
+    int other;
+} other_copies;
+
+static int other_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    other_copies *o = ctx;
+    if (strcmp(info->catalog_id, o->ours) != 0) o->other = 1;
+    return 0;
+}
+
+typedef struct {
+    const char *label;
+    char seen[1024];
+    int n;
+} seen_at;
+
+static int seen_at_cb(void *ctx, const bd_media_info *m)
+{
+    seen_at *a = ctx;
+    if (strcmp(m->label, a->label) == 0) {
+        a->n++;
+        snprintf(a->seen, sizeof(a->seen), "%s", m->last_root ? m->last_root : "");
+    }
+    return 0;
+}
+
+/* No drive ID of this catalog at target: say what is there, so the person
+ * knows what to do (UX review 11). Only a folder that is not there is for
+ * trying again later; the rest are mistakes to put right. */
+static void target_classify(bd_catalog *cat, const char *target)
+{
+    g_target_what[0] = 0;
+    if (!path_exists(target)) {
+        seen_at a;
+        memset(&a, 0, sizeof(a));
+        a.label = target;
+        bd_list_media(cat, seen_at_cb, &a);
+        if (a.n) {
+            g_target_kind = TARGET_A_NAME;
+            snprintf(g_target_what, sizeof(g_target_what),
+                     "\"%s\" is the name of a drive; give the folder it is plugged in at%s%s%s; nothing was done", target,
+                     a.seen[0] ? " (it was last seen at " : "", a.seen, a.seen[0] ? ")" : "");
+        } else {
+            g_target_kind = TARGET_NOT_THERE;
+            snprintf(g_target_what, sizeof(g_target_what), "%s is not there: nothing was done (is the drive plugged in?)", target);
+        }
+        return;
+    }
+    char *folder = catalog_folder(cat, target);
+    int ours = folder && path_exists(folder);
+    free(folder);
+    if (ours) {
+        g_target_kind = TARGET_OURS_NO_ID;
+        snprintf(g_target_what, sizeof(g_target_what),
+                 "%s holds this catalog's BRODALF folder but no drive ID file, so it cannot be told which drive it is;\n"
+                 "nothing was done. Set it up again with  brodalf-cli drive <catalog> %s <name>  and --same NAME if it is\n"
+                 "that drive with its copies still on it, or --new to set it up as a new drive",
+                 target, target);
+        return;
+    }
+    other_copies o = {bd_catalog_uuid(cat), 0};
+    bd_find_catalog_copies(target, other_copy_cb, &o);
+    if (o.other) {
+        g_target_kind = TARGET_OTHER_CATALOG;
+        snprintf(g_target_what, sizeof(g_target_what),
+                 "%s is a backup drive of another catalog, not of this one; nothing was done", target);
+        return;
+    }
+    g_target_kind = TARGET_PLAIN;
+    snprintf(g_target_what, sizeof(g_target_what),
+             "%s is not a backup drive of this catalog; nothing was done. To make it one:  brodalf-cli drive <catalog> %s <name>",
+             target, target);
+}
+
 /* What follows the error when the drive named could not be used. */
 static const char *target_refused_tail(void)
 {
@@ -1198,6 +1424,8 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
+    g_target_kind = 0;
+    if (s == BD_ERR_NOT_FOUND && !g_target_locked && !g_target_damaged) target_classify(cat, target);
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
     if (s == BD_OK) tell_drive_needs_check(cat, *id, target);
@@ -1211,7 +1439,7 @@ static int connect_drives(bd_catalog *cat, int argc, char **argv)
         if (strcmp(argv[i], "--drive") != 0) continue;
         int64_t id;
         if (connect_target(cat, argv[i + 1], &id) != BD_OK) {
-            fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+            fprintf(stderr, "brodalf: %s\n", g_target_kind ? g_target_what : bd_catalog_error(cat));
             if (bd_media_id_damaged(cat, argv[i + 1]) == 1)
                 fprintf(stderr, "To set it up again: brodalf-cli drive <catalog> %s <label> --new, --same NAME if it is that\n"
                                 "drive with its copies still on it (they keep counting), or --wiped NAME if it is that drive\n"
@@ -1284,11 +1512,19 @@ static void lost_impact_line(bd_catalog *cat, int64_t id, bd_lost_impact *li, ch
     if (in.n && strlen(out) + 2 < cap) strcat(out, ".");
 }
 
+/* Ctrl+C, and on POSIX a stop asked (SIGTERM) or the terminal closed
+ * (SIGHUP): the running job stops between files and what it finished is
+ * saved. With no catalog open there is nothing to save, so the stop is
+ * done the usual way. */
 static void on_interrupt(int sig)
 {
-    (void)sig;
+    if (sig != SIGINT && !g_cat) {
+        signal(sig, SIG_DFL);
+        raise(sig);
+        return;
+    }
     cancel_cat();
-    signal(SIGINT, on_interrupt);
+    signal(sig, on_interrupt);
 }
 
 #ifdef _WIN32
@@ -1372,6 +1608,11 @@ static int drive_refused(bd_catalog *cat, bd_status s)
 {
     char msg[1200];
     snprintf(msg, sizeof(msg), "%s", bd_catalog_error(cat));
+    if (s == BD_ERR_NOT_FOUND && g_target_kind) {
+        int later = g_target_kind == TARGET_NOT_THERE;
+        g_target_kind = 0;
+        return later ? not_available(cat, g_target_what) : refuse(cat, g_target_what);
+    }
     if (s == BD_ERR_NOT_FOUND) {
         snprintf(msg + strlen(msg), sizeof(msg) - strlen(msg), "%s", target_refused_tail());
         return not_available(cat, msg);
@@ -1912,7 +2153,8 @@ static int print_node(void *ctx, const bd_node_info *n)
         printf("  (%s of data, the rest empty)", data);
     }
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("  [%s", bd_node_state_name(n->state));
-    if (n->state == BD_STATE_OFFLINE && n->offline_media_label) printf(": plug in %s", n->offline_media_label);
+    if (n->state == BD_STATE_OFFLINE && n->offline_media_label)
+        printf(": plug in %s, or give its folder with --drive", n->offline_media_label);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
     if (n->is_dir) bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
@@ -3187,6 +3429,19 @@ static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
     return n;
 }
 
+/* For a command that only reads the drives (tree, search, versions,
+ * restore, restore-plan): the drives given with --drive, or without any,
+ * every drive of the catalog found plugged in (where it was last seen, or
+ * under the usual mount folders), so a drive that is plugged in is not
+ * shown as offline (UX review 11). */
+static int connect_reading(bd_catalog *cat, int argc, char **argv)
+{
+    if (opt(argc, argv, "--drive")) return connect_drives(cat, argc, argv);
+    int64_t ids[64];
+    connect_plugged(cat, ids, 64);
+    return 0;
+}
+
 /* --shadow-copy for a backup: the files in use it met are copied out of
  * one shadow copy, taken once for the whole command (dir: the copies, for
  * shadow_done), and read again from there. */
@@ -3307,8 +3562,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             bd_status cs = connect_target(cat, pos[i], &id);
             if (cs == BD_ERR_NOT_FOUND && npos > 1) {
                 /* The others are still backed up. */
-                fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
-                        g_target_damaged ? " (set it up again: brodalf-cli drive ... --new, or --wiped NAME)" : " (is the drive plugged in?)");
+                if (g_target_kind) fprintf(stderr, "brodalf: %s; not backed up\n", g_target_what);
+                else
+                    fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
+                            g_target_damaged ? " (set it up again: brodalf-cli drive ... --new, or --wiped NAME)" : " (is the drive plugged in?)");
                 missing++;
                 continue;
             }
@@ -3483,7 +3740,40 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
 static int run(int argc, char **argv)
 {
     g_json = has_flag(argc, argv, "--json");
-    if (argc < 3) { usage(); return argc < 2 ? 1 : (strcmp(argv[1], "help") == 0 ? 0 : 1); }
+    if (argc < 2) {
+        fputs(g_usage_text, stdout);
+        return 1;
+    }
+    /* Help and the version: on stdout, done (exit 0). */
+    if (strcmp(argv[1], "help") == 0 || strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
+        if (argc >= 3 && argv[2][0] != '-') {
+            if (command_known(argv[2]) && command_help(stdout, argv[2])) return 0;
+            const char *guess = command_near(argv[2]);
+            fprintf(stderr, "brodalf: there is no command \"%s\"%s%s%s; brodalf-cli help lists them\n", argv[2],
+                    guess ? " (did you mean \"" : "", guess ? guess : "", guess ? "\"?)" : "");
+            return 1;
+        }
+        fputs(g_usage_text, stdout);
+        return 0;
+    }
+    if (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "version") == 0) {
+        if (g_json) printf("{\"version\": \"%s\"}\n", bd_version());
+        else printf("brodalf-cli %s\n", bd_version());
+        return 0;
+    }
+    /* A command that does not exist is said before anything is opened. */
+    if (!command_known(argv[1])) {
+        const char *guess = command_near(argv[1]);
+        fprintf(stderr, "brodalf: there is no command \"%s\"%s%s%s; brodalf-cli help lists them\n", argv[1],
+                guess ? " (did you mean \"" : "", guess ? guess : "", guess ? "\"?)" : "");
+        return 1;
+    }
+    g_cmd = argv[1];
+    if (argc < 3) {
+        fprintf(stderr, "brodalf: %s needs more than that. It takes:\n", argv[1]);
+        command_help(stderr, argv[1]);
+        return 1;
+    }
     const char *cmd = argv[1], *path = argv[2];
     bd_catalog *cat = NULL;
     char *log_path = bd_applog_default_path();
@@ -3532,7 +3822,9 @@ static int run(int argc, char **argv)
     int cut_save = !path_exists(path) && saving && path_exists(saving);
     free(saving);
     if (!path_exists(path) && !cut_save) {
-        fprintf(stderr, "brodalf: there is no catalog at %s (new makes one)\n", path);
+        fprintf(stderr, "brodalf: there is no catalog at %s.\n"
+                        "If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> %s\n"
+                        "To start a new one:  brodalf-cli new %s <folder to back up>\n", path, path, path);
         return 1;
     }
     bd_status os;
@@ -3570,6 +3862,10 @@ static int run(int argc, char **argv)
     int problems = 0; /* done, but with something to look at: exit 2 */
     set_cat(cat);
     signal(SIGINT, on_interrupt);
+#ifndef _WIN32
+    signal(SIGTERM, on_interrupt);
+    signal(SIGHUP, on_interrupt);
+#endif
     progress_state ps = {0, 0, NULL};
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
 
@@ -3943,7 +4239,7 @@ static int run(int argc, char **argv)
             if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status s = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
-            if (s != BD_OK) return die(cat, "cannot set passphrase");
+            if (s != BD_OK) return fail(cat, s, "cannot set passphrase");
         } else if (encrypt && ensure_unlocked(cat) != 0) {
             close_cat(cat);
             return 1;
@@ -3951,8 +4247,8 @@ static int run(int argc, char **argv)
         if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));
         if (aside) fprintf(msg_out(), "moved the damaged drive ID file aside as %s\n", aside);
         free(aside);
-        if (bd_media_init(cat, pos[0], pos[1], (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id) != BD_OK)
-            return die(cat, "cannot set up drive");
+        bd_status ms = bd_media_init(cat, pos[0], pos[1], (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id);
+        if (ms != BD_OK) return fail(cat, ms, "cannot set up drive");
         tell_drive_needs_check(cat, id, pos[0]);
         tell_drive_does_not_count(cat, id);
         const char *location = opt(argc, argv, "--location");
@@ -3988,7 +4284,7 @@ static int run(int argc, char **argv)
         if (g_json) J_END();
     } else if (strcmp(cmd, "search") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         char text[1024] = "";
         for (int i = 0; i < npos; i++)
             snprintf(text + strlen(text), sizeof(text) - strlen(text), "%s%s", i ? " " : "", pos[i]);
@@ -4578,7 +4874,7 @@ static int run(int argc, char **argv)
             int want = strcmp(pos[1], "on") == 0;
             bd_status s = bd_media_set_compression(cat, media_id, want, &cs, log_line, NULL);
             if (s == BD_ERR_CANCELLED) return stopped(cat, "compression");
-            if (s != BD_OK) return die(cat, want ? "cannot compress the drive" : "cannot uncompress the drive");
+            if (s != BD_OK) return fail(cat, s, want ? "cannot compress the drive" : "cannot uncompress the drive");
             char before[32], after[32];
             human_bytes(cs.bytes, before, sizeof(before));
             human_bytes(cs.bytes_on_disk, after, sizeof(after));
@@ -4626,13 +4922,16 @@ static int run(int argc, char **argv)
             bd_status s = unread   ? bd_media_verify_unread(cat, media_id, &cs, log_line, NULL)
                           : verify ? bd_media_verify(cat, media_id, days, &cs, log_line, NULL)
                                    : bd_media_check(cat, media_id, &cs, log_line, NULL);
-            if (s == BD_ERR_PASSPHRASE && ensure_unlocked(cat) == 0)
+            if (s == BD_ERR_PASSPHRASE) {
+                /* No passphrase, or a wrong one: said once, not a fault. */
+                if (ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
                 s = unread   ? bd_media_verify_unread(cat, media_id, &cs, log_line, NULL)
                     : verify ? bd_media_verify(cat, media_id, days, &cs, log_line, NULL)
                              : bd_media_check(cat, media_id, &cs, log_line, NULL);
+            }
             if (s == BD_ERR_CANCELLED) return stopped(cat, verify ? "read-back" : "check");
             if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
-            if (s != BD_OK) return die(cat, "check failed");
+            if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog, so what the check found was not kept");
             if (g_json) {
                 J_OBJ(NULL);
@@ -4819,7 +5118,7 @@ static int run(int argc, char **argv)
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
         }
     } else if (strcmp(cmd, "tree") == 0) {
-        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         if (g_json) J_ARR(NULL);
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
@@ -4827,7 +5126,7 @@ static int run(int argc, char **argv)
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "versions") == 0) {
         if (npos < 2) { usage(); close_cat(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         int64_t source_id = source_id_by_name(cat, pos[0]), node_id = 0;
         if (!source_id) { close_cat(cat); return 1; }
         bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
@@ -4839,7 +5138,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "restore") == 0 || strcmp(cmd, "restore-version") == 0) {
         int one = strcmp(cmd, "restore-version") == 0;
         if (npos < (one ? 4 : 1)) { usage(); close_cat(cat); return 1; }
-        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         /* The passphrase is asked only when files need it, after the
          * plain ones are back; BRODALF_PASSPHRASE or --recovery-key unlocks
          * from the start. */
@@ -4940,7 +5239,7 @@ static int run(int argc, char **argv)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
-        if (connect_drives(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;

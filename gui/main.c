@@ -10269,8 +10269,9 @@ static int set_passphrase_ui(void)
     }
     if (changing && g_main) warn_old_secret(0);
     if (!changing && g_main) {
-        if (ask_verbs(g_main, T(L"Print a recovery sheet now? It lists your drives and holds a recovery key, which opens your "
-                                L"encrypted backups if you ever forget the passphrase."), MB_YESNO | MB_ICONQUESTION, T(L"Print it"), T(L"Not now")) == IDYES)
+        if (ask_verbs(g_main, T(L"Save a recovery sheet to print now? It lists your drives and holds a recovery key, which opens your "
+                                L"encrypted backups if you ever forget the passphrase. It is saved as a page that opens in your browser, "
+                                L"to print from there."), MB_YESNO | MB_ICONQUESTION, T(L"Save it to print"), T(L"Not now")) == IDYES)
             cmd_sheet(1);
         /* Declined, or the sheet was not made: once more, with what it means. */
         ask_sheet_again(NULL);
@@ -12950,8 +12951,13 @@ static void cmd_sheet(int with_key)
 
     /* Where the sheet goes comes first: a new key replaces the old one, so
      * it is made only once there is somewhere to write it down. */
-    wchar_t path[MAX_PATH * 2];
-    wcscpy(path, T(L"BRODALF recovery sheet.html"));
+    wchar_t path[MAX_PATH * 2], docs[MAX_PATH];
+    /* In Documents, outside any backup root, not the database's folder or
+     * wherever Windows was last (UX review 15). */
+    documents_dir(docs, MAX_PATH);
+    if (docs[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"BRODALF recovery sheet.html"));
+    else wcscpy(path, T(L"BRODALF recovery sheet.html"));
+    free_file_name(path, MAX_PATH * 2);
     for (;;) {
         OPENFILENAMEW of;
         memset(&of, 0, sizeof(of));
@@ -12962,7 +12968,7 @@ static void cmd_sheet(int with_key)
         of.lpstrFile = path;
         of.nMaxFile = MAX_PATH * 2;
         of.lpstrDefExt = L"html";
-        of.lpstrTitle = T(L"Save the recovery sheet");
+        of.lpstrTitle = T(L"Save the recovery sheet to print");
         of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         if (!GetSaveFileNameW(&of)) {
             SecureZeroMemory(key, sizeof(key));
@@ -15972,7 +15978,7 @@ static void create_menu_bar(HWND hwnd)
     menu_keyed(file, ID_M_OPEN_DB, T(L"&Open database..."), 1, 0, L"O");
     AppendMenuW(file, MF_STRING, ID_M_RECOVER_DB, T(L"&Recover the database from a backup drive..."));
     AppendMenuW(file, MF_SEPARATOR, 0, NULL);
-    menu_keyed(file, ID_M_SHEET, T(L"&Print a recovery sheet..."), 1, 0, L"P");
+    menu_keyed(file, ID_M_SHEET, T(L"Save a recovery sheet to &print..."), 1, 0, L"P");
     AppendMenuW(file, MF_STRING, ID_M_EXPORT, T(L"&Export the file list (CSV)..."));
     AppendMenuW(file, MF_SEPARATOR, 0, NULL);
     menu_keyed(file, ID_M_EXIT, T(L"E&xit"), 0, 0, L"Alt+F4");
@@ -18049,7 +18055,7 @@ static void create_pages(HWND hwnd)
     page_button(TAB_ENCRYPT, T(L"Set a passphrase..."), ID_ENC_PASS);
     page_button(TAB_ENCRYPT, T(L"Forget the passphrase until it is needed"), ID_ENC_LOCK);
     page_button(TAB_ENCRYPT, T(L"Make a new recovery key..."), ID_ENC_KEY);
-    page_button(TAB_ENCRYPT, T(L"Print the recovery sheet..."), ID_ENC_SHEET);
+    page_button(TAB_ENCRYPT, T(L"Save the recovery sheet to print..."), ID_ENC_SHEET);
     page_button(TAB_ENCRYPT, T(L"Set up an encrypted drive..."), ID_ENC_DRIVE);
     page_check(TAB_ENCRYPT, T(L"Encrypt the database file"), ID_ENC_CATALOG);
     page_label(TAB_ENCRYPT, ID_ENC_INTRO, L"");
@@ -19295,8 +19301,8 @@ static void fill_encrypt(void)
         int key = bd_catalog_has_recovery_key(g_cat), kept = key && bd_catalog_has_kept_recovery_key(g_cat);
         enc_state_row(sl, T(L"Recovery key"), kept ? T(L"Made, kept in this database") : key ? T(L"Made") : T(L"None yet"), key,
                       kept ? T(L"It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten. "
-                               L"This encrypted database keeps it too, so Print the recovery sheet... can print it again with "
-                               L"the same key.")
+                               L"This encrypted database keeps it too, so Save the recovery sheet to print... can put the same key "
+                               L"on a new sheet.")
                       : key ? T(L"It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten.")
                             : T(L"Without one, a forgotten passphrase means encrypted copies can never be read. Make a new "
                                 L"recovery key... puts one on a recovery sheet to print."),
@@ -20976,8 +20982,8 @@ static void header_refresh(void)
         } else {
             size_t len = wcslen(g_verdict_sub);
             swprintf(g_verdict_sub + len, 600 - len, L"%ls%ls", len ? L" " : L"",
-                     TN(n_enc, L"An encrypted drive has no recovery key yet: File > Print a recovery sheet... makes one.",
-                        L"Encrypted drives have no recovery key yet: File > Print a recovery sheet... makes one."));
+                     TN(n_enc, L"An encrypted drive has no recovery key yet: File > Save a recovery sheet to print... makes one.",
+                        L"Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
     }
     if (g_next_btn) {

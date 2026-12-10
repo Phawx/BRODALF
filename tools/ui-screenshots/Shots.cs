@@ -1305,6 +1305,37 @@ static class Shots {
         Tab(4);
         DialogStep("tab-5-recovery-key", "ID_ENC_KEY", true);
         DialogStep("tab-5-recovery-sheet", "ID_ENC_SHEET", true);
+        // The sheet is saved to print, and the save starts in Documents,
+        // not in the database's folder inside a backup root (UX review 15).
+        Step("tab-5-recovery-sheet-saves-in-documents", delegate {
+            string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            Click("ID_ENC_SHEET");
+            bool seen = false;
+            for (int i = 0; i < 3 && !seen; i++) {
+                IntPtr d = WaitDialog(8000, IntPtr.Zero);
+                if (d == IntPtr.Zero) break;
+                string name = null;
+                foreach (IntPtr c in Children(d))
+                    if (ClassOf(c) == "Edit" && Text(c).EndsWith(".html", StringComparison.OrdinalIgnoreCase)) name = Text(c);
+                if (name != null) {
+                    seen = true;
+                    Shot(d, "tab-5-recovery-sheet-save-dialog");
+                    // The name box holds the whole path, or the name alone
+                    // with the folder in the address bar.
+                    bool inDocs = name.StartsWith(docs, StringComparison.OrdinalIgnoreCase);
+                    foreach (IntPtr c in Children(d))
+                        if (Text(c).IndexOf(docs, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            Text(c).EndsWith(": " + Path.GetFileName(docs), StringComparison.OrdinalIgnoreCase)) inDocs = true;
+                    if (!inDocs) Fail("the recovery sheet's save does not start in " + docs + " (" + name + ")");
+                    Dismiss(d);
+                } else if (IsTaskDialog(d)) {
+                    ClickTask(d, 601); // Leave the recovery key off: straight to where it is saved
+                    WaitGone(d, 3000);
+                } else Dismiss(d);
+            }
+            if (!seen) Fail("Save the recovery sheet to print... showed no place to save it");
+            WaitIdle("tab-5-recovery-sheet-saves-in-documents-after", 20000);
+        });
         DialogStep("tab-5-encrypt-the-database-file", "ID_ENC_CATALOG", true);
         DialogStep("tab-5-set-up-an-encrypted-drive", "ID_ENC_DRIVE", true);
         DialogStep("tab-5-encrypt-a-folder", "ID_ENC_PICK", true);

@@ -716,7 +716,7 @@ encrypted and what is not: the passphrase and its recovery key, this database fi
 extra place (double-click one for its details). Under it are the folders you chose to encrypt, with how
 far their encrypted copies got and what it costs in time. The tab also changes the passphrase, makes BRODALF
 forget it until it is needed, makes a new recovery key and prints the
-recovery sheet (**File > Print a recovery sheet**), which lists your drives
+recovery sheet (**File > Save a recovery sheet to print**), which lists your drives
 and a recovery key that opens your encrypted copies if the passphrase is
 lost. A new key is written on the sheet first and replaces the old one
 only once the sheet is saved, so a sheet that cannot be written leaves the

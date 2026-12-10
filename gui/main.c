@@ -11311,6 +11311,28 @@ static int offer_other_database(const wchar_t *root, const char *root8)
     return 1;
 }
 
+/* Disks BRODALF asked about since they were plugged in, by drive letter,
+ * with their serial numbers. Windows can say a disk arrived twice (once
+ * more as it gets its letter), and the second look for drives then ran
+ * after the first one's questions and asked them again. Forgotten when the
+ * disk is unplugged. */
+static uint32_t g_asked_letters;
+static wchar_t g_asked_serial[26][16];
+
+/* 1 when the disk at root was asked about already since it was plugged
+ * in; else 0, and it counts as asked from now on. */
+static int disk_asked(const wchar_t *root)
+{
+    int bit = towupper(root[0]) - L'A';
+    if (bit < 0 || bit >= 26 || root[1] != L':') return 0;
+    wchar_t serial[16] = L"";
+    disk_serial(root, serial, 16);
+    if ((g_asked_letters & (1u << bit)) && wcscmp(g_asked_serial[bit], serial) == 0) return 1;
+    g_asked_letters |= 1u << bit;
+    wcscpy(g_asked_serial[bit], serial);
+    return 0;
+}
+
 /* A disk that is not a BRODALF drive was plugged in: offer to set it up.
  * Nothing happens unless the user says so. */
 static void offer_new_disk(const wchar_t *root)
@@ -11737,8 +11759,13 @@ static void after_drives(job *j)
      * with Check, and can be closed. */
     after_locked(j);
     after_damaged_id(j);
-    if (j->n_other == 1 && unknown_is_tested_drive(j->other[0])) return;
-    for (int i = 0; i < j->n_other; i++) offer_new_disk(j->other[i]);
+    /* Each disk is asked about once while it is plugged in. */
+    const wchar_t *fresh[8];
+    int n_fresh = 0;
+    for (int i = 0; i < j->n_other && n_fresh < 8; i++)
+        if (!disk_asked(j->other[i])) fresh[n_fresh++] = j->other[i];
+    if (n_fresh == 1 && unknown_is_tested_drive(fresh[0])) return;
+    for (int i = 0; i < n_fresh; i++) offer_new_disk(fresh[i]);
 }
 
 /* The skip list, with the edit box's \r\n line ends. */
@@ -14156,15 +14183,27 @@ static void restore_selection(int whole, int64_t source_id)
             bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
         }
     }
-    int64_t total = rc.files, none = rc.files_no_copy;
+    int64_t none = rc.files_no_copy;
+    /* The files copied from a drive: not those left alone or compared
+     * where they go, nor those no drive holds. */
+    int64_t from_drives = rc.files - none - (ro.keep_both ? 0 : rc.files_to_compare + rc.files_in_the_way);
     wchar_t older[600];
     version_note(whole ? NULL : r, older, 600);
     if (p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked) {
         wtext msg = {NULL, 0, 0};
-        wadd(&msg, TN(total, L"Restoring %lld file needs these drives:\n\n%ls", L"Restoring %lld files needs these drives:\n\n%ls"),
-             (long long)total, p.t.p ? p.t.p : T(L"    (none)\n"));
+        if (p.t.p)
+            wadd(&msg, TN(from_drives, L"Restoring %lld file needs these drives:\n\n%ls", L"Restoring %lld files needs these drives:\n\n%ls"),
+                 (long long)from_drives, p.t.p);
+        else
+            wadd(&msg, L"%ls\n", T(L"This restore needs no drive: none of its files is copied from one."));
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
         if (none) wadd(&msg, TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n"), (long long)none);
+        if (rc.files_in_the_way && !ro.keep_both)
+            wadd(&msg, TN(rc.files_in_the_way, L"\n%lld other file is where a restored one would go: it is left alone and listed on the "
+                                               L"Restore tab.\n",
+                          L"\n%lld other files are where restored ones would go: they are left alone and listed on the Restore "
+                          L"tab.\n"),
+                 (long long)rc.files_in_the_way);
         if (rc.files_to_compare)
             wadd(&msg, TN(rc.files_to_compare, L"\n%lld file of the same size is already where it goes: the restore compares it with its "
                                                L"backup, and leaves it as it is when it is the same.\n",
@@ -23659,7 +23698,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == DBT_DEVICEARRIVAL || wp == DBT_DEVICEREMOVECOMPLETE) {
             DEV_BROADCAST_HDR *hdr = (DEV_BROADCAST_HDR *)lp;
             if (hdr && hdr->dbch_devicetype == DBT_DEVTYP_VOLUME && g_cat) {
-                if (wp == DBT_DEVICEREMOVECOMPLETE) g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
+                if (wp == DBT_DEVICEREMOVECOMPLETE) {
+                    g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
+                    g_asked_letters &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask; /* plugged in again: asked again */
+                }
                 job *dj = new_job(JOB_DRIVES);
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;

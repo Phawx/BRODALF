@@ -192,7 +192,7 @@ there are, and **Check drive** turns the striped part solid.
 The rest of the window is six tabs. BRODALF opens on the tab you used
 last, and **View** lists them too.
 
-- **Primary Database**: your backup roots laid out as in Windows Explorer:
+- **Files**: your backup roots laid out as in Windows Explorer:
   the folders, the files in the folder you pick, and the details of what
   is selected, with a search box (below).
 - **Next backup**: what the next backup copies, as a table.
@@ -205,7 +205,7 @@ last, and **View** lists them too.
 Each tab has its own buttons for everything it shows, so nothing needs a
 menu.
 
-**Primary Database.** It looks like Windows Explorer: the folders of your
+**Files.** It looks like Windows Explorer: the folders of your
 backup roots on the left, the files and folders in the one you pick in the
 middle, with a line above them saying where you are, and the details of
 what is selected on the right (under the list in a narrow window).
@@ -234,9 +234,10 @@ like a form: the name, the folder it is in, its state, size, version and
 checksum, then one row for each drive with a copy, saying whether the copy
 is good and where that drive is (plugged in, or last seen and where it is
 kept). Right-click a row, or press Ctrl+C, to copy its value. The buttons
-add a backup root, star or encrypt what is selected, run the bit-rot scan,
-change where a root is, change what to leave out, list the deleted,
-damaged, in-use and largest files, and export the list as CSV.
+add a backup root, star or encrypt what is selected and change what to
+leave out; **More** lists the deleted, damaged, in-use and largest files and
+older versions, checks for silent damage, changes where a backup root is,
+and exports the list as CSV.
 
 ![A file whose drive is in a box](docs/images/gui-file-details.png)
 
@@ -606,7 +607,7 @@ stay in the database, with the drives that still hold them) or forget them.
 Forgetting changes the database only; their copies stay on the drives.
 Nothing is ever dropped from the database without your say.
 
-**Tools > Bit-rot scan** reads every file again, including ones whose
+**Tools > Check for silent damage** (a bit-rot scan) reads every file again, including ones whose
 size and time did not change. A file whose checksum changed anyway is
 usually damage on this PC's disk, and the copies on your drives are the good
 ones. **View > Damaged files** lists them, to restore from a drive or to
@@ -697,7 +698,7 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   set up a new drive (or an extra place). Every copy on it is encrypted.
   Each drive is plain or encrypted from the day it is set up.
 - **Encrypted folders**: pick files or folders (**Encrypt it** on the
-  Primary Database tab, or **Choose a folder to encrypt**). Their copies
+  Files tab, or **Choose a folder to encrypt**). Their copies
   are encrypted on every drive and extra place, also the plain ones, and
   everything else stays plain files. Copies made before stay as they are,
   since nothing on a drive is overwritten; new copies and new versions are
@@ -764,7 +765,7 @@ longer open the database.
 
 ### Search
 
-Type in the box at the top right of the Primary Database tab to find files
+Type in the box at the top right of the Files tab to find files
 and folders by name anywhere in your backup roots (every word must match,
 so `party 2024` works). The results take the place of the file list while
 you search. Each result shows whether it is available and which drives
@@ -1094,7 +1095,7 @@ on a local machine needs to pick the work up without the chat history.
   priority by default. Releases are made only by hand.
 - v0.8.0 (2026-11-25, built on the `four-features` branch first): the four
   features the owner picked from what 0.7.0 left for later. Tabs in the
-  window (Primary Database, Next backup, Local backups, Starred files and
+  window (Files, Next backup, Local backups, Starred files and
   extra places, Encryption, Restore), with the menus now File, View, Tools
   and Help. Starred files and folders, copied to extra places (a Dropbox
   or OneDrive folder, a network share) that must be described, can have a
@@ -1183,7 +1184,7 @@ on a local machine needs to pick the work up without the chat history.
   Next backup, Restore, Search, Files at risk and the Encryption tab say
   plainly what they hold; the Back up and Check drive menus say what each
   choice does; an error on opening offers the way out; dark mode covers
-  tick boxes and choices. The Primary Database tab is laid out as Windows
+  tick boxes and choices. The Files tab is laid out as Windows
   Explorer: the folders, the file list (Name, Status, Copies on, Date
   modified, Type, Size) and the details. A file or folder that is not on
   this PC and that no plugged-in drive holds is drawn faded with a grey

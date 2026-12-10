@@ -127,6 +127,7 @@ enum {
     ID_DB_LARGEST,
     ID_DB_VERSIONS,
     ID_DB_EXPORT,
+    ID_DB_MORE,
     ID_NEXT_FOR_LABEL,
     ID_NEXT_FOR,
     ID_NEXT_TEXT,
@@ -779,7 +780,7 @@ static void beside_name(const wchar_t *path, wchar_t *out, size_t cap)
 
 static HINSTANCE g_inst;
 static HWND g_main, g_tree, g_list, g_log, g_status, g_detail, g_search, g_results;
-static HWND g_files, g_address, g_files_info; /* the Primary Database tab's file list, the folder's path, and the line under the list */
+static HWND g_files, g_address, g_files_info; /* the Files tab's file list, the folder's path, and the line under the list */
 /* The bar for the file being copied, and one bar per full copy the user
  * wants (the target's copies): how far each set of copies has got. */
 #define MAX_SET_BARS 6
@@ -793,7 +794,7 @@ static HWND g_ctl[ID_PAGE_LAST - ID_PAGE_FIRST];
 static char g_ctl_btn[ID_PAGE_LAST - ID_PAGE_FIRST]; /* a button, check box or list: works only with a database and no job */
 #define CTL(id) g_ctl[(id) - ID_PAGE_FIRST]
 static HMENU g_menu_view, g_menu_lang;
-static const wchar_t *g_tab_names[N_TABS] = {N_(L"Primary Database"), N_(L"Next backup"), N_(L"Local backups"),
+static const wchar_t *g_tab_names[N_TABS] = {N_(L"Files"), N_(L"Next backup"), N_(L"Local backups"),
                                              N_(L"Starred files and extra places"), N_(L"Encryption"), N_(L"Restore")};
 static int g_label_encrypt_default; /* the new-drive dialog starts with Encrypt ticked */
 #define N_BUTTONS 8
@@ -3524,20 +3525,29 @@ static wchar_t *core_line(const char *message)
     }
     wchar_t *w = widen(message);
     if (w && w[0] >= L'a' && w[0] <= L'z') w[0] = (wchar_t)(w[0] - L'a' + L'A');
-    /* An engine line with no path in it: "database", as the window says,
-     * not "catalog" (UX review 9). A path is left exactly as it is. */
-    if (w && !wcschr(w, L'\\') && !wcschr(w, L'/')) {
+    /* An engine line: "database", as the window says, not "catalog" (UX
+     * review 9, 16). A path or a file name in it is left exactly as it is:
+     * a word in a run of text with a slash, or one joined to more by a dot,
+     * a dash or an underscore. */
+    if (w) {
         size_t n = wcslen(w), cap = n * 2 + 2;
         wchar_t *o = malloc(cap * sizeof(wchar_t));
         if (o) {
             size_t k = 0;
             for (size_t i = 0; i < n;) {
-                int start = i == 0 || !iswalpha(w[i - 1]);
+                int start = i == 0 || (!iswalnum(w[i - 1]) && w[i - 1] != L'-' && w[i - 1] != L'_' && w[i - 1] != L'.');
                 if (start && (wcsncmp(w + i, L"catalog", 7) == 0 || wcsncmp(w + i, L"Catalog", 7) == 0)) {
                     size_t e = i + 7;
                     int plural = w[e] == L's';
                     if (plural) e++;
-                    if (!iswalpha(w[e])) {
+                    size_t a = i, z = e;
+                    while (a > 0 && !iswspace(w[a - 1]) && w[a - 1] != L'"') a--;
+                    while (z < n && !iswspace(w[z]) && w[z] != L'"') z++;
+                    int in_path = 0;
+                    for (size_t q = a; q < z; q++)
+                        if (w[q] == L'\\' || w[q] == L'/') in_path = 1;
+                    int joined = w[e] == L'-' || w[e] == L'_' || (w[e] == L'.' && iswalnum(w[e + 1]));
+                    if (!iswalnum(w[e]) && !in_path && !joined) {
                         const wchar_t *r = w[i] == L'C' ? L"Database" : L"database";
                         while (*r) o[k++] = *r++;
                         if (plural) o[k++] = L's';
@@ -4187,7 +4197,7 @@ static DWORD WINAPI worker(LPVOID arg)
                      (long long)st.files_new, (long long)st.files_changed, size);
         else
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."),
-                     j->bitrot ? T(L"Bit-rot scan") : T(L"Scan"), (long long)st.files_seen, (long long)st.files_new,
+                     j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), (long long)st.files_seen, (long long)st.files_new,
                      (long long)st.files_changed, (long long)st.files_moved, (long long)st.files_deleted, size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
@@ -4866,7 +4876,7 @@ static void start_next_job(void)
     /* A job of its own ends the offer to read back the last backup; a
      * save of a change made in the window does not. */
     if (j->kind != JOB_REFRESH) show_read_back(0);
-    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Bit-rot scan: reading every file again...")
+    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking for silent damage: reading every file again...")
                           : j->kind == JOB_COMPRESS && !j->compress_on ? T(L"Making the copies on the drive whole again...")
                           : j->kind == JOB_REFRESH && j->pr ? T(L"Working out what to back up...")
                           : j->kind == JOB_REFRESH && !j->saving ? T(L"Updating the figures for your drives and files...")
@@ -5725,9 +5735,9 @@ static void item_text(const bd_node_info *n, const char *name, const char *label
 {
     wchar_t *wn = widen(name), *wl = widen(label);
     if (n->is_dir && n->state == BD_STATE_OFFLINE && label) {
-        swprintf(out, cap, T(L"%ls   (0 of %lld available, copies on %ls)"), wn, (long long)n->files_total, wl);
+        swprintf(out, cap, T(L"%ls   (0 of %lld on a plugged-in drive, copies on %ls)"), wn, (long long)n->files_total, wl);
     } else if (n->is_dir) {
-        swprintf(out, cap, T(L"%ls   (%lld of %lld available)"), wn, (long long)n->files_available, (long long)n->files_total);
+        swprintf(out, cap, T(L"%ls   (%lld of %lld on a plugged-in drive)"), wn, (long long)n->files_available, (long long)n->files_total);
     } else if (n->state == BD_STATE_OFFLINE && label) {
         if (n->version_count > 1) swprintf(out, cap, T(L"%ls   v%d  on %ls"), wn, n->version_no, wl);
         else swprintf(out, cap, T(L"%ls   on %ls"), wn, wl);
@@ -6720,13 +6730,13 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
 static const wchar_t *state_words(bd_node_state s)
 {
     switch (s) {
-    case BD_STATE_AVAILABLE: return T(L"Available: a good copy is on a drive that is plugged in.");
+    case BD_STATE_AVAILABLE: return T(L"Backed up: a good copy is on a drive that is plugged in.");
     case BD_STATE_AVAILABLE_OLDER: return T(L"Changed since the last backup. Only an older version is on a plugged-in drive.");
     case BD_STATE_OFFLINE: return T(L"Backed up, but the drive is not plugged in.");
     case BD_STATE_NO_COPY: return T(L"Not backed up yet.");
     case BD_STATE_BAD: return T(L"The copy on the plugged-in drive is missing or damaged. Back up again to fix it.");
     case BD_STATE_DELETED: return T(L"Deleted from your folder. BRODALF still tracks its copies.");
-    case BD_STATE_PARTIAL: return T(L"Some files inside are available.");
+    case BD_STATE_PARTIAL: return T(L"Some files inside have a good copy on a drive that is plugged in.");
     }
     return L"";
 }
@@ -7601,7 +7611,7 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
     if (r->is_dir && r->files_total > 0) {
-        kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%lld of %lld available"), (long long)r->files_available, (long long)r->files_total);
+        kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%lld of %lld have a copy on a plugged-in drive"), (long long)r->files_available, (long long)r->files_total);
         kv_row(g_detail, KV_FACT, T(L"Backed up"),
                TN(r->files_total, L"%lld of %lld file has a copy of its newest version", L"%lld of %lld files have a copy of their newest version"),
                (long long)r->files_backed_up, (long long)r->files_total);
@@ -8358,9 +8368,9 @@ static void update_drives_label(void)
                 swprintf(w->title, 200, TN(n, L"%lld file in your backup roots changed without its date changing",
                                            L"%lld files in your backup roots changed without their dates changing"), n);
                 swprintf(w->text, 900, L"%ls",
-                         TN(n, L"A bit-rot scan found it changed although its size and time did not: damage, or a program that keeps its "
+                         TN(n, L"The check for silent damage found it changed although its size and time did not: damage, or a program that keeps its "
                                L"dates? Back up this version if the change is yours, or restore the good copy from a backup drive.",
-                            L"A bit-rot scan found them changed although their size and time did not: damage, or a program that keeps "
+                            L"The check for silent damage found them changed although their size and time did not: damage, or a program that keeps "
                             L"their dates? Back up the new versions of the changes that are yours, and restore the good copies of the others."));
                 warn_button(w, 0, WA_DAMAGED, 0, L"%ls", TN(n, L"Show it", L"Show them"));
             }
@@ -9200,7 +9210,7 @@ static void table_damaged(HWND lv)
                     t.rows ? T(L"These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a "
                              L"program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this "
                              L"version. If not, press Restore the good copy... to get the copy on your drives back.")
-                           : T(L"A bit-rot scan (Tools > Bit-rot scan) reads every file again to look for them."));
+                           : T(L"Tools > Check for silent damage... reads every file again to look for them."));
 }
 
 static void table_conflicts(HWND lv)
@@ -9585,7 +9595,7 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
         break;
     case JOB_SCAN:
         swprintf(out, cap, TN(n, L"%ls finished with %lld problem.", L"%ls finished with %lld problems."),
-                 j->bitrot ? T(L"Bit-rot scan") : T(L"Scan"), n);
+                 j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), n);
         break;
     case JOB_CHECK:
         swprintf(out, cap, TN(n, L"Check finished with %lld problem.", L"Check finished with %lld problems."), n);
@@ -13581,7 +13591,7 @@ static void cmd_relocate(void)
         if ((r && l.items[i].id == r->source_id) || (!r && l.n == 1)) sp = &l.items[i];
     if (!sp) {
         show_tab(TAB_DB);
-        MessageBoxW(g_main, T(L"Pick the backup root on the Primary Database tab first, then choose this again."), APP_NAME, MB_ICONINFORMATION);
+        MessageBoxW(g_main, T(L"Pick the backup root on the Files tab first, then choose this again."), APP_NAME, MB_ICONINFORMATION);
     }
     else
         relocate_one(sp);
@@ -14578,7 +14588,7 @@ static void restore_selection(int whole, int64_t source_id)
     if (!r) {
         /* Say where the picking is done, and go there. */
         show_tab(TAB_DB);
-        MessageBoxW(g_main, T(L"Pick what to restore on the Primary Database tab first: a backup root, a folder inside it, or a file. "
+        MessageBoxW(g_main, T(L"Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. "
                               L"Then choose Restore again."), APP_NAME, MB_ICONINFORMATION);
         return;
     }
@@ -15985,7 +15995,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)file, T(L"&File"));
 
     g_menu_view = CreatePopupMenu();
-    static const wchar_t *tab_items[N_TABS] = {N_(L"&Primary Database"), N_(L"&Next backup"), N_(L"L&ocal backups"),
+    static const wchar_t *tab_items[N_TABS] = {N_(L"&Files"), N_(L"&Next backup"), N_(L"L&ocal backups"),
                                                N_(L"&Starred files and extra places"), N_(L"&Encryption"), N_(L"Res&tore")};
     for (int i = 0; i < N_TABS; i++) {
         wchar_t digit[4];
@@ -15995,13 +16005,13 @@ static void create_menu_bar(HWND hwnd)
     menu_keyed(g_menu_view, ID_M_NEXT_TAB, T(L"Ne&xt tab"), 1, 0, L"Tab");
     menu_keyed(g_menu_view, ID_M_PREV_TAB, T(L"Pre&vious tab"), 1, 1, L"Tab");
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
-    menu_keyed(g_menu_view, ID_M_FIND, T(L"&Find a file or folder"), 1, 0, L"F");
+    menu_keyed(g_menu_view, ID_M_FIND, T(L"Sear&ch for a file or folder"), 1, 0, L"F");
     AppendMenuW(g_menu_view, MF_STRING, ID_M_STATUS_ALL, T(L"Status of every &drive..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_RISK, T(L"Files at ris&k, and which drive to plug in..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_LARGEST, T(L"Lar&gest files..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_VERSIONS, T(L"Older &versions using the most space..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DELETED, T(L"Deleted f&iles..."));
-    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by a bit-rot scan)..."));
+    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the check for silent damage)..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_IN_USE, T(L"Files that were in &use at the last scan..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&he last restore left alone..."));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
@@ -16024,7 +16034,7 @@ static void create_menu_bar(HWND hwnd)
     HMENU tools = CreatePopupMenu();
     AppendMenuW(tools, MF_STRING, ID_M_ADD_FOLDER, T(L"&Add a backup root..."));
     menu_keyed(tools, ID_M_SCAN, T(L"S&can the backup roots for changes now"), 0, 0, L"F5");
-    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"&Bit-rot scan: read every file again..."));
+    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"C&heck for silent damage: read every file again..."));
     AppendMenuW(tools, MF_STRING, ID_M_RELOCATE, T(L"Change &where a backup root is..."));
     AppendMenuW(tools, MF_SEPARATOR, 0, NULL);
     menu_keyed(tools, ID_M_BACKUP, T(L"Back &up..."), 1, 0, L"B");
@@ -16715,10 +16725,10 @@ static void menu_command(int cmd)
  * good ones. */
 static void cmd_bitrot(void)
 {
-    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nA bit-rot scan reads every file in your backup roots again and "
+    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nChecking for silent damage reads every file in your backup roots again and "
                             L"compares it with its checksum, to find files that changed although their size and time did not. It takes "
                             L"as long as the first scan did. Nothing is changed or backed up."),
-                  MB_ICONQUESTION | MB_YESNO, T(L"Start the scan"), T(L"Cancel")) != IDYES)
+                  MB_ICONQUESTION | MB_YESNO, T(L"Start the check"), T(L"Cancel")) != IDYES)
         return;
     job *j = new_job(JOB_SCAN);
     if (!j) return;
@@ -17105,13 +17115,13 @@ static void clear_hits(void)
 static const wchar_t *short_state(bd_node_state s)
 {
     switch (s) {
-    case BD_STATE_AVAILABLE: return T(L"Available");
+    case BD_STATE_AVAILABLE: return T(L"On a plugged-in drive");
     case BD_STATE_AVAILABLE_OLDER: return T(L"Changed since backup");
     case BD_STATE_OFFLINE: return T(L"Drive not plugged in");
     case BD_STATE_NO_COPY: return T(L"Not backed up");
     case BD_STATE_BAD: return T(L"Copy damaged");
     case BD_STATE_DELETED: return T(L"Deleted");
-    case BD_STATE_PARTIAL: return T(L"Partly available");
+    case BD_STATE_PARTIAL: return T(L"Some on a plugged-in drive");
     }
     return L"";
 }
@@ -17466,7 +17476,7 @@ static void end_search(void)
 
 /* ---- Tabs ------------------------------------------------------------------ */
 
-/* The window shows one tab at a time: the Primary Database (the backup
+/* The window shows one tab at a time: Files (the backup
  * roots as a tree), what the next backup copies, the local backup drives,
  * starred files and extra places, encryption, and restoring. Each tab is a
  * page: a child window over the tab control that holds that tab's
@@ -17477,8 +17487,9 @@ static void end_search(void)
 static int g_page_stale[N_TABS] = {1, 1, 1, 1, 1, 1};
 static int g_filling; /* >0 while a page refills its lists: their notifications are not the user's */
 
-static const int g_db_btns[] = {ID_DB_ADD, ID_DB_STAR, ID_DB_ENCRYPT, ID_DB_BITROT, ID_DB_RELOCATE, ID_DB_SKIP,
-                                ID_DB_DELETED, ID_DB_DAMAGED, ID_DB_IN_USE, ID_DB_LARGEST, ID_DB_VERSIONS, ID_DB_EXPORT};
+/* The few that act on what is selected, then More: the lists and the
+ * rarer tools, not eight more equal buttons (UX review 16). */
+static const int g_db_btns[] = {ID_DB_ADD, ID_DB_STAR, ID_DB_ENCRYPT, ID_DB_SKIP, ID_DB_MORE};
 static const int g_next_btns[] = {ID_NEXT_BACKUP, ID_NEXT_ALL, ID_NEXT_CHANGED, ID_NEXT_RISK, ID_NEXT_REFRESH};
 static const int g_local_btns[] = {ID_LOCAL_BACKUP, ID_LOCAL_ADD, ID_LOCAL_ALL, ID_LOCAL_CHECK, ID_LOCAL_VERIFY, ID_LOCAL_OPEN,
                                    ID_LOCAL_COMPRESS, ID_LOCAL_TEST, ID_LOCAL_CHANGED, ID_LOCAL_EDIT, ID_LOCAL_LOST, ID_LOCAL_STATUS, ID_LOCAL_RISK, ID_LOCAL_PARALLEL};
@@ -17822,7 +17833,7 @@ static int flow(const int *ids, int n, int x, int y, int w)
     return n ? cy + bh - y : 0;
 }
 
-/* The right of the Primary Database tab: the details form over the list of
+/* The right of the Files tab: the details form over the list of
  * versions. With no versions (a folder, nothing selected) the form takes
  * it all; otherwise the list gets a header and up to five rows, between a
  * third and half of it. */
@@ -17855,7 +17866,7 @@ static void layout_pages(void)
     GetClientRect(g_page[0], &rc);
     int w = rc.right, h = rc.bottom, pad = S(8), gap = S(6), iw = w - pad * 2, y, part;
 
-    /* Primary Database, as Explorer: its buttons; the folder's place on
+    /* Files, as Explorer: its buttons; the folder's place on
      * this PC and the search box; the folders, what is in the one selected
      * (or the search results) and the details of what is selected, side by
      * side, or the details under the list when the window is narrow. */
@@ -17980,15 +17991,12 @@ static void create_pages(HWND hwnd)
     page_button(TAB_DB, T(L"Add backup root..."), ID_DB_ADD);
     page_toggle(TAB_DB, T(L"Star it"), ID_DB_STAR);
     page_toggle(TAB_DB, T(L"Encrypt it..."), ID_DB_ENCRYPT);
-    page_button(TAB_DB, T(L"Bit-rot scan..."), ID_DB_BITROT);
-    page_button(TAB_DB, T(L"Change where a root is..."), ID_DB_RELOCATE);
     page_button(TAB_DB, T(L"What to leave out..."), ID_DB_SKIP);
-    page_button(TAB_DB, T(L"Deleted files..."), ID_DB_DELETED);
-    page_button(TAB_DB, T(L"Damaged files..."), ID_DB_DAMAGED);
-    page_button(TAB_DB, T(L"In use at the last scan..."), ID_DB_IN_USE);
-    page_button(TAB_DB, T(L"Largest files..."), ID_DB_LARGEST);
-    page_button(TAB_DB, T(L"Older versions..."), ID_DB_VERSIONS);
-    page_button(TAB_DB, T(L"Export the list (CSV)..."), ID_DB_EXPORT);
+    {
+        wchar_t more[64];
+        swprintf(more, 64, L"%ls \x25BE", T(L"More"));
+        page_button(TAB_DB, more, ID_DB_MORE);
+    }
 
     page_label(TAB_NEXT, ID_NEXT_FOR_LABEL, T(L"What the next backup copies to:"));
     page_ctl(TAB_NEXT, WC_COMBOBOXW, L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 0, ID_NEXT_FOR);
@@ -18030,9 +18038,9 @@ static void create_pages(HWND hwnd)
                L"secondary backup of the files that matter most, such as your Dropbox, OneDrive or Google Drive folder on this PC, "
                L"a network share or a folder on another disk. BRODALF only copies files into the folder; that folder's own app does "
                L"any syncing. Copies in extra places never count toward your full copies."));
-    page_button(TAB_STARRED, T(L"Star what is selected in Primary Database"), ID_STAR_ADD);
+    page_button(TAB_STARRED, T(L"Star what is selected in Files"), ID_STAR_ADD);
     page_button(TAB_STARRED, T(L"Unstar it"), ID_STAR_REMOVE);
-    page_button(TAB_STARRED, T(L"Show it in Primary Database"), ID_STAR_SHOW);
+    page_button(TAB_STARRED, T(L"Show it in Files"), ID_STAR_SHOW);
     {
         static const wchar_t *cols[] = {N_(L"Starred"), N_(L"Backup root"), N_(L"Files"), N_(L"Size"), N_(L"Starred on"), N_(L"Note")};
         static const int widths[] = {300, 160, 70, 80, 120, 260};
@@ -18066,10 +18074,10 @@ static void create_pages(HWND hwnd)
         ListView_SetExtendedListViewStyle(CTL(ID_ENC_STATE), LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     }
     page_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
-    page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Primary Database"), ID_ENC_ADD);
+    page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Files"), ID_ENC_ADD);
     page_button(TAB_ENCRYPT, T(L"Choose a folder to encrypt..."), ID_ENC_PICK);
     page_button(TAB_ENCRYPT, T(L"Stop encrypting it..."), ID_ENC_REMOVE);
-    page_button(TAB_ENCRYPT, T(L"Show it in Primary Database"), ID_ENC_SHOW);
+    page_button(TAB_ENCRYPT, T(L"Show it in Files"), ID_ENC_SHOW);
     {
         static const wchar_t *cols[] = {N_(L"Encrypted"), N_(L"Backup root"), N_(L"Files"), N_(L"Size"), N_(L"Encrypting them takes"), N_(L"Chosen on")};
         static const int widths[] = {300, 160, 70, 80, 150, 120};
@@ -18079,7 +18087,7 @@ static void create_pages(HWND hwnd)
     page_label(TAB_RESTORE, ID_REST_TEXT,
                T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already "
                L"where one would go is left alone and listed below, so you can compare the two."));
-    page_primary(TAB_RESTORE, T(L"Restore what is selected in Primary Database..."), ID_REST_SEL);
+    page_primary(TAB_RESTORE, T(L"Restore what is selected in Files..."), ID_REST_SEL);
     page_button(TAB_RESTORE, T(L"Restore everything..."), ID_REST_ALL);
     page_button(TAB_RESTORE, T(L"Restore deleted files..."), ID_REST_DELETED);
     page_button(TAB_RESTORE, T(L"Continue the restore that waits for drives"), ID_REST_CONTINUE);
@@ -18459,7 +18467,7 @@ static void fill_next(void)
                          (long long)ps.over_limit_files, a);
                 }
             }
-            if (ps.starred_files == 0) wadd(&t, T(L"\r\nNothing is starred yet: star files or folders on the Primary Database tab."));
+            if (ps.starred_files == 0) wadd(&t, T(L"\r\nNothing is starred yet: star files or folders on the Files tab."));
             if (!o->connected) wadd(&t, T(L"\r\nThe folder was not found the last time BRODALF looked."));
         }
     }
@@ -19440,10 +19448,10 @@ static void fill_restore(void)
     wtext t = {NULL, 0, 0};
     node_ref *r = sel_ref();
     if (!r)
-        wadd(&t, T(L"Select a backup root, a folder or a file on the Primary Database tab to see which drives restoring it needs.\n"));
+        wadd(&t, T(L"Select a backup root, a folder or a file on the Files tab to see which drives restoring it needs.\n"));
     else {
         wchar_t *what = where_text(r->source_id, r->rel);
-        wadd(&t, T(L"Selected on the Primary Database tab: %ls\n"), what ? what : L"");
+        wadd(&t, T(L"Selected on the Files tab: %ls\n"), what ? what : L"");
         free(what);
         wchar_t older[600];
         version_note(r, older, 600);
@@ -19548,11 +19556,6 @@ static void page_buttons_state(void)
     set_toggle(ID_DB_ENCRYPT, en != 0);
     EnableWindow(CTL(ID_DB_ENCRYPT), r && en != 2);
     /* Nothing to move until there is a root. */
-    EnableWindow(CTL(ID_DB_RELOCATE), root_count() > 0);
-    wchar_t dmg[64];
-    if (g_figs && g_figs->n_damaged > 0) swprintf(dmg, 64, T(L"Damaged files (%lld)..."), (long long)g_figs->n_damaged);
-    else swprintf(dmg, 64, L"%ls", T(L"Damaged files..."));
-    set_text_if(ID_DB_DAMAGED, dmg, &changed);
 
     const media_row *o = next_opt();
     {
@@ -19634,7 +19637,7 @@ static void refresh_pages(void)
 
 /* ---- Tab pages: commands ----------------------------------------------------- */
 
-/* Go to a file or folder on the Primary Database tab. */
+/* Go to a file or folder on the Files tab. */
 static void show_in_db(int64_t source_id, const char *rel)
 {
     show_tab(TAB_DB);
@@ -19740,7 +19743,7 @@ static void toggle_star_selected(void)
 {
     node_ref *r = sel_ref();
     if (!r) {
-        MessageBoxW(g_main, T(L"Select a backup root, a folder or a file on the Primary Database tab first."), APP_NAME, MB_ICONINFORMATION);
+        MessageBoxW(g_main, T(L"Select a backup root, a folder or a file on the Files tab first."), APP_NAME, MB_ICONINFORMATION);
         return;
     }
     const char *rel = r->rel ? r->rel : "";
@@ -19846,7 +19849,7 @@ static void toggle_encrypt_selected(void)
 {
     node_ref *r = sel_ref();
     if (!r) {
-        MessageBoxW(g_main, T(L"Select a backup root, a folder or a file on the Primary Database tab first."), APP_NAME, MB_ICONINFORMATION);
+        MessageBoxW(g_main, T(L"Select a backup root, a folder or a file on the Files tab first."), APP_NAME, MB_ICONINFORMATION);
         return;
     }
     const char *rel = r->rel ? r->rel : "";
@@ -20057,7 +20060,7 @@ static void cmd_add_place(void)
                  (long long)files, size);
         if (ask_verbs(g_main, q, MB_ICONQUESTION | MB_YESNO, T(L"Back up now"), T(L"Not now")) == IDYES) drive_action(id, 0);
     } else
-        MessageBoxW(g_main, T(L"Nothing is starred yet. Star files or folders on the Primary Database tab (Star it, or right-click), "
+        MessageBoxW(g_main, T(L"Nothing is starred yet. Star files or folders on the Files tab (Star it, or right-click), "
                             L"then back up to the extra place."), APP_NAME, MB_ICONINFORMATION);
 }
 
@@ -20298,6 +20301,31 @@ static void backup_all_previewed(job *p)
 }
 
 /* A button, check box or list on a tab page. */
+/* The Files tab's More: the lists of files, and the rarer tools. Each is
+ * the command its button was. */
+static void page_command(int id, int code);
+static void db_more(void)
+{
+    HMENU m = CreatePopupMenu();
+    wchar_t dmg[64];
+    if (g_figs && g_figs->n_damaged > 0) swprintf(dmg, 64, T(L"Damaged files (%lld)..."), (long long)g_figs->n_damaged);
+    else swprintf(dmg, 64, L"%ls", T(L"Damaged files..."));
+    AppendMenuW(m, MF_STRING, ID_DB_DELETED, T(L"Deleted files..."));
+    AppendMenuW(m, MF_STRING, ID_DB_DAMAGED, dmg);
+    AppendMenuW(m, MF_STRING, ID_DB_IN_USE, T(L"In use at the last scan..."));
+    AppendMenuW(m, MF_STRING, ID_DB_LARGEST, T(L"Largest files..."));
+    AppendMenuW(m, MF_STRING, ID_DB_VERSIONS, T(L"Older versions..."));
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(m, MF_STRING, ID_DB_BITROT, T(L"Check for silent damage..."));
+    AppendMenuW(m, MF_STRING | (root_count() > 0 ? 0 : MF_GRAYED), ID_DB_RELOCATE, T(L"Change where a backup root is..."));
+    AppendMenuW(m, MF_STRING, ID_DB_EXPORT, T(L"Export the list (CSV)..."));
+    RECT r;
+    GetWindowRect(CTL(ID_DB_MORE), &r);
+    int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_main, NULL);
+    DestroyMenu(m);
+    if (cmd > 0 && cmd != ID_DB_MORE) page_command(cmd, BN_CLICKED);
+}
+
 static void page_command(int id, int code)
 {
     int r = -1;
@@ -20314,6 +20342,7 @@ static void page_command(int id, int code)
     case ID_DB_LARGEST: cmd_table(TABLE_LARGEST); break;
     case ID_DB_VERSIONS: cmd_table(TABLE_VERSIONS); break;
     case ID_DB_EXPORT: cmd_export(); break;
+    case ID_DB_MORE: db_more(); break;
 
     case ID_NEXT_FOR:
         if (code == CBN_SELCHANGE) {
@@ -23010,7 +23039,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
         return buf;
     }
     if (r->files_total <= 0) return NULL;
-    swprintf(buf, cap, T(L"%lld of %lld available"), (long long)r->files_available, (long long)r->files_total);
+    swprintf(buf, cap, T(L"%lld of %lld on a plugged-in drive"), (long long)r->files_available, (long long)r->files_total);
     return buf;
 }
 
@@ -23456,7 +23485,7 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             {T(L"Budget.xlsx"), T(L"Only an older version is backed up; the next backup copies it.")},
             {T(L"Holiday.jpg"), T(L"Its copy on the plugged-in drive is missing or damaged; back up again to fix it.")},
             {T(L"Old plan.docx"), T(L"Name struck through: gone from its folder; its copies are still kept.")},
-            {T(L"Song.mp3"), T(L"A bit-rot scan found it changed while its size and time stayed the same.")},
+            {T(L"Song.mp3"), T(L"The check for silent damage found it changed while its size and time stayed the same.")},
             {T(L"Photos"), T(L"A folder: how many files in it have a good copy on a plugged-in drive.")},
             {T(L"Passport.pdf"), T(L"Star: also copied to your extra places. Lock: encrypted wherever it is copied.")},
         };
@@ -23598,7 +23627,7 @@ static void create_children(HWND hwnd)
     g_address = CreateWindowExW(WS_EX_CLIENTEDGE, WC_EDITW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_READONLY, 0, 0,
                                 10, 10, g_page[TAB_DB], (HMENU)ID_ADDRESS, g_inst, NULL);
     SendMessageW(g_address, WM_SETFONT, (WPARAM)g_font, TRUE);
-    SetWindowPos(g_address, CTL(ID_DB_EXPORT), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(g_address, CTL(ID_DB_MORE), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 
     g_search = CreateWindowExW(WS_EX_CLIENTEDGE, WC_EDITW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, 0, 0, 10, 10,
                                g_page[TAB_DB], (HMENU)ID_SEARCH, g_inst, NULL);

@@ -208,23 +208,23 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
           "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
           "<title>BRODALF recovery sheet</title><style>", f);
     fputs(STYLE, f);
-    fputs("</style></head><body>\n<h1>BRODALF recovery sheet</h1>\n<p class=\"meta\">Catalog <b>", f);
+    fputs("</style></head><body>\n<h1>BRODALF recovery sheet</h1>\n<p class=\"meta\">Database <b>", f);
     put_html(f, base_name(cat->path));
     fputs("</b>, kept at ", f);
     put_html(f, cat->path);
-    fputs("<br>Catalog id ", f);
+    fputs("<br>Database ID ", f);
     put_html(f, cat->uuid);
     fputs(". Printed ", f);
     put_time(f, bd_now_ms());
     fputs(".</p>\n", f);
 
     int encrypted = bd_catalog_has_passphrase(cat);
-    fputs("<h2>If the catalog file is lost</h2>\n<ol>"
+    fputs("<h2>If the database file is lost</h2>\n<ol>"
           "<li>Install BRODALF on any computer: BRODALF ", f);
     put_html(f, bd_version());
     fputs(" or newer, from https://github.com/Phawx/BRODALF/releases</li>"
           "<li>Plug in one of the drives below. The one backed up to most recently is best.</li>"
-          "<li>Start BRODALF and choose <b>Recover the database from a backup drive...</b> It copies the catalog from the drive, "
+          "<li>Start BRODALF and choose <b>Recover the database from a backup drive...</b> It copies the database from the drive, "
           "then finds your files on every drive you plug in.</li>",
           f);
     if (encrypted)
@@ -232,7 +232,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
               "below.</li>",
               f);
     fputs("<li>BRODALF looks for each backup root by its files. One it does not find you can restore with "
-          "<b>Restore</b>, or point at where it is now with <b>Change where a root is...</b></li></ol>\n"
+          "<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b></li></ol>\n"
           "<p>Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in "
           "<b>BRODALF\\", f);
     put_html(f, cat->uuid);
@@ -261,7 +261,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
         if (recovery_key && *recovery_key) {
             fputs("<p class=\"key\">", f);
             put_html(f, recovery_key);
-            fputs("</p>\n<p>This key opens the catalog and every encrypted drive, like the passphrase. Anyone who has it can "
+            fputs("</p>\n<p>This key opens the database and every encrypted drive, like the passphrase. Anyone who has it can "
                   "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC. ", f);
             fputs((key_new ? bd_catalog_file_encrypted(cat) : bd_catalog_has_kept_recovery_key(cat))
                       ? "The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
@@ -273,7 +273,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                   "passphrase or key the database had then.</p>\n",
                   f);
         } else {
-            fputs("<p>This catalog is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
+            fputs("<p>This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
                   "read. This sheet has no recovery key in it.</p>\n",
                   f);
         }

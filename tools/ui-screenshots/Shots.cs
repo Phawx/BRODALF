@@ -1249,9 +1249,12 @@ static class Shots {
         Tab(0);
         DialogStep("tab-1-what-to-leave-out", "ID_DB_SKIP", true);
         DialogStep("tab-1-add-a-backup-root", "ID_DB_ADD", true);
-        DialogStep("tab-1-deleted-files", "ID_DB_DELETED", true);
-        DialogStep("tab-1-older-versions", "ID_DB_VERSIONS", true);
-        DialogStep("tab-1-export", "ID_DB_EXPORT", true);
+        // The lists and rarer tools are under More (UX review 16): its
+        // menu, then each as its menu item does it.
+        MenuStep("tab-1-more", "ID_DB_MORE", true);
+        DialogStep("tab-1-deleted-files", "ID_DB_DELETED", false);
+        DialogStep("tab-1-older-versions", "ID_DB_VERSIONS", false);
+        DialogStep("tab-1-export", "ID_DB_EXPORT", false);
         Tab(1);
         ComboSelect("ID_NEXT_FOR", "Blue");
         DialogStep("tab-2-files-changed-on-it", "ID_NEXT_CHANGED", true);

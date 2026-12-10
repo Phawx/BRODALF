@@ -708,6 +708,51 @@ static void format_time_ms(int64_t ms, wchar_t *out, size_t n)
     swprintf(out, n, L"%ls %ls", d, tm);
 }
 
+/* How long ago, in whole days of this PC's calendar: "today",
+ * "yesterday", "5 days ago". */
+static void format_ago_ms(int64_t ms, wchar_t *out, size_t n)
+{
+    FILETIME now_ft, now_local, then_local;
+    GetSystemTimeAsFileTime(&now_ft);
+    ULONGLONG t = (ULONGLONG)(ms > 0 ? ms : 0) * 10000ULL + 116444736000000000ULL;
+    FILETIME then_ft = {(DWORD)t, (DWORD)(t >> 32)};
+    FileTimeToLocalFileTime(&now_ft, &now_local);
+    FileTimeToLocalFileTime(&then_ft, &then_local);
+    ULONGLONG a = ((ULONGLONG)now_local.dwHighDateTime << 32 | now_local.dwLowDateTime) / 864000000000ULL;
+    ULONGLONG b = ((ULONGLONG)then_local.dwHighDateTime << 32 | then_local.dwLowDateTime) / 864000000000ULL;
+    long long days = a > b ? (long long)(a - b) : 0;
+    if (days == 0) swprintf(out, n, L"%ls", T(L"today"));
+    else if (days == 1) swprintf(out, n, L"%ls", T(L"yesterday"));
+    else swprintf(out, n, TN(days, L"%lld day ago", L"%lld days ago"), days);
+}
+
+/* The user's Documents folder, or "" (UX review 8, 15, 19: a save dialog
+ * starts there, not wherever Windows last was, which may be a backup root). */
+static void documents_dir(wchar_t *out, size_t cap)
+{
+    wchar_t d[MAX_PATH];
+    out[0] = 0;
+    if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, d)) && d[0]) swprintf(out, cap, L"%ls", d);
+}
+
+/* path, or "name (2).ext", "name (3).ext" ... beside it: the first that is
+ * not there, so a proposed name is never one that is refused. */
+static void free_file_name(wchar_t *path, size_t cap)
+{
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
+    wchar_t base[MAX_PATH * 2], ext[64] = L"";
+    swprintf(base, MAX_PATH * 2, L"%ls", path);
+    wchar_t *dot = wcsrchr(base, L'.'), *sep = wcsrchr(base, L'\\');
+    if (dot && (!sep || dot > sep) && wcslen(dot) < 64) {
+        wcscpy(ext, dot);
+        *dot = 0;
+    }
+    for (int i = 2; i < 1000; i++) {
+        swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
+        if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
+    }
+}
+
 /* Today as a restore names a file it puts beside another one: 2026-11-27. */
 static void restore_day(wchar_t *out, size_t cap)
 {
@@ -1797,6 +1842,7 @@ typedef struct job {
     int deleted;        /* restore: only files deleted from their folder */
     int put_back;       /* restore: into their own backup roots, where they were (a scan follows) */
     int64_t restored;   /* restore: files restored */
+    int64_t scan_new, scan_changed, scan_deleted; /* scan: what it found since the last scan */
     int64_t version_id; /* restore: this one version of a file, into dest */
     int with_deleted;   /* restore: the files deleted from it too, as they were last seen */
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
@@ -2915,6 +2961,11 @@ static struct {
 } g_cut;
 static int g_cut_told;               /* told for the database open now: the note after a shutdown is not told again for it */
 static wchar_t g_open_note[900];     /* what opening the database finished (bd_catalog_open_note), shown once */
+/* A database just recovered from a drive (UX review 8): which copy, and,
+ * once the scan after opening it is done, what changed since that copy. */
+static wchar_t g_recovered_from[MAX_PATH * 2 + 300];
+static int g_recover_scan;
+static wchar_t g_recovered_note[1200];
 static void cut_warning(void);
 static void shadow_left_warning(void);
 typedef struct {
@@ -4049,6 +4100,9 @@ static DWORD WINAPI worker(LPVOID arg)
         so.bitrot = j->bitrot;
         so.in_use = j->in_use_only;
         s = bd_scan_ex(g_cat, &so, &st, job_log, j);
+        j->scan_new = st.files_new;
+        j->scan_changed = st.files_changed;
+        j->scan_deleted = st.files_deleted;
         format_bytes(st.bytes_hashed, size, 64);
         if (j->in_use_only)
             swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."),
@@ -16720,6 +16774,15 @@ static void ask_links(void)
 
 static void after_scan(job *j)
 {
+    if (g_recover_scan && j->after_open && j->status == BD_OK) {
+        /* What the recovered copy did not know, said where it stays in view. */
+        g_recover_scan = 0;
+        swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
+                 T(L"It came from %ls. Since that copy was saved, the scan found %lld new, %lld changed and %lld deleted files. "
+                   L"Back up to bring your drives up to date."),
+                 g_recovered_from, (long long)j->scan_new, (long long)j->scan_changed, (long long)j->scan_deleted);
+        update_drives_label();
+    }
     if (j->roots_missing) ask_missing_roots();
     if (j->roots_back) ask_old_places();
     if (j->links) ask_links();
@@ -21667,6 +21730,10 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
 static void cut_warning(void)
 {
     warn_item *w;
+    if (g_recovered_note[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"recovered")) != NULL) {
+        swprintf(w->title, 200, L"%ls", T(L"Your database was recovered from a backup drive"));
+        swprintf(w->text, 900, L"%ls", g_recovered_note);
+    }
     if (g_open_note[0] && (w = warn_add(TONE_NEUTRAL, GLYPH_INFO, L"opennote")) != NULL) {
         swprintf(w->title, 200, L"%ls", T(L"The last save was finished as the database opened"));
         swprintf(w->text, 900, L"%ls",
@@ -24200,7 +24267,14 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
         of.hwndOwner = g_main;
         wchar_t filter_text[256];
         of.lpstrFilter = file_filter(filter_text, 256, 2, N_(L"BRODALF databases (*.brodalf)"), L"*.brodalf");
-        if (!out[0]) wcsncpy(out, T(L"My backups.brodalf"), cap - 1);
+        if (!out[0]) {
+            /* In Documents, under a name that is free (UX review 8, 19). */
+            wchar_t docs[MAX_PATH];
+            documents_dir(docs, MAX_PATH);
+            if (docs[0]) swprintf(out, cap, L"%ls\\%ls", docs, T(L"My backups.brodalf"));
+            else wcsncpy(out, T(L"My backups.brodalf"), cap - 1);
+        }
+        free_file_name(out, cap);
         of.lpstrFile = out;
         of.nMaxFile = cap;
         of.lpstrDefExt = L"brodalf";
@@ -24225,8 +24299,9 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
                 return 1;
             continue;
         }
-        MessageBoxW(g_main, T(L"A file with that name is already there. Choose another name, so nothing is overwritten."), APP_NAME,
-                    MB_ICONINFORMATION);
+        MessageBoxW(g_main, T(L"A file with that name is already there. BRODALF does not overwrite it, so it proposes a free name "
+                              L"beside it instead."), APP_NAME, MB_ICONINFORMATION);
+        /* The next dialog proposes a name that is free, not the same one again. */
     }
 }
 
@@ -24361,6 +24436,9 @@ static void close_database(void)
     memset(&g_cut, 0, sizeof(g_cut));
     g_cut_told = 0; /* the next database's own cut-short job is its own to tell */
     g_open_note[0] = 0;
+    g_recovered_from[0] = 0;
+    g_recovered_note[0] = 0;
+    g_recover_scan = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
     needs_check_forget();
@@ -24422,7 +24500,13 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     refresh_pages();
     int64_t roots = 0;
     bd_count_sources(g_cat, &roots);
-    if (recovered)
+    if (recovered && g_recovered_from[0]) {
+        wchar_t line[MAX_PATH * 2 + 700];
+        swprintf(line, COUNT_OF(line), T(L"Database recovered from %ls. Scanning your backup roots to see whether they are on this PC "
+                                         L"and what changed since that copy was saved."),
+                 g_recovered_from);
+        log_append(line);
+    } else if (recovered)
         log_append(T(L"Database recovered from a backup drive. Scanning your backup roots to see whether they are on this PC "
                    L"and what changed since that copy was saved."));
     else if (created)
@@ -24872,11 +24956,12 @@ static int pick_found(const found_list *l)
     TASKDIALOG_BUTTON b[MAX_FOUND];
     wchar_t text[MAX_FOUND][MAX_PATH * 2 + 160];
     for (int i = 0; i < l->n; i++) {
-        wchar_t when[64], rev[64], *wp = widen(l->items[i].path);
+        wchar_t when[64], ago[64], rev[64], *wp = widen(l->items[i].path);
         format_time_ms(l->items[i].saved_ms, when, 64);
+        format_ago_ms(l->items[i].saved_ms, ago, 64);
         if (l->items[i].revision > 0) swprintf(rev, 64, T(L"revision %lld"), (long long)l->items[i].revision);
         else swprintf(rev, 64, T(L"saved by BRODALF 0.6 or older"));
-        swprintf(text[i], MAX_PATH * 2 + 160, T(L"Database saved %ls (%ls)\n%ls"), when, rev, wp ? wp : L"");
+        swprintf(text[i], MAX_PATH * 2 + 160, T(L"Database saved %ls, %ls (%ls)\n%ls"), when, ago, rev, wp ? wp : L"");
         free(wp);
         b[i].nButtonID = 400 + i;
         b[i].pszButtonText = text[i];
@@ -24966,13 +25051,141 @@ static void sort_revs(rev_paths *rp)
         }
 }
 
+/* Where a copy of the database is, in words: the drive as Windows names
+ * it, with its letter, or the folder (UX review 8). */
+static void copy_where(const char *path, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    char *top = bd_backup_drive_holding(path);
+    if (!top) top = copy_folder(path);
+    wchar_t *w = top ? widen(top) : NULL;
+    free(top);
+    if (!w) return;
+    size_t len = wcslen(w);
+    if (len >= 2 && len <= 3 && w[1] == L':') {
+        wchar_t root[4] = {w[0], L':', L'\\', 0}, label[MAX_PATH + 1] = L"";
+        if (GetVolumeInformationW(root, label, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0) && label[0])
+            swprintf(out, cap, T(L"the drive %ls (%lc:)"), label, w[0]);
+        else
+            swprintf(out, cap, T(L"the drive %lc:"), w[0]);
+    } else {
+        swprintf(out, cap, T(L"the folder %ls"), w);
+    }
+    free(w);
+}
+
+/* The copy, in words for the log and the note after the scan. */
+static void copy_words(const char *path, int64_t saved_ms, wchar_t *out, size_t cap)
+{
+    wchar_t where[MAX_PATH * 2 + 64];
+    copy_where(path, where, COUNT_OF(where));
+    if (saved_ms <= 0) {
+        swprintf(out, cap, L"%ls", where);
+        return;
+    }
+    wchar_t when[64], ago[64];
+    format_time_ms(saved_ms, when, 64);
+    format_ago_ms(saved_ms, ago, 64);
+    swprintf(out, cap, T(L"%ls, the copy saved %ls (%ls)"), where, when, ago);
+}
+
+/* Before anything is saved: which copy was found, where and how old. */
+static int ask_recover_found(const char *path, int64_t saved_ms)
+{
+    wchar_t where[MAX_PATH * 2 + 64], when[64], ago[64], q[MAX_PATH * 2 + 1000];
+    copy_where(path, where, COUNT_OF(where));
+    format_time_ms(saved_ms, when, 64);
+    format_ago_ms(saved_ms, ago, 64);
+    swprintf(q, COUNT_OF(q),
+             T(L"Recover your database from %ls?\n\nThe newest copy there was saved %ls (%ls). BRODALF copies it to this PC and "
+               L"opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows "
+               L"finds what changed since."),
+             where, when, ago);
+    return ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, T(L"Recover it"), T(L"Cancel")) == IDYES;
+}
+
+static int root_id_cb(void *ctx, const bd_source_info *info)
+{
+    root_path_find *f = ctx;
+    if (!info->active || !info->path || _stricmp(info->path, f->path) != 0) return 0;
+    f->id = info->source_id;
+    return 1;
+}
+
+/* The database used before, still in a backup root after a recovery: the
+ * next scan would back it up as a new file. Offer to leave it out. */
+static void ask_leave_old_out(const wchar_t *old, const wchar_t *dest)
+{
+    if (!old[0] || _wcsicmp(old, dest) == 0 || GetFileAttributesW(old) == INVALID_FILE_ATTRIBUTES) return;
+    char *o8 = narrow(old);
+    char *root = o8 ? bd_root_holding(g_cat, o8) : NULL;
+    size_t rl = root ? strlen(root) : 0;
+    if (!root || _strnicmp(o8, root, rl) != 0) {
+        free(root);
+        free(o8);
+        return;
+    }
+    root_path_find f = {0, root};
+    bd_list_sources(g_cat, root_id_cb, &f);
+    const char *rel = o8 + rl;
+    while (*rel == '\\' || *rel == '/') rel++;
+    if (f.id && *rel) {
+        wchar_t *wr = widen(root), q[MAX_PATH * 4 + 900];
+        swprintf(q, COUNT_OF(q),
+                 T(L"Leave the old database file out of your backups?\n\n%ls is the database you used before, inside the backup root "
+                   L"%ls. The recovered database is the one in use now, so backing up the old file only takes room on your drives. "
+                   L"Its copies already made stay. You can take it off the list again in What to leave out."),
+                 old, wr ? wr : L"");
+        free(wr);
+        if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, T(L"Leave it out"), T(L"Keep backing it up")) == IDYES) {
+            char *list = bd_source_skip_get(g_cat, f.id);
+            size_t n = (list ? strlen(list) : 0) + strlen(rel) + 4;
+            char *nl = malloc(n);
+            bd_status ss = BD_ERR_NOMEM;
+            if (nl) {
+                snprintf(nl, n, "%s%s/%s", list ? list : "", list && *list && list[strlen(list) - 1] != '\n' ? "\n" : "", rel);
+                for (char *c = nl + (n - strlen(rel) - 4); *c; c++)
+                    if (*c == '\\') *c = '/';
+                ss = bd_source_skip_set(g_cat, f.id, nl);
+            }
+            free(nl);
+            free(list);
+            if (ss == BD_OK)
+                log_append(T(L"The old database file is left out of backups from now on (What to leave out)."));
+            else
+                MessageBoxW(g_main, T(L"The old database file could not be added to What to leave out. Add it there yourself."),
+                            APP_NAME, MB_ICONWARNING);
+        }
+    }
+    free(root);
+    free(o8);
+}
+
 /* Copy the database copy at path (on a drive) to this PC and open it. When
  * it will not open, the next older copy is tried, beside it or on any other
  * drive plugged in, and so on; the one that opened is named. Nothing on a
  * drive is changed. */
 static int recover_copy(const char *path)
 {
-    wchar_t dest[MAX_PATH * 2] = L"";
+    wchar_t dest[MAX_PATH * 2] = L"", old_last[MAX_PATH * 2] = L"";
+    reg_get_last(old_last, MAX_PATH * 2);
+    {
+        /* A name the save takes (UX review 8): where the lost database was,
+         * when its folder is still there; otherwise a free name in
+         * Documents. */
+        wchar_t dir[MAX_PATH * 2];
+        wcscpy(dir, old_last);
+        wchar_t *cut = wcsrchr(dir, L'\\');
+        if (cut) *cut = 0;
+        if (old_last[0] && cut && GetFileAttributesW(old_last) == INVALID_FILE_ATTRIBUTES && is_folder(dir)) {
+            wcscpy(dest, old_last);
+        } else {
+            wchar_t docs[MAX_PATH];
+            documents_dir(docs, MAX_PATH);
+            if (docs[0]) swprintf(dest, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"My backups (recovered).brodalf"));
+            else swprintf(dest, MAX_PATH * 2, L"%ls", T(L"My backups (recovered).brodalf"));
+        }
+    }
     if (!save_dialog(dest, MAX_PATH * 2, T(L"Choose where to keep your database on this PC"))) return 0;
     rev_paths rp;
     memset(&rp, 0, sizeof(rp));
@@ -25053,6 +25266,11 @@ static int recover_copy(const char *path)
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
+        /* Which copy it was, said in the log and, after the scan, with what
+         * changed since (UX review 8). */
+        copy_words(rp.paths[used], rp.saved[used], g_recovered_from, COUNT_OF(g_recovered_from));
+        g_recover_scan = 1;
+        ask_leave_old_out(old_last, dest);
         database_opened(dest, 0, 1);
         ok = 1;
         char *used_in = used > start ? copy_folder(rp.paths[used]) : NULL;
@@ -25135,7 +25353,9 @@ static int recover_database_ui(void)
         if (!l.n) MessageBoxW(g_main, T(L"No copy of a BRODALF database was found there."), APP_NAME, MB_ICONINFORMATION);
     }
     int pick = pick_found(&l), ok = 0;
-    if (pick >= 0) ok = recover_copy(l.items[pick].path);
+    /* One copy found: say which, where and how old before anything is
+     * saved (UX review 8). Several: the list said so. */
+    if (pick >= 0 && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].saved_ms))) ok = recover_copy(l.items[pick].path);
     found_free(&l);
     return ok;
 }

@@ -9299,6 +9299,29 @@ static void table_changed(HWND lv)
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
 }
 
+static void drive_action(int64_t id, int action);
+
+/* The drive a check found bad or missing copies on: "Show what went
+ * wrong" offers to back up to it, which writes them again (UX review 14). */
+static int64_t g_report_repair_id;
+
+/* The button that backs up to the drive the last check found problems on,
+ * when it is plugged in and can be backed up to; 0 none. */
+static int repair_button_text(int64_t id, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    if (!id || !g_cat) return 0;
+    drive_list dl = load_drive(id, 0);
+    const drive_snap *d = find_drive(&dl, id);
+    if (d && d->connected && !d->lost_ms && !test_holds(d)) {
+        wchar_t *w = widen(d->label);
+        swprintf(out, cap, T(L"Back up to %ls now to repair them"), w ? w : L"");
+        free(w);
+    }
+    free(dl.items);
+    return out[0] != 0;
+}
+
 static void table_report(HWND lv)
 {
     static const wchar_t *cols[] = {N_(L"What BRODALF reported")};
@@ -9324,7 +9347,7 @@ static void table_buttons(HWND dlg)
         EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_mode == TABLE_REPORT || g_table_n > 0 || g_table_backup_text[0]);
     else
         EnableWindow(GetDlgItem(dlg, IDC_TABLE_OPEN), g_table_n > 0 && picked);
-    EnableWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), g_table_nvers > 0 && picked);
+    EnableWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), g_table_mode == TABLE_REPORT || (g_table_nvers > 0 && picked));
 }
 
 static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -9358,10 +9381,17 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         else if (g_table_mode == TABLE_VERSIONS) table_versions(lv);
         else table_conflicts(lv);
         table_buttons(dlg);
-        if (g_table_mode == TABLE_CHANGED && g_table_backup_text[0]) {
-            /* "These changes are mine": back them up, first, then restore. */
+        wchar_t repair[200];
+        int repairs = g_table_mode == TABLE_REPORT && repair_button_text(g_report_repair_id, repair, 200);
+        if (repairs) {
+            SetDlgItemTextW(dlg, IDC_TABLE_RESTORE, repair);
+            ShowWindow(GetDlgItem(dlg, IDC_TABLE_RESTORE), SW_SHOW);
+        }
+        if ((g_table_mode == TABLE_CHANGED && g_table_backup_text[0]) || repairs) {
+            /* "These changes are mine": back them up, first, then restore.
+             * What went wrong: the app log, then the backup that repairs. */
             HWND ob = GetDlgItem(dlg, IDC_TABLE_OPEN), rb = GetDlgItem(dlg, IDC_TABLE_RESTORE);
-            SetWindowTextW(ob, g_table_backup_text);
+            if (!repairs) SetWindowTextW(ob, g_table_backup_text);
             ShowWindow(ob, SW_SHOW);
             RECT a, b;
             GetWindowRect(ob, &a);
@@ -9377,6 +9407,10 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         return TRUE;
     }
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_TABLE_RESTORE && g_table_mode == TABLE_REPORT) {
+            EndDialog(dlg, IDC_TABLE_RESTORE); /* the backup starts once the table is closed */
+            return TRUE;
+        }
         if (LOWORD(wp) == IDC_TABLE_RESTORE) {
             /* Restored once the table is closed: a restore is a job. */
             HWND lv = GetDlgItem(dlg, IDC_TABLE_LIST);
@@ -9468,6 +9502,10 @@ static void cmd_table(int mode)
     g_table_left_out = 0;
     for (;;) {
         INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_TABLE), g_main, table_proc);
+        if (r == IDC_TABLE_RESTORE && mode == TABLE_REPORT) {
+            if (g_report_repair_id) drive_action(g_report_repair_id, 0);
+            break;
+        }
         if (r == IDC_TABLE_RESTORE) {
             if (mode == TABLE_CONFLICTS) restore_conflict(g_table_restore_row);
             else restore_version(g_table_restore_vid);
@@ -9524,7 +9562,6 @@ static int show_changed(int64_t media_id)
 /* Back up to a drive after the user said its changed files are theirs:
  * the question about many changes at once is not asked again. */
 static int64_t g_changes_ok;
-static void drive_action(int64_t id, int action);
 
 static void back_up_changes(int64_t media_id)
 {
@@ -9597,7 +9634,9 @@ static int job_drive_gone(const job *j)
  * way to see each one. */
 static void show_job_problems(const job *j, const wchar_t *headline)
 {
-    TASKDIALOG_BUTTON b[1] = {{650, T(L"Show what went wrong")}};
+    wchar_t repair[200];
+    int repairs = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && repair_button_text(j->media_id, repair, 200);
+    TASKDIALOG_BUTTON b[2] = {{650, T(L"Show what went wrong")}, {651, repair}};
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -9609,11 +9648,15 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszMainInstruction = headline;
     tc.pszContent = j->summary;
-    tc.cButtons = 1;
+    tc.cButtons = repairs ? 2 : 1;
     tc.pButtons = b;
     tc.nDefaultButton = 650;
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
+    if (pressed == 651) {
+        drive_action(j->media_id, 0);
+        return;
+    }
     if (pressed != 650) return;
     if (g_n_report) cmd_table(TABLE_REPORT);
     else show_app_log(g_main);
@@ -20656,11 +20699,29 @@ static void header_bars_refresh(void)
                 b->seg[b->nseg].unread = g_figs->sd[k].files_unread;
                 b->nseg++;
             }
-        /* What the two shades mean, over the bar. */
-        wchar_t a[64], t[64];
+        /* Which drives the pieces are, and what the two shades mean, over
+         * the bar: a full copy is not one drive (UX review 14). */
+        wchar_t a[64], t[64], on[300] = L"";
+        for (int k = 0; k < b->nseg; k++) {
+            const char *label = "";
+            for (int m = 0; m < g_figs->dl.n; m++)
+                if (g_figs->dl.items[m].id == b->seg[k].media_id) label = g_figs->dl.items[m].label;
+            wchar_t *w = widen(label);
+            size_t len = wcslen(on);
+            if (len < 240)
+                swprintf(on + len, 300 - len, TN(b->seg[k].files, L"%ls%ls: %lld file", L"%ls%ls: %lld files"), len ? L", " : L"",
+                         w ? w : L"", (long long)b->seg[k].files);
+            free(w);
+        }
+        if (b->nseg > 1)
+            swprintf(b->tip, 600, T(L"Full copy %d: one copy of each file, spread over more than one drive (%ls). Each piece of the "
+                                    L"bar is one drive."),
+                     b->set, on);
+        else if (b->nseg == 1)
+            swprintf(b->tip, 600, T(L"Full copy %d: one copy of each file, all on one drive (%ls)."), b->set, on);
         format_bytes(b->bytes_read_back, a, 64);
         format_bytes(b->bytes_done - b->bytes_read_back, t, 64);
-        swprintf(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
+        tip_line(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
                                  L"Read back from the drive: %lld files (%ls)."),
                  (long long)b->files_read_back, a);
         if (b->files_done > b->files_read_back) {
@@ -21341,6 +21402,7 @@ static void paint_card(HDC dc, int i)
         HICON ic = c->secondary ? (g_ico_folder ? g_ico_folder : g_ico_drive) : g_ico_drive;
         if (ic) DrawIconEx(dc, x, iy, ic, isz, isz, 0, NULL, DI_NORMAL);
         if (c->lost) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_CROSS);
+        else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_BANG);
         else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_SAFE, GLYPH_CHECK);
         if (c->encrypted) draw_state_icon(dc, x - S(2), iy - S(2), S(10), TONE_NEUTRAL, GLYPH_LOCK);
         int tx = x + isz + S(8), tr_ = r->right - S(8), room = tr_ - tx;
@@ -21357,6 +21419,7 @@ static void paint_card(HDC dc, int i)
     HICON ic = c->secondary ? (g_ico_folder ? g_ico_folder : g_ico_drive) : g_ico_drive;
     if (ic) DrawIconEx(dc, x, y + S(2), ic, isz, isz, 0, NULL, DI_NORMAL);
     if (c->lost) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_CROSS);
+    else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_BANG);
     else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_SAFE, GLYPH_CHECK);
     if (c->encrypted) draw_state_icon(dc, x - S(3), y - S(1), S(14), TONE_NEUTRAL, GLYPH_LOCK);
     int tx = x + isz + S(10), tr_ = r->right - S(10);
@@ -22561,6 +22624,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
         g_jp_act[0] = JA_REPORTS;
         SetWindowTextW(g_jp_btn[0], T(L"Show what went wrong"));
+        wchar_t repair[200];
+        if ((j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && repair_button_text(j->media_id, repair, 200)) {
+            g_jp_act[1] = JA_BACKUP;
+            g_jp_arg[1] = j->media_id;
+            SetWindowTextW(g_jp_btn[1], repair);
+        }
     } else {
         g_jp_state = JP_OK;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_done_title[k]));
@@ -22628,6 +22697,9 @@ static void jp_action(int k)
         break;
     case JA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
+    case JA_BACKUP:
+        if (g_cat && g_jp_arg[k]) drive_action(g_jp_arg[k], 0);
+        break;
     case JA_OPEN_DEST:
         if (g_jp_dest[0]) show_in_explorer(g_jp_dest);
         break;
@@ -24367,6 +24439,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             free(g_report);
             g_report = j->report;
             g_n_report = j->n_report;
+            g_report_repair_id = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && j->n_problems > 0 ? j->media_id : 0;
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
@@ -24377,6 +24450,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         update_drives_label();
         if (!j->unchanged) rebuild_tree();
         show_detail();
+        /* The drive rows say what the job found while its result is up,
+         * not only once it is closed (UX review 14). The job is done with
+         * the catalog. */
+        if (g_page[0] && g_tab == TAB_LOCAL && g_cat && !g_session_end) fill_local();
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
         if (stopping) {

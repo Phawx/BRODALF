@@ -1339,7 +1339,16 @@ static class Shots {
             // A quick check starts at once (nothing to ask).
             JobStep("tab-3-red-quick-check", delegate { Click("ID_LOCAL_VERIFY"); });
             Tab(2);
+            // One copy on it damaged in place: the full check finds it, and
+            // its result offers the backup that writes it again (UX review 14).
+            bool damaged = DamageACopy(@"R:\");
             if (ListSelect("ID_LOCAL_LIST", "Red")) JobStep("check-the-red-drive", delegate { Click("ID_LOCAL_CHECK"); });
+            if (damaged) Step("check-result-offers-the-repair", delegate {
+                IntPtr b = Control(Id("ID_BTN_JOB2"), null);
+                string t = b != IntPtr.Zero ? Text(b) : "";
+                if (b == IntPtr.Zero || !N.IsWindowVisible(b) || t.IndexOf("Red") < 0)
+                    Fail("after a check that found a damaged copy on Red, the job panel offers no backup to Red (" + t + ")");
+            });
             Tab(2);
             Shot(main, "tab-3-after-checking-the-red-drive");
         }
@@ -1693,6 +1702,37 @@ static class Shots {
     // question answered with goAhead (IDYES, or 620 for a backup's "Back up
     // anyway"), anything else is captured and cancelled. Captures the
     // window while the job runs. No job at all fails the step.
+    // Damages one backed-up copy on a drive in place (same size and date):
+    // a full check must find it. The drive's own files are left alone.
+    static bool DamageACopy(string root) {
+        string pick = null;
+        long best = long.MaxValue;
+        try {
+            foreach (string f in Directory.GetFiles(root, "*", SearchOption.AllDirectories)) {
+                string low = f.ToLowerInvariant();
+                if (low.Contains(".brodalf") || low.Contains("brodalf.media") || low.EndsWith(".log") || low.EndsWith(".txt") ||
+                    low.EndsWith(".html") || low.Contains("system volume information") || low.Contains("test") ||
+                    low.Contains(".versions") || low.Contains("brodalf-tmp")) continue;
+                long n = new FileInfo(f).Length;
+                if (n >= 64 && n < best) { best = n; pick = f; }
+            }
+            if (pick == null) { Log("no copy on " + root + " to damage"); return false; }
+            DateTime when = File.GetLastWriteTimeUtc(pick);
+            using (FileStream fs = new FileStream(pick, FileMode.Open, FileAccess.ReadWrite)) {
+                fs.Seek(fs.Length / 2, SeekOrigin.Begin);
+                int b = fs.ReadByte();
+                fs.Seek(fs.Length / 2, SeekOrigin.Begin);
+                fs.WriteByte((byte)(b ^ 0xFF));
+            }
+            File.SetLastWriteTimeUtc(pick, when);
+            Log("damaged a copy on " + root + ": " + pick);
+            return true;
+        } catch (Exception e) {
+            Log("could not damage a copy on " + root + ": " + e.Message);
+            return false;
+        }
+    }
+
     static void JobStep(string name, Action start) { JobStep(name, IDYES, start); }
 
     static void JobStep(string name, int goAhead, Action start) {

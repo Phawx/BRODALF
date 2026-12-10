@@ -306,11 +306,17 @@ static void test_destination_cannot_write(void)
     REQUIRE_OK(bd_backup(cat, blue, 0, &bs, quiet, NULL), cat);
 
     /* Full after the first file: it stops, says so, and blames no copy
-     * (0.14.0: every drive was tried for every file, and it went on). */
+     * (0.14.0: every drive was tried for every file, and it went on).
+     * The files come back in the order the scan found them, which is the
+     * order the folder lists them in. On ext4 that follows a hash seeded
+     * when the disk was made, so it changes from one disk to another (c
+     * first on GitHub's ubuntu-26.04 runner from 2026-12-07); on tmpfs it
+     * is newest first. Room for 19 bytes holds any one of them (10, 10 or
+     * 19 bytes) and no two, so exactly one comes back whatever the order. */
     log_keep lk;
     memset(&lk, 0, sizeof(lk));
     bd_restore_stats rs;
-    bd_test_dest_room = 15;
+    bd_test_dest_room = 19;
     bd_status st = bd_restore(cat, src, "", at("r10/out"), &rs, keep_log, &lk);
     bd_test_dest_room = -1;
     CHECK(st == BD_ERR_IO && strstr(bd_catalog_error(cat), "is full") != NULL);

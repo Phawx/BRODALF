@@ -223,7 +223,7 @@ static void test_cloud_files(void)
 
 /* ---- Data at risk 2 and convenience 5: links ----------------------------- */
 
-typedef struct { int n; char rel[256], target[1024]; } link_list;
+typedef struct { int n, declined; char rel[256], target[1024]; } link_list;
 
 static int link_cb(void *ctx, const bd_link_info *l)
 {
@@ -231,6 +231,7 @@ static int link_cb(void *ctx, const bd_link_info *l)
     if (k->n++ == 0) {
         snprintf(k->rel, sizeof(k->rel), "%s", l->rel_path);
         snprintf(k->target, sizeof(k->target), "%s", l->target);
+        k->declined = l->declined;
     }
     return 0;
 }
@@ -260,6 +261,18 @@ static void test_links(void)
     CHECK(k.n == 1 && strcmp(k.rel, "Games") == 0);
     char *real = bd_link_target(games, NULL);
     CHECK(real && strcmp(k.target, real) == 0);
+    CHECK(k.declined == 0);
+
+    /* Not backing it up is remembered in the catalog: still listed, marked. */
+    REQUIRE_OK(bd_link_decline(cat, k.target), cat);
+    memset(&k, 0, sizeof(k));
+    REQUIRE_OK(bd_list_links(cat, link_cb, &k), cat);
+    CHECK(k.n == 1 && k.declined == 1);
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat); /* kept in the catalog, not just for this scan */
+    memset(&k, 0, sizeof(k));
+    REQUIRE_OK(bd_list_links(cat, link_cb, &k), cat);
+    CHECK(k.n == 1 && k.declined == 1);
+    CHECK(bd_link_decline(cat, "") == BD_ERR_INVALID);
 
     /* Choosing the link itself as a backup root says where it leads. */
     bd_status s = bd_source_add(cat, at("links/Docs/Games"), &games_id);

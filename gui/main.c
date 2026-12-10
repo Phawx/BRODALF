@@ -2955,7 +2955,8 @@ static HWND g_header, g_warnbar, g_jobpanel, g_next_btn, g_log_btn;
 /* The warnings, under the header: each with a title, a sentence and up
  * to two buttons. */
 enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_RESTORE_ROOT, WA_RISK, WA_LOCAL, WA_SCAN, WA_DELETED,
-       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS };
+       WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
+       WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
 
 /* A job the database's last session left cut short by a power cut, a
@@ -2981,6 +2982,9 @@ static int g_recover_scan;
 static wchar_t g_recovered_note[1200];
 static void cut_warning(void);
 static void shadow_left_warning(void);
+static void later_warnings(void);
+static void later_notes_clear(void);
+static void later_action(int act);
 typedef struct {
     int tone, glyph;
     wchar_t title[200], text[900], btn[2][120], key[80];
@@ -8420,6 +8424,7 @@ static void update_drives_label(void)
          * finished: told once, as the database opened. */
         cut_warning();
         shadow_left_warning();
+        later_warnings();
         warn_sort();
     }
     header_refresh();
@@ -10940,51 +10945,14 @@ static int too_big_cb(void *ctx, const bd_risk_info *r)
     return 0;
 }
 
-/* Files bigger than every drive you have: no drive can take them, so offer
- * to leave them out (nothing is deleted). */
-static void offer_too_big(void)
-{
-    too_big_list l;
-    memset(&l, 0, sizeof(l));
-    l.biggest = bd_biggest_drive(g_cat);
-    if (l.biggest <= 0) return;
-    bd_list_largest(g_cat, 20, too_big_cb, &l);
-    if (l.n) {
-        wtext t = {0};
-        wadd(&t, TN(l.n, L"%d file is bigger than every backup drive you have, so it can't be backed up:\n\n",
-                    L"%d files are bigger than every backup drive you have, so they can't be backed up:\n\n"), l.n);
-        for (const wchar_t *p = l.names.p; p && *p;) { /* a line at a time: wadd takes lines */
-            const wchar_t *e = wcschr(p, L'\n');
-            size_t n = e ? (size_t)(e - p) + 1 : wcslen(p);
-            wadd(&t, L"%.*ls", (int)n, p);
-            p += n;
-        }
-        wadd(&t, L"\n%ls",
-             TN(l.n, L"Leave it out of backups, or back it up once you have a bigger drive. Leaving it out deletes nothing: it shows "
-                     L"among the deleted files, and you can take it off What to leave out later.",
-                L"Leave them out of backups, or back them up once you have a bigger drive. Leaving them out deletes nothing: they show "
-                L"among the deleted files, and you can take them off What to leave out later."));
-        if (t.p && ask_verbs(g_main, t.p, MB_YESNO | MB_ICONQUESTION, TN(l.n, L"Leave it out", L"Leave them out"), T(L"Not now")) == IDYES) {
-            int done = 0;
-            for (int i = 0; i < l.n; i++)
-                if (bd_leave_out(g_cat, l.ids[i]) == BD_OK) done++;
-            ui_save();
-            wchar_t line[200];
-            swprintf(line, 200, TN(done, L"%d file left out of backups from now on. The next scan takes it off the list of files to back up.",
-                                   L"%d files left out of backups from now on. The next scan takes them off the list of files to back up."), done);
-            log_append(line);
-        }
-        free(t.p);
-    }
-    free(l.names.p);
-}
+static void note_too_big(int any);
 
 static int offer_drive_databases(void);
 
 static void after_backup(job *j)
 {
+    note_too_big(j->bigger > 0); /* waits in the warning bar */
     if (offer_drive_databases()) return; /* a copy put beside another of the same revision */
-    if (j->bigger > 0) offer_too_big();
     if (j->no_room <= 0 || j->n_many) return;
     wchar_t name[600], size[64], msg[1600];
     media_name(j->media_id, name, 600);
@@ -12305,7 +12273,9 @@ static void settings_command(int cmd)
 
 /* One window for every setting of the open database: the goal, how backups
  * run, when drives offer a check, the passphrase. Appearance and Language
- * stay in View. OK applies what changed, with one save. */
+ * stay in View. OK applies what changed, with one save; Cancel changes
+ * nothing. A button that opens a window of its own (its name ends in ...)
+ * saves what is done in that window, as that window says. */
 static const int g_set_check_days[] = {90, 180, 365, 0};
 static const int g_set_verify_days[] = {7, 30, 90, 0};
 static const int g_set_reserve_mb[] = {256, 512, 1024, 2048};
@@ -12342,6 +12312,7 @@ static void settings_pass_state(HWND dlg)
                                : T(L"This database has a passphrase. BRODALF asks for it when it needs it."));
     SetDlgItemTextW(dlg, IDC_SET_PASS, has ? T(L"Change the passphrase...") : T(L"Set a passphrase..."));
     EnableWindow(GetDlgItem(dlg, IDC_SET_LOCK), has && unlocked);
+    if (!(has && unlocked)) CheckDlgButton(dlg, IDC_SET_LOCK, BST_UNCHECKED);
     EnableWindow(GetDlgItem(dlg, IDC_SET_ENC_CAT), has);
     CheckDlgButton(dlg, IDC_SET_ENC_CAT, bd_catalog_file_encrypted(g_cat) ? BST_CHECKED : BST_UNCHECKED);
 }
@@ -12534,6 +12505,11 @@ static int settings_apply(HWND dlg)
     int enc = IsDlgButtonChecked(dlg, IDC_SET_ENC_CAT) == BST_CHECKED;
     if (IsWindowEnabled(GetDlgItem(dlg, IDC_SET_ENC_CAT)) && enc != (bd_catalog_file_encrypted(g_cat) != 0))
         settings_command(ID_MENU_ENCRYPT_CATALOG);
+    /* Ticks, like the rest, that act only on OK (UX review 17). */
+    if (is_shown(GetDlgItem(dlg, IDC_SET_UNIGNORE)) && IsDlgButtonChecked(dlg, IDC_SET_UNIGNORE) == BST_CHECKED)
+        settings_command(ID_MENU_UNIGNORE);
+    if (IsWindowEnabled(GetDlgItem(dlg, IDC_SET_LOCK)) && IsDlgButtonChecked(dlg, IDC_SET_LOCK) == BST_CHECKED)
+        settings_command(ID_MENU_LOCK);
     return 1;
 }
 
@@ -12612,16 +12588,8 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_SET_SKIP:
             cmd_skip(0, NULL);
             return TRUE;
-        case IDC_SET_UNIGNORE:
-            settings_command(ID_MENU_UNIGNORE);
-            ShowWindow(GetDlgItem(dlg, IDC_SET_UNIGNORE), SW_HIDE);
-            return TRUE;
         case IDC_SET_PASS:
             set_passphrase_ui();
-            settings_pass_state(dlg);
-            return TRUE;
-        case IDC_SET_LOCK:
-            settings_command(ID_MENU_LOCK);
             settings_pass_state(dlg);
             return TRUE;
         case IDOK:
@@ -13339,7 +13307,8 @@ static int relocate_source(const source_place *sp)
         }
         b[n].nButtonID = PLACE_LATER;
         b[n++].pszButtonText = here && !emptied ? T(L"Leave it where it is")
-                                    : T(L"Leave it for now\nIts files are not marked deleted. The next scan asks again.");
+                                    : T(L"Leave it for now\nIts files are not marked deleted. Its warning stays above the tabs, and "
+                                        L"BRODALF asks again when the database is next opened.");
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
         tc.cbSize = sizeof(tc);
@@ -13423,6 +13392,19 @@ static void places_changed(void)
  * (the restore says which drives to plug in). */
 static void restore_selection(int whole, int64_t source_id);
 
+/* Each backup root is asked about once while the database is open, not
+ * after every scan (UX review 17): its warning stays in the bar. */
+static int64_t g_roots_asked[64];
+static int g_nroots_asked;
+
+static int root_asked(int64_t id)
+{
+    for (int i = 0; i < g_nroots_asked; i++)
+        if (g_roots_asked[i] == id) return 1;
+    if (g_nroots_asked < 64) g_roots_asked[g_nroots_asked++] = id;
+    return 0;
+}
+
 static void ask_missing_roots(void)
 {
     source_places l;
@@ -13435,6 +13417,7 @@ static void ask_missing_roots(void)
          * there; an almost empty one is, though its folder is there (and
          * though it waits: the wait is for its disk, not other files). */
         if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
+        if (root_asked(sp->id)) continue;
         int r = relocate_source(sp);
         if (r == 1 || r == 3) changed = 1;
         else if (r == 2) restore_selection(1, sp->id);
@@ -13462,7 +13445,7 @@ static void ask_old_places(void)
         const source_place *sp = &l.items[i];
         int back = 0;
         char *old = sp->active ? bd_source_old_place(g_cat, sp->id, &back) : NULL;
-        wchar_t *wold = old && back ? widen(old) : NULL;
+        wchar_t *wold = old && back && !root_asked(-sp->id) ? widen(old) : NULL;
         if (!wold) { free(old); continue; }
         wchar_t head[600], body[MAX_PATH * 8 + 800], b_old[MAX_PATH * 4 + 200], b_here[MAX_PATH * 4 + 200];
         swprintf(head, COUNT_OF(head), T(L"Which folder is \"%ls\"?"), sp->name);
@@ -13472,7 +13455,7 @@ static void ask_old_places(void)
                  wold, sp->path, wold);
         swprintf(b_old, COUNT_OF(b_old), T(L"Back up %ls\nThat is the real folder: the backup root goes back there."), wold);
         swprintf(b_here, COUNT_OF(b_here), T(L"Keep backing up %ls\nBRODALF stops asking about the old folder."), sp->path);
-        TASKDIALOG_BUTTON b[3] = {{PLACE_FOUND, b_old}, {PLACE_PICK, b_here}, {PLACE_LATER, T(L"Not now\nThe next scan asks again.")}};
+        TASKDIALOG_BUTTON b[3] = {{PLACE_FOUND, b_old}, {PLACE_PICK, b_here}, {PLACE_LATER, T(L"Not now\nBRODALF asks again when the database is next opened.")}};
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
         tc.cbSize = sizeof(tc);
@@ -16968,24 +16951,15 @@ static void list_context_menu(int x, int y)
 /* What a scan found that needs the user: backup roots it could not find,
  * files that may be damaged on this PC, files gone from the roots; then
  * the backup the user asked for, if they chose to scan first. */
-/* Links a scan did not follow, whose targets no backup root holds: offer
- * to back up what they lead to. Each is asked about once while the
- * window is open. */
+/* Links a scan did not follow, whose targets no backup root holds, but
+ * those the person said not to back up: what they lead to waits in the
+ * warning bar (later_warnings). */
 typedef struct { int n, shown; wchar_t text[2400]; char *targets[8]; } links_ask;
-static char **g_links_asked;
-static int g_links_asked_n;
-
-static int links_asked(const char *target)
-{
-    for (int i = 0; i < g_links_asked_n; i++)
-        if (strcmp(g_links_asked[i], target) == 0) return 1;
-    return 0;
-}
 
 static int link_ask_cb(void *ctx, const bd_link_info *l)
 {
     links_ask *a = ctx;
-    if (!l->is_dir || links_asked(l->target)) return 0;
+    if (!l->is_dir || l->declined) return 0;
     if (a->n < 8) {
         a->targets[a->n] = xstrdup(l->target);
         wchar_t *src = widen(l->source_name), *rel = widen(l->rel_path), *to = widen(l->target);
@@ -17001,43 +16975,219 @@ static int link_ask_cb(void *ctx, const bd_link_info *l)
     return 0;
 }
 
-static void ask_links(void)
+/* ---- Questions that wait in the warning bar --------------------------------
+ *
+ * Three questions came back as a window after every scan or backup while
+ * their cause stayed (UX review 17): files in use, links to folders no
+ * backup root holds, and files bigger than every drive. They now wait in
+ * the warning bar, where the x puts one away until the database is opened
+ * again, and its second button says not to ask again. The last scan or
+ * backup sets each; nothing here asks. */
+static struct {
+    int n, shadow_tried;
+    int64_t bytes, media_id;
+    int64_t many[16];
+    int n_many, many_places, backup;
+    wchar_t names[600];
+} g_in_use_note;
+static links_ask g_links_note;
+static too_big_list g_too_big_note;
+
+/* The person said not to show the files in use after a scan or backup:
+ * they stay listed under Files > More > In use at the last scan... */
+static int in_use_quiet(void)
 {
-    links_ask a;
-    memset(&a, 0, sizeof(a));
-    bd_list_links(g_cat, link_ask_cb, &a);
-    if (a.n == 0) return;
-    int listed = a.n < 8 ? a.n : 8;
-    for (int i = 0; i < listed; i++) {
-        if (!a.targets[i]) continue;
-        char **g = realloc(g_links_asked, (size_t)(g_links_asked_n + 1) * sizeof(*g));
-        if (!g) break;
-        g_links_asked = g;
-        g_links_asked[g_links_asked_n++] = xstrdup(a.targets[i]);
+    DWORD v = 1, n = sizeof(v);
+    return RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"AskInUse", RRF_RT_REG_DWORD, NULL, &v, &n) == ERROR_SUCCESS && v == 0;
+}
+
+static void later_notes_clear(void)
+{
+    memset(&g_in_use_note, 0, sizeof(g_in_use_note));
+    for (int i = 0; i < 8; i++) free(g_links_note.targets[i]);
+    memset(&g_links_note, 0, sizeof(g_links_note));
+    free(g_too_big_note.names.p);
+    memset(&g_too_big_note, 0, sizeof(g_too_big_note));
+}
+
+/* After a scan or backup: the files another program had open, as it left them. */
+static void note_in_use(const job *j)
+{
+    in_use_list l = {NULL, 0, 0, 0};
+    memset(&g_in_use_note, 0, sizeof(g_in_use_note));
+    if (j->in_use) bd_list_in_use(g_cat, in_use_cb, &l);
+    g_in_use_note.n = l.n;
+    g_in_use_note.bytes = l.bytes;
+    g_in_use_note.shadow_tried = j->from_shadow;
+    if (j->kind == JOB_BACKUP) {
+        g_in_use_note.backup = 1;
+        g_in_use_note.media_id = j->media_id;
+        memcpy(g_in_use_note.many, j->many, sizeof(j->many));
+        g_in_use_note.n_many = j->n_many;
+        g_in_use_note.many_places = j->many_places;
     }
-    wchar_t q[3200];
-    swprintf(q, COUNT_OF(q), TN(a.n, L"Back up the folder this link leads to?\n\nBRODALF does not follow links, so what is behind it is "
-                                     L"not backed up:\n%ls",
-                                L"Back up the folders these links lead to?\n\nBRODALF does not follow links, so what is behind them is "
-                                L"not backed up:\n%ls"),
-             a.text);
-    if (a.n > 5) {
-        size_t len = wcslen(q);
-        swprintf(q + len, COUNT_OF(q) - len, TN(a.n - 5, L"\nand %d more (the log lists every one).", L"\nand %d more (the log lists every one)."), a.n - 5);
+    for (int i = 0; i < l.n && i < 3; i++) {
+        wchar_t *w = widen(l.paths[i]);
+        size_t len = wcslen(g_in_use_note.names);
+        swprintf(g_in_use_note.names + len, COUNT_OF(g_in_use_note.names) - len, L"%ls%.150ls", i ? L"; " : L"", w ? w : L"");
+        free(w);
     }
-    int added = 0;
-    if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, TN(a.n, L"Back it up", L"Back them up"), T(L"Not now")) == IDYES) {
+    if (l.n > 3) {
+        size_t len = wcslen(g_in_use_note.names);
+        swprintf(g_in_use_note.names + len, COUNT_OF(g_in_use_note.names) - len, T(L" and %d more"), l.n - 3);
+    }
+    in_use_free(&l);
+}
+
+/* After a scan: links to folders no backup root holds, but those the
+ * person said not to back up. */
+static void note_links(void)
+{
+    for (int i = 0; i < 8; i++) free(g_links_note.targets[i]);
+    memset(&g_links_note, 0, sizeof(g_links_note));
+    bd_list_links(g_cat, link_ask_cb, &g_links_note);
+}
+
+/* After a backup that met files bigger than every drive. */
+static void note_too_big(int any)
+{
+    free(g_too_big_note.names.p);
+    memset(&g_too_big_note, 0, sizeof(g_too_big_note));
+    if (!any) return;
+    g_too_big_note.biggest = bd_biggest_drive(g_cat);
+    if (g_too_big_note.biggest > 0) bd_list_largest(g_cat, 20, too_big_cb, &g_too_big_note);
+}
+
+/* A list of one per line, as one line: the warning bar shows one. */
+static void one_line(const wchar_t *in, wchar_t *out, size_t cap)
+{
+    size_t o = 0;
+    int start = 1;
+    out[0] = 0;
+    for (; in && *in && o + 3 < cap; in++) {
+        if (*in == L'\r' || *in == L'\n') {
+            start = 1;
+            continue;
+        }
+        if (start && *in == L' ') continue;
+        if (start && o) {
+            out[o++] = L';';
+            out[o++] = L' ';
+        }
+        start = 0;
+        out[o++] = *in;
+    }
+    out[o] = 0;
+}
+
+static void later_warnings(void)
+{
+    wchar_t key[80];
+    if (g_in_use_note.n && !in_use_quiet()) {
+        swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (w) {
+            wchar_t size[64];
+            format_bytes(g_in_use_note.bytes, size, 64);
+            swprintf(w->title, 200, TN(g_in_use_note.n, L"%d file was in use by another program, so it was not read",
+                                       L"%d files were in use by another program, so they were not read"),
+                     g_in_use_note.n);
+            swprintf(w->text, 900,
+                     g_in_use_note.shadow_tried
+                         ? TN(g_in_use_note.n, L"%ls (%ls). The shadow copy could not read it either. Close the program that has it open, "
+                                               L"then scan again.",
+                              L"%ls (%ls in all). The shadow copy could not read them either. Close the program that has them open, "
+                              L"then scan again.")
+                         : TN(g_in_use_note.n, L"%ls (%ls). Close the program that has it open and scan again, or read it from a shadow "
+                                               L"copy of the drive: Windows asks for administrator permission.",
+                              L"%ls (%ls in all). Close the program that has them open and scan again, or read them from a shadow "
+                              L"copy of the drive: Windows asks for administrator permission."),
+                     g_in_use_note.names, size);
+            if (!g_in_use_note.shadow_tried)
+                warn_button(w, 0, WA_IN_USE_SHADOW, 0, L"%ls", TN(g_in_use_note.n, L"Read it from a shadow copy", L"Read them from a shadow copy"));
+            warn_button(w, g_in_use_note.shadow_tried ? 0 : 1, WA_IN_USE_QUIET, 0, L"%ls", T(L"Don't show this again"));
+        }
+    }
+    int links = 0;
+    for (int i = 0; i < g_links_note.n && i < 8; i++)
+        if (g_links_note.targets[i]) links++;
+    if (links) {
+        swprintf(key, 80, L"links:%d", g_links_note.n);
+        warn_item *w = warn_add(TONE_NEUTRAL, GLYPH_INFO, key);
+        if (w) {
+            swprintf(w->title, 200, TN(g_links_note.n, L"%d link leads to a folder that is not backed up",
+                                       L"%d links lead to folders that are not backed up"),
+                     g_links_note.n);
+            wchar_t list[500];
+            one_line(g_links_note.text, list, COUNT_OF(list));
+            if (g_links_note.n > 5) {
+                size_t len = wcslen(list);
+                swprintf(list + len, COUNT_OF(list) - len, T(L" and %d more"), g_links_note.n - 5);
+            }
+            swprintf(w->text, 900, TN(g_links_note.n, L"BRODALF does not follow links, so what is behind it is not backed up: %ls",
+                                      L"BRODALF does not follow links, so what is behind them is not backed up: %ls"),
+                     list);
+            warn_button(w, 0, WA_LINKS_ADD, 0, L"%ls", TN(g_links_note.n, L"Back it up", L"Back them up"));
+            warn_button(w, 1, WA_LINKS_DECLINE, 0, L"%ls", T(L"Don't ask again"));
+        }
+    }
+    if (g_too_big_note.n) {
+        swprintf(key, 80, L"toobig:%d", g_too_big_note.n);
+        warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+        if (w) {
+            swprintf(w->title, 200, TN(g_too_big_note.n, L"%d file is bigger than every backup drive you have",
+                                       L"%d files are bigger than every backup drive you have"),
+                     g_too_big_note.n);
+            wchar_t list[500];
+            one_line(g_too_big_note.names.p, list, COUNT_OF(list));
+            swprintf(w->text, 900,
+                     TN(g_too_big_note.n, L"%ls. No drive can take it, so it is not backed up. Leave it out of backups, or back it up once "
+                                          L"you have a bigger drive. Leaving it out deletes nothing: you can take it off What to leave out later.",
+                        L"%ls. No drive can take them, so they are not backed up. Leave them out of backups, or back them up once "
+                        L"you have a bigger drive. Leaving them out deletes nothing: you can take them off What to leave out later."),
+                     list);
+            warn_button(w, 0, WA_TOO_BIG, 0, L"%ls", TN(g_too_big_note.n, L"Leave it out", L"Leave them out"));
+        }
+    }
+}
+
+/* The warning bar's buttons for them. */
+static void later_action(int act)
+{
+    if (act == WA_IN_USE_SHADOW) {
+        if (!g_in_use_note.n || g_in_use_note.shadow_tried) return;
+        job *s = new_job(JOB_SHADOW);
+        if (!s) return;
+        if (g_in_use_note.backup) {
+            s->media_id = g_in_use_note.media_id;
+            memcpy(s->many, g_in_use_note.many, sizeof(s->many));
+            s->n_many = g_in_use_note.n_many;
+            s->many_places = g_in_use_note.many_places;
+        }
+        g_in_use_note.n = 0;
+        enqueue(s);
+    } else if (act == WA_IN_USE_QUIET) {
+        DWORD v = 0;
+        RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"AskInUse", REG_DWORD, &v, sizeof(v));
+        log_append(T(L"Files in use are no longer shown after each scan and backup. On the Files tab, More lists them: In use at the last "
+                     L"scan..."));
+    } else if (act == WA_LINKS_ADD || act == WA_LINKS_DECLINE) {
+        int added = 0, listed = g_links_note.n < 8 ? g_links_note.n : 8;
         for (int i = 0; i < listed; i++) {
+            if (!g_links_note.targets[i]) continue;
+            if (act == WA_LINKS_DECLINE) {
+                bd_link_decline(g_cat, g_links_note.targets[i]);
+                continue;
+            }
             int64_t id;
-            if (!a.targets[i]) continue;
-            wchar_t *w = widen(a.targets[i]), line[MAX_PATH * 8 + 600];
             int is_new = 0;
-            if (bd_source_add_ex(g_cat, a.targets[i], &id, &is_new) == BD_OK) {
+            wchar_t *w = widen(g_links_note.targets[i]), line[MAX_PATH * 8 + 600];
+            if (bd_source_add_ex(g_cat, g_links_note.targets[i], &id, &is_new) == BD_OK) {
                 if (is_new) {
                     swprintf(line, COUNT_OF(line), T(L"New backup root: %ls"), w ? w : L"");
                     added++;
                 } else {
-                    already_root_line(id, a.targets[i], line, COUNT_OF(line));
+                    already_root_line(id, g_links_note.targets[i], line, COUNT_OF(line));
                 }
             } else {
                 wchar_t *e = engine_words(g_cat);
@@ -17047,12 +17197,29 @@ static void ask_links(void)
             log_append(line);
             free(w);
         }
+        if (act == WA_LINKS_DECLINE) {
+            ui_save();
+            log_append(TN(listed, L"BRODALF will not ask again about the folder that link leads to.",
+                          L"BRODALF will not ask again about the folders those links lead to."));
+        }
+        for (int i = 0; i < 8; i++) free(g_links_note.targets[i]);
+        memset(&g_links_note, 0, sizeof(g_links_note));
+        if (added) {
+            places_changed();
+            enqueue(new_job(JOB_SCAN));
+        }
+    } else if (act == WA_TOO_BIG) {
+        int done = 0;
+        for (int i = 0; i < g_too_big_note.n; i++)
+            if (bd_leave_out(g_cat, g_too_big_note.ids[i]) == BD_OK) done++;
+        ui_save();
+        wchar_t line[200];
+        swprintf(line, 200, TN(done, L"%d file left out of backups from now on. The next scan takes it off the list of files to back up.",
+                               L"%d files left out of backups from now on. The next scan takes them off the list of files to back up."), done);
+        log_append(line);
+        note_too_big(0);
     }
-    for (int i = 0; i < listed; i++) free(a.targets[i]);
-    if (added) {
-        places_changed();
-        enqueue(new_job(JOB_SCAN));
-    }
+    update_drives_label();
 }
 
 static void after_scan(job *j)
@@ -17068,7 +17235,7 @@ static void after_scan(job *j)
     }
     if (j->roots_missing) ask_missing_roots();
     if (j->roots_back) ask_old_places();
-    if (j->links) ask_links();
+    note_links(); /* waits in the warning bar */
     if (j->damaged) {
         wchar_t q[600];
         swprintf(q, 600, TN(j->damaged, L"%lld file changed although its size and modified time did not: damage on this PC's disk "
@@ -20231,11 +20398,27 @@ static void backup_all_previewed(job *p)
         }
     }
     if (unscanned && offer_scan) {
-        int r = MessageBoxW(g_main, T(L"Your backup roots have not been scanned yet, so BRODALF does not know of any files to back up.\n\n"
-                                    L"Scan first, then back up to every plugged-in drive?"),
-                            APP_NAME, MB_ICONQUESTION | MB_YESNOCANCEL);
-        if (r == IDCANCEL) { free(changed.p); return; }
-        if (r == IDYES) {
+        /* The same three answers a backup to one drive gives, by name: not
+         * Windows' Yes, No and Cancel, where No and Cancel read alike (UX review 17). */
+        TASKDIALOG_BUTTON sb[2] = {{621, T(L"Scan first, then back up")},
+                                   {620, T(L"Back up anyway\nOnly the database is saved to the drives.")}};
+        TASKDIALOGCONFIG sc;
+        memset(&sc, 0, sizeof(sc));
+        sc.cbSize = sizeof(sc);
+        sc.hwndParent = g_main;
+        sc.hInstance = g_inst;
+        sc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+        sc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+        sc.pszWindowTitle = APP_NAME;
+        sc.pszMainInstruction = T(L"Scan your backup roots first?");
+        sc.pszContent = T(L"Your backup roots have not been scanned yet, so BRODALF does not know of any files to put on your drives.");
+        sc.cButtons = 2;
+        sc.pButtons = sb;
+        sc.nDefaultButton = 621;
+        int r = IDCANCEL;
+        if (FAILED(task_dialog(&sc, &r, NULL, NULL))) r = IDCANCEL;
+        if (r != 620 && r != 621) { free(changed.p); return; }
+        if (r == 621) {
             job *s = new_job(JOB_SCAN);
             if (s) {
                 s->then_all = 1;
@@ -22318,6 +22501,11 @@ static void warn_action(int row, int k)
     case WA_DELETED: cmd_deleted(); break;
     case WA_SHADOW_LEFT: shadow_left_remove(); break;
     case WA_DISK_PROPS: disk_properties(arg); break;
+    case WA_IN_USE_SHADOW:
+    case WA_IN_USE_QUIET:
+    case WA_LINKS_ADD:
+    case WA_LINKS_DECLINE:
+    case WA_TOO_BIG: later_action(w->act[k]); break;
     }
 }
 
@@ -24552,10 +24740,11 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             else if (j->kind == JOB_CHECK && j->status == BD_OK && j->leftovers) offer_leftovers(j);
             else if (j->kind == JOB_SHADOW && j->status == BD_OK) after_shadow(j);
             else if (j->kind == JOB_TEST && j->status == BD_OK) after_test(j);
-            /* A scan that leads to a backup from the shadow copy waits for the backup to ask. */
-            if ((j->kind == JOB_SCAN || j->kind == JOB_BACKUP) && j->in_use && j->status == BD_OK &&
-                !(j->from_shadow && shadow_still_needed()))
-                show_in_use(0, j);
+            /* A scan that leads to a backup from the shadow copy waits for
+             * the backup to say. The files in use wait in the warning bar. */
+            if ((j->kind == JOB_SCAN || j->kind == JOB_BACKUP) && j->status == BD_OK && !(j->from_shadow && shadow_still_needed())) {
+                note_in_use(j);
+            }
         }
         job_free(j);
         /* No job is running now: remove the shadow copy once nothing more reads it. */
@@ -24881,6 +25070,8 @@ static void close_database(void)
     g_cat = NULL;
     g_cat_path[0] = 0;
     g_ntest_stopped = 0;
+    g_nroots_asked = 0;
+    later_notes_clear();
     figures_free(g_figs);
     g_figs = NULL;
     g_figs_gen++;

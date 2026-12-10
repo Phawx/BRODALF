@@ -585,9 +585,14 @@ typedef struct {
     const char *rel_path;
     const char *target; /* where it leads, as a full path */
     int is_dir;
+    int declined; /* the person said not to back up what it leads to (bd_link_decline) */
 } bd_link_info;
 typedef int (*bd_link_fn)(void *ctx, const bd_link_info *info);
 bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx);
+/* Remember in the catalog that the person does not want what target leads
+ * to backed up, so the window app stops offering it (the link is still
+ * listed, with declined set). */
+bd_status bd_link_decline(bd_catalog *cat, const char *target);
 /* Where the link at path leads (a full path, malloc'd), or NULL if path is
  * not a link or leads nowhere. */
 char *bd_path_link_target(const char *path);

@@ -1834,7 +1834,8 @@ bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT l.source_id, s.name, l.rel_path, l.target, l.is_dir FROM temp.links l"
+                           "SELECT l.source_id, s.name, l.rel_path, l.target, l.is_dir,"
+                           " EXISTS(SELECT 1 FROM settings d WHERE d.key='link_declined.'||l.target) FROM temp.links l"
                            " JOIN sources s ON s.id=l.source_id WHERE s.active=1"
                            " ORDER BY s.name COLLATE NOCASE, l.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1846,11 +1847,25 @@ bd_status bd_list_links(bd_catalog *cat, bd_link_fn fn, void *ctx)
         info.rel_path = (const char *)sqlite3_column_text(q, 2);
         info.target = (const char *)sqlite3_column_text(q, 3);
         info.is_dir = sqlite3_column_int(q, 4);
+        info.declined = sqlite3_column_int(q, 5);
         if (in_a_root(cat, info.target)) continue; /* added as a root since */
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
     return BD_OK;
+}
+
+bd_status bd_link_decline(bd_catalog *cat, const char *target)
+{
+    sqlite3_stmt *q;
+    if (!target || !*target) return bd_fail(cat, BD_ERR_INVALID, "no link target given");
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO settings(key, value) VALUES('link_declined.'||?,'1')", -1, &q, NULL) !=
+        SQLITE_OK)
+        return bd_fail_db(cat, "remember a link");
+    sqlite3_bind_text(q, 1, target, -1, SQLITE_TRANSIENT);
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "remember a link");
 }
 
 char *bd_path_link_target(const char *path)

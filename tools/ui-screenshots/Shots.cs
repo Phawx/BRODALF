@@ -73,6 +73,7 @@ static class N {
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder sb, int n);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint cmd);
@@ -811,6 +812,34 @@ static class Shots {
         });
     }
 
+    // Settings acts only on OK (UX review 17): what were buttons that acted
+    // at once are ticks now, and ticking one leaves the window open.
+    static void SettingsWaitForOk() {
+        Step("settings-ticks-wait-for-ok", delegate {
+            Click("ID_BTN_SECURITY");
+            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            if (d == IntPtr.Zero) { Fail("no Settings window came up"); return; }
+            foreach (string id in new string[] { "IDC_SET_LOCK", "IDC_SET_UNIGNORE" }) {
+                IntPtr c = N.GetDlgItem(d, Id(id));
+                if (c == IntPtr.Zero) { Fail("Settings has no " + id); continue; }
+                int kind = N.GetWindowLong(c, -16) & 0xF; // GWL_STYLE, the button kind
+                if (kind != 3) Fail(id + " is not a tick box (button kind " + kind + "), so it may act before OK");
+            }
+            IntPtr lk = N.GetDlgItem(d, Id("IDC_SET_LOCK"));
+            if (lk != IntPtr.Zero && N.IsWindowEnabled(lk)) {
+                Foreground(d);
+                Send(lk, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+                Thread.Sleep(400);
+                if (!N.IsWindow(d) || !N.IsWindowVisible(d)) Fail("ticking Forget the passphrase closed Settings");
+                else if (Send(lk, 0x00F0, IntPtr.Zero, IntPtr.Zero) != (IntPtr)1) Fail("Forget the passphrase did not tick");
+                Shot(d, "settings-forget-ticked");
+            } else Log("settings: Forget the passphrase is greyed (no passphrase held), so only its kind was checked");
+            Post(d, WM_COMMAND, IDCANCEL, IntPtr.Zero);
+            if (!WaitGone(d, 5000)) Fail("Settings did not close on Cancel");
+            WaitIdle("settings-after", 20000);
+        });
+    }
+
     // A command that opens a menu of its own (a list of drives to choose
     // from): capture it, close it without choosing.
     static void MenuStep(string name, string id, bool button) {
@@ -1191,6 +1220,7 @@ static class Shots {
 
         MenuBar("", 0);
         DialogStep("button-settings", "ID_BTN_SECURITY", true);
+        SettingsWaitForOk();
         ButtonMenu("button-drives", "ID_BTN_DRIVES", false);
         ButtonMenu("button-drives-first", "ID_BTN_DRIVES", false, "button-drives-a-drive-s-details");
         ButtonMenu("button-back-up", "ID_BTN_BACKUP", false);

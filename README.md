@@ -614,9 +614,12 @@ ones. **View > Damaged files** lists them, to restore from a drive or to
 keep as they are now.
 
 A file another program holds open cannot be read, so a scan or backup skips
-it and lists it at the end. BRODALF then offers to read those files from a
+it, and a line in the warning bar above the tabs names it, with a button to
+read those files from a
 **shadow copy**: a snapshot of the drive that Windows takes and no program
-holds open. It is only offered, never started by itself. On yes, Windows
+holds open (**Don't show this again** stops the line; the x puts it away
+until the database is opened again). It is only offered, never started by
+itself. On the button, Windows
 asks for administrator permission, BRODALF copies just those files out of
 the snapshot, scans them, backs them up again where the backup was going,
 and deletes its copies; Windows deletes the snapshot. **View > Files that

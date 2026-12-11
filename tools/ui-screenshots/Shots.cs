@@ -2127,15 +2127,18 @@ static class Shots {
                     // that it needs none; never a list of "(none)".
                     if (DialogWords(d).Contains("(none)\n") || DialogWords(d).Contains("(none)\r"))
                         Fail(name + ": the restore's question lists its drives as \"(none)\"");
-                    // After the folder is chosen, a task dialog asks what
-                    // to do with files already where restored files would
-                    // go: leave them alone, which this run checks for. It
-                    // has no yes, and takes any other button for Cancel.
-                    // The plan is confirmed with buttons that say what they
-                    // do (UX review 0.19.0, 27): "Restore N files to ..."
-                    // is IDYES, "Don't restore" IDNO. It marks itself.
+                    // After the folder is chosen, one question has it all
+                    // (UX review 0.20.0, 8): the plan, and for files
+                    // already where restored files would go a Keep both
+                    // tick, left unticked here so they are left alone. Its
+                    // buttons say what they do (UX review 0.19.0, 27):
+                    // "Restore ... to ..." is IDYES, "Don't restore" IDNO.
+                    // It marks itself.
                     if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { ClickTask(d, IDYES); planned = true; }
-                    else if (picked && IsTaskDialog(d) && !IsMessage(d)) ClickTask(d, Id("RB_LEAVE"));
+                    else if (picked && IsTaskDialog(d) && !IsMessage(d) && DialogWords(d).Contains("would go")) {
+                        Fail(name + ": files in the way are asked about apart from the restore's own question");
+                        Dismiss(d);
+                    }
                     else if (picked && !IsTaskDialog(d) && N.GetDlgItem(d, IDOK) != IntPtr.Zero && N.GetDlgItem(d, IDCANCEL) != IntPtr.Zero &&
                              N.GetDlgItem(d, IDYES) == IntPtr.Zero) {
                         Fail(name + ": a question after the folder was chosen asks with OK and Cancel, not with what the buttons do");

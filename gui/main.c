@@ -15959,43 +15959,6 @@ static int restore_dest_ok(int64_t source_id, const char *dest)
 /* Buttons of the restore's questions. */
 enum { RB_LEAVE = 4300, RB_BESIDE, RB_BESIDE_ONE, RB_BESIDE_ALL, RB_ELSEWHERE };
 
-/* n other files are already where restored files would go in dest: leave
- * them alone (the restore lists them), or keep both. 0 cancel, 1 leave
- * them alone, 2 keep both. */
-static int ask_in_the_way(int64_t n, const char *dest)
-{
-    wchar_t day[16], head[300], beside[600], content[MAX_PATH * 2 + 600], *where = widen(dest);
-    restore_day(day, 16);
-    swprintf(head, 300, TN(n, L"%lld file is already where a restored file would go. What should the restore do with it?",
-                           L"%lld files are already where restored files would go. What should the restore do with them?"),
-             (long long)n);
-    swprintf(content, MAX_PATH * 2 + 600, T(L"In %ls, other files already have the names of files being restored. BRODALF never "
-                                            L"overwrites anything."),
-             where ? where : L"");
-    free(where);
-    swprintf(beside, 600, T(L"Keep both\nEach file is restored beside the one there, with \"(restored %ls)\" added to its name."), day);
-    TASKDIALOG_BUTTON b[2] = {
-        {RB_LEAVE, T(L"Leave them alone\nThe restore skips them and lists them on the Restore tab, to compare.")},
-        {RB_BESIDE, beside},
-    };
-    TASKDIALOGCONFIG tc;
-    memset(&tc, 0, sizeof(tc));
-    tc.cbSize = sizeof(tc);
-    tc.hwndParent = g_main;
-    tc.hInstance = g_inst;
-    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
-    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
-    tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = head;
-    tc.pszContent = content;
-    tc.cButtons = 2;
-    tc.pButtons = b;
-    tc.nDefaultButton = RB_LEAVE;
-    int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 1;
-    return pressed == RB_LEAVE ? 1 : pressed == RB_BESIDE ? 2 : 0;
-}
-
 /* The restore plan (which drives, what is left alone), confirmed with
  * buttons that say what they do (UX review 0.19.0, 27). files: how many
  * are restored; dest: where; back: put back where they were. The
@@ -16011,7 +15974,13 @@ static HRESULT CALLBACK restore_plan_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, 
     return S_OK;
 }
 
-static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *dest, int back)
+/* The restore, asked once after the folder is chosen (UX review 0.20.0,
+ * 8): where, how many, the plan, and with in_the_way files already where
+ * restored ones would go a tick to keep both (unticked: they are left
+ * alone; nothing is ever overwritten). *keep_both: the tick. elsewhere:
+ * offer Choose another folder.... 1 go ahead, 2 another folder, 0 not. */
+static int confirm_restore(const wchar_t *plan, int64_t files, const char *dest, int back, int64_t in_the_way, int *keep_both,
+                           int elsewhere)
 {
     wchar_t *full = widen(dest ? dest : ""), folder[MAX_PATH * 2], go[MAX_PATH * 2 + 200], head[MAX_PATH * 2 + 200];
     /* The button names the folder, the question its whole path. */
@@ -16035,7 +16004,16 @@ static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *
         swprintf(head, MAX_PATH * 2 + 200, T(L"Restore into %ls?"), full ? full : L"");
     }
     free(full);
-    TASKDIALOG_BUTTON b[2] = {{IDYES, go}, {IDNO, T(L"Don't restore")}};
+    /* With files in the way the count would change with the tick: the
+     * button names the folder only. */
+    if (in_the_way > 0 && !back) swprintf(go, MAX_PATH * 2 + 200, T(L"Restore to %ls"), folder);
+    wchar_t day[16], tick[300];
+    restore_day(day, 16);
+    swprintf(tick, 300, TN(in_the_way, L"Keep both: restore it beside the file there, with \"(restored %ls)\" added to its name",
+                           L"Keep both: restore each beside the file there, with \"(restored %ls)\" added to its name"),
+             day);
+    TASKDIALOG_BUTTON b[3] = {{IDYES, go}, {RB_ELSEWHERE, T(L"Choose another folder...")}, {IDNO, T(L"Don't restore")}};
+    if (!elsewhere) b[1] = b[2];
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -16045,14 +16023,22 @@ static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainInstruction = head;
     tc.pszContent = plan;
-    tc.cButtons = 2;
+    tc.cButtons = elsewhere ? 3 : 2;
     tc.pButtons = b;
     tc.nDefaultButton = IDYES;
     tc.pfCallback = restore_plan_cb;
+    if (in_the_way > 0 && keep_both) tc.pszVerificationText = tick;
     int pressed = IDNO;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)))
+    BOOL ticked = FALSE;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, &ticked)))
         return MessageBoxW(g_main, plan, APP_NAME, MB_ICONINFORMATION | MB_OKCANCEL) == IDOK;
-    return pressed == IDYES;
+    if (keep_both) *keep_both = pressed == IDYES && in_the_way > 0 && ticked;
+    return pressed == IDYES ? 1 : pressed == RB_ELSEWHERE ? 2 : 0;
+}
+
+static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *dest, int back)
+{
+    return confirm_restore(plan, files, dest, back, 0, NULL, 0) == 1;
 }
 
 /* A restore found nothing to do: say why, and never that it is all
@@ -16125,41 +16111,38 @@ static void restore_selection(int whole, int64_t source_id)
         back = ask_put_back(&r->source_id, 1);
         if (!back) return;
     }
-    char *dest = back == 1 ? root_path_of(r->source_id)
-                           : pick_folder(g_main, flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
-                                                      : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
-    if (!dest) return;
-    if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return; }
-
-    /* Which drives this needs, in order, and what is there already. */
+    /* Where, then one question with all of it (UX review 0.20.0, 8):
+     * Choose another folder... comes back here. */
+    char *dest = NULL;
     plan_text p;
-    memset(&p, 0, sizeof(p));
     bd_restore_counts rc;
-    bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
-    if (rc.files == 0 || rc.files_no_copy == rc.files) {
-        free(p.t.p);
-        free(dest);
-        say_nothing_to_restore(&rc);
-        return;
-    }
-    if (rc.files_in_the_way > 0) {
-        int c = ask_in_the_way(rc.files_in_the_way, dest);
-        if (c == 0) { free(p.t.p); free(dest); return; }
-        if (c == 2) {
-            /* Those files are restored too now, from their drives. */
-            ro.keep_both = 1;
+    memset(&p, 0, sizeof(p));
+    memset(&rc, 0, sizeof(rc));
+    for (;;) {
+        dest = back == 1 ? root_path_of(r->source_id)
+                         : pick_folder(g_main, flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
+                                                    : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
+        if (!dest) return;
+        if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return; }
+
+        /* Which drives this needs, in order, and what is there already. */
+        memset(&p, 0, sizeof(p));
+        ro.keep_both = 0;
+        bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
+        if (rc.files == 0 || rc.files_no_copy == rc.files) {
             free(p.t.p);
-            memset(&p, 0, sizeof(p));
-            bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
+            free(dest);
+            say_nothing_to_restore(&rc);
+            return;
         }
-    }
-    int64_t none = rc.files_no_copy;
-    /* The files copied from a drive: not those left alone or compared
-     * where they go, nor those no drive holds. */
-    int64_t from_drives = rc.files - none - (ro.keep_both ? 0 : rc.files_to_compare + rc.files_in_the_way);
-    wchar_t older[600];
-    version_note(whole ? NULL : r, older, 600);
-    if (p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked) {
+        int64_t none = rc.files_no_copy;
+        /* The files copied from a drive: not those left alone or compared
+         * where they go, nor those no drive holds. */
+        int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way;
+        wchar_t older[600];
+        version_note(whole ? NULL : r, older, 600);
+        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked || rc.files_in_the_way))
+            break; /* nothing to ask */
         wtext msg = {NULL, 0, 0};
         if (p.t.p)
             wadd(&msg, TN(from_drives, L"Restoring %lld file needs these drives:\n\n%ls", L"Restoring %lld files needs these drives:\n\n%ls"),
@@ -16168,11 +16151,11 @@ static void restore_selection(int whole, int64_t source_id)
             wadd(&msg, L"%ls\n", T(L"This restore needs no drive: none of its files is copied from one."));
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
         if (none) wadd(&msg, TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n"), (long long)none);
-        if (rc.files_in_the_way && !ro.keep_both)
-            wadd(&msg, TN(rc.files_in_the_way, L"\n%lld other file is where a restored one would go: it is left alone and listed on the "
-                                               L"Restore tab.\n",
-                          L"\n%lld other files are where restored ones would go: they are left alone and listed on the Restore "
-                          L"tab.\n"),
+        if (rc.files_in_the_way)
+            wadd(&msg, TN(rc.files_in_the_way, L"\n%lld other file is already where a restored file would go. BRODALF never overwrites it: "
+                                               L"unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n",
+                          L"\n%lld other files are already where restored files would go. BRODALF never overwrites them: unless you "
+                          L"tick Keep both, they are left alone and listed on the Restore tab, to compare.\n"),
                  (long long)rc.files_in_the_way);
         if (rc.files_to_compare)
             wadd(&msg, TN(rc.files_to_compare, L"\n%lld file of the same size is already where it goes: the restore compares it with its "
@@ -16189,9 +16172,24 @@ static void restore_selection(int whole, int64_t source_id)
         if (p.any_offline)
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press "
                        L"Restore... again to continue with its files.\n"));
-        int go = confirm_restore_plan(msg.p, from_drives, dest, back == 1);
+        int keep = 0;
+        int c = confirm_restore(msg.p, from_drives, dest, back == 1, rc.files_in_the_way, &keep, 1);
         free(msg.p);
-        if (!go) { free(p.t.p); free(dest); return; }
+        if (c == 1) {
+            if (keep) {
+                /* Those files are restored too now, from their drives. */
+                ro.keep_both = 1;
+                free(p.t.p);
+                memset(&p, 0, sizeof(p));
+                bd_restore_plan_counts(g_cat, r->source_id, rel, dest, &ro, plan_text_cb, &p, &rc);
+            }
+            break;
+        }
+        free(p.t.p);
+        free(dest);
+        dest = NULL;
+        if (c != 2) return;
+        back = 2; /* another folder, also for what was to go back */
     }
     free(p.t.p);
     /* Whether it fits, from the plan above rather than a plan of its own
@@ -19839,9 +19837,10 @@ static void create_pages(HWND hwnd)
         page_list(TAB_ENCRYPT, ID_ENC_LIST, cols, widths, 6);
     }
 
+    /* page_buttons_state adds what to do when nothing is selected. */
     page_label(TAB_RESTORE, ID_REST_TEXT,
                T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already "
-               L"where one would go is left alone and listed below, so you can compare the two."));
+                 L"where one would go is left alone and listed below, so you can compare the two."));
     page_primary(TAB_RESTORE, T(L"Restore what is selected in Files..."), ID_REST_SEL);
     page_button(TAB_RESTORE, T(L"Restore everything..."), ID_REST_ALL);
     page_button(TAB_RESTORE, T(L"Restore deleted files..."), ID_REST_DELETED);
@@ -21371,6 +21370,16 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_ENC_SHOW), has_enc);
 
     EnableWindow(CTL(ID_REST_SEL), r != NULL);
+    {
+        /* Why Restore what is selected is greyed, and what to do (UX review
+         * 0.20.0, 8). */
+        const wchar_t *intro = T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a "
+                                 L"file already where one would go is left alone and listed below, so you can compare the two.");
+        wchar_t rt[1200];
+        if (r) swprintf(rt, 1200, L"%ls", intro);
+        else swprintf(rt, 1200, L"%ls\r\n%ls", intro, T(L"Nothing is selected yet. Pick files on the Files tab, or search for them there."));
+        set_text_if(ID_REST_TEXT, rt, &changed);
+    }
     EnableWindow(CTL(ID_REST_CONTINUE), g_pending.active);
     int cr = lv_selected(ID_REST_LIST);
     EnableWindow(CTL(ID_REST_OPEN), cr >= 0 && cr < g_n_conflicts);

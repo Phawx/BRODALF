@@ -863,6 +863,36 @@ static void on_prompt_signal(int sig)
     (void)sig;
     g_prompt_cut = 1;
 }
+#else
+/* Ctrl+C at a prompt on Windows. Typed at the console, it ends the read
+ * there and then; sent to the console another way (GenerateConsoleCtrlEvent,
+ * as a script or a test does), it does not, so the console event (on its own
+ * thread) cancels the read the main thread waits in. g_at_prompt: 0 no read
+ * waiting, 1 waiting, 2 being cancelled, 3 cancelled. The main thread takes
+ * it back to 0 right after the read, before any other I/O, so the cancel can
+ * only ever reach the read. */
+static HANDLE g_main_thread;
+static volatile LONG g_at_prompt;
+
+static void prompt_wait_begin(void) { InterlockedExchange(&g_at_prompt, 1); }
+
+/* After the read: 1 if Ctrl+C cancelled it. */
+static int prompt_wait_end(void)
+{
+    if (InterlockedCompareExchange(&g_at_prompt, 0, 1) == 1) return 0;
+    while (g_at_prompt != 3) Sleep(1);
+    InterlockedExchange(&g_at_prompt, 0);
+    return 1;
+}
+
+/* From the console event: Ctrl+C while a read waits. TRUE if it was. */
+static BOOL prompt_wait_cancel(void)
+{
+    if (!g_main_thread || InterlockedCompareExchange(&g_at_prompt, 2, 1) != 1) return FALSE;
+    CancelSynchronousIo(g_main_thread);
+    InterlockedExchange(&g_at_prompt, 3);
+    return TRUE;
+}
 #endif
 
 /* One line from the person at the terminal; NULL at the end of input. A
@@ -870,7 +900,14 @@ static void on_prompt_signal(int sig)
 static char *prompt_read(char *buf, int cap)
 {
 #ifdef _WIN32
-    return fgets(buf, cap, stdin);
+    /* At a console, no line is Ctrl+C (or Ctrl+Z): the person stops. */
+    DWORD mode;
+    int console = GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &mode);
+    prompt_wait_begin();
+    char *got = fgets(buf, cap, stdin);
+    int cut = prompt_wait_end();
+    if (cut || (!got && console)) prompt_cancelled();
+    return got;
 #else
     struct sigaction sa, o_int, o_term, o_hup;
     memset(&sa, 0, sizeof(sa));
@@ -902,11 +939,13 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         SetConsoleMode(in, mode & ~(DWORD)ENABLE_ECHO_INPUT);
         wchar_t wbuf[512];
         DWORD n = 0;
+        prompt_wait_begin();
         BOOL ok = ReadConsoleW(in, wbuf, 511, &n, NULL);
+        int cut = prompt_wait_end();
         SetConsoleMode(in, mode);
         fputc('\n', stderr);
         /* Ctrl+C ends the read with nothing in it (not even Enter). */
-        if (!ok || n == 0) {
+        if (cut || !ok || n == 0) {
             SecureZeroMemory(wbuf, sizeof(wbuf));
             prompt_cancelled();
         }
@@ -1716,7 +1755,8 @@ static HANDLE g_run_done;
 
 static BOOL WINAPI on_console_event(DWORD type)
 {
-    if (type == CTRL_C_EVENT || !g_catalog_open) return FALSE; /* Ctrl+C: on_interrupt */
+    if (type == CTRL_C_EVENT && prompt_wait_cancel()) return TRUE; /* at a prompt: it ends the command */
+    if (type == CTRL_C_EVENT || !g_catalog_open) return FALSE;      /* Ctrl+C: on_interrupt */
     cancel_cat();
     if (type != CTRL_BREAK_EVENT && g_run_done) WaitForSingleObject(g_run_done, INFINITE);
     return TRUE;
@@ -5858,6 +5898,8 @@ int main(void)
     g_pos = calloc((size_t)argc + 1, sizeof(*g_pos));
     if (!argv || !g_pos) return 1;
     g_run_done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
+                    DUPLICATE_SAME_ACCESS);
     SetConsoleCtrlHandler(on_console_event, TRUE);
     int rc = run(argc, argv);
     if (g_run_done) SetEvent(g_run_done);

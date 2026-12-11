@@ -183,6 +183,15 @@ if(BRODALF_BUILD_TESTS)
         target_include_directories(test_windows_volumes PRIVATE src)
         add_test(NAME windows_volumes COMMAND test_windows_volumes)
         set(BRODALF_WINDOWS_TESTS windows_volumes)
+        # Ctrl+C at a command-line prompt, in a console of its own
+        # (tests/win_ctrl_c.c; cli_dead_ends.py does it on POSIX).
+        add_executable(test_win_ctrl_c tests/win_ctrl_c.c)
+        if(MINGW)
+            target_link_options(test_win_ctrl_c PRIVATE -municode)
+        endif()
+        add_test(NAME cli_ctrl_c_windows
+                 COMMAND test_win_ctrl_c $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-ctrl-c)
+        set_tests_properties(cli_ctrl_c_windows PROPERTIES TIMEOUT 300)
     endif()
     add_executable(test_read_back tests/test_read_back.c)
     target_link_libraries(test_read_back PRIVATE brodalf_core)

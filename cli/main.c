@@ -867,29 +867,66 @@ static void on_prompt_signal(int sig)
 /* Ctrl+C at a prompt on Windows. Typed at the console, it ends the read
  * there and then; sent to the console another way (GenerateConsoleCtrlEvent,
  * as a script or a test does), it does not, so the console event (on its own
- * thread) cancels the read the main thread waits in. g_at_prompt: 0 no read
+ * thread) ends the read the main thread waits in. g_at_prompt: 0 no read
  * waiting, 1 waiting, 2 being cancelled, 3 cancelled. The main thread takes
  * it back to 0 right after the read, before any other I/O, so the cancel can
- * only ever reach the read. */
+ * only ever reach the read. g_read_back says the read has returned. */
 static HANDLE g_main_thread;
-static volatile LONG g_at_prompt;
+static volatile LONG g_at_prompt, g_read_back;
 
-static void prompt_wait_begin(void) { InterlockedExchange(&g_at_prompt, 1); }
+static void prompt_wait_begin(void)
+{
+    InterlockedExchange(&g_read_back, 0);
+    InterlockedExchange(&g_at_prompt, 1);
+}
 
 /* After the read: 1 if Ctrl+C cancelled it. */
 static int prompt_wait_end(void)
 {
+    InterlockedExchange(&g_read_back, 1);
     if (InterlockedCompareExchange(&g_at_prompt, 0, 1) == 1) return 0;
     while (g_at_prompt != 3) Sleep(1);
     InterlockedExchange(&g_at_prompt, 0);
     return 1;
 }
 
-/* From the console event: Ctrl+C while a read waits. TRUE if it was. */
+static int read_back_within(int ms)
+{
+    for (int i = 0; i < ms / 10 && !g_read_back; i++) Sleep(10);
+    return g_read_back != 0;
+}
+
+/* From the console event: Ctrl+C while a read waits. TRUE if it was. A
+ * read from a pipe or file is cancelled; one from the console is not, on
+ * every Windows, so if it is still waiting, an Enter is put in the
+ * console's input for it to return with (it is then taken as cancelled,
+ * not as an answer). Should even that not end it, the command ends here. */
 static BOOL prompt_wait_cancel(void)
 {
     if (!g_main_thread || InterlockedCompareExchange(&g_at_prompt, 2, 1) != 1) return FALSE;
     CancelSynchronousIo(g_main_thread);
+    if (!read_back_within(300)) {
+        HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode, n = 0;
+        if (GetConsoleMode(in, &mode)) {
+            INPUT_RECORD r[2];
+            memset(r, 0, sizeof(r));
+            for (int i = 0; i < 2; i++) {
+                r[i].EventType = KEY_EVENT;
+                r[i].Event.KeyEvent.bKeyDown = i == 0;
+                r[i].Event.KeyEvent.wRepeatCount = 1;
+                r[i].Event.KeyEvent.wVirtualKeyCode = VK_RETURN;
+                r[i].Event.KeyEvent.wVirtualScanCode = (WORD)MapVirtualKeyW(VK_RETURN, MAPVK_VK_TO_VSC);
+                r[i].Event.KeyEvent.uChar.UnicodeChar = L'\r';
+            }
+            WriteConsoleInputW(in, r, 2, &n);
+        }
+        if (!read_back_within(3000)) {
+            static const char said[] = "\nbrodalf: cancelled\n";
+            WriteFile(GetStdHandle(STD_ERROR_HANDLE), said, (DWORD)sizeof(said) - 1, &n, NULL);
+            ExitProcess(130);
+        }
+    }
     InterlockedExchange(&g_at_prompt, 3);
     return TRUE;
 }

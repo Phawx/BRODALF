@@ -97,17 +97,13 @@ CAPTION "Files at risk"
 FONT 9, "Segoe UI", 0, 0, 1
 BEGIN
     LTEXT "", IDC_RISK_SUMMARY, 8, 8, 404, 30
-    LTEXT "Copies of every file to keep:", -1, 8, 44, 150, 10
-    EDITTEXT IDC_RISK_COPIES, 160, 42, 22, 13, ES_NUMBER
-    LTEXT "Different places they must be in:", -1, 8, 60, 150, 10
-    EDITTEXT IDC_RISK_PLACES, 160, 58, 22, 13, ES_NUMBER
-    PUSHBUTTON "Apply", IDC_RISK_APPLY, 190, 57, 50, 14
-    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (Drives...) count as one.", -1, 8, 76, 404, 18
-    LTEXT "The drives that would fix the most, best first:", -1, 8, 98, 284, 10
-    PUSHBUTTON "Back up to it", IDC_RISK_BACKUP, 296, 94, 116, 14
-    CONTROL "", IDC_RISK_HELP, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 110, 404, 56
-    LTEXT "Files below your goal, fewest copies first:", IDC_RISK_FILES_TEXT, 8, 172, 404, 10
-    CONTROL "", IDC_RISK_FILES, "SysListView32", LVS_REPORT | LVS_SINGLESEL | WS_BORDER | WS_TABSTOP, 8, 184, 404, 120
+    LTEXT "", IDC_RISK_GOAL_TEXT, 8, 44, 296, 10
+    PUSHBUTTON "Change goal...", IDC_RISK_GOAL, 312, 41, 100, 14
+    LTEXT "The drives that would fix the most, best first:", IDC_RISK_HELP_TEXT, 8, 64, 284, 20
+    PUSHBUTTON "Back up to it", IDC_RISK_BACKUP, 296, 64, 116, 14
+    CONTROL "", IDC_RISK_HELP, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 88, 404, 68
+    LTEXT "Files below your goal, fewest copies first:", IDC_RISK_FILES_TEXT, 8, 164, 404, 10
+    CONTROL "", IDC_RISK_FILES, "SysListView32", LVS_REPORT | LVS_SINGLESEL | WS_BORDER | WS_TABSTOP, 8, 176, 404, 128
     DEFPUSHBUTTON "Close", IDCANCEL, 362, 310, 50, 14
 END
 

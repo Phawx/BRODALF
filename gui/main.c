@@ -7319,7 +7319,7 @@ static void files_fit_cols(void)
         hi.pszText = name;
         hi.cchTextMax = COUNT_OF(name);
         SendMessageW(hd, HDM_GETITEMW, c, (LPARAM)&hi);
-        int t = text_w(dc, g_font, name) + S(26);
+        int t = text_w(dc, g_font, name) + S(36); /* with the sort arrow */
         if (t > want[c]) want[c] = t;
     }
     ReleaseDC(g_files, dc);
@@ -7599,6 +7599,7 @@ typedef struct {
     int hide_names; /* encrypted, and the names of the files and folders on it are hidden too */
     int64_t last_seen_ms, hw_read_ms, total, freeb, copies, added_ms, space_ms;
     int64_t lost_ms, oldest_check_ms, oldest_unread_ms, bytes_held, reserve_bytes;
+    int64_t copies_unread; /* good copies never read back since they were written */
     char lost_why[16];
     int check_due;
     int secondary;       /* an extra place for starred files */
@@ -7651,6 +7652,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     snprintf(d->lost_why, sizeof(d->lost_why), "%s", m->lost_why ? m->lost_why : "");
     d->oldest_check_ms = m->oldest_check_ms;
     d->oldest_unread_ms = m->oldest_unread_ms;
+    d->copies_unread = m->copies_unread;
     d->check_due = m->check_due;
     d->secondary = m->secondary;
     d->limit_bytes = m->limit_bytes;
@@ -7761,6 +7763,7 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
+    int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
     /* The Next backup tab's rows, for the drive it showed as the job
@@ -7897,6 +7900,14 @@ static int pend_keep_cb(void *ctx, const bd_pending_info *p)
     return 0;
 }
 
+/* A drive that would help and is not plugged in: plugging it in is a step
+ * the person can take (UX review 0.20.0, 1). */
+static int count_help_away_cb(void *ctx, const bd_risk_help *h)
+{
+    if (strcmp(h->kind, "drive") == 0 && !h->connected) ++*(int *)ctx;
+    return 0;
+}
+
 /* On the worker thread, with the catalog its own. next_rows: also the
  * Next backup tab's rows, for next_media. */
 static figures *read_figures(int64_t next_media, int next_rows)
@@ -7924,6 +7935,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
         g->has_ms = bd_media_status_get(g_cat, d->id, &g->ms) == BD_OK;
     }
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
+    if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
     f->has_sets = bd_backup_sets(g_cat, f->sets, MAX_SET_BARS, &f->n_sets) == BD_OK;
     if (f->has_sets) read_set_names(f->set_on, &f->dl, 0, f->sd, &f->nsd);
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
@@ -8122,13 +8134,21 @@ static void add_drive_heading(wtext *t, const drive_snap *d, const wchar_t *inde
         wchar_t held[64], checked[64];
         format_bytes(d->bytes_held, held, 64);
         /* A copy never read back is not "read back" when it was written. */
-        if (d->oldest_unread_ms) {
+        /* "Copies", not "good copies": one never read back is not known
+         * to be good yet (UX review 0.20.0, 14). */
+        if (d->oldest_unread_ms && d->copies_unread > 0) {
+            wchar_t nc[COUNT_CAP];
             format_time_ms(d->oldest_unread_ms, checked, 64);
-            wadd(t, T(L"%ls    Holds %ls of good copies; some were never checked since they were written (the oldest %ls)%ls\r\n"),
+            wadd(t, TN(d->copies_unread, L"%ls    Holds %ls of copies; %ls not checked yet (written %ls)%ls\r\n",
+                       L"%ls    Holds %ls of copies; %ls not checked yet (the oldest written %ls)%ls\r\n"),
+                 indent, held, count_str(d->copies_unread, nc), checked, d->check_due ? T(L" (due for a check)") : L"");
+        } else if (d->oldest_unread_ms) {
+            format_time_ms(d->oldest_unread_ms, checked, 64);
+            wadd(t, T(L"%ls    Holds %ls of copies; some not checked yet (the oldest written %ls)%ls\r\n"),
                  indent, held, checked, d->check_due ? T(L" (due for a check)") : L"");
         } else {
             format_time_ms(d->oldest_check_ms, checked, 64);
-            wadd(t, T(L"%ls    Holds %ls of good copies; the oldest was last checked %ls%ls\r\n"), indent, held, checked,
+            wadd(t, T(L"%ls    Holds %ls of copies; the oldest was last checked %ls%ls\r\n"), indent, held, checked,
                  d->check_due ? T(L" (due for a check)") : L"");
         }
     }
@@ -8189,8 +8209,10 @@ static wchar_t *copy_full_path(const drive_snap *d, const char *path_on_media)
 }
 
 /* A form (the drive details, the details pane): a label and its value on each row, under
- * headings. A row's data says what it is: 0 a fact, 1 a heading, 2 space. */
-enum { KV_FACT, KV_HEAD, KV_SPACE };
+ * headings. A row's data says what it is: 0 a fact, 1 a heading, 2 space, 3
+ * the rest of the fact above, on a line of its own when it is too long to
+ * fit (kv_wrap; UX review 0.20.0, 7). */
+enum { KV_FACT, KV_HEAD, KV_SPACE, KV_CONT };
 
 static int lv_index(HWND lv, int pos);
 static void dialog_drop_rows(HWND dlg, int first_id, int next_id);
@@ -8265,9 +8287,69 @@ static LRESULT kv_draw(NMLVCUSTOMDRAW *cd)
     return CDRF_DODEFAULT;
 }
 
+/* A fact's value whose words do not fit its column goes on in rows of
+ * its own under it (KV_CONT), broken between words, so nothing is cut off.
+ * kv_unwrap puts them back together first, so a new width wraps them again. */
+static void kv_unwrap(HWND lv)
+{
+    wchar_t v[1200], more[1200];
+    for (int i = ListView_GetItemCount(lv) - 1; i > 0; i--) {
+        if (lv_index(lv, i) != KV_CONT) continue;
+        v[0] = more[0] = 0;
+        ListView_GetItemText(lv, i - 1, 1, v, COUNT_OF(v));
+        ListView_GetItemText(lv, i, 1, more, COUNT_OF(more));
+        size_t len = wcslen(v);
+        swprintf(v + len, COUNT_OF(v) - len, L" %ls", more);
+        ListView_SetItemText(lv, i - 1, 1, v);
+        ListView_DeleteItem(lv, i);
+    }
+}
+
+static void kv_wrap(HWND lv)
+{
+    int room = ListView_GetColumnWidth(lv, 1) - S(7) - S(8);
+    if (room < S(60)) return;
+    wchar_t v[1200];
+    for (int i = 0; i < ListView_GetItemCount(lv) && i < 400; i++) {
+        int kind = lv_index(lv, i);
+        if (kind != KV_FACT && kind != KV_CONT) continue;
+        v[0] = 0;
+        ListView_GetItemText(lv, i, 1, v, COUNT_OF(v));
+        if (ListView_GetStringWidth(lv, v) <= room) continue;
+        /* The longest run of whole words that fits; a word longer than the
+         * row (a path) is left as it is, with its ellipsis. */
+        int cut = 0;
+        for (int k = 1; v[k]; k++) {
+            if (v[k] != L' ') continue;
+            wchar_t keep = v[k];
+            v[k] = 0;
+            int w = ListView_GetStringWidth(lv, v);
+            v[k] = keep;
+            if (w > room) break;
+            cut = k;
+        }
+        if (cut <= 0) continue;
+        v[cut] = 0;
+        const wchar_t *rest = v + cut + 1;
+        while (*rest == L' ') rest++;
+        if (!*rest) continue;
+        LVITEMW it;
+        memset(&it, 0, sizeof(it));
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = i + 1;
+        it.lParam = KV_CONT;
+        it.pszText = L"";
+        int row = (int)SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
+        if (row < 0) continue;
+        ListView_SetItemText(lv, row, 1, (wchar_t *)rest);
+        ListView_SetItemText(lv, i, 1, v);
+    }
+}
+
 /* The label column as wide as the widest label (headings run across the
  * row), up to cap percent; the values get the rest, less the scroll bar
- * when the rows need one. */
+ * when the rows need one. Values too long for their column go on in rows
+ * of their own. */
 static void kv_fit_cols(HWND lv, int cap)
 {
     RECT rc;
@@ -8283,10 +8365,20 @@ static void kv_fit_cols(HWND lv, int cap)
         if (w > w0) w0 = w;
     }
     if (w0 > rc.right * cap / 100) w0 = rc.right * cap / 100;
+    kv_unwrap(lv);
+    n = ListView_GetItemCount(lv);
     int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? metric(SM_CXVSCROLL) : 0;
     ListView_SetColumnWidth(lv, 0, w0);
     int w1 = rc.right - w0 - bar;
     ListView_SetColumnWidth(lv, 1, w1 > S(40) ? w1 : S(40));
+    kv_wrap(lv);
+    /* The rows the wrapping added may need the scroll bar now. */
+    if (!bar && ListView_GetItemCount(lv) > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL)) {
+        kv_unwrap(lv);
+        w1 = rc.right - w0 - metric(SM_CXVSCROLL);
+        ListView_SetColumnWidth(lv, 1, w1 > S(40) ? w1 : S(40));
+        kv_wrap(lv);
+    }
 }
 
 /* For one file whose newest version has no good copy anywhere: which
@@ -8364,7 +8456,16 @@ static void detail_copy(int row)
     if (row < 0) return;
     wchar_t text[1200] = L"";
     int kind = lv_index(g_detail, row);
+    /* A fact wrapped over several rows is copied whole. */
+    while (kind == KV_CONT && row > 0) kind = lv_index(g_detail, --row);
     ListView_GetItemText(g_detail, row, kind == KV_FACT ? 1 : 0, text, COUNT_OF(text));
+    if (kind == KV_FACT)
+        for (int i = row + 1; i < ListView_GetItemCount(g_detail) && lv_index(g_detail, i) == KV_CONT; i++) {
+            size_t len = wcslen(text);
+            if (len + 2 >= COUNT_OF(text)) break;
+            text[len] = L' ';
+            ListView_GetItemText(g_detail, i, 1, text + len + 1, (int)(COUNT_OF(text) - len - 1));
+        }
     if (!text[0] || !OpenClipboard(g_main)) return;
     EmptyClipboard();
     size_t n = (wcslen(text) + 1) * sizeof(wchar_t);
@@ -9556,7 +9657,9 @@ static void lv_sortable(HWND lv)
 static void lv_columns(HWND lv, const wchar_t **names, const int *widths, int n)
 {
     lv_sortable(lv);
-    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT);
+    /* A cell too narrow for its text shows it whole as the mouse rests on
+     * it (UX review 0.20.0, 7). */
+    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_LABELTIP);
     /* Never narrower than its name, in any language. */
     HDC dc = GetDC(lv);
     HFONT f = (HFONT)SendMessageW(lv, WM_GETFONT, 0, 0);
@@ -9568,7 +9671,7 @@ static void lv_columns(HWND lv, const wchar_t **names, const int *widths, int n)
         c.pszText = (wchar_t *)T(names[i]); /* the tables mark their names with N_ */
         SIZE sz = {0, 0};
         GetTextExtentPoint32W(dc, c.pszText, (int)wcslen(c.pszText), &sz);
-        int need = sz.cx + S(22);
+        int need = sz.cx + S(36); /* its margins and the sort arrow (UX review 0.20.0, 7) */
         c.cx = S(widths[i]) > need ? S(widths[i]) : need;
         ListView_InsertColumn(lv, i, &c);
     }
@@ -9602,6 +9705,11 @@ static int g_risk_connected[64], g_risk_media_n;
 static wchar_t g_risk_media_name[64][128];
 static wchar_t g_risk_label[64][64];
 static int64_t g_risk_pick;
+/* No drive the person has would help: the button sets up another one (UX
+ * review 0.20.0, 1). */
+static int g_risk_add;
+static int g_risk_readonly;
+#define RISK_END_ADD 2001 /* Files at risk closed to set up a drive */
 
 static int risk_file_cb(void *ctx, const bd_risk_info *r)
 {
@@ -9669,6 +9777,11 @@ static void risk_button(HWND dlg)
     HWND help = GetDlgItem(dlg, IDC_RISK_HELP), b = GetDlgItem(dlg, IDC_RISK_BACKUP);
     int row = lv_index(help, ListView_GetNextItem(help, -1, LVNI_SELECTED));
     wchar_t text[120];
+    if (g_risk_add) {
+        SetWindowTextW(b, T(L"Set up another drive..."));
+        EnableWindow(b, !g_risk_readonly);
+        return;
+    }
     if (row >= 0 && row < g_risk_media_n && g_risk_connected[row]) {
         swprintf(text, 120, T(L"Back up to %ls"), g_risk_label[row]);
         EnableWindow(b, TRUE);
@@ -9679,9 +9792,8 @@ static void risk_button(HWND dlg)
     SetWindowTextW(b, text);
 }
 
-/* A job runs: Files at risk shows the figures the last job left, and
- * changes nothing (UX review 11). */
-static int g_risk_readonly;
+/* A job runs (g_risk_readonly): Files at risk shows the figures the last
+ * job left, and changes nothing (UX review 11). */
 
 /* The target and the counts, from the catalog, or from the figures while a
  * job runs. */
@@ -9696,6 +9808,14 @@ static void risk_figures(bd_target *t, bd_risk_stats *st)
     }
     bd_target_get(g_cat, t);
     bd_list_at_risk(g_cat, 0, NULL, NULL, st);
+}
+
+static void goal_words(int copies, int places, wchar_t *out, size_t cap)
+{
+    if (places > 1)
+        swprintf(out, cap, T(L"Goal: %d copies of every file, in %d different places."), copies, places);
+    else
+        swprintf(out, cap, TN(copies, L"Goal: %d copy of every file.", L"Goal: %d copies of every file."), copies);
 }
 
 static void risk_fill(HWND dlg)
@@ -9718,9 +9838,11 @@ static void risk_fill(HWND dlg)
         swprintf(short_of, 600, TN(st.files_at_risk, L"%ls of %ls files (%ls) has fewer than %d copies in %d different places.",
                                    L"%ls of %ls files (%ls) have fewer than %d copies in %d different places."),
                  count_str(st.files_at_risk, c1), count_str(st.files_total, c2), size, t.copies, t.places);
-        swprintf(none, 300, TN(st.files_no_copy, L"%ls has no copy of its current version at all.",
-                               L"%ls have no copy of their current version at all."), count_str(st.files_no_copy, c1));
-        swprintf(text, 1024, L"%ls %ls", short_of, none);
+        none[0] = 0;
+        if (st.files_no_copy > 0)
+            swprintf(none, 300, TN(st.files_no_copy, L"%ls has no copy of its current version at all.",
+                                   L"%ls have no copy of their current version at all."), count_str(st.files_no_copy, c1));
+        swprintf(text, 1024, L"%ls%ls%ls", short_of, none[0] ? L" " : L"", none);
     }
     if (st.deleted_kept || st.old_versions_kept) {
         size_t len = wcslen(text);
@@ -9730,9 +9852,11 @@ static void risk_fill(HWND dlg)
     if (g_risk_readonly && g_figs && g_figs->has_risk) {
         size_t len = wcslen(text);
         swprintf(text + len, 1024 - len, L"%ls",
-                 T(L" These counts are from before the job that runs now. The lists below, and changing the target, wait until it is done."));
+                 T(L" These counts are from before the job that runs now. The lists below, and changing the goal, wait until it is done."));
     }
     SetDlgItemTextW(dlg, IDC_RISK_SUMMARY, text);
+    goal_words(t.copies, t.places, text, 1024);
+    SetDlgItemTextW(dlg, IDC_RISK_GOAL_TEXT, text);
 
     HWND help = GetDlgItem(dlg, IDC_RISK_HELP), files = GetDlgItem(dlg, IDC_RISK_FILES);
     ListView_DeleteAllItems(help);
@@ -9746,10 +9870,11 @@ static void risk_fill(HWND dlg)
     risk_fill_ctx hc = {help, 0};
     g_risk_media_n = 0;
     if (st.files_at_risk) bd_list_risk_help(g_cat, risk_help_cb, &hc);
-    if (st.files_at_risk && !hc.rows) {
-        const wchar_t *cells[] = {T(L"None of your drives would help. Set up another drive, or one kept somewhere else."), L"", L"", L"", L""};
-        lv_row(help, cells, 5);
-    }
+    /* Said above the list, whole, not cut off in its first cell (UX review
+     * 0.20.0, 1); the button then sets up another drive. */
+    g_risk_add = st.files_at_risk && !hc.rows;
+    SetDlgItemTextW(dlg, IDC_RISK_HELP_TEXT, g_risk_add ? T(L"None of your drives would help. Set up another drive, or one kept somewhere else.")
+                                                        : T(L"The drives that would fix the most, best first:"));
     /* The first plugged-in drive is picked, so the button is ready. */
     for (int i = 0; i < g_risk_media_n; i++)
         if (g_risk_connected[i]) {
@@ -9779,28 +9904,23 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const int file_w[] = {280, 56, 56, 70, 200};
         lv_columns(GetDlgItem(dlg, IDC_RISK_HELP), help_cols, help_w, 5);
         lv_columns(GetDlgItem(dlg, IDC_RISK_FILES), file_cols, file_w, 5);
-        bd_target t;
-        bd_risk_stats st;
-        risk_figures(&t, &st);
-        SetDlgItemInt(dlg, IDC_RISK_COPIES, (UINT)t.copies, FALSE);
-        SetDlgItemInt(dlg, IDC_RISK_PLACES, (UINT)t.places, FALSE);
-        if (g_risk_readonly) {
-            EnableWindow(GetDlgItem(dlg, IDC_RISK_COPIES), FALSE);
-            EnableWindow(GetDlgItem(dlg, IDC_RISK_PLACES), FALSE);
-            EnableWindow(GetDlgItem(dlg, IDC_RISK_APPLY), FALSE);
-        }
+        /* The goal is changed in Settings: this window only says which
+         * drive helps (UX review 0.20.0, 15). */
+        if (g_risk_readonly) EnableWindow(GetDlgItem(dlg, IDC_RISK_GOAL), FALSE);
         risk_fill(dlg);
         fit_dialog_text(dlg);
         return TRUE;
     }
     case WM_COMMAND:
-        if (LOWORD(wp) == IDOK) {
-            /* Enter in one of the number boxes applies it. */
-            HWND f = GetFocus();
-            if (f == GetDlgItem(dlg, IDC_RISK_COPIES) || f == GetDlgItem(dlg, IDC_RISK_PLACES))
-                wp = MAKEWPARAM(IDC_RISK_APPLY, BN_CLICKED);
+        if (g_risk_readonly && (LOWORD(wp) == IDC_RISK_BACKUP || LOWORD(wp) == IDC_RISK_GOAL)) return TRUE;
+        if (LOWORD(wp) == IDC_RISK_GOAL) {
+            EndDialog(dlg, IDC_RISK_GOAL);
+            return TRUE;
         }
-        if (g_risk_readonly && (LOWORD(wp) == IDC_RISK_BACKUP || LOWORD(wp) == IDC_RISK_APPLY)) return TRUE;
+        if (LOWORD(wp) == IDC_RISK_BACKUP && g_risk_add) {
+            EndDialog(dlg, RISK_END_ADD);
+            return TRUE;
+        }
         if (LOWORD(wp) == IDC_RISK_BACKUP) {
             HWND help = GetDlgItem(dlg, IDC_RISK_HELP);
             int row = lv_index(help, ListView_GetNextItem(help, -1, LVNI_SELECTED));
@@ -9816,22 +9936,6 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             g_risk_pick = g_risk_media[row];
             EndDialog(dlg, IDC_RISK_BACKUP);
-            return TRUE;
-        }
-        if (LOWORD(wp) == IDC_RISK_APPLY) {
-            bd_target t;
-            t.copies = (int)GetDlgItemInt(dlg, IDC_RISK_COPIES, NULL, FALSE);
-            t.places = (int)GetDlgItemInt(dlg, IDC_RISK_PLACES, NULL, FALSE);
-            bd_status s = bd_target_set(g_cat, &t);
-            if (s == BD_OK) s = ui_save();
-            if (s != BD_OK) {
-                wchar_t *e = engine_words(g_cat);
-                MessageBoxW(dlg, e ? e : T(L"Could not change the goal."), APP_NAME, MB_ICONWARNING);
-                free(e);
-                return TRUE;
-            }
-            log_append(T(L"The number of full copies to keep changed."));
-            risk_fill(dlg);
             return TRUE;
         }
         if (LOWORD(wp) == IDCANCEL || LOWORD(wp) == IDOK) { EndDialog(dlg, IDOK); return TRUE; }
@@ -9909,6 +10013,27 @@ static wchar_t g_table_empty[400];
 static wchar_t g_table_backup_text[200];
 static int g_table_backup;
 static int button_width(HWND b);
+
+/* The infotip of a list: the whole text of the cell under the mouse, when
+ * its column is too narrow for it. 1 if it put that text in the tip. */
+static int lv_cut_cell_tip(NMLVGETINFOTIPW *tip)
+{
+    HWND lv = tip->hdr.hwndFrom;
+    if (tip->cchTextMax > 0) tip->pszText[0] = 0;
+    LVHITTESTINFO hi;
+    memset(&hi, 0, sizeof(hi));
+    GetCursorPos(&hi.pt);
+    ScreenToClient(lv, &hi.pt);
+    if (ListView_SubItemHitTest(lv, &hi) < 0 || hi.iItem != tip->iItem || hi.iSubItem < 0) return 0;
+    wchar_t text[1200] = L"";
+    ListView_GetItemText(lv, hi.iItem, hi.iSubItem, text, COUNT_OF(text));
+    if (!text[0]) return 0;
+    RECT cell;
+    if (!ListView_GetSubItemRect(lv, hi.iItem, hi.iSubItem, LVIR_LABEL, &cell)) return 0;
+    if (ListView_GetStringWidth(lv, text) + S(12) <= cell.right - cell.left) return 0;
+    lstrcpynW(tip->pszText, text, tip->cchTextMax);
+    return 1;
+}
 
 /* Every column as wide as what it holds (none over about half the list),
  * and the one that holds the paths takes the room left. */
@@ -11394,15 +11519,30 @@ static enc_ctx media_encryption(int64_t media_id)
     return c;
 }
 
+static void cmd_settings(void);
+static void add_disk(void);
 static void cmd_risk(void)
 {
-    g_risk_pick = 0;
-    g_risk_readonly = g_busy != 0;
-    INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_RISK), g_main, risk_proc);
-    int readonly = g_risk_readonly;
-    g_risk_readonly = 0;
-    if (readonly) return;
+    INT_PTR r;
+    for (;;) {
+        g_risk_pick = 0;
+        g_risk_add = 0;
+        g_risk_readonly = g_busy != 0;
+        r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_RISK), g_main, risk_proc);
+        int readonly = g_risk_readonly;
+        g_risk_readonly = 0;
+        if (readonly) return;
+        /* Change goal... is Settings; then this window again, with the
+         * new goal's counts. */
+        if (r != IDC_RISK_GOAL) break;
+        cmd_settings();
+        if (!g_cat) return;
+    }
     update_drives_label();
+    if (r == RISK_END_ADD) {
+        add_disk();
+        return;
+    }
     if (r != IDC_RISK_BACKUP || g_risk_pick <= 0) return;
     if (media_encryption(g_risk_pick).encrypted && !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to back up to it."))) return;
     job *j = new_job(JOB_BACKUP);
@@ -19111,7 +19251,7 @@ static void page_list(int page, int id, const wchar_t **cols, const int *widths,
     HWND lv = page_ctl(page, WC_LISTVIEWW, L"", WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS, WS_EX_CLIENTEDGE, id);
     lv_sortable(lv);
     if (n) lv_columns(lv, cols, widths, n);
-    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+    ListView_SetExtendedListViewStyle(lv, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
 }
 
 static void page_text(int page, int id)
@@ -22506,6 +22646,27 @@ static void header_refresh(void)
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
+            if (plugged > 0 && f->n_help_away == 0) {
+                /* No drive the person has would help: plugging one in is no
+                 * step, setting up another one is (UX review 0.20.0, 1). */
+                if (f->risk.files_place_only >= n)
+                    swprintf(g_verdict_sub, 600, L"%ls",
+                             TN(n, L"It has its copies, but on drives set as kept in the same place, so they count as one place. "
+                                   L"Set up a drive kept somewhere else to give it its next place.",
+                                L"They have their copies, but on drives set as kept in the same place, so they count as one place. "
+                                L"Set up a drive kept somewhere else to give them their next place."));
+                else if (primaries < 2)
+                    swprintf(g_verdict_sub, 600, L"%ls",
+                             TN(n, L"Set up a second drive to give this file its next copy.",
+                                L"Set up a second drive to give these files their next copy."));
+                else
+                    swprintf(g_verdict_sub, 600, L"%ls",
+                             TN(n, L"None of your drives would add a copy. Set up another drive to give this file its next copy.",
+                                L"None of your drives would add a copy. Set up another drive to give these files their next copy."));
+                swprintf(btn, 200, L"%ls", T(L"Set up another drive..."));
+                g_next_kind = NEXT_ADD_DRIVE;
+                goto verdict_sub_done;
+            }
             if (f->risk.files_place_only >= n && plugged > 0)
                 /* Every copy is there, but the drives are set as kept in
                  * one place (each separate drive is a place of its own
@@ -22689,10 +22850,7 @@ static void fit_to_work_area(HWND hwnd)
 
 static void goal_text(wchar_t *out, size_t cap)
 {
-    if (g_target_places > 1)
-        swprintf(out, cap, T(L"Goal: %d copies of every file, in %d different places."), g_target_copies, g_target_places);
-    else
-        swprintf(out, cap, TN(g_target_copies, L"Goal: %d copy of every file.", L"Goal: %d copies of every file."), g_target_copies);
+    goal_words(g_target_copies, g_target_places, out, cap);
 }
 
 /* Works out where everything in the header goes for width w; returns its
@@ -22706,6 +22864,7 @@ static int header_measure(int w, int place)
     int icon = S(32);
     int row_h = th + S(2) + line;
     if (row_h < icon) row_h = icon;
+    int sub_lines = 1; /* the line under the verdict wraps, up to three lines (UX review 0.20.0, 7) */
     /* In a low window each card is one line: its icon, name and state. */
     int cw = w >= S(1400) ? S(260) : S(224), ch = g_hd_small ? S(36) : S(64), cg = g_hd_small ? S(8) : S(10);
     int side = g_cat && g_ncards > 0 && w >= S(1000);
@@ -22729,9 +22888,21 @@ static int header_measure(int w, int place)
         bx -= S(8);
     }
     int text_x = x + icon + S(12);
+    if (g_verdict_sub[0] && bx - S(8) > text_x + S(40)) {
+        HDC dc = GetDC(NULL);
+        HGDIOBJ o = SelectObject(dc, g_font);
+        RECT cr = {0, 0, bx - S(8) - text_x, 0};
+        DrawTextW(dc, g_verdict_sub, -1, &cr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        SelectObject(dc, o);
+        ReleaseDC(NULL, dc);
+        sub_lines = line > 0 ? (cr.bottom + line - 1) / line : 1;
+        if (sub_lines < 1) sub_lines = 1;
+        if (sub_lines > 3) sub_lines = 3;
+        if (th + S(2) + line * sub_lines > row_h) row_h = th + S(2) + line * sub_lines;
+    }
     SetRect(&g_hd_icon, x, y + (row_h - icon) / 2, x + icon, y + (row_h - icon) / 2 + icon);
     SetRect(&g_hd_title, text_x, y, bx - S(8), y + th);
-    SetRect(&g_hd_sub, text_x, y + th + S(2), bx - S(8), y + th + S(2) + line);
+    SetRect(&g_hd_sub, text_x, y + th + S(2), bx - S(8), y + th + S(2) + line * sub_lines);
     y += row_h;
     if (!g_cat) return y + pad;
 
@@ -23057,7 +23228,12 @@ static void header_paint(HDC dc, const RECT *rc)
     const wchar_t *title = busy && g_jp_title[0] ? g_jp_title : g_verdict;
     const wchar_t *sub = busy ? g_jp_line : g_verdict_sub;
     draw_str(dc, g_font_title, tone == TONE_NEUTRAL ? ui_text() : tone_text(tone), title, g_hd_title, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
-    draw_str(dc, g_font, ui_sub(), sub, g_hd_sub, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (busy) {
+        RECT one = g_hd_sub;
+        one.bottom = one.top + font_h(g_font);
+        draw_str(dc, g_font, ui_sub(), sub, one, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
+    } else
+        draw_str(dc, g_font, ui_sub(), sub, g_hd_sub, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
     if (!g_cat) return;
     for (int i = 0; i < g_nhbars; i++) paint_bar_row(dc, &g_hbars[i], g_hd_bars.top + i * g_hd_bar_row);
     if (!IsRectEmpty(&g_hd_goal)) {
@@ -25894,7 +26070,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     y = pt.y;
                 }
             }
-            if (row < 0 || lv_index(g_detail, row) != KV_FACT) return 0;
+            if (row < 0 || (lv_index(g_detail, row) != KV_FACT && lv_index(g_detail, row) != KV_CONT)) return 0;
             HMENU pm = CreatePopupMenu();
             AppendMenuW(pm, MF_STRING, 1, T(L"&Copy"));
             if (TrackPopupMenu(pm, TPM_RETURNCMD | TPM_RIGHTBUTTON, x, y, 0, hwnd, NULL) == 1) detail_copy(row);
@@ -26147,7 +26323,17 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             case LVN_GETINFOTIPW: {
                 NMLVGETINFOTIPW *tip = (NMLVGETINFOTIPW *)lp;
                 node_ref *r = files_ref(tip->iItem);
-                if (r && r->tip && tip->pszText && tip->cchTextMax > 0) lstrcpynW(tip->pszText, r->tip, tip->cchTextMax);
+                if (!tip->pszText || tip->cchTextMax <= 0) return 0;
+                /* A cell cut short shows its whole text first (UX review 0.20.0, 7). */
+                int cut = lv_cut_cell_tip(tip);
+                if (r && r->tip) {
+                    size_t len = wcslen(tip->pszText);
+                    if (cut && len + 3 < (size_t)tip->cchTextMax) {
+                        wcscpy(tip->pszText + len, L"\r\n\r\n");
+                        len += 4;
+                    }
+                    if (!cut || len + 4 < (size_t)tip->cchTextMax) lstrcpynW(tip->pszText + len, r->tip, tip->cchTextMax - (int)len);
+                }
                 return 0;
             }
             }

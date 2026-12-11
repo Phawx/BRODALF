@@ -1771,6 +1771,14 @@ static void lost_impact_line(bd_catalog *cat, int64_t id, bd_lost_impact *li, ch
  * done the usual way. */
 static void on_interrupt(int sig)
 {
+#ifdef _WIN32
+    /* The C library's console handler takes Ctrl+C before ours (it was set
+     * later), so a read waiting at a prompt is ended from here too. */
+    if (sig == SIGINT && prompt_wait_cancel()) {
+        signal(sig, on_interrupt);
+        return;
+    }
+#endif
     if (sig != SIGINT && !g_cat) {
         signal(sig, SIG_DFL);
         raise(sig);

@@ -19,7 +19,18 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.18.0** (2026-12-10) is about power cuts, crashes and saves
+Version **0.19.0** (2026-12-11) fixes what a review of 0.18.0's window
+app and command line found: a damaged copy on a drive is moved aside and
+the good one put back in its place; encrypted drives with no recovery
+key, copies never read back and two drives on one disk no longer look
+safe; every message names a button, menu or tab that is there; questions
+that came back after every scan or backup wait in the warning bar;
+deleted files can be put back where they were; and the command line has
+no dead ends (help, Ctrl+C at a question on Windows too, the real
+database file in hints). None of it has been tried on a real Windows PC
+yet.
+
+0.18.0 (2026-12-10) is about power cuts, crashes and saves
 that fail. A job cut short is said when the database next opens, with the
 step that makes sure of what it did; a save cut short is finished; a
 damaged database file or drive ID file is told from a missing one and
@@ -1361,6 +1372,27 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.19.0 (2026-12-11): the fixes from the 0.18.0 UX review that the
+  owner said yes to. A damaged copy is moved aside under `.versions` and
+  the good one written back to its place; an encrypted database keeps the
+  recovery key, sealed, and says when encrypted drives have none; copies
+  never read back and drives on one disk (told apart by volume serial)
+  no longer look safe. The window: Files tab with a More menu, Check for
+  silent damage, a drive menu on a right click everywhere, messages that
+  name real buttons and tabs (`tests/message_targets.py`), files in use,
+  links and files too big as warning-bar lines, deleted files put back
+  where they were, a clearer database recovery, the passphrase asked
+  before an encrypted restore, a list of drives to set up, check results
+  that offer the repair, Failed told from Stopped, named buttons on
+  questions, Settings on OK, File > Close database, READ ME.txt on each
+  drive. The command line: help and version, Ctrl+C at a question ends
+  the command (exit 130, also on Windows: tested on CI), a drive's
+  folder taken for its name, ROOT/PATH taken back, numbers checked, the
+  real database path in hints, plurals, a warning when many files change
+  at once. The database format is unchanged but for one added column:
+  on Linux, 0.18.0's command line was seen scanning, checking and
+  backing up a database 0.19.0 saved, and 0.19.0 then restoring every
+  file as it was.
 
 ### Design decisions (agreed 2026-09-28, still binding)
 
@@ -1615,6 +1647,16 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.19.0 (built by CI; the window app driven by its
+test run on a CI runner, never on a real PC): a check of a real drive
+that finds a damaged copy, then the backup that moves it aside and puts
+the good one back; the warning-bar lines for files in use, links and
+files too big, and their buttons; Set up a drive... listing real USB
+drives; two drives on one real disk told apart; Ctrl+C typed at a
+command-line question in a real console window (CI sends it as a
+console event); and the window's new texts read in German and Spanish
+by a speaker.
 
 Everything new in 0.18.0 (built by CI; power cuts simulated from what
 BRODALF recorded, on Linux and on Windows virtual disks, never a real

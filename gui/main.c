@@ -253,6 +253,7 @@ enum {
     ID_M_PREV_TAB, /* View: Ctrl+Shift+Tab */
     ID_M_STOP,     /* Tools: Esc, the same as the Stop button */
     ID_M_LEGEND,   /* Help: what the list of files shows */
+    ID_M_ENC_TIME, /* Help: how long encrypting takes */
     /* Right-click menus (TrackPopupMenu with TPM_RETURNCMD). */
     ID_CTX_OPEN = 800,
     ID_CTX_RESTORE,
@@ -3884,7 +3885,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is damaged: it is empty", N_(L"%ls is damaged: it is empty.")},
     {"%p uses a newer format this build cannot read", N_(L"%ls uses a newer format that this version of BRODALF cannot read.")},
     {"%p is encrypted; enter its passphrase", N_(L"%ls is encrypted. Enter its passphrase.")},
-    {"%p has no recovery key", N_(L"%ls has no recovery key.")},
+    {"%p has no recovery key", N_(L"%ls has no recovery key. It may be from before the recovery key was made: use the passphrase, or a "
+                                  L"copy from a drive backed up since then.")},
     {"not enough memory to derive the key", N_(L"There is not enough memory to work out the key from the passphrase.")},
     {"%p: the passphrase settings in this catalog are not ones BRODALF writes; the file may be damaged",
      N_(L"%ls: the passphrase settings in this database are not ones BRODALF writes. The file may be damaged.")},
@@ -11296,6 +11298,7 @@ static char *ask_unlock_secret(HWND owner, const wchar_t *text, int allow_recove
 static int set_passphrase_ui(void);
 static void cmd_sheet(int with_key);
 static void warn_old_secret(int recovery);
+static void encrypt_cost_text(int64_t bytes, wchar_t *out, size_t cap);
 
 /* After unlocking with the recovery key the passphrase may be lost. */
 static void offer_new_passphrase(HWND owner)
@@ -14196,6 +14199,8 @@ static void cmd_sheet(int with_key)
     int same_key = 0; /* the recovery key the encrypted database keeps, on the sheet again */
     if (bd_catalog_has_passphrase(g_cat) && !with_key) {
         int kept = bd_catalog_has_kept_recovery_key(g_cat);
+        /* A first key has no old sheet to keep (UX review 0.20.0, 3). */
+        int first = !bd_catalog_has_recovery_key(g_cat);
         TASKDIALOG_BUTTON b[3] = {
             {602, T(L"Put the same recovery key on it\nThe encrypted database keeps the key, so this sheet holds the one your "
                   L"earlier sheet has. Both keep working.")},
@@ -14204,6 +14209,10 @@ static void cmd_sheet(int with_key)
                   L"the old sheet until every drive has had a backup since.")},
             {601, T(L"Leave the recovery key off")},
         };
+        if (first)
+            b[1].pszButtonText = T(L"Put a recovery key on it\nIt opens your encrypted backups if the passphrase is lost. Drives "
+                                   L"plugged in now get it at once. The others get it at their next backup; until then their "
+                                   L"copies open only with your passphrase.");
         TASKDIALOGCONFIG tc;
         memset(&tc, 0, sizeof(tc));
         tc.cbSize = sizeof(tc);
@@ -14334,7 +14343,9 @@ static void cmd_sheet(int with_key)
          * taken back, it is removed only if it is still that file. */
         file_ident sheet = file_ident_at(path);
         int saved = keys_save_after(
-            snap, T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup."),
+            snap, had_key ? T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup.")
+                          : T(L"Made a recovery key. Drives that are not plugged in get it at their next backup; until then "
+                              L"their copies open only with your passphrase."),
             had_key ? T(L"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose "
                         L"key would open nothing, is removed.")
                     : T(L"If it cannot be saved, nothing is changed: no recovery key is made, and the new sheet, whose key would open "
@@ -17505,6 +17516,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(help, MF_STRING, ID_M_LOG, T(L"Show the app &log"));
     AppendMenuW(help, MF_STRING, ID_M_REPORTS, T(L"Show saved error &reports"));
     AppendMenuW(help, MF_STRING, ID_M_LEGEND, T(L"What the file list &shows"));
+    AppendMenuW(help, MF_STRING, ID_M_ENC_TIME, T(L"How long &encrypting takes"));
     AppendMenuW(help, MF_STRING, ID_M_ABOUT, T(L"&About BRODALF"));
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)help, T(L"&Help"));
     SetMenu(hwnd, bar);
@@ -18164,6 +18176,14 @@ static void menu_command(int cmd)
     case ID_M_LEGEND:
         cmd_legend();
         return;
+    case ID_M_ENC_TIME: {
+        /* The speed figures, out of the Encryption tab's first lines (UX
+         * review 0.20.0, 20). */
+        wchar_t cost[1600];
+        encrypt_cost_text(0, cost, 1600);
+        MessageBoxW(g_main, cost, APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     case ID_M_ABOUT: {
         wchar_t *v = widen(bd_version()), msg[700];
         swprintf(msg, 700, T(L"BRODALF %ls\n\nKeeps track of what has been backed up from your backup roots, and to which drive, and "
@@ -21019,16 +21039,17 @@ static void fill_encrypt(void)
         enc_state_row(sl, T(L"Drives and extra places"), T(L"No drives yet"), 0,
                       T(L"Set up an encrypted drive... above sets up a drive with every copy on it encrypted."), 0, ID_ENC_DRIVE);
 
-    /* Above the buttons: that it is all optional, and the time it takes when
-     * no folders are chosen; with folders, the time goes with them. */
+    /* Above the buttons: what it protects and what to keep, in a few
+     * sentences (UX review 0.20.0, 20). How long it takes is under Help;
+     * with folders chosen, their own time goes with them below. */
     wchar_t a[64], cost[1600];
     encrypt_cost_text(g_enc_nrows ? es.bytes : 0, cost, 1600);
-    wtext t = {NULL, 0, 0};
-    wadd(&t, L"%ls", T(L"Nothing is encrypted unless you choose it, and every kind is optional: use none, any one of them, or all of them together."));
-    if (!g_enc_nrows) wadd(&t, L" %ls", cost);
     int changed = 0;
-    set_text_if(ID_ENC_INTRO, t.p ? t.p : L"", &changed);
-    free(t.p);
+    set_text_if(ID_ENC_INTRO,
+                T(L"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is "
+                  L"encrypted unless you choose it. Keep your passphrase and your recovery sheet safe: without them, encrypted "
+                  L"copies can never be read."),
+                &changed);
 
     /* Over the folders' table: what is in them, how far it got, the time. */
     wtext lb = {NULL, 0, 0};
@@ -26934,7 +26955,13 @@ static bd_status open_maybe_encrypted(const char *path, bd_catalog **out)
     open_try_ctx o = {path, out, BD_ERR_PASSPHRASE};
     g_pass_try = open_try;
     g_pass_try_ctx = &o;
-    char *p = ask_unlock_secret(g_main, T(L"This database is encrypted. Enter its passphrase to open it."), can_recover, &recovery);
+    /* A copy from a drive may be older than the recovery key: said so,
+     * since the key's button is not offered (UX review 0.20.0, 3). */
+    const wchar_t *text = T(L"This database is encrypted. Enter its passphrase to open it.");
+    if (!can_recover && g_pass_wrong_hint)
+        text = T(L"This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made "
+                 L"a recovery key after this copy was written, a drive backed up since then has a copy the key opens.");
+    char *p = ask_unlock_secret(g_main, text, can_recover, &recovery);
     g_pass_try = NULL;
     if (!p) return BD_ERR_PASSPHRASE;
     free_secret(p);

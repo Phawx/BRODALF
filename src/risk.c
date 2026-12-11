@@ -353,6 +353,9 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
         h.free_bytes = sqlite3_column_type(q, 7) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 7);
         h.space_ms = sqlite3_column_type(q, 9) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 9);
         h.fits = h.free_bytes >= 0 && h.bytes + reserve <= h.free_bytes;
+        /* A drive with no more free space than is kept free on it takes
+         * nothing: it is no help (UX review 2). */
+        if (reserve > 0 && h.free_bytes >= 0 && h.free_bytes <= reserve) continue;
         if (fn(ctx, &h) != 0) break;
     }
     sqlite3_finalize(q);

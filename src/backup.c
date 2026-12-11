@@ -96,6 +96,19 @@ typedef struct {
     int64_t data_bytes; /* it has holes: the bytes that are data; -1 none */
 } backup_item;
 
+/* "206 MB": decimal units, as drives are sold and as the command line
+ * says sizes (1 MB is 1,000,000 bytes). */
+static void room_text(int64_t n, char *out, size_t cap)
+{
+    const char *u[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
+    if (n < 0) n = 0;
+    double v = (double)n;
+    int i = 0;
+    while (v >= 999.5 && i < 5) { v /= 1000; i++; }
+    if (i == 0) snprintf(out, cap, "%lld bytes", (long long)n);
+    else snprintf(out, cap, v < 9.95 ? "%.1f %s" : "%.0f %s", v, u[i]);
+}
+
 static void free_items(backup_item *items, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
@@ -1698,6 +1711,7 @@ typedef struct {
     int holes;                   /* its file system keeps holes in files (not FAT32 or exFAT) */
     int too_big_said;
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
+    int no_room;         /* at the start its free space was no more than what is kept free on it: nothing fits */
 } backup_dest;
 
 /* temp_waiting for a drive: the copies in its group not yet flushed. */
@@ -2052,6 +2066,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         else {
             d->reserve = bd_media_keep_free(cat, d->media_id);
             bd_media_note_space(cat, d->media_id, space_total, d->space_free, "before backup");
+            d->no_room = d->reserve > 0 && d->space_free <= d->reserve;
         }
     }
     if (n > 1) bd_logf(log, log_ctx, "backing up to %d drives at once: each file is read once and written to all of them", n);
@@ -2277,7 +2292,20 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         stats[k].files_bigger_than_drives++;
                         stats[k].bytes_bigger_than_drives += it->version_size;
                     } else if (!full_said[k]++) {
-                        if (n > 1) bd_logf(log, log_ctx, "\"%s\" is full; files that do not fit wait for another drive", d->label);
+                        if (d->no_room) {
+                            /* Not full: smaller than what is kept free on
+                             * it for the database's copies (UX review 2). */
+                            char fr[32], kp[32];
+                            room_text(d->space_free, fr, sizeof(fr));
+                            room_text(d->reserve, kp, sizeof(kp));
+                            stats[k].nothing_fits = 1;
+                            if (n > 1)
+                                bd_logf(log, log_ctx, "nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive "
+                                        "for its database copies", d->label, fr, kp);
+                            else
+                                bd_logf(log, log_ctx, "nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each "
+                                        "drive for its database copies", fr, kp);
+                        } else if (n > 1) bd_logf(log, log_ctx, "\"%s\" is full; files that do not fit wait for another drive", d->label);
                         else bd_logf(log, log_ctx, "the drive is full; files that do not fit wait for another drive");
                     }
                     stats[k].files_no_room++;
@@ -2653,7 +2681,14 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         else need += (sealed_bytes - big_sealed_bytes) / 1024 + (sealed_files - big_sealed_files) * 4096;
         need -= holes;
         int64_t room = free_bytes - out->reserve_bytes;
+        /* Never more than there is to copy (UX review 2): with no room at
+         * all, all of it does not fit. */
+        if (room <= 0) {
+            out->nothing_fits = out->reserve_bytes > 0;
+            room = 0;
+        }
         out->bytes_short += need > room ? need - room : 0;
+        if (out->bytes_short > out->bytes_to_copy) out->bytes_short = out->bytes_to_copy;
     }
     return BD_OK;
 }

@@ -964,6 +964,10 @@ typedef struct {
     int64_t files_failed;
     int64_t bytes_copied;
     int64_t files_no_room;    /* did not fit: they wait for another drive */
+    /* 1: nothing fitted because the drive's free space was no more than
+     * what is kept free on it for the database's copies (reserve_mb), not
+     * because the backup filled it. */
+    int nothing_fits;
     int64_t bytes_no_room;
     int64_t copies_alongside; /* written under .versions because the usual place held an older version or a file BRODALF did not write */
     /* Copies a check found damaged, written again at their usual place; the
@@ -1082,6 +1086,9 @@ typedef struct {
     int free_is_current;       /* read just now */
     int64_t reserve_bytes;     /* kept free on every drive for the catalog's copies */
     int64_t bytes_short;       /* about how much would not fit, too big files included; 0: it all fits (or the space is unknown and none is too big) */
+    /* 1: the free space is no more than reserve_bytes, so nothing fits on
+     * the drive at all (a drive smaller than what is kept free on it). */
+    int nothing_fits;
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.

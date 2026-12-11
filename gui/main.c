@@ -3762,6 +3762,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {BD_WHY_FAT32 ". Such files wait for another drive",
      N_(L"This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
     {"\"%s\" is full; files that do not fit wait for another drive", N_(L"%ls is full. Files that do not fit wait for another drive.")},
+    {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
+     N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
     {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
@@ -3821,6 +3823,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
     {"the drive is full; files that do not fit wait for another drive", N_(L"The drive is full. Files that do not fit wait for another drive.")},
+    {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
+     N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"the drive stopped answering or was unplugged: the backup stops", N_(L"The drive stopped answering or was unplugged, so the backup stops.")},
     {"the drive stopped answering or was unplugged: nothing on it was marked missing or damaged",
      N_(L"The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged.")},
@@ -5346,7 +5350,12 @@ static DWORD WINAPI worker(LPVOID arg)
                     (long long)bs.roots_left_out);
             int64_t full = bs.files_no_room - bs.files_too_big - bs.files_bigger_than_drives;
             int64_t full_bytes = bs.bytes_no_room - bs.bytes_too_big - bs.bytes_bigger_than_drives;
-            if (full > 0) {
+            if (full > 0 && bs.nothing_fits) {
+                format_bytes(full_bytes, size, 64);
+                say(j, TN(full, L" Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld file (%ls) waits for another drive.",
+                          L" Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld files (%ls) wait for another drive."),
+                    (long long)full, size);
+            } else if (full > 0) {
                 format_bytes(full_bytes, size, 64);
                 say(j, TN(full, L" The drive is full: %lld file (%ls) did not fit and waits for another drive.",
                           L" The drive is full: %lld files (%ls) did not fit and wait for another drive."),
@@ -9541,8 +9550,16 @@ static void update_drives_label(void)
                     format_bytes(pv->bytes_short, shortb, 64);
                     swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
-                        swprintf(w->title, 200, T(L"Not everything fits on %ls"), name);
-                        swprintf(w->text, 900, T(L"About %ls will not fit on it. That waits for another drive."), shortb);
+                        if (pv->nothing_fits) {
+                            wchar_t keepb[64];
+                            format_bytes(pv->reserve_bytes, keepb, 64);
+                            swprintf(w->title, 200, T(L"Nothing fits on %ls"), name);
+                            swprintf(w->text, 900, T(L"BRODALF keeps %ls free on each drive for the database, and this drive has less free than that. "
+                                                     L"Use a bigger drive."), keepb);
+                        } else {
+                            swprintf(w->title, 200, T(L"Not everything fits on %ls"), name);
+                            swprintf(w->text, 900, T(L"About %ls will not fit on it. That waits for another drive."), shortb);
+                        }
                         warn_button(w, 0, WA_NEXT_TAB, d->id, L"%ls", T(L"See what goes where"));
                     }
                 }
@@ -20232,7 +20249,10 @@ static void fill_next(void)
                 format_bytes(pv.free_bytes, b, 64);
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));
             }
-            if (pv.bytes_short > 0) {
+            if (pv.nothing_fits) {
+                format_bytes(pv.reserve_bytes, b, 64);
+                wadd(&t, T(L" BRODALF keeps %ls free on each drive for the database, so nothing fits on this one: the files wait for another drive."), b);
+            } else if (pv.bytes_short > 0) {
                 format_bytes(pv.bytes_short, b, 64);
                 wadd(&t, T(L" About %ls will not fit and waits for another drive."), b);
             }

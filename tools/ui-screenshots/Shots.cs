@@ -1401,16 +1401,18 @@ static class Shots {
         DialogStep("tab-2-back-up-to-blue-the-preview", "ID_NEXT_BACKUP", true);
         Tab(2);
         if (ListSelect("ID_LOCAL_LIST", "Blue")) {
-            // Its own menu on a right click, and Test the drive... beside
-            // the other buttons (UX review 6: messages point to both).
+            // Its own menu on a right click, and Test the drive... under
+            // More (UX review 6: messages point to both). Four buttons, the
+            // rest in More (UX review 0.20.0, 6): sent as More sends them.
             ContextMenu("tab-3-right-click-blue", "ID_LOCAL_LIST", "SysListView32");
-            DialogStep("tab-3-name-and-where-it-is-kept", "ID_LOCAL_EDIT", true);
-            DialogStep("tab-3-compress-copies", "ID_LOCAL_COMPRESS", true);
-            DialogStep("tab-3-test-the-drive", "ID_LOCAL_TEST", true);
+            ButtonMenu("tab-3-more", "ID_LOCAL_MORE", false);
+            DialogStep("tab-3-name-and-where-it-is-kept", "ID_LOCAL_EDIT", false);
+            DialogStep("tab-3-compress-copies", "ID_LOCAL_COMPRESS", false);
+            DialogStep("tab-3-test-the-drive", "ID_LOCAL_TEST", false);
             // One plain question with named choices, no "I understand"
             // tick box: Found it undoes it (UX review 0.19.0, 31).
             Step("tab-3-mark-lost-or-broken", delegate {
-                Click("ID_LOCAL_LOST");
+                Command("ID_LOCAL_LOST");
                 IntPtr d = WaitDialog(8000, IntPtr.Zero);
                 if (d == IntPtr.Zero) { Fail("no question came up for Mark lost or broken..."); return; }
                 Shot(d, "tab-3-mark-lost-or-broken");
@@ -1427,9 +1429,9 @@ static class Shots {
                 }
                 WaitIdle("tab-3-mark-lost-or-broken-after", 20000);
             });
-            DialogStep("tab-3-files-changed-since", "ID_LOCAL_CHANGED", true);
+            DialogStep("tab-3-files-changed-since", "ID_LOCAL_CHANGED", false);
         }
-        DialogStep("tab-3-status-of-every-drive", "ID_LOCAL_STATUS", true);
+        DialogStep("tab-3-status-of-every-drive", "ID_LOCAL_STATUS", false);
         // Set up a drive...: a list of the plugged-in drives with their
         // size and free space, and Other folder... last (UX review 13).
         Step("tab-3-set-up-a-drive", delegate {
@@ -1548,7 +1550,7 @@ static class Shots {
         Tab(2);
         if (ListSelect("ID_LOCAL_LIST", "Red")) {
             // A quick check starts at once (nothing to ask).
-            JobStep("tab-3-red-quick-check", delegate { Click("ID_LOCAL_VERIFY"); });
+            JobStep("tab-3-red-quick-check", delegate { Command("ID_LOCAL_VERIFY"); });
             Tab(2);
             // One copy on it damaged in place: the full check finds it, and
             // its result offers the backup that writes it again (UX review 14).

@@ -159,6 +159,7 @@ enum {
     ID_LOCAL_STATUS,
     ID_LOCAL_RISK,
     ID_LOCAL_PARALLEL,
+    ID_LOCAL_MORE, /* the rest of the buttons above, as a menu (UX review 0.20.0, 6) */
     ID_LOCAL_LIST,
     ID_LOCAL_TEXT,
     ID_STAR_TEXT,
@@ -1093,7 +1094,7 @@ static HMENU g_menu_view, g_menu_lang;
 static const wchar_t *g_tab_names[N_TABS] = {N_(L"Files"), N_(L"Next backup"), N_(L"Local backups"),
                                              N_(L"Starred files and extra places"), N_(L"Encryption"), N_(L"Restore")};
 static int g_label_encrypt_default; /* the new-drive dialog starts with Encrypt ticked */
-#define N_BUTTONS 8
+#define N_BUTTONS 7
 static HWND g_buttons[N_BUTTONS];
 /* With no database open, the only buttons that work: Open and New. */
 static HWND g_nodb_open, g_nodb_new;
@@ -9272,7 +9273,7 @@ static void cmd_drives(void)
         free(loc);
     }
     RECT r;
-    GetWindowRect(g_buttons[5], &r);
+    GetWindowRect(g_buttons[4], &r);
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_main, NULL);
     DestroyMenu(m);
     if (cmd >= ID_MENU_DRIVE_BASE && cmd - ID_MENU_DRIVE_BASE < dl.n) edit_drive(dl.items[cmd - ID_MENU_DRIVE_BASE].id);
@@ -9579,7 +9580,7 @@ static void update_drives_label(void)
         swprintf(risk, 64, T(L"Files at ris&k (%ls)..."), count_str(g_figs->risk.files_at_risk, (wchar_t[COUNT_CAP]){0}));
     else if (g_figs && g_figs->has_risk)
         wcscpy(risk, T(L"Files at ris&k (none)..."));
-    int changed = set_text_changed(g_buttons[7], risk);
+    int changed = set_text_changed(g_buttons[6], risk);
     if (g_header && header_height(hr.right) != hr.bottom) changed = 1;
     if (g_warnbar && warn_height() != wr.bottom) changed = 1;
     if (changed) layout();
@@ -11816,7 +11817,7 @@ static int ask_drive_test_first(const char *root)
                L"free on the drive and reads it back, which takes hours on a big drive."),
              freeb);
     TASKDIALOG_BUTTON b[2] = {
-        {4331, T(L"Back up now\nYou can test the drive later: select it under Local backups, then More, Test the drive...")},
+        {4331, T(L"Back up now\nYou can test the drive later: select it under Local backups and choose More, then Test the drive...")},
         {4330, T(L"Test it first\nWorth it for cheap USB sticks and memory cards. Once the test data is read back and the drive "
                  L"passed, BRODALF offers to back up.")},
     };
@@ -11881,8 +11882,8 @@ static void after_test(const job *j)
     format_bytes(j->test.bytes_planned, total, 64);
     format_bytes(j->test.bytes_bad, bad, 64);
     if (j->test.files_left)
-        swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: Test the drive... under Local backups removes it.",
-                               L" %lld of its test files could not be removed: Test the drive... under Local backups removes them."),
+        swprintf(left, 300, TN(j->test.files_left, L" %lld of its test files could not be removed: select the drive under Local backups and choose More, then Test the drive... to remove it.",
+                               L" %lld of its test files could not be removed: select the drive under Local backups and choose More, then Test the drive... to remove them."),
                  (long long)j->test.files_left);
     if (j->test.data_gone) {
         /* Nothing was read back: no result, and the test is forgotten.
@@ -11891,7 +11892,7 @@ static void after_test(const job *j)
         media_get(j->media_id, 0, &o);
         if (!o.found || !o.info.connected) {
             swprintf(msg, 2400, T(L"The test data is gone from %ls, so there was nothing to read back. The drive did not fail, and the "
-                                  L"test is forgotten. Plug the drive in, select it under Local backups and choose Test the drive... to test it again.%ls"),
+                                  L"test is forgotten. Plug the drive in, select it under Local backups and choose More, then Test the drive... to test it again.%ls"),
                      name, left);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
             return;
@@ -13992,8 +13993,6 @@ static void cmd_settings(void)
     if (!g_cat) return;
     DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SETTINGS), g_main, settings_proc);
     update_drives_label();
-    if (IsWindow(CTL(ID_LOCAL_PARALLEL)))
-        SendMessageW(CTL(ID_LOCAL_PARALLEL), BM_SETCHECK, bd_option_get(g_cat, "parallel_copies") > 0 ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
 /* ---- Deleting only what BRODALF made -------------------------------------
@@ -15295,7 +15294,7 @@ static void add_disk(void);
 
 static void cmd_backup(void)
 {
-    cmd_backup_at(g_buttons[2]);
+    cmd_backup_at(g_buttons[1]);
 }
 
 /* Set up a drive: the plugged-in drives to choose from, with their label,
@@ -15921,7 +15920,7 @@ static void add_disk_at_ex(char *root, int id_aside)
 
 static void cmd_check(void)
 {
-    int64_t id = choose_drive(g_buttons[3], 0);
+    int64_t id = choose_drive(g_buttons[2], 0);
     if (id > 0) check_drive(id);
 }
 
@@ -18159,7 +18158,7 @@ static void drive_action(int64_t id, int action)
         wchar_t name[600], msg[1200];
         drive_name(d->label, d->location, name, 600);
         swprintf(msg, 1200, T(L"%ls failed the drive test, so nothing is backed up to it. If you think the test went wrong, test it again "
-                              L"with Test the drive... under Local backups: once it passes, its copies count again."),
+                              L"from Local backups: select the drive and choose More, then Test the drive... Once it passes, its copies count again."),
                  name);
         MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
     } else if (action == 0) {
@@ -19248,9 +19247,11 @@ static int g_filling; /* >0 while a page refills its lists: their notifications 
 /* The few that act on what is selected, then More: the lists and the
  * rarer tools, not eight more equal buttons (UX review 16). */
 static const int g_db_btns[] = {ID_DB_ADD, ID_DB_STAR, ID_DB_ENCRYPT, ID_DB_SKIP, ID_DB_MORE};
-static const int g_next_btns[] = {ID_NEXT_BACKUP, ID_NEXT_ALL, ID_NEXT_CHANGED, ID_NEXT_RISK, ID_NEXT_REFRESH};
-static const int g_local_btns[] = {ID_LOCAL_BACKUP, ID_LOCAL_ADD, ID_LOCAL_ALL, ID_LOCAL_CHECK, ID_LOCAL_VERIFY, ID_LOCAL_OPEN,
-                                   ID_LOCAL_COMPRESS, ID_LOCAL_TEST, ID_LOCAL_CHANGED, ID_LOCAL_EDIT, ID_LOCAL_LOST, ID_LOCAL_STATUS, ID_LOCAL_RISK, ID_LOCAL_PARALLEL};
+/* Next backup and Local backups: one way to back up each, and on Local
+ * backups the drive's rarer commands under More (UX review 0.20.0, 6);
+ * they are in the drive's right-click menu too. */
+static const int g_next_btns[] = {ID_NEXT_BACKUP, ID_NEXT_CHANGED, ID_NEXT_RISK, ID_NEXT_REFRESH};
+static const int g_local_btns[] = {ID_LOCAL_BACKUP, ID_LOCAL_ADD, ID_LOCAL_CHECK, ID_LOCAL_MORE};
 static const int g_star_btns[] = {ID_STAR_ADD, ID_STAR_REMOVE, ID_STAR_SHOW};
 static const int g_place_btns[] = {ID_PLACE_ADD, ID_PLACE_BACKUP, ID_PLACE_LIMIT, ID_PLACE_OPEN, ID_PLACE_EDIT, ID_PLACE_LOST};
 static const int g_enc_btns[] = {ID_ENC_PASS, ID_ENC_LOCK, ID_ENC_KEY, ID_ENC_SHEET, ID_ENC_DRIVE, ID_ENC_CATALOG};
@@ -19764,7 +19765,6 @@ static void create_pages(HWND hwnd)
     g_ctl_btn[ID_NEXT_FOR - ID_PAGE_FIRST] = 1;
     page_text(TAB_NEXT, ID_NEXT_TEXT);
     page_primary(TAB_NEXT, T(L"Back up..."), ID_NEXT_BACKUP);
-    page_button(TAB_NEXT, T(L"Back up to every plugged-in drive"), ID_NEXT_ALL);
     page_button(TAB_NEXT, T(L"Changed since its last backup..."), ID_NEXT_CHANGED);
     page_button(TAB_NEXT, T(L"Files at risk..."), ID_NEXT_RISK);
     page_button(TAB_NEXT, T(L"Refresh"), ID_NEXT_REFRESH);
@@ -19772,18 +19772,12 @@ static void create_pages(HWND hwnd)
 
     page_button(TAB_LOCAL, T(L"Set up a drive..."), ID_LOCAL_ADD);
     page_primary(TAB_LOCAL, T(L"Back up to it"), ID_LOCAL_BACKUP);
-    page_button(TAB_LOCAL, T(L"Back up to every plugged-in drive"), ID_LOCAL_ALL);
     page_button(TAB_LOCAL, T(L"Check every copy"), ID_LOCAL_CHECK);
-    page_button(TAB_LOCAL, T(L"Check copies not checked lately"), ID_LOCAL_VERIFY);
-    page_button(TAB_LOCAL, T(L"Open in Explorer"), ID_LOCAL_OPEN);
-    page_button(TAB_LOCAL, T(L"Compress copies..."), ID_LOCAL_COMPRESS);
-    page_button(TAB_LOCAL, T(L"Test the drive..."), ID_LOCAL_TEST);
-    page_button(TAB_LOCAL, T(L"Changed since its last backup..."), ID_LOCAL_CHANGED);
-    page_button(TAB_LOCAL, T(L"Name and where it is kept..."), ID_LOCAL_EDIT);
-    page_button(TAB_LOCAL, T(L"Mark lost or broken..."), ID_LOCAL_LOST);
-    page_button(TAB_LOCAL, T(L"Status of every drive..."), ID_LOCAL_STATUS);
-    page_button(TAB_LOCAL, T(L"Files at risk..."), ID_LOCAL_RISK);
-    page_check(TAB_LOCAL, T(L"Back up to several drives at once"), ID_LOCAL_PARALLEL);
+    {
+        wchar_t more[64];
+        swprintf(more, 64, L"%ls \x25BE", T(L"More"));
+        page_button(TAB_LOCAL, more, ID_LOCAL_MORE);
+    }
     {
         static const int widths[] = {220, 170, 150, 170, 170, 160};
         page_list(TAB_LOCAL, ID_LOCAL_LIST, (const wchar_t **)g_local_cols, widths, 6);
@@ -21303,7 +21297,7 @@ static void fill_restore(void)
 static int reads_while_busy(int id)
 {
     return id == ID_BTN_RISK || id == ID_M_RISK || id == ID_M_STATUS_ALL || id == ID_NEXT_RISK || id == ID_LOCAL_RISK ||
-           id == ID_LOCAL_STATUS || id == ID_LOCAL_EDIT || id == ID_PLACE_EDIT;
+           id == ID_LOCAL_STATUS || id == ID_LOCAL_EDIT || id == ID_LOCAL_MORE || id == ID_PLACE_EDIT;
 }
 
 /* Which buttons work now: only with a database open and no job running,
@@ -21320,10 +21314,8 @@ static void page_buttons_state(void)
          * the last job left (UX review 11): nothing that changes the
          * database or uses a drive. */
         EnableWindow(CTL(ID_NEXT_RISK), TRUE);
-        EnableWindow(CTL(ID_LOCAL_RISK), TRUE);
-        EnableWindow(CTL(ID_LOCAL_STATUS), TRUE);
-        int lr = lv_selected(ID_LOCAL_LIST), pr = lv_selected(ID_PLACE_LIST);
-        EnableWindow(CTL(ID_LOCAL_EDIT), lr >= 0 && lr < g_local_n);
+        EnableWindow(CTL(ID_LOCAL_MORE), TRUE); /* with only what reads in it */
+        int pr = lv_selected(ID_PLACE_LIST);
         EnableWindow(CTL(ID_PLACE_EDIT), pr >= 0 && pr < g_place_n);
     }
     if (!on) return;
@@ -21353,15 +21345,6 @@ static void page_buttons_state(void)
     const media_row *m = lr >= 0 && lr < g_local_n ? &g_local_rows[lr] : NULL;
     EnableWindow(CTL(ID_LOCAL_BACKUP), m && m->connected && !m->lost);
     EnableWindow(CTL(ID_LOCAL_CHECK), m && m->connected);
-    EnableWindow(CTL(ID_LOCAL_VERIFY), m && m->connected);
-    EnableWindow(CTL(ID_LOCAL_OPEN), m && m->connected);
-    EnableWindow(CTL(ID_LOCAL_COMPRESS), m && m->connected && !m->secondary);
-    EnableWindow(CTL(ID_LOCAL_TEST), m && (m->connected || m->test_waiting) && !m->secondary && !m->lost);
-    EnableWindow(CTL(ID_LOCAL_CHANGED), m != NULL);
-    EnableWindow(CTL(ID_LOCAL_EDIT), m != NULL);
-    EnableWindow(CTL(ID_LOCAL_LOST), m != NULL);
-    set_text_if(ID_LOCAL_LOST, m && m->lost ? T(L"Found it") : T(L"Mark lost or broken..."), &changed);
-    SendMessageW(CTL(ID_LOCAL_PARALLEL), BM_SETCHECK, bd_option_get(g_cat, "parallel_copies") > 0 ? BST_CHECKED : BST_UNCHECKED, 0);
 
     EnableWindow(CTL(ID_STAR_ADD), r && st == 0);
     int sr = lv_selected(ID_STAR_LIST), has_star = sr >= 0 && sr < g_star_nrows;
@@ -22144,6 +22127,39 @@ static void db_more(void)
     if (cmd > 0 && cmd != ID_DB_MORE) page_command(cmd, BN_CLICKED);
 }
 
+/* Local backups' More: the selected drive's rarer commands, then those for
+ * every drive. While a job runs, only what reads (reads_while_busy). */
+static void local_more(void)
+{
+    int lr = lv_selected(ID_LOCAL_LIST);
+    const media_row *d = lr >= 0 && lr < g_local_n ? &g_local_rows[lr] : NULL;
+    int busy = g_busy != 0;
+#define LM_ON(c) (((c) && !busy) ? 0 : MF_GRAYED)
+    HMENU m = CreatePopupMenu();
+    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected), ID_LOCAL_VERIFY, T(L"Check copies not checked lately"));
+    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected), ID_LOCAL_OPEN, T(L"Open in Explorer"));
+    AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_CHANGED, T(L"Changed since its last backup..."));
+    AppendMenuW(m, MF_STRING | LM_ON(d && (d->connected || d->test_waiting) && !d->secondary && !d->lost), ID_LOCAL_TEST,
+                T(L"Test the drive..."));
+    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected && !d->secondary), ID_LOCAL_COMPRESS, T(L"Compress copies..."));
+    AppendMenuW(m, MF_STRING | (d ? 0 : MF_GRAYED), ID_LOCAL_EDIT, T(L"Name and where it is kept..."));
+    AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_LOST, d && d->lost ? T(L"Found it") : T(L"Mark lost or broken..."));
+    AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(m, MF_STRING | LM_ON(1), ID_LOCAL_ALL, T(L"Back up to every plugged-in drive"));
+    AppendMenuW(m, MF_STRING | LM_ON(1) | (bd_option_get(g_cat, "parallel_copies") > 0 ? MF_CHECKED : 0), ID_LOCAL_PARALLEL,
+                T(L"Back up to several drives at once"));
+    AppendMenuW(m, MF_STRING, ID_LOCAL_STATUS, T(L"Status of every drive..."));
+    AppendMenuW(m, MF_STRING, ID_LOCAL_RISK, T(L"Files at risk..."));
+#undef LM_ON
+    RECT r;
+    GetWindowRect(CTL(ID_LOCAL_MORE), &r);
+    int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, 0, g_main, NULL);
+    DestroyMenu(m);
+    if (cmd <= 0 || cmd == ID_LOCAL_MORE) return;
+    if (busy && !reads_while_busy(cmd)) return; /* greyed anyway */
+    page_command(cmd, BN_CLICKED);
+}
+
 static void page_command(int id, int code)
 {
     int r = -1;
@@ -22180,6 +22196,7 @@ static void page_command(int id, int code)
     case ID_NEXT_REFRESH: menu_command(ID_M_REFRESH); break; /* the drives looked for again, then the preview */
 
     case ID_LOCAL_ADD: add_disk(); break;
+    case ID_LOCAL_MORE: local_more(); break;
     case ID_LOCAL_STATUS: cmd_table(TABLE_DRIVES); break;
     case ID_LOCAL_PARALLEL: settings_command(ID_MENU_PARALLEL); break;
     case ID_LOCAL_BACKUP:
@@ -25739,14 +25756,15 @@ static void create_children(HWND hwnd)
     g_main = hwnd;
     /* The & letters (Alt+letter) differ from each other and from the
      * menus' in every language. */
-    g_buttons[0] = make_button(T(L"&Add backup root..."), ID_BTN_ADD);
-    g_buttons[1] = make_button(T(L"&Scan now"), ID_BTN_SCAN);
-    g_buttons[2] = make_button(T(L"&Back up..."), ID_BTN_BACKUP);
-    g_buttons[3] = make_button(T(L"&Check drive..."), ID_BTN_CHECK);
-    g_buttons[4] = make_button(T(L"&Restore..."), ID_BTN_RESTORE);
-    g_buttons[5] = make_button(T(L"&Drives..."), ID_BTN_DRIVES);
-    g_buttons[6] = make_button(T(L"Settin&gs..."), ID_BTN_SECURITY);
-    g_buttons[7] = make_button(T(L"Files at ris&k..."), ID_BTN_RISK);
+    /* Add backup root... is on the Files tab and in the Tools menu, and the
+     * banner offers it while there is none (UX review 0.20.0, 6). */
+    g_buttons[0] = make_button(T(L"&Scan now"), ID_BTN_SCAN);
+    g_buttons[1] = make_button(T(L"&Back up..."), ID_BTN_BACKUP);
+    g_buttons[2] = make_button(T(L"&Check drive..."), ID_BTN_CHECK);
+    g_buttons[3] = make_button(T(L"&Restore..."), ID_BTN_RESTORE);
+    g_buttons[4] = make_button(T(L"&Drives..."), ID_BTN_DRIVES);
+    g_buttons[5] = make_button(T(L"Settin&gs..."), ID_BTN_SECURITY);
+    g_buttons[6] = make_button(T(L"Files at ris&k..."), ID_BTN_RISK);
     /* What the files' state is, each drive, and what to look at first. */
     create_panels(hwnd);
 

@@ -103,6 +103,7 @@ lacks("clean drive" "${ERR}" "not closed properly")
 # A half-written file left on the drive, an hour old and more.
 file(GLOB uuid_dirs LIST_DIRECTORIES true "${drive}/BRODALF/*")
 list(FILTER uuid_dirs EXCLUDE REGEX "-drive-test$")
+list(FILTER uuid_dirs EXCLUDE REGEX "/READ ME\\.txt$")
 list(GET uuid_dirs 0 dir)
 set(left "${dir}/src/gone.txt.brodalf-tmp")
 file(WRITE "${left}" "half a copy")

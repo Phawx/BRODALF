@@ -1381,8 +1381,14 @@ static class Shots {
                 IntPtr d = WaitDialog(8000, IntPtr.Zero);
                 if (d == IntPtr.Zero) break;
                 string name = null;
+                // Windows may hide the .html of the name (known extensions
+                // hidden), so the save is told by its title too.
+                bool isSave = Text(d).IndexOf("recovery sheet", StringComparison.OrdinalIgnoreCase) >= 0;
                 foreach (IntPtr c in Children(d))
-                    if (ClassOf(c) == "Edit" && Text(c).EndsWith(".html", StringComparison.OrdinalIgnoreCase)) name = Text(c);
+                    if (ClassOf(c) == "Edit" && (Text(c).EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+                                                 (isSave && Text(c).IndexOf("recovery sheet", StringComparison.OrdinalIgnoreCase) >= 0)))
+                        name = Text(c);
+                if (name == null && isSave) name = "";
                 if (name != null) {
                     seen = true;
                     Shot(d, "tab-5-recovery-sheet-save-dialog");
@@ -1403,7 +1409,20 @@ static class Shots {
             WaitIdle("tab-5-recovery-sheet-saves-in-documents-after", 20000);
         });
         DialogStep("tab-5-encrypt-the-database-file", "ID_ENC_CATALOG", true);
-        DialogStep("tab-5-set-up-an-encrypted-drive", "ID_ENC_DRIVE", true);
+        // Set up an encrypted drive...: the same list of drives as Set up
+        // a drive... (UX review 13), with encryption ticked when one is set up.
+        Step("tab-5-set-up-an-encrypted-drive", delegate {
+            Click("ID_ENC_DRIVE");
+            if (!WaitMenu(8000)) {
+                IntPtr d = TopDialog();
+                Fail("no list of drives came up for Set up an encrypted drive..." + (d != IntPtr.Zero ? ": a dialog did" : ""));
+                if (d != IntPtr.Zero) { Shot(d, "tab-5-set-up-an-encrypted-drive-no-menu"); Dismiss(d); }
+                return;
+            }
+            ShotWithMenus("tab-5-set-up-an-encrypted-drive");
+            CloseMenus();
+            WaitIdle("tab-5-set-up-an-encrypted-drive-after", 20000);
+        }, CloseMenus);
         DialogStep("tab-5-encrypt-a-folder", "ID_ENC_PICK", true);
         WrongPassphrase();
         ChangePassphrase();

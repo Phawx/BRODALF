@@ -332,7 +332,7 @@ typedef struct {
 } lang_entry;
 
 static lang_entry *g_tr;  /* open addressing, a power of two long */
-static size_t g_tr_cap;
+static size_t g_tr_cap, g_tr_used;
 static int g_plural_gt1;   /* "one" also for 0, as in French */
 static int g_lang;         /* the language in use, in g_langs */
 static int g_lang_choice;  /* what View > Language says: -1 like Windows */
@@ -414,11 +414,11 @@ static void lang_add(wchar_t *id, wchar_t *one, wchar_t *more)
 {
     if (!g_tr) {
         g_tr_cap = 4096;
+        g_tr_used = 0;
         g_tr = calloc(g_tr_cap, sizeof(*g_tr));
         if (!g_tr) return;
     }
-    static size_t used;
-    if ((used + 1) * 4 > g_tr_cap * 3) return; /* far more than BRODALF has */
+    if ((g_tr_used + 1) * 4 > g_tr_cap * 3) return; /* far more than BRODALF has */
     size_t i = lang_hash(id) & (g_tr_cap - 1);
     while (g_tr[i].id) {
         if (wcscmp(g_tr[i].id, id) == 0) return; /* the first one counts */
@@ -427,7 +427,7 @@ static void lang_add(wchar_t *id, wchar_t *one, wchar_t *more)
     g_tr[i].id = id;
     g_tr[i].str[0] = one;
     g_tr[i].str[1] = more;
-    used++;
+    g_tr_used++;
 }
 
 /* One string of a .po file, from its opening quote; the end of the line
@@ -580,6 +580,38 @@ static void lang_load(void)
     HGLOBAL h = r ? LoadResource(NULL, r) : NULL;
     const char *data = h ? LockResource(h) : NULL;
     if (data) lang_parse(data, SizeofResource(NULL, r));
+}
+
+/* A few lines in another language than the window's, for what is said
+ * when the language is changed (UX review 0.20.0, 16): the window's own
+ * table is put aside while that language's is read. out[i]: a copy of
+ * in[i] in it (English where it has none), or NULL; free them. */
+static void lang_other(int lang, const wchar_t *const *in, wchar_t **out, int n)
+{
+    lang_entry *keep = g_tr;
+    size_t keep_cap = g_tr_cap, keep_used = g_tr_used;
+    int keep_plural = g_plural_gt1;
+    g_tr = NULL;
+    g_tr_cap = 0;
+    if (lang >= 0 && lang < N_LANGS && g_langs[lang].res) {
+        HRSRC r = FindResourceW(NULL, MAKEINTRESOURCEW(g_langs[lang].res), MAKEINTRESOURCEW(10) /* RT_RCDATA */);
+        HGLOBAL h = r ? LoadResource(NULL, r) : NULL;
+        const char *data = h ? LockResource(h) : NULL;
+        if (data) lang_parse(data, SizeofResource(NULL, r));
+    }
+    for (int i = 0; i < n; i++) out[i] = _wcsdup(T(in[i]));
+    if (g_tr) {
+        for (size_t i = 0; i < g_tr_cap; i++) {
+            free(g_tr[i].id);
+            free(g_tr[i].str[0]);
+            free(g_tr[i].str[1]);
+        }
+        free(g_tr);
+    }
+    g_tr = keep;
+    g_tr_cap = keep_cap;
+    g_tr_used = keep_used;
+    g_plural_gt1 = keep_plural;
 }
 
 /* A dialog from brodalf.rc: its title and the text of its buttons, check
@@ -2066,14 +2098,56 @@ static void theme_apply(void)
 
 /* View > Language. It takes effect the next time BRODALF starts, since
  * most of the window's text is set once, when it is made. */
+static int g_restart; /* start BRODALF again, on the same database, once it has closed */
+static HRESULT task_dialog(const TASKDIALOGCONFIG *tc, int *button, int *radio, BOOL *verified);
+
 static void lang_choose(int choice)
 {
     const wchar_t *code = choice >= 0 ? g_langs[choice].code : L"";
     RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"Language", REG_SZ, code, (DWORD)((wcslen(code) + 1) * sizeof(wchar_t)));
     int now = choice >= 0 ? choice : lang_windows();
     g_lang_choice = choice;
-    if (now != g_lang)
-        MessageBoxW(g_main, T(L"BRODALF shows the new language the next time you open it."), APP_NAME, MB_ICONINFORMATION);
+    if (now == g_lang) return;
+    /* Said in the new language, with a restart when nothing is running
+     * (UX review 0.20.0, 16). */
+    int can = !g_busy && !g_ui_depth;
+    static const wchar_t *const words[] = {
+        N_(L"BRODALF shows the new language once it starts again."),
+        N_(L"It closes and opens again on the same database."),
+        N_(L"BRODALF shows the new language the next time you open it."),
+        N_(L"Restart now"),
+        N_(L"Later"),
+        N_(L"OK"),
+    };
+    wchar_t *w[6];
+    lang_other(now, words, w, 6);
+    if (!w[0] || !w[1] || !w[2] || !w[3] || !w[4] || !w[5]) {
+        for (int i = 0; i < 6; i++) free(w[i]);
+        MessageBoxW(g_main, T(words[2]), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    TASKDIALOG_BUTTON b[2] = {{4500, w[3]}, {4501, w[4]}};
+    TASKDIALOG_BUTTON ok[1] = {{IDOK, w[5]}};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_INFORMATION_ICON;
+    tc.pszMainInstruction = can ? w[0] : w[2];
+    tc.pszContent = can ? w[1] : NULL;
+    tc.cButtons = can ? 2 : 1;
+    tc.pButtons = can ? b : ok;
+    tc.nDefaultButton = can ? 4500 : IDOK;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) MessageBoxW(g_main, w[2], APP_NAME, MB_ICONINFORMATION);
+    for (int i = 0; i < 6; i++) free(w[i]);
+    if (can && pressed == 4500 && !g_busy && !g_ui_depth) {
+        g_restart = 1;
+        PostMessageW(g_main, WM_CLOSE, 0, 0); /* it saves first */
+    }
 }
 
 static void theme_choose(int choice)
@@ -6524,6 +6598,7 @@ static int close_now(HWND hwnd)
 {
     if (!save_before_close(SAVE_CLOSING_APP, 1)) {
         g_close_after = 0;
+        g_restart = 0;
         return 0;
     }
     DestroyWindow(hwnd);
@@ -26833,6 +26908,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (g_busy) {
+            g_restart = 0; /* a job started since Restart now: no restart */
             static const wchar_t *ask[] = {N_(L"Stop looking for drives and close?"), N_(L"Stop the scan and close?"),
                                            N_(L"Stop the backup and close?"), N_(L"Stop the check and close?"),
                                            N_(L"Stop the restore and close?"), N_(L"Stop checking the copies and close?"),
@@ -26851,6 +26927,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (g_ui_depth) {
+            g_restart = 0;
             /* No job runs: a question or a window of BRODALF's is open
              * (UX review 29). Said over it, and it comes to the front. */
             HWND open = GetLastActivePopup(hwnd);
@@ -28188,6 +28265,27 @@ static int shadow_helper(const wchar_t *out, const wchar_t *list, const wchar_t 
     return got < 0 ? 1 : 0;
 }
 
+/* Restart now (View > Language): BRODALF again, on the database that was
+ * open, once this one has closed it (its lock with it). */
+static void restart_self(void)
+{
+    wchar_t exe[MAX_PATH * 2], line[MAX_PATH * 5];
+    DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH * 2);
+    if (!n || n >= MAX_PATH * 2) return;
+    if (g_cat_path[0]) swprintf(line, MAX_PATH * 5, L"\"%ls\" \"%ls\"", exe, g_cat_path);
+    else swprintf(line, MAX_PATH * 5, L"\"%ls\"", exe);
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    memset(&si, 0, sizeof(si));
+    si.cb = sizeof(si);
+    if (CreateProcessW(exe, line, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        bd_applog("started again to show the new language");
+    } else
+        bd_applog("could not start again to show the new language");
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
 {
     (void)prev;
@@ -28298,7 +28396,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         goal_join();
         if (bd_catalog_save_all(g_cat) != BD_OK) bd_applog("the database could not be saved as BRODALF closed: %s", bd_catalog_error(g_cat));
         bd_catalog_close(g_cat);
+        g_cat = NULL;
     }
+    if (g_restart) restart_self();
     CoUninitialize();
     return 0;
 }

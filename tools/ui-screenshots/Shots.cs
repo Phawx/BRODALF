@@ -810,7 +810,9 @@ static class Shots {
     static void DialogStep(string name, string id, bool button) {
         Step(name, delegate {
             if (button) Click(id); else Command(id);
-            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            // Windows' folder picker can take more than 8 seconds to come up
+            // the first time on a CI runner, so this waits longer.
+            IntPtr d = WaitDialog(20000, IntPtr.Zero);
             if (d == IntPtr.Zero) {
                 Fail("no dialog came up for " + name + " (" + id + ")" + (Windows("#32768").Count > 0 ? ": a menu did" : ""));
                 Shot(main, name + "-no-dialog");
@@ -2044,7 +2046,14 @@ static class Shots {
         SetText(box, dest);
         Thread.Sleep(500);
         Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-        if (!WaitGone(d, 2500) && N.IsWindow(d)) Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+        // A folder that is already there is only gone into by the first OK,
+        // and its name may stay in the box: with the box empty, OK chooses
+        // the folder the picker is in, which is dest by then.
+        for (int i = 0; i < 2 && !WaitGone(d, 3000) && N.IsWindow(d); i++) {
+            if (N.IsWindow(box)) SetText(box, "");
+            Thread.Sleep(300);
+            Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+        }
     }
 
     // A restore: the folder picker is pointed at dest.

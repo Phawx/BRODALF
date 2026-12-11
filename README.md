@@ -19,7 +19,19 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.20.0** (2026-12-11) fixes what a review of 0.19.0 found:
+Version **0.21.0** (2026-12-11) fixes what a review of 0.20.0 found:
+after the first drive the window says to set up a second one instead of
+leading to a dead end; a drive too small to hold anything past the space
+kept for the database is called that at setup, in the preview, the
+backup and `need`; a first recovery key no longer mentions an old one,
+and the key and a new passphrase go to the drives plugged in; drive setup
+backs up by default; dialogs name their buttons in the app's language;
+fewer buttons, a one-question restore and text that is not cut off; and
+the command line keeps "is plugged in at" off standard output and finds
+plugged-in drives for `need` and `status`. None of it has been tried on a
+real Windows PC yet.
+
+0.20.0 (2026-12-11) fixes what a review of 0.19.0 found:
 each separate physical drive is a place of its own (folders on one disk
 count once, and BRODALF never asks where a drive is kept); Esc asks
 before it stops a job; the command line no longer shows copies never
@@ -1422,6 +1434,30 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.21.0 (2026-12-11): the fixes from the 0.20.0 UX review that the
+  owner said yes to (all 20; keyboard and screen-reader reach of the
+  painted panels stays declined, and no step asks where a drive is
+  kept). After one drive: Set up another drive... when no drive you have
+  would help; Files at risk without the goal (Change goal... opens
+  Settings). A drive whose free space is at or below reserve_mb: told at
+  setup, "nothing will fit" in the preview, "nothing fits after the space
+  kept for the database" in a backup, skipped by `need` and Which drive
+  to plug in. Recovery key: a first key's own message; key and new
+  passphrase written to plugged-in drives; recover says when a copy is
+  from before the key. The window: back up by default after setup, the
+  test second; task dialog buttons in the app's language; four buttons
+  on Local backups with More; wrapping and tooltips for cut text; one
+  restore question with Keep both; "copies; N not checked yet"; the new
+  language announced in itself with Restart now; no Which database
+  question at the very first start; a short Encryption intro. The
+  command line: bare `brodalf-cli` lists six commands and exits 0; "is
+  plugged in at" on standard error; `need` and `status` find plugged-in
+  drives; the many-files-changed warning once, naming the drive; ROOT/PATH
+  restore under the root's name; folder counts, "in 1 place", "will back
+  up" (tests/cli_ux_020.py). German says "Mit Stern" for starred files.
+  The database format is unchanged: 0.20.0's command line was seen
+  scanning, checking and backing up a database 0.21.0 saved, and 0.21.0
+  then restoring every file as it was.
 - v0.20.0 (2026-12-11): the fixes from the 0.19.0 UX review that the
   owner said yes to (all but keyboard and screen-reader reach of the
   painted panels). Places: each separate physical drive is a place, by
@@ -1719,6 +1755,13 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.21.0 (built by CI; the window app driven by its
+test run on a CI runner, never on a real PC): a real USB stick smaller
+than the space kept for the database, set up in the window; Restart now
+after a language change; the task dialogs' renamed buttons in a German or
+Spanish Windows; the one-question restore with Keep both over real files;
+and the window's new texts read in German and Spanish by a speaker.
 
 Everything new in 0.20.0 (built by CI; the window app driven by its
 test run on a CI runner, never on a real PC): Eject after a backup to a

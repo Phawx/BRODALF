@@ -716,12 +716,25 @@ static void fit_dialog_text(HWND dlg)
         int h = c[i].r.bottom - c[i].r.top;
         int dy = fit_text_h(c[i].h, text, c[i].r.right - c[i].r.left - pad, flags) - h;
         if (dy <= 0) continue;
+        /* What is under it moves down, and so does what is under that,
+         * column by column, so nothing moves onto something that stays. */
         int under = c[i].r.bottom;
         c[i].r.bottom += dy;
-        for (int j = 0; j < n; j++) {
-            if (j == i || c[j].row || c[j].r.top < under - 1) continue;
-            if (c[j].r.left >= c[i].r.right || c[j].r.right <= c[i].r.left) continue; /* another column */
-            OffsetRect(&c[j].r, 0, dy);
+        char moved[160] = {0};
+        moved[i] = 1;
+        for (int again = 1; again;) {
+            again = 0;
+            for (int j = 0; j < n; j++) {
+                if (moved[j] || c[j].row || c[j].r.top < under - 1) continue;
+                for (int k = 0; k < n; k++) {
+                    if (!moved[k] || c[j].r.left >= c[k].r.right || c[j].r.right <= c[k].r.left) continue;
+                    if (k != i && c[j].r.top < c[k].r.top - dy) continue; /* above what moved */
+                    OffsetRect(&c[j].r, 0, dy);
+                    moved[j] = 1;
+                    again = 1;
+                    break;
+                }
+            }
         }
     }
     int above = 0, bottom = 0;

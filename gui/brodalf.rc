@@ -54,10 +54,10 @@ BEGIN
     CONTROL "Let other programs come first while a job runs", IDC_SET_LOWPRI, "Button", BS_AUTOCHECKBOX | BS_MULTILINE | WS_GROUP | WS_TABSTOP, 242, 82, 210, 18
     LTEXT "Space kept free on each drive for the database's copies:", -1, 242, 104, 210, 18
     COMBOBOX IDC_SET_RESERVE, 242, 122, 100, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON "What to leave out in every backup root...", IDC_SET_SKIP, 242, 142, 210, 14
+    PUSHBUTTON "What to leave out... (takes effect now)", IDC_SET_SKIP, 242, 142, 210, 14
     LTEXT "Passphrase", IDC_SET_HEAD_PASS, 236, 166, 216, 10
     LTEXT "", IDC_SET_PASS_STATE, 242, 180, 210, 18
-    PUSHBUTTON "Set a passphrase...", IDC_SET_PASS, 242, 200, 140, 14
+    PUSHBUTTON "Set a passphrase... (takes effect now)", IDC_SET_PASS, 242, 200, 210, 14
     CONTROL "Encrypt the database file", IDC_SET_ENC_CAT, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 242, 218, 210, 10
     CONTROL "Don't keep the passphrase in memory; ask when needed", IDC_SET_LOCK, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 242, 232, 210, 10
     DEFPUSHBUTTON "OK", IDOK, 348, 256, 50, 14
@@ -91,25 +91,24 @@ BEGIN
     PUSHBUTTON "Cancel", IDCANCEL, 338, 284, 54, 14
 END
 
-IDD_RISK DIALOGEX 0, 0, 420, 314
+IDD_RISK DIALOGEX 0, 0, 420, 330
 STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Files at risk"
 FONT 9, "Segoe UI", 0, 0, 1
 BEGIN
     LTEXT "", IDC_RISK_SUMMARY, 8, 8, 404, 30
-    LTEXT "Keep", -1, 8, 44, 34, 10
-    EDITTEXT IDC_RISK_COPIES, 44, 42, 22, 13, ES_NUMBER
-    LTEXT "copies of every file, in", -1, 70, 44, 88, 10
-    EDITTEXT IDC_RISK_PLACES, 160, 42, 22, 13, ES_NUMBER
-    LTEXT "different places.", -1, 186, 44, 64, 10
-    PUSHBUTTON "Apply", IDC_RISK_APPLY, 254, 41, 50, 14
-    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (Drives...) count as one.", -1, 8, 60, 404, 18
-    LTEXT "The drives that would fix the most, best first:", -1, 8, 82, 284, 10
-    PUSHBUTTON "Back up to it", IDC_RISK_BACKUP, 296, 78, 116, 14
-    CONTROL "", IDC_RISK_HELP, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 94, 404, 56
-    LTEXT "Files below your goal, fewest copies first:", IDC_RISK_FILES_TEXT, 8, 156, 404, 10
-    CONTROL "", IDC_RISK_FILES, "SysListView32", LVS_REPORT | LVS_SINGLESEL | WS_BORDER | WS_TABSTOP, 8, 168, 404, 120
-    DEFPUSHBUTTON "Close", IDCANCEL, 362, 294, 50, 14
+    LTEXT "Copies of every file to keep:", -1, 8, 44, 150, 10
+    EDITTEXT IDC_RISK_COPIES, 160, 42, 22, 13, ES_NUMBER
+    LTEXT "Different places they must be in:", -1, 8, 60, 150, 10
+    EDITTEXT IDC_RISK_PLACES, 160, 58, 22, 13, ES_NUMBER
+    PUSHBUTTON "Apply", IDC_RISK_APPLY, 190, 57, 50, 14
+    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (Drives...) count as one.", -1, 8, 76, 404, 18
+    LTEXT "The drives that would fix the most, best first:", -1, 8, 98, 284, 10
+    PUSHBUTTON "Back up to it", IDC_RISK_BACKUP, 296, 94, 116, 14
+    CONTROL "", IDC_RISK_HELP, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 110, 404, 56
+    LTEXT "Files below your goal, fewest copies first:", IDC_RISK_FILES_TEXT, 8, 172, 404, 10
+    CONTROL "", IDC_RISK_FILES, "SysListView32", LVS_REPORT | LVS_SINGLESEL | WS_BORDER | WS_TABSTOP, 8, 184, 404, 120
+    DEFPUSHBUTTON "Close", IDCANCEL, 362, 310, 50, 14
 END
 
 IDD_SKIP DIALOGEX 0, 0, 300, 250

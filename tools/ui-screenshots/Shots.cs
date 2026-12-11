@@ -444,6 +444,10 @@ static class Shots {
         return dui && !shell;
     }
 
+    // One of BRODALF's messages (OK, or OK and Cancel), which it shows as a
+    // task dialog (UX review 26): answered with Yes, never with a question's button.
+    static bool IsMessage(IntPtr h) { return N.GetProp(h, "BrodalfOk") != IntPtr.Zero; }
+
     static List<IntPtr> Windows(string cls) {
         List<IntPtr> l = new List<IntPtr>();
         if (proc == null) return l;
@@ -496,8 +500,16 @@ static class Shots {
 
     // Say yes to one of BRODALF's questions: Yes on a message box, or the
     // yes button of a task dialog (BRODALF gives it the ID IDYES). With no
-    // yes to press: OK if ok, else close it as Dismiss does.
+    // yes to press: OK if ok, else close it as Dismiss does. BRODALF shows
+    // its messages as task dialogs too (UX review 26), marked "BrodalfOk":
+    // their yes is OK, since a task dialog closes on any ID it is sent
+    // and a message with OK and Cancel takes any other for Cancel.
     static void Yes(IntPtr d, bool ok) {
+        if (IsMessage(d)) {
+            if (ok) { ClickTask(d, IDOK); if (WaitGone(d, 1500)) return; }
+            Dismiss(d);
+            return;
+        }
         if (IsTaskDialog(d)) {
             ClickTask(d, IDYES);
             if (WaitGone(d, 1500)) return;
@@ -1999,7 +2011,43 @@ static class Shots {
         if (shots == 0) Log(name + ": over before it could be captured running");
     }
 
-    // A restore: the folder picker is pointed at dest (it has no box to type in).
+    // A folder picker: Windows' own (the one Explorer's dialogs use, UX
+    // review 39), or its old folder tree where that cannot be made.
+    static bool IsFolderPicker(IntPtr d) {
+        foreach (IntPtr c in Children(d)) {
+            string cls = ClassOf(c);
+            if (cls == "SysTreeView32" || cls == "DUIViewWndClassName") return true;
+        }
+        return false;
+    }
+
+    // Choose dest in a folder picker: typed in its folder box (in the
+    // combo box with the ID 1148, or an edit box with the ID 1152) and OK;
+    // if that only went into the folder, OK again chooses it. The old tree
+    // has no box: it is pointed at dest.
+    static void PickFolder(IntPtr d, string dest) {
+        IntPtr box = IntPtr.Zero;
+        foreach (IntPtr c in Children(d)) {
+            int id = N.GetDlgCtrlID(c);
+            string cls = ClassOf(c);
+            if (cls == "Edit" && (id == 1152 || N.GetDlgCtrlID(N.GetParent(c)) == 1148)) { box = c; break; }
+        }
+        if (box == IntPtr.Zero) {
+            using (Remote rm = new Remote(proc.Id)) {
+                rm.Write(0, Encoding.Unicode.GetBytes(dest + "\0"));
+                Send(d, BFFM_SETSELECTIONW, (IntPtr)1, rm.At(0));
+            }
+            Thread.Sleep(800);
+            Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+            return;
+        }
+        SetText(box, dest);
+        Thread.Sleep(500);
+        Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+        if (!WaitGone(d, 2500) && N.IsWindow(d)) Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+    }
+
+    // A restore: the folder picker is pointed at dest.
     // Restore one deleted file from Tools > Restore what is selected...: the
     // first question offers to put it back where it was, which this takes.
     // The file must then be back in its folder, with no folder picker asked.
@@ -2013,9 +2061,7 @@ static class Shots {
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
             bool offered = false;
             for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
-                bool picker = false;
-                foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
-                if (picker) {
+                if (IsFolderPicker(d)) {
                     Shot(d, name + "-a-folder-picker");
                     Fail(name + ": a folder picker came up although the file was to go back where it was");
                     Dismiss(d);
@@ -2024,7 +2070,7 @@ static class Shots {
                 if (IsPassphrase(d)) {
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
                     Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-                } else if (!offered && IsTaskDialog(d)) {
+                } else if (!offered && IsTaskDialog(d) && !IsMessage(d)) {
                     Shot(d, name + "-where-should-it-go");
                     ClickTask(d, 4401);
                     offered = true;
@@ -2055,20 +2101,14 @@ static class Shots {
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
             bool picked = false, planned = false;
             for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
-                bool picker = false;
-                foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
+                bool picker = IsFolderPicker(d);
                 if (IsPassphrase(d)) {
                     Shot(d, name + "-passphrase");
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
                     Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
                 } else if (picker) {
-                    using (Remote rm = new Remote(proc.Id)) {
-                        rm.Write(0, Encoding.Unicode.GetBytes(dest + "\0"));
-                        Send(d, BFFM_SETSELECTIONW, (IntPtr)1, rm.At(0));
-                    }
-                    Thread.Sleep(800);
                     Shot(d, name + "-where-to");
-                    Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+                    PickFolder(d, dest);
                     picked = true;
                 } else {
                     Shot(d, name + "-question-" + i);
@@ -2084,7 +2124,7 @@ static class Shots {
                     // do (UX review 0.19.0, 27): "Restore N files to ..."
                     // is IDYES, "Don't restore" IDNO. It marks itself.
                     if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { ClickTask(d, IDYES); planned = true; }
-                    else if (picked && IsTaskDialog(d)) ClickTask(d, Id("RB_LEAVE"));
+                    else if (picked && IsTaskDialog(d) && !IsMessage(d)) ClickTask(d, Id("RB_LEAVE"));
                     else if (picked && !IsTaskDialog(d) && N.GetDlgItem(d, IDOK) != IntPtr.Zero && N.GetDlgItem(d, IDCANCEL) != IntPtr.Zero &&
                              N.GetDlgItem(d, IDYES) == IntPtr.Zero) {
                         Fail(name + ": a question after the folder was chosen asks with OK and Cancel, not with what the buttons do");
@@ -2114,7 +2154,7 @@ static class Shots {
                 Shot(d, name + "-passphrase");
                 SetText(edit, pass);
                 Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-            } else if (IsTaskDialog(d)) {
+            } else if (IsTaskDialog(d) && !IsMessage(d)) {
                 Shot(d, name + "-question-" + i);
                 GoAhead(d, 620); // Back up anyway
             } else {

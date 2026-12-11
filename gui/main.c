@@ -75,6 +75,12 @@ static int bd_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
 #define swprintf bd_swprintf
 #define vswprintf bd_vswprintf
 
+/* Every message box in this file is shown as a task dialog (msg_box, by
+ * the questions), so it is dark in dark mode and its buttons are in the
+ * window's language (UX review 26). (MessageBoxW)(...) is Windows' own. */
+static int msg_box(HWND owner, const wchar_t *text, const wchar_t *caption, UINT flags);
+#define MessageBoxW(owner, text, caption, flags) msg_box(owner, text, caption, flags)
+
 #define COUNT_OF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
 #define APP_NAME L"BRODALF"
@@ -600,6 +606,205 @@ static void lang_dialog(HWND dlg)
     EnumChildWindows(dlg, lang_child, 0);
 }
 
+/* ---- Room for translated text ------------------------------------------
+ *
+ * lang_dialog puts a dialog's text in the language shown, but the dialog
+ * keeps the sizes made for the English, so a longer translation is cut
+ * off. These grow what is needed once the dialog has its text, in its
+ * WM_INITDIALOG (UX review 13). They only ever grow. */
+
+typedef struct {
+    HWND h;
+    RECT r, r0; /* now, and as it was */
+    int id, row; /* row: level with OK and Cancel at the bottom */
+} fit_ctl;
+
+static int fit_read(HWND dlg, fit_ctl *c, int cap)
+{
+    int n = 0;
+    for (HWND h = GetWindow(dlg, GW_CHILD); h && n < cap; h = GetWindow(h, GW_HWNDNEXT)) {
+        if (!(GetWindowLongW(h, GWL_STYLE) & WS_VISIBLE)) continue; /* the dialog itself is not shown yet */
+        c[n].h = h;
+        c[n].id = GetDlgCtrlID(h);
+        GetWindowRect(h, &c[n].r);
+        MapWindowPoints(NULL, dlg, (POINT *)&c[n].r, 2);
+        c[n].r0 = c[n].r;
+        c[n].row = 0;
+        n++;
+    }
+    return n;
+}
+
+static void fit_write(HWND dlg, fit_ctl *c, int n, int grow_w, int grow_h)
+{
+    for (int i = 0; i < n; i++) {
+        if (EqualRect(&c[i].r, &c[i].r0)) continue;
+        int same = c[i].r.right - c[i].r.left == c[i].r0.right - c[i].r0.left &&
+                   c[i].r.bottom - c[i].r.top == c[i].r0.bottom - c[i].r0.top;
+        /* Moved only: a combo box's height is its list's, so it keeps it. */
+        SetWindowPos(c[i].h, NULL, c[i].r.left, c[i].r.top, c[i].r.right - c[i].r.left, c[i].r.bottom - c[i].r.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE | (same ? SWP_NOSIZE : 0));
+    }
+    if (grow_w > 0 || grow_h > 0) {
+        RECT w;
+        GetWindowRect(dlg, &w);
+        SetWindowPos(dlg, NULL, w.left - grow_w / 2, w.top - grow_h / 2, w.right - w.left + grow_w, w.bottom - w.top + grow_h,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/* The height text needs at width w in a control's font. */
+static int fit_text_h(HWND h, const wchar_t *text, int w, UINT flags)
+{
+    HDC dc = GetDC(h);
+    HFONT f = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+    HGDIOBJ old = SelectObject(dc, f ? (HGDIOBJ)f : GetStockObject(DEFAULT_GUI_FONT));
+    RECT m = {0, 0, w > 1 ? w : 1, 0};
+    DrawTextW(dc, text, -1, &m, flags | DT_CALCRECT | DT_WORDBREAK | DT_EDITCONTROL);
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
+    return m.bottom;
+}
+
+static int fit_text_w(HWND h, const wchar_t *text)
+{
+    HDC dc = GetDC(h);
+    HFONT f = (HFONT)SendMessageW(h, WM_GETFONT, 0, 0);
+    HGDIOBJ old = SelectObject(dc, f ? (HGDIOBJ)f : GetStockObject(DEFAULT_GUI_FONT));
+    RECT m = {0, 0, 0, 0};
+    DrawTextW(dc, text, -1, &m, DT_CALCRECT | DT_SINGLELINE);
+    SelectObject(dc, old);
+    ReleaseDC(h, dc);
+    return m.right;
+}
+
+/* Every wrapping static and multi-line tick box whose text is cut off
+ * grows down to show it all, and what is under it in its column moves
+ * down as far. The OK and Cancel row at the bottom then moves down if it
+ * must, and the dialog grows to keep its margin. */
+static void fit_dialog_text(HWND dlg)
+{
+    fit_ctl c[160];
+    int n = fit_read(dlg, c, 160);
+    RECT cl;
+    GetClientRect(dlg, &cl);
+    int ok_top = INT_MAX, bottom0 = 0, above0 = 0;
+    for (int i = 0; i < n; i++)
+        if (c[i].id == IDOK || c[i].id == IDCANCEL) ok_top = min(ok_top, (int)c[i].r.top);
+    for (int i = 0; i < n; i++) {
+        if (ok_top != INT_MAX && c[i].r.top >= ok_top - 2) c[i].row = 1;
+        bottom0 = max(bottom0, (int)c[i].r.bottom);
+        if (!c[i].row) above0 = max(above0, (int)c[i].r.bottom);
+    }
+    int margin = cl.bottom - bottom0, gap = ok_top != INT_MAX ? ok_top - above0 : 0;
+    for (int i = 0; i < n; i++) {
+        wchar_t cls[16], text[2048];
+        GetClassNameW(c[i].h, cls, 16);
+        LONG st = GetWindowLongW(c[i].h, GWL_STYLE);
+        int pad = 0;
+        UINT flags = 0;
+        if (_wcsicmp(cls, L"Static") == 0) {
+            LONG k = st & SS_TYPEMASK;
+            if (k != SS_LEFT && k != SS_CENTER && k != SS_RIGHT) continue;
+            if (st & SS_NOPREFIX) flags |= DT_NOPREFIX;
+        } else if (_wcsicmp(cls, L"Button") == 0) {
+            LONG k = st & BS_TYPEMASK;
+            if (!(st & BS_MULTILINE) || (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON))
+                continue;
+            pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE);
+        } else
+            continue;
+        if (GetWindowTextW(c[i].h, text, 2048) <= 0) continue;
+        int h = c[i].r.bottom - c[i].r.top;
+        int dy = fit_text_h(c[i].h, text, c[i].r.right - c[i].r.left - pad, flags) - h;
+        if (dy <= 0) continue;
+        /* What is under it moves down, and so does what is under that,
+         * column by column, so nothing moves onto something that stays. */
+        int under = c[i].r.bottom;
+        c[i].r.bottom += dy;
+        char moved[160] = {0};
+        moved[i] = 1;
+        for (int again = 1; again;) {
+            again = 0;
+            for (int j = 0; j < n; j++) {
+                if (moved[j] || c[j].row || c[j].r.top < under - 1) continue;
+                for (int k = 0; k < n; k++) {
+                    if (!moved[k] || c[j].r.left >= c[k].r.right || c[j].r.right <= c[k].r.left) continue;
+                    if (k != i && c[j].r.top < c[k].r.top - dy) continue; /* above what moved */
+                    OffsetRect(&c[j].r, 0, dy);
+                    moved[j] = 1;
+                    again = 1;
+                    break;
+                }
+            }
+        }
+    }
+    int above = 0, bottom = 0;
+    for (int i = 0; i < n; i++)
+        if (!c[i].row) above = max(above, (int)c[i].r.bottom);
+    int row_dy = ok_top != INT_MAX ? max(0, above + gap - ok_top) : 0;
+    for (int i = 0; i < n; i++) {
+        if (c[i].row) OffsetRect(&c[i].r, 0, row_dy);
+        bottom = max(bottom, (int)c[i].r.bottom);
+    }
+    fit_write(dlg, c, n, 0, max(0, bottom + margin - cl.bottom));
+}
+
+/* A row of push buttons (ids, left to right) whose text is cut off: each
+ * gets the width its text needs, the ones after it move right, and if the
+ * row then runs into what is right of it (Close), the dialog grows wider:
+ * what reaches its right edge moves or stretches with it. */
+static void fit_button_row(HWND dlg, const int *ids, int nids)
+{
+    fit_ctl c[160];
+    int n = fit_read(dlg, c, 160), k[16], nk = 0;
+    for (int a = 0; a < nids && nk < 16; a++)
+        for (int i = 0; i < n; i++)
+            if (c[i].id == ids[a]) k[nk++] = i;
+    if (nk == 0) return;
+    RECT pr = {0, 0, 10, 0};
+    MapDialogRect(dlg, &pr); /* room beside the text, as the buttons have */
+    int gap = nk > 1 ? c[k[1]].r.left - c[k[0]].r.right : pr.right / 2;
+    int x = c[k[0]].r.left, last_right = c[k[nk - 1]].r.right, grew = 0;
+    for (int a = 0; a < nk; a++) {
+        fit_ctl *b = &c[k[a]];
+        wchar_t text[512];
+        int w = b->r.right - b->r.left;
+        if (GetWindowTextW(b->h, text, 512) > 0) {
+            int need = fit_text_w(b->h, text) + pr.right;
+            if (need > w) {
+                w = need;
+                grew = 1;
+            }
+        }
+        b->r.left = x;
+        b->r.right = x + w;
+        x += w + gap;
+    }
+    if (!grew) return;
+    RECT cl;
+    GetClientRect(dlg, &cl);
+    int side = c[k[0]].r0.left; /* the dialog's margin, the same on both sides */
+    int limit = cl.right - side, top = c[k[0]].r0.top;
+    for (int i = 0; i < n; i++) {
+        int mine = 0;
+        for (int a = 0; a < nk; a++) mine |= k[a] == i;
+        if (!mine && abs((int)c[i].r0.top - top) <= 2 && c[i].r0.left >= last_right) limit = min(limit, (int)c[i].r0.left - gap);
+    }
+    int dx = x - gap - limit;
+    if (dx > 0) {
+        int edge = cl.right - side - 2; /* where the right margin starts, less a little */
+        for (int i = 0; i < n; i++) {
+            int mine = 0;
+            for (int a = 0; a < nk; a++) mine |= k[a] == i;
+            if (mine || c[i].r0.right < edge) continue;
+            if (c[i].r0.left > cl.right / 2) OffsetRect(&c[i].r, dx, 0); /* Close, at the right */
+            else c[i].r.right += dx;                                    /* a list across the dialog */
+        }
+    }
+    fit_write(dlg, c, n, max(0, dx), 0);
+}
+
 /* A file dialog's filter from pairs of a name (translated) and a pattern. */
 static const wchar_t *file_filter(wchar_t *out, size_t n, int count, ...)
 {
@@ -693,6 +898,36 @@ static const wchar_t *count_str(int64_t v, wchar_t *buf)
     memset(&nf, 0, sizeof(nf));
     nf.NumDigits = 0;
     nf.Grouping = 3;
+    nf.lpDecimalSep = dec;
+    nf.lpThousandSep = sep;
+    nf.NegativeOrder = 1;
+    if (!GetNumberFormatEx(fmt_locale(), 0, digits, &nf, buf, COUNT_CAP)) swprintf(buf, COUNT_CAP, L"%ls", digits);
+    return buf;
+}
+
+/* A number with decimals as the language shown writes it: 2.5 or 2,5
+ * (UX review 14). group: with the thousands separator; else none, as a
+ * box to type in wants it (parse_gb reads it back). Trailing zeros after
+ * the point go: 2, not 2.0. buf holds COUNT_CAP characters; it is
+ * returned. */
+static const wchar_t *num_str(double v, int decimals, int group, wchar_t *buf)
+{
+    wchar_t digits[64], sep[8] = L",", dec[8] = L".";
+    swprintf(digits, 64, L"%.*f", decimals, v);
+    int used = decimals > 0 && wcschr(digits, L'.') ? decimals : 0;
+    size_t len = wcslen(digits);
+    while (used > 0 && digits[len - 1] == L'0') {
+        digits[--len] = 0;
+        used--;
+    }
+    if (len && digits[len - 1] == L'.') digits[--len] = 0;
+    GetLocaleInfoEx(fmt_locale(), LOCALE_STHOUSAND, sep, 8);
+    GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8);
+    NUMBERFMTW nf;
+    memset(&nf, 0, sizeof(nf));
+    nf.NumDigits = (UINT)used;
+    nf.LeadingZero = 1;
+    nf.Grouping = group ? 3 : 0;
     nf.lpDecimalSep = dec;
     nf.lpThousandSep = sep;
     nf.NegativeOrder = 1;
@@ -913,8 +1148,10 @@ static int S(int px) { return MulDiv(px, g_dpi, 96); }
  * that the window is at the system DPI, which g_dpi starts at. */
 typedef UINT(WINAPI *dpi_for_window_fn)(HWND);
 typedef BOOL(WINAPI *spi_for_dpi_fn)(UINT, UINT, PVOID, UINT, UINT);
+typedef int(WINAPI *metrics_for_dpi_fn)(int, UINT);
 static dpi_for_window_fn p_dpi_for_window;
 static spi_for_dpi_fn p_spi_for_dpi;
+static metrics_for_dpi_fn p_metrics_for_dpi;
 static int g_sys_dpi = 96; /* the DPI SystemParametersInfo's sizes are for */
 
 static void dpi_load(void)
@@ -923,6 +1160,14 @@ static void dpi_load(void)
     if (!u) return;
     p_dpi_for_window = (dpi_for_window_fn)(void (*)(void))GetProcAddress(u, "GetDpiForWindow");
     p_spi_for_dpi = (spi_for_dpi_fn)(void (*)(void))GetProcAddress(u, "SystemParametersInfoForDpi");
+    p_metrics_for_dpi = (metrics_for_dpi_fn)(void (*)(void))GetProcAddress(u, "GetSystemMetricsForDpi");
+}
+
+/* GetSystemMetrics at the window's DPI, not the system's (UX review 39). */
+static int metric(int index)
+{
+    if (p_metrics_for_dpi) return p_metrics_for_dpi(index, (UINT)g_dpi);
+    return MulDiv(GetSystemMetrics(index), g_dpi, g_sys_dpi > 0 ? g_sys_dpi : 96);
 }
 
 static int window_dpi(HWND h)
@@ -2684,7 +2929,7 @@ static int ask_verbs(HWND owner, const wchar_t *text, UINT flags, const wchar_t 
     if (!text) text = L"";
     size_t n = wcslen(text);
     wchar_t *copy = malloc((n + 1) * sizeof(wchar_t));
-    if (!copy) return MessageBoxW(owner, text, APP_NAME, flags);
+    if (!copy) return (MessageBoxW)(owner, text, APP_NAME, flags);
     memcpy(copy, text, (n + 1) * sizeof(wchar_t));
     const wchar_t *main_text = NULL, *content = copy;
     wchar_t *first = wcsstr(copy, L"\n\n"), *last = NULL;
@@ -2724,7 +2969,7 @@ static int ask_verbs(HWND owner, const wchar_t *text, UINT flags, const wchar_t 
     int pressed = IDNO;
     HRESULT hr = task_dialog(&tc, &pressed, NULL, NULL);
     free(copy);
-    if (FAILED(hr)) return MessageBoxW(owner, text, APP_NAME, flags);
+    if (FAILED(hr)) return (MessageBoxW)(owner, text, APP_NAME, flags);
     return pressed == IDYES ? IDYES : IDNO;
 }
 
@@ -2732,6 +2977,50 @@ static int ask_yn(HWND owner, const wchar_t *text, const wchar_t *caption, UINT 
 {
     (void)caption;
     return ask_verbs(owner, text, flags, NULL, NULL);
+}
+
+/* The screenshot driver presses OK on a message by its "BrodalfOk" mark. */
+static HRESULT CALLBACK msg_box_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR data)
+{
+    (void)wp;
+    (void)lp;
+    (void)data;
+    if (msg == TDN_CREATED) SetPropW(h, L"BrodalfOk", (HANDLE)1);
+    if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfOk");
+    return S_OK;
+}
+
+/* What MessageBoxW showed, as a task dialog (see the define at the top):
+ * the same text, all of it as the body as a message box shows it, the same
+ * icon, and OK or OK and Cancel with the same default, in the window's
+ * language and dark in dark mode. Returns what MessageBoxW returned; Esc is
+ * OK on a box with OK alone. Yes and No go to ask_verbs; anything else,
+ * and a failure, to Windows' own message box. */
+static int msg_box(HWND owner, const wchar_t *text, const wchar_t *caption, UINT flags)
+{
+    UINT kind = flags & MB_TYPEMASK;
+    if (kind == MB_YESNO) return ask_verbs(owner, text, flags, NULL, NULL);
+    if (kind != MB_OK && kind != MB_OKCANCEL) return (MessageBoxW)(owner, text, caption, flags);
+    TASKDIALOG_BUTTON b[2] = {{IDOK, T(L"OK")}, {IDCANCEL, T(L"Cancel")}};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = owner;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    tc.pszWindowTitle = caption ? caption : APP_NAME;
+    UINT icon = flags & MB_ICONMASK;
+    tc.pszMainIcon = icon == MB_ICONWARNING ? TD_WARNING_ICON : icon == MB_ICONERROR ? TD_ERROR_ICON
+                   : icon == MB_ICONINFORMATION ? TD_INFORMATION_ICON : NULL;
+    tc.pszContent = text && text[0] ? text : L" ";
+    tc.cButtons = kind == MB_OKCANCEL ? 2 : 1;
+    tc.pButtons = b;
+    tc.nDefaultButton = kind == MB_OKCANCEL && (flags & MB_DEFMASK) == MB_DEFBUTTON2 ? IDCANCEL : IDOK;
+    tc.pfCallback = msg_box_cb;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return (MessageBoxW)(owner, text, caption, flags);
+    if (kind == MB_OK) return IDOK;
+    return pressed == IDOK ? IDOK : IDCANCEL;
 }
 
 static void figures_free(struct figures *f);
@@ -4193,7 +4482,10 @@ static void format_left(int64_t bytes_left, double rate, wchar_t *out, size_t n)
         int mins = (int)(secs / 60 + 0.5);
         swprintf(out, n, TN(mins, L", about %d minute left", L", about %d minutes left"), mins);
     }
-    else swprintf(out, n, T(L", about %.1f hours left"), secs / 3600.0);
+    else {
+        wchar_t h[COUNT_CAP];
+        swprintf(out, n, T(L", about %ls hours left"), num_str(secs / 3600.0, 1, 1, h));
+    }
 }
 
 typedef struct { wchar_t names[300]; int n; } restore_from;
@@ -4744,11 +5036,11 @@ static DWORD WINAPI worker(LPVOID arg)
         format_bytes(st.bytes_hashed, size, 64);
         wchar_t c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP], c4[COUNT_CAP], c5[COUNT_CAP];
         if (j->in_use_only)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %ls new, %ls changed; %ls read."),
+            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from a snapshot: %ls new, %ls changed; %ls read."),
                      count_str(st.files_new, c1), count_str(st.files_changed, c2), size);
         else
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %ls files. Since the last scan: %ls new, %ls changed, %ls moved or renamed, %ls deleted; %ls read."),
-                     j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
+                     j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
@@ -5399,7 +5691,7 @@ static void set_busy(int busy)
  * what holds up a shutdown, and for the note after one cut a job short. */
 static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(L"Scanning your backup roots..."),
                                        N_(L"Backing up..."), N_(L"Checking every copy on the drive..."), N_(L"Restoring..."),
-                                       N_(L"Checking copies not checked lately..."), N_(L"Reading files that are in use from a shadow copy..."),
+                                       N_(L"Checking copies not checked lately..."), N_(L"Reading files that are in use from a snapshot..."),
                                        N_(L"Compressing the copies on the drive..."), N_(L"Testing the drive..."),
                                        N_(L"Saving your changes and updating the figures...")};
 
@@ -5431,7 +5723,7 @@ static void start_next_job(void)
     /* A job of its own ends the offer to read back the last backup; a
      * save of a change made in the window does not. */
     if (j->kind != JOB_REFRESH) show_read_back(0);
-    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking for silent damage: reading every file again...")
+    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking files for damage that shows no error: reading every file again...")
                           : j->kind == JOB_COMPRESS && !j->compress_on ? T(L"Making the copies on the drive whole again...")
                           : j->kind == JOB_REFRESH && j->pr ? T(L"Working out what to back up...")
                           : j->kind == JOB_REFRESH && !j->saving ? T(L"Updating the figures for your drives and files...")
@@ -6175,7 +6467,9 @@ static LONG WINAPI on_crash(EXCEPTION_POINTERS *ep)
         GetModuleFileNameW(mod, name, MAX_PATH);
     const wchar_t *base = wcsrchr(name, L'\\');
     wchar_t what[512];
-    swprintf(what, 512, T(L"BRODALF crashed (exception 0x%08lX in %ls at +0x%llx)."),
+    /* Plain words first; the code is for the developers (UX review 39). */
+    swprintf(what, 512, T(L"BRODALF ran into a fault it cannot recover from and has to close.\n\nFor the developers: exception "
+                          L"0x%08lX in %ls at +0x%llx."),
              (unsigned long)ep->ExceptionRecord->ExceptionCode, base ? base + 1 : name,
              (unsigned long long)((uintptr_t)addr - (uintptr_t)mod));
     report_error(NULL, what);
@@ -7989,7 +8283,7 @@ static void kv_fit_cols(HWND lv, int cap)
         if (w > w0) w0 = w;
     }
     if (w0 > rc.right * cap / 100) w0 = rc.right * cap / 100;
-    int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? GetSystemMetrics(SM_CXVSCROLL) : 0;
+    int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? metric(SM_CXVSCROLL) : 0;
     ListView_SetColumnWidth(lv, 0, w0);
     int w1 = rc.right - w0 - bar;
     ListView_SetColumnWidth(lv, 1, w1 > S(40) ? w1 : S(40));
@@ -8421,7 +8715,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              (long long)ms.copies_never_read);
     if (ms.catalog_revision) {
         format_time_ms(ms.catalog_written_ms, when, 64);
-        wadd(t, T(L"%ls    Database copy on it: revision %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
+        wadd(t, T(L"%ls    Database copy on it: version %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
     }
     if (ms.catalog_failed_ms) {
         format_time_ms(ms.catalog_failed_ms, when, 64);
@@ -8548,7 +8842,7 @@ static void drive_form(HWND lv, const drive_snap *d)
                        (long long)ms.copies_never_read);
             if (ms.catalog_revision) {
                 format_time_ms(ms.catalog_written_ms, when, 64);
-                kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Revision %lld, written %ls"), (long long)ms.catalog_revision, when);
+                kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Version %lld of the database, written %ls"), (long long)ms.catalog_revision, when);
             } else
                 kv_row(lv, KV_FACT, T(L"Database copy"), L"%ls", T(L"None known: the next backup to it puts one there"));
             if (ms.catalog_failed_ms) {
@@ -8696,7 +8990,11 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == IDOK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
-            if (!g_edit_name[0]) { MessageBeep(MB_ICONWARNING); return TRUE; }
+            if (!g_edit_name[wcsspn(g_edit_name, L" \t")]) { /* said, not only a beep (UX review 39) */
+                MessageBoxW(dlg, T(L"The name cannot be empty. Type one first."), APP_NAME, MB_ICONINFORMATION);
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                return TRUE;
+            }
             EndDialog(dlg, IDOK);
             return TRUE;
         }
@@ -9004,9 +9302,9 @@ static void update_drives_label(void)
                 swprintf(w->title, 200, TN(n, L"%lld file in your backup roots changed without its date changing",
                                            L"%lld files in your backup roots changed without their dates changing"), n);
                 swprintf(w->text, 900, L"%ls",
-                         TN(n, L"The check for silent damage found it changed although its size and time did not: damage, or a program that keeps its "
+                         TN(n, L"The damage check found it changed although its size and time did not: damage, or a program that keeps its "
                                L"dates? Back up this version if the change is yours, or restore the good copy from a backup drive.",
-                            L"The check for silent damage found them changed although their size and time did not: damage, or a program that keeps "
+                            L"The damage check found them changed although their size and time did not: damage, or a program that keeps "
                             L"their dates? Back up the new versions of the changes that are yours, and restore the good copies of the others."));
                 warn_button(w, 0, WA_DAMAGED, 0, L"%ls", TN(n, L"Show it", L"Show them"));
             }
@@ -9406,26 +9704,27 @@ static void risk_fill(HWND dlg)
     bd_risk_stats st;
     risk_figures(&t, &st);
 
-    wchar_t text[1024], size[64];
+    wchar_t text[1024], size[64], c1[COUNT_CAP], c2[COUNT_CAP]; /* counts with the thousands separator (UX review 14) */
     format_bytes(st.bytes_at_risk, size, 64);
     if (g_risk_readonly && !(g_figs && g_figs->has_risk))
         swprintf(text, 1024, L"%ls", T(L"The counts show once the job that runs now is done."));
     else if (st.files_total == 0)
         swprintf(text, 1024, T(L"No files yet. Add a folder and scan it first."));
     else if (st.files_at_risk == 0)
-        swprintf(text, 1024, T(L"All %lld files have at least %d copies in %d different places."), (long long)st.files_total, t.copies, t.places);
+        swprintf(text, 1024, T(L"All %ls files have at least %d copies in %d different places."), count_str(st.files_total, c1), t.copies,
+                 t.places);
     else {
         wchar_t short_of[600], none[300];
-        swprintf(short_of, 600, TN(st.files_at_risk, L"%lld of %lld files (%ls) has fewer than %d copies in %d different places.",
-                                   L"%lld of %lld files (%ls) have fewer than %d copies in %d different places."),
-                 (long long)st.files_at_risk, (long long)st.files_total, size, t.copies, t.places);
-        swprintf(none, 300, TN(st.files_no_copy, L"%lld has no copy of its current version at all.",
-                               L"%lld have no copy of their current version at all."), (long long)st.files_no_copy);
+        swprintf(short_of, 600, TN(st.files_at_risk, L"%ls of %ls files (%ls) has fewer than %d copies in %d different places.",
+                                   L"%ls of %ls files (%ls) have fewer than %d copies in %d different places."),
+                 count_str(st.files_at_risk, c1), count_str(st.files_total, c2), size, t.copies, t.places);
+        swprintf(none, 300, TN(st.files_no_copy, L"%ls has no copy of its current version at all.",
+                               L"%ls have no copy of their current version at all."), count_str(st.files_no_copy, c1));
         swprintf(text, 1024, L"%ls %ls", short_of, none);
     }
     if (st.deleted_kept || st.old_versions_kept) {
         size_t len = wcslen(text);
-        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the target) and %lld older versions (%lld short)."),
+        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the goal) and %lld older versions (%lld short)."),
                  (long long)st.deleted_kept, (long long)st.deleted_short, (long long)st.old_versions_kept, (long long)st.old_versions_short);
     }
     if (g_risk_readonly && g_figs && g_figs->has_risk) {
@@ -9491,6 +9790,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             EnableWindow(GetDlgItem(dlg, IDC_RISK_APPLY), FALSE);
         }
         risk_fill(dlg);
+        fit_dialog_text(dlg);
         return TRUE;
     }
     case WM_COMMAND:
@@ -9526,7 +9826,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
                 wchar_t *e = engine_words(g_cat);
-                MessageBoxW(dlg, e ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
+                MessageBoxW(dlg, e ? e : T(L"Could not change the goal."), APP_NAME, MB_ICONWARNING);
                 free(e);
                 return TRUE;
             }
@@ -9618,7 +9918,7 @@ static void lv_fit_all(HWND lv, int fill)
     int n = hd ? Header_GetItemCount(hd) : 0;
     RECT rc;
     GetClientRect(lv, &rc);
-    int room = rc.right - GetSystemMetrics(SM_CXVSCROLL), used = 0;
+    int room = rc.right - metric(SM_CXVSCROLL), used = 0;
     for (int i = 0; i < n; i++) {
         ListView_SetColumnWidth(lv, i, LVSCW_AUTOSIZE_USEHEADER);
         int w = ListView_GetColumnWidth(lv, i);
@@ -9884,7 +10184,7 @@ static void table_damaged(HWND lv)
                     t.rows ? T(L"These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a "
                              L"program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this "
                              L"version. If not, press Restore the good copy... to get the copy on your drives back.")
-                           : T(L"Tools > Check for silent damage... reads every file again to look for them."));
+                           : T(L"Tools > Check files for damage... reads every file again to look for them."));
 }
 
 static void table_conflicts(HWND lv)
@@ -10269,7 +10569,7 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
         break;
     case JOB_SCAN:
         swprintf(out, cap, TN(n, L"%ls finished with %lld problem.", L"%ls finished with %lld problems."),
-                 j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), n);
+                 j->bitrot ? T(L"Check files for damage") : T(L"Scan"), n);
         break;
     case JOB_CHECK:
         swprintf(out, cap, TN(n, L"Check finished with %lld problem.", L"Check finished with %lld problems."), n);
@@ -10391,7 +10691,8 @@ static int CALLBACK browse_cb(HWND hwnd, UINT msg, LPARAM lp, LPARAM data)
     return 0;
 }
 
-static char *pick_folder(HWND owner, const wchar_t *title)
+/* Windows' old folder tree, where the modern picker cannot be made. */
+static char *pick_folder_tree(HWND owner, const wchar_t *title, const wchar_t *start)
 {
     BROWSEINFOW bi;
     memset(&bi, 0, sizeof(bi));
@@ -10399,6 +10700,7 @@ static char *pick_folder(HWND owner, const wchar_t *title)
     bi.lpszTitle = title;
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     bi.lpfn = browse_cb;
+    bi.lParam = (LPARAM)start;
     PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
     if (!pidl) return NULL;
     wchar_t path[MAX_PATH * 4];
@@ -10406,6 +10708,82 @@ static char *pick_folder(HWND owner, const wchar_t *title)
     if (SHGetPathFromIDListEx(pidl, path, MAX_PATH * 4, 0)) out = narrow(path);
     CoTaskMemFree(pidl);
     return out;
+}
+
+/* A folder, chosen in Windows' own folder picker (the one Explorer's
+ * dialogs use, with a box to type or paste a path in), opened in start, or
+ * the nearest folder above it that is there; NULL start: where it was last
+ * (UX review 39). The prompt's first sentence is the title; the rest is
+ * shown in the dialog. NULL if nothing was chosen. */
+static char *pick_folder_at(HWND owner, const wchar_t *title, const wchar_t *start)
+{
+    wchar_t at[MAX_PATH * 4] = L"";
+    if (start && start[0]) {
+        swprintf(at, MAX_PATH * 4, L"%ls", start);
+        size_t n = wcslen(at);
+        if (n > 3 && at[n - 1] == L'\\') at[n - 1] = 0;
+        while (at[0]) {
+            DWORD a = GetFileAttributesW(at);
+            if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) break;
+            size_t len = wcslen(at);
+            wchar_t *cut = wcsrchr(at, L'\\');
+            if (!cut || cut[1] == 0) at[0] = 0;                 /* the top, and not there */
+            else if (cut > at && cut[-1] == L':') cut[1] = 0;   /* D:\folder becomes D:\ (the top) */
+            else *cut = 0;
+            if (wcslen(at) == len) at[0] = 0;
+        }
+    }
+    IFileOpenDialog *fd = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **)&fd)) || !fd)
+        return pick_folder_tree(owner, title, at[0] ? at : NULL);
+    DWORD opts = 0;
+    IFileOpenDialog_GetOptions(fd, &opts);
+    IFileOpenDialog_SetOptions(fd, opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    /* The title bar has room for a sentence; the rest goes under the folders. */
+    wchar_t head[300];
+    swprintf(head, 300, L"%ls", title ? title : L"");
+    const wchar_t *rest = NULL;
+    wchar_t *stop = wcsstr(head, L". ");
+    if (stop) {
+        stop[1] = 0;
+        rest = title + (stop - head) + 2;
+        while (*rest == L' ') rest++;
+    }
+    IFileOpenDialog_SetTitle(fd, head);
+    IFileOpenDialog_SetOkButtonLabel(fd, T(L"Choose this folder"));
+    if (rest && *rest) {
+        IFileDialogCustomize *cu = NULL;
+        if (SUCCEEDED(IFileOpenDialog_QueryInterface(fd, &IID_IFileDialogCustomize, (void **)&cu)) && cu) {
+            IFileDialogCustomize_AddText(cu, 1, rest);
+            IFileDialogCustomize_Release(cu);
+        }
+    }
+    if (at[0]) {
+        IShellItem *si = NULL;
+        if (SUCCEEDED(SHCreateItemFromParsingName(at, NULL, &IID_IShellItem, (void **)&si)) && si) {
+            IFileOpenDialog_SetFolder(fd, si);
+            IShellItem_Release(si);
+        }
+    }
+    char *out = NULL;
+    if (SUCCEEDED(IFileOpenDialog_Show(fd, owner))) {
+        IShellItem *res = NULL;
+        if (SUCCEEDED(IFileOpenDialog_GetResult(fd, &res)) && res) {
+            PWSTR p = NULL;
+            if (SUCCEEDED(IShellItem_GetDisplayName(res, SIGDN_FILESYSPATH, &p)) && p) {
+                out = narrow(p);
+                CoTaskMemFree(p);
+            }
+            IShellItem_Release(res);
+        }
+    }
+    IFileOpenDialog_Release(fd);
+    return out;
+}
+
+static char *pick_folder(HWND owner, const wchar_t *title)
+{
+    return pick_folder_at(owner, title, NULL);
 }
 
 static wchar_t g_label_buf[256];
@@ -10425,6 +10803,7 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         CheckDlgButton(dlg, IDC_LABEL_ENCRYPT, g_label_encrypt_default ? BST_CHECKED : BST_UNCHECKED);
         EnableWindow(GetDlgItem(dlg, IDC_LABEL_HIDE), g_label_encrypt_default); /* hiding names needs encryption */
         SendDlgItemMessageW(dlg, IDC_LABEL_EDIT, EM_SETSEL, 0, -1);
+        fit_dialog_text(dlg);
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_LABEL_ENCRYPT) {
@@ -10435,7 +10814,11 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (LOWORD(wp) == IDOK) {
             GetDlgItemTextW(dlg, IDC_LABEL_EDIT, g_label_buf, 256);
-            if (!g_label_buf[0]) { MessageBeep(MB_ICONWARNING); return TRUE; }
+            if (!g_label_buf[wcsspn(g_label_buf, L" \t")]) { /* said, not only a beep (UX review 39) */
+                MessageBoxW(dlg, T(L"Type a name for the drive first, one you will recognise on its label."), APP_NAME, MB_ICONINFORMATION);
+                SetFocus(GetDlgItem(dlg, IDC_LABEL_EDIT));
+                return TRUE;
+            }
             g_label_encrypt = IsDlgButtonChecked(dlg, IDC_LABEL_ENCRYPT) == BST_CHECKED;
             g_label_hide = g_label_encrypt && IsDlgButtonChecked(dlg, IDC_LABEL_HIDE) == BST_CHECKED;
             GetDlgItemTextW(dlg, IDC_LABEL_LOCATION, g_label_location, 256);
@@ -10608,6 +10991,7 @@ static INT_PTR CALLBACK pass_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (g_pass_changing && bd_catalog_file_encrypted(g_cat)) dialog_drop_rows(dlg, IDC_PASS_CATALOG, IDC_PASS_RECOVERY);
             if (!g_pass_need_current) dialog_drop_rows(dlg, IDC_PASS_CUR_LABEL, IDC_PASS_NEW_LABEL);
             pass_rules(dlg);
+            fit_dialog_text(dlg);
             SetFocus(GetDlgItem(dlg, g_pass_need_current ? IDC_PASS_CUR : IDC_PASS_EDIT));
             return FALSE;
         }
@@ -10618,6 +11002,7 @@ static INT_PTR CALLBACK pass_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             SendDlgItemMessageW(dlg, IDC_PASS_EDIT, EM_SETPASSWORDCHAR, 0, 0);
             ShowWindow(GetDlgItem(dlg, IDC_PASS_SHOW), SW_HIDE);
         }
+        fit_dialog_text(dlg);
         SetFocus(GetDlgItem(dlg, IDC_PASS_EDIT));
         return FALSE;
     case WM_COMMAND:
@@ -10673,7 +11058,10 @@ static INT_PTR CALLBACK pass_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                     SecureZeroMemory(g_pass_buf, sizeof(g_pass_buf));
                     pass_error(dlg, IDC_PASS_ERROR, g_pass_mode == 2 ? T(L"That recovery key is not right.")
                                                                      : T(L"That passphrase is not right."));
-                    if (g_pass_wrong_hint) SetDlgItemTextW(dlg, IDC_PASS_TEXT, g_pass_wrong_hint);
+                    if (g_pass_wrong_hint) {
+                        SetDlgItemTextW(dlg, IDC_PASS_TEXT, g_pass_wrong_hint);
+                        fit_dialog_text(dlg);
+                    }
                     pass_select(dlg, IDC_PASS_EDIT);
                     return TRUE;
                 }
@@ -11116,7 +11504,33 @@ static const wchar_t *test_explained(void)
              L"past their real size. The test fills the free space on the drive with test data, less what BRODALF keeps free there. "
              L"Then you unplug the drive and plug it in again, and BRODALF reads it all back, compares it and removes its own test "
              L"files. On a big drive this takes hours, and you can stop it. Nothing is backed up to the drive until the test data "
-             L"is read back. On a drive that holds less than it says, the test data can overwrite what is already on it.");
+             L"is read back.");
+}
+
+/* Whether the disk that path is on holds anything a drive test could
+ * overwrite: anything at its top but Windows' own folders and BRODALF's
+ * folder (whose copies the caller counts). 1 when it cannot tell. */
+static int disk_holds_files(const char *path)
+{
+    wchar_t *w = widen(path), vol[MAX_PATH], pat[MAX_PATH + 4];
+    if (!w) return 1;
+    int got = GetVolumePathNameW(w, vol, MAX_PATH);
+    free(w);
+    if (!got) return 1;
+    swprintf(pat, MAX_PATH + 4, L"%ls%ls*", vol, vol[0] && vol[wcslen(vol) - 1] == L'\\' ? L"" : L"\\");
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW(pat, FindExInfoBasic, &fd, FindExSearchNameMatch, NULL, 0);
+    if (h == INVALID_HANDLE_VALUE) return GetLastError() == ERROR_FILE_NOT_FOUND ? 0 : 1;
+    int any = 0;
+    do {
+        const wchar_t *n = fd.cFileName;
+        if (!wcscmp(n, L".") || !wcscmp(n, L"..") || !_wcsicmp(n, L"System Volume Information") || !_wcsicmp(n, L"$RECYCLE.BIN") ||
+            !_wcsicmp(n, L"RECYCLER") || !_wcsicmp(n, L"BRODALF"))
+            continue;
+        any = 1;
+    } while (!any && FindNextFileW(h, &fd));
+    FindClose(h);
+    return any;
 }
 
 /* Setting up the whole drive at root: test it first? 1 test it, 0 back up
@@ -11136,7 +11550,14 @@ static int ask_drive_test_first(const char *root)
     ULARGE_INTEGER avail, total, all_free;
     if (GetDriveTypeW(vroot) == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
     format_bytes((int64_t)avail.QuadPart, freeb, 64);
-    swprintf(head, 300, T(L"Test the drive at %ls before backing up to it?"), vroot);
+    /* The risk is said where it is read, and with files on the drive the
+     * default is not to test (UX review 12). */
+    int holds = disk_holds_files(root);
+    swprintf(head, 300,
+             holds ? T(L"Test the drive at %ls before backing up to it? If it holds less than it says, the test can overwrite the "
+                       L"files already on it.")
+                   : T(L"Test the drive at %ls before backing up to it?"),
+             vroot);
     swprintf(content, 2000, T(L"%ls\n\nIt has %ls free."), test_explained(), freeb);
     TASKDIALOG_BUTTON b[2] = {
         {4330, T(L"Test it first\nWrites the test data now. Once it is read back and the drive passed, BRODALF offers to back up.")},
@@ -11155,9 +11576,9 @@ static int ask_drive_test_first(const char *root)
     tc.pszContent = content;
     tc.cButtons = 2;
     tc.pButtons = b;
-    tc.nDefaultButton = 4331;
+    tc.nDefaultButton = holds ? 4331 : 4330;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return 0;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
     return pressed == 4330 ? 1 : pressed == 4331 ? 0 : -1;
 }
 
@@ -12013,14 +12434,14 @@ static int locked_message(const wchar_t *root, int64_t id)
         drive_name(o.label, o.location, name, 600);
         swprintf(head, 900, T(L"%ls is locked by BitLocker: unlock it in Explorer"), name);
         swprintf(content, 900, T(L"It is plugged in at %ls, but BRODALF cannot read anything on it until it is unlocked. Its copies "
-                                 L"are not touched. Unlock it with its password or recovery key, and BRODALF reads it as soon as it is."),
+                                 L"are not touched. Unlock it with its password or BitLocker recovery key, and BRODALF reads it as soon as it is."),
                  root);
     } else {
         swprintf(head, 900, T(L"The disk at %ls is locked by BitLocker: unlock it in Explorer"), root);
-        wcscpy(content, T(L"BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or recovery key, "
+        wcscpy(content, T(L"BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or BitLocker recovery key, "
                           L"and BRODALF looks at it as soon as it is."));
     }
-    TASKDIALOG_BUTTON b[1] = {{670, T(L"Unlock it in Explorer\nExplorer asks for its password or recovery key.")}};
+    TASKDIALOG_BUTTON b[1] = {{670, T(L"Unlock it in Explorer\nExplorer asks for its password or BitLocker recovery key.")}};
     locked_wait w = {root8, root, 0};
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -12105,10 +12526,9 @@ static int damaged_id_ui(const char *root8)
     swprintf(head, cap, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
     const wchar_t *content =
              T(L"BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is "
-               L"damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive "
-               L"this is, and does not use the disk.\n\nTo set the disk up again, BRODALF first moves the damaged file aside, as "
-               L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say which of "
-               L"your drives the disk is, and its copies on it keep counting, or set it up as a new drive.");
+               L"damaged, for example by a power cut as it was written, so BRODALF does not use the disk.\n\nTo set it up again, "
+               L"BRODALF renames the damaged file to BRODALF.media.damaged and keeps it; nothing else on the disk is touched. Then "
+               L"you say which of your drives it is, so its copies keep counting, or set it up as a new drive.");
     TASKDIALOG_BUTTON b[2] = {
         {4340, T(L"Move it aside and set the disk up again\nThe file is renamed and kept. The copies on the disk stay where they are.")},
         {4341, T(L"Not now\nThe disk is left as it is.")},
@@ -12417,20 +12837,20 @@ static int offer_drive_database(int64_t id)
     format_time_ms(dc.written_ms, written, 64);
     format_time_ms(dc.open_saved_ms, saved, 64);
     if (dc.newer || dc.other_copy) {
-        swprintf(content, 2000, T(L"%ls holds a newer copy of this database: revision %lld, written to the drive %ls. The open database "
-                                L"is revision %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
+        swprintf(content, 2000, T(L"%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database "
+                                L"is version %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
                                 L"drive that missed the last backups. Then backups made since are only in the drive's copy, and a "
                                 L"restore from the open one misses them."),
                  name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.other_copy) /* whatever its revision: its number does not tell */
-            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: revision %lld, written to the "
-                                    L"drive %ls. The open database is revision %lld, saved %ls.\n\nAnother copy of this database "
+            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: version %lld, written to the "
+                                    L"drive %ls. The open database is version %lld, saved %ls.\n\nAnother copy of this database "
                                     L"was used and backed up to this drive, for example the one used before the open one was "
                                     L"recovered from an older drive. Backups made with that copy are only in the drive's copy, and a "
                                     L"restore from the open one misses them."),
                      name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.separate)
-            wcsncat(content, T(L"\n\nThe drive also holds two different copies of that revision: two copies of this database were used "
+            wcsncat(content, T(L"\n\nThe drive also holds two different copies of that version: two copies of this database were used "
                                L"separately."), 1999 - wcslen(content));
         TASKDIALOG_BUTTON b[2] = {
             {4200, T(L"Recover from this drive\nBRODALF copies its database to this PC and opens it in place of the one open now. "
@@ -12454,7 +12874,7 @@ static int offer_drive_database(int64_t id)
         int pressed = 4201;
         if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path);
     } else {
-        swprintf(content, 2000, T(L"%ls holds two different copies of this database at revision %lld: two copies of it were used "
+        swprintf(content, 2000, T(L"%ls holds two different copies of version %lld of this database: two copies of it were used "
                                 L"separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups "
                                 L"the other does not know of.\n\nBoth stay on the drive; nothing was overwritten. To see what the "
                                 L"other one holds, use File > Recover the database from a backup drive... and choose that drive."),
@@ -12937,10 +13357,9 @@ static void settings_command(int cmd)
         if (on &&
             ask_verbs(g_main, T(L"Back up to several drives at once?\n\nWhen you back up to every plugged-in drive, BRODALF then reads "
                                 L"each file once and writes it to all of them at the same time. With two or more drives that is "
-                                L"quicker than one drive after another.\n\nWhat it means for your PC: it works harder while the "
-                                L"backup runs. The USB ports, memory and processor are shared by every drive at once, so other "
-                                L"programs may be slower, and the backup goes at the pace of the slowest drive.\n\nWhen it is off "
-                                L"(as it starts), drives are backed up one after another."),
+                                L"quicker, but your PC works harder while it runs: other programs may be slower, and the backup "
+                                L"goes at the pace of the slowest drive.\n\nWhen it is off (as it starts), drives are backed up one "
+                                L"after another."),
                       MB_ICONQUESTION | MB_YESNO, T(L"Back up to several at once"), T(L"Cancel")) != IDYES)
             return;
         if (bd_option_set(g_cat, "parallel_copies", on) == BD_OK && ui_save() == BD_OK)
@@ -12990,7 +13409,9 @@ static void settings_pass_state(HWND dlg)
                     !has      ? T(L"This database has no passphrase, so nothing is encrypted.")
                     : unlocked ? T(L"This database has a passphrase, and BRODALF has it now.")
                                : T(L"This database has a passphrase. BRODALF asks for it when it needs it."));
-    SetDlgItemTextW(dlg, IDC_SET_PASS, has ? T(L"Change the passphrase...") : T(L"Set a passphrase..."));
+    /* Unlike the rest of Settings, it acts at once: Cancel does not undo
+     * it, and its button says so (UX review 16). */
+    SetDlgItemTextW(dlg, IDC_SET_PASS, has ? T(L"Change the passphrase... (takes effect now)") : T(L"Set a passphrase... (takes effect now)"));
     EnableWindow(GetDlgItem(dlg, IDC_SET_LOCK), has && unlocked);
     if (!(has && unlocked)) CheckDlgButton(dlg, IDC_SET_LOCK, BST_UNCHECKED);
     EnableWindow(GetDlgItem(dlg, IDC_SET_ENC_CAT), has);
@@ -13128,7 +13549,7 @@ static int settings_apply(HWND dlg)
         bd_status s = bd_target_set(g_cat, &t);
         if (s != BD_OK) {
             wchar_t *e = engine_words(g_cat);
-            MessageBoxW(dlg, e && e[0] ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
+            MessageBoxW(dlg, e && e[0] ? e : T(L"Could not change the goal."), APP_NAME, MB_ICONWARNING);
             free(e);
             return 0;
         }
@@ -13249,6 +13670,7 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         } else ShowWindow(GetDlgItem(dlg, IDC_SET_UNIGNORE), SW_HIDE);
         settings_pass_state(dlg);
         settings_preview(dlg);
+        fit_dialog_text(dlg);
         return TRUE;
     }
     case WM_TIMER:
@@ -14087,7 +14509,7 @@ static int relocate_source(const source_place *sp)
         }
         if (pressed >= PLACE_FOUND && pressed < PLACE_FOUND + places.n) chosen = _wcsdup(places.path[pressed - PLACE_FOUND]);
         else if (pressed == PLACE_PICK) {
-            char *f = pick_folder(g_main, T(L"Choose where this backup root is now."));
+            char *f = pick_folder_at(g_main, T(L"Choose where this backup root is now."), sp->path);
             if (!f) continue;
             chosen = widen(f);
             free(f);
@@ -14644,8 +15066,25 @@ static void add_disk(void)
     if (!n) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"No other drive is plugged in."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, ID_MENU_OTHER, T(L"Other folder..."));
+    /* Under the button that asked for it, so pressed from the keyboard it
+     * opens there too (UX review 39). From a menu: at the pointer while it
+     * is over the window, else near the window's top left. */
     POINT p;
-    GetCursorPos(&p);
+    RECT r;
+    HWND f = GetFocus();
+    int at_button = f && IsChild(g_main, f) &&
+                    (f == g_next_btn || GetDlgCtrlID(f) == ID_LOCAL_ADD || GetDlgCtrlID(f) == ID_ENC_DRIVE);
+    if (at_button && GetWindowRect(f, &r)) {
+        p.x = r.left;
+        p.y = r.bottom;
+    } else {
+        GetCursorPos(&p);
+        GetWindowRect(g_main, &r);
+        if (!PtInRect(&r, p)) {
+            p.x = r.left + S(48);
+            p.y = r.top + S(96);
+        }
+    }
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0, g_main, NULL);
     DestroyMenu(m);
     char *root = NULL;
@@ -15702,6 +16141,11 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const wchar_t *cols[] = {L"", N_(L"File"), N_(L"Last seen"), N_(L"Size"), N_(L"On drives")};
         static const int widths[] = {40, 300, 110, 70, 180};
         lv_columns(GetDlgItem(dlg, IDC_DEL_LIST), cols, widths, 5);
+        /* Room in the row for the longer of the two texts of Mark (UX review 13). */
+        const wchar_t *all = T(L"Mark all new as seen"), *sel = T(L"Mark as seen");
+        SetDlgItemTextW(dlg, IDC_DEL_ACK, wcslen(all) >= wcslen(sel) ? all : sel);
+        static const int row[] = {IDC_DEL_FILES, IDC_DEL_FOLDERS, IDC_DEL_ACK, IDC_DEL_FORGET};
+        fit_button_row(dlg, row, 4);
         deleted_fill(dlg);
         return TRUE;
     }
@@ -16561,7 +17005,7 @@ static bd_status run_shadow(job *j)
     wchar_t *whash = widen(hash);
     swprintf(params, MAX_PATH * 2 + 160, L"--shadow-copy \"%ls\" \"%ls\" %ls", out, list, whash ? whash : L"");
     free(whash);
-    post_text(WM_APP_LOG, T(L"Asking Windows for administrator permission to take a shadow copy..."));
+    post_text(WM_APP_LOG, T(L"Asking Windows for administrator permission to take a snapshot of files in use..."));
     SHELLEXECUTEINFOW sei;
     memset(&sei, 0, sizeof(sei));
     sei.cbSize = sizeof(sei);
@@ -16577,7 +17021,7 @@ static bd_status run_shadow(job *j)
             swprintf(j->summary, SUMMARY_LEN, T(L"Without administrator permission the files in use stay as they were last backed up."));
             return BD_OK;
         }
-        swprintf(j->summary, SUMMARY_LEN, T(L"Could not start the shadow copy helper (Windows error %lu)."), (unsigned long)err);
+        swprintf(j->summary, SUMMARY_LEN, T(L"Could not start the snapshot helper (Windows error %lu)."), (unsigned long)err);
         return BD_ERR_IO;
     }
     WaitForSingleObject(sei.hProcess, INFINITE);
@@ -16613,12 +17057,12 @@ static bd_status run_shadow(job *j)
     }
     if (!got) {
         wchar_t *e = widen(err);
-        swprintf(j->summary, SUMMARY_LEN, T(L"The shadow copy did not work: %ls"), e && *e ? e : T(L"no reason was given (see the app log)"));
+        swprintf(j->summary, SUMMARY_LEN, T(L"The snapshot did not work: %ls"), e && *e ? e : T(L"no reason was given (see the app log)"));
         free(e);
         return BD_OK;
     }
     j->in_use = got;
-    swprintf(j->summary, SUMMARY_LEN, T(L"Read %d of %d files in use from a shadow copy. Scanning them now."), got, total);
+    swprintf(j->summary, SUMMARY_LEN, T(L"Read %d of %d files in use from a snapshot. Scanning them now."), got, total);
     return BD_OK;
 }
 
@@ -16672,19 +17116,19 @@ static void show_in_use(int say_none, const job *after)
     if (offer) {
         wadd(&msg, L"%ls",
              TN(l.n, L"\nYou can close the program that has it open (an email program often keeps its mail files open) and scan "
-                     L"again. Or Windows can take a shadow copy of the drive, a snapshot no program holds open, and BRODALF can read "
-                     L"it from that. Windows will ask for administrator permission.\n\nRead it from a shadow copy now?",
+                     L"again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read "
+                     L"it from that. Windows will ask for administrator permission.\n\nRead it from a snapshot now?",
                 L"\nYou can close the program that has them open (an email program often keeps its mail files open) and scan "
-                L"again. Or Windows can take a shadow copy of the drive, a snapshot no program holds open, and BRODALF can read "
-                L"them from that. Windows will ask for administrator permission.\n\nRead them from a shadow copy now?"));
+                L"again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read "
+                L"them from that. Windows will ask for administrator permission.\n\nRead them from a snapshot now?"));
     } else {
         wadd(&msg, L"%ls",
-             TN(l.n, L"\nThe shadow copy could not read it either. Close the program that has it open, then press Scan now, "
+             TN(l.n, L"\nThe snapshot could not read it either. Close the program that has it open, then press Scan now, "
                      L"and Back up if you were backing up.",
-                L"\nThe shadow copy could not read them either. Close the program that has them open, then press Scan now, "
+                L"\nThe snapshot could not read them either. Close the program that has them open, then press Scan now, "
                 L"and Back up if you were backing up."));
     }
-    int yes = offer ? ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO, TN(l.n, L"Read it from a shadow copy", L"Read them from a shadow copy"),
+    int yes = offer ? ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO, TN(l.n, L"Read it from a snapshot", L"Read them from a snapshot"),
                                 T(L"Not now")) == IDYES
                     : (MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION), 0);
     free(msg.p);
@@ -16767,7 +17211,7 @@ static void fill_storage_menus(void)
     AppendMenuW(g_menu_local, MF_STRING, ID_M_ADD_DISK, T(L"Set up an external or removable drive..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_ADD_PLACE, T(L"Add an extra place for starred files..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_BACKUP_ALL, T(L"Back up to every plugged-in drive"));
-    AppendMenuW(g_menu_local, MF_STRING, ID_M_DRIVES, T(L"All drives..."));
+    AppendMenuW(g_menu_local, MF_STRING, ID_M_DRIVES, T(L"Drives..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_STATUS_ALL, T(L"Status of every drive..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_RISK, T(L"Files at risk, and which drive to plug in..."));
 }
@@ -16807,7 +17251,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(g_menu_view, MF_STRING, ID_M_LARGEST, T(L"Lar&gest files..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_VERSIONS, T(L"Older &versions using the most space..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DELETED, T(L"Deleted f&iles..."));
-    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the check for silent damage)..."));
+    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the damage check)..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_IN_USE, T(L"Files that were in &use at the last scan..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&he last restore left alone..."));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
@@ -16828,9 +17272,9 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)g_menu_view, T(L"&View"));
 
     HMENU tools = CreatePopupMenu();
-    AppendMenuW(tools, MF_STRING, ID_M_ADD_FOLDER, T(L"&Add a backup root..."));
+    AppendMenuW(tools, MF_STRING, ID_M_ADD_FOLDER, T(L"&Add backup root..."));
     menu_keyed(tools, ID_M_SCAN, T(L"S&can the backup roots for changes now"), 0, 0, L"F5");
-    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"C&heck for silent damage: read every file again..."));
+    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"C&heck files for damage: read every file again..."));
     AppendMenuW(tools, MF_STRING, ID_M_RELOCATE, T(L"Change &where a backup root is..."));
     AppendMenuW(tools, MF_SEPARATOR, 0, NULL);
     menu_keyed(tools, ID_M_BACKUP, T(L"Back &up..."), 1, 0, L"B");
@@ -17284,12 +17728,11 @@ static void compress_drive_ui(int64_t id)
         MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION);
         yes = 0;
     } else {
-        wadd(&msg, T(L"Windows can compress the copies on %ls with its own file compression. They stay ordinary files that any "
-                   L"Windows PC reads without BRODALF; they just take less room on the drive.\n\n"
-                   L"Documents and similar files often shrink to half their size or less. Photos, videos, music and zipped "
-                   L"files are compressed already and barely shrink.\n\n"
-                   L"Compressing takes about as long as reading and writing every copy on the drive, and later backups to it "
-                   L"are a little slower. You can turn it off again here.\n\nCompress the copies on this drive now?"), name);
+        wadd(&msg, T(L"Windows can compress the copies on %ls. They stay ordinary files that any Windows PC reads without "
+                   L"BRODALF, and take less room on the drive.\n\nDocuments often shrink to half their size or less; photos, "
+                   L"videos, music and zipped files barely shrink.\n\nCompressing takes about as long as reading and writing "
+                   L"every copy on the drive, and later backups to it are a little slower. You can turn it off again here."
+                   L"\n\nCompress the copies on this drive now?"), name);
         yes = ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, T(L"Compress"), T(L"Cancel")) == IDYES;
     }
     free(msg.p);
@@ -17309,7 +17752,9 @@ static void find_drive_elsewhere(const drive_snap *d)
     wchar_t name[600], prompt[900];
     drive_name(d->label, d->location, name, 600);
     swprintf(prompt, 900, T(L"Choose the folder %ls is in now: the one that holds its BRODALF folder."), name);
-    char *root = pick_folder(g_main, prompt);
+    wchar_t *was = widen(d->root);
+    char *root = pick_folder_at(g_main, prompt, was);
+    free(was);
     if (!root) return;
     if (!is_brodalf_drive(root)) {
         wchar_t msg[1400], *w = widen(root);
@@ -17338,7 +17783,7 @@ static void drive_test_ui(const drive_snap *d)
     memset(&ti, 0, sizeof(ti));
     if (bd_drive_test_get(g_cat, d->id, &ti) != BD_OK) return;
     TASKDIALOG_BUTTON b[2];
-    int nb = 0;
+    int nb = 0, holds = 0;
     if (!d->connected) {
         if (ti.state != BD_DRIVE_TEST_WAITING) return;
         swprintf(head, 800, T(L"Was %ls plugged in again, but not found?"), name);
@@ -17359,7 +17804,14 @@ static void drive_test_ui(const drive_snap *d)
         b[nb++] = (TASKDIALOG_BUTTON){4323, T(L"Remove it without reading it back\nDeletes BRODALF's own test files and nothing else, "
                                               L"and forgets this test.")};
     } else {
-        swprintf(head, 800, T(L"Test whether %ls holds what it says?"), name);
+        /* The risk is said where it is read, and with anything on the
+         * drive the default is Cancel (UX review 12). */
+        holds = d->copies > 0 || disk_holds_files(d->root);
+        swprintf(head, 800,
+                 holds ? T(L"Test whether %ls holds what it says? If it holds less, the test can overwrite what is already on it, "
+                           L"its copies included.")
+                       : T(L"Test whether %ls holds what it says?"),
+                 name);
         format_bytes(d->freeb, a, 64);
         swprintf(content, 2400, T(L"%ls\n\nIt has %ls free."), test_explained(), a);
         if (ti.tested_ms) {
@@ -17383,9 +17835,9 @@ static void drive_test_ui(const drive_snap *d)
     tc.pszContent = content;
     tc.cButtons = (UINT)nb;
     tc.pButtons = b;
-    tc.nDefaultButton = b[0].nButtonID;
+    tc.nDefaultButton = holds ? IDCANCEL : b[0].nButtonID;
     int pressed = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&tc, &pressed, NULL, NULL))) return;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 4320) {
         if (bd_drive_test_unreadable(g_cat, d->id) != BD_OK) {
             wchar_t *e = engine_words(g_cat);
@@ -17558,7 +18010,7 @@ static void menu_command(int cmd)
  * good ones. */
 static void cmd_bitrot(void)
 {
-    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nChecking for silent damage reads every file in your backup roots again and "
+    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nChecking for damage that shows no error reads every file in your backup roots again and "
                             L"compares it with its checksum, to find files that changed although their size and time did not. It takes "
                             L"as long as the first scan did. Nothing is changed or backed up."),
                   MB_ICONQUESTION | MB_YESNO, T(L"Start the check"), T(L"Cancel")) != IDYES)
@@ -17944,9 +18396,9 @@ static void later_warnings(void)
                      g_in_use_note.n);
             swprintf(w->text, 900,
                      g_in_use_note.shadow_tried
-                         ? TN(g_in_use_note.n, L"%ls (%ls). The shadow copy could not read it either. Close the program that has it open, "
+                         ? TN(g_in_use_note.n, L"%ls (%ls). The snapshot could not read it either. Close the program that has it open, "
                                                L"then scan again.",
-                              L"%ls (%ls in all). The shadow copy could not read them either. Close the program that has them open, "
+                              L"%ls (%ls in all). The snapshot could not read them either. Close the program that has them open, "
                               L"then scan again.")
                          : TN(g_in_use_note.n, L"%ls (%ls). Close the program that has it open and scan again, or read it from a shadow "
                                                L"copy of the drive: Windows asks for administrator permission.",
@@ -17954,7 +18406,7 @@ static void later_warnings(void)
                               L"copy of the drive: Windows asks for administrator permission."),
                      g_in_use_note.names, size);
             if (!g_in_use_note.shadow_tried)
-                warn_button(w, 0, WA_IN_USE_SHADOW, 0, L"%ls", TN(g_in_use_note.n, L"Read it from a shadow copy", L"Read them from a shadow copy"));
+                warn_button(w, 0, WA_IN_USE_SHADOW, 0, L"%ls", TN(g_in_use_note.n, L"Read it from a snapshot", L"Read them from a snapshot"));
             warn_button(w, g_in_use_note.shadow_tried ? 0 : 1, WA_IN_USE_QUIET, 0, L"%ls", T(L"Don't show this again"));
         }
     }
@@ -18709,7 +19161,7 @@ static void set_edit_text(HWND ed, const wchar_t *text)
     free(out);
 }
 
-/* "under a second", "40 seconds", "12 minutes", "3.5 hours" */
+/* "under a second", "40 seconds", "12 minutes", "3.5 hours" ("3,5" in German) */
 static void format_duration(double s, wchar_t *out, size_t n)
 {
     if (s < 1) swprintf(out, n, T(L"under a second"));
@@ -18719,8 +19171,11 @@ static void format_duration(double s, wchar_t *out, size_t n)
     } else if (s < 90 * 60) {
         int v = (int)(s / 60 + 0.5);
         swprintf(out, n, TN(v, L"%d minute", L"%d minutes"), v);
-    } else if (s < 48 * 3600) swprintf(out, n, T(L"%.1f hours"), s / 3600);
-    else swprintf(out, n, T(L"%.1f days"), s / 86400);
+    } else {
+        wchar_t v[COUNT_CAP];
+        if (s < 48 * 3600) swprintf(out, n, T(L"%ls hours"), num_str(s / 3600, 1, 1, v));
+        else swprintf(out, n, T(L"%ls days"), num_str(s / 86400, 1, 1, v));
+    }
 }
 
 /* What encrypting costs in time, in the window's language: the engine's
@@ -19750,7 +20205,7 @@ static void local_fit_cols(void)
     RECT cr;
     GetClientRect(lv, &cr);
     int avail = cr.right - cr.left - S(2);
-    if (!(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL)) avail -= GetSystemMetrics(SM_CXVSCROLL);
+    if (!(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL)) avail -= metric(SM_CXVSCROLL);
     if (avail < S(240)) return;
     HDC dc = GetDC(lv);
     int need[6], pad = S(16);
@@ -20937,15 +21392,28 @@ static int good_description(const wchar_t *s)
     return words >= 2 && chars >= 9;
 }
 
-/* "2.5" GB as bytes; "" no limit (0). 0 if it is not a number. */
+/* "2.5" or "2,5" GB (or the language's own decimal sign) as bytes; "" no
+ * limit (0). 0 if it is not a number; -1 if it is unclear (UX review 14):
+ * one point or comma and exactly three digits after it, as in "1.000",
+ * which is 1 or a thousand depending on who typed it. */
 static int parse_gb(const wchar_t *s, int64_t *out)
 {
-    wchar_t buf[64];
+    wchar_t buf[64], dec[8] = L".";
     while (*s == L' ') s++;
     if (!*s) { *out = 0; return 1; }
     wcsncpy(buf, s, 63);
     buf[63] = 0;
-    for (wchar_t *c = buf; *c; c++) if (*c == L',') *c = L'.';
+    GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8);
+    int seps = 0, after = 0;
+    for (wchar_t *c = buf; *c; c++) {
+        if (*c == L',' || *c == L'.' || (dec[0] && !dec[1] && *c == dec[0])) {
+            *c = L'.';
+            seps++;
+            after = 0;
+        } else if (iswdigit(*c) && seps)
+            after++;
+    }
+    if (seps == 1 && after == 3) return -1;
     wchar_t *end = NULL;
     double v = wcstod(buf, &end);
     if (end == buf) return 0;
@@ -20966,9 +21434,8 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetDlgItemTextW(dlg, IDC_PLACE_TEXT, g_place_text);
         SetDlgItemTextW(dlg, IDC_PLACE_LABEL, g_place_label);
         if (g_place_limit > 0) {
-            wchar_t gb[32];
-            swprintf(gb, 32, L"%.1f", (double)g_place_limit / 1073741824.0);
-            SetDlgItemTextW(dlg, IDC_PLACE_LIMIT, gb);
+            wchar_t gb[COUNT_CAP];
+            SetDlgItemTextW(dlg, IDC_PLACE_LIMIT, num_str((double)g_place_limit / 1073741824.0, 2, 0, gb));
         }
         if (g_place_mode == 1) {
             /* Only the limit: no description to read, no boxes to tick and
@@ -21008,9 +21475,17 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 SetFocus(GetDlgItem(dlg, IDC_PLACE_LABEL));
                 return TRUE;
             }
-            if (!parse_gb(limit, &bytes)) {
-                MessageBoxW(dlg, T(L"Type the most it may take in GB, like 2 or 15.5, or leave it empty for no limit."), APP_NAME,
-                            MB_ICONINFORMATION);
+            int got = parse_gb(limit, &bytes);
+            if (got <= 0) {
+                wchar_t m[600], ex[COUNT_CAP];
+                if (got < 0)
+                    swprintf(m, 600, T(L"\"%ls\" could be read two ways: the point or comma could mark decimals or thousands. Type the "
+                                       L"number without a thousands separator, like 1500, or with one or two decimals, like %ls."),
+                             limit, num_str(1.5, 1, 0, ex));
+                else
+                    swprintf(m, 600, T(L"Type the most it may take in GB, like 2 or %ls, or leave it empty for no limit."),
+                             num_str(15.5, 1, 0, ex));
+                MessageBoxW(dlg, m, APP_NAME, MB_ICONINFORMATION);
                 SetFocus(GetDlgItem(dlg, IDC_PLACE_LIMIT));
                 return TRUE;
             }
@@ -21369,7 +21844,7 @@ static void db_more(void)
     AppendMenuW(m, MF_STRING, ID_DB_LARGEST, T(L"Largest files..."));
     AppendMenuW(m, MF_STRING, ID_DB_VERSIONS, T(L"Older versions..."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING, ID_DB_BITROT, T(L"Check for silent damage..."));
+    AppendMenuW(m, MF_STRING, ID_DB_BITROT, T(L"Check files for damage..."));
     AppendMenuW(m, MF_STRING | (root_count() > 0 ? 0 : MF_GRAYED), ID_DB_RELOCATE, T(L"Change where a backup root is..."));
     AppendMenuW(m, MF_STRING, ID_DB_EXPORT, T(L"Export the list (CSV)..."));
     RECT r;
@@ -21817,9 +22292,9 @@ static void header_bars_refresh(void)
         if (b->files_done > b->files_read_back) {
             tip_line(b->tip, 600,
                      TN(b->files_done - b->files_read_back,
-                        L"Written, not read back yet (striped): %lld file (%ls). Its checksum was right as it was written; "
+                        L"Written, not read back yet (the hatched part of the bar): %lld file (%ls). Its checksum was right as it was written; "
                         L"Check drive... reads it back from the drive, best after the drive was unplugged and plugged in again.",
-                        L"Written, not read back yet (striped): %lld files (%ls). Their checksums were right as they were "
+                        L"Written, not read back yet (the hatched part of the bar): %lld files (%ls). Their checksums were right as they were "
                         L"written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged "
                         L"in again."),
                      (long long)(b->files_done - b->files_read_back), t);
@@ -21974,9 +22449,10 @@ static void header_refresh(void)
         wchar_t lb[96], ls[96];
         friendly_time(g_last_backup_ms, lb, 96);
         friendly_time(f->last_scan_ms, ls, 96);
-        swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%lld file. Last backup %ls; last scan %ls.",
-                                        L"%lld files. Last backup %ls; last scan %ls."),
-                 (long long)f->risk.files_total, lb, ls);
+        wchar_t ct[COUNT_CAP];
+        swprintf(g_verdict_sub, 600, TN(f->risk.files_total, L"%ls file. Last backup %ls; last scan %ls.",
+                                        L"%ls files. Last backup %ls; last scan %ls."),
+                 count_str(f->risk.files_total, ct), lb, ls);
         /* Green counts copies whose checksums were right as they were
          * written; what was never read back since is said beside it, with
          * the check that does it (UX review 4). */
@@ -22052,8 +22528,8 @@ static void header_refresh(void)
         }
         if (none > 0 && none < n) {
             size_t len = wcslen(g_verdict_sub);
-            swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %lld of them has no copy at all.", L" %lld of them have no copy at all."),
-                     (long long)none);
+            swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
+                     count_str(none, cn));
         }
         if (f->risk.roots_not_scanned > 0) {
             size_t len = wcslen(g_verdict_sub);
@@ -22180,7 +22656,7 @@ static void status_bar_refresh(void)
     GetClientRect(g_status, &rc);
     int parts[4];
     parts[3] = -1;
-    parts[2] = rc.right - GetSystemMetrics(SM_CXVSCROLL) - wpart[3];
+    parts[2] = rc.right - metric(SM_CXVSCROLL) - wpart[3];
     parts[1] = parts[2] - wpart[2];
     parts[0] = parts[1] - wpart[1];
     if (parts[0] < S(120)) parts[0] = S(120);
@@ -22432,15 +22908,18 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     int64_t unread = b->files_done - b->files_read_back;
     format_bytes(b->bytes_done, a, 64);
     format_bytes(b->bytes_total, t, 64);
+    /* Counts with the language's thousands separator (UX review 14). */
+    wchar_t cd[COUNT_CAP], ct[COUNT_CAP], cu[COUNT_CAP];
+    count_str(b->files_done, cd);
+    count_str(b->files_total, ct);
+    count_str(unread, cu);
     if (b->files_total == 0) swprintf(info, 300, L"%ls", T(L"Nothing to back up yet"));
     else if (complete && unread > 0)
-        swprintf(info, 300, TN(unread, L"Complete; %lld file not read back yet", L"Complete; %lld files not read back yet"),
-                 (long long)unread);
-    else if (complete) swprintf(info, 300, TN(b->files_total, L"Complete: %lld file (%ls)", L"Complete: %lld files (%ls)"), (long long)b->files_total, t);
+        swprintf(info, 300, TN(unread, L"Complete; %ls file not read back yet", L"Complete; %ls files not read back yet"), cu);
+    else if (complete) swprintf(info, 300, TN(b->files_total, L"Complete: %ls file (%ls)", L"Complete: %ls files (%ls)"), ct, t);
     else if (unread > 0)
-        swprintf(info, 300, TN(unread, L"%lld of %lld files, %lld not read back yet", L"%lld of %lld files, %lld not read back yet"),
-                 (long long)b->files_done, (long long)b->files_total, (long long)unread);
-    else swprintf(info, 300, T(L"%lld of %lld files (%ls of %ls)"), (long long)b->files_done, (long long)b->files_total, a, t);
+        swprintf(info, 300, TN(unread, L"%ls of %ls files, %ls not read back yet", L"%ls of %ls files, %ls not read back yet"), cd, ct, cu);
+    else swprintf(info, 300, T(L"%ls of %ls files (%ls of %ls)"), cd, ct, a, t);
     int bar_l = x + g_hd_label_w + S(12), bar_r = right - g_hd_right_w - S(12);
     RECT ir = {bar_r + S(12), y, right, y + row};
     draw_str(dc, g_font, complete ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -22818,6 +23297,7 @@ static int warn_is_hidden(const wchar_t *key)
 
 static int g_warn_shown_idx[WARN_SHOWN];
 static int g_warn_rows; /* how many show now */
+static int g_warn_cut[WARN_SHOWN]; /* its words did not fit on its line: a click shows them all */
 
 static int warn_visible_count(void)
 {
@@ -22917,9 +23397,11 @@ static void warn_paint(HDC dc, const RECT *rc)
         int limit = g_warn_rc[r].right - S(8);
         RECT tr = {x, row.top, x + tw < limit ? x + tw : limit, row.bottom};
         draw_str(dc, g_font_semi, ui_text(), w->title, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        g_warn_cut[r] = x + tw > limit || (w->text[0] && tr.right + S(40) >= limit);
         if (tr.right + S(40) < limit && w->text[0]) {
             RECT xr = {tr.right + S(10), row.top, limit, row.bottom};
             draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (text_w(dc, g_font, w->text) > xr.right - xr.left) g_warn_cut[r] = 1;
         }
         if (!IsRectEmpty(&g_warn_x[r])) {
             RECT xr = g_warn_x[r];
@@ -22972,7 +23454,8 @@ static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         GetCursorPos(&p);
         ScreenToClient(hwnd, &p);
         int hand = !IsRectEmpty(&g_warn_more) && PtInRect(&g_warn_more, p);
-        for (int i = 0; i < g_warn_rows && !hand; i++) hand = !IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p);
+        for (int i = 0; i < g_warn_rows && !hand; i++)
+            hand = (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p)) || (g_warn_cut[i] && PtInRect(&g_warn_rc[i], p));
         if (hand) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
@@ -22990,6 +23473,16 @@ static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p) && g_nwarn_hidden < 32) {
                 wcscpy(g_warn_hidden[g_nwarn_hidden++], g_warns[g_warn_shown_idx[i]].key);
                 layout();
+                return 0;
+            }
+        /* A warning cut short on its line: all of it, on a click as well as
+         * in its tooltip (UX review 39). */
+        for (int i = 0; i < g_warn_rows; i++)
+            if (g_warn_cut[i] && PtInRect(&g_warn_rc[i], p)) {
+                const warn_item *w = &g_warns[g_warn_shown_idx[i]];
+                wchar_t all[COUNT_OF(w->title) + COUNT_OF(w->text) + 4];
+                swprintf(all, COUNT_OF(all), L"%ls\n\n%ls", w->title, w->text);
+                MessageBoxW(g_main, all, APP_NAME, w->tone == TONE_BAD ? MB_ICONERROR : w->tone == TONE_WARN ? MB_ICONWARNING : MB_ICONINFORMATION);
                 return 0;
             }
         return 0;
@@ -24820,7 +25313,7 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             {T(L"Budget.xlsx"), T(L"Only an older version is backed up; the next backup copies it.")},
             {T(L"Holiday.jpg"), T(L"Its copy on the plugged-in drive is missing or damaged; back up again to fix it.")},
             {T(L"Old plan.docx"), T(L"Name struck through: gone from its folder; its copies are still kept.")},
-            {T(L"Song.mp3"), T(L"The check for silent damage found it changed while its size and time stayed the same.")},
+            {T(L"Song.mp3"), T(L"The damage check found it changed while its size and time stayed the same.")},
             {T(L"Photos"), T(L"A folder: how many files in it have a good copy on a plugged-in drive.")},
             {T(L"Passport.pdf"), T(L"Star: also copied to your extra places. Lock: encrypted wherever it is copied.")},
         };
@@ -24849,9 +25342,15 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
         }
         ListView_SetColumnWidth(lv, 0, LVSCW_AUTOSIZE_USEHEADER); /* as wide as it is, less its scroll bar */
-        SetDlgItemTextW(dlg, IDC_LEGEND_TEXT, T(L"Each file and folder shows its name, its state, the drives its copies are on (in grey when "
-                                                L"not plugged in), when it was changed, its type and its size. Point at a name for all of it "
-                                                L"in words; a file's versions are in its details."));
+        /* "Read back" is used all over the app: said once here (UX review 40). */
+        wchar_t intro[1600];
+        swprintf(intro, 1600, L"%ls %ls",
+                 T(L"Each file and folder shows its name, its state, the drives its copies are on (in grey when "
+                   L"not plugged in), when it was changed, its type and its size. Point at a name for all of it "
+                   L"in words; a file's versions are in its details."),
+                 T(L"A copy that is read back was read from its drive again after it was written, and was as written."));
+        SetDlgItemTextW(dlg, IDC_LEGEND_TEXT, intro);
+        fit_dialog_text(dlg);
         SetFocus(GetDlgItem(dlg, IDCANCEL));
         return FALSE;
     }
@@ -26819,7 +27318,7 @@ static int pick_found(const found_list *l)
         wchar_t when[64], ago[64], rev[64], *wp = widen(l->items[i].path);
         format_time_ms(l->items[i].saved_ms, when, 64);
         format_ago_ms(l->items[i].saved_ms, ago, 64);
-        if (l->items[i].revision > 0) swprintf(rev, 64, T(L"revision %lld"), (long long)l->items[i].revision);
+        if (l->items[i].revision > 0) swprintf(rev, 64, T(L"version %lld of the database"), (long long)l->items[i].revision);
         else swprintf(rev, 64, T(L"saved by BRODALF 0.6 or older"));
         swprintf(text[i], MAX_PATH * 2 + 160, T(L"Database saved %ls, %ls (%ls)\n%ls"), when, ago, rev, wp ? wp : L"");
         free(wp);
@@ -27140,10 +27639,10 @@ static int recover_copy(const char *path)
             wchar_t when[64], msg[1400], *wp = widen(rp.paths[used]);
             format_time_ms(rp.saved[used], when, 64);
             swprintf(msg, 1400, TN(used - start, L"The newest copy of your database is damaged, so BRODALF opened the next older one, from "
-                                                 L"another drive: revision %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved "
+                                                 L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved "
                                                  L"is not in it. The next scan and backup catch up.",
                                    L"The newest copies of your database are damaged, so BRODALF opened the newest one that opens, from "
-                                   L"another drive: revision %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved is not in it. "
+                                   L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved is not in it. "
                                    L"The next scan and backup catch up."),
                      (long long)rp.revs[used], when, wp ? wp : L"");
             free(wp);
@@ -27152,10 +27651,10 @@ static int recover_copy(const char *path)
             wchar_t when[64], msg[900];
             format_time_ms(rp.saved[used], when, 64);
             swprintf(msg, 900, TN(used - start, L"The newest copy of your database on the drive is damaged, so BRODALF opened the next older one: "
-                                                L"revision %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
+                                                L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
                                                 L"The next scan and backup catch up.",
                                   L"The newest copies of your database on the drive are damaged, so BRODALF opened the newest one that "
-                                  L"opens: revision %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
+                                  L"opens: version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
                                   L"The next scan and backup catch up."),
                      (long long)rp.revs[used], when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);

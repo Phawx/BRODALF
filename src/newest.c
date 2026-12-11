@@ -653,14 +653,64 @@ static int copy_new_file(const char *from, const char *to)
     return bad ? -1 : 0;
 }
 
+#ifdef _WIN32
+#define NL "\r\n"
+#define SEP "\\"
+#else
+#define NL "\n"
+#define SEP "/"
+#endif
+
+/* What READ ME.txt in a drive's BRODALF folder says: for someone who has
+ * only the drive, perhaps without BRODALF. */
+static const char READ_ME[] =
+    "This drive holds backups made by BRODALF." NL
+    NL
+    "To get files back with BRODALF: start the brodalf program in this folder (or a newer one)," NL
+    "open your database and use the Restore tab. If the database itself is lost, choose" NL
+    "File > Recover the database from a backup drive... and pick this drive" NL
+    "(on the command line: brodalf-cli recover <this drive> <new catalog file>)." NL
+    NL
+    "Without BRODALF: your files are in <database id>" SEP "<backup root> in this folder, with their" NL
+    "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names." NL
+    "Each folder holds the first copy made of each file; newer versions are in .versions folders." NL
+    "Beside the database copies in <database id>, the newest-copies-r<number>.txt with the highest" NL
+    "number lists each file whose newest copy is somewhere else on this drive, and where." NL;
+
+#undef NL
+#undef SEP
+
+/* READ ME.txt in top, when there is none: never written over. */
+static int read_me_to(const char *top)
+{
+    char *to = bd_path_join(top, "READ ME.txt");
+    bd_stat_t st;
+    int bad = 0;
+    if (to && bd_stat(to, &st) != 0) {
+        char *tmp = bd_sprintf("%s" BD_TMP_MARKER, to);
+        FILE *out = tmp ? bd_fopen(tmp, "wb") : NULL;
+        bad = !out;
+        if (out) {
+            if (fwrite(READ_ME, 1, sizeof(READ_ME) - 1, out) != sizeof(READ_ME) - 1) bad = 1;
+            if (fflush(out) != 0 || ferror(out) || bd_fsync(out) != 0) bad = 1;
+            if (fclose(out) != 0) bad = 1;
+        }
+        if (!bad && bd_rename_noreplace(tmp, to) != 0) bad = 1;
+        if (bad && tmp) bd_remove(tmp);
+        free(tmp);
+    }
+    free(to);
+    return bad ? -1 : 0;
+}
+
 bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
 {
-    char *dir = app_dir();
-    if (!dir) return BD_OK;
     char *root = bd_connected_root(cat, media_id);
     char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
     bd_status s = top ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not plugged in");
-    for (size_t i = 0; s == BD_OK && i < N_APP_NAMES; i++) {
+    int read_me_bad = top && read_me_to(top) != 0;
+    char *dir = app_dir();
+    for (size_t i = 0; dir && s == BD_OK && i < N_APP_NAMES; i++) {
         char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
         char *from = exe ? bd_path_join(dir, exe) : NULL;
         char *name = app_name_on_drive(i);
@@ -674,6 +724,7 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
         free(name);
         free(to);
     }
+    if (s == BD_OK && read_me_bad) s = bd_fail(cat, BD_ERR_IO, "cannot write READ ME.txt in %s", top);
     free(top);
     free(root);
     free(dir);

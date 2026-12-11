@@ -330,6 +330,15 @@ static int holds(const char *path, const unsigned char *was, size_t len)
     return same;
 }
 
+/* 1 when text is somewhere in b[0..n). */
+static int has_text(const unsigned char *b, size_t n, const char *text)
+{
+    size_t k = strlen(text);
+    for (size_t i = 0; b && i + k <= n; i++)
+        if (memcmp(b + i, text, k) == 0) return 1;
+    return 0;
+}
+
 static void test_lists_when_changed(void)
 {
     bd_mkdirs(at("l/A"));
@@ -345,6 +354,13 @@ static void test_lists_when_changed(void)
     size_t sums_len, newest_len;
     unsigned char *sums_was = slurp(sums1, &sums_len), *newest_was = slurp(newest1, &newest_len);
     CHECK(sums_was && sums_len > 0 && newest_was && newest_len > 0);
+    /* READ ME.txt in the drive's BRODALF folder, for someone who has only
+     * the drive; one there is never written over. */
+    size_t rm_len;
+    unsigned char *rm = slurp(at("l/A/BRODALF/READ ME.txt"), &rm_len);
+    CHECK(rm && rm_len > 100 && has_text(rm, rm_len, "Restore tab") && has_text(rm, rm_len, ".versions"));
+    free(rm);
+    write_file(at("l/A/BRODALF/READ ME.txt"), "my own notes");
 
     /* A backup that put nothing new there: its copy of the database, and
      * no new lists. The ones before it go with that copy too. */
@@ -355,6 +371,7 @@ static void test_lists_when_changed(void)
     CHECK(!exists(list_of(cat, at("l/A"), "checksums-r", r2)));
     CHECK(!exists(list_of(cat, at("l/A"), "newest-copies-r", r2)));
     CHECK(holds(sums1, sums_was, sums_len) && holds(newest1, newest_was, newest_len));
+    CHECK(holds(at("l/A/BRODALF/READ ME.txt"), (const unsigned char *)"my own notes", 12));
 
     /* Something new: both lists, new files beside the old ones. */
     write_file(at("l-src/Docs/new.txt"), "a new file");

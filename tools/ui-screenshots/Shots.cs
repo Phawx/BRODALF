@@ -588,6 +588,7 @@ static class Shots {
             k.SetValue("LastTab", int.Parse(lastTab), RegistryValueKind.DWord);
             k.SetValue("LastCatalog", lastDb, RegistryValueKind.String);
             k.DeleteValue("Interrupted", false);
+            k.DeleteValue("OpenLast", false); // asks which database at start, unless a phase says not to
         }
         try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\BRODALF\IgnoredDisks"); } catch (Exception) { }
     }
@@ -1159,6 +1160,38 @@ static class Shots {
             ButtonMenu("empty-button-drives", "ID_BTN_DRIVES", false);
             DialogStep("empty-view-status-of-every-drive", "ID_M_STATUS_ALL", false);
             DialogStep("empty-view-files-short-of-copies", "ID_M_RISK", false);
+            // File > Close database (UX review 19): the window goes back to none open.
+            Step("file-close-database", delegate {
+                WaitIdle("before-close-database", 30000);
+                Command("ID_M_CLOSE_DB");
+                IntPtr d = WaitDialog(3000, IntPtr.Zero);
+                if (d != IntPtr.Zero) { Shot(d, "file-close-database-asks"); Dismiss(d); }
+                Thread.Sleep(800);
+                IntPtr open = Control(Id("ID_M_OPEN_DB"), null);
+                if (open == IntPtr.Zero || !N.IsWindowVisible(open)) Fail("File > Close database left a database open (no Open a database button)");
+                if (Text(main).IndexOf("Empty", StringComparison.OrdinalIgnoreCase) >= 0) Fail("the title still names the closed database: " + Text(main));
+                Shot(main, "file-close-database");
+            });
+        });
+
+        // 1d. Open the last database at start (UX review 19): no question.
+        Phase("start-up-opens-the-last-database", delegate {
+            string empty = Path.Combine(here, "Empty.brodalf");
+            Registry("0", empty);
+            using (RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\BRODALF"))
+                k.SetValue("OpenLast", 1, RegistryValueKind.DWord);
+            Start(null);
+            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            if (d != IntPtr.Zero) {
+                Shot(d, "start-up-opens-the-last-database-asked");
+                Fail("BRODALF asked at start although Open the last database is on");
+                Dismiss(d);
+            }
+            WaitIdle("start-up-opens-the-last-database", 60000);
+            if (Text(main).IndexOf("Empty", StringComparison.OrdinalIgnoreCase) < 0) Fail("the last database did not open at start: " + Text(main));
+            Shot(main, "start-up-opens-the-last-database");
+            using (RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\BRODALF"))
+                k.DeleteValue("OpenLast", false);
         });
 
         // 2. Started with the sample database.

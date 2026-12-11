@@ -386,8 +386,10 @@ Every drive also gets BRODALF itself, in its `BRODALF` folder:
 `brodalf-<version>.exe` and `brodalf-cli-<version>.exe`, copied from the
 folder BRODALF runs from, once for each version and never over a file
 that is there. With them, a drive can be recovered and restored from on
-any Windows PC without installing anything. A copy that cannot be written
-does not fail the backup; BRODALF's log says so.
+any Windows PC without installing anything. Beside them goes a short
+`READ ME.txt` saying how to get the files back, with BRODALF or without
+it; one that is there already is never written over. A copy that cannot
+be written does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
 changed at once, BRODALF stops and asks first, since that is what

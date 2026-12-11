@@ -222,6 +222,8 @@ enum {
     ID_M_NEW_DB,
     ID_M_OPEN_DB,
     ID_M_RECOVER_DB,
+    ID_M_CLOSE_DB,
+    ID_M_OPEN_LAST,
     ID_M_RESTORE_DELETED,
     ID_M_TAB_FIRST = 750, /* View: one per tab */
     ID_M_TAB_LAST = 755,
@@ -676,6 +678,26 @@ static const wchar_t *fmt_locale(void)
 }
 
 /* "1.0 GB", not "1022.9 MB"; "315,9 MB" in German and Spanish. */
+/* A count with the language's thousands separator: 123,456 or 123.456
+ * (UX review 19). buf holds COUNT_CAP characters; it is returned. */
+#define COUNT_CAP 40
+static const wchar_t *count_str(int64_t v, wchar_t *buf)
+{
+    wchar_t digits[32], sep[8] = L",", dec[8] = L".";
+    swprintf(digits, 32, L"%lld", (long long)v);
+    GetLocaleInfoEx(fmt_locale(), LOCALE_STHOUSAND, sep, 8);
+    GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8);
+    NUMBERFMTW nf;
+    memset(&nf, 0, sizeof(nf));
+    nf.NumDigits = 0;
+    nf.Grouping = 3;
+    nf.lpDecimalSep = dec;
+    nf.lpThousandSep = sep;
+    nf.NegativeOrder = 1;
+    if (!GetNumberFormatEx(fmt_locale(), 0, digits, &nf, buf, COUNT_CAP)) swprintf(buf, COUNT_CAP, L"%ls", digits);
+    return buf;
+}
+
 static void format_bytes(int64_t b, wchar_t *out, size_t n)
 {
     const wchar_t *units[] = {T(L"bytes"), T(L"KB"), T(L"MB"), T(L"GB"), T(L"TB")};
@@ -4196,13 +4218,14 @@ static DWORD WINAPI worker(LPVOID arg)
         j->scan_changed = st.files_changed;
         j->scan_deleted = st.files_deleted;
         format_bytes(st.bytes_hashed, size, 64);
+        wchar_t c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP], c4[COUNT_CAP], c5[COUNT_CAP];
         if (j->in_use_only)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %lld new, %lld changed; %ls read."),
-                     (long long)st.files_new, (long long)st.files_changed, size);
+            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %ls new, %ls changed; %ls read."),
+                     count_str(st.files_new, c1), count_str(st.files_changed, c2), size);
         else
-            swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %lld files. Since the last scan: %lld new, %lld changed, %lld moved or renamed, %lld deleted; %ls read."),
-                     j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), (long long)st.files_seen, (long long)st.files_new,
-                     (long long)st.files_changed, (long long)st.files_moved, (long long)st.files_deleted, size);
+            swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %ls files. Since the last scan: %ls new, %ls changed, %ls moved or renamed, %ls deleted; %ls read."),
+                     j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
+                     count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
@@ -5136,7 +5159,8 @@ static void report_error(HWND owner, const wchar_t *what)
                  what, wpath, url ? url : L"");
     else
         swprintf(msg, 4096, T(L"%ls\n\nThe error report could not be saved."), what);
-    if (MessageBoxW(owner, msg, APP_NAME, MB_ICONERROR | (wpath ? MB_YESNO : MB_OK)) == IDYES) {
+    if (wpath ? ask_verbs(owner, msg, MB_ICONERROR | MB_YESNO, T(L"Show the report file"), T(L"Close")) == IDYES
+              : (MessageBoxW(owner, msg, APP_NAME, MB_ICONERROR | MB_OK), 0)) {
         wchar_t args[MAX_PATH * 2 + 16];
         swprintf(args, MAX_PATH * 2 + 16, L"/select,\"%ls\"", wpath);
         ShellExecuteW(owner, NULL, L"explorer.exe", args, NULL, SW_SHOWNORMAL);
@@ -7638,10 +7662,12 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
     if (r->is_dir && r->files_total > 0) {
-        kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%lld of %lld have a copy on a plugged-in drive"), (long long)r->files_available, (long long)r->files_total);
+        wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
+        kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%ls of %ls have a copy on a plugged-in drive"), count_str(r->files_available, c1),
+               count_str(r->files_total, c2));
         kv_row(g_detail, KV_FACT, T(L"Backed up"),
-               TN(r->files_total, L"%lld of %lld file has a copy of its newest version", L"%lld of %lld files have a copy of their newest version"),
-               (long long)r->files_backed_up, (long long)r->files_total);
+               TN(r->files_total, L"%ls of %ls file has a copy of its newest version", L"%ls of %ls files have a copy of their newest version"),
+               count_str(r->files_backed_up, c1), count_str(r->files_total, c2));
     }
     if (r->root && g_db_root_id && r->source_id == g_db_root_id)
         kv_row(g_detail, KV_FACT, T(L"Database"), L"%ls",
@@ -8461,7 +8487,7 @@ static void update_drives_label(void)
     wchar_t risk[64];
     wcscpy(risk, T(L"Files at ris&k..."));
     if (g_figs && g_figs->has_risk && g_figs->risk.files_at_risk > 0)
-        swprintf(risk, 64, T(L"Files at ris&k (%lld)..."), (long long)g_figs->risk.files_at_risk);
+        swprintf(risk, 64, T(L"Files at ris&k (%ls)..."), count_str(g_figs->risk.files_at_risk, (wchar_t[COUNT_CAP]){0}));
     else if (g_figs && g_figs->has_risk)
         wcscpy(risk, T(L"Files at ris&k (none)..."));
     int changed = set_text_changed(g_buttons[7], risk);
@@ -12282,13 +12308,13 @@ static void settings_command(int cmd)
     } else if (cmd == ID_MENU_PARALLEL) {
         int on = bd_option_get(g_cat, "parallel_copies") <= 0;
         if (on &&
-            MessageBoxW(g_main, T(L"Back up to several drives at once?\n\nWhen you back up to every plugged-in drive, BRODALF then reads "
+            ask_verbs(g_main, T(L"Back up to several drives at once?\n\nWhen you back up to every plugged-in drive, BRODALF then reads "
                                 L"each file once and writes it to all of them at the same time. With two or more drives that is "
                                 L"quicker than one drive after another.\n\nWhat it means for your PC: it works harder while the "
                                 L"backup runs. The USB ports, memory and processor are shared by every drive at once, so other "
                                 L"programs may be slower, and the backup goes at the pace of the slowest drive.\n\nWhen it is off "
                                 L"(as it starts), drives are backed up one after another."),
-                        APP_NAME, MB_ICONQUESTION | MB_OKCANCEL) != IDOK)
+                      MB_ICONQUESTION | MB_YESNO, T(L"Back up to several at once"), T(L"Cancel")) != IDYES)
             return;
         if (bd_option_set(g_cat, "parallel_copies", on) == BD_OK && ui_save() == BD_OK)
             log_append(on ? T(L"Backups to every plugged-in drive now write to all of them at once.")
@@ -12391,9 +12417,10 @@ static void settings_preview_show(HWND dlg, const goal_count *g)
     wchar_t text[300] = L"";
     g_set_preview_tone = TONE_NEUTRAL;
     if (g->counted && g->st.files_at_risk > 0) {
+        wchar_t c1[COUNT_CAP];
         swprintf(text, 300, TN((int)(g->st.files_at_risk > 1000000 ? 1000000 : g->st.files_at_risk),
-                               L"With this goal, %lld file is short of copies now.", L"With this goal, %lld files are short of copies now."),
-                 (long long)g->st.files_at_risk);
+                               L"With this goal, %ls file is short of copies now.", L"With this goal, %ls files are short of copies now."),
+                 count_str(g->st.files_at_risk, c1));
         g_set_preview_tone = TONE_WARN;
     } else if (g->counted) {
         wcscpy(text, T(L"With this goal, every file has enough copies now."));
@@ -15904,7 +15931,9 @@ static void show_in_use(int say_none, const job *after)
                 L"\nThe shadow copy could not read them either. Close the program that has them open, then press Scan now, "
                 L"and Back up if you were backing up."));
     }
-    int yes = MessageBoxW(g_main, msg.p, APP_NAME, offer ? MB_ICONQUESTION | MB_YESNO : MB_ICONINFORMATION) == IDYES;
+    int yes = offer ? ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO, TN(l.n, L"Read it from a shadow copy", L"Read them from a shadow copy"),
+                                T(L"Not now")) == IDYES
+                    : (MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION), 0);
     free(msg.p);
     in_use_free(&l);
     if (!offer || !yes) return;
@@ -15998,6 +16027,8 @@ static void create_menu_bar(HWND hwnd)
     menu_keyed(file, ID_M_NEW_DB, T(L"&New database..."), 1, 0, L"N");
     menu_keyed(file, ID_M_OPEN_DB, T(L"&Open database..."), 1, 0, L"O");
     AppendMenuW(file, MF_STRING, ID_M_RECOVER_DB, T(L"&Recover the database from a backup drive..."));
+    AppendMenuW(file, MF_STRING, ID_M_CLOSE_DB, T(L"&Close database"));
+    AppendMenuW(file, MF_STRING, ID_M_OPEN_LAST, T(L"Open the &last database when BRODALF starts"));
     AppendMenuW(file, MF_SEPARATOR, 0, NULL);
     menu_keyed(file, ID_M_SHEET, T(L"Save a recovery sheet to &print..."), 1, 0, L"P");
     AppendMenuW(file, MF_STRING, ID_M_EXPORT, T(L"&Export the file list (CSV)..."));
@@ -16076,6 +16107,22 @@ static void create_menu_bar(HWND hwnd)
     SetMenu(hwnd, bar);
 }
 
+/* Open the last database when BRODALF starts, without asking which (UX
+ * review 19): set by a tick on the start-up question or File's own item. */
+static int open_last_on(void)
+{
+    DWORD v = 0, n = sizeof(v);
+    return RegGetValueW(HKEY_CURRENT_USER, REG_KEY, L"OpenLast", RRF_RT_REG_DWORD, NULL, &v, &n) == ERROR_SUCCESS && v == 1;
+}
+
+static void open_last_set(int on)
+{
+    DWORD v = on ? 1 : 0;
+    RegSetKeyValueW(HKEY_CURRENT_USER, REG_KEY, L"OpenLast", REG_DWORD, &v, sizeof(v));
+}
+
+static void close_database_ui(void);
+
 /* File works with no database open (new, open, recover, exit); View
  * always switches tabs; Tools needs a database; Help always works. While
  * a job runs only View's tabs, Tools' Stop and Help do. */
@@ -16099,8 +16146,9 @@ static void update_menus(void)
     }
     HMENU file = GetSubMenu(bar, 0);
     if (file) {
-        static const UINT need_cat[] = {ID_M_SHEET, ID_M_EXPORT};
-        for (int i = 0; i < 2; i++) EnableMenuItem(file, need_cat[i], MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED));
+        static const UINT need_cat[] = {ID_M_SHEET, ID_M_EXPORT, ID_M_CLOSE_DB};
+        for (int i = 0; i < 3; i++) EnableMenuItem(file, need_cat[i], MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED));
+        CheckMenuItem(file, ID_M_OPEN_LAST, MF_BYCOMMAND | (open_last_on() ? MF_CHECKED : MF_UNCHECKED));
     }
     if (g_menu_view) {
         static const UINT views[] = {ID_M_STATUS_ALL, ID_M_RISK, ID_M_LARGEST, ID_M_VERSIONS, ID_M_DELETED, ID_M_DAMAGED, ID_M_IN_USE,
@@ -16664,6 +16712,13 @@ static void menu_command(int cmd)
     case ID_M_NEW_DB: open_database_ui(CHOICE_NEW); return;
     case ID_M_OPEN_DB: open_database_ui(CHOICE_OPEN); return;
     case ID_M_RECOVER_DB: open_database_ui(CHOICE_RECOVER); return;
+    case ID_M_CLOSE_DB: close_database_ui(); return;
+    case ID_M_OPEN_LAST:
+        open_last_set(!open_last_on());
+        update_menus();
+        log_append(open_last_on() ? T(L"BRODALF opens the last database when it starts, without asking.")
+                                  : T(L"BRODALF asks which database to use when it starts."));
+        return;
     case ID_M_EXIT: PostMessageW(g_main, WM_CLOSE, 0, 0); return;
     case ID_M_LOG: {
         wchar_t *w = widen(bd_applog_path());
@@ -20661,8 +20716,8 @@ static void page_command(int id, int code)
     case ID_REST_SEL: cmd_restore(); break;
     case ID_REST_ALL:
         if (g_pending.active &&
-            ask_yn(g_main, T(L"A restore is waiting for more drives. Restoring everything forgets it (what it restored stays).\n\n"
-                                L"Restore everything instead?"), APP_NAME, MB_ICONQUESTION | MB_YESNO) != IDYES)
+            ask_verbs(g_main, T(L"A restore is waiting for more drives. Restoring everything forgets it (what it restored stays).\n\n"
+                                L"Restore everything instead?"), MB_ICONQUESTION | MB_YESNO, T(L"Restore everything"), T(L"Cancel")) != IDYES)
             break;
         restore_selection(1, 0);
         break;
@@ -21155,18 +21210,20 @@ static void header_refresh(void)
         /* Copied only to a drive that does not count, such as a folder on
          * the disk the files are on (UX review 5): not "no copy yet", which
          * reads as wrong right after a backup to it. */
+        wchar_t cn[COUNT_CAP];
+        count_str(n, cn);
         if (none >= n && only >= n)
-            swprintf(g_verdict, 400, TN(n, L"%lld file has no copy that counts", L"%lld files have no copy that counts"), (long long)n);
+            swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
         else if (none >= n)
-            swprintf(g_verdict, 400, TN(n, L"%lld file has no copy yet", L"%lld files have no copy yet"), (long long)n);
+            swprintf(g_verdict, 400, TN(n, L"%ls file has no copy yet", L"%ls files have no copy yet"), cn);
         else
-            swprintf(g_verdict, 400, TN(n, L"%lld file does not have %d copies yet", L"%lld files do not have %d copies yet"), (long long)n,
+            swprintf(g_verdict, 400, TN(n, L"%ls file does not have %d copies yet", L"%ls files do not have %d copies yet"), cn,
                      g_target_copies);
         if (best_id) {
             wchar_t size[64];
             format_bytes(best_bytes, size, 64);
-            swprintf(g_verdict_sub, 600, TN(best_files, L"A backup to %ls copies %lld file (%ls).", L"A backup to %ls copies %lld files (%ls)."),
-                     best_name, (long long)best_files, size);
+            swprintf(g_verdict_sub, 600, TN(best_files, L"A backup to %ls copies %ls file (%ls).", L"A backup to %ls copies %ls files (%ls)."),
+                     best_name, count_str(best_files, cn), size);
             swprintf(btn, 200, T(L"Back up to %ls"), best_name);
             g_next_kind = NEXT_BACKUP;
             g_next_id = best_id;
@@ -23260,7 +23317,8 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
         return buf;
     }
     if (r->files_total <= 0) return NULL;
-    swprintf(buf, cap, T(L"%lld of %lld on a plugged-in drive"), (long long)r->files_available, (long long)r->files_total);
+    wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
+    swprintf(buf, cap, T(L"%ls of %ls on a plugged-in drive"), count_str(r->files_available, c1), count_str(r->files_total, c2));
     return buf;
 }
 
@@ -24998,8 +25056,11 @@ static int ask_database_choice(const wchar_t *last, const wchar_t *missing)
     }
     tc.cButtons = (UINT)n;
     tc.pButtons = buttons;
+    if (last[0]) tc.pszVerificationText = T(L"Always open the last database when BRODALF starts");
     int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return IDCANCEL;
+    BOOL always = FALSE;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, &always))) return IDCANCEL;
+    if (always && pressed == CHOICE_LAST) open_last_set(1);
     return pressed;
 }
 
@@ -25147,6 +25208,16 @@ static void close_database(void)
     update_drives_label();
     show_read_back(0);
     set_busy(0);
+}
+
+/* File > Close database: saved first, as when another is opened. */
+static void close_database_ui(void)
+{
+    if (!g_cat || g_busy) return;
+    if (!save_before_close(SAVE_CLOSING_DB, 1)) return; /* kept open */
+    close_database();
+    update_menus();
+    log_append(T(L"The database is closed. File > Open database... opens one."));
 }
 
 /* A database is open: show it, look for its drives, and scan its backup
@@ -26229,7 +26300,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
      * first; otherwise BRODALF asks which to use. With none open the
      * window stays, with only File and Help working. */
     g_ui_depth++;
-    if (!(argc > 1 && argv[1][0] && try_open(argv[1]))) open_database_ui(0);
+    if (!(argc > 1 && argv[1][0] && try_open(argv[1]))) {
+        wchar_t last[MAX_PATH * 2];
+        reg_get_last(last, MAX_PATH * 2);
+        if (!(open_last_on() && last[0] && GetFileAttributesW(last) != INVALID_FILE_ATTRIBUTES && try_open(last))) open_database_ui(0);
+    }
     say_interrupted();
     g_ui_depth--;
     LocalFree(argv);

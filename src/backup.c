@@ -2470,6 +2470,31 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     "WITH h AS (SELECT v.node_id AS nid, MAX(v.version_no) AS vno FROM copies c"                        \
     " JOIN versions v ON v.id=c.version_id WHERE (?1=0 OR c.media_id=?1) AND c.state='ok' GROUP BY v.node_id)"
 
+/* The same check over every drive at once, for a scan to warn while the
+ * user can still look, before any backup. */
+bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass)
+{
+    *files_held = *held_changed = 0;
+    *mass = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           HELD_CTE " SELECT COUNT(*), COALESCE(SUM(n.deleted<>0 OR hv.id IS NOT n.current_version_id),0)"
+                           " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
+                           " WHERE n.is_dir=0 AND (n.deleted=0 OR n.deleted_ack=0) AND (?2=0 OR n.source_id=?2)"
+                           " AND " BD_SQL_ACTIVE("n"),
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "work out how many files changed");
+    sqlite3_bind_int64(q, 1, 0);
+    sqlite3_bind_int64(q, 2, 0);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        *files_held = sqlite3_column_int64(q, 0);
+        *held_changed = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    *mass = *files_held >= MASS_CHANGE_MIN_FILES && *held_changed * 4 >= *files_held;
+    return BD_OK;
+}
+
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out)
 {
     memset(out, 0, sizeof(*out));

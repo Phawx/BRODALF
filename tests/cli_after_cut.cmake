@@ -97,7 +97,7 @@ file(WRITE "${cat}.job" "BRODALF jobs running, format 1\ncatalog\t${cid}\njob\t1
 run(0 "status after a backup cut short" status "${cat}")
 has("${ERR}" "A backup to \"Drive\"" "status")
 has("${ERR}" "was cut short" "status")
-has("${ERR}" "verify <catalog> <drive> --unread" "status")
+has("${ERR}" "verify ${cat} <drive> --unread" "status")
 lacks("${OUT}" "cut short" "status's own output")
 there("${cat}.job" "a command that only reads")
 run(0 "status --json" status "${cat}" --json)

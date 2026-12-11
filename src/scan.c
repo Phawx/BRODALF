@@ -245,6 +245,16 @@ int bd_root_overlaps(bd_catalog *cat, const char *path, int64_t except_id)
     return in;
 }
 
+int64_t bd_source_at(bd_catalog *cat, const char *folder)
+{
+    char *full = bd_full_path(folder);
+    if (!full) return 0;
+    int64_t same = 0;
+    if (bd_root_check(cat, full, 0, 0, &same) != BD_OK) same = 0;
+    free(full);
+    return same;
+}
+
 bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_id)
 {
     return bd_source_add_ex(cat, folder, out_id, NULL);
@@ -2943,6 +2953,11 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         int64_t from_source = sqlite3_column_int64(get, 3);
         char *from_rel = bd_strdup((const char *)sqlite3_column_text(get, 4));
         sqlite3_reset(get);
+        /* Where it is now, for the log: old -> new. */
+        char *to_path = NULL;
+        sqlite3_bind_int64(get, 1, pairs[i].to);
+        if (sqlite3_step(get) == SQLITE_ROW) to_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
+        sqlite3_reset(get);
         /* A star or an encrypt mark on the file itself moves with it. */
         for (int t = 0; t < 2 && from_rel; t++) {
             sqlite3_stmt *mk;
@@ -2986,9 +3001,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
             stats->files_moved++;
             stats->files_new--;
             stats->files_deleted--;
-            bd_logf(log, log_ctx, "moved or renamed, copies kept: %s", from_path ? from_path : "?");
+            bd_logf(log, log_ctx, "moved or renamed, copies kept: %s -> %s", from_path ? from_path : "?", to_path ? to_path : "?");
         }
         free(from_path);
+        free(to_path);
     }
     free(pairs);
     /* Folders left empty by moves were moved too: drop them, and then any

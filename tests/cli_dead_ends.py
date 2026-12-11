@@ -278,6 +278,85 @@ for want in ("kept at " + dcat, "brodalf-cli recover", "BRODALF/"):
 if ".exe</b>" in html:
     bad("the recovery sheet printed here names .exe files")
 
+# ---- Wording (UX review B) -------------------------------------------------------
+# A catalog whose path has a space: hints name it, quoted, ready to paste.
+bsrc = os.path.join(WORK, "bsrc")
+os.makedirs(os.path.join(bsrc, "x"))
+for name, text in (("x/a.txt", "a" * 300), ("x/b.txt", "b" * 300), ("c.txt", "c" * 300)):
+    with open(os.path.join(bsrc, name), "w") as f:
+        f.write(text)
+bcat = os.path.join(WORK, "b cat.brodalf")
+qcat = '"%s"' % bcat
+bdrive = os.path.join(WORK, "drive-b")
+os.makedirs(bdrive)
+expect(0, "B: new", "new", bcat, bsrc)
+expect(0, "B: a drive", "drive", bcat, bdrive, "Bravo", out="drive-test " + qcat + " ")
+expect(0, "B: first scan", "scan", bcat, out="scanned 3 files in 1 folder:", no_out=" 1 errors")
+expect(0, "B: first backup", "backup", bcat, bdrive)
+os.rename(os.path.join(bsrc, "x", "b.txt"), os.path.join(bsrc, "x", "b2.txt"))
+os.remove(os.path.join(bsrc, "c.txt"))
+o, _ = expect(0, "B6/B7: scan after a rename and a delete", "scan", bcat, out="bsrc/x/b.txt -> bsrc/x/b2.txt")
+for want in ("1 file was deleted from its folder (it has a copy on a drive); it stays", "see it with deleted"):
+    if want not in o:
+        bad("B7: the scan summary lacks %r\n%s" % (want, o))
+for lack in ("1 files", "0 of them on no drive"):
+    if lack in o:
+        bad("B7: the scan summary has %r\n%s" % (lack, o))
+expect(0, "B2: deleted with one not seen", "deleted", bcat, out="(* not marked as seen yet)")
+expect(0, "B2: deleted-ack", "deleted-ack", bcat, "--all")
+expect(0, "B2: deleted with all seen", "deleted", bcat, out="bsrc/c.txt", no_out="(* not marked")
+expect(1, "B3: deleted-forget asks, saying what forgetting costs", "deleted-forget", bcat, "--all",
+       err="on an encrypted drive, or one that\nhides names, BRODALF can no longer find or restore it")
+expect(0, "B3/B7: deleted-forget", "deleted-forget", bcat, "--all", "--yes", out="stopped tracking 1 deleted file; its copies")
+expect(1, "B11: star with a typo", "star", bcat, "bsrc", "x/nosuch.txt", err="check the spelling")
+expect(0, "B12: a root by its folder", "star", bcat, bsrc, "x", out="starred bsrc/x")
+expect(1, "B12: a folder that is no root", "root-move", bcat, os.path.join(WORK, "nowhere"), bsrc,
+       err="or has that folder")
+# B5/B9: a restore says what it left alone once, in units, with each file listed.
+bout = os.path.join(WORK, "b-out")
+expect(0, "B9: restore", "restore", bcat, bout, "--drive", bdrive, out="restore: 2 restored (600 bytes)")
+with open(os.path.join(bout, "x", "a.txt"), "w") as f:
+    f.write("changed here")
+o, _ = expect(2, "B5: restore over a changed file", "restore", bcat, bout, "--drive", bdrive,
+              out="1 file was left alone because another file is already where it would go")
+if "something else is already at" in o or o.count("left alone") != 1:
+    bad("B5: the restore said more than once what it left alone\n%s" % o)
+# B10: --same and --wiped need no new name; a plain drive does.
+expect(1, "B10: a drive with no name", "drive", bcat, os.path.join(WORK, "drive-c"), err="give the drive a name")
+# B1: a backup to a lost drive says how to count it again.
+expect(0, "B1: drive-lost", "drive-lost", bcat, "Bravo", "lost", "--yes")
+expect(1, "B1: a backup to a lost drive", "backup", bcat, bdrive,
+       err="If it turned up again and works:  brodalf-cli drive-found %s \"Bravo\"" % qcat)
+expect(0, "B1: drive-found", "drive-found", bcat, "Bravo")
+# B17: the first passphrase suggests a recovery key, with the catalog named.
+benv = {"BRODALF_NEW_PASSPHRASE": "a good passphrase", "BRODALF_PASSPHRASE": "a good passphrase"}
+expect(0, "B17: a first passphrase", "passphrase", bcat, env=benv, out="brodalf-cli recovery-key %s --sheet" % qcat)
+expect(0, "B17: a passphrase changed", "passphrase", bcat, env=benv, no_out="recovery-key")
+# B4: many files changed at once is said at the scan, with what to run.
+msrc = os.path.join(WORK, "msrc")
+os.makedirs(msrc)
+for i in range(60):
+    with open(os.path.join(msrc, "f%d.txt" % i), "w") as f:
+        f.write("first %d" % i)
+mcat = os.path.join(WORK, "m.brodalf")
+mdrive = os.path.join(WORK, "drive-m")
+os.makedirs(mdrive)
+expect(0, "B4: new", "new", mcat, msrc)
+expect(0, "B4: a drive", "drive", mcat, mdrive, "Mike")
+expect(0, "B4: scan", "scan", mcat, no_out="WARNING")
+expect(0, "B4: backup", "backup", mcat, mdrive)
+for i in range(20):
+    with open(os.path.join(msrc, "f%d.txt" % i), "w") as f:
+        f.write("changed %d" % i)
+expect(0, "B4: the scan warns", "scan", mcat,
+       out="WARNING: 20 of the 60 files your drives hold have different contents now")
+o, _ = expect(0, "B4: the scan's commands", "scan", mcat, out='brodalf-cli changed %s "Mike"' % mcat)
+if "brodalf-cli restore %s <folder to restore to>" % mcat not in o:
+    bad("B4: the scan's warning gives no restore command\n%s" % o)
+o, _ = expect(5, "B4: the backup still refuses", "backup", mcat, mdrive, out="restore them from this drive with")
+if "look at the list first\n(changed" in o:
+    bad("B4: the backup's warning is still broken mid-sentence\n%s" % o)
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

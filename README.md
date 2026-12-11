@@ -889,9 +889,10 @@ are not counted yet. Run it with no arguments for the full list.
 
 Two drives may share a name from before names had to differ. `drives`
 then shows each one's ID, and `--id` with the name says which one is
-meant; a command that changes a drive (`drive-lost`, `drive-found`,
-`drive-rename`, `drive-location`, `place-limit`, `drive --wiped` or
-`--same`) does nothing until it is told.
+meant. While two share the name, a command that changes a drive
+(`drive-lost`, `drive-found`, `drive-rename`, `drive-location`,
+`place-limit`, `drive --wiped` or `--same`) changes neither of them
+until `--id` says which one is meant.
 
 A command that takes a drive's name also takes the folder the drive is
 plugged in at, and one that takes a backup root and a path apart also

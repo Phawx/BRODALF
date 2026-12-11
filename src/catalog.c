@@ -482,10 +482,14 @@ static bd_status take_lock(bd_catalog *cat)
     int rc = bd_catalog_lock_take(cat->path, cat->lock_path, &cat->lock);
 #ifdef _WIN32
     if (rc == 1)
-        return bd_fail(cat, BD_ERR_LOCKED, "%s is already open in another BRODALF window. Close it there first.", cat->path);
+        return bd_fail(cat, BD_ERR_LOCKED,
+                       "%s is already open in another BRODALF window or command. Close that window, or wait for the command "
+                       "to finish, and try again.",
+                       cat->path);
     if (rc == 2)
         return bd_fail(cat, BD_ERR_LOCKED,
-                       "%s is already open in BRODALF on another computer or in another window. Close it there first.",
+                       "%s is already open in BRODALF on another computer, or in another window or command. Close it there, or "
+                       "wait for the command to finish, and try again.",
                        cat->path);
 #else
     if (rc == 1)

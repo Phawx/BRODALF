@@ -367,6 +367,10 @@ void bd_catalog_cancel(bd_catalog *cat);
  * (bd_source_set_active 0) do not count. A folder given from the current
  * folder ("Documents", "../Photos") is kept as a full path. */
 bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_source_id);
+
+/* The backup root whose folder this is, however it is spelled or reached
+ * (a link, a mapped drive), stopped or not; 0 if none. */
+int64_t bd_source_at(bd_catalog *cat, const char *folder);
 /* The same; *is_new gets 1 when a new root was added, 0 when the folder
  * was a root already. */
 bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_source_id, int *is_new);
@@ -1114,6 +1118,12 @@ typedef struct {
 } bd_backup_preview_info;
 
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out);
+
+/* The mass-change check of bd_backup_preview over every drive at once: of
+ * the files the drives hold, how many changed or are gone since (*mass: a
+ * quarter or more, of at least 50). A scan runs it to warn before any
+ * backup. */
+bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass);
 
 /* Backup roots a backup leaves out, and why. A backup copies only what a
  * scan found in a root's own folder: a root whose folder cannot be found

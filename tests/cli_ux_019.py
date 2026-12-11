@@ -211,8 +211,11 @@ expect(0, "33: restore says nothing of counting", "restore", pcat, os.path.join(
        no_err="do not count")
 
 # 32: at-risk and need say why and what to do next.
-expect(2, "32: at-risk", "at-risk", pcat,
-       out=["5 of 5 files are short of it", "with copies only on drives that do not count (drives says why)"])
+# Whether the drive folder counts depends on whether this machine tells its
+# disk from the files' disk (a CI runner may not), so either reason will do.
+o, _ = expect(2, "32: at-risk", "at-risk", pcat, out="5 of 5 files are short of it")
+if "with copies only on drives that do not count (drives says why)" not in o and "1 copy in 1 place: s1/x.txt" not in o:
+    bad("32: at-risk says neither why the copies do not count nor where they are:\n" + o)
 expect(2, "32: need", "need", pcat, out=["set up another drive", "which files: brodalf-cli at-risk " + pcat])
 
 # 21: pending exits 2 for files short, as need does; a JSON error for every failure.

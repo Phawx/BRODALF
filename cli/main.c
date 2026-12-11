@@ -3573,7 +3573,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
     }
     char size[32];
     human_bytes(st.bytes_at_risk, size, sizeof(size));
-    printf("target: %d %s in %d %s\n", t.copies, t.copies == 1 ? "copy" : "copies", t.places, t.places == 1 ? "place" : "places");
+    printf("goal: %d %s in %d %s\n", t.copies, t.copies == 1 ? "copy" : "copies", t.places, t.places == 1 ? "place" : "places");
     /* "No copy at all" only of files that have none: a copy on a drive
      * that does not count is still there (UX review 5, CLI A6). */
     int64_t none = st.files_no_copy - st.files_uncounted_only;
@@ -5885,7 +5885,7 @@ static int run(int argc, char **argv)
             save = 1;
         } else if (npos == 1) { usage_because("give two numbers, the copies and the places, or none to show them"); close_cat(cat); return 1; }
         if (g_json) { J_OBJ(NULL); j_int("copies", t.copies); j_int("places", t.places); J_END(); }
-        else printf("target: %d %s of every file, in %d different %s\n", t.copies, t.copies == 1 ? "copy" : "copies",
+        else printf("goal: %d %s of every file, in %d different %s\n", t.copies, t.copies == 1 ? "copy" : "copies",
                     t.places, t.places == 1 ? "place" : "places");
     } else if (strcmp(cmd, "sets") == 0) {
         bd_set_progress sets[16];

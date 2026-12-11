@@ -19,7 +19,18 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.19.0** (2026-12-11) fixes what a review of 0.18.0's window
+Version **0.20.0** (2026-12-11) fixes what a review of 0.19.0 found:
+each separate physical drive is a place of its own (folders on one disk
+count once, and BRODALF never asks where a drive is kept); Esc asks
+before it stops a job; the command line no longer shows copies never
+read back as read back, works from scripts with no terminal, and says
+database; a recovery sheet with no key says so, and the window warns
+before saving a key sheet to a synced folder and offers to delete it
+once printed; engine messages come in German and Spanish; and many
+smaller fixes to the window and the command line. None of it has been
+tried on a real Windows PC yet.
+
+0.19.0 (2026-12-11) fixes what a review of 0.18.0's window
 app and command line found: a damaged copy on a drive is moved aside and
 the good one put back in its place; encrypted drives with no recovery
 key, copies never read back and two drives on one disk no longer look
@@ -1411,6 +1422,28 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.20.0 (2026-12-11): the fixes from the 0.19.0 UX review that the
+  owner said yes to (all but keyboard and screen-reader reach of the
+  painted panels). Places: each separate physical drive is a place, by
+  its disk; folders on one disk count once; drives set as kept in one
+  place count as one; places never count for more than the copies; no
+  step asks where a drive is kept. Esc asks before stopping a job. The
+  command line: copies never read back say so; no-terminal passphrase
+  and recovery key messages, BRODALF_NEW_PASSPHRASE, arguments checked
+  first; "database" in its words; backup --scan; ROOT/PATH in restore;
+  one line and exit 4 when a drive goes away; one exit code per
+  situation and JSON errors; --help anywhere, options anywhere, per
+  command options; recover names a newer copy elsewhere; "yes" for every
+  confirmation; accent-free search; decimal sizes. The window: key
+  sheets warned off synced folders and deleted after printing; one
+  sentence on old keys; engine messages translated (tools/lang.py
+  checks every format); read-only views during a job; "cut short" with
+  Back up again; Eject; named buttons on the restore plan and every
+  message box (dark mode); text that grows instead of being cut off;
+  locale numbers; Windows' folder picker; plainer words. Spanish says
+  "copia de seguridad" for a backup. The database format is unchanged:
+  0.19.0's command line was seen scanning, checking and backing up a
+  database 0.20.0 saved, and 0.20.0 then restoring every file as it was.
 - v0.19.0 (2026-12-11): the fixes from the 0.18.0 UX review that the
   owner said yes to. A damaged copy is moved aside under `.versions` and
   the good one written back to its place; an encrypted database keeps the
@@ -1686,6 +1719,15 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.20.0 (built by CI; the window app driven by its
+test run on a CI runner, never on a real PC): Eject after a backup to a
+real USB drive; the warning before saving a key sheet to a real
+OneDrive, Dropbox or Google Drive folder; a real drive pulled during a
+command-line backup (the engine's own test pulls one just before a
+group is written); text that grows to fit in German and Spanish on a
+real screen; locale numbers typed into the extra place's size limit;
+and the window's new texts read in German and Spanish by a speaker.
 
 Everything new in 0.19.0 (built by CI; the window app driven by its
 test run on a CI runner, never on a real PC): a check of a real drive

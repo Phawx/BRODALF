@@ -2894,6 +2894,42 @@ static INT_PTR CALLBACK td_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+/* Windows names a task dialog's common buttons (OK, Cancel, Yes, No,
+ * Close) in its own language, not the window's (UX review 0.20.0, 5). In
+ * light mode they become buttons of the dialog's own, named in the
+ * window's language, with the same IDs, so every caller gets the same
+ * answers. With command links, where a button of the dialog's own would be
+ * a link, the common button is named again once it is made. */
+static const struct { DWORD flag; int id; const wchar_t *text; } g_td_common[] = {
+    {TDCBF_OK_BUTTON, IDOK, N_(L"OK")},           {TDCBF_YES_BUTTON, IDYES, N_(L"Yes")},
+    {TDCBF_NO_BUTTON, IDNO, N_(L"No")},           {TDCBF_RETRY_BUTTON, IDRETRY, N_(L"Retry")},
+    {TDCBF_CANCEL_BUTTON, IDCANCEL, N_(L"Cancel")}, {TDCBF_CLOSE_BUTTON, IDCLOSE, N_(L"Close")},
+};
+
+typedef struct {
+    PFTASKDIALOGCALLBACK cb;
+    LONG_PTR data;
+    DWORD common;
+} td_named;
+
+static BOOL CALLBACK td_name_cb(HWND h, LPARAM lp)
+{
+    const td_named *n = (const td_named *)lp;
+    wchar_t cls[16];
+    if (!GetClassNameW(h, cls, 16) || _wcsicmp(cls, L"Button") != 0) return TRUE;
+    int id = GetDlgCtrlID(h);
+    for (int i = 0; i < COUNT_OF(g_td_common); i++)
+        if ((n->common & g_td_common[i].flag) && g_td_common[i].id == id) SetWindowTextW(h, T(g_td_common[i].text));
+    return TRUE;
+}
+
+static HRESULT CALLBACK td_name_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR data)
+{
+    const td_named *n = (const td_named *)data;
+    if (msg == TDN_CREATED || msg == TDN_NAVIGATED) EnumChildWindows(h, td_name_cb, (LPARAM)n);
+    return n->cb ? n->cb(h, msg, wp, lp, n->data) : S_OK;
+}
+
 /* TaskDialogIndirect, dark in dark mode: see above. */
 static HRESULT task_dialog(const TASKDIALOGCONFIG *tc, int *button, int *radio, BOOL *verified)
 {
@@ -2920,7 +2956,35 @@ static HRESULT task_dialog(const TASKDIALOGCONFIG *tc, int *button, int *radio, 
             }
         }
     }
-    return TaskDialogIndirect(tc, button, radio, verified);
+    if (!tc || tc->cbSize != sizeof(*tc)) return TaskDialogIndirect(tc, button, radio, verified);
+    TASKDIALOGCONFIG named = *tc;
+    TASKDIALOG_BUTTON b[TD_MAX_BUTTONS];
+    td_named nm = {tc->pfCallback, tc->lpCallbackData, 0};
+    int links = (tc->dwFlags & (TDF_USE_COMMAND_LINKS | TDF_USE_COMMAND_LINKS_NO_ICON)) != 0;
+    DWORD common = tc->dwCommonButtons;
+    if (!common && !tc->cButtons) common = TDCBF_OK_BUTTON; /* as Windows: OK when there is no button */
+    if (links || (tc->cButtons && !tc->pButtons) || tc->cButtons + (UINT)COUNT_OF(g_td_common) > TD_MAX_BUTTONS) {
+        /* Named again once made. */
+        nm.common = common;
+        named.pfCallback = td_name_proc;
+        named.lpCallbackData = (LONG_PTR)&nm;
+    } else {
+        UINT n = 0;
+        for (; n < tc->cButtons; n++) b[n] = tc->pButtons[n];
+        for (int i = 0; i < COUNT_OF(g_td_common); i++)
+            if (common & g_td_common[i].flag) {
+                b[n].nButtonID = g_td_common[i].id;
+                b[n].pszButtonText = T(g_td_common[i].text);
+                n++;
+            }
+        /* Esc and the close box still answer Cancel where Windows' Cancel
+         * would have let them. */
+        if (common & TDCBF_CANCEL_BUTTON) named.dwFlags |= TDF_ALLOW_DIALOG_CANCELLATION;
+        named.dwCommonButtons = 0;
+        named.pButtons = b;
+        named.cButtons = n;
+    }
+    return TaskDialogIndirect(&named, button, radio, verified);
 }
 
 /* ---- Questions ------------------------------------------------------------ */

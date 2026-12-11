@@ -4,6 +4,8 @@
 #include "brodalf.h"
 
 #include <signal.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -178,14 +180,15 @@ static const char g_usage_text[] =
          "                                             start again from the newest catalog copy on the drives\n"
          "                                             (or give one catalog copy file instead of drives); when it\n"
          "                                             does not open, the next newer one is tried, on any of them\n"
-         "  recovery-key <catalog> [--sheet FILE.html] [--drive ROOT]...\n"
-         "                                             make a recovery key (and print the recovery sheet)\n"
+         "  recovery-key <catalog> [--sheet FILE.html] [--drive ROOT]... [--yes]\n"
+         "                                             make a recovery key (and print the recovery sheet); one\n"
+         "                                             there already is replaced only once you say so (--yes)\n"
          "  sheet    <catalog> <file.html>             write the recovery sheet to print\n"
          "  passphrase <catalog> [--recovery-key] [--drive ROOT]...\n"
          "                                             set or change the passphrase (forgotten: unlock with the\n"
          "                                             recovery key, then set a new one)\n"
          "  encrypt-catalog <catalog> on|off           encrypt the .brodalf file itself\n"
-         "  option   <catalog> [name value]            show or set options (run it to see them)\n"
+         "  option   <catalog> [name [value]]          show or set options (run it to see them)\n"
          "\n"
          "BRODALF starts nothing by itself: every command runs once, when you run it.\n"
          "Ctrl+C stops a long command between files; what it finished is kept (on Windows also\n"
@@ -213,7 +216,10 @@ static const char g_usage_text[] =
          "\n"
          "--drive connects a drive for this command. Files are shown as available\n"
          "only when a correct copy is on a connected drive. A root is named as\n"
-         "`roots` lists it. --json prints the result as JSON (messages go to stderr).\n"
+         "`roots` lists it. Where a command takes <root> <path>, the file as the\n"
+         "lists print it (ROOT/PATH, one argument) works too. Where it takes a\n"
+         "drive's <label>, the folder the drive is plugged in at works too.\n"
+         "--json prints the result as JSON (messages go to stderr).\n"
          "Two drives may share a name from before names had to differ: drives then\n"
          "shows their IDs, and --id ID with the name says which one. A command that\n"
          "changes a drive (drive-lost, drive-found, drive-rename, drive-location,\n"
@@ -297,15 +303,27 @@ static int command_help(FILE *out, const char *cmd)
 
 static const char *g_cmd; /* the command being run, for usage() */
 
-/* Arguments that do not fit the command: what it takes, on stderr. */
-static void usage(void)
+static int g_npos = -1; /* how many arguments followed the catalog, for usage() */
+
+/* Arguments that do not fit the command: what was wrong (why, or else how
+ * many it was given), then what it takes, on stderr (UX review D). */
+static void usage_because(const char *why)
 {
     if (g_cmd && command_known(g_cmd)) {
-        fprintf(stderr, "brodalf: %s was not given what it needs. It takes:\n", g_cmd);
+        if (why) fprintf(stderr, "brodalf: %s: %s. It takes:\n", g_cmd, why);
+        else if (g_npos >= 0)
+            fprintf(stderr, "brodalf: %s was given %d %s after the catalog, which is not what it needs. It takes:\n", g_cmd,
+                    g_npos, g_npos == 1 ? "thing" : "things");
+        else fprintf(stderr, "brodalf: %s was not given what it needs. It takes:\n", g_cmd);
         if (!command_help(stderr, g_cmd)) fprintf(stderr, "  (brodalf-cli help lists every command)\n");
         return;
     }
     fputs(g_usage_text, stderr);
+}
+
+static void usage(void)
+{
+    usage_because(NULL);
 }
 
 /* ---- JSON output --------------------------------------------------------- */
@@ -751,6 +769,20 @@ static int positional(int argc, char **argv, const char **out, int cap)
     return n;
 }
 
+/* A whole number, all of s ("12", "-3"): 1 and *out, or 0 for anything
+ * else ("1GB", "abc", "1.5", "") so a mistake is never saved as some other
+ * number (UX review D). */
+static int parse_whole(const char *s, long long *out)
+{
+    if (!s || !*s) return 0;
+    char *end = NULL;
+    errno = 0;
+    long long v = strtoll(s, &end, 10);
+    if (end == s || *end || errno == ERANGE) return 0;
+    *out = v;
+    return 1;
+}
+
 /* Read a line from the terminal without echo. */
 /* Ctrl+C (or the terminal closed, or a stop asked) while a question waits
  * for an answer ends the command at once: nothing more is done, nothing
@@ -997,6 +1029,41 @@ static int64_t source_id_by_name(bd_catalog *cat, const char *name)
     return f.id;
 }
 
+typedef struct { const char *arg; size_t best; } root_prefix_ctx;
+
+static int root_prefix_cb(void *ctx, const bd_source_info *info)
+{
+    root_prefix_ctx *r = ctx;
+    size_t n = strlen(info->name);
+    if (n && n > r->best && strncmp(r->arg, info->name, n) == 0 && (r->arg[n] == '/' || r->arg[n] == '\\') && r->arg[n + 1])
+        r->best = n;
+    return 0;
+}
+
+/* ROOT/PATH as one argument, as deleted, search, check and the other lists
+ * print a file, where a command takes the root and the path apart: split at
+ * the end of the longest root name it starts with. pos has room for one
+ * more. The new count (UX review D). */
+static int split_root_path(bd_catalog *cat, const char **pos, int npos)
+{
+    if (npos < 1) return npos;
+    find_source_ctx f = {pos[0], 0};
+    bd_list_sources(cat, find_source_cb, &f);
+    if (f.id) return npos; /* a root's own name */
+    root_prefix_ctx r = {pos[0], 0};
+    bd_list_sources(cat, root_prefix_cb, &r);
+    if (!r.best) return npos;
+    char *root = malloc(r.best + 1);
+    if (!root) return npos;
+    memcpy(root, pos[0], r.best);
+    root[r.best] = '\0';
+    const char *rest = pos[0] + r.best + 1;
+    for (int i = npos; i > 1; i--) pos[i] = pos[i - 1];
+    pos[0] = root; /* kept until the command ends */
+    pos[1] = rest;
+    return npos + 1;
+}
+
 /* A root's name and folder by its id. */
 typedef struct { int64_t id; int found; char name[512]; char path[4096]; } root_by_id;
 
@@ -1141,8 +1208,17 @@ static int64_t media_pick(bd_catalog *cat, const char *label, int strict)
                 label, (long long)g_drive_id);
         return 0;
     }
+    if (!f.id && path_exists(label)) {
+        /* The folder a drive is plugged in at, as the commands that use a
+         * drive's files take it: that drive (UX review D). */
+        int64_t id = 0;
+        if (bd_media_connect(cat, label, &id, NULL, NULL) == BD_OK && id > 0) return id;
+        fprintf(stderr, "brodalf: %s is not a backup drive of this catalog; give a drive's name (drives lists them)\n"
+                        "or the folder one is plugged in at\n", label);
+        return 0;
+    }
     if (!f.id) {
-        fprintf(stderr, "brodalf: no drive named \"%s\" (drives lists them)\n", label);
+        fprintf(stderr, "brodalf: no drive named \"%s\" (drives lists them; the folder a drive is plugged in at works too)\n", label);
         return 0;
     }
     if (f.n > 1 && strict) {
@@ -1812,6 +1888,13 @@ static bd_root_out_why left_why(int64_t source_id)
 }
 
 /* ctx: the catalog, to say where a missing root's files are. */
+static int count_sources_cb(void *ctx, const bd_source_info *s)
+{
+    (void)s;
+    (*(int *)ctx)++;
+    return 0;
+}
+
 static int print_source(void *ctx, const bd_source_info *s)
 {
     bd_catalog *cat = ctx;
@@ -3622,8 +3705,12 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             for (int i = 0; i < n; i++)
                 if (pv[i].mass_change) print_preview(NULL, label_of(cat, ids[i]), &pv[i]);
             if (g_json) { J_END_ARR(); J_END(); }
+            const char *first = "";
+            for (int i = 0; i < n && !first[0]; i++)
+                if (pv[i].mass_change) first = label_of(cat, ids[i]);
             fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Look at them first\n"
-                            "(changed <catalog> <drive>); to back them up anyway, run the backup again with --accept-changes\n");
+                            "(brodalf-cli changed %s \"%s\"); to back them up anyway, run the backup again with --accept-changes\n",
+                    argv[2], first);
             set_cat(NULL);
             close_cat(cat);
             return 5;
@@ -3782,6 +3869,7 @@ static int run(int argc, char **argv)
     bd_applog("brodalf-cli %s: %s %s", bd_version(), cmd, path);
     const char **pos = g_pos;
     int npos = positional(argc, argv, pos, argc);
+    g_npos = npos;
     if (!options_known(argc, argv)) return 1;
     g_recovery = has_flag(argc, argv, "--recovery-key");
 
@@ -3802,7 +3890,13 @@ static int run(int argc, char **argv)
         if (cs != BD_OK) return fail(NULL, cs, "cannot create catalog");
         tell_catalog_needs_check(path);
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
-        if (rc) return rc;
+        if (rc) {
+            /* The catalog was made for those folders: gone with them, so
+             * the same command, put right, can make it (UX review D).
+             * add_roots has let it go already. */
+            if (bd_catalog_remove_empty(path) == BD_OK) fprintf(stderr, "No catalog was made.\n");
+            return rc;
+        }
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog");
         if (g_json) { J_OBJ(NULL); j_str("catalog", path); j_str("id", bd_catalog_uuid(cat)); J_END(); }
         else printf("created %s (catalog %s); %s\n", path, bd_catalog_uuid(cat), npos ? "scan it next" : "add folders to back up next");
@@ -3868,6 +3962,10 @@ static int run(int argc, char **argv)
 #endif
     progress_state ps = {0, 0, NULL};
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
+    if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0 || strcmp(cmd, "versions") == 0 ||
+        strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
+        strcmp(cmd, "encrypt-folder") == 0 || strcmp(cmd, "plain-folder") == 0)
+        npos = g_npos = split_root_path(cat, pos, npos);
 
     if (strcmp(cmd, "add") == 0) {
         if (!npos) { usage(); close_cat(cat); return 1; }
@@ -3880,6 +3978,9 @@ static int run(int argc, char **argv)
         if (g_json) J_ARR(NULL);
         bd_list_sources(cat, print_source, cat);
         if (g_json) J_END_ARR();
+        int n_roots = 0;
+        bd_list_sources(cat, count_sources_cb, &n_roots);
+        if (!g_json && !n_roots) printf("no backup roots yet (to add one: brodalf-cli add %s <folder>)\n", path);
     } else if (strcmp(cmd, "root-stop") == 0 || strcmp(cmd, "root-resume") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t id = source_id_by_name(cat, pos[0]);
@@ -3901,7 +4002,11 @@ static int run(int argc, char **argv)
         else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], pos[1]);
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
-        if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) { usage(); close_cat(cat); return 1; }
+        if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
+            usage_because(npos < 2 ? "say on or off after the root's name" : "say on or off");
+            close_cat(cat);
+            return 1;
+        }
         int64_t id = source_id_by_name(cat, pos[0]);
         if (!id) { close_cat(cat); return 1; }
         int on = strcmp(pos[1], "on") == 0;
@@ -4263,11 +4368,36 @@ static int run(int argc, char **argv)
         save = 1;
     drive_done:;
     } else if (strcmp(cmd, "option") == 0) {
-        if (npos >= 2) {
-            if (bd_option_set(cat, pos[0], atoi(pos[1])) != BD_OK) return refuse(cat, bd_catalog_error(cat));
-            save = 1;
-        } else if (npos == 1) { usage(); close_cat(cat); return 1; }
         static const char *const names[] = {"check_days", "verify_days", "reserve_mb", "low_priority", "parallel_copies"};
+        static const char *const takes[] = {"a whole number of days", "a whole number of days",
+                                            "a size, like 512MB or 2GB (a number alone is megabytes)", "0 or 1", "0 or 1"};
+        int only = -1;
+        for (int i = 0; npos >= 1 && i < 5; i++)
+            if (strcmp(pos[0], names[i]) == 0) only = i;
+        if (npos >= 1 && only < 0) {
+            fprintf(stderr, "brodalf: there is no option called \"%s\"; option <catalog> lists them\n", pos[0]);
+            close_cat(cat);
+            return 1;
+        }
+        if (npos >= 2) {
+            long long v = 0;
+            int ok = parse_whole(pos[1], &v);
+            if (!ok && only == 2) {
+                /* reserve_mb also takes a size: "1GB" is 1024, not 1. */
+                int64_t bytes = parse_size(pos[1]);
+                if (bytes >= 0) {
+                    v = (bytes + 512 * 1024) / (1024 * 1024);
+                    ok = 1;
+                }
+            }
+            if (!ok || v < INT_MIN || v > INT_MAX) {
+                fprintf(stderr, "brodalf: %s takes %s, not \"%s\"; nothing was changed\n", names[only], takes[only], pos[1]);
+                close_cat(cat);
+                return 1;
+            }
+            if (bd_option_set(cat, pos[0], (int)v) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            save = 1;
+        }
         static const char *const help[] = {
             "offer a check of a drive whose oldest copy was last read back this many days ago (0: never)",
             "verify reads back copies not read back in this many days (0: all)",
@@ -4278,6 +4408,7 @@ static int run(int argc, char **argv)
             "                       0: one drive after another"};
         if (g_json) J_OBJ(NULL);
         for (int i = 0; i < 5; i++) {
+            if (only >= 0 && i != only) continue; /* option <catalog> NAME: that one */
             if (g_json) j_int(names[i], bd_option_get(cat, names[i]));
             else printf("%-15s %-4d %s\n", names[i], bd_option_get(cat, names[i]), help[i]);
         }
@@ -4299,12 +4430,19 @@ static int run(int argc, char **argv)
         bd_target t;
         bd_target_get(cat, &t);
         if (npos >= 2) {
-            t.copies = atoi(pos[0]);
-            t.places = atoi(pos[1]);
+            long long c = 0, p = 0;
+            if (!parse_whole(pos[0], &c) || !parse_whole(pos[1], &p) || c < 0 || p < 0 || c > INT_MAX || p > INT_MAX) {
+                fprintf(stderr, "brodalf: target takes two whole numbers, the copies and the places (like: target <catalog> 2 2);\n"
+                                "nothing was changed\n");
+                close_cat(cat);
+                return 1;
+            }
+            t.copies = (int)c;
+            t.places = (int)p;
             if (bd_target_set(cat, &t) != BD_OK) return refuse(cat, bd_catalog_error(cat));
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog, so the target was not changed");
             save = 1;
-        } else if (npos == 1) { usage(); close_cat(cat); return 1; }
+        } else if (npos == 1) { usage_because("give two numbers, the copies and the places, or none to show them"); close_cat(cat); return 1; }
         if (g_json) { J_OBJ(NULL); j_int("copies", t.copies); j_int("places", t.places); J_END(); }
         else printf("target: %d %s of every file, in %d different %s\n", t.copies, t.copies == 1 ? "copy" : "copies",
                     t.places, t.places == 1 ? "place" : "places");
@@ -4335,16 +4473,26 @@ static int run(int argc, char **argv)
         if (source_id < 0) { close_cat(cat); return 1; }
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
     } else if (strcmp(cmd, "largest") == 0) {
-        int limit = npos ? atoi(pos[0]) : 20;
-        if (limit <= 0) limit = 20;
+        long long n = 20;
+        if (npos && (!parse_whole(pos[0], &n) || n <= 0 || n > 1000000)) {
+            fprintf(stderr, "brodalf: largest takes how many to list, a whole number (like 20), not \"%s\"\n", pos[0]);
+            close_cat(cat);
+            return 1;
+        }
+        int limit = (int)n;
         risk_print rp = {0, 0};
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_largest(cat, limit, print_risk, &rp);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the largest files");
     } else if (strcmp(cmd, "old-versions") == 0) {
-        int limit = npos ? atoi(pos[0]) : 20;
-        if (limit <= 0) limit = 20;
+        long long n = 20;
+        if (npos && (!parse_whole(pos[0], &n) || n <= 0 || n > 1000000)) {
+            fprintf(stderr, "brodalf: old-versions takes how many to list, a whole number (like 20), not \"%s\"\n", pos[0]);
+            close_cat(cat);
+            return 1;
+        }
+        int limit = (int)n;
         versions_print vp = {0};
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_version_space(cat, limit, print_version_space, &vp);
@@ -4426,7 +4574,11 @@ static int run(int argc, char **argv)
         else printf("cleared where \"%s\" is kept\n", pos[0]);
         save = 1;
     } else if (strcmp(cmd, "drive-lost") == 0) {
-        if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) { usage(); close_cat(cat); return 1; }
+        if (npos < 2 || (strcmp(pos[1], "lost") != 0 && strcmp(pos[1], "broken") != 0)) {
+            usage_because("say lost or broken after the drive's name");
+            close_cat(cat);
+            return 1;
+        }
         int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { close_cat(cat); return 1; }
         char impact[1600], q[2400];
@@ -4458,6 +4610,17 @@ static int run(int argc, char **argv)
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t id = media_id_to_change(cat, pos[0]);
         if (!id) { close_cat(cat); return 1; }
+        wiped_ctx was;
+        memset(&was, 0, sizeof(was));
+        was.id = id;
+        bd_list_media(cat, wiped_cb, &was);
+        if (!was.lost) {
+            /* Nothing to undo: said so, and nothing changed (UX review D). */
+            if (g_json) { J_OBJ(NULL); j_str("drive", was.label); j_bool("changed", 0); J_END(); }
+            else printf("\"%s\" is not marked lost or broken; nothing to do\n", was.label);
+            close_cat(cat);
+            return 0;
+        }
         if (bd_media_found(cat, id) != BD_OK) return die(cat, "cannot change the drive");
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save catalog, so the drive does not count again yet");
         bd_media_status ms;
@@ -4527,6 +4690,17 @@ static int run(int argc, char **argv)
             if (sheet && path_exists(sheet)) {
                 fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
                                 "give --sheet a file name that is not there yet (no recovery key was made)\n", sheet);
+                close_cat(cat);
+                return 1;
+            }
+            /* The key there now may be written down or printed: replaced
+             * only when the user says so (UX review D). */
+            if (bd_catalog_has_recovery_key(cat) &&
+                !confirm_typed(argc, argv,
+                               "this catalog has a recovery key already. A new one replaces it: the old key, and any "
+                               "sheet it is printed on, will no longer open the catalog. Make a new one?",
+                               "yes")) {
+                fprintf(stderr, "brodalf: no recovery key was made; the one there still works\n");
                 close_cat(cat);
                 return 1;
             }
@@ -4634,8 +4808,18 @@ static int run(int argc, char **argv)
         }
         memset(key, 0, sizeof(key));
     } else if (strcmp(cmd, "encrypt-catalog") == 0) {
-        if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) { usage(); close_cat(cat); return 1; }
+        if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) {
+            usage_because("say on or off");
+            close_cat(cat);
+            return 1;
+        }
         int on = strcmp(pos[0], "on") == 0;
+        if (!bd_catalog_file_encrypted(cat) == !on) {
+            if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); j_bool("changed", 0); J_END(); }
+            else printf("%s; nothing to do\n", on ? "the catalog file is encrypted already" : "the catalog file is not encrypted");
+            close_cat(cat);
+            return 0;
+        }
         if (on && !bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first (brodalf-cli passphrase <catalog>)");
         if (on && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
         bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
@@ -4917,7 +5101,13 @@ static int run(int argc, char **argv)
             int unread = verify && has_flag(argc, argv, "--unread");
             const char *d = opt(argc, argv, "--days");
             if (unread && d) return refuse(cat, "give --days or --unread, not both");
-            int days = d ? atoi(d) : bd_option_get(cat, "verify_days");
+            long long dv = 0;
+            if (d && (!parse_whole(d, &dv) || dv < 0 || dv > 36500)) {
+                fprintf(stderr, "brodalf: --days takes a whole number of days (0: every copy), not \"%s\"\n", d);
+                close_cat(cat);
+                return 1;
+            }
+            int days = d ? (int)dv : bd_option_get(cat, "verify_days");
             bd_check_stats cs;
             bd_status s = unread   ? bd_media_verify_unread(cat, media_id, &cs, log_line, NULL)
                           : verify ? bd_media_verify(cat, media_id, days, &cs, log_line, NULL)
@@ -5155,7 +5345,14 @@ static int run(int argc, char **argv)
             if (!source_id) { close_cat(cat); return 1; }
             bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
             if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
-            find_version_ctx fv = {atoi(pos[2][0] == 'v' ? pos[2] + 1 : pos[2]), 0};
+            long long vn = 0;
+            if (!parse_whole(pos[2][0] == 'v' ? pos[2] + 1 : pos[2], &vn) || vn <= 0 || vn > INT_MAX) {
+                fprintf(stderr, "brodalf: \"%s\" is not a version number; versions <catalog> %s \"%s\" lists them (v1, v2, ...)\n",
+                        pos[2], pos[0], pos[1]);
+                close_cat(cat);
+                return 1;
+            }
+            find_version_ctx fv = {(int)vn, 0};
             bd_list_copies(cat, node_id, find_version_cb, &fv);
             if (!fv.version_id) return refuse(cat, "the file has no such version (versions lists them)");
             version_id = fv.version_id;

@@ -893,6 +893,14 @@ meant; a command that changes a drive (`drive-lost`, `drive-found`,
 `drive-rename`, `drive-location`, `place-limit`, `drive --wiped` or
 `--same`) does nothing until it is told.
 
+A command that takes a drive's name also takes the folder the drive is
+plugged in at, and one that takes a backup root and a path apart also
+takes the file as the lists print it (`root/folder/file`, one argument).
+A number that is not one (`verify_days abc`, `largest 10x`) is refused,
+never saved as another number; `reserve_mb` also takes a size (`2GB`).
+`recovery-key` on a database that has one asks before replacing it
+(`--yes` without a terminal), since the old key stops working.
+
 ## Speed
 
 Measured on GitHub's runners by `tests/bench_many.c` (CI's **Benchmark**

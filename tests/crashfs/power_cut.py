@@ -1340,7 +1340,7 @@ class RecoveryKey(PassphraseScenario):
         return next(p for p in self.sheets(base) if not os.path.lexists(os.path.join(base, p)))
 
     def cmd(self, base, sheet=None):
-        return ["recovery-key", CAT, "--sheet", sheet or self.sheet(base), "--drive", "drive", "--json"]
+        return ["recovery-key", CAT, "--sheet", sheet or self.sheet(base), "--drive", "drive", "--json", "--yes"]
 
     def keys(self, case, ctx):
         return [self.key0] + case.keys + ctx.get("more_keys", [])

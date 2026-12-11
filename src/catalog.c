@@ -1370,6 +1370,23 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
     return BD_OK;
 }
 
+bd_status bd_catalog_remove_empty(const char *path)
+{
+    bd_catalog *cat = NULL;
+    bd_status s = bd_catalog_open(path, &cat);
+    if (s != BD_OK) return s;
+    sqlite3_stmt *q = NULL;
+    int64_t n = -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT COUNT(*) FROM sources)+(SELECT COUNT(*) FROM media)", -1, &q, NULL) ==
+            SQLITE_OK &&
+        sqlite3_step(q) == SQLITE_ROW)
+        n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    bd_catalog_close(cat);
+    if (n != 0) return BD_ERR_INVALID;
+    return bd_remove(path) == 0 ? BD_OK : BD_ERR_IO;
+}
+
 /* The catalog file at path to read its header, or, when it is not there,
  * the whole save of it a power cut or a crash cut short before it got its
  * name, which opening finishes. NULL if neither. */

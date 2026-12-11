@@ -48,6 +48,11 @@ typedef void (*bd_log_fn)(void *ctx, const char *message);
  * which opening path finishes). The catalog stays open and locked. */
 bd_status bd_catalog_create(const char *path, bd_catalog **out);
 
+/* Remove the catalog file at path, only when it holds no backup roots and
+ * no drives: one just made by a command that then could not go on.
+ * BD_ERR_INVALID if it holds any. */
+bd_status bd_catalog_remove_empty(const char *path);
+
 /* Open an existing catalog. It is unpacked to a working copy in the temp
  * folder and a "<path>.lock" file is created next to it. An encrypted
  * catalog file fails with BD_ERR_PASSPHRASE; use bd_catalog_open_with.

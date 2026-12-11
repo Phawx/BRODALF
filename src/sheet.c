@@ -25,12 +25,19 @@ static void put_html(FILE *f, const char *s)
     }
 }
 
+#ifdef _WIN32
+#define SEP_STR "\\"
+#else
+#define SEP_STR "/"
+#endif
+
 static void put_bytes(FILE *f, int64_t b)
 {
     static const char *units[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
     double v = (double)b;
     int u = 0;
-    while (v >= 1000.0 && u < 5) { v /= 1000.0; u++; }
+    /* 1024-based, as BRODALF shows sizes everywhere else (UX review D). */
+    while (v >= 1024.0 && u < 5) { v /= 1024.0; u++; }
     if (u == 0) fprintf(f, "%lld bytes", (long long)b);
     else fprintf(f, "%.1f %s", v, units[u]);
 }
@@ -211,7 +218,11 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     fputs("</style></head><body>\n<h1>BRODALF recovery sheet</h1>\n<p class=\"meta\">Database <b>", f);
     put_html(f, base_name(cat->path));
     fputs("</b>, kept at ", f);
-    put_html(f, cat->path);
+    /* The whole path: the one given on a command line may be relative,
+     * which says nothing on paper (UX review D). */
+    char *full = bd_full_path(cat->path);
+    put_html(f, full ? full : cat->path);
+    free(full);
     fputs("<br>Database ID ", f);
     put_html(f, cat->uuid);
     fputs(". Printed ", f);
@@ -224,8 +235,10 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     put_html(f, bd_version());
     fputs(" or newer, from https://github.com/Phawx/BRODALF/releases</li>"
           "<li>Plug in one of the drives below. The one backed up to most recently is best.</li>"
-          "<li>Start BRODALF and choose <b>Recover the database from a backup drive...</b> It copies the database from the drive, "
-          "then finds your files on every drive you plug in.</li>",
+          "<li>On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> It copies the "
+          "database from the drive, then finds your files on every drive you plug in. On any computer, the command "
+          "line does the same: <b>brodalf-cli recover &lt;the drive's folder&gt; &lt;new database file&gt;</b>, then "
+          "<b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; --drive &lt;the drive's folder&gt;</b>.</li>",
           f);
     if (encrypted)
         fputs("<li>When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key "
@@ -234,7 +247,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     fputs("<li>BRODALF looks for each backup root by its files. One it does not find you can restore with "
           "<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b></li></ol>\n"
           "<p>Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in "
-          "<b>BRODALF\\", f);
+          "<b>BRODALF" SEP_STR, f);
     put_html(f, cat->uuid);
     fputs("</b> on the drive, one folder per backup root. Those folders hold the first copy made of each file:</p>\n<ul>"
           "<li>Newer versions of a file that changed are in the <b>.versions</b> folder there, named like "
@@ -251,9 +264,15 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
           "checksum of every copy that is not sealed: <b>b3sum --check checksums-r&lt;number&gt;.txt</b>, run in that "
           "folder, checks them.</p>\n"
           "<p>An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy of "
-          "BRODALF itself in its <b>BRODALF</b> folder, named for its version: <b>brodalf-&lt;version&gt;.exe</b> and "
-          "<b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from the drive, or copy it to any Windows PC, to "
-          "recover the database and restore without installing anything.</p>\n",
+          "BRODALF itself in its <b>BRODALF</b> folder, named for its version: "
+#ifdef _WIN32
+          "<b>brodalf-&lt;version&gt;.exe</b> and <b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from the drive, "
+          "or copy it to any Windows PC, to recover the database and restore without installing anything.</p>\n",
+#else
+          "<b>brodalf-cli-&lt;version&gt;</b>, as built for the computer that printed this sheet. Run it from the "
+          "drive, or copy it to a computer like that one, to recover the database and restore without installing "
+          "anything; on another kind of computer, install BRODALF as in step 1.</p>\n",
+#endif
           f);
 
     if (encrypted) {

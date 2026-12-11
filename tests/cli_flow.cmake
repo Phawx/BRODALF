@@ -249,7 +249,7 @@ set(ENV{BRODALF_PASSPHRASE} "second passphrase")
 run(0 "pass: open with the new passphrase" status "${pc}")
 # UX review 3: the catalog file is encrypted now, so a new recovery key is
 # kept in it, and the sheet can be written again with that same key.
-run(0 "pass: a recovery key kept in the encrypted catalog" recovery-key "${pc}" --json)
+run(0 "pass: a recovery key kept in the encrypted catalog" recovery-key "${pc}" --json --yes)
 string(REGEX MATCH "\"recovery_key\":\"([A-Z0-9-]+)\"" found "${OUT}")
 set(kept_key "${CMAKE_MATCH_1}")
 run(0 "pass: the sheet again" sheet "${pc}" "${WORK}/pc-sheet.html")

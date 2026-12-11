@@ -2131,6 +2131,11 @@ typedef struct job {
     char *damaged_id[8]; /* drives: places whose drive ID file for this database is damaged (bd_media_id_damaged) */
     int n_damaged_id;
     int id_damaged;     /* backup, drive test: the disk at root was not set up or used, as its drive ID file is damaged */
+    int setup_failed;   /* backup, drive test: setting the drive up failed, so nothing was backed up or tested */
+    int64_t no_room_free, no_room_reserve; /* backup, drive test: the drive set up just now has no more free than
+                                              the space kept free for the database (no_room_free >= 0), so nothing
+                                              was copied or tested: said at once (UX review 0.20.0, 2) */
+    int set_up_full;
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
@@ -5005,6 +5010,21 @@ static bd_status run_backup_many(job *j)
     return s;
 }
 
+/* On the worker thread, just after a drive is set up: is there room on
+ * it past the space kept free for the database? Only when the free space
+ * is known (UX review 0.20.0, 2). */
+static void set_up_room(job *j, int64_t id)
+{
+    bd_backup_preview_info pv;
+    memset(&pv, 0, sizeof(pv));
+    if (bd_backup_preview(g_cat, id, 0, &pv) != BD_OK) return;
+    if (pv.free_bytes >= 0 && pv.free_bytes <= pv.reserve_bytes) {
+        j->set_up_full = 1;
+        j->no_room_free = pv.free_bytes;
+        j->no_room_reserve = pv.reserve_bytes;
+    }
+}
+
 static DWORD WINAPI worker(LPVOID arg)
 {
     job *j = arg;
@@ -5123,9 +5143,22 @@ static DWORD WINAPI worker(LPVOID arg)
                 free(j->label);
                 j->label = NULL; /* a retry must not set it up again */
                 j->media_id = id;
-            }
+                set_up_room(j, id);
+            } else
+                j->setup_failed = 1;
         }
         else if (!id) s = try_connect(j, j->root, &id) ? BD_OK : BD_ERR_NOT_FOUND;
+        if (s != BD_OK && j->erased_id) j->setup_failed = 1;
+        if (s == BD_OK && j->set_up_full) {
+            /* Nothing would fit: not backed up, which would only say the
+             * drive is full; the question at the end says why. */
+            wchar_t name[600];
+            media_name(id, name, 600);
+            swprintf(j->summary, SUMMARY_LEN, T(L"%ls is set up, but nothing was backed up to it: it has no room past the space kept "
+                                                L"free for the database."),
+                     name);
+            break;
+        }
         /* Not set up, nor used: its drive ID file is damaged. Said, with
          * the way on, as the job ends. */
         if ((s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) && j->root && bd_media_id_damaged(g_cat, j->root) == 1) j->id_damaged = 1;
@@ -5287,12 +5320,24 @@ static DWORD WINAPI worker(LPVOID arg)
                 free(j->label);
                 j->label = NULL; /* a retry must not set it up again */
                 j->media_id = id;
-            } else if (s == BD_ERR_FORMAT && bd_media_id_damaged(g_cat, j->root) == 1) {
-                j->id_damaged = 1;
+                set_up_room(j, id);
+            } else {
+                j->setup_failed = 1;
+                if (s == BD_ERR_FORMAT && bd_media_id_damaged(g_cat, j->root) == 1) j->id_damaged = 1;
             }
         }
         if (s == BD_OK && g_stopping) s = BD_ERR_CANCELLED;
         if (s != BD_OK) break;
+        if (j->set_up_full) {
+            /* The test fills what is free past the space kept for the
+             * database: there is none. */
+            wchar_t name[600];
+            media_name(id, name, 600);
+            swprintf(j->summary, SUMMARY_LEN, T(L"%ls is set up, but not tested: it has no room past the space kept free for the "
+                                                L"database."),
+                     name);
+            break;
+        }
         wchar_t name[600], total[64];
         media_name(id, name, 600);
         memset(&j->test, 0, sizeof(j->test));
@@ -11690,18 +11735,23 @@ static int ask_drive_test_first(const char *root)
     ULARGE_INTEGER avail, total, all_free;
     if (GetDriveTypeW(vroot) == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
     format_bytes((int64_t)avail.QuadPart, freeb, 64);
-    /* The risk is said where it is read, and with files on the drive the
-     * default is not to test (UX review 12). */
+    /* The risk is said where it is read (UX review 12). Backing up is the
+     * default: the test takes hours, and is worth it mostly for cheap
+     * sticks and cards (UX review 0.20.0, 4). */
     int holds = disk_holds_files(root);
     swprintf(head, 300,
-             holds ? T(L"Test the drive at %ls before backing up to it? If it holds less than it says, the test can overwrite the "
-                       L"files already on it.")
-                   : T(L"Test the drive at %ls before backing up to it?"),
+             holds ? T(L"Back up to the drive at %ls now, or test it first? If it holds less than it says, the test can overwrite "
+                       L"the files already on it.")
+                   : T(L"Back up to the drive at %ls now, or test it first?"),
              vroot);
-    swprintf(content, 2000, T(L"%ls\n\nIt has %ls free."), test_explained(), freeb);
+    swprintf(content, 2000,
+             T(L"Some drives say they are bigger than they are and lose what goes past their real size. The test fills the %ls "
+               L"free on the drive and reads it back, which takes hours on a big drive."),
+             freeb);
     TASKDIALOG_BUTTON b[2] = {
-        {4330, T(L"Test it first\nWrites the test data now. Once it is read back and the drive passed, BRODALF offers to back up.")},
-        {4331, T(L"Back up without testing\nYou can test it later with Test the drive... under Local backups.")},
+        {4331, T(L"Back up now\nYou can test the drive later: select it under Local backups, then More, Test the drive...")},
+        {4330, T(L"Test it first\nWorth it for cheap USB sticks and memory cards. Once the test data is read back and the drive "
+                 L"passed, BRODALF offers to back up.")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -11716,10 +11766,25 @@ static int ask_drive_test_first(const char *root)
     tc.pszContent = content;
     tc.cButtons = 2;
     tc.pButtons = b;
-    tc.nDefaultButton = holds ? 4331 : 4330;
+    tc.nDefaultButton = 4331;
     int pressed = IDCANCEL;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
     return pressed == 4330 ? 1 : pressed == 4331 ? 0 : -1;
+}
+
+/* A drive set up just now that has no room past the space kept free for
+ * the database: said at once, not left for a backup to call it full (UX
+ * review 0.20.0, 2). */
+static void warn_no_room(HWND owner, const job *j)
+{
+    wchar_t freeb[64], keep[64], msg[1200];
+    format_bytes(j->no_room_free, freeb, 64);
+    format_bytes(j->no_room_reserve, keep, 64);
+    swprintf(msg, 1200,
+             T(L"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n\n"
+               L"Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."),
+             freeb, keep);
+    MessageBoxW(owner, msg, APP_NAME, MB_ICONWARNING);
 }
 
 /* A step of a drive test ended well: what it found, and what comes next. */
@@ -24607,7 +24672,9 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         }
     } else if (j->status != BD_OK) {
         g_jp_state = JP_FAILED;
-        swprintf(g_jp_title, 600, L"%ls", T(g_job_fail_title[k]));
+        /* It failed as the drive was set up: not "Backup failed", as no
+         * backup started (UX review 0.20.0, 2). */
+        swprintf(g_jp_title, 600, L"%ls", j->setup_failed ? T(L"Setting up the drive failed") : T(g_job_fail_title[k]));
         /* Not "Show the log": the button beside it shows and hides the log
          * under the tabs (UX review 18). This one opens the list of what
          * went wrong, or else the app log file. */
@@ -26593,7 +26660,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 show_job_problems(j, headline);
             }
             if (GetWindowTextLengthW(g_search) > 0) run_search();
-            if (j->kind == JOB_DRIVES) after_drives(j);
+            if (j->set_up_full && j->status == BD_OK) warn_no_room(hwnd, j);
+            else if (j->kind == JOB_DRIVES) after_drives(j);
             else if (j->kind == JOB_SCAN && j->status == BD_OK) after_scan(j);
             else if (j->kind == JOB_BACKUP && j->status == BD_OK) {
                 after_backup(j);

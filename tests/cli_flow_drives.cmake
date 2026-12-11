@@ -81,7 +81,9 @@ run(0 "B's copy opens with the earlier passphrase" recover "${WORK}/B" "${WORK}/
 set(ENV{BRODALF_PASSPHRASE} "second passphrase")
 set(ENV{BRODALF_NEW_PASSPHRASE} "third passphrase")
 run(0 "change it with no drive given" passphrase "${cat}")
-has("change it with no drive given" "at its next backup")
+# Both drives are plugged in where they were set up, so both get the copy.
+has("change it with no drive given" "with the new passphrase to \"A\"")
+has("change it with no drive given" "with the new passphrase to \"B\"")
 set(ENV{BRODALF_PASSPHRASE} "third passphrase")
 
 # ---- D11: a recovery sheet with its key inside a backup root ---------------

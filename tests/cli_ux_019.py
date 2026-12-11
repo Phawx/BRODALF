@@ -195,9 +195,10 @@ if os.path.exists(out1):
     bad("19: a restore that restored nothing left its folder")
 out2 = os.path.join(WORK, "out2")
 expect(0, "19: ROOT/PATH as search prints it", "restore", pcat, out2, "--path", "s2/x.txt",
-       out=["the files go straight in", "1 restored"])
-if not os.path.isfile(os.path.join(out2, "x.txt")):
-    bad("19: s2/x.txt was not restored to out2/x.txt")
+       out=["the folder a restore of every backup root puts it in", "1 restored"])
+# Where a restore of every root puts it (UX review 0.20.0, 13).
+if not os.path.isfile(os.path.join(out2, "s2", "x.txt")):
+    bad("19: s2/x.txt was not restored to out2/s2/x.txt")
 expect(0, "19: --root with a bare path", "restore", pcat, os.path.join(WORK, "out3"), "--root", "s1", "--path", "x.txt",
        out="1 restored")
 expect(1, "19: a path in no root", "restore", pcat, os.path.join(WORK, "out4"), "--path", "nosuch.txt",

@@ -1793,9 +1793,9 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
         if (!r.found)
-            fprintf(msg_out(), "backing up %s\n", folders[i]);
+            fprintf(msg_out(), "will back up %s\n", folders[i]);
         else if (is_new)
-            fprintf(msg_out(), "backing up %s\n", r.path);
+            fprintf(msg_out(), "will back up %s\n", r.path);
         else
             fprintf(msg_out(), "%s is already backed up, as the backup root %s (%s)\n", folders[i], r.name, r.path);
     }
@@ -3163,6 +3163,27 @@ static int print_left_out(void *ctx, const bd_root_left_out *r)
     return 0;
 }
 
+/* Right after a drive is set up: when its free space is no more than what
+ * is kept free on every drive for the database, nothing will ever fit on
+ * it, so say so now, not first at a backup that copies nothing (UX review
+ * 2). */
+static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
+{
+    bd_backup_preview_info p;
+    if (bd_backup_preview(cat, media_id, 0, &p) != BD_OK || p.free_bytes < 0 || !p.nothing_fits) return;
+    char fr[32], keep[32];
+    human_bytes(p.free_bytes, fr, sizeof(fr));
+    human_bytes(p.reserve_bytes, keep, sizeof(keep));
+    fprintf(stderr,
+            "brodalf: warning: this drive has %s free, but BRODALF keeps %s free on each drive for its database,\n"
+            "so nothing will fit on it. Use a bigger drive, or, if your database is small, keep less free on every\n"
+            "drive:  brodalf-cli option %s reserve_mb 100MB\n",
+            fr, keep, CATT("<database>"));
+}
+
+/* The many-files-changed warning was said already in this command. */
+static int g_mass_said;
+
 /* label: the drive's name, when there are several; cat: to list the
  * roots left out (NULL: not listed). */
 static void print_preview(bd_catalog *cat, const char *label, const bd_backup_preview_info *p)
@@ -3214,10 +3235,14 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         char res[32];
         human_bytes(p->free_bytes, free_s, sizeof(free_s));
         human_bytes(p->reserve_bytes, res, sizeof(res));
-        printf("free on the drive: %s%s, of which %s stays free for the database\n", free_s,
-               p->free_is_current ? "" : " (as last seen)", res);
+        if (p->nothing_fits)
+            printf("free on the drive: %s%s, but %s is kept free on each drive for the database, so nothing will fit:\n"
+                   "the files wait for another drive\n", free_s, p->free_is_current ? "" : " (as last seen)", res);
+        else
+            printf("free on the drive: %s%s, of which %s stays free for the database\n", free_s,
+                   p->free_is_current ? "" : " (as last seen)", res);
     }
-    if (p->bytes_short > 0) {
+    if (p->bytes_short > 0 && !(p->nothing_fits && p->bytes_short >= p->bytes_to_copy)) {
         human_bytes(p->bytes_short, size, sizeof(size));
         printf("about %s will not fit: those files wait for another drive\n", size);
     }
@@ -3240,7 +3265,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                    "your files looks like. If you did not expect it, do not back up. Look at them with\n"
                    "  brodalf-cli changed %s <name of another drive>\n"
                    "and restore them from your other drives with\n"
-                   "  brodalf-cli restore %s <folder to restore to> --drive <where that drive is>\n",
+                   "  brodalf-cli restore %s <folder to restore to> --drive <name of another drive>\n",
                    (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), CATT("<database>"));
         else
             printf("WARNING: %lld of the %lld files this drive holds have different contents now or are gone from\n"
@@ -3248,8 +3273,8 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
                    "it, do not back up. Look at them with\n"
                    "  brodalf-cli changed %s \"%s\"\n"
                    "and restore them from this drive with\n"
-                   "  brodalf-cli restore %s <folder to restore to> --drive <where this drive is>\n",
-                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name, CATT("<database>"));
+                   "  brodalf-cli restore %s <folder to restore to> --drive \"%s\"\n",
+                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name, CATT("<database>"), name);
     }
 }
 
@@ -3332,8 +3357,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         return 0;
     }
     char a[32], b[32], c[32];
-    printf("%s%s%s%s%s", m->label, m->location[0] ? " (kept in " : "", m->location, m->location[0] ? ")" : "",
-           m->connected ? "  [connected]" : "");
+    printf("%s%s%s%s", m->label, m->location[0] ? " (kept in " : "", m->location, m->location[0] ? ")" : "");
+    if (m->connected) printf(m->last_root && m->last_root[0] ? "  [plugged in at %s]" : "  [plugged in]", m->last_root);
     if (m->lost_ms) printf("  [marked %s]", m->lost_why);
     printf("\n");
     human_bytes(st.bytes_current, a, sizeof(a));
@@ -3910,10 +3935,18 @@ static int cmd_recover(int argc, char **argv)
         if (s == BD_OK && bd_catalog_file_needs_passphrase(dest)) {
             if (!have_secret) {
                 if (g_recovery && !bd_catalog_file_has_recovery_key(dest)) {
+                    /* The newest copy given has none: it is from before a
+                     * key was made, if one was (UX review 0.20.0, 3). */
+                    char m[900], day[32];
+                    format_day(t->saved_ms, day, sizeof(day));
+                    snprintf(m, sizeof(m), "the newest copy of the database on %s (revision %lld, saved %s) has no recovery key: it is "
+                                           "from before you made one. Recover from a drive backed up since you made the key, or use "
+                                           "your passphrase (recover without --recovery-key)",
+                             is_file ? "this file" : npos == 1 ? "this drive" : "these drives", (long long)t->revision, day);
                     remove_made(dest);
                     if (g_json) J_END();
                     free(f.tries);
-                    return refuse(NULL, "this database has no recovery key; recover it with the passphrase");
+                    return refuse(NULL, m);
                 }
                 if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) {
                     remove_made(dest);
@@ -4237,8 +4270,13 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                (long long)bs->files_online_only);
     if (bs->files_no_room) {
         human_bytes(bs->bytes_no_room, size, sizeof(size));
-        printf("%lld file%s (%s) did not fit (the drive is full or a place reached its limit) and wait\n",
-               (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
+        if (bs->nothing_fits)
+            printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
+                   "so they wait for another drive\n",
+                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
+        else
+            printf("%lld file%s (%s) did not fit (the drive is full or a place reached its limit) and wait\n",
+                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
     }
     if (bs->files_too_big) {
         human_bytes(bs->bytes_too_big, size, sizeof(size));
@@ -4388,7 +4426,10 @@ static void plug_gather(bd_catalog *cat, plug_roots *r)
 #endif
 }
 
-static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
+/* The drives of the catalog found plugged in, connected; each is said on
+ * standard error (never mixed into the results a command prints, UX review
+ * 0.20.0, 9), or not at all when quiet. */
+static int connect_plugged_as(bd_catalog *cat, int64_t *ids, int cap, int quiet)
 {
     plug_roots r;
     memset(&r, 0, sizeof(r));
@@ -4404,15 +4445,23 @@ static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
                 if (ids[k] == id) seen = 1;
             if (!seen) {
                 ids[n++] = id;
-                fprintf(msg_out(), "\"%s\" is plugged in at %s\n", label_of(cat, id), r.roots[i]);
+                if (!quiet) {
+                    clear_progress();
+                    fprintf(stderr, "\"%s\" is plugged in at %s\n", label_of(cat, id), r.roots[i]);
+                }
             }
-        } else if (bd_media_locked(cat, r.roots[i], &id) && id) {
-            fprintf(msg_out(), "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
+        } else if (bd_media_locked(cat, r.roots[i], &id) && id && !quiet) {
+            fprintf(stderr, "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
                     label_of(cat, id), r.roots[i]);
         }
         free(r.roots[i]);
     }
     return n;
+}
+
+static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
+{
+    return connect_plugged_as(cat, ids, cap, 0);
 }
 
 /* After a recovery from revision rev (saved saved_ms): a newer copy of the
@@ -4825,6 +4874,12 @@ static int restore_ask_passphrase(bd_catalog *cat, int64_t files)
     return 1;
 }
 
+static int count_active_root_cb(void *ctx, const bd_source_info *info)
+{
+    if (info->active) ++*(int64_t *)ctx;
+    return 0;
+}
+
 /* scan: record what is in the backup roots, and say what it found. With
 `backup --scan` it runs first (UX review 0.19.0, 8); json_key names its
 object there. -1: done; otherwise the exit code. */
@@ -4898,8 +4953,14 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         J_END();
     } else {
         {
+            /* The roots' own folders count too, so there is always a count
+             * (UX review 0.20.0, 19). */
             char folders[64] = "";
-            if (st.dirs_seen) snprintf(folders, sizeof(folders), " in %lld folder%s", (long long)st.dirs_seen, PL(st.dirs_seen));
+            int64_t roots = 0;
+            bd_list_sources(cat, count_active_root_cb, &roots);
+            roots -= st.roots_missing;
+            int64_t dirs = st.dirs_seen + (roots > 0 ? roots : 0);
+            if (dirs) snprintf(folders, sizeof(folders), " in %lld folder%s", (long long)dirs, PL(dirs));
             printf("scanned %lld file%s%s: %lld new, %lld changed, %lld moved or renamed, %lld deleted, %lld skipped, "
                    "%lld error%s\n",
                    (long long)st.files_seen, PL(st.files_seen), folders, (long long)st.files_new, (long long)st.files_changed,
@@ -4951,6 +5012,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         }
         report_in_use(cat, st.files_in_use);
         if (mass) {
+            g_mass_said = 1;
             most_copies_ctx mc;
             memset(&mc, 0, sizeof(mc));
             bd_list_media(cat, most_copies_cb, &mc);
@@ -5117,15 +5179,17 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         for (int i = 0; i < n; i++) changed += pv[i].mass_change != 0;
         if (changed) {
             if (g_json) { J_OBJ(NULL); j_str("refused", "many files changed at once"); J_ARR("drives"); }
+            /* The warning once (UX review 0.20.0, 11): the scan just before
+             * said it, or the first drive's preview says it. */
+            int warned = g_mass_said;
             for (int i = 0; i < n; i++)
-                if (pv[i].mass_change) print_preview(NULL, label_of(cat, ids[i]), &pv[i]);
+                if (pv[i].mass_change && (g_json || !warned)) {
+                    print_preview(NULL, label_of(cat, ids[i]), &pv[i]);
+                    warned = 1;
+                }
             if (g_json) { J_END_ARR(); J_END(); }
-            const char *first = "";
-            for (int i = 0; i < n && !first[0]; i++)
-                if (pv[i].mass_change) first = label_of(cat, ids[i]);
-            fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Look at them first\n"
-                            "(brodalf-cli changed %s \"%s\"); to back them up anyway, run the backup again with --accept-changes\n",
-                    argv[2], first);
+            fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
+                            "backup again with --accept-changes to back them up\n");
             fail_kind("many_files_changed");
             set_cat(NULL);
             close_cat(cat);
@@ -5304,8 +5368,25 @@ static int run(int argc, char **argv)
     }
     const char *word = ci ? argv[ci] : NULL;
     if (!word) {
-        fputs(g_usage_text, stdout);
-        return help ? 0 : 1;
+        if (help) {
+            fputs(g_usage_text, stdout);
+            return 0;
+        }
+        /* Nothing asked: the few commands most people need, not every one
+         * (UX review 0.20.0, 12). */
+        fputs("brodalf-cli: backs up folders to drives you plug in, and gets them back.\n"
+              "\n"
+              "  brodalf-cli new <database> <folder>...      start: a database, and the folders to back up\n"
+              "  brodalf-cli drive <database> <drive folder> <name>\n"
+              "                                              set up a drive to back up to\n"
+              "  brodalf-cli backup <database> <drive> --scan\n"
+              "                                              look for changes, then copy them to the drive\n"
+              "  brodalf-cli need <database>                 which files are short of copies, and which drive helps\n"
+              "  brodalf-cli search <database> <words>       find a file and where its copies are\n"
+              "  brodalf-cli restore <database> <folder>     get files back from the drives\n"
+              "\n"
+              "brodalf-cli help lists every command; brodalf-cli help <command> explains one.\n", stdout);
+        return 0;
     }
     /* Help and the version: on stdout, done (exit 0). */
     if (strcmp(word, "help") == 0) {
@@ -5802,6 +5883,7 @@ static int run(int argc, char **argv)
         if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_bool("encrypted", encrypt); j_bool("hide_names", hide); J_END(); }
         else {
             printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
+            tell_nothing_fits(cat, id);
             printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
                    "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
         }
@@ -5885,8 +5967,8 @@ static int run(int argc, char **argv)
             save = 1;
         } else if (npos == 1) { usage_because("give two numbers, the copies and the places, or none to show them"); close_cat(cat); return 1; }
         if (g_json) { J_OBJ(NULL); j_int("copies", t.copies); j_int("places", t.places); J_END(); }
-        else printf("goal: %d %s of every file, in %d different %s\n", t.copies, t.copies == 1 ? "copy" : "copies",
-                    t.places, t.places == 1 ? "place" : "places");
+        else if (t.places == 1) printf("goal: %d %s of every file, in 1 place\n", t.copies, t.copies == 1 ? "copy" : "copies");
+        else printf("goal: %d %s of every file, in %d different places\n", t.copies, t.copies == 1 ? "copy" : "copies", t.places);
     } else if (strcmp(cmd, "sets") == 0) {
         bd_set_progress sets[16];
         int n = 0;
@@ -6117,10 +6199,15 @@ static int run(int argc, char **argv)
         bd_catalog_keys_free(snap);
         fprintf(msg_out(), "passphrase set\n");
         if (!changing) suggest_recovery_key(cat);
+        /* The drives plugged in get a copy with it now (UX review 0.20.0, 3). */
+        if (changing && !opt(argc, argv, "--drive")) {
+            int64_t plugged[64];
+            connect_plugged(cat, plugged, 64);
+        }
         int copied = 0, failed = changing ? copy_db_to_drives(cat, "the new passphrase", &copied) : 0;
         if (changing && !copied && !failed)
-            fprintf(msg_out(), "note: each drive gets a copy of the database with the new passphrase at its next backup; until "
-                               "then the copy on it opens with the earlier one. --drive ROOT writes one now.\n");
+            fprintf(msg_out(), "note: your drives get a copy of the database with the new passphrase at their next backup; until "
+                               "then the copy on each opens with the earlier one.\n");
         if (g_json) { J_OBJ(NULL); j_bool("passphrase", 1); j_int("drives_copied", copied); j_int("drives_failed", failed); J_END(); }
         if (failed) problems = 1;
         save = 1;
@@ -6129,7 +6216,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0, kept = 0;
+        int copied = 0, failed = 0, kept = 0, first_key = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -6146,7 +6233,9 @@ static int run(int argc, char **argv)
             }
             /* The key there now may be written down or printed: replaced
              * only when the user says so (UX review D). */
-            if (bd_catalog_has_recovery_key(cat) &&
+            int had_key = bd_catalog_has_recovery_key(cat);
+            first_key = !had_key;
+            if (had_key &&
                 !confirm_typed(argc, argv,
                                "this database has a recovery key already. A new one replaces it: new copies of the database "
                                "open only with the new key, while copies saved on your drives before now still open with the "
@@ -6220,6 +6309,12 @@ static int run(int argc, char **argv)
                                                   "one still works)");
             }
             bd_catalog_keys_free(snap);
+            /* The drives plugged in get a copy with the key now, so a
+             * recovery from them takes it (UX review 0.20.0, 3). */
+            if (!opt(argc, argv, "--drive")) {
+                int64_t plugged[64];
+                connect_plugged(cat, plugged, 64);
+            }
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
@@ -6244,12 +6339,16 @@ static int run(int argc, char **argv)
             if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
             J_END();
         } else {
-            if (make) printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
-                             "with this key; copies saved on your drives before now still open with the old one, so keep the old "
-                             "sheet until every drive has had a backup since.\n", key);
+            /* A first key has no old one to keep (UX review 0.20.0, 3). */
+            if (make && first_key)
+                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC.\n", key);
+            else if (make)
+                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
+                       "with this key; copies saved on your drives before now still open with the old one, so keep the old "
+                       "sheet until every drive has had a backup since.\n", key);
             if (make && !copied && !failed)
-                fprintf(msg_out(), "note: each drive gets a copy of the database with this key at its next backup; until then "
-                                   "the copy on it does not open with it. --drive ROOT writes one now.\n");
+                fprintf(msg_out(), "note: your drives get this key at their next backup; until then their copies of the database "
+                                   "open only with %s.\n", first_key ? "your passphrase" : "your passphrase or the old key");
             if (sheet && make)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
@@ -6826,6 +6925,7 @@ static int run(int argc, char **argv)
         ro.deleted_only = has_flag(argc, argv, "--deleted");
         ro.keep_both = has_flag(argc, argv, "--keep-both");
         const char *dest = one ? pos[3] : pos[0];
+        char *dest_in_root = NULL;
         const char *rel = one ? NULL : opt(argc, argv, "--path");
         int64_t source_id = 0, version_id = 0;
         if (one) {
@@ -6848,9 +6948,33 @@ static int run(int argc, char **argv)
         } else {
             source_id = root_opt(cat, argc, argv);
             if (source_id < 0) { close_cat(cat); return 1; }
+            int64_t root_given = source_id;
             /* A mistyped --path would restore nothing and look done. */
             int rp = restore_path(cat, &source_id, &rel, &ro, "restored");
             if (rp) return rp;
+            /* --path ROOT/PATH with several roots: into a folder of the
+             * root's name, where a whole restore puts it, so the two never
+             * make two layouts in one folder (UX review 0.20.0, 13). */
+            if (!root_given && source_id) {
+                root_names r;
+                memset(&r, 0, sizeof(r));
+                bd_list_sources(cat, root_names_cb, &r);
+                if (r.n > 1) {
+                    for (int k = 0; k < r.n; k++)
+                        if (r.id[k] == source_id) {
+                            size_t dl = strlen(dest);
+                            int slash = dl && (dest[dl - 1] == '/' || dest[dl - 1] == '\\');
+#ifdef _WIN32
+                            const char *sep = slash ? "" : "\\";
+#else
+                            const char *sep = slash ? "" : "/";
+#endif
+                            dest_in_root = malloc(dl + strlen(sep) + strlen(r.name[k]) + 1);
+                            if (dest_in_root) sprintf(dest_in_root, "%s%s%s", dest, sep, r.name[k]);
+                        }
+                    if (dest_in_root) dest = dest_in_root;
+                }
+            }
         }
         /* Into a backup root, what comes back is backed up again as new
          * files; among a drive's copies it does not belong at all. */
@@ -6882,7 +7006,8 @@ static int run(int argc, char **argv)
             if (bd_restore_plan_ex(cat, source_id, rel, NULL, &ro, enc_plan_cb, &ep, NULL, NULL) == BD_OK && ep.files)
                 asked = restore_ask_passphrase(cat, ep.files);
         }
-        if (!one) say_restore_layout(cat, source_id, dest);
+        if (dest_in_root && !g_json) printf("restoring into %s, the folder a restore of every backup root puts it in\n", dest);
+        else if (!one) say_restore_layout(cat, source_id, dest);
         int dest_was_there = path_exists(dest);
         bd_restore_stats rs, more;
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
@@ -6991,6 +7116,10 @@ static int run(int argc, char **argv)
         }
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
+        /* Which drives are plugged in, as backup finds them, so one that is
+         * is not told to be plugged in (UX review 0.20.0, 10). */
+        int64_t plugged[64];
+        connect_plugged_as(cat, plugged, 64, 1);
         bd_risk_stats rs;
         if (bd_list_at_risk(cat, 0, NULL, NULL, &rs) != BD_OK) return die(cat, "cannot work out what needs backing up");
         bd_target t;
@@ -7032,6 +7161,8 @@ static int run(int argc, char **argv)
         /* A root that never finished a scan has files no one has counted. */
         if (rs.files_at_risk || rs.roots_not_scanned) problems = 1;
     } else if (strcmp(cmd, "status") == 0) {
+        int64_t plugged[64];
+        connect_plugged_as(cat, plugged, 64, 1);
         int64_t only = 0;
         if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         status_ctx sc = {cat, only, 0, 0};

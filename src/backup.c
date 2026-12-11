@@ -1415,21 +1415,36 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     if (p->repaired) stats->copies_repaired++;
 }
 
+/* A copy in a group that could not be written. When the drive itself is
+ * gone, every copy in the group fails: dest_flush then says so once, so no
+ * line is said for each (UX review 0.19.0, 20); the copies are counted as
+ * failed all the same. Whether it is there is asked at the 1st, 2nd, 4th,
+ * 8th... failure in the group. 1: say the failure. */
+typedef struct { int failures; int gone; } group_fails;
+
+static int say_failure(backup_sql *sq, bd_store *store, group_fails *gf)
+{
+    if (!gf) return 1;
+    gf->failures++;
+    if (!gf->gone && (gf->failures & (gf->failures - 1)) == 0 && !bd_media_present(sq->cat, store->media_id)) gf->gone = 1;
+    return !gf->gone;
+}
+
 static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
-                          void *log_ctx)
+                          void *log_ctx, group_fails *gf)
 {
     const char *dest_rel = p->dest_rel, *tmp_rel = p->tmp_rel;
     const char *shown = store->hide_names ? p->orig : dest_rel; /* hidden names mean nothing to the user */
     bd_remote_stat new_st;
     if (p->failed) {
         stats->files_failed++;
-        bd_logf(log, log_ctx, "cannot write the copy of %s to the drive", p->orig);
+        if (say_failure(sq, store, gf)) bd_logf(log, log_ctx, "cannot write the copy of %s to the drive", p->orig);
         store->ops->remove(store, tmp_rel);
         return;
     }
     if (store->ops->upload(store, p->local_tmp, tmp_rel, &new_st) != 0) {
         stats->files_failed++;
-        bd_logf(log, log_ctx, "cannot copy %s to the drive: %s", p->orig, store->err);
+        if (say_failure(sq, store, gf)) bd_logf(log, log_ctx, "cannot copy %s to the drive: %s", p->orig, store->err);
         store->ops->remove(store, tmp_rel);
         return;
     }
@@ -1438,7 +1453,9 @@ static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     int mv = store->ops->move(store, tmp_rel, dest_rel, 0);
     if (mv != 0) {
         stats->files_failed++;
-        if (mv == 1) bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
+        if (mv != 1 && !say_failure(sq, store, gf)) {
+            /* the drive is gone: said once */
+        } else if (mv == 1) bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
         else if (mv == -2)
             bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
         else bd_logf(log, log_ctx, "cannot finish writing %s: %s", shown, store->err);
@@ -1454,14 +1471,19 @@ static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
  * it, then sync the folders that got new names. Syncing many small files
  * together instead of one by one is much faster, and no copy is renamed
  * into place or recorded before its data is on the drive. */
+void (*bd_test_before_settle)(void *ctx) = NULL;
+void *bd_test_before_settle_ctx = NULL;
+
 static void sync_group(backup_sql *sq, bd_store *store, pending_copy *group, size_t n, bd_backup_stats *stats,
                        bd_log_fn log, void *log_ctx)
 {
     if (n == 0) return;
+    if (bd_test_before_settle) bd_test_before_settle(bd_test_before_settle_ctx);
     /* A drive: the store flushes the data, renames and flushes the names,
      * the group at once (bd_settle_files); then each is recorded. */
     char *from[BATCH], *to[BATCH];
     int res[BATCH];
+    group_fails gf = {0, 0};
     for (size_t i = 0; i < n; i++) {
         from[i] = group[i].tmp_rel;
         to[i] = group[i].dest_rel;
@@ -1474,7 +1496,9 @@ static void sync_group(backup_sql *sq, bd_store *store, pending_copy *group, siz
                 backup_record(sq, store, p, stats, log, log_ctx);
             } else {
                 stats->files_failed++;
-                if (res[i] == 1)
+                if (res[i] != 1 && !say_failure(sq, store, &gf)) {
+                    /* the drive is gone: said once */
+                } else if (res[i] == 1)
                     bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
                 else if (res[i] == -2)
                     bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
@@ -1493,7 +1517,7 @@ static void sync_group(backup_sql *sq, bd_store *store, pending_copy *group, siz
     for (size_t i = 0; i < n; i++) group[i].failed = failed[i];
     char *last_dir = NULL;
     for (size_t i = 0; i < n; i++) {
-        backup_finish(sq, store, &group[i], stats, log, log_ctx);
+        backup_finish(sq, store, &group[i], stats, log, log_ctx, &gf);
         char *local = group[i].failed ? NULL : store->ops->local_path(store, group[i].dest_rel);
         char *dir = local ? bd_rel_dirname(local) : NULL;
         if (dir && (!last_dir || strcmp(dir, last_dir) != 0)) {

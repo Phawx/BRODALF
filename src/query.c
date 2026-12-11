@@ -610,9 +610,50 @@ static size_t put_cp(char *out, uint32_t c)
     return 4;
 }
 
-/* s with letter case folded (to upper case) and '\' as '/', into buf when
- * it fits (else malloc'd: *heap set). On Windows a name with letters past
- * ASCII is folded by Windows itself, as paths are (bd_path_key). */
+/* What the Latin letters U+00C0 to U+017F are without their accents
+ * (upper case; "" for one left as it is), so a search for "resume" finds
+ * "Résumé" (UX review 0.19.0, 38). */
+static const char *const g_unaccented[0x180 - 0xC0] = {
+    "A", "A", "A", "A", "A", "A", "AE", "C", "E", "E", "E", "E", "I", "I", "I", "I",
+    "D", "N", "O", "O", "O", "O", "O", "", "O", "U", "U", "U", "U", "Y", "", "SS",
+    "A", "A", "A", "A", "A", "A", "AE", "C", "E", "E", "E", "E", "I", "I", "I", "I",
+    "D", "N", "O", "O", "O", "O", "O", "", "O", "U", "U", "U", "U", "Y", "", "Y",
+    "A", "A", "A", "A", "A", "A", "C", "C", "C", "C", "C", "C", "C", "C", "D", "D",
+    "D", "D", "E", "E", "E", "E", "E", "E", "E", "E", "E", "E", "G", "G", "G", "G",
+    "G", "G", "G", "G", "H", "H", "H", "H", "I", "I", "I", "I", "I", "I", "I", "I",
+    "I", "I", "IJ", "IJ", "J", "J", "K", "K", "K", "L", "L", "L", "L", "L", "L", "L",
+    "L", "L", "L", "N", "N", "N", "N", "N", "N", "N", "N", "N", "O", "O", "O", "O",
+    "O", "O", "OE", "OE", "R", "R", "R", "R", "R", "R", "S", "S", "S", "S", "S", "S",
+    "S", "S", "T", "T", "T", "T", "T", "T", "U", "U", "U", "U", "U", "U", "U", "U",
+    "U", "U", "U", "U", "W", "W", "Y", "Y", "Y", "Z", "Z", "Z", "Z", "Z", "Z", "S",
+};
+
+/* Folded text without accents, in place: a letter with an accent as the
+ * letter, and combining accents (U+0300 to U+036F, as in names written
+ * decomposed) left out. Never longer than it was. */
+static void strip_accents(char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    char *out = s;
+    while (*p) {
+        if (*p < 0x80) { *out++ = (char)*p++; continue; }
+        const unsigned char *start = p;
+        uint32_t c = next_cp(&p);
+        if (c >= 0x300 && c <= 0x36F) continue;
+        const char *plain = c >= 0xC0 && c < 0x180 ? g_unaccented[c - 0xC0] : "";
+        if (plain[0] && strlen(plain) <= (size_t)(p - start)) {
+            for (const char *q = plain; *q; q++) *out++ = *q;
+        } else {
+            while (start < p) *out++ = (char)*start++;
+        }
+    }
+    *out = '\0';
+}
+
+/* s with letter case folded (to upper case), accents left out
+ * (strip_accents) and '\' as '/', into buf when it fits (else malloc'd:
+ * *heap set). On Windows a name with letters past ASCII is folded by
+ * Windows itself, as paths are (bd_path_key). */
 static char *fold_text(const char *s, char *buf, size_t cap, int *heap)
 {
     *heap = 0;
@@ -626,6 +667,7 @@ static char *fold_text(const char *s, char *buf, size_t cap, int *heap)
         if (out) {
             *heap = 1;
             for (char *p = out; *p; p++) if (*p == '\\') *p = '/';
+            strip_accents(out);
             return out;
         }
     }
@@ -650,6 +692,7 @@ static char *fold_text(const char *s, char *buf, size_t cap, int *heap)
         }
     }
     out[j] = '\0';
+    if (!ascii) strip_accents(out);
     return out;
 }
 

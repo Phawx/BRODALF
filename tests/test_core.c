@@ -3260,6 +3260,13 @@ static void vanish_progress(void *ctx, const bd_progress *p)
     v->moved = bd_rename_noreplace(v->from, v->to) == 0;
 }
 
+static void vanish_now(void *ctx)
+{
+    vanish_at *v = ctx;
+    if (v->fired++) return;
+    v->moved = bd_rename_noreplace(v->from, v->to) == 0;
+}
+
 /* A drive that drops out is not a drive full of missing copies, and a
  * copy marked missing that is there again counts again. */
 static void test_drive_gone(void)
@@ -3333,11 +3340,21 @@ static void test_drive_gone(void)
     va.to = at("dg/drive-away");
     va.after_files = 5;
     bd_catalog_set_progress(cat, vanish_progress, &va);
-    bd_status st = bd_backup(cat, drive, 0, &bs, quiet, NULL);
+    log_keep gone_log;
+    memset(&gone_log, 0, sizeof(gone_log));
+    bd_status st = bd_backup(cat, drive, 0, &bs, keep_log, &gone_log);
     bd_catalog_set_progress(cat, NULL, NULL);
     CHECK(va.fired && va.moved);
     CHECK(st == BD_ERR_DRIVE_GONE);
     CHECK(bs.files_copied < 12);
+    /* Said once, not once for each file it could not take (UX review
+     * 0.19.0, 20); those still count as failed, never as copied. */
+    CHECK(strstr(gone_log.text, "the drive stopped answering or was unplugged: the backup stops") != NULL);
+    {
+        int lines = 0;
+        for (const char *t = gone_log.text; (t = strstr(t, "cannot write the copy of")) != NULL; t++) lines++;
+        CHECK(lines <= 1);
+    }
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state<>'ok'") == 0);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == 12 + bs.files_copied);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM jobs WHERE kind='backup' AND status='failed'") == 1);
@@ -3346,6 +3363,7 @@ static void test_drive_gone(void)
     int64_t first = bs.files_copied;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(first + bs.files_copied == 12 && bs.files_failed == 0);
+
     check_drive_consistent(cat, drive, "dg/drive");
 
     /* A copy goes missing and comes back: a read-back of what is due
@@ -3394,6 +3412,34 @@ static void test_drive_gone(void)
     CHECK(bs.files_copied == 1 && bs.copies_alongside == 1);
     CHECK(strstr(lk.text, "counts again: Src/g.txt") != NULL);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state<>'ok'") == 0);
+    check_drive_consistent(cat, drive, "dg/drive");
+    /* Pulled out as the copies written are being flushed and named: each
+     * fails, and is counted as failed, but the drive going is said once,
+     * not a line for each file (UX review 0.19.0, 20). */
+    for (int i = 0; i < 12; i++) {
+        snprintf(name, sizeof(name), "dg/Src/f%02d.txt", i);
+        snprintf(text, sizeof(text), "file %d, version three", i);
+        write_file(at(name), text);
+    }
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    int64_t copies_before = count_rows(cat, "SELECT COUNT(*) FROM copies");
+    memset(&va, 0, sizeof(va));
+    va.from = at("dg/drive");
+    va.to = at("dg/drive-away");
+    bd_test_before_settle = vanish_now;
+    bd_test_before_settle_ctx = &va;
+    memset(&gone_log, 0, sizeof(gone_log));
+    st = bd_backup(cat, drive, 0, &bs, keep_log, &gone_log);
+    bd_test_before_settle = NULL;
+    CHECK(va.moved);
+    CHECK(st == BD_ERR_DRIVE_GONE);
+    CHECK(bs.files_copied == 0 && bs.files_failed == 12);
+    CHECK(strstr(gone_log.text, "cannot write the copy of") == NULL);
+    CHECK(strstr(gone_log.text, "the drive stopped answering or was unplugged: the backup stops") != NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == copies_before);
+    CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    CHECK(bs.files_copied == 12 && bs.files_failed == 0);
     check_drive_consistent(cat, drive, "dg/drive");
     bd_catalog_close(cat);
 }

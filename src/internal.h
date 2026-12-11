@@ -322,6 +322,10 @@ int bd_media_lost(bd_catalog *cat, int64_t media_id);
  * drive. 0 if it was unplugged, stopped answering or another drive took
  * its place: then what cannot be found on it is not missing. */
 int bd_media_present(bd_catalog *cat, int64_t media_id);
+/* Tests only: called just before a backup group's copies are flushed and
+ * named on the drive, as when a drive is pulled out right then. */
+extern void (*bd_test_before_settle)(void *ctx);
+extern void *bd_test_before_settle_ctx;
 /* Tests only: how many times bd_media_present has been asked. */
 extern int64_t bd_test_presence_asks;
 

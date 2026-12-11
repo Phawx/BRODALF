@@ -1195,6 +1195,46 @@ static class Shots {
                 k.DeleteValue("OpenLast", false);
         });
 
+        // 1e. A first passphrase: the recovery sheet is offered once, and
+        //     Not now is not followed by a second offer (UX review 0.19.0, 30).
+        string first = Path.Combine(here, "First passphrase.brodalf");
+        Phase("first-passphrase", delegate {
+            string empty = Path.Combine(here, "Empty.brodalf");
+            if (!File.Exists(empty)) { Fail("no empty database at " + empty); return; }
+            File.Copy(empty, first, true);
+            Registry("4", first);
+            Start(first);
+            WaitIdle("first-passphrase-opening", 60000);
+            Foreground(main);
+            Tab(4);
+            Step("first-passphrase-asks-once", delegate {
+                Click("ID_ENC_PASS");
+                IntPtr d = WaitDialog(8000, IntPtr.Zero);
+                if (d == IntPtr.Zero) { Fail("no passphrase dialog came up (ID_ENC_PASS)"); return; }
+                IntPtr e1 = N.GetDlgItem(d, Id("IDC_PASS_EDIT")), e2 = N.GetDlgItem(d, Id("IDC_PASS_EDIT2"));
+                if (e1 == IntPtr.Zero || e2 == IntPtr.Zero) { Fail("the first passphrase dialog has no two passphrase boxes"); Dismiss(d); return; }
+                SetText(e1, "four unrelated words");
+                SetText(e2, "four unrelated words");
+                Thread.Sleep(400);
+                Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+                if (!WaitGone(d, 8000)) { Fail("the first passphrase dialog did not close on OK"); Dismiss(d); return; }
+                IntPtr q = WaitDialog(8000, IntPtr.Zero);
+                if (q == IntPtr.Zero) { Fail("no offer of a recovery sheet after a first passphrase"); return; }
+                Shot(q, "first-passphrase-sheet-offer");
+                if (IsTaskDialog(q)) ClickTask(q, IDNO); else Dismiss(q);
+                if (!WaitGone(q, 5000)) { Fail("the recovery sheet offer did not close on Not now"); Dismiss(q); }
+                IntPtr again = WaitDialog(4000, IntPtr.Zero);
+                if (again != IntPtr.Zero) {
+                    Shot(again, "first-passphrase-asked-again");
+                    Fail("after Not now the recovery sheet was offered again straight away");
+                    Dismiss(again);
+                }
+                WaitIdle("first-passphrase-after", 20000);
+                Shot(main, "first-passphrase-not-now");
+            });
+        });
+        try { if (File.Exists(first)) File.Delete(first); } catch (Exception e) { Fail("could not remove " + first + ": " + e.Message); }
+
         // 2. Started with the sample database.
         Phase("sample-database", SampleDatabase);
 
@@ -1298,6 +1338,23 @@ static class Shots {
             WaitIdle("deleted-files-buttons-after", 20000);
         });
         DialogStep("view-damaged-files", "ID_M_DAMAGED", false);
+        // Closing the window while a dialog is open says what to do about
+        // that dialog, not to wait for the status bar (UX review 0.19.0, 29).
+        Step("close-while-a-dialog-is-open", delegate {
+            Click("ID_BTN_SECURITY");
+            IntPtr d = WaitDialog(8000, IntPtr.Zero);
+            if (d == IntPtr.Zero) { Fail("Settings did not open"); return; }
+            Post(main, WM_CLOSE, 0, IntPtr.Zero);
+            IntPtr m = WaitDialog(5000, d);
+            if (m == IntPtr.Zero || m == d) { Fail("closing the window with Settings open said nothing"); Dismiss(d); return; }
+            Shot(m, "close-while-a-dialog-is-open");
+            if (DialogWords(m).IndexOf("status bar", StringComparison.OrdinalIgnoreCase) >= 0)
+                Fail("closing with a dialog open points to the status bar, which never says the job is done");
+            Dismiss(m);
+            WaitGone(m, 3000);
+            Dismiss(d);
+            WaitIdle("close-while-a-dialog-is-open-after", 20000);
+        });
         DialogStep("view-files-in-use", "ID_M_IN_USE", false);
         DialogStep("view-files-the-restore-left-alone", "ID_M_CONFLICTS", false);
         DialogStep("tools-bit-rot-scan", "ID_M_BITROT", false);
@@ -1336,7 +1393,26 @@ static class Shots {
             DialogStep("tab-3-name-and-where-it-is-kept", "ID_LOCAL_EDIT", true);
             DialogStep("tab-3-compress-copies", "ID_LOCAL_COMPRESS", true);
             DialogStep("tab-3-test-the-drive", "ID_LOCAL_TEST", true);
-            DialogStep("tab-3-mark-lost-or-broken", "ID_LOCAL_LOST", true);
+            // One plain question with named choices, no "I understand"
+            // tick box: Found it undoes it (UX review 0.19.0, 31).
+            Step("tab-3-mark-lost-or-broken", delegate {
+                Click("ID_LOCAL_LOST");
+                IntPtr d = WaitDialog(8000, IntPtr.Zero);
+                if (d == IntPtr.Zero) { Fail("no question came up for Mark lost or broken..."); return; }
+                Shot(d, "tab-3-mark-lost-or-broken");
+                if (!IsTaskDialog(d)) Fail("Mark lost or broken... does not ask with named choices");
+                IntPtr tick = N.GetDlgItem(d, Id("TD_ID_CHECK"));
+                if (N.GetProp(d, "BrodalfTaskDialog") != IntPtr.Zero && tick != IntPtr.Zero && N.IsWindowVisible(tick))
+                    Fail("marking a drive lost has a tick box to tick");
+                Dismiss(d);
+                IntPtr again = WaitDialog(1500, IntPtr.Zero);
+                if (again != IntPtr.Zero) {
+                    Shot(again, "tab-3-mark-lost-or-broken-then");
+                    Fail("Cancel on Mark lost or broken... was followed by another question");
+                    Dismiss(again);
+                }
+                WaitIdle("tab-3-mark-lost-or-broken-after", 20000);
+            });
             DialogStep("tab-3-files-changed-since", "ID_LOCAL_CHANGED", true);
         }
         DialogStep("tab-3-status-of-every-drive", "ID_LOCAL_STATUS", true);
@@ -1641,6 +1717,16 @@ static class Shots {
             if (!Busy()) { Log(name + ": over before Stop could be pressed"); Shot(main, name + "-over-too-soon"); return; }
             Thread.Sleep(150);
             Shot(main, name + "-running");
+            // While it runs, Files at risk still opens (from the last
+            // figures) and Back up... does not (UX review 0.19.0, 11).
+            bool before = Busy();
+            IntPtr riskButton = Control(Id("ID_BTN_RISK"), "Button"), backupButton = Control(Id("ID_BTN_BACKUP"), "Button");
+            bool riskOn = riskButton != IntPtr.Zero && N.IsWindowEnabled(riskButton);
+            bool backupOn = backupButton != IntPtr.Zero && N.IsWindowEnabled(backupButton);
+            if (before && Busy()) {
+                if (!riskOn) Fail(name + ": Files at risk... is off while a job runs");
+                if (backupOn) Fail(name + ": Back up... is on while a job runs");
+            }
             if (!Busy()) { Log(name + ": over before Stop could be pressed"); return; }
             ClickNow("ID_BTN_STOP");
             Thread.Sleep(400);
@@ -1888,6 +1974,12 @@ static class Shots {
             WaitIdle(name + "-finished", 240000);
             Shot(main, name + "-finished");
             if (!JobRan(logAt)) Fail("no job ran for " + name);
+            List<string> offers = new List<string>();
+            foreach (string id in new string[] { "ID_BTN_JOB1", "ID_BTN_JOB2" }) {
+                IntPtr b = Control(Id(id), null);
+                if (b != IntPtr.Zero && N.IsWindowVisible(b) && Text(b).Length > 0) offers.Add(Text(b).Replace("&", ""));
+            }
+            Log(name + ": the job panel offers " + (offers.Count > 0 ? string.Join(", ", offers.ToArray()) : "nothing"));
         });
     }
 
@@ -1961,7 +2053,7 @@ static class Shots {
             sawBusy = false;
             Click("ID_REST_SEL");
             IntPtr d = WaitDialog(8000, IntPtr.Zero);
-            bool picked = false;
+            bool picked = false, planned = false;
             for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
                 bool picker = false;
                 foreach (IntPtr c in Children(d)) if (ClassOf(c) == "SysTreeView32") picker = true;
@@ -1988,13 +2080,23 @@ static class Shots {
                     // to do with files already where restored files would
                     // go: leave them alone, which this run checks for. It
                     // has no yes, and takes any other button for Cancel.
-                    if (picked && IsTaskDialog(d)) ClickTask(d, Id("RB_LEAVE"));
+                    // The plan is confirmed with buttons that say what they
+                    // do (UX review 0.19.0, 27): "Restore N files to ..."
+                    // is IDYES, "Don't restore" IDNO. It marks itself.
+                    if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { ClickTask(d, IDYES); planned = true; }
+                    else if (picked && IsTaskDialog(d)) ClickTask(d, Id("RB_LEAVE"));
+                    else if (picked && !IsTaskDialog(d) && N.GetDlgItem(d, IDOK) != IntPtr.Zero && N.GetDlgItem(d, IDCANCEL) != IntPtr.Zero &&
+                             N.GetDlgItem(d, IDYES) == IntPtr.Zero) {
+                        Fail(name + ": a question after the folder was chosen asks with OK and Cancel, not with what the buttons do");
+                        Yes(d, true);
+                    }
                     else Yes(d, true);
                 }
                 if (!WaitGone(d, 5000)) Fail(name + ": a dialog did not close when answered");
                 d = NextDialogOrBusy(3000);
             }
             if (!picked) Fail(name + ": no folder picker came up to say where to restore to");
+            Log(name + (planned ? ": the restore plan asked with named buttons" : ": no restore plan was shown"));
             Running(name);
             WaitIdle(name + "-finished", 240000);
             Shot(main, name + "-finished-restore-tab");

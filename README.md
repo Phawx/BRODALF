@@ -830,7 +830,7 @@ brodalf-cli status family.brodalf                     # where each drive stands
 brodalf-cli drive-lost family.brodalf "Red Vault" broken   # its copies stop counting
 brodalf-cli drive-test family.brodalf E:\ write        # fill its free space with test data
 brodalf-cli drive-test family.brodalf E:\ read         # after unplugging it and plugging it in again
-brodalf-cli encrypt-catalog family.brodalf on
+brodalf-cli encrypt-database family.brodalf on       # the database file encrypted (encrypt-catalog works too)
 brodalf-cli passphrase family.brodalf                 # change it
 
 brodalf-cli target  family.brodalf 2 2                # 2 copies of everything, in 2 places
@@ -861,7 +861,9 @@ brodalf-cli drive family.brodalf G:\ "Grey Vault" --encrypt --hide-names   # nam
 brodalf-cli compress family.brodalf E:\ on            # Windows' own file compression for the copies on E:
 brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read files in use from a shadow copy
 
-brodalf-cli backup  family.brodalf --plugged          # every drive of the catalog that is plugged in
+brodalf-cli backup  family.brodalf --plugged          # every drive of the database that is plugged in
+brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then back up (by name: where it was last seen)
+brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
@@ -877,29 +879,54 @@ brodalf-cli drive-lost family.brodalf "Blue WD 4TB" lost --id 3   # two drives s
 ```
 
 The command line starts nothing by itself: each command runs once, when you
-run it (it does not scan on open, unlike the app). What the last scan found
+run it (it does not scan on open, unlike the app). A backup copies the files
+as the last scan found them: when nothing changed since, it says so and when
+that scan was, and `backup --scan` scans first. What the last scan found
 out is kept in the database: which drives are on the same disk as your
 files and which cloud files changed on another device, so `need`,
 `at-risk` and `status` count as the scan did, in a later command too. So is
 which files another program kept writing while a backup copied them. Ctrl+C stops a long one
 between files and keeps what it finished. `--json` prints a command's result
-as JSON.
+as JSON; when a command fails, the object holds `"error"` with the exit
+code, the kind of failure (such as `wrong_passphrase`) and the message.
+In JSON, the drives holding a file (`search`, `deleted`) are a list of
+names.
+
+Options may come anywhere, also before the database, and `--help` (or
+`-h`) after a command shows what that command takes. A mistyped command or
+option is refused with the nearest match, and an option the command does
+not take with the ones it does. Before a step that cannot easily be undone
+(forgetting deleted files, marking a drive lost, a new recovery key over
+the old one), a command asks you to type `yes`; without a terminal it does
+nothing unless given `--yes`. Sizes are in decimal units (1 KB is 1,000
+bytes), as drive makers count them; `reserve_mb` still takes
+`1GB` as 1,024 MB. `search` finds a name with or without its accents
+(`resume` finds `Résumé.docx`).
 
 Passphrases are asked for on the terminal, or read from `BRODALF_PASSPHRASE`
 (and `BRODALF_NEW_PASSPHRASE` when setting one). With `--recovery-key`,
 the recovery key is asked for, or read from `BRODALF_RECOVERY_KEY`. Without
 a terminal or either variable, as in a task you schedule, a backup copies
-what needs no passphrase and says what it left.
+what needs no passphrase and says what it left (exit 2); a wrong one backs
+up nothing (exit 1). A restore asks for the passphrase before it starts,
+when files are only on encrypted copies, and lets you try three times;
+Enter leaves those files out.
 
-A mistyped option is refused. The exit code says how it went, for scripts
-and the Task Scheduler: 0 done, 1 an error, 2 done with problems to look
-at, 3 stopped with Ctrl+C, 4 not possible now and nothing done (the drive
-is not plugged in, or the catalog is open elsewhere), 5 many files changed
-at once and nothing was backed up (look at them, then use
-`--accept-changes`). A scan also ends with 2 when cloud files changed on
-another device or links lead outside the backup roots, and `need` and
-`at-risk` when a backup root has never finished a scan, since their files
-are not counted yet. Run it with no arguments for the full list.
+The exit code says how it went, for scripts and the Task Scheduler:
+
+| Code | Meaning |
+| ---: | --- |
+| 0 | done, and nothing was left undone |
+| 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
+| 2 | done, with problems to look at: files not read, copied or restored, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 3 | stopped with Ctrl+C; what it finished is kept |
+| 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
+| 5 | many files changed at once and nothing was backed up (look at them, then use `--accept-changes`) |
+
+A scan also ends with 2 when cloud files changed on another device or
+links lead outside the backup roots, and `need` and `at-risk` when a
+backup root has never finished a scan, since their files are not counted
+yet. Run it with no arguments for the full list.
 
 Two drives may share a name from before names had to differ. `drives`
 then shows each one's ID, and `--id` with the name says which one is
@@ -908,13 +935,22 @@ meant. While two share the name, a command that changes a drive
 `place-limit`, `drive --wiped` or `--same`) changes neither of them
 until `--id` says which one is meant.
 
-A command that takes a drive's name also takes the folder the drive is
-plugged in at, and one that takes a backup root and a path apart also
-takes the file as the lists print it (`root/folder/file`, one argument).
+A command that takes a drive's folder also takes its name, when the drive
+is plugged in where it was last seen; one that takes a drive's name also
+takes the folder it is plugged in at, and says the drive by its name. One
+that takes a backup root and a path apart also takes the file as the lists
+print it (`root/folder/file`, one argument). `restore --path` takes it
+that way too, or a path inside `--root`; a path in more than one root
+restores nothing and lists them. A restore of one backup root (or of
+`--root`, or one path) puts the files straight into the destination, in
+their folders; of several, each root in a folder of its own name there.
+The command says which before it starts.
 A number that is not one (`verify_days abc`, `largest 10x`) is refused,
 never saved as another number; `reserve_mb` also takes a size (`2GB`).
 `recovery-key` on a database that has one asks before replacing it
 (`--yes` without a terminal), since the old key stops working.
+`recover` says when a newer copy of the database is on a drive it was not
+given, or which drives it could not look at, and what an older copy lacks.
 
 ## Speed
 

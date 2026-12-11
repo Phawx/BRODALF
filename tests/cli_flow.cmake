@@ -76,8 +76,9 @@ run(0 "set up drive F" drive "${cat}" "${WORK}/F" F)
 run(0 "target of one copy" target "${cat}" 1 1)
 
 run(1 "an option mistyped" backup "${cat}" "${WORK}/E" --paralel)
-expect_text("an option mistyped" "unknown option --paralel")
-run(1 "the catalog after the options" backup --plugged "${cat}")
+expect_text("an option mistyped" "there is no option --paralel .did you mean --parallel")
+# Options may come before the database (UX review 0.19.0, 22).
+run(0 "the database after the options" backup --plugged "${cat}")
 run(1 "a catalog that is not there" scan "${WORK}/nothing.brodalf")
 run(1 "a new catalog over one" new "${cat}")
 run(4 "backup to a drive not plugged in" backup "${cat}" "${WORK}/not-plugged")

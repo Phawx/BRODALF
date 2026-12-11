@@ -23,6 +23,7 @@ recovery sheet has the whole path and the command line's steps.
 
 Run as  cli_dead_ends.py <brodalf-cli> <empty work folder>  (POSIX only).
 """
+import json
 import os
 import pty
 import select
@@ -91,9 +92,13 @@ expect(0, "help scan", "help", "scan", out="  scan ", no_out="  backup ")
 expect(1, "help with a typo", "help", "scna", err='did you mean "scan"')
 expect(1, "a typo", "scna", "x.brodalf", err='there is no command "scna"', no_err="there is no catalog")
 expect(1, "a command with nothing after it", "scan", err="It takes:")
+# With --json every failure is a JSON error object on stdout (UX review 0.19.0, 21).
 o, e = expect(1, "an unknown command with --json", "nosuch", "x.brodalf", "--json")
-if o.strip():
-    bad("an unknown command with --json wrote to stdout: %r" % o)
+try:
+    if json.loads(o)["error"]["exit_code"] != 1:
+        bad("an unknown command with --json: wrong exit_code in %r" % o)
+except (ValueError, KeyError, TypeError):
+    bad("an unknown command with --json: no JSON error object in %r" % o)
 
 # ---- A catalog that is not there ---------------------------------------------
 expect(1, "no catalog", "scan", "gone.brodalf", err="brodalf-cli recover")
@@ -119,8 +124,10 @@ if reports() != before:
 # A folder that is not a drive, a drive's name, a folder not there.
 plain = os.path.join(WORK, "plain")
 os.makedirs(plain)
-expect(1, "a plain folder", "check", cat, plain, err="is not a backup drive of this catalog", no_err="plugged in?")
-expect(1, "a drive's name", "check", cat, "Alpha", err="is the name of a drive", no_err="plugged in?")
+expect(1, "a plain folder", "check", cat, plain, err="is not a backup drive of this database", no_err="plugged in?")
+# A drive's name works where its folder is wanted, when the drive is plugged
+# in where it was last seen (UX review 0.19.0, 37).
+expect(0, "a drive's name", "check", cat, "Alpha", out="read back")
 expect(4, "a folder not there", "check", cat, os.path.join(WORK, "nowhere"), err="is not there")
 # This catalog's folder without its drive ID file.
 moved = os.path.join(WORK, "Alpha-copy")
@@ -226,7 +233,7 @@ if 'there is no command "stauts"' not in out:
 # ---- The smaller command-line items (UX review D) ------------------------------
 dcat = os.path.join(WORK, "d.brodalf")
 # A failed new leaves no catalog, so the same command put right works.
-expect(1, "new with a folder not there", "new", dcat, os.path.join(WORK, "nowhere"), err="No catalog was made")
+expect(1, "new with a folder not there", "new", dcat, os.path.join(WORK, "nowhere"), err="No database was made")
 if os.path.exists(dcat):
     bad("a failed new left a catalog file")
 expect(0, "new again", "new", dcat)

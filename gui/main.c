@@ -22775,9 +22775,11 @@ static void header_refresh(void)
         g_verdict_tone = TONE_NEUTRAL;
         g_verdict_glyph = GLYPH_INFO;
         swprintf(g_verdict, 400, L"%ls", T(L"No database is open"));
+        /* The start screen: the first time, there is no other (UX review
+         * 0.20.0, 17), so it says what a database is. */
         swprintf(g_verdict_sub, 600, L"%ls",
-                 T(L"Open your database, or create a new one. To start again from a backup drive, use File > Recover the database "
-                   L"from a backup drive."));
+                 T(L"A database lists the files you back up and which drives hold a copy. Create a new one, or open yours. To "
+                   L"start again from a backup drive, use File > Recover the database from a backup drive."));
     } else if (!f) {
         g_verdict_tone = TONE_NEUTRAL;
         g_verdict_glyph = GLYPH_DOTS;
@@ -26399,7 +26401,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         /* Help works while a job runs: the log and the reports are what
          * tells what went wrong. */
-        if (!lp && (LOWORD(wp) == ID_M_LOG || LOWORD(wp) == ID_M_REPORTS || LOWORD(wp) == ID_M_LEGEND || LOWORD(wp) == ID_M_ABOUT)) {
+        if (!lp && (LOWORD(wp) == ID_M_LOG || LOWORD(wp) == ID_M_REPORTS || LOWORD(wp) == ID_M_LEGEND || LOWORD(wp) == ID_M_ABOUT ||
+                    LOWORD(wp) == ID_M_ENC_TIME)) {
             menu_command(LOWORD(wp));
             return 0;
         }
@@ -28192,6 +28195,10 @@ static void open_database_ask(int choice)
             last[0] = 0;
         }
         if (last[0] && ((g_cat && _wcsicmp(last, g_cat_path) == 0) || _wcsicmp(last, g_damaged_db) == 0)) last[0] = 0;
+        /* The first time, with no database known: no question, since the
+         * window's own start screen offers the same, New database... and
+         * Open a database... (UX review 0.20.0, 17). */
+        if (asked && !last[0] && !missing[0] && !g_cat && !g_damaged_db[0]) return;
         if (asked) choice = ask_database_choice(last, missing);
         wchar_t path[MAX_PATH * 2] = L"";
         if (choice == CHOICE_LAST && last[0]) {

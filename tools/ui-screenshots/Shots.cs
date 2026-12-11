@@ -608,12 +608,17 @@ static class Shots {
 
     static bool closing; // Stop asked BRODALF to close: its ending is no failure
 
+    // A folder of its own for the file that names the last database, for
+    // one start: BRODALF then knows of none, as the first time.
+    static string stateDir;
+
     static void Start(string arg) {
         appLogAt = AppLogLength();
         unresponsive.Reset();
         ProcessStartInfo si = new ProcessStartInfo(exe);
         if (arg != null) si.Arguments = "\"" + arg + "\"";
         si.UseShellExecute = false;
+        if (stateDir != null) si.EnvironmentVariables["BRODALF_STATE"] = stateDir;
         si.WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(exe));
         proc = Process.Start(si);
         handled.Clear();
@@ -1150,6 +1155,28 @@ static class Shots {
             if (d != IntPtr.Zero) { Shot(d, "start-after-cancel"); Dismiss(d); }
             Shot(main, "no-database-open");
             MenuBar("no-database-", 1);
+        });
+
+        // 1a. The very first start, with no database known: no question,
+        //     the window's own start screen offers New and Open (UX review
+        //     0.20.0, 17).
+        Phase("start-up-the-first-time", delegate {
+            Registry("0", "");
+            stateDir = Path.Combine(Path.GetTempPath(), "brodalf-first-start");
+            try { if (Directory.Exists(stateDir)) Directory.Delete(stateDir, true); Directory.CreateDirectory(stateDir); }
+            catch (Exception e) { Fail("could not make " + stateDir + ": " + e.Message); stateDir = null; return; }
+            try {
+                Start(null);
+                IntPtr d = WaitDialog(8000, IntPtr.Zero);
+                if (d != IntPtr.Zero) {
+                    Shot(d, "start-up-the-first-time-asked");
+                    Fail("BRODALF asked which database to use at its very first start, over a window that offers the same");
+                    Dismiss(d);
+                }
+                IntPtr nw = Control(Id("ID_M_NEW_DB"), null);
+                if (nw == IntPtr.Zero || !N.IsWindowVisible(nw)) Fail("the first start shows no New database button");
+                Shot(main, "start-up-the-first-time");
+            } finally { stateDir = null; }
         });
 
         // 1b. What goes wrong on the way in: the last database was moved

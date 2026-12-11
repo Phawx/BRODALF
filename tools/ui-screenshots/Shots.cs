@@ -444,6 +444,10 @@ static class Shots {
         return dui && !shell;
     }
 
+    // One of BRODALF's messages (OK, or OK and Cancel), which it shows as a
+    // task dialog (UX review 26): answered with Yes, never with a question's button.
+    static bool IsMessage(IntPtr h) { return N.GetProp(h, "BrodalfOk") != IntPtr.Zero; }
+
     static List<IntPtr> Windows(string cls) {
         List<IntPtr> l = new List<IntPtr>();
         if (proc == null) return l;
@@ -496,8 +500,16 @@ static class Shots {
 
     // Say yes to one of BRODALF's questions: Yes on a message box, or the
     // yes button of a task dialog (BRODALF gives it the ID IDYES). With no
-    // yes to press: OK if ok, else close it as Dismiss does.
+    // yes to press: OK if ok, else close it as Dismiss does. BRODALF shows
+    // its messages as task dialogs too (UX review 26), marked "BrodalfOk":
+    // their yes is OK, since a task dialog closes on any ID it is sent
+    // and a message with OK and Cancel takes any other for Cancel.
     static void Yes(IntPtr d, bool ok) {
+        if (IsMessage(d)) {
+            if (ok) { ClickTask(d, IDOK); if (WaitGone(d, 1500)) return; }
+            Dismiss(d);
+            return;
+        }
         if (IsTaskDialog(d)) {
             ClickTask(d, IDYES);
             if (WaitGone(d, 1500)) return;
@@ -1932,7 +1944,7 @@ static class Shots {
                 if (IsPassphrase(d)) {
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
                     Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-                } else if (!offered && IsTaskDialog(d)) {
+                } else if (!offered && IsTaskDialog(d) && !IsMessage(d)) {
                     Shot(d, name + "-where-should-it-go");
                     ClickTask(d, 4401);
                     offered = true;
@@ -1988,7 +2000,7 @@ static class Shots {
                     // to do with files already where restored files would
                     // go: leave them alone, which this run checks for. It
                     // has no yes, and takes any other button for Cancel.
-                    if (picked && IsTaskDialog(d)) ClickTask(d, Id("RB_LEAVE"));
+                    if (picked && IsTaskDialog(d) && !IsMessage(d)) ClickTask(d, Id("RB_LEAVE"));
                     else Yes(d, true);
                 }
                 if (!WaitGone(d, 5000)) Fail(name + ": a dialog did not close when answered");
@@ -2012,7 +2024,7 @@ static class Shots {
                 Shot(d, name + "-passphrase");
                 SetText(edit, pass);
                 Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-            } else if (IsTaskDialog(d)) {
+            } else if (IsTaskDialog(d) && !IsMessage(d)) {
                 Shot(d, name + "-question-" + i);
                 GoAhead(d, 620); // Back up anyway
             } else {

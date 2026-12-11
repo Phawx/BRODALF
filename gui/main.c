@@ -818,7 +818,10 @@ static void restore_day(wchar_t *out, size_t cap)
 }
 
 /* The name a restore that keeps both gives a file beside the one at path
- * (bd_restore_opts.keep_both): "a.txt" as "a (restored 2026-11-27).txt". */
+ * (bd_restore_opts.keep_both): "a.txt" as "a (restored 2026-11-27).txt".
+ * The word is the engine's, the same in every language (UX review 41): a
+ * later restore knows a file it put there by that name, whatever language
+ * the window shows then, and the window's words say the name as it is. */
 static void beside_name(const wchar_t *path, wchar_t *out, size_t cap)
 {
     const wchar_t *name = path;
@@ -3211,7 +3214,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is not a BRODALF catalog", N_(L"%ls is not a BRODALF database.")},
     {"%p is damaged: it has no catalog id", N_(L"%ls is damaged: it has no database ID.")},
     {"%p is damaged: it does not start as a BRODALF catalog does", N_(L"%ls is damaged: it does not start as a BRODALF database does.")},
-    {"%p is not in the catalog", N_(L"%ls is not in the database.")},
     {"the drive ID on %p belongs to a different catalog", N_(L"The drive ID on %ls belongs to another database.")},
     {"%p has no drive ID file for this catalog", N_(L"%ls has no drive ID file for this database.")},
     {"%p has no BRODALF drive ID for this catalog", N_(L"%ls has no BRODALF drive ID for this database.")},
@@ -3224,6 +3226,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"that file or folder is not in the catalog; scan first", N_(L"That file or folder is not in the database yet. Scan first.")},
     {"that file is not in the catalog", N_(L"That file is not in the database.")},
     {"no such file in the catalog", N_(L"That file is not in the database.")},
+    {"%p is not in the catalog", N_(L"%ls is not in the database.")},
     {"enter the passphrase to save an encrypted catalog", N_(L"Enter the passphrase to save the encrypted database.")},
     {"cannot upgrade catalog", N_(L"The database could not be updated for this version of BRODALF.")},
     {"cannot copy the catalog: %s", N_(L"The database could not be copied: %ls")},
@@ -3304,7 +3307,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"in as that user."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
-    {"cannot read %p", N_(L"Could not read %ls")},
     {"cannot record the new version of %p: %s", N_(L"Could not record the new version of %ls: %ls")},
     {"cannot look at %p: %e", N_(L"Could not look at %ls: %ls")},
     {"a file BRODALF did not write is at %p; it is left alone", N_(L"A file BRODALF did not write is at %ls, so it is left alone.")},
@@ -3445,6 +3447,449 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The drive failed the test: %ls of the %ls of test data read back wrong or not at all, the first %ls into it. It holds less "
         L"than it says, and its copies do not count."), 0},
     {"%n test files could not be removed from the drive", N_(L"Test files that could not be removed from the drive: %ls."), 0},
+    /* The rest of the engine's lines (UX review 7): tools/lang.py check
+     * fails when one the engine can write has no pattern here. */
+    {"the drive did not confirm that %p was written; it is not counted as backed up",
+     N_(L"The drive did not confirm that %ls was written, so it does not count as backed up.")},
+    {"an earlier version's copy, left by a backup cut short, is at %p; it is kept as that version's",
+     N_(L"A copy of an earlier version, left by a backup that was cut short, is at %ls. It is kept as that "
+        L"version's copy.")},
+    {"a file this catalog does not know is at %p (left by a backup cut short, or not BRODALF's); it is left "
+     "alone",
+     N_(L"A file this database does not know is at %ls (left by a backup that was cut short, or not BRODALF's), "
+        L"so it is left alone.")},
+    {"backup root %p is left out of this backup: the last scan did not find most of its files in the folder "
+     "there",
+     N_(L"Backup root %ls is left out of this backup: the last scan did not find most of its files in its folder.")},
+    {"no such drive", N_(L"That drive is not in the database.")},
+    {"this drive is marked lost or broken, so nothing is backed up to it",
+     N_(L"This drive is marked lost or broken, so nothing is backed up to it.")},
+    {"\"%s\" is marked lost or broken, so nothing is backed up to it", N_(L"%ls is marked lost or broken, so nothing is backed up to it.")},
+    {"this drive failed the drive test: it holds less than it says, so nothing is backed up to it",
+     N_(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it.")},
+    {"\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
+     N_(L"%ls failed the drive test: it holds less than it says, so nothing is backed up to it.")},
+    {"this drive's test data waits to be read back: read it back or remove it before backing up to it",
+     N_(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive.")},
+    {"the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
+     N_(L"The test data on %ls waits to be read back: read it back or remove it before backing up to the drive.")},
+    {"enter the passphrase to back up to an encrypted drive", N_(L"Enter the passphrase to back up to an encrypted drive.")},
+    {"\"%s\" is not plugged in", N_(L"%ls is not plugged in.")},
+    {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
+    {"the drive is not answering or was unplugged; plug it in again",
+     N_(L"The drive is not answering or was unplugged. Plug it in again.")},
+    {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %s",
+     N_(L"The disk did not confirm the database's save during the backup (it is saved at the end): %ls")},
+    {"the catalog could not be saved during the backup (it is saved at the end): %s",
+     N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
+    {"the list of where each file's newest copy is could not be written to \"%s\", so the newest list there "
+     "misses this backup: %s",
+     N_(L"The list of where each file's newest copy is could not be written to %ls, so the list there misses this "
+        L"backup: %ls")},
+    {"the list of where each file's newest copy is could not be written to the drive, so the newest list "
+     "there misses this backup: %s",
+     N_(L"The list of where each file's newest copy is could not be written to the drive, so the list there "
+        L"misses this backup: %ls")},
+    {"\"%s\" stopped answering or was unplugged during the backup, which went on to the other drives. The "
+     "copies finished on it before are kept and nothing on it was marked missing; plug it in again and back "
+     "up again",
+     N_(L"%ls stopped answering or was unplugged during the backup, which went on to the other drives. The copies "
+        L"finished on it before are kept, and nothing on it was marked missing. Plug it in again and back up "
+        L"again.")},
+    {"\"%s\" stopped answering or was unplugged during the backup. The copies finished before are kept and "
+     "nothing on it was marked missing; plug it in again and back up again",
+     N_(L"%ls stopped answering or was unplugged during the backup. The copies finished before are kept, and "
+        L"nothing on it was marked missing. Plug it in again and back up again.")},
+    {"the drive stopped answering or was unplugged during the backup. The copies finished before are kept and "
+     "nothing on it was marked missing; plug it in again and back up again",
+     N_(L"The drive stopped answering or was unplugged during the backup. The copies finished before are kept, "
+        L"and nothing on it was marked missing. Plug it in again and back up again.")},
+    {"another file is already at %p, so it was restored beside it as %p",
+     N_(L"Another file is already at %ls, so it was restored beside it as %ls")},
+    {"the disk did not confirm that %p was written; restore again to check it",
+     N_(L"The disk did not confirm that %ls was written. Restore it again to make sure.")},
+    {"%p is already there, but there is not enough memory to make sure it is on the disk; restore again",
+     N_(L"%ls is already there, but there is not enough memory to make sure it is on the disk. Restore it again.")},
+    {"cannot write %p: %e. It was not restored", N_(L"Could not write %ls (%ls), so it was not restored.")},
+    {"%p was not restored: it is too big for where it goes, a disk formatted as FAT32, which holds files up "
+     "to 4 GB. Restore it to a disk formatted as NTFS or exFAT",
+     N_(L"%ls was not restored: it is too big for where it goes, a disk formatted as FAT32, which holds files of "
+        L"up to 4 GB. Restore it to a disk formatted as NTFS or exFAT.")},
+    {"no plain copy of %p could be read back right; it waits for the passphrase, to be restored from an "
+     "encrypted copy",
+     N_(L"No unencrypted copy of %ls could be read back right. It waits for the passphrase, to be restored from "
+        L"an encrypted copy.")},
+    {"no copy of %p on the drives plugged in could be read back right; plug in %s to restore it",
+     N_(L"No copy of %ls on the drives plugged in could be read back right. Plug in %ls to restore it.")},
+    {"\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
+     "the drive was marked missing or damaged; plug it in again and run the same restore again",
+     N_(L"%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
+        L"the drive was marked missing or damaged. Plug it in again and run the same restore again.")},
+    {"%p is full, so the restore stopped. What was restored is kept; make room there, or choose another "
+     "folder, and run the same restore again",
+     N_(L"%ls is full, so the restore stopped. What was restored is kept. Make room there, or choose another "
+        L"folder, and run the same restore again.")},
+    {"%p cannot be written to (%e), so the restore stopped. What was restored is kept",
+     N_(L"Nothing can be written to %ls (%ls), so the restore stopped. What was restored is kept.")},
+    {"no such version", N_(L"That version is not in the database.")},
+    {"no folder to restore to", N_(L"Choose a folder to restore to.")},
+    {"no restore waits", N_(L"No restore waits to be continued.")},
+    {"%p is already open in another BRODALF window or command. Close that window, or wait for the command to "
+     "finish, and try again.",
+     N_(L"%ls is already open in another BRODALF window or command. Close that window, or wait for the command to "
+        L"finish, and try again.")},
+    {"%p is already open in BRODALF on another computer, or in another window or command. Close it there, or "
+     "wait for the command to finish, and try again.",
+     N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
+        L"wait for the command to finish, and try again.")},
+    {"cannot create lock file %p", N_(L"Could not create the lock file %ls.")},
+    {"cannot create working copy %p", N_(L"Could not create the working copy %ls.")},
+    {"out of memory", N_(L"There is not enough memory.")},
+    {"%p is damaged", N_(L"%ls is damaged.")},
+    {"not enough memory to open %p", N_(L"There is not enough memory to open %ls.")},
+    {"cannot write working copy %p", N_(L"Could not write the working copy %ls.")},
+    {"%p is damaged: it ends early, as a file cut short does", N_(L"%ls is damaged: it ends early, as a file that was cut short does.")},
+    {"cannot read snapshot %p", N_(L"Could not read the snapshot %ls.")},
+    {"compression failed: %s", N_(L"Compressing the database failed: %ls")},
+    {"cannot write catalog", N_(L"Could not write the database.")},
+    {"cannot snapshot catalog: a change to it is still being made",
+     N_(L"Could not save the database: a change to it is still being made.")},
+    {"not enough memory to save the catalog", N_(L"There is not enough memory to save the database.")},
+    {"not enough memory to keep the database in memory", N_(L"There is not enough memory to keep the database in memory.")},
+    {"the database is busy: try again once the running job has finished",
+     N_(L"The database is busy. Try again once the running job has finished.")},
+    {"%p holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it",
+     N_(L"%ls holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it.")},
+    {"%p and its save are both gone", N_(L"%ls and its save are both gone.")},
+    {"this save is in %p, as %p could not take its place: opening %p finishes it",
+     N_(L"This save is in %ls, because %ls could not take its place. Opening %ls finishes it.")},
+    {"cannot tell whether %p holds this save: the disk did not answer",
+     N_(L"Could not tell whether %ls holds this save: the disk did not answer.")},
+    {"the last save is in %p alone and cannot take its name; close the catalog and open it again, which "
+     "finishes that save",
+     N_(L"The last save is only in %ls and cannot take its name. Close the database and open it again, which "
+        L"finishes that save.")},
+    {"cannot set aside %p, left by an earlier save, on a drive that needs a check: check the drive (File "
+     "Explorer: right-click it, Properties, Tools, Check), then save again",
+     N_(L"Could not set aside %ls, left by an earlier save, on a drive that needs a check. Check the drive (in "
+        L"File Explorer: right-click it, Properties, Tools, Check), then save again.")},
+    {"cannot encrypt %p: out of memory, or the system gave no random numbers",
+     N_(L"Could not encrypt %ls: there is not enough memory, or the system gave no random numbers.")},
+    {"cannot flush %p to disk", N_(L"Could not write %ls out to the disk.")},
+    {"cannot set aside %p on a drive that needs a check: check the drive (File Explorer: right-click it, "
+     "Properties, Tools, Check), then save again",
+     N_(L"Could not set aside %ls on a drive that needs a check. Check the drive (in File Explorer: right-click "
+        L"it, Properties, Tools, Check), then save again.")},
+    {"%p already exists", N_(L"%ls already exists.")},
+    {"a save of a database at %p was cut short and left %p.saving: open %p to finish it, or move that file "
+     "away to make a new database there",
+     N_(L"A save of a database at %ls was cut short and left %ls.saving. Open %ls to finish it, or move that file "
+        L"away to make a new database there.")},
+    {"%p is damaged: it is empty", N_(L"%ls is damaged: it is empty.")},
+    {"%p uses a newer format this build cannot read", N_(L"%ls uses a newer format that this version of BRODALF cannot read.")},
+    {"%p is encrypted; enter its passphrase", N_(L"%ls is encrypted. Enter its passphrase.")},
+    {"%p has no recovery key", N_(L"%ls has no recovery key.")},
+    {"not enough memory to derive the key", N_(L"There is not enough memory to work out the key from the passphrase.")},
+    {"%p: the passphrase settings in this catalog are not ones BRODALF writes; the file may be damaged",
+     N_(L"%ls: the passphrase settings in this database are not ones BRODALF writes. The file may be damaged.")},
+    {"the passphrase settings in this catalog are not ones BRODALF writes; the file may be damaged",
+     N_(L"The passphrase settings in this database are not ones BRODALF writes. The file may be damaged.")},
+    {"wrong recovery key for %p", N_(L"That is not the recovery key of %ls.")},
+    {"wrong passphrase for %p", N_(L"That is not the passphrase of %ls.")},
+    {"%p was made by a newer BRODALF", N_(L"%ls was made by a newer BRODALF.")},
+    {"cannot give %p, a save of %p that a power cut or a crash cut short, its name back",
+     N_(L"Could not give %ls, a save of %ls that a power cut or a crash cut short, its name back.")},
+    {"The last save of this database was cut short by a power cut or a crash. The whole save was there, so "
+     "BRODALF checked it and finished it: nothing was lost.",
+     N_(L"The last save of this database was cut short by a power cut or a crash. The whole save was there, so "
+        L"BRODALF checked it and finished it: nothing was lost.")},
+    {"cannot open %p: it is not there. A save of it was cut short, by a power cut or a crash, and what that "
+     "save left, %p, is not whole (%s), so it was left as it is. Recover the database from a copy on a backup "
+     "drive.",
+     N_(L"Could not open %ls: it is not there. A save of it was cut short by a power cut or a crash, and what "
+        L"that save left, %ls, is not whole (%ls), so it was left as it is. Recover the database from a copy on a "
+        L"backup drive.")},
+    {"%p uses a newer format", N_(L"%ls uses a newer format.")},
+    {"enter the passphrase to read the encrypted copy %p", N_(L"Enter the passphrase to read the encrypted copy %ls.")},
+    {"the database is damaged inside (SQLite's check found: %s)", N_(L"The database is damaged inside (SQLite's check found: %ls).")},
+    {"a save of a database at %p was cut short and left %p.saving: open %p, which finishes that save, or "
+     "recover to another file",
+     N_(L"A save of a database at %ls was cut short and left %ls.saving. Open %ls, which finishes that save, or "
+        L"recover the database to another file.")},
+    {"%p holds the recovered catalog, but the disk did not confirm that it lasts: a power cut soon could undo "
+     "it",
+     N_(L"%ls holds the recovered database, but the disk did not confirm that it lasts: a power cut soon could "
+        L"undo it.")},
+    {"that drive is not plugged in", N_(L"That drive is not plugged in.")},
+    {"the drive did not confirm that the folder %p was changed", N_(L"The drive did not confirm that the folder %ls was changed.")},
+    {"the drive did not confirm that %p was written; the next check reads it",
+     N_(L"The drive did not confirm that %ls was written. The next check reads it.")},
+    {"nothing was compressed: the drive was not closed properly (a power cut, or it was pulled out while in "
+     "use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
+     "Properties, Tools, Check): until then BRODALF removes nothing on it",
+     N_(L"Nothing was compressed: the drive was not closed properly (a power cut, or it was pulled out while in "
+        L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
+        L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
+    {"nothing was made whole again: the drive was not closed properly (a power cut, or it was pulled out "
+     "while in use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
+     "Properties, Tools, Check): until then BRODALF removes nothing on it",
+     N_(L"Nothing was uncompressed: the drive was not closed properly (a power cut, or it was pulled out while in "
+        L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
+        L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
+    {"the disk did not confirm the catalog's save, so nothing on the drive was changed: %s",
+     N_(L"The disk did not confirm the database's save, so nothing on the drive was changed: %ls")},
+    {"the catalog could not be saved, so nothing on the drive was changed: %s",
+     N_(L"The database could not be saved, so nothing on the drive was changed: %ls")},
+    {"the drive was unplugged or stopped answering", N_(L"The drive was unplugged or stopped answering.")},
+    {"the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten",
+     N_(L"The drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten.")},
+    {"cannot change BRODALF's folder on the drive", N_(L"Could not change BRODALF's folder on the drive.")},
+    {"the drive was unplugged or stopped answering: what was changed until then stays, and the next check "
+     "reads it",
+     N_(L"The drive was unplugged or stopped answering. What was changed until then stays, and the next check "
+        L"reads it.")},
+    {"use a passphrase of at least 8 characters", N_(L"Use a passphrase of at least 8 characters.")},
+    {"cannot make a key: the system gave no random numbers; nothing was changed",
+     N_(L"Could not make a key: the system gave no random numbers. Nothing was changed.")},
+    {"wrong passphrase", N_(L"That is not the passphrase.")},
+    {"set or enter the passphrase first", N_(L"Set or enter the passphrase first.")},
+    {"set a passphrase first", N_(L"Set a passphrase first.")},
+    {"the system could not supply random numbers", N_(L"The system could not supply random numbers.")},
+    {"this database does not keep its recovery key", N_(L"This database does not keep its recovery key.")},
+    {"the recovery key kept in this database does not belong to its recovery key now",
+     N_(L"The recovery key kept in this database is not the one it has now.")},
+    {"that is not a recovery key", N_(L"That is not a recovery key.")},
+    {"wrong recovery key", N_(L"That is not the recovery key.")},
+    {"failing", N_(L"failing")},
+    {"warning", N_(L"warning")},
+    {"good", N_(L"good")},
+    {"a network share; the disk behind it cannot be read", N_(L"A network share: the disk behind it cannot be read.")},
+    {"Windows did not say which disk this is", N_(L"Windows did not say which disk this is.")},
+    {"cannot open disk %n", N_(L"Could not open disk %ls.")},
+    {"run BRODALF as administrator once to read this drive's SMART details",
+     N_(L"Run BRODALF as administrator once to read this drive's SMART details.")},
+    {"this USB enclosure does not pass SMART health data through", N_(L"This USB enclosure does not pass SMART health data through.")},
+    {"only a backup drive can be tested, not an extra place", N_(L"Only a backup drive can be tested, not an extra place.")},
+    {"the disk did not confirm the catalog's save, so the test data of the earlier test stays on the drive "
+     "and no new test started: %s",
+     N_(L"The disk did not confirm the database's save, so the test data of the earlier test stays on the drive "
+        L"and no new test started: %ls")},
+    {"the catalog could not be saved, so the test data of the earlier test stays on the drive and no new test "
+     "started: %s",
+     N_(L"The database could not be saved, so the test data of the earlier test stays on the drive and no new "
+        L"test started: %ls")},
+    {"the disk did not confirm the catalog's save, so the drive test did not start: %s",
+     N_(L"The disk did not confirm the database's save, so the drive test did not start: %ls")},
+    {"the catalog could not be saved, so the drive test did not start: %s",
+     N_(L"The database could not be saved, so the drive test did not start: %ls")},
+    {"the disk did not confirm the catalog's save, so the test data stays on the drive: %s",
+     N_(L"The disk did not confirm the database's save, so the test data stays on the drive: %ls")},
+    {"the catalog could not be saved, so the test data stays on the drive: %s",
+     N_(L"The database could not be saved, so the test data stays on the drive: %ls")},
+    {"the disk did not confirm the catalog's save, so no test data was removed: %s",
+     N_(L"The disk did not confirm the database's save, so no test data was removed: %ls")},
+    {"the catalog could not be saved, so no test data was removed: %s",
+     N_(L"The database could not be saved, so no test data was removed: %ls")},
+    {"the disk did not confirm the catalog's save, so the test files left stay on the drive: %s",
+     N_(L"The disk did not confirm the database's save, so the test files left stay on the drive: %ls")},
+    {"the catalog could not be saved, so the test files left stay on the drive: %s",
+     N_(L"The database could not be saved, so the test files left stay on the drive: %ls")},
+    {"the disk did not confirm the catalog's save: %s", N_(L"The disk did not confirm the database's save: %ls")},
+    {"the catalog could not be saved: %s", N_(L"The database could not be saved: %ls")},
+    {"the drive was not tested: the drive was not closed properly (a power cut, or it was pulled out while in "
+     "use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
+     "Properties, Tools, Check): until then BRODALF removes nothing on it",
+     N_(L"The drive was not tested: the drive was not closed properly (a power cut, or it was pulled out while in "
+        L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
+        L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
+    {"no test data was removed: the drive was not closed properly (a power cut, or it was pulled out while in "
+     "use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
+     "Properties, Tools, Check): until then BRODALF removes nothing on it",
+     N_(L"No test data was removed: the drive was not closed properly (a power cut, or it was pulled out while in "
+        L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
+        L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
+    {"nothing was removed: the drive was not closed properly (a power cut, or it was pulled out while in use) "
+     "and Windows has not checked it since; check it in File Explorer (right-click the drive, Properties, "
+     "Tools, Check): until then BRODALF removes nothing on it",
+     N_(L"Nothing was removed: the drive was not closed properly (a power cut, or it was pulled out while in "
+        L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
+        L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
+    {"cannot read how much free space the drive has", N_(L"Could not read how much free space the drive has.")},
+    {"the drive has no free space to test, beyond what BRODALF keeps free on it",
+     N_(L"The drive has no free space to test, beyond what BRODALF keeps free on it.")},
+    {"cannot make a folder for the test data on the drive", N_(L"Could not make a folder for the test data on the drive.")},
+    {"the drive stopped answering or was unplugged while the test data was written",
+     N_(L"The drive stopped answering or was unplugged while the test data was written.")},
+    {"the drive was full before any test data could be written", N_(L"The drive was full before any test data could be written.")},
+    {"the test data is gone from the drive, so there is nothing to read back: the test is forgotten",
+     N_(L"The test data is gone from the drive, so there is nothing to read back. The test is forgotten.")},
+    {"the test data is gone from the drive; test it again", N_(L"The test data is gone from the drive. Test the drive again.")},
+    {"no test data waits to be read back on that drive", N_(L"No test data waits to be read back on that drive.")},
+    {"the drive stopped answering or was unplugged while the test data was read back",
+     N_(L"The drive stopped answering or was unplugged while the test data was read back.")},
+    {"no such backup root", N_(L"That backup root is not in the database.")},
+    {"set a passphrase first: encrypted copies are locked with it", N_(L"Set a passphrase first: encrypted copies are locked with it.")},
+    {"that is not an extra place for starred files", N_(L"That is not an extra place for starred files.")},
+    {"describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it "
+     "is and where it lives",
+     N_(L"Describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it "
+        L"is and where it is.")},
+    {"the limit cannot be negative", N_(L"The limit cannot be negative.")},
+    {"no such place", N_(L"That place is not in the database.")},
+    {"%p: this drive does not say it can write out its cache on request; a power cut or pulling it out right "
+     "after a backup can lose its last copies",
+     N_(L"%ls: this drive does not say that it can write out its cache on request. A power cut, or pulling it out "
+        L"right after a backup, can lose its last copies.")},
+    {"an extra place is already called \"%s\" (marked lost or broken): give this one another name, or rename "
+     "that one first",
+     N_(L"An extra place is already called %ls (marked lost or broken). Give this one another name, or rename "
+        L"that one first.")},
+    {"an extra place is already called \"%s\": give this one another name, or rename that one first",
+     N_(L"An extra place is already called %ls. Give this one another name, or rename that one first.")},
+    {"another drive is already called \"%s\" (marked lost or broken): give this one another name, or rename "
+     "that one first",
+     N_(L"Another drive is already called %ls (marked lost or broken). Give this one another name, or rename that "
+        L"one first.")},
+    {"another drive is already called \"%s\": give this one another name, or rename that one first",
+     N_(L"Another drive is already called %ls. Give this one another name, or rename that one first.")},
+    {"give the drive a label", N_(L"Give the drive a name.")},
+    {"names can only be hidden on an encrypted drive", N_(L"Names can only be hidden on an encrypted drive.")},
+    {"enter the passphrase to set up an encrypted drive", N_(L"Enter the passphrase to set up an encrypted drive.")},
+    {"set a passphrase to set up an encrypted drive", N_(L"Set a passphrase to set up an encrypted drive.")},
+    {"%p is not a drive or folder", N_(L"%ls is not a drive or folder.")},
+    {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
+    {"the disk at %p did not confirm that its new drive ID file lasts, so it was not set up; once it is "
+     "plugged in again it is known as \"%s\"",
+     N_(L"The disk at %ls did not confirm that its new drive ID file lasts, so it was not set up. Once it is "
+        L"plugged in again, it is known as %ls.")},
+    {"cannot write the drive ID file on %p; its copies stay marked missing",
+     N_(L"Could not write the drive ID file on %ls, so its copies stay marked missing.")},
+    {"cannot write the drive ID file on %p; its copies are due for a read back",
+     N_(L"Could not write the drive ID file on %ls, so its copies are due for a read back.")},
+    {"cannot write the drive ID file on %p", N_(L"Could not write the drive ID file on %ls.")},
+    {"say whether the drive is lost or broken", N_(L"Say whether the drive is lost or broken.")},
+    {"the disk at %p says nothing about itself", N_(L"The disk at %ls says nothing about itself.")},
+    {"the disk at %p is not one of your drives", N_(L"The disk at %ls is not one of your drives.")},
+    {"the drive ID file on %p is damaged (cut short as it was written, or spoiled), so it cannot be told "
+     "which drive this is. To set the disk up again, the damaged file is first moved aside as "
+     "BRODALF.media.damaged (kept, never deleted), once you say so",
+     N_(L"The drive ID file on %ls is damaged (cut short as it was written, or spoiled), so BRODALF cannot tell "
+        L"which drive this is. To set the disk up again, the damaged file is first moved aside as "
+        L"BRODALF.media.damaged (kept, never deleted), once you say so.")},
+    {"the drive ID file on %p is there but cannot be read (no access, or the disk does not answer); nothing "
+     "was changed",
+     N_(L"The drive ID file on %ls is there but cannot be read (no access, or the disk does not answer). Nothing "
+        L"was changed.")},
+    {"the drive ID file on %p reads: it is left as it is", N_(L"The drive ID file on %ls can be read, so it is left as it is.")},
+    {"cannot move the damaged drive ID file on %p aside; nothing was changed",
+     N_(L"Could not move the damaged drive ID file on %ls aside. Nothing was changed.")},
+    {"\"%s\" (at %p) is locked by BitLocker: unlock it in Explorer, then try again",
+     N_(L"%ls (at %ls) is locked by BitLocker. Unlock it in File Explorer, then try again.")},
+    {"the disk at %p is locked by BitLocker: unlock it in Explorer, then try again",
+     N_(L"The disk at %ls is locked by BitLocker. Unlock it in File Explorer, then try again.")},
+    {"the disk did not confirm the catalog's save, so the drive ID file was not written back on %p: %s",
+     N_(L"The disk did not confirm the database's save, so the drive ID file was not written back on %ls: %ls")},
+    {"the catalog could not be saved, so the drive ID file was not written back on %p: %s",
+     N_(L"The database could not be saved, so the drive ID file was not written back on %ls: %ls")},
+    {"the disk at %p did not confirm that its drive ID file lasts; its copies stay marked missing, and once "
+     "it is plugged in again it is known as \"%s\"",
+     N_(L"The disk at %ls did not confirm that its drive ID file lasts. Its copies stay marked missing, and once "
+        L"it is plugged in again, it is known as %ls.")},
+    {"%p has no BRODALF folder for this catalog, so it does not hold the copies of \"%s\"; nothing was changed",
+     N_(L"%ls has no BRODALF folder for this database, so it does not hold the copies of %ls. Nothing was changed.")},
+    {"\"%s\" is plugged in at %p, with its ID file, so the disk at %p is another one; nothing was changed",
+     N_(L"%ls is plugged in at %ls, with its ID file, so the disk at %ls is another one. Nothing was changed.")},
+    {"the disk at %p did not confirm that its drive ID file lasts; once it is plugged in again it is known as "
+     "\"%s\", and its copies are due for a read back",
+     N_(L"The disk at %ls did not confirm that its drive ID file lasts. Once it is plugged in again, it is known "
+        L"as %ls, and its copies are due for a read back.")},
+    {"that drive is not connected", N_(L"That drive is not plugged in.")},
+    {"enter the passphrase to check an encrypted drive", N_(L"Enter the passphrase to check an encrypted drive.")},
+    {"the copy was on the drive under its temp name (it had not taken its own name for good); it has it now: "
+     "%p",
+     N_(L"The copy was on the drive under its temporary name (it had not taken its own name for good). It has its "
+        L"name now: %ls")},
+    {"the drive stopped answering or was unplugged during the check, so nothing on it was marked missing or "
+     "damaged; plug it in again and run the check again",
+     N_(L"The drive stopped answering or was unplugged during the check, so nothing on it was marked missing or "
+        L"damaged. Plug it in again and run the check again.")},
+    {"the drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
+     "or damaged; plug it in again and run the read-back again",
+     N_(L"The drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
+        L"or damaged. Plug it in again and run the read-back again.")},
+    {"the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
+     "they are. Recover the database from the newest copy on a drive (%s)",
+     N_(L"The database on this PC is damaged, so it was not copied to the drive; the copies already there stay as "
+        L"they are. Recover the database from the newest copy on a drive (%ls).")},
+    {"the copy of the catalog on the drive did not read back right (revision %n)",
+     N_(L"The copy of the database on the drive did not read back right (revision %ls).")},
+    {"cannot write the list of newest copies: cannot write %%p",
+     N_(L"Could not write the list of newest copies on the drive: could not write %ls.")},
+    {"cannot write the list of newest copies: %e", N_(L"Could not write the list of newest copies on the drive: %ls")},
+    {"cannot write the list of newest copies (%e)", N_(L"Could not write the list of newest copies on the drive (%ls).")},
+    {"cannot write the list of checksums: cannot write %%p",
+     N_(L"Could not write the list of checksums on the drive: could not write %ls.")},
+    {"cannot write the list of checksums: %e", N_(L"Could not write the list of checksums on the drive: %ls")},
+    {"cannot write the list of checksums (%e)", N_(L"Could not write the list of checksums on the drive (%ls).")},
+    {"cannot write READ ME.txt in %p", N_(L"Could not write READ ME.txt in %ls.")},
+    {"only a deleted file can be forgotten", N_(L"Only a deleted file can be forgotten.")},
+    {"%p is not a folder", N_(L"%ls is not a folder.")},
+    {"%p is already a backup root", N_(L"%ls is already a backup root.")},
+    {"the number of copies must be between 1 and %n, in no more places",
+     N_(L"The number of copies must be between 1 and %ls, in no more places than that.")},
+    {"the number of copies must be between 1 and %n", N_(L"The number of copies must be between 1 and %ls.")},
+    {"the number of places must be between 1 and the number of copies",
+     N_(L"The number of places must be between 1 and the number of copies.")},
+    {"no drive would help", N_(L"No drive would help.")},
+    {"%p is inside %p, which is already a backup root: its files are backed up with it",
+     N_(L"%ls is inside %ls, which is already a backup root. Its files are backed up with it.")},
+    {"%p holds %p, which is already a backup root: a folder can be in only one backup root. Stop backing up "
+     "%p first, or choose another folder",
+     N_(L"%ls holds %ls, which is already a backup root. A folder can be in only one backup root. Stop backing up "
+        L"%ls first, or choose another folder.")},
+    {"%p is inside %p, which is already a backup root, though by another path (a link or a mapped drive): its "
+     "files are backed up with it",
+     N_(L"%ls is inside %ls, which is already a backup root, though by another path (a link or a mapped drive). "
+        L"Its files are backed up with it.")},
+    {"%p holds %p, which is already a backup root, though by another path (a link or a mapped drive): a "
+     "folder can be in only one backup root. Stop backing up %p first, or choose another folder",
+     N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A "
+        L"folder can be in only one backup root. Stop backing up %ls first, or choose another folder.")},
+    {"%p is a link to %p. BRODALF does not follow links: add %p instead",
+     N_(L"%ls is a link to %ls. BRODALF does not follow links: add %ls instead.")},
+    {"%p is a link that leads nowhere", N_(L"%ls is a link that leads nowhere.")},
+    {"the path of the backup root %p cannot be read", N_(L"The path of the backup root %ls cannot be read.")},
+    {"the skip list is too long", N_(L"The list of what to leave out is too long.")},
+    {"out of memory while scanning %p", N_(L"There was not enough memory to scan %ls.")},
+    {"that file is not listed as damaged", N_(L"That file is not listed as damaged.")},
+    {"%p is on a drive that needs a check, so BRODALF does not write over it: choose another name or place, "
+     "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
+     N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
+        L"or check the drive first (in File Explorer: right-click it, Properties, Tools, Check).")},
+    {"the disk did not confirm that %p was written, so it was removed",
+     N_(L"The disk did not confirm that %ls was written, so it was removed.")},
+    {"the disk did not confirm that %p was written", N_(L"The disk did not confirm that %ls was written.")},
+    {"stopped; what was done until then is kept", N_(L"Stopped. What was done until then is kept.")},
+    /* The most general lines, after every line they could be taken for. */
+    {"cannot open %p", N_(L"Could not open %ls.")},
+    {"cannot write %p", N_(L"Could not write %ls.")},
+    {"cannot replace %p", N_(L"Could not replace %ls.")},
+    {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
+    {"cannot read %p", N_(L"Could not read %ls")},
+    /* A failure of the database itself: what BRODALF was doing, as the
+     * engine says it, and what SQLite said (bd_fail_db). Last: the words
+     * before the colon can be anything. */
+    {"%p is damaged: %s", N_(L"%ls is damaged (%ls).")},
+    {"%s: database or disk is full", N_(L"The database failed (the disk that holds the database is full) while BRODALF tried to: %ls")},
+    {"%s: disk I/O error", N_(L"The database failed (the disk that holds the database gave an error) while BRODALF tried to: %ls")},
+    {"%s: database is locked", N_(L"The database failed (the database is busy) while BRODALF tried to: %ls")},
+    {"%s: database disk image is malformed", N_(L"The database failed (the database is damaged) while BRODALF tried to: %ls")},
+    {"%s: file is not a database", N_(L"The database failed (the file is not a database, or it is damaged) while BRODALF tried to: %ls")},
+    {"%s: unable to open database file", N_(L"The database failed (the database file could not be opened) while BRODALF tried to: %ls")},
+    {"%s: attempt to write a readonly database",
+     N_(L"The database failed (the database cannot be written to) while BRODALF tried to: %ls")},
+    {"%s: out of memory", N_(L"The database failed (there is not enough memory) while BRODALF tried to: %ls")},
+    {"%s: no database", N_(L"The database failed (no database is open) while BRODALF tried to: %ls")},
 };
 
 /* What went wrong on a drive (the %e of a line). */
@@ -3457,7 +3902,43 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
      N_(L"the name \"%ls\" in this folder is not valid Unicode, so it cannot be read. Rename it to back it up")},
     {"these names in this folder are not valid Unicode, so they cannot be read: %s (%n in all)",
      N_(L"these names in this folder are not valid Unicode, so they cannot be read: %ls (%ls in all). Rename them to back them up")},
-    {"the folder could not be read to the end (error %n)", N_(L"the folder could not be read to the end (error %ls)")},
+    {"the folder could not be read to the end (error %n)", N_(L"the folder could not be read to the end (error %ls)")},    {"the disk is full", N_(L"the disk is full")},
+    {"the disk is read-only", N_(L"the disk is read-only")},
+    {"no permission to write there, or the disk is write-protected", N_(L"no permission to write there, or the disk is write-protected")},
+    {"the file is too big for that disk's file system", N_(L"the file is too big for that disk's file system")},
+    {"the path there is too long", N_(L"the path there is too long")},
+    {"the disk gave an error", N_(L"the disk gave an error")},
+    {"the system did not say why", N_(L"the system did not say why")},
+    {"the system gave error %n", N_(L"the system gave error %ls")},
+    {"cannot read the list of files", N_(L"could not read the list of files")},
+    {"the list of files was changed after Windows asked for permission; nothing was copied",
+     N_(L"the list of files was changed after Windows asked for permission, so nothing was copied")},
+    {"the list of files is damaged", N_(L"the list of files is damaged")},
+    {"the shadow copy failed", N_(L"the shadow copy failed")},
+    {"no file could be copied from the shadow copy", N_(L"no file could be copied from the shadow copy")},
+    {"the list does not say who asked", N_(L"the list does not say who asked")},
+    {"out of memory", N_(L"there is not enough memory")},
+    {"cannot set up a private folder for the copies", N_(L"could not set up a private folder for the copies")},
+    {"the folder for the copies is already there; nothing was copied",
+     N_(L"the folder for the copies is already there, so nothing was copied")},
+    {"cannot make the folder for the copies", N_(L"could not make the folder for the copies")},
+    {"cannot open the folder for the copies", N_(L"could not open the folder for the copies")},
+    {"the folder for the copies is not the one BRODALF made; nothing was copied",
+     N_(L"the folder for the copies is not the one BRODALF made, so nothing was copied")},
+    {"Windows could not tell which of these files you may read; nothing was copied",
+     N_(L"Windows could not tell which of these files you may read, so nothing was copied")},
+    {"none of the files is on a local drive", N_(L"none of the files is on a local drive")},
+    {"the Volume Shadow Copy service is not available", N_(L"the Volume Shadow Copy service is not available")},
+    {"cannot start a shadow copy", N_(L"could not start a shadow copy")},
+    {"cannot prepare a shadow copy", N_(L"could not prepare a shadow copy")},
+    {"cannot ask programs to get ready", N_(L"could not ask programs to get ready")},
+    {"this drive cannot have a shadow copy", N_(L"this drive could not have a shadow copy")},
+    {"Windows could not take the shadow copy", N_(L"Windows could not take the shadow copy")},
+    {"cannot find the shadow copy", N_(L"could not find the shadow copy")},
+    {"%e: Windows only lets an administrator take a shadow copy", N_(L"%ls: Windows only lets an administrator take a shadow copy")},
+    {"%e (Windows error 0x%s)", N_(L"%ls (Windows error 0x%ls)")},
+    {"the drive did not confirm that %p was moved to %p", N_(L"the drive did not confirm that %ls was moved to %ls")},
+    {"%p is there, on a drive that needs a check", N_(L"%ls is there, on a drive that needs a check")},
 };
 
 /* The lines that say how many, in the right form for the number. */
@@ -3581,6 +4062,14 @@ static wchar_t *core_line(const char *message)
             say = core_plural(g_core_lines[i].plural, count);
         }
         return core_say(say, caps, n);
+    }
+    /* What went wrong, said on its own (the engine passes it on as it is). */
+    for (size_t i = 0; i < sizeof(g_core_errs) / sizeof(g_core_errs[0]); i++) {
+        int n = core_match(g_core_errs[i].pat, message, caps, 0);
+        if (n < 0) continue;
+        wchar_t *w = core_say(T(g_core_errs[i].say), caps, n);
+        if (w && iswlower(w[0])) w[0] = towupper(w[0]);
+        return w;
     }
     wchar_t *w = widen(message);
     if (w && w[0] >= L'a' && w[0] <= L'z') w[0] = (wchar_t)(w[0] - L'a' + L'A');
@@ -7216,7 +7705,7 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
     const bd_drive_hw *h = &d->hw;
     wchar_t *vendor = widen(h->vendor), *model = widen(h->model), *bus = widen(h->bus), *serial = widen(h->serial);
     wchar_t *fw = widen(h->firmware), *vname = widen(h->volume_name), *vser = widen(h->volume_serial), *fs = widen(h->filesystem);
-    wchar_t *health = widen(h->health), *note = widen(h->note);
+    wchar_t *health = core_line(h->health), *note = core_line(h->note); /* in the language shown (UX review 7) */
     a[0] = 0;
     if (h->disk_bytes > 0) format_bytes(h->disk_bytes, a, 64);
     wchar_t name[256], line[512] = L"";
@@ -8041,7 +8530,7 @@ static void drive_form(HWND lv, const drive_snap *d)
     const bd_drive_hw *h = &d->hw;
     wchar_t *vendor = widen(h->vendor), *model = widen(h->model), *bus = widen(h->bus), *serial = widen(h->serial);
     wchar_t *fw = widen(h->firmware), *vname = widen(h->volume_name), *vser = widen(h->volume_serial), *fs = widen(h->filesystem);
-    wchar_t *health = widen(h->health), *note = widen(h->note);
+    wchar_t *health = core_line(h->health), *note = core_line(h->note); /* in the language shown (UX review 7) */
     a[0] = 0;
     if (h->disk_bytes > 0) format_bytes(h->disk_bytes, a, 64);
     wchar_t name[256], line[512] = L"";
@@ -9463,7 +9952,7 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const wchar_t *buttons[] = {N_(L"Details..."), N_(L"Leave it out..."), N_(L"Back up this version"), N_(L"Open in Explorer"), L"",
                                            N_(L"Show the app log"), N_(L"Leave it out...")};
         /* The lists that say to restore have a button that does it. */
-        static const wchar_t *restores[] = {L"", L"", N_(L"Restore the good copy..."), N_(L"Restore it..."),
+        static const wchar_t *restores[] = {L"", L"", N_(L"Restore the good copy..."), N_(L"Restore the file..."),
                                             N_(L"Restore the drive's copy..."), L"", L""};
         SetWindowTextW(dlg, T(titles[g_table_mode]));
         SetDlgItemTextW(dlg, IDC_TABLE_OPEN, T(buttons[g_table_mode]));
@@ -16115,7 +16604,8 @@ static void fill_storage_menus(void)
 static void create_menu_bar(HWND hwnd)
 {
     HMENU bar = CreateMenu();
-    /* Each menu's & letters differ from each other in every language. */
+    /* Each menu's & letters differ from each other in every language:
+     * tools/lang.py check fails where two share one (UX review 25). */
     HMENU file = CreatePopupMenu();
     menu_keyed(file, ID_M_NEW_DB, T(L"&New database..."), 1, 0, L"N");
     menu_keyed(file, ID_M_OPEN_DB, T(L"&Open database..."), 1, 0, L"O");
@@ -16138,7 +16628,7 @@ static void create_menu_bar(HWND hwnd)
         menu_keyed(g_menu_view, (UINT)(ID_M_TAB_FIRST + i), T(tab_items[i]), 1, 0, digit);
     }
     menu_keyed(g_menu_view, ID_M_NEXT_TAB, T(L"Ne&xt tab"), 1, 0, L"Tab");
-    menu_keyed(g_menu_view, ID_M_PREV_TAB, T(L"Pre&vious tab"), 1, 1, L"Tab");
+    menu_keyed(g_menu_view, ID_M_PREV_TAB, T(L"&Previous tab"), 1, 1, L"Tab");
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
     menu_keyed(g_menu_view, ID_M_FIND, T(L"Sear&ch for a file or folder"), 1, 0, L"F");
     AppendMenuW(g_menu_view, MF_STRING, ID_M_STATUS_ALL, T(L"Status of every &drive..."));
@@ -18404,7 +18894,7 @@ static void create_pages(HWND hwnd)
     }
 
     page_button(TAB_ENCRYPT, T(L"Set a passphrase..."), ID_ENC_PASS);
-    page_button(TAB_ENCRYPT, T(L"Forget the passphrase until it is needed"), ID_ENC_LOCK);
+    page_button(TAB_ENCRYPT, T(L"Don't keep the passphrase in memory; ask when needed"), ID_ENC_LOCK);
     page_button(TAB_ENCRYPT, T(L"Make a new recovery key..."), ID_ENC_KEY);
     page_button(TAB_ENCRYPT, T(L"Save the recovery sheet to print..."), ID_ENC_SHEET);
     page_button(TAB_ENCRYPT, T(L"Set up an encrypted drive..."), ID_ENC_DRIVE);
@@ -19643,7 +20133,7 @@ static void fill_encrypt(void)
         enc_state_row(sl, T(L"Passphrase"), T(L"Not set"), 0, T(L"Each kind of encryption needs one: Set a passphrase... above."), 0, ID_ENC_PASS);
     else {
         enc_state_row(sl, T(L"Passphrase"), unlocked ? T(L"Set, entered for now") : T(L"Set"), 1,
-                      unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press Forget the passphrase or close it. "
+                      unlocked ? T(L"BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it. "
                                    L"The key your encrypted drives use is kept in this database, locked by the passphrase: you "
                                    L"only need to remember the passphrase.")
                                : T(L"Not entered now: BRODALF asks for it when a job needs it. The key your encrypted drives use is "

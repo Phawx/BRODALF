@@ -292,8 +292,17 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                   "passphrase or key the database had then.</p>\n",
                   f);
         } else {
-            fputs("<p>This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
-                  "read. This sheet has no recovery key in it.</p>\n",
+            fputs("<p class=\"key\">This sheet has NO recovery key on it.</p>\n"
+                  "<p>This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
+                  "read. ",
+                  f);
+            fputs(bd_catalog_has_recovery_key(cat)
+                      ? "Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a "
+                        "sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or "
+                        "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>).</p>\n"
+                      : "It has no recovery key yet: make one (Encryption tab: Make a new recovery key..., or "
+                        "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>), so that a forgotten passphrase is not the end of "
+                        "your backups.</p>\n",
                   f);
         }
     }

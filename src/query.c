@@ -356,7 +356,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The four
  * totals over a drive's copies are given as SQL: the full list counts
  * them, a lookup of one drive's name and state does not. */
-#define MEDIA_SQL(COPIES, OLDEST_CHECK, BYTES_HELD, OLDEST_UNREAD)                                               \
+#define MEDIA_SQL(COPIES, OLDEST_CHECK, BYTES_HELD, OLDEST_UNREAD, UNREAD, OLDEST_READ)                         \
     "SELECT m.id, m.label, m.kind, COALESCE(k.root, m.last_root), k.media_id IS NOT NULL,"                       \
     " COALESCE(m.total_bytes,0), COALESCE(m.free_bytes,0), COALESCE(m.last_seen_ms,0),"                          \
     " " COPIES ", m.encrypted, COALESCE(m.location,''), m.added_ms,"                                              \
@@ -373,7 +373,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " (SELECT o.label FROM media o WHERE o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL"                  \
     "   AND m.kind='drive' AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id") " ORDER BY o.label LIMIT 1),"        \
     " (SELECT CASE WHEN t.seed IS NOT NULL THEN 'written' ELSE t.result END FROM media_test t"                    \
-    "   WHERE t.media_id=m.id)"                                                                                  \
+    "   WHERE t.media_id=m.id),"                                                                                 \
+    " " UNREAD ", " OLDEST_READ                                                                                  \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -383,8 +384,11 @@ static int64_t col_num(sqlite3_stmt *q, int col)
               "(SELECT COALESCE(SUM(v.size),0) FROM copies c JOIN versions v ON v.id=c.version_id"                \
               "   WHERE c.media_id=m.id AND c.state='ok')",                                                      \
               "(SELECT MIN(c.written_ms) FROM copies c WHERE c.media_id=m.id AND c.state='ok'"                    \
-              "   AND c.last_full_check_ms IS NULL)")
-#define MEDIA_NO_TOTALS MEDIA_SQL("0", "NULL", "0", "NULL")
+              "   AND c.last_full_check_ms IS NULL)",                                                            \
+              "(SELECT COUNT(*) FROM copies c WHERE c.media_id=m.id AND c.state='ok'"                             \
+              "   AND c.last_full_check_ms IS NULL)",                                                            \
+              "(SELECT MIN(c.last_full_check_ms) FROM copies c WHERE c.media_id=m.id AND c.state='ok')")
+#define MEDIA_NO_TOTALS MEDIA_SQL("0", "NULL", "0", "NULL", "0", "NULL")
 
 static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx, int *found)
 {
@@ -433,6 +437,9 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
                           : !strcmp(test, "passed")  ? BD_DRIVE_TEST_PASSED
                           : !strcmp(test, "failed")  ? BD_DRIVE_TEST_FAILED
                                                      : BD_DRIVE_TEST_NONE;
+        info.copies_unread = sqlite3_column_int64(q, 44);
+        info.oldest_read_back_ms = col_num(q, 45);
+        if (info.oldest_read_back_ms < 0) info.oldest_read_back_ms = 0;
         int64_t oldest_unread = col_num(q, 40);
         info.oldest_unread_ms = oldest_unread > 0 ? oldest_unread : 0;
         info.check_due = totals && check_days > 0 &&

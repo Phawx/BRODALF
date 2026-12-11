@@ -512,6 +512,72 @@ static void test_one_disk(void)
     bd_catalog_close(cat);
 }
 
+/* The goal's places are separate physical drives (Phawx, 2026-12-11: 2
+ * copies in 2 places "was only supposed to apply to distinct unique hard
+ * drives"). Two partitions of one disk are one place; two disks are two,
+ * with no place set; drives set as kept in one place count once; and the
+ * places are never counted above the copies. */
+static void test_places_by_drive(void)
+{
+    make_files("disk-ROOT/Places", 3, "pl");
+    bd_mkdirs(at("places/disk-SAME-p1"));
+    bd_mkdirs(at("places/disk-SAME-p2"));
+    bd_mkdirs(at("places/disk-OTHER"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("places/db.brodalf"), &cat), NULL);
+    bd_target t;
+    REQUIRE_OK(bd_target_get(cat, &t), cat);
+    CHECK(t.copies == 2 && t.places == 2);
+    int64_t src, p1, p2, other;
+    REQUIRE_OK(bd_source_add(cat, at("disk-ROOT/Places"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("places/disk-SAME-p1"), "Blue 1", 0, &p1), cat);
+    REQUIRE_OK(bd_media_init(cat, at("places/disk-SAME-p2"), "Blue 2", 0, &p2), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, p1, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, p2, 0, &bs, quiet, NULL), cat);
+
+    /* One disk, two partitions, no place set: one copy, one place. */
+    bd_risk_stats rk;
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    /* A place set on one partition does not make the disk two places. */
+    REQUIRE_OK(bd_media_set_location(cat, p1, "Home"), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    REQUIRE_OK(bd_media_set_location(cat, p2, "Office"), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 0);
+    REQUIRE_OK(bd_media_set_location(cat, p1, ""), cat);
+    REQUIRE_OK(bd_media_set_location(cat, p2, ""), cat);
+
+    /* A second disk, no place set: 2 copies in 2 places. */
+    REQUIRE_OK(bd_media_init(cat, at("places/disk-OTHER"), "Red", 0, &other), cat);
+    REQUIRE_OK(bd_backup(cat, other, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 0);
+    CHECK(at_risk(cat).n == 0);
+
+    /* Both disks set as kept in one place: copies, but one place. */
+    REQUIRE_OK(bd_media_set_location(cat, p1, "Home"), cat);
+    REQUIRE_OK(bd_media_set_location(cat, p2, "Home"), cat);
+    REQUIRE_OK(bd_media_set_location(cat, other, "home "), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 3 && rk.files_no_copy == 0);
+    /* The Next backup list agrees (pending counts places the same way). */
+    int64_t pending = 0;
+    REQUIRE_OK(bd_list_pending(cat, 0, 0, NULL, NULL, &pending), cat);
+    CHECK(pending == 3);
+    REQUIRE_OK(bd_media_set_location(cat, other, ""), cat);
+    REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
+    CHECK(rk.files_at_risk == 0);
+    pending = -1;
+    REQUIRE_OK(bd_list_pending(cat, 0, 0, NULL, NULL, &pending), cat);
+    CHECK(pending == 0);
+    bd_catalog_close(cat);
+}
+
 /* The same, where the disk gives no serial number and only the volume can
  * be told: a drive that is a folder on the volume the files are on is no
  * backup (UX review 5: before 0.19.0 it counted as a second copy). */
@@ -1481,6 +1547,7 @@ int main(void)
     test_links();
     test_changes_during_copy();
     test_one_disk();
+    test_places_by_drive();
     test_one_volume();
     test_wiped_drive();
     test_mass_change_new_drive();

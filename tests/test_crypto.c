@@ -235,7 +235,7 @@ static void test_recovery_key(void)
     CHECK(contains(at("rk/sheet.html"), "src: 1 file"));
     CHECK(!contains(at("rk/sheet.html"), "passphrase\"") && !contains(at("rk/sheet.html"), "second passphrase"));
     REQUIRE_OK(bd_write_recovery_sheet(cat, at("rk/sheet2.html"), NULL), cat);
-    CHECK(!contains(at("rk/sheet2.html"), key) && contains(at("rk/sheet2.html"), "no recovery key"));
+    CHECK(!contains(at("rk/sheet2.html"), key) && contains(at("rk/sheet2.html"), "NO recovery key"));
 
     /* A new key replaces the old one. */
     REQUIRE_OK(bd_catalog_make_recovery_key(cat, key2), cat);

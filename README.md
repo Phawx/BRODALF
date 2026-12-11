@@ -482,10 +482,13 @@ backed up again as new files.
 
 You choose how many copies of every file you want, in how many places (by
 default **2 copies, in 2 places**), in **Settings** or the **Files at
-risk** window. A place is what a drive's "where it is
-kept" says (so "Box A" and "Office shelf" are two places), and drives with
-no place set count together as one. A copy counts when BRODALF last saw it
-good, whether or not the drive is plugged in right now.
+risk** window. Each separate physical drive is a place of its own, so a
+file on two different drives has 2 copies in 2 places. Folders or
+partitions on one disk count once, as one copy and one place. If you do say
+where a drive is kept (its details, optional), drives kept in the same
+place count as one place together ("Box A" and "Office shelf" are two).
+BRODALF never asks where a drive is kept. A copy counts when BRODALF last
+saw it good, whether or not the drive is plugged in right now.
 
 The **Files at risk** button shows how many files fall short, or "none".
 It opens a list of those files, fewest copies first, and the drives that

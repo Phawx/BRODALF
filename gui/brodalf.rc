@@ -39,7 +39,7 @@ BEGIN
     LTEXT "Different places they must be in:", -1, 14, 44, 150, 18
     EDITTEXT IDC_SET_PLACES, 170, 42, 40, 13, ES_NUMBER
     CONTROL "", IDC_SET_PLACES_UD, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 210, 42, 10, 13
-    LTEXT "Drives kept in the same place count as one place, and so do drives with no place set. Where a drive is kept is in its details (Drives...).", -1, 14, 62, 210, 26
+    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (in their details) count as one.", -1, 14, 62, 210, 26
     LTEXT "", IDC_SET_PREVIEW, 14, 90, 210, 18
     LTEXT "Checks", IDC_SET_HEAD_CHECKS, 8, 116, 216, 10
     LTEXT "A plugged-in drive offers a check of its copies:", -1, 14, 130, 210, 10
@@ -103,7 +103,7 @@ BEGIN
     EDITTEXT IDC_RISK_PLACES, 160, 42, 22, 13, ES_NUMBER
     LTEXT "different places.", -1, 186, 44, 64, 10
     PUSHBUTTON "Apply", IDC_RISK_APPLY, 254, 41, 50, 14
-    LTEXT "A drive's place is where it is kept; Drives... sets it. Drives with no place set count as one place together.", -1, 8, 60, 404, 18
+    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (Drives...) count as one.", -1, 8, 60, 404, 18
     LTEXT "The drives that would fix the most, best first:", -1, 8, 82, 284, 10
     PUSHBUTTON "Back up to it", IDC_RISK_BACKUP, 296, 78, 116, 14
     CONTROL "", IDC_RISK_HELP, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP, 8, 94, 404, 56

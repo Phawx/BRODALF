@@ -2673,7 +2673,8 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
 #define PENDING_SELECT                                                                                  \
     "SELECT n.id AS id, n.source_id AS sid, s.name AS sname, n.rel_path AS rel, v.size AS size, n.mtime_ns AS mt," \
     " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp," \
-    " (SELECT COUNT(DISTINCT " BD_SQL_PLACE("m") ") FROM copies c JOIN media m ON m.id=c.media_id"      \
+    " (SELECT MIN(COUNT(DISTINCT " BD_SQL_PLACE("m") "), " BD_SQL_COPIES("c") ") FROM copies c"         \
+    "   JOIN media m ON m.id=c.media_id"                                                                \
     "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS pl,"                     \
     " NOT EXISTS(SELECT 1 FROM copies oc JOIN versions ov ON ov.id=oc.version_id"                       \
     "   WHERE ov.node_id=n.id AND oc.media_id=?1) AS is_new,"                                           \

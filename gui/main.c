@@ -758,6 +758,39 @@ static void documents_dir(wchar_t *out, size_t cap)
     if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PERSONAL, NULL, 0, d)) && d[0]) swprintf(out, cap, L"%ls", d);
 }
 
+/* The cloud service that syncs the folder path is in, or NULL: OneDrive
+ * (by the folders Windows names for it), or a folder of Dropbox, Google
+ * Drive, iCloud Drive or Box on the way to it. A recovery key saved there
+ * goes to the cloud, and into the service's own history (UX review 0.19.0, 9). */
+static const wchar_t *synced_service(const wchar_t *path)
+{
+    if (!path || !path[0]) return NULL;
+    static const wchar_t *envs[] = {L"OneDrive", L"OneDriveConsumer", L"OneDriveCommercial"};
+    for (size_t i = 0; i < sizeof(envs) / sizeof(envs[0]); i++) {
+        wchar_t d[MAX_PATH];
+        DWORD n = GetEnvironmentVariableW(envs[i], d, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) continue;
+        while (n > 0 && (d[n - 1] == L'\\' || d[n - 1] == L'/')) d[--n] = 0;
+        if (n > 3 && _wcsnicmp(path, d, n) == 0 && (path[n] == 0 || path[n] == L'\\' || path[n] == L'/')) return L"OneDrive";
+    }
+    static const struct { const wchar_t *folder, *name; } dirs[] = {
+        {L"OneDrive", L"OneDrive"}, {L"Dropbox", L"Dropbox"}, {L"Google Drive", L"Google Drive"}, {L"My Drive", L"Google Drive"},
+        {L"iCloudDrive", L"iCloud Drive"}, {L"iCloud Drive", L"iCloud Drive"}, {L"Box", L"Box"}};
+    const wchar_t *p = path;
+    while (*p) {
+        const wchar_t *start = p;
+        while (*p && *p != L'\\' && *p != L'/') p++;
+        size_t len = (size_t)(p - start);
+        for (size_t i = 0; i < sizeof(dirs) / sizeof(dirs[0]); i++) {
+            size_t fl = wcslen(dirs[i].folder);
+            /* "OneDrive - Company" too */
+            if (len >= fl && _wcsnicmp(start, dirs[i].folder, fl) == 0 && (len == fl || start[fl] == L' ') && *p) return dirs[i].name;
+        }
+        if (*p) p++;
+    }
+    return NULL;
+}
+
 /* path, or "name (2).ext", "name (3).ext" ... beside it: the first that is
  * not there, so a proposed name is never one that is refused. */
 static void free_file_name(wchar_t *path, size_t cap)
@@ -8745,7 +8778,7 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
     if (r->online_only == 2) wcscat(note, T(L"Changed in the cloud, not on this PC: set it to Always keep on this device. "));
     else if (r->online_only == 1) wcscat(note, T(L"Online-only, never on this PC: set it to Always keep on this device. "));
     else if (r->older_copies) wcscat(note, T(L"Changed since its last backup. "));
-    if (r->unknown_place) wcscat(note, T(L"On a drive with no place set."));
+    if (r->same_place) wcscat(note, T(L"Its drives are set as kept in the same place."));
     const wchar_t *cells[] = {file, copies, places, size, note};
     lv_row(f->lv, cells, 5);
     free(src);
@@ -10353,12 +10386,14 @@ static int set_passphrase_ui(void)
 static void warn_old_secret(int recovery)
 {
     MessageBoxW(g_main,
-                recovery ? T(L"The old recovery key still opens the older copies of this database on your drives.\n\nYour files are encrypted "
+                recovery ? T(L"New copies of the database open only with the new recovery key. The copies already on your drives still "
+                             L"open with the old one, so keep the old sheet until every drive has had a backup since.\n\nYour files are encrypted "
                              L"with one key that does not change, and every copy of the database BRODALF put on a drive keeps it locked "
                              L"with the passphrase and recovery key it had then. BRODALF never changes or deletes what is on a drive, so "
                              L"whoever has the old recovery key and one of those drives can still read your encrypted backups, new ones "
                              L"too. If someone may have the old key, keep your drives where only you can reach them.")
-                         : T(L"The old passphrase still opens the older copies of this database on your drives.\n\nYour files are encrypted "
+                         : T(L"New copies of the database open only with the new passphrase. The copies already on your drives still "
+                             L"open with the old one.\n\nYour files are encrypted "
                              L"with one key that does not change, and every copy of the database BRODALF put on a drive keeps it locked "
                              L"with the passphrase it had then. BRODALF never changes or deletes what is on a drive, so whoever has the "
                              L"old passphrase and one of those drives can still read your encrypted backups, new ones too. If someone "
@@ -12945,8 +12980,9 @@ static void cmd_sheet(int with_key)
         TASKDIALOG_BUTTON b[3] = {
             {602, T(L"Put the same recovery key on it\nThe encrypted database keeps the key, so this sheet holds the one your "
                   L"earlier sheet has. Both keep working.")},
-            {600, T(L"Put a new recovery key on it\nIt opens your encrypted backups if the passphrase is lost. "
-                  L"The key on any earlier sheet stops working.")},
+            {600, T(L"Put a new recovery key on it\nIt opens your encrypted backups if the passphrase is lost. New copies of the "
+                  L"database open only with the new key; copies already on your drives still open with the old one, so keep "
+                  L"the old sheet until every drive has had a backup since.")},
             {601, T(L"Leave the recovery key off")},
         };
         TASKDIALOGCONFIG tc;
@@ -12987,6 +13023,14 @@ static void cmd_sheet(int with_key)
     /* In Documents, outside any backup root, not the database's folder or
      * wherever Windows was last (UX review 15). */
     documents_dir(docs, MAX_PATH);
+    /* Documents synced to the cloud (OneDrive often is): Downloads instead,
+     * which seldom is (UX review 0.19.0, 9). */
+    if (docs[0] && (with_key || same_key) && synced_service(docs)) {
+        wchar_t *dl = NULL;
+        if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, 0, NULL, &dl)) && dl && !synced_service(dl))
+            swprintf(docs, MAX_PATH, L"%ls", dl);
+        if (dl) CoTaskMemFree(dl);
+    }
     if (docs[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"BRODALF recovery sheet.html"));
     else wcscpy(path, T(L"BRODALF recovery sheet.html"));
     free_file_name(path, MAX_PATH * 2);
@@ -13007,6 +13051,17 @@ static void cmd_sheet(int with_key)
             return;
         }
         if (!with_key && !same_key) break;
+        const wchar_t *service = synced_service(path);
+        if (service) {
+            wchar_t q[900];
+            swprintf(q, 900,
+                     T(L"That folder is synced by %ls. The recovery key on the sheet would be copied to the cloud, and kept in its "
+                       L"history even after you delete the file. Anyone who gets into that account could read your encrypted "
+                       L"backups.\n\nSave the sheet there anyway?"),
+                     service);
+            if (ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Save it there"), T(L"Choose another folder")) != IDYES)
+                continue;
+        }
         char *p8 = narrow(path);
         char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
         free(p8);
@@ -13067,7 +13122,8 @@ static void cmd_sheet(int with_key)
                         L"nothing, is removed."),
             had_key ? T(L"The new recovery key is on the sheet, but not in the database file yet: until the file is saved, the key on "
                         L"your last sheet is the one that opens it, and a power cut now would leave it that way. Keep both sheets. "
-                        L"BRODALF tries again with your next change and when it closes; once it is saved, only the new key works.")
+                        L"BRODALF tries again with your next change and when it closes; once it is saved, new copies of the database open only "
+                        L"with the new key.")
                     : T(L"The recovery key is on the sheet, but not in the database file yet: until the file is saved, the key does "
                         L"not open it, and a power cut now would leave it that way. Keep the sheet. BRODALF tries again with your "
                         L"next change and when it closes; once it is saved, the key works."),
@@ -13138,10 +13194,47 @@ static void cmd_sheet(int with_key)
         copy_db_to_plugged(&failed);
     }
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
-    if (with_key || same_key)
-        MessageBoxW(g_main, T(L"The sheet is open in your browser. Print it and keep it somewhere safe, away from the PC and "
-                            L"the drives. Then delete the file: anyone who finds the recovery key can read your encrypted "
-                            L"backups."), APP_NAME, MB_ICONINFORMATION);
+    if (with_key || same_key) {
+        /* The file holds the key: once it is printed, it goes (UX review
+         * 0.19.0, 9). Asked with the sheet open, so it is printed first. */
+        wchar_t content[MAX_PATH * 2 + 400];
+        swprintf(content, MAX_PATH * 2 + 400,
+                 T(L"The sheet is open in your browser. Print it and keep the paper somewhere safe, away from the PC and the "
+                   L"drives. Then delete the file (%ls): anyone who finds the recovery key in it can read your encrypted backups."),
+                 path);
+        content[MAX_PATH * 2 + 399] = 0;
+        TASKDIALOG_BUTTON b[2] = {{4301, T(L"I printed it: delete the file now")}, {4302, T(L"Keep the file for now")}};
+        TASKDIALOGCONFIG tc;
+        memset(&tc, 0, sizeof(tc));
+        tc.cbSize = sizeof(tc);
+        tc.hwndParent = g_main;
+        tc.hInstance = g_inst;
+        tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+        tc.pszWindowTitle = APP_NAME;
+        tc.pszMainIcon = TD_INFORMATION_ICON;
+        tc.pszMainInstruction = T(L"Print the sheet, then delete the file");
+        tc.pszContent = content;
+        tc.cButtons = 2;
+        tc.pButtons = b;
+        tc.nDefaultButton = 4302;
+        int pressed = 4302;
+        if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = 4302;
+        if (pressed == 4301) {
+            if (DeleteFileW(path)) {
+                log_append(T(L"The recovery sheet file was deleted after printing."));
+            } else {
+                wchar_t msg[MAX_PATH * 2 + 300];
+                swprintf(msg, MAX_PATH * 2 + 300, T(L"BRODALF could not delete %ls. Delete it yourself once it is printed."), path);
+                msg[MAX_PATH * 2 + 299] = 0;
+                MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            }
+        } else {
+            wchar_t msg[MAX_PATH * 2 + 300];
+            swprintf(msg, MAX_PATH * 2 + 300, T(L"The recovery sheet is still at %ls. Delete it once it is printed."), path);
+            msg[MAX_PATH * 2 + 299] = 0;
+            log_append(msg);
+        }
+    }
     if (with_key && had_key) warn_old_secret(1);
 }
 
@@ -21216,6 +21309,9 @@ static void header_refresh(void)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
         else if (none >= n)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy yet", L"%ls files have no copy yet"), cn);
+        else if (f->risk.files_place_only >= n)
+            swprintf(g_verdict, 400, TN(n, L"%ls file is not in %d places yet", L"%ls files are not in %d places yet"), cn,
+                     g_target_places);
         else
             swprintf(g_verdict, 400, TN(n, L"%ls file does not have %d copies yet", L"%ls files do not have %d copies yet"), cn,
                      g_target_copies);
@@ -21238,7 +21334,16 @@ static void header_refresh(void)
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
-            if (plugged == 0)
+            if (f->risk.files_place_only >= n && plugged > 0)
+                /* Every copy is there, but the drives are set as kept in
+                 * one place (each separate drive is a place of its own
+                 * otherwise): another drive in the same place would not help. */
+                swprintf(g_verdict_sub, 600, L"%ls",
+                         TN(n, L"It has its copies, but on drives set as kept in the same place, so they count as one place. "
+                               L"A drive kept somewhere else gives it its next place.",
+                            L"They have their copies, but on drives set as kept in the same place, so they count as one place. "
+                            L"A drive kept somewhere else gives them their next place."));
+            else if (plugged == 0)
                 swprintf(g_verdict_sub, 600, L"%ls",
                          TN(primaries, L"Your backup drive is not plugged in. Plug it in to back up.",
                             L"None of your backup drives are plugged in. Plug one in to back up."));
@@ -23997,17 +24102,38 @@ static void create_children(HWND hwnd)
     }
 }
 
-/* Esc stops the job that is running, or leaves the search results. Enter
- * presses the button with the focus, searches now in the search box, and
- * in a list does what a double-click does. */
+/* Esc leaves the search results. While a job runs, Esc stops it only when
+ * the Stop button has the focus; anywhere else it asks first, with the same
+ * named verbs that closing the window uses, so an Esc meant for a tooltip,
+ * a search or a menu never ends a long backup. Enter presses the button
+ * with the focus, searches now in the search box, and in a list does what
+ * a double-click does. */
 static void enter_or_esc(int esc)
 {
     HWND f = GetFocus();
     if (esc) {
-        if (g_busy) {
-            if (!g_stopping) stop_job();
-        } else if ((f == g_search || f == g_results) && GetWindowTextLengthW(g_search) > 0) {
+        if ((f == g_search || f == g_results) && GetWindowTextLengthW(g_search) > 0) {
             end_search();
+            return;
+        }
+        if (g_busy && !g_stopping && g_running_kind != JOB_REFRESH) {
+            if (f == g_stop) {
+                stop_job();
+                return;
+            }
+            static const wchar_t *ask[] = {N_(L"Stop looking for drives?"), N_(L"Stop the scan?"),
+                                           N_(L"Stop the backup?"), N_(L"Stop the check?"),
+                                           N_(L"Stop the restore?"), N_(L"Stop checking the copies?"),
+                                           N_(L"Stop reading the files in use?"),
+                                           N_(L"Stop compressing the drive?"), N_(L"Stop the drive test?")};
+            int k = (int)g_running_kind;
+            if (k < 0 || k >= (int)(sizeof(ask) / sizeof(ask[0]))) return;
+            wchar_t text[256];
+            swprintf(text, 256, T(L"%ls\n\nWhat was done until then is kept."),
+                     T(ask[k]));
+            if (ask_verbs(g_main, text, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, T(L"Stop it"), T(L"Keep it running")) == IDYES
+                && g_busy && !g_stopping)
+                stop_job();
         }
         return;
     }
@@ -24498,7 +24624,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 HWND h = (HWND)nh->idFrom;
                 g_tip_text[0] = 0;
                 if (h == g_stop) {
-                    swprintf(g_tip_text, 4096, L"%ls", T(L"Stop the running job (Esc). What was done until then is kept."));
+                    swprintf(g_tip_text, 4096, L"%ls", T(L"Stop the running job. What was done until then is kept."));
                 } else if (h == g_readback) {
                     swprintf(g_tip_text, 4096, L"%ls", g_readback_tip);
                 }

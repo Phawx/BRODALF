@@ -963,11 +963,20 @@ static char *prompt_read(char *buf, int cap)
 #endif
 }
 
+/* A secret typed at a terminal, or one line piped in. With no terminal
+ * the prompt is not printed (a script or scheduled task has no one to read
+ * it); with nothing piped in it gives -1 and the caller says what to set
+ * (UX review 0.19.0, 5). */
 static int read_secret(const char *prompt, char *buf, size_t cap)
 {
+    buf[0] = '\0';
+    if (!isatty(fileno(stdin))) {
+        if (!fgets(buf, (int)cap, stdin)) { buf[0] = '\0'; return -1; }
+        buf[strcspn(buf, "\r\n")] = '\0';
+        return buf[0] ? 0 : -1;
+    }
     fprintf(stderr, "%s", prompt);
     fflush(stderr);
-    buf[0] = '\0';
 #ifdef _WIN32
     HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
     DWORD mode = 0;
@@ -1069,17 +1078,32 @@ static int env_set(const char *name)
 /* --recovery-key: unlock with the recovery key instead of the passphrase. */
 static int g_recovery;
 
+/* What to do when a secret was needed and none came: one message for
+ * every command (UX review 0.19.0, 5). */
+static void no_secret_given(const char *what, const char *env)
+{
+    if (isatty(fileno(stdin)))
+        fprintf(stderr, "brodalf: no %s was given: type it when asked, or set %s\n", what, env);
+    else
+        fprintf(stderr, "brodalf: this needs the %s, and there is no terminal to ask for it on: set %s\n"
+                        "(for a script or scheduled task), or run the command in a terminal\n", what, env);
+}
+
 static int get_passphrase(char *buf, size_t cap)
 {
     if (env_secret("BRODALF_PASSPHRASE", buf, cap) == 0) return 0;
-    return read_secret("Passphrase: ", buf, cap);
+    if (read_secret("Passphrase: ", buf, cap) == 0) return 0;
+    no_secret_given("passphrase", "BRODALF_PASSPHRASE");
+    return -1;
 }
 
 /* The recovery key, asked for (never taken from the command line itself). */
 static int get_recovery_key(char *buf, size_t cap)
 {
     if (env_secret("BRODALF_RECOVERY_KEY", buf, cap) == 0) return 0;
-    return read_secret("Recovery key: ", buf, cap);
+    if (read_secret("Recovery key: ", buf, cap) == 0) return 0;
+    no_secret_given("recovery key", "BRODALF_RECOVERY_KEY");
+    return -1;
 }
 
 /* A passphrase or recovery key can be had: from the environment, or asked
@@ -1093,10 +1117,28 @@ static int secret_at_hand(void)
 static int get_new_passphrase(char *buf, size_t cap)
 {
     if (env_secret("BRODALF_NEW_PASSPHRASE", buf, cap) == 0) return 0;
-    char again[512];
-    if (read_secret("New passphrase (at least 8 characters): ", buf, cap) != 0 ||
-        read_secret("Type it again: ", again, sizeof(again)) != 0)
+    if (!isatty(fileno(stdin))) {
+        memset(buf, 0, cap);
+        fprintf(stderr, "brodalf: this needs a new passphrase, and there is no terminal to ask for it on: set\n"
+                        "BRODALF_NEW_PASSPHRASE (for a script), or run the command in a terminal\n");
         return -1;
+    }
+    char again[512];
+    if (read_secret("New passphrase (at least 8 characters): ", buf, cap) != 0) {
+        no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
+        return -1;
+    }
+    /* Too short is said at once, not after typing it twice (UX review 0.19.0, 35a). */
+    if (strlen(buf) < 8) {
+        memset(buf, 0, cap);
+        fprintf(stderr, "brodalf: a passphrase needs at least 8 characters; nothing was changed\n");
+        return -1;
+    }
+    if (read_secret("Type it again: ", again, sizeof(again)) != 0) {
+        memset(buf, 0, cap);
+        no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
+        return -1;
+    }
     int same = strcmp(buf, again) == 0;
     memset(again, 0, sizeof(again));
     if (!same) { fprintf(stderr, "brodalf: the passphrases do not match\n"); return -1; }
@@ -1134,16 +1176,10 @@ static int ensure_unlocked(bd_catalog *cat)
             fprintf(stderr, "brodalf: this catalog has no recovery key; unlock it with the passphrase\n");
             return -1;
         }
-        if (get_recovery_key(secret, sizeof(secret)) != 0) {
-            fprintf(stderr, "brodalf: no recovery key was given: type it when asked, or set BRODALF_RECOVERY_KEY\n");
-            return -1;
-        }
+        if (get_recovery_key(secret, sizeof(secret)) != 0) return -1;
         s = bd_catalog_unlock_recovery(cat, secret);
     } else {
-        if (get_passphrase(secret, sizeof(secret)) != 0) {
-            fprintf(stderr, "brodalf: no passphrase was given: type it when asked, or set BRODALF_PASSPHRASE\n");
-            return -1;
-        }
+        if (get_passphrase(secret, sizeof(secret)) != 0) return -1;
         s = bd_catalog_unlock(cat, secret);
     }
     memset(secret, 0, sizeof(secret));
@@ -2182,7 +2218,8 @@ static int print_risk(void *ctx, const bd_risk_info *r)
         j_int("copies", r->copies);
         j_int("places", r->places);
         j_bool("changed_since_backup", r->older_copies);
-        j_bool("unknown_place", r->unknown_place);
+        j_bool("same_place", r->same_place);
+        j_bool("unknown_place", 0); /* before 0.20.0: a drive with no place set; such a drive is now a place of its own */
         J_END();
         return 0;
     }
@@ -2191,7 +2228,7 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     if (r->copies == 0) printf("  no copy: ");
     else printf("  %d %s in %d %s: ", r->copies, r->copies == 1 ? "copy" : "copies", r->places, r->places == 1 ? "place" : "places");
     printf("%s/%s (%s)%s%s\n", r->source_name, r->rel_path, size, r->older_copies ? ", changed since its last backup" : "",
-           r->unknown_place ? ", on a drive with no place set" : "");
+           r->same_place ? ", on drives set as kept in the same place" : "");
     return 0;
 }
 
@@ -2299,6 +2336,8 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_int("copies", m->copies);
         j_int("bytes_held", m->bytes_held);
         j_int("oldest_check_ms", m->oldest_check_ms);
+        j_int("copies_never_read_back", m->copies_unread);
+        j_int("oldest_read_back_ms", m->oldest_read_back_ms);
         j_bool("check_due", m->check_due);
         j_str("lost", m->lost_ms ? m->lost_why : "");
         j_int("lost_ms", m->lost_ms);
@@ -2329,11 +2368,21 @@ static int print_drive(void *ctx, const bd_media_info *m)
         format_day(m->space_ms, when, sizeof(when));
         printf("  space:     %s free of %s (read %s); %s kept free for the catalog\n", free_s, total_s, when, res);
     }
-    if (m->oldest_check_ms > 0) {
+    /* Only real read-backs are called read back (UX review 0.19.0, 4): a
+     * copy never read back is said to be so, never dated by its writing. */
+    if (m->copies_unread > 0) {
         char when[32];
-        format_day(m->oldest_check_ms, when, sizeof(when));
+        format_day(m->oldest_unread_ms, when, sizeof(when));
         when[10] = '\0';
-        printf("  checked:   oldest copy last read back %s%s\n", when, m->check_due ? "  (a check is due)" : "");
+        printf("  read back: %lld cop%s never read back yet (the oldest written %s)%s\n", (long long)m->copies_unread,
+               m->copies_unread == 1 ? "y" : "ies", when, m->check_due ? "  (a check is due)" : "");
+    }
+    if (m->oldest_read_back_ms > 0) {
+        char when[32];
+        format_day(m->oldest_read_back_ms, when, sizeof(when));
+        when[10] = '\0';
+        printf("  read back: the copy read back longest ago was read back %s%s\n", when,
+               m->check_due && m->copies_unread == 0 ? "  (a check is due)" : "");
     }
     const bd_drive_hw *h = m->hw;
     if (h) {
@@ -4110,6 +4159,28 @@ static int run(int argc, char **argv)
     g_recovery = has_flag(argc, argv, "--recovery-key");
 
     if (strcmp(cmd, "recover") == 0) return cmd_recover(argc, argv);
+    /* What a command needs after the catalog is checked before the catalog
+     * is opened, so a mistake is said before any passphrase is asked for
+     * (UX review 0.19.0, 5). Each command checks the rest itself. */
+    {
+        static const struct { const char *cmd; int min; } need[] = {
+            {"root-stop", 1}, {"root-resume", 1}, {"root-move", 2}, {"search", 1}, {"drive-lost", 2},
+            {"drive-found", 1}, {"encrypt-catalog", 1}, {"drive-test", 1}, {"compress", 1}, {"changed", 1},
+            {"verify", 1}, {"star", 1}, {"unstar", 1}, {"encrypt-folder", 1}, {"plain-folder", 1},
+            {"place", 2}, {"place-limit", 2}, {"versions", 1}, {"export", 1}, {"drive", 1},
+            {"drive-location", 1}, {"drive-rename", 2}, {"restore-version", 1}};
+        for (size_t i = 0; i < sizeof(need) / sizeof(need[0]); i++) {
+            if (strcmp(cmd, need[i].cmd) != 0) continue;
+            if (npos < need[i].min) {
+                usage_because(NULL);
+                return 1;
+            }
+        }
+        if (strcmp(cmd, "encrypt-catalog") == 0 && strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0) {
+            usage_because("say on or off");
+            return 1;
+        }
+    }
     const char *drive_id = opt(argc, argv, "--id");
     if (drive_id) {
         char *end = NULL;
@@ -5008,8 +5079,9 @@ static int run(int argc, char **argv)
              * only when the user says so (UX review D). */
             if (bd_catalog_has_recovery_key(cat) &&
                 !confirm_typed(argc, argv,
-                               "this catalog has a recovery key already. A new one replaces it: the old key, and any "
-                               "sheet it is printed on, will no longer open the catalog. Make a new one?",
+                               "this catalog has a recovery key already. A new one replaces it: new copies of the catalog "
+                               "open only with the new key, while copies saved on your drives before now still open with the "
+                               "old one. Make a new one?",
                                "yes")) {
                 fprintf(stderr, "brodalf: no recovery key was made; the one there still works\n");
                 close_cat(cat);
@@ -5104,7 +5176,9 @@ static int run(int argc, char **argv)
             if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
             J_END();
         } else {
-            if (make) printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. It replaces any earlier key.\n", key);
+            if (make) printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the catalog open only "
+                             "with this key; copies saved on your drives before now still open with the old one, so keep the old "
+                             "sheet until every drive has had a backup since.\n", key);
             if (make && !copied && !failed)
                 fprintf(msg_out(), "note: each drive gets a copy of the database with this key at its next backup; until then "
                                    "the copy on it does not open with it. --drive ROOT writes one now.\n");
@@ -5115,7 +5189,20 @@ static int run(int argc, char **argv)
                 printf("wrote the recovery sheet to %s, with the recovery key the encrypted catalog keeps (the same key as "
                        "before); print it and keep it somewhere safe, away from the drives and the PC, then delete the file\n",
                        sheet);
-            else if (sheet) printf("wrote the recovery sheet to %s; print it and keep it with your drives\n", sheet);
+            else if (sheet) {
+                /* A sheet with no key must never pass for one that has it
+                 * (UX review 0.19.0, 6): a key is put on a sheet only when
+                 * it is made, or when the encrypted catalog keeps it. */
+                printf("wrote the recovery sheet to %s.\nThis sheet has NO recovery key on it. ", sheet);
+                if (bd_catalog_has_recovery_key(cat))
+                    printf("The catalog's recovery key is only on the sheet printed when the key was made: keep that one.\n"
+                           "To get a sheet with a key on it, make a new key:  brodalf-cli recovery-key %s --sheet <new file>\n",
+                           path);
+                else
+                    printf("There is no recovery key yet. To make one, with a sheet:  brodalf-cli recovery-key %s --sheet <new file>\n",
+                           path);
+                printf("Keep the sheet somewhere safe, away from the drives and the PC, then delete the file.\n");
+            }
         }
         memset(key, 0, sizeof(key));
     } else if (strcmp(cmd, "encrypt-catalog") == 0) {

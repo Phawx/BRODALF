@@ -200,10 +200,17 @@ extern int64_t bd_test_fat_limit;
  * for no known limit; root is where it is plugged in, or NULL. */
 int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root);
 
-/* SQL: where a drive is kept, its "kept in" text (all drives with none set
- * share ''). A cloud account left in a catalog by BRODALF 0.3.0 is a place
- * of its own, so the copies it holds still count the way they did. */
-#define BD_SQL_PLACE(m) "(CASE WHEN " m ".kind<>'drive' THEN 'cloud:'||" m ".id ELSE lower(trim(COALESCE(" m ".location,''))) END)"
+/* SQL: the place a drive stands for. Each separate physical drive is a
+ * place of its own (its disk, BD_SQL_DISK: two folders or partitions on one
+ * disk are one place). A drive whose "kept in" text is set is in that place
+ * instead, so drives the user says are kept together count once. A cloud
+ * account left in a catalog by BRODALF 0.3.0 is a place of its own, so the
+ * copies it holds still count the way they did. Places are never counted
+ * above the copies they come from (BD_SQL_PLACES_CAP): a drive with a place
+ * set and one without, on the same disk, are still one. */
+#define BD_SQL_PLACE(m)                                                                                     \
+    "(CASE WHEN " m ".kind<>'drive' THEN 'cloud:'||" m ".id WHEN trim(COALESCE(" m ".location,''))<>''"   \
+    " THEN 'at:'||lower(trim(" m ".location)) ELSE 'disk:'||" BD_SQL_DISK(m ".id") " END)"
 /* SQL: a copy counts toward the copies you want, unless its drive is
  * marked lost or broken (bd_media_mark_lost) or is an extra place for
  * starred files (a Dropbox folder, a share): those are a second line, not

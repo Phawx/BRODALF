@@ -1705,6 +1705,12 @@ typedef struct {
     /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
      * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
     int drive_test;
+    /* Good copies on it never read back since they were written (0 when
+     * totals were skipped), and the oldest real read-back of a good copy
+     * (last_full_check_ms only, never a write time; 0 if none was read
+     * back). oldest_check_ms above falls back to the write time. */
+    int64_t copies_unread;
+    int64_t oldest_read_back_ms;
 } bd_media_info;
 
 /* Read make, model, serial and SMART data for the disk holding root. 0 on
@@ -2032,7 +2038,10 @@ typedef struct {
     int64_t size;
     int copies;         /* good copies of the current version */
     int places;         /* different places they are in */
-    int unknown_place;  /* one of those places is drives with no "kept in" set */
+    int same_place;     /* it has all the copies it needs, but too few places: its
+                           drives are set as kept in the same place (0.20.0: each
+                           separate physical drive is a place of its own; before,
+                           this was "one of them has no kept-in set") */
     int older_copies;   /* the current version has no good copy anywhere, but an
                            older version has: the file changed since its last backup */
     /* A cloud file that is online-only on this PC (OneDrive, Dropbox): 1
@@ -2064,6 +2073,9 @@ typedef struct {
      * disk as a backup root, failing, cloned, failing its drive test), not
      * lost (UX review 5: "no copy at all" was not true of them). */
     int64_t files_uncounted_only;
+    /* Of files_at_risk, those with all the copies they need whose drives are
+     * set as kept in fewer places than the goal (same_place). */
+    int64_t files_place_only;
 } bd_risk_stats;
 
 typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);

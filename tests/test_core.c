@@ -194,7 +194,7 @@ static int count_risk(void *ctx, const bd_risk_info *r)
     c->n++;
     c->copies_sum += r->copies;
     c->older += r->older_copies;
-    c->unknown += r->unknown_place;
+    c->unknown += r->same_place;
     return 0;
 }
 
@@ -268,25 +268,33 @@ static void test_risk(void)
     CHECK(rc.n == 4 && rc.copies_sum == 0);
     CHECK(help_of(cat).n == 0);
 
-    /* One drive, no place set: one copy each. */
+    /* One drive, no place set: one copy each, in one place. */
     int64_t a, b, c;
     bd_backup_stats bs;
     REQUIRE_OK(bd_media_init(cat, at("risk/A"), "Drive A", 0, &a), cat);
     REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
     st = risk_of(cat, &rc);
-    CHECK(st.files_at_risk == 4 && st.files_no_copy == 0 && rc.copies_sum == 4 && rc.unknown == 4);
+    CHECK(st.files_at_risk == 4 && st.files_no_copy == 0 && rc.copies_sum == 4 && rc.unknown == 0);
+    CHECK(st.files_place_only == 0);
 
-    /* A second drive with no place set helps with copies... */
+    /* A second, separate drive with no place set is a place of its own
+     * (0.20.0: before, all drives with no place set were one place). */
     REQUIRE_OK(bd_media_init(cat, at("risk/B"), "Drive B", 0, &b), cat);
     help_list h = help_of(cat);
     CHECK(h.n == 1 && strcmp(h.labels[0], "Drive B") == 0 && h.files[0] == 4);
     REQUIRE_OK(bd_backup(cat, b, 0, &bs, quiet, NULL), cat);
-    /* ...but both are in the same unknown place. */
     st = risk_of(cat, &rc);
-    CHECK(st.files_at_risk == 4 && rc.copies_sum == 8);
+    CHECK(st.files_total == 4 && st.files_at_risk == 0 && st.files_place_only == 0);
     CHECK(help_of(cat).n == 0);
 
-    /* Saying where B is kept makes two places. */
+    /* Saying both are kept in one place makes them one place: the files
+     * have their copies and lack only a place. */
+    REQUIRE_OK(bd_media_set_location(cat, a, "Box B"), cat);
+    REQUIRE_OK(bd_media_set_location(cat, b, " box b"), cat);
+    st = risk_of(cat, &rc);
+    CHECK(st.files_at_risk == 4 && st.files_no_copy == 0 && st.files_place_only == 4 && rc.unknown == 4);
+    CHECK(help_of(cat).n == 0);
+    REQUIRE_OK(bd_media_set_location(cat, a, ""), cat);
     REQUIRE_OK(bd_media_set_location(cat, b, "Box B"), cat);
     st = risk_of(cat, NULL);
     CHECK(st.files_total == 4 && st.files_at_risk == 0);

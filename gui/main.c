@@ -27,6 +27,8 @@
 #include <shlobj.h>
 #include <shellapi.h>
 #include <winnetwk.h>
+#include <winioctl.h>
+#include <cfgmgr32.h>
 #include <stdarg.h>
 
 #include <stdio.h>
@@ -3059,7 +3061,7 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT };
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
@@ -4858,6 +4860,8 @@ static void show_read_back(int on)
 }
 
 /* The buttons work only with a database open and no job running. */
+static int figures_ready(void);
+
 static void set_busy(int busy)
 {
     HWND f = focus_now();
@@ -4865,7 +4869,9 @@ static void set_busy(int busy)
     if (!busy) hide_stop();
     InterlockedExchange(&g_busy, busy);
     if (!busy && g_main) ShutdownBlockReasonDestroy(g_main);
-    for (int i = 0; i < N_BUTTONS; i++) EnableWindow(g_buttons[i], !busy && g_cat);
+    /* Files at risk works while a job runs, from the last figures (UX review 11). */
+    for (int i = 0; i < N_BUTTONS; i++)
+        EnableWindow(g_buttons[i], g_cat && (!busy || (GetDlgCtrlID(g_buttons[i]) == ID_BTN_RISK && figures_ready())));
     if (g_readback) EnableWindow(g_readback, !busy && g_cat);
     int refresh = busy && g_running_kind == JOB_REFRESH; /* a save: it has no Stop */
     int was_shown = g_nodb_open && IsWindowVisible(g_nodb_open);
@@ -6890,9 +6896,21 @@ static void fill_places_combo(HWND combo, const wchar_t *current)
     SetWindowTextW(combo, current ? current : L"");
 }
 
+/* While a job runs the catalog is the job's: the window reads the drives
+ * as the figures the last job left had them (UX review 11), for what it
+ * shows then (Status of every drive, Drive details, the drive under Local
+ * backups). id 0 for every drive. The worker reads the catalog itself. */
+static int ui_reads_figures(void)
+{
+    return g_busy && g_main && GetWindowThreadProcessId(g_main, NULL) == GetCurrentThreadId();
+}
+
+static drive_list figures_drives(int64_t id);
+
 static drive_list load_drives(void)
 {
     drive_list l = {NULL, 0, 0};
+    if (ui_reads_figures()) return figures_drives(0);
     bd_list_media(g_cat, drive_snap_cb, &l);
     return l;
 }
@@ -6910,6 +6928,7 @@ static const drive_snap *find_drive(const drive_list *l, int64_t id)
 static drive_list load_drive(int64_t id, int totals)
 {
     drive_list l = {NULL, 0, 0};
+    if (id > 0 && ui_reads_figures()) return figures_drives(id);
     if (id > 0) bd_media_get(g_cat, id, totals, drive_snap_cb, &l);
     return l;
 }
@@ -6917,7 +6936,7 @@ static drive_list load_drive(int64_t id, int totals)
 /* Adds drive id to l, without its totals, unless l has it already. */
 static void add_drive_light(drive_list *l, int64_t id)
 {
-    if (id > 0 && !find_drive(l, id)) bd_media_get(g_cat, id, 0, drive_snap_cb, l);
+    if (id > 0 && !find_drive(l, id) && !ui_reads_figures()) bd_media_get(g_cat, id, 0, drive_snap_cb, l);
 }
 
 /* ---- Figures for the window ----------------------------------------------
@@ -6960,6 +6979,7 @@ typedef struct figures {
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
+    int file_enc; /* the database file itself is encrypted */
     /* The Next backup tab's rows, for the drive it showed as the job
      * started (pend_media, 0 any drive), read when the catalog was as
      * changes says (bd_catalog_changes): the tab shows them while both
@@ -7045,6 +7065,22 @@ static void read_set_names(wchar_t (*on)[160], drive_list *dl, int add, bd_set_d
 static figures *g_figs; /* the window's: the last ones read */
 static unsigned g_figs_gen; /* one more each time g_figs is replaced or changed */
 
+/* Figures a job left, for what the window shows while the next runs. */
+static int figures_ready(void) { return g_figs && (g_figs->dl.n > 0 || g_figs->has_risk); }
+
+/* A copy of the drives in the figures (load_drives while a job runs). */
+static drive_list figures_drives(int64_t id)
+{
+    drive_list l = {NULL, 0, 0};
+    if (!g_figs || g_figs->dl.n <= 0) return l;
+    l.items = malloc(sizeof(drive_snap) * (size_t)g_figs->dl.n);
+    if (!l.items) return l;
+    l.cap = g_figs->dl.n;
+    for (int i = 0; i < g_figs->dl.n; i++)
+        if (!id || g_figs->dl.items[i].id == id) l.items[l.n++] = g_figs->dl.items[i];
+    return l;
+}
+
 static void figures_free(figures *f)
 {
     if (!f) return;
@@ -7110,6 +7146,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     bd_list_damaged(g_cat, count_damaged_cb, &f->n_damaged);
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     f->keyless = bd_catalog_has_passphrase(g_cat) && !bd_catalog_has_recovery_key(g_cat);
+    f->file_enc = f->keyless && bd_catalog_file_encrypted(g_cat);
     bd_list_sources(g_cat, fig_source_cb, f);
     f->pend_media = next_media;
     f->has_pend = next_rows;
@@ -7904,6 +7941,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
 }
 
 static const drive_snap *g_edit_drive;
+static int g_edit_readonly; /* a job runs: the details are shown, nothing is changed (UX review 11) */
 static wchar_t g_edit_name[256], g_edit_location[256];
 static int g_drive_note_warn; /* the note under the facts is advice to replace the drive */
 
@@ -8144,10 +8182,28 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         fill_places_combo(GetDlgItem(dlg, IDC_DRIVE_LOCATION), loc);
         free(name);
         free(loc);
+        if (g_edit_readonly) {
+            /* A job runs: the details as the last job left them, to read. */
+            SetWindowTextW(dlg, d->secondary ? T(L"Extra place details: read only while a job runs")
+                                             : T(L"Drive details: read only while a job runs"));
+            SendDlgItemMessageW(dlg, IDC_DRIVE_NAME, EM_SETREADONLY, TRUE, 0);
+            EnableWindow(GetDlgItem(dlg, IDC_DRIVE_LOCATION), FALSE);
+            EnableWindow(GetDlgItem(dlg, IDOK), FALSE);
+            EnableWindow(GetDlgItem(dlg, IDC_DRIVE_LOST), FALSE);
+            EnableWindow(GetDlgItem(dlg, IDC_DRIVE_CHECK), FALSE);
+            SetDlgItemTextW(dlg, IDCANCEL, T(L"Close"));
+            SendMessageW(dlg, DM_SETDEFID, IDCANCEL, 0);
+            SetFocus(GetDlgItem(dlg, IDCANCEL));
+            return FALSE;
+        }
         SetFocus(GetDlgItem(dlg, IDC_DRIVE_LOCATION));
         return FALSE;
     }
     case WM_COMMAND:
+        if (g_edit_readonly && (LOWORD(wp) == IDOK || LOWORD(wp) == IDC_DRIVE_LOST || LOWORD(wp) == IDC_DRIVE_CHECK)) {
+            EndDialog(dlg, IDCANCEL);
+            return TRUE;
+        }
         if (LOWORD(wp) == IDOK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
@@ -8256,17 +8312,18 @@ static int g_ck_db = -1; /* the database's drive needs a check: -1 not asked yet
 
 static const wchar_t *needs_check_text(void)
 {
-    return T(L"It was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it since. "
-             L"Check it in File Explorer: right-click the drive, Properties, Tools, Check. Until then BRODALF removes nothing on it.");
+    return T(L"It was not closed properly (a power cut, or it was pulled out while in use), and Windows has not repaired it since. "
+             L"Repair it in File Explorer: right-click the drive, Properties, Tools, and under Error checking, Check. Until then BRODALF "
+             L"removes nothing on it.");
 }
 
 /* For a step BRODALF does not take on such a drive: where says which. */
 static void needs_check_refuse(const wchar_t *where)
 {
     wchar_t msg[1400];
-    swprintf(msg, 1400, T(L"%ls was not closed properly (a power cut, or it was pulled out while in use), and Windows has not checked it "
-                          L"since, so BRODALF leaves it as it is: check it first in File Explorer (right-click the drive, Properties, "
-                          L"Tools, Check), then try again."),
+    swprintf(msg, 1400, T(L"%ls was not closed properly (a power cut, or it was pulled out while in use), and Windows has not repaired it "
+                          L"since, so BRODALF leaves it as it is: have Windows repair it first in File Explorer (right-click the drive, "
+                          L"Properties, Tools, and under Error checking, Check), then try again."),
              where);
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
 }
@@ -8301,7 +8358,7 @@ static void needs_check_warnings(const drive_list *dl)
     if (g_ck_db < 0 && db) {
         g_ck_db = bd_path_needs_check(db) == 1;
         if (g_ck_db) {
-            swprintf(line, 1400, L"%ls. %ls", T(L"The drive that holds the database needs a check"), needs_check_text());
+            swprintf(line, 1400, L"%ls. %ls", T(L"Windows found a problem with the drive that holds the database: repair it"), needs_check_text());
             log_append(line);
         }
     }
@@ -8319,7 +8376,7 @@ static void needs_check_warnings(const drive_list *dl)
             g_n_ck++;
             if (g_ck[k].needs) {
                 wchar_t title[700];
-                swprintf(title, 700, T(L"%ls needs a check"), name);
+                swprintf(title, 700, T(L"Windows found a problem with %ls: repair it"), name);
                 swprintf(line, 1400, L"%ls. %ls", title, needs_check_text());
                 log_append(line);
             }
@@ -8331,7 +8388,7 @@ static void needs_check_warnings(const drive_list *dl)
             swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
-                swprintf(w->title, 200, T(L"%ls needs a check"), name);
+                swprintf(w->title, 200, T(L"Windows found a problem with %ls: repair it"), name);
                 swprintf(w->text, 900, L"%ls", needs_check_text());
                 /* The step that resolves it, one press away (UX review 10). */
                 warn_button(w, 0, WA_DISK_PROPS, d->id, L"%ls", T(L"Open its properties"));
@@ -8342,7 +8399,7 @@ static void needs_check_warnings(const drive_list *dl)
     if (g_ck_db == 1) {
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, L"needscheck:db");
         if (w) {
-            swprintf(w->title, 200, L"%ls", T(L"The drive that holds the database needs a check"));
+            swprintf(w->title, 200, L"%ls", T(L"Windows found a problem with the drive that holds the database: repair it"));
             swprintf(w->text, 900, L"%ls", needs_check_text());
             warn_button(w, 0, WA_DISK_PROPS, 0, L"%ls", T(L"Open its properties"));
         }
@@ -8835,17 +8892,36 @@ static void risk_button(HWND dlg)
     SetWindowTextW(b, text);
 }
 
+/* A job runs: Files at risk shows the figures the last job left, and
+ * changes nothing (UX review 11). */
+static int g_risk_readonly;
+
+/* The target and the counts, from the catalog, or from the figures while a
+ * job runs. */
+static void risk_figures(bd_target *t, bd_risk_stats *st)
+{
+    memset(t, 0, sizeof(*t));
+    memset(st, 0, sizeof(*st));
+    if (g_risk_readonly) {
+        if (g_figs && g_figs->has_target) *t = g_figs->target;
+        if (g_figs && g_figs->has_risk) *st = g_figs->risk;
+        return;
+    }
+    bd_target_get(g_cat, t);
+    bd_list_at_risk(g_cat, 0, NULL, NULL, st);
+}
+
 static void risk_fill(HWND dlg)
 {
     bd_target t;
-    bd_target_get(g_cat, &t);
     bd_risk_stats st;
-    memset(&st, 0, sizeof(st));
-    bd_list_at_risk(g_cat, 0, NULL, NULL, &st);
+    risk_figures(&t, &st);
 
     wchar_t text[1024], size[64];
     format_bytes(st.bytes_at_risk, size, 64);
-    if (st.files_total == 0)
+    if (g_risk_readonly && !(g_figs && g_figs->has_risk))
+        swprintf(text, 1024, L"%ls", T(L"The counts show once the job that runs now is done."));
+    else if (st.files_total == 0)
         swprintf(text, 1024, T(L"No files yet. Add a folder and scan it first."));
     else if (st.files_at_risk == 0)
         swprintf(text, 1024, T(L"All %lld files have at least %d copies in %d different places."), (long long)st.files_total, t.copies, t.places);
@@ -8863,11 +8939,22 @@ static void risk_fill(HWND dlg)
         swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the target) and %lld older versions (%lld short)."),
                  (long long)st.deleted_kept, (long long)st.deleted_short, (long long)st.old_versions_kept, (long long)st.old_versions_short);
     }
+    if (g_risk_readonly && g_figs && g_figs->has_risk) {
+        size_t len = wcslen(text);
+        swprintf(text + len, 1024 - len, L"%ls",
+                 T(L" These counts are from before the job that runs now. The lists below, and changing the target, wait until it is done."));
+    }
     SetDlgItemTextW(dlg, IDC_RISK_SUMMARY, text);
 
     HWND help = GetDlgItem(dlg, IDC_RISK_HELP), files = GetDlgItem(dlg, IDC_RISK_FILES);
     ListView_DeleteAllItems(help);
     ListView_DeleteAllItems(files);
+    if (g_risk_readonly) {
+        g_risk_media_n = 0;
+        risk_button(dlg);
+        EnableWindow(GetDlgItem(dlg, IDC_RISK_BACKUP), FALSE);
+        return;
+    }
     risk_fill_ctx hc = {help, 0};
     g_risk_media_n = 0;
     if (st.files_at_risk) bd_list_risk_help(g_cat, risk_help_cb, &hc);
@@ -8905,9 +8992,15 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         lv_columns(GetDlgItem(dlg, IDC_RISK_HELP), help_cols, help_w, 5);
         lv_columns(GetDlgItem(dlg, IDC_RISK_FILES), file_cols, file_w, 5);
         bd_target t;
-        bd_target_get(g_cat, &t);
+        bd_risk_stats st;
+        risk_figures(&t, &st);
         SetDlgItemInt(dlg, IDC_RISK_COPIES, (UINT)t.copies, FALSE);
         SetDlgItemInt(dlg, IDC_RISK_PLACES, (UINT)t.places, FALSE);
+        if (g_risk_readonly) {
+            EnableWindow(GetDlgItem(dlg, IDC_RISK_COPIES), FALSE);
+            EnableWindow(GetDlgItem(dlg, IDC_RISK_PLACES), FALSE);
+            EnableWindow(GetDlgItem(dlg, IDC_RISK_APPLY), FALSE);
+        }
         risk_fill(dlg);
         return TRUE;
     }
@@ -8918,6 +9011,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (f == GetDlgItem(dlg, IDC_RISK_COPIES) || f == GetDlgItem(dlg, IDC_RISK_PLACES))
                 wp = MAKEWPARAM(IDC_RISK_APPLY, BN_CLICKED);
         }
+        if (g_risk_readonly && (LOWORD(wp) == IDC_RISK_BACKUP || LOWORD(wp) == IDC_RISK_APPLY)) return TRUE;
         if (LOWORD(wp) == IDC_RISK_BACKUP) {
             HWND help = GetDlgItem(dlg, IDC_RISK_HELP);
             int row = lv_index(help, ListView_GetNextItem(help, -1, LVNI_SELECTED));
@@ -8956,7 +9050,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR *)lp;
         if (nh->idFrom == IDC_RISK_HELP && nh->code == NM_DBLCLK) SendMessageW(dlg, WM_COMMAND, IDC_RISK_BACKUP, 0);
-        if (nh->idFrom == IDC_RISK_HELP && nh->code == LVN_ITEMCHANGED) risk_button(dlg);
+        if (nh->idFrom == IDC_RISK_HELP && nh->code == LVN_ITEMCHANGED && !g_risk_readonly) risk_button(dlg);
         return TRUE;
     }
     }
@@ -10370,12 +10464,17 @@ static int set_passphrase_ui(void)
     }
     if (changing && g_main) warn_old_secret(0);
     if (!changing && g_main) {
-        if (ask_verbs(g_main, T(L"Save a recovery sheet to print now? It lists your drives and holds a recovery key, which opens your "
-                                L"encrypted backups if you ever forget the passphrase. It is saved as a page that opens in your browser, "
-                                L"to print from there."), MB_YESNO | MB_ICONQUESTION, T(L"Save it to print"), T(L"Not now")) == IDYES)
+        /* Asked once, with what it means (UX review 0.19.0, 30). On Not now
+         * the warning stays: in the header while encrypted copies have no
+         * recovery key, and on the Encryption tab. */
+        if (ask_verbs(g_main, T(L"Save a recovery sheet to print now?\n\nWithout a recovery key, a forgotten passphrase means your "
+                                L"encrypted copies can never be read, by you or anyone. The sheet lists your drives and holds a recovery "
+                                L"key that opens them. It is saved as a page that opens in your browser, to print from there."),
+                      MB_YESNO | MB_ICONQUESTION, T(L"Save it to print"), T(L"Not now")) == IDYES)
             cmd_sheet(1);
-        /* Declined, or the sheet was not made: once more, with what it means. */
-        ask_sheet_again(NULL);
+        if (!bd_catalog_has_recovery_key(g_cat))
+            log_append(T(L"There is no recovery key yet: if the passphrase is forgotten, your encrypted copies can never be read. File > "
+                         L"Save a recovery sheet to print... makes one."));
     }
     return 1;
 }
@@ -10421,7 +10520,11 @@ static enc_ctx media_encryption(int64_t media_id)
 static void cmd_risk(void)
 {
     g_risk_pick = 0;
+    g_risk_readonly = g_busy != 0;
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_RISK), g_main, risk_proc);
+    int readonly = g_risk_readonly;
+    g_risk_readonly = 0;
+    if (readonly) return;
     update_drives_label();
     if (r != IDC_RISK_BACKUP || g_risk_pick <= 0) return;
     if (media_encryption(g_risk_pick).encrypted && !unlock_ui(T(L"This drive is encrypted. Enter the passphrase to back up to it."))) return;
@@ -10582,12 +10685,12 @@ static void after_test(const job *j)
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
             return;
         }
-        swprintf(msg, 2400, T(L"The test data is written to %ls. Unplug the drive now and plug it in again: BRODALF then offers to "
-                              L"read the test data back. That way what is read comes from the drive itself, not from what Windows "
-                              L"or the drive kept in memory. Nothing is backed up to it until then.\n\nRead it back now instead, "
-                              L"because the drive cannot be unplugged?"),
+        swprintf(msg, 2400, T(L"The test data is written to %ls. Eject the drive now (right-click it in File Explorer, Eject), unplug "
+                              L"it and plug it in again: BRODALF then offers to read the test data back. That way what is read "
+                              L"comes from the drive itself, not from what Windows or the drive kept in memory. Nothing is backed "
+                              L"up to it until then.\n\nRead it back now instead, because the drive cannot be unplugged?"),
                  name);
-        if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO | MB_DEFBUTTON2, T(L"Read it back now"), T(L"I will unplug it")) == IDYES)
+        if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO | MB_DEFBUTTON2, T(L"Read it back now"), T(L"I will eject it")) == IDYES)
             enqueue_test(j->media_id, 2);
         return;
     }
@@ -10674,8 +10777,8 @@ static void offer_read_back(const job *j)
     if (n) {
         size_t used = wcslen(g_readback_tip);
         swprintf(g_readback_tip + used, 2400 - used, L"%ls",
-                 T(L" Windows may still hold some of what was just written in memory. To read it from the drive itself, unplug "
-                   L"the drive, plug it in again, and then press this."));
+                 T(L" Windows may still hold some of what was just written in memory. To read it from the drive itself instead, "
+                   L"eject the drive, plug it in again, and then choose Check drive..."));
     }
     free(names.p);
     show_read_back(n > 0);
@@ -14686,6 +14789,65 @@ static int ask_in_the_way(int64_t n, const char *dest)
     return pressed == RB_LEAVE ? 1 : pressed == RB_BESIDE ? 2 : 0;
 }
 
+/* The restore plan (which drives, what is left alone), confirmed with
+ * buttons that say what they do (UX review 0.19.0, 27). files: how many
+ * are restored; dest: where; back: put back where they were. The
+ * screenshot driver knows the question by its "BrodalfRestorePlan"
+ * property. 1 to go ahead. */
+static HRESULT CALLBACK restore_plan_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    (void)wp;
+    (void)lp;
+    (void)ref;
+    if (msg == TDN_CREATED) SetPropW(h, L"BrodalfRestorePlan", (HANDLE)1);
+    else if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfRestorePlan");
+    return S_OK;
+}
+
+static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *dest, int back)
+{
+    wchar_t *full = widen(dest ? dest : ""), folder[MAX_PATH * 2], go[MAX_PATH * 2 + 200], head[MAX_PATH * 2 + 200];
+    /* The button names the folder, the question its whole path. */
+    swprintf(folder, MAX_PATH * 2, L"%ls", full ? full : L"");
+    size_t n = wcslen(folder);
+    while (n > 3 && folder[n - 1] == L'\\') folder[--n] = 0;
+    wchar_t *last = wcsrchr(folder, L'\\');
+    if (last && last[1] && n > 3) memmove(folder, last + 1, (wcslen(last + 1) + 1) * sizeof(wchar_t));
+    if (back) {
+        if (files > 0)
+            swprintf(go, MAX_PATH * 2 + 200, TN(files, L"Put %lld file back where it was", L"Put %lld files back where they were"),
+                     (long long)files);
+        else
+            swprintf(go, MAX_PATH * 2 + 200, L"%ls", T(L"Put them back where they were"));
+        swprintf(head, MAX_PATH * 2 + 200, L"%ls", T(L"Put the files back where they were?"));
+    } else {
+        if (files > 0)
+            swprintf(go, MAX_PATH * 2 + 200, TN(files, L"Restore %lld file to %ls", L"Restore %lld files to %ls"), (long long)files, folder);
+        else
+            swprintf(go, MAX_PATH * 2 + 200, T(L"Restore to %ls"), folder);
+        swprintf(head, MAX_PATH * 2 + 200, T(L"Restore into %ls?"), full ? full : L"");
+    }
+    free(full);
+    TASKDIALOG_BUTTON b[2] = {{IDYES, go}, {IDNO, T(L"Don't restore")}};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainInstruction = head;
+    tc.pszContent = plan;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = IDYES;
+    tc.pfCallback = restore_plan_cb;
+    int pressed = IDNO;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)))
+        return MessageBoxW(g_main, plan, APP_NAME, MB_ICONINFORMATION | MB_OKCANCEL) == IDOK;
+    return pressed == IDYES;
+}
+
 /* A restore found nothing to do: say why, and never that it is all
  * restored unless the files there were compared with their backups. */
 static void say_nothing_to_restore(const bd_restore_counts *rc)
@@ -14820,7 +14982,7 @@ static void restore_selection(int whole, int64_t source_id)
         if (p.any_offline)
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press "
                        L"Restore... again to continue with its files.\n"));
-        int go = MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION | MB_OKCANCEL) == IDOK;
+        int go = confirm_restore_plan(msg.p, from_drives, dest, back == 1);
         free(msg.p);
         if (!go) { free(p.t.p); free(dest); return; }
     }
@@ -14902,6 +15064,8 @@ static void cmd_restore(void)
  * them), forget them, or restore them. */
 
 #define DELETED_ROWS 5000
+
+static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check);
 
 /* The list's rows, by row; and what the user chose to restore. */
 typedef struct { int64_t source_id, node_id; char *rel, *root; } del_row;
@@ -15096,7 +15260,14 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                                 L"Forget %d deleted files?\n\nBRODALF stops tracking them and their copies, so it can no longer restore "
                                 L"them. The copies stay on your drives: BRODALF never deletes anything there. This cannot be undone."),
                      sel);
-            if (ask_verbs(dlg, q, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"Forget"), T(L"Cancel")) != IDYES) return TRUE;
+            /* It cannot be undone: the tick box stays here (UX review
+             * 0.19.0, 31). The question is the first paragraph. */
+            wchar_t *rest = wcsstr(q, L"\n\n");
+            if (rest) {
+                *rest = 0;
+                rest += 2;
+            }
+            if (!confirm_checked(dlg, q, rest ? rest : L"", T(L"Forget"), T(L"I understand what this does"))) return TRUE;
             bd_status s = BD_OK;
             int64_t gone = 0;
             for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0 && s == BD_OK;
@@ -15307,7 +15478,7 @@ static void cmd_deleted(void)
         if (offline)
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. For the rest, plug in another drive "
                        L"and restore them again from Deleted files.\n"));
-        int go = MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION | MB_OKCANCEL) == IDOK;
+        int go = confirm_restore_plan(msg.p, total - sum.files_no_copy, dest, back == 1);
         free(msg.p);
         if (!go) goto out;
     }
@@ -16246,8 +16417,12 @@ static void update_menus(void)
     if (g_menu_view) {
         static const UINT views[] = {ID_M_STATUS_ALL, ID_M_RISK, ID_M_LARGEST, ID_M_VERSIONS, ID_M_DELETED, ID_M_DAMAGED, ID_M_IN_USE,
                                      ID_M_CONFLICTS, ID_M_REFRESH};
-        for (int i = 0; i < 9; i++)
-            EnableMenuItem(g_menu_view, views[i], MF_BYCOMMAND | (g_cat && !g_busy ? MF_ENABLED : MF_GRAYED));
+        for (int i = 0; i < 9; i++) {
+            /* Status of every drive and Files at risk only read: from the
+             * last figures while a job runs (UX review 11). */
+            int reads = (views[i] == ID_M_STATUS_ALL || views[i] == ID_M_RISK) && figures_ready();
+            EnableMenuItem(g_menu_view, views[i], MF_BYCOMMAND | (g_cat && (!g_busy || reads) ? MF_ENABLED : MF_GRAYED));
+        }
         EnableMenuItem(g_menu_view, ID_M_FIND, MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED));
     }
     DrawMenuBar(g_main);
@@ -16273,8 +16448,8 @@ static int set_percent(const bd_set_progress *s)
     return pct > 100 ? 100 : pct;
 }
 
-/* A second confirmation for something that changes what counts: the
- * button that does it works only once the box is ticked. 1 if pressed. */
+/* A second confirmation for something that cannot be undone (Forget):
+ * the button that does it works only once the box is ticked. 1 if pressed. */
 static HRESULT CALLBACK confirm_checked_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
 {
     (void)lp;
@@ -16284,13 +16459,13 @@ static HRESULT CALLBACK confirm_checked_cb(HWND h, UINT msg, WPARAM wp, LPARAM l
     return S_OK;
 }
 
-static int confirm_checked(const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check)
+static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check)
 {
     TASKDIALOG_BUTTON b[1] = {{IDYES, yes}};
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
-    tc.hwndParent = g_main;
+    tc.hwndParent = owner;
     tc.hInstance = g_inst;
     tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
     tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
@@ -16408,32 +16583,13 @@ static void mark_lost_ui(const drive_snap *d)
         save_decision(line);
         return;
     }
-    wchar_t first[1200];
-    swprintf(first, 1200, T(L"BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current "
-                          L"versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this "
-                          L"with Found it."));
-    TASKDIALOG_BUTTON b[2] = {
-        {650, T(L"It is lost\nYou do not know where it is.")},
-        {651, T(L"It is broken\nIt no longer works, or its files cannot be read.")},
-    };
-    TASKDIALOGCONFIG tc;
-    memset(&tc, 0, sizeof(tc));
-    tc.cbSize = sizeof(tc);
-    tc.hwndParent = g_main;
-    tc.hInstance = g_inst;
-    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
-    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
-    tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = head;
-    tc.pszContent = first;
-    tc.cButtons = 2;
-    tc.pButtons = b;
-    int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || (pressed != 650 && pressed != 651)) return;
-    const char *why = pressed == 651 ? "broken" : "lost";
-    const wchar_t *wwhy = pressed == 651 ? T(L"broken") : T(L"lost");
+    /* One question (UX review 0.19.0, 31): what it does to the full copies
+     * is worked out first, with the drive marked; it is unmarked again at
+     * once, before anything can run or save it, and marked only once the
+     * person says which: a power cut or a shutdown while the question is
+     * up leaves it as it was. Found it undoes it, so no tick box. */
     sets_snap before = read_sets();
-    bd_status st = bd_media_mark_lost(g_cat, d->id, why);
+    bd_status st = bd_media_mark_lost(g_cat, d->id, "lost");
     if (st != BD_OK) {
         wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
@@ -16442,6 +16598,9 @@ static void mark_lost_ui(const drive_snap *d)
     }
     sets_snap after = read_sets();
     wtext t = {NULL, 0, 0};
+    wadd(&t, L"%ls\n\n", T(L"BRODALF stops counting its copies, so your full copies show what you really have, and backs up the current "
+                           L"versions of its files again to your other drives. Nothing on any drive is deleted, and you can undo this "
+                           L"with Found it."));
     int changed = 0;
     int64_t again = 0;
     for (int i = 0; i < before.n || i < after.n; i++) {
@@ -16459,18 +16618,34 @@ static void mark_lost_ui(const drive_snap *d)
     else
         wadd(&t, L"%ls\n", T(L"No full copy changes: every file it held has enough good copies elsewhere."));
     lost_impact_text(d->id, &t);
-    /* That was worked out with the drive marked; it is unmarked again at
-     * once, before anything can run or save it, and marked only once the
-     * person says yes: a power cut or a shutdown while the question is up
-     * leaves it as it was. */
     bd_media_found(g_cat, d->id);
-    wadd(&t, T(L"\nNothing on %ls is deleted. If you find it, choose Found it and its copies count again."), name);
-    wchar_t q[800], yes[700];
-    swprintf(q, 800, T(L"Stop counting the copies on %ls?"), name);
-    swprintf(yes, 700, pressed == 651 ? T(L"Mark %ls as broken") : T(L"Mark %ls as lost"), name);
-    int ok = confirm_checked(q, t.p ? t.p : L"", yes, T(L"I understand what this does"));
+    if (t.p) {
+        size_t tn = wcslen(t.p);
+        while (tn && t.p[tn - 1] == L'\n') t.p[--tn] = 0;
+    }
+    TASKDIALOG_BUTTON b[2] = {
+        {650, T(L"It is lost\nYou do not know where it is.")},
+        {651, T(L"It is broken\nIt no longer works, or its files cannot be read.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainInstruction = head;
+    tc.pszContent = t.p ? t.p : L"";
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = IDCANCEL;
+    int pressed = IDCANCEL;
+    HRESULT hr = task_dialog(&tc, &pressed, NULL, NULL);
     free(t.p);
-    if (!ok) return;
+    if (FAILED(hr) || (pressed != 650 && pressed != 651)) return;
+    const char *why = pressed == 651 ? "broken" : "lost";
+    const wchar_t *wwhy = pressed == 651 ? T(L"broken") : T(L"lost");
     if (bd_media_mark_lost(g_cat, d->id, why) != BD_OK) {
         wchar_t *e = engine_words(g_cat);
         MessageBoxW(g_main, e ? e : T(L"The drive could not be marked."), APP_NAME, MB_ICONWARNING);
@@ -16524,6 +16699,15 @@ static void edit_drive(int64_t id)
     const drive_snap *d = find_drive(&dl, id);
     if (!d) { free(dl.items); return; }
     g_edit_drive = d;
+    if (g_busy) {
+        /* The catalog is the job's: shown from the figures, changed after. */
+        g_edit_readonly = 1;
+        DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_DRIVE), g_main, drive_proc);
+        g_edit_readonly = 0;
+        g_edit_drive = NULL;
+        free(dl.items);
+        return;
+    }
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_DRIVE), g_main, drive_proc);
     g_edit_drive = NULL;
     bd_status st = BD_OK;
@@ -19879,14 +20063,34 @@ static void fill_restore(void)
 
 /* ---- Tab pages: buttons and what they do ------------------------------------ */
 
+/* The commands that only read, which work while a job runs, from the
+ * figures the last job left (UX review 11). */
+static int reads_while_busy(int id)
+{
+    return id == ID_BTN_RISK || id == ID_M_RISK || id == ID_M_STATUS_ALL || id == ID_NEXT_RISK || id == ID_LOCAL_RISK ||
+           id == ID_LOCAL_STATUS || id == ID_LOCAL_EDIT || id == ID_PLACE_EDIT;
+}
+
 /* Which buttons work now: only with a database open and no job running,
- * and some only with something chosen. */
+ * and some only with something chosen; while a job runs, those that only
+ * read (reads_while_busy). */
 static void page_buttons_state(void)
 {
     if (!g_page[0]) return;
     int on = g_cat && !g_busy;
     for (int id = ID_PAGE_FIRST; id < ID_PAGE_LAST; id++)
         if (g_ctl_btn[id - ID_PAGE_FIRST] && CTL(id)) EnableWindow(CTL(id), on);
+    if (g_cat && g_busy && figures_ready()) {
+        /* While a job runs, what only reads stays usable, from the figures
+         * the last job left (UX review 11): nothing that changes the
+         * database or uses a drive. */
+        EnableWindow(CTL(ID_NEXT_RISK), TRUE);
+        EnableWindow(CTL(ID_LOCAL_RISK), TRUE);
+        EnableWindow(CTL(ID_LOCAL_STATUS), TRUE);
+        int lr = lv_selected(ID_LOCAL_LIST), pr = lv_selected(ID_PLACE_LIST);
+        EnableWindow(CTL(ID_LOCAL_EDIT), lr >= 0 && lr < g_local_n);
+        EnableWindow(CTL(ID_PLACE_EDIT), pr >= 0 && pr < g_place_n);
+    }
     if (!on) return;
     int changed = 0;
     node_ref *r = sel_ref();
@@ -20835,13 +21039,15 @@ static int page_notify(NMHDR *nh)
     if (id < ID_PAGE_FIRST || id >= ID_PAGE_LAST || nh->hwndFrom != CTL(id)) return 0;
     if (nh->code == LVN_ITEMCHANGED) {
         NMLISTVIEW *lv = (NMLISTVIEW *)nh;
-        if (!g_filling && !g_busy && g_cat && (lv->uChanged & LVIF_STATE) && ((lv->uNewState ^ lv->uOldState) & LVIS_SELECTED)) {
+        if (!g_filling && (!g_busy || figures_ready()) && g_cat && (lv->uChanged & LVIF_STATE) && ((lv->uNewState ^ lv->uOldState) & LVIS_SELECTED)) {
             if (id == ID_LOCAL_LIST) local_detail();
             page_buttons_state();
         }
         return 1;
     }
-    if (nh->code != NM_DBLCLK || g_busy || g_ui_depth || !g_cat) return 1;
+    if (nh->code != NM_DBLCLK || g_ui_depth || !g_cat) return 1;
+    /* While a job runs a drive's details open to read (UX review 11). */
+    if (g_busy && !(figures_ready() && (id == ID_LOCAL_LIST || id == ID_PLACE_LIST))) return 1;
     int r = lv_selected(id);
     g_ui_depth++;
     if (id == ID_NEXT_LIST && r >= 0 && r < g_next_nrows) {
@@ -21369,6 +21575,24 @@ static void header_refresh(void)
     }
     /* Encrypted drives with nothing but the passphrase to open them
      * (UX review 3): never green, and the one thing to do is the sheet. */
+    if (f && f->keyless && n_enc == 0 && f->file_enc && g_verdict_tone != TONE_NEUTRAL) {
+        /* No encrypted drive yet, but the database file is encrypted: the
+         * warning stays after Not now to the sheet (UX review 0.19.0, 30). */
+        if (g_verdict_tone == TONE_SAFE) {
+            g_verdict_tone = TONE_WARN;
+            g_verdict_glyph = GLYPH_BANG;
+            swprintf(g_verdict, 400, L"%ls", T(L"The database file is encrypted and there is no recovery key yet"));
+            swprintf(g_verdict_sub, 600, L"%ls",
+                     T(L"Every file has its copies, but if the passphrase is forgotten, the database file can never be opened. "
+                       L"A recovery sheet holds a key that opens it."));
+            swprintf(btn, 200, L"%ls", T(L"Make the recovery sheet..."));
+            g_next_kind = NEXT_SHEET;
+        } else {
+            size_t len = wcslen(g_verdict_sub);
+            swprintf(g_verdict_sub + len, 600 - len, L"%ls%ls", len ? L" " : L"",
+                     T(L"The encrypted database file has no recovery key yet: File > Save a recovery sheet to print... makes one."));
+        }
+    }
     if (f && f->keyless && n_enc > 0 && g_verdict_tone != TONE_NEUTRAL) {
         if (g_verdict_tone == TONE_SAFE) {
             g_verdict_tone = TONE_WARN;
@@ -22415,8 +22639,8 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
         break;
     }
-    swprintf(text, xcap, T(L"It started %ls and was stopped by a power cut, a crash or BRODALF being shut down. What it finished and "
-                           L"saved before then is kept."),
+    swprintf(text, xcap, T(L"It started %ls and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it "
+                           L"finished and saved before then is kept."),
              when);
     size_t k = wcslen(text);
     const wchar_t *plug = NULL;
@@ -22675,7 +22899,7 @@ static void disk_properties(int64_t id)
     if (path && GetVolumePathNameW(path, vol, MAX_PATH + 1) && vol[0]) {
         if (!SHObjectProperties(g_main, SHOP_FILEPATH, vol, NULL))
             MessageBoxW(g_main, T(L"Windows did not open the drive's properties. Open them in File Explorer: right-click the drive, "
-                                  L"Properties, Tools, Check."), APP_NAME, MB_ICONINFORMATION);
+                                  L"Properties, Tools, and under Error checking, Check."), APP_NAME, MB_ICONINFORMATION);
     }
     free(path);
 }
@@ -22726,6 +22950,12 @@ static const wchar_t *g_job_stop_title[] = {N_(L"Looking for drives stopped"), N
                                             N_(L"Check stopped"), N_(L"Restore stopped"), N_(L"Check stopped"),
                                             N_(L"Reading files in use stopped"), N_(L"Compressing stopped"), N_(L"Drive test stopped"),
                                             N_(L"Saving stopped")};
+/* A job the drive went away from: not "stopped", which is only for a job
+ * the user stopped (UX review 15). */
+static const wchar_t *g_job_cut_title[] = {N_(L"Looking for drives cut short"), N_(L"Scan cut short"), N_(L"Backup cut short"),
+                                           N_(L"Check cut short"), N_(L"Restore cut short"), N_(L"Check cut short"),
+                                           N_(L"Reading files in use cut short"), N_(L"Compressing cut short"), N_(L"Drive test cut short"),
+                                           N_(L"Saving cut short")};
 static const wchar_t *g_job_fail_title[] = {N_(L"Looking for drives failed"), N_(L"Scan failed"), N_(L"Backup failed"),
                                             N_(L"Check failed"), N_(L"Restore failed"), N_(L"Check failed"),
                                             N_(L"Reading files in use failed"), N_(L"Compressing failed"), N_(L"Drive test could not finish"),
@@ -23003,6 +23233,181 @@ static void jp_stopping(void)
     if (g_header) InvalidateRect(g_header, NULL, FALSE);
 }
 
+/* ---- Ejecting a drive (UX review 28) --------------------------------------
+ *
+ * After a backup the job panel offers "Eject X", which does what Safely
+ * Remove Hardware does: Windows writes out what it still holds for the
+ * drive and lets go of it, or says what still uses it. cfgmgr32.dll is
+ * loaded when it is needed, as the rest of the window does not use it. */
+typedef CONFIGRET(WINAPI *cm_list_size_fn)(PULONG, LPGUID, DEVINSTID_W, ULONG);
+typedef CONFIGRET(WINAPI *cm_list_fn)(LPGUID, DEVINSTID_W, PZZWSTR, ULONG, ULONG);
+typedef CONFIGRET(WINAPI *cm_iface_prop_fn)(LPCWSTR, const DEVPROPKEY *, DEVPROPTYPE *, PBYTE, PULONG, ULONG);
+typedef CONFIGRET(WINAPI *cm_locate_fn)(PDEVINST, DEVINSTID_W, ULONG);
+typedef CONFIGRET(WINAPI *cm_parent_fn)(PDEVINST, DEVINST, ULONG);
+typedef CONFIGRET(WINAPI *cm_reg_prop_fn)(DEVINST, ULONG, PULONG, PVOID, PULONG, ULONG);
+typedef CONFIGRET(WINAPI *cm_eject_fn)(DEVINST, PPNP_VETO_TYPE, LPWSTR, ULONG, ULONG);
+
+/* The number of the disk a folder is on; -1 when it cannot be told (a
+ * network folder, a volume over several disks). */
+static long disk_number_of(const wchar_t *path)
+{
+    wchar_t mount[MAX_PATH], vol[MAX_PATH];
+    if (!path || !path[0] || !GetVolumePathNameW(path, mount, MAX_PATH)) return -1;
+    if (!GetVolumeNameForVolumeMountPointW(mount, vol, MAX_PATH)) return -1;
+    size_t n = wcslen(vol);
+    if (n && vol[n - 1] == L'\\') vol[n - 1] = 0; /* the volume itself, not its root folder */
+    HANDLE h = CreateFileW(vol, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    STORAGE_DEVICE_NUMBER dn;
+    DWORD got = 0;
+    long r = DeviceIoControl(h, IOCTL_STORAGE_GET_DEVICE_NUMBER, NULL, 0, &dn, sizeof(dn), &got, NULL) && dn.DeviceType == FILE_DEVICE_DISK
+                 ? (long)dn.DeviceNumber
+                 : -1;
+    CloseHandle(h);
+    return r;
+}
+
+/* The device Windows ejects to let go of the disk a folder is on: the disk
+ * itself, or the USB device that holds it, if either can be removed while
+ * Windows runs; 0 when neither can (a disk inside the computer), or when
+ * the database is on the same disk, which BRODALF keeps open. */
+static DEVINST eject_device(const wchar_t *root)
+{
+    static const GUID disk_iface = {0x53f56307, 0xb6bf, 0x11d0, {0x94, 0xf2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b}};
+    static const DEVPROPKEY instance_id = {{0x78c34fc8, 0x104a, 0x4aca, {0x9e, 0xa4, 0x52, 0x4d, 0x52, 0x99, 0x6e, 0x57}}, 256};
+    long disk = disk_number_of(root);
+    if (disk < 0) return 0;
+    if (g_cat_path[0] && disk_number_of(g_cat_path) == disk) return 0;
+    HMODULE cm = LoadLibraryExW(L"cfgmgr32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!cm) return 0;
+    cm_list_size_fn list_size = (cm_list_size_fn)(void *)GetProcAddress(cm, "CM_Get_Device_Interface_List_SizeW");
+    cm_list_fn list = (cm_list_fn)(void *)GetProcAddress(cm, "CM_Get_Device_Interface_ListW");
+    cm_iface_prop_fn iface_prop = (cm_iface_prop_fn)(void *)GetProcAddress(cm, "CM_Get_Device_Interface_PropertyW");
+    cm_locate_fn locate = (cm_locate_fn)(void *)GetProcAddress(cm, "CM_Locate_DevNodeW");
+    cm_parent_fn parent = (cm_parent_fn)(void *)GetProcAddress(cm, "CM_Get_Parent");
+    cm_reg_prop_fn reg_prop = (cm_reg_prop_fn)(void *)GetProcAddress(cm, "CM_Get_DevNode_Registry_PropertyW");
+    DEVINST found = 0;
+    ULONG len = 0;
+    GUID g = disk_iface;
+    if (list_size && list && iface_prop && locate && parent && reg_prop &&
+        list_size(&len, &g, NULL, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) == CR_SUCCESS && len > 1) {
+        wchar_t *all = calloc(len, sizeof(wchar_t));
+        if (all && list(&g, NULL, all, len, CM_GET_DEVICE_INTERFACE_LIST_PRESENT) == CR_SUCCESS) {
+            for (wchar_t *one = all; *one && !found; one += wcslen(one) + 1) {
+                HANDLE h = CreateFileW(one, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+                if (h == INVALID_HANDLE_VALUE) continue;
+                STORAGE_DEVICE_NUMBER dn;
+                DWORD got = 0;
+                int same = DeviceIoControl(h, IOCTL_STORAGE_GET_DEVICE_NUMBER, NULL, 0, &dn, sizeof(dn), &got, NULL) &&
+                           (long)dn.DeviceNumber == disk;
+                CloseHandle(h);
+                if (!same) continue;
+                wchar_t inst[MAX_DEVICE_ID_LEN + 1];
+                ULONG size = sizeof(inst);
+                DEVPROPTYPE type = 0;
+                DEVINST dev = 0;
+                if (iface_prop(one, &instance_id, &type, (PBYTE)inst, &size, 0) != CR_SUCCESS || type != DEVPROP_TYPE_STRING) break;
+                inst[MAX_DEVICE_ID_LEN] = 0;
+                if (locate(&dev, inst, CM_LOCATE_DEVNODE_NORMAL) != CR_SUCCESS) break;
+                /* The disk, then what holds it: no further up, where a
+                 * controller inside the computer may be "removable" too. */
+                for (int up = 0; up < 2 && dev; up++) {
+                    ULONG caps = 0, csize = sizeof(caps);
+                    if (reg_prop(dev, CM_DRP_CAPABILITIES, NULL, &caps, &csize, 0) == CR_SUCCESS && (caps & CM_DEVCAP_REMOVABLE)) {
+                        found = dev;
+                        break;
+                    }
+                    DEVINST p = 0;
+                    if (parent(&p, dev, 0) != CR_SUCCESS) break;
+                    dev = p;
+                }
+                break; /* the disk was found, whether or not it can be ejected */
+            }
+        }
+        free(all);
+    }
+    FreeLibrary(cm);
+    return found;
+}
+
+/* Can the drive be ejected now? Its name, for the button, when it can. */
+static int eject_offer(int64_t id, wchar_t *name, size_t cap)
+{
+    name[0] = 0;
+    if (!id || !g_cat) return 0;
+    drive_list dl = load_drive(id, 0);
+    const drive_snap *d = find_drive(&dl, id);
+    int ok = 0;
+    if (d && d->connected && d->root[0]) {
+        wchar_t *root = widen(d->root), *label = widen(d->label);
+        ok = root && eject_device(root) != 0;
+        swprintf(name, cap, L"%ls", label ? label : L"");
+        free(root);
+        free(label);
+    }
+    free(dl.items);
+    return ok && name[0];
+}
+
+/* "Eject X" was pressed: Windows lets go of the drive, or says it cannot. */
+static void eject_drive_ui(int k)
+{
+    int64_t id = g_jp_arg[k];
+    if (!id || !g_cat || g_busy) return;
+    drive_list dl = load_drive(id, 0);
+    const drive_snap *d = find_drive(&dl, id);
+    wchar_t name[600], msg[1600];
+    drive_name(d ? d->label : "the drive", d ? d->location : "", name, 600);
+    int done = 0, tried = 0;
+    if (d && d->connected && d->root[0]) {
+        wchar_t *root = widen(d->root);
+        DEVINST dev = root ? eject_device(root) : 0;
+        free(root);
+        HMODULE cm = dev ? LoadLibraryExW(L"cfgmgr32.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32) : NULL;
+        cm_eject_fn eject = cm ? (cm_eject_fn)(void *)GetProcAddress(cm, "CM_Request_Device_EjectW") : NULL;
+        if (eject) {
+            HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+            /* Windows may still be writing out what it holds for the
+             * drive: a refusal is tried again, a few times. */
+            for (int i = 0; i < 3 && !done; i++) {
+                PNP_VETO_TYPE veto = PNP_VetoTypeUnknown;
+                wchar_t why[MAX_PATH] = L"";
+                CONFIGRET r = eject(dev, &veto, why, MAX_PATH, 0);
+                tried = 1;
+                done = r == CR_SUCCESS && veto == PNP_VetoTypeUnknown;
+                if (!done) {
+                    char *w8 = narrow(why);
+                    bd_applog("Windows did not eject the drive (result %lu, veto %d, %s)", (unsigned long)r, (int)veto, w8 ? w8 : "");
+                    free(w8);
+                    if (i < 2) Sleep(700);
+                }
+            }
+            SetCursor(old);
+        }
+        if (cm) FreeLibrary(cm);
+    } else if (d && !d->connected) {
+        done = 1; /* unplugged already */
+    }
+    free(dl.items);
+    if (done) {
+        g_jp_act[k] = JA_NONE;
+        SetWindowTextW(g_jp_btn[k], L"");
+        swprintf(g_jp_title, 600, T(L"It is safe to unplug %ls now"), name);
+        log_append(g_jp_title);
+        layout();
+        return;
+    }
+    if (tried)
+        swprintf(msg, 1600, T(L"Windows did not eject %ls: a program or window still uses it, such as a File Explorer window open on "
+                              L"it. Close it and press Eject again. Do not unplug the drive until it is ejected."),
+                 name);
+    else
+        swprintf(msg, 1600, T(L"Windows cannot eject %ls from here. Eject it in File Explorer (right-click the drive, Eject) before "
+                              L"you unplug it."),
+                 name);
+    MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+}
+
 /* A job ended: how, in a card with what to do about it. */
 static void jp_result(const job *j, const wchar_t *headline, int stopped, int drive_gone)
 {
@@ -23018,8 +23423,18 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         wchar_t name[600];
         media_name(j->media_id, name, 600);
         g_jp_state = JP_FAILED;
-        swprintf(g_jp_title, 600, T(L"%ls: %ls was unplugged or stopped answering"), T(g_job_stop_title[k]), name);
-        swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", T(L"What was done until then is kept. Plug the drive in again and start it again."));
+        swprintf(g_jp_title, 600, T(L"%ls: %ls was unplugged or stopped answering"), T(g_job_cut_title[k]), name);
+        if (j->kind == JOB_BACKUP && j->media_id && !j->n_many) {
+            /* Backing up again copies only what the drive still misses. */
+            swprintf(g_jp_line, SUMMARY_LEN + 400,
+                     T(L"What was done until then is kept. Plug %ls in again, then press Back up again: it copies only what the "
+                       L"drive is still missing."),
+                     name);
+            g_jp_act[0] = JA_BACKUP_AGAIN;
+            g_jp_arg[0] = j->media_id;
+            SetWindowTextW(g_jp_btn[0], T(L"Back up again"));
+        } else
+            swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", T(L"What was done until then is kept. Plug the drive in again and start it again."));
     } else if (stopped) {
         g_jp_state = JP_STOPPED;
         swprintf(g_jp_title, 600, L"%ls", T(g_job_stop_title[k]));
@@ -23086,6 +23501,20 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         }
         if (g_jp_state == JP_OK && j->n_conf > 0) g_jp_state = JP_PROBLEM; /* two lines: the summary says what was left alone */
     }
+    /* A backup to one drive, or the drive test's data written, ended
+     * well: the drive can be ejected from here, to unplug it safely (UX
+     * review 28). */
+    if (!stopped && !drive_gone && j->status == BD_OK && !j->n_many && j->media_id &&
+        (j->kind == JOB_BACKUP || (j->kind == JOB_TEST && j->test_step == 1 && !j->test.write_failed))) {
+        int k2 = g_jp_act[0] == JA_NONE ? 0 : g_jp_act[1] == JA_NONE ? 1 : -1;
+        wchar_t name[300], b[400];
+        if (k2 >= 0 && eject_offer(j->media_id, name, 300)) {
+            swprintf(b, 400, T(L"Eject %ls"), name);
+            g_jp_act[k2] = JA_EJECT;
+            g_jp_arg[k2] = j->media_id;
+            SetWindowTextW(g_jp_btn[k2], b);
+        }
+    }
     /* What it did is in the window only: said instead, with Save now,
      * until a save goes well (jp_saved), which brings the ending back. */
     g_jp_unsaved = j->save_failed != 0;
@@ -23134,6 +23563,22 @@ static void jp_action(int k)
     case JA_BACKUP:
         if (g_cat && g_jp_arg[k]) drive_action(g_jp_arg[k], 0);
         break;
+    case JA_BACKUP_AGAIN:
+        if (g_cat && g_jp_arg[k]) {
+            drive_list dl = load_drive(g_jp_arg[k], 0);
+            const drive_snap *d = find_drive(&dl, g_jp_arg[k]);
+            if (d && d->connected) {
+                drive_action(g_jp_arg[k], 0);
+            } else if (d) {
+                wchar_t name[600], msg[800];
+                drive_name(d->label, d->location, name, 600);
+                swprintf(msg, 800, T(L"Plug %ls in first, then press Back up again."), name);
+                MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+            }
+            free(dl.items);
+        }
+        break;
+    case JA_EJECT: eject_drive_ui(k); break;
     case JA_OPEN_DEST:
         if (g_jp_dest[0]) show_in_explorer(g_jp_dest);
         break;
@@ -24582,6 +25027,16 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         /* From a control only clicks, and choosing in the Next backup list. */
         if (lp && HIWORD(wp) != BN_CLICKED && !(LOWORD(wp) == ID_NEXT_FOR && HIWORD(wp) == CBN_SELCHANGE)) return 0;
+        if (g_busy && !g_ui_depth && g_cat && figures_ready() && reads_while_busy(LOWORD(wp))) {
+            /* What only reads, while a job runs (UX review 11). */
+            g_ui_depth++;
+            if (LOWORD(wp) == ID_BTN_RISK || LOWORD(wp) == ID_M_RISK) cmd_risk();
+            else if (LOWORD(wp) == ID_M_STATUS_ALL) cmd_table(TABLE_DRIVES);
+            else page_command(LOWORD(wp), HIWORD(wp));
+            g_ui_depth--;
+            start_next_job();
+            return 0;
+        }
         if (g_busy || g_ui_depth) return 0;
         if (!g_cat && LOWORD(wp) < ID_M_ADD_FOLDER) return 0; /* the buttons need a database */
         g_ui_depth++; /* a job this asks for starts once it is done */
@@ -25041,7 +25496,16 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (g_ui_depth) {
-            MessageBoxW(hwnd, T(L"BRODALF is still working. Close it when the status bar says the job is done."), APP_NAME, MB_ICONINFORMATION);
+            /* No job runs: a question or a window of BRODALF's is open
+             * (UX review 29). Said over it, and it comes to the front. */
+            HWND open = GetLastActivePopup(hwnd);
+            if (open && open != hwnd && IsWindowVisible(open)) {
+                SetForegroundWindow(open);
+                MessageBoxW(open, T(L"A BRODALF window or question is still open. Answer it or close it first, then close BRODALF."),
+                            APP_NAME, MB_ICONINFORMATION);
+            } else {
+                MessageBoxW(hwnd, T(L"BRODALF is still finishing what you chose. Close it again in a moment."), APP_NAME, MB_ICONINFORMATION);
+            }
             return 0;
         }
         close_now(hwnd); /* it saves first */

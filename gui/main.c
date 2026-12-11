@@ -1130,8 +1130,10 @@ static int S(int px) { return MulDiv(px, g_dpi, 96); }
  * that the window is at the system DPI, which g_dpi starts at. */
 typedef UINT(WINAPI *dpi_for_window_fn)(HWND);
 typedef BOOL(WINAPI *spi_for_dpi_fn)(UINT, UINT, PVOID, UINT, UINT);
+typedef int(WINAPI *metrics_for_dpi_fn)(int, UINT);
 static dpi_for_window_fn p_dpi_for_window;
 static spi_for_dpi_fn p_spi_for_dpi;
+static metrics_for_dpi_fn p_metrics_for_dpi;
 static int g_sys_dpi = 96; /* the DPI SystemParametersInfo's sizes are for */
 
 static void dpi_load(void)
@@ -1140,6 +1142,14 @@ static void dpi_load(void)
     if (!u) return;
     p_dpi_for_window = (dpi_for_window_fn)(void (*)(void))GetProcAddress(u, "GetDpiForWindow");
     p_spi_for_dpi = (spi_for_dpi_fn)(void (*)(void))GetProcAddress(u, "SystemParametersInfoForDpi");
+    p_metrics_for_dpi = (metrics_for_dpi_fn)(void (*)(void))GetProcAddress(u, "GetSystemMetricsForDpi");
+}
+
+/* GetSystemMetrics at the window's DPI, not the system's (UX review 39). */
+static int metric(int index)
+{
+    if (p_metrics_for_dpi) return p_metrics_for_dpi(index, (UINT)g_dpi);
+    return MulDiv(GetSystemMetrics(index), g_dpi, g_sys_dpi > 0 ? g_sys_dpi : 96);
 }
 
 static int window_dpi(HWND h)
@@ -7734,7 +7744,7 @@ static void kv_fit_cols(HWND lv, int cap)
         if (w > w0) w0 = w;
     }
     if (w0 > rc.right * cap / 100) w0 = rc.right * cap / 100;
-    int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? GetSystemMetrics(SM_CXVSCROLL) : 0;
+    int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? metric(SM_CXVSCROLL) : 0;
     ListView_SetColumnWidth(lv, 0, w0);
     int w1 = rc.right - w0 - bar;
     ListView_SetColumnWidth(lv, 1, w1 > S(40) ? w1 : S(40));
@@ -8422,7 +8432,11 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == IDOK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
-            if (!g_edit_name[0]) { MessageBeep(MB_ICONWARNING); return TRUE; }
+            if (!g_edit_name[wcsspn(g_edit_name, L" \t")]) { /* said, not only a beep (UX review 39) */
+                MessageBoxW(dlg, T(L"The name cannot be empty. Type one first."), APP_NAME, MB_ICONINFORMATION);
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                return TRUE;
+            }
             EndDialog(dlg, IDOK);
             return TRUE;
         }
@@ -9308,7 +9322,7 @@ static void lv_fit_all(HWND lv, int fill)
     int n = hd ? Header_GetItemCount(hd) : 0;
     RECT rc;
     GetClientRect(lv, &rc);
-    int room = rc.right - GetSystemMetrics(SM_CXVSCROLL), used = 0;
+    int room = rc.right - metric(SM_CXVSCROLL), used = 0;
     for (int i = 0; i < n; i++) {
         ListView_SetColumnWidth(lv, i, LVSCW_AUTOSIZE_USEHEADER);
         int w = ListView_GetColumnWidth(lv, i);
@@ -10081,7 +10095,8 @@ static int CALLBACK browse_cb(HWND hwnd, UINT msg, LPARAM lp, LPARAM data)
     return 0;
 }
 
-static char *pick_folder(HWND owner, const wchar_t *title)
+/* Windows' old folder tree, where the modern picker cannot be made. */
+static char *pick_folder_tree(HWND owner, const wchar_t *title, const wchar_t *start)
 {
     BROWSEINFOW bi;
     memset(&bi, 0, sizeof(bi));
@@ -10089,6 +10104,7 @@ static char *pick_folder(HWND owner, const wchar_t *title)
     bi.lpszTitle = title;
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     bi.lpfn = browse_cb;
+    bi.lParam = (LPARAM)start;
     PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
     if (!pidl) return NULL;
     wchar_t path[MAX_PATH * 4];
@@ -10096,6 +10112,82 @@ static char *pick_folder(HWND owner, const wchar_t *title)
     if (SHGetPathFromIDListEx(pidl, path, MAX_PATH * 4, 0)) out = narrow(path);
     CoTaskMemFree(pidl);
     return out;
+}
+
+/* A folder, chosen in Windows' own folder picker (the one Explorer's
+ * dialogs use, with a box to type or paste a path in), opened in start, or
+ * the nearest folder above it that is there; NULL start: where it was last
+ * (UX review 39). The prompt's first sentence is the title; the rest is
+ * shown in the dialog. NULL if nothing was chosen. */
+static char *pick_folder_at(HWND owner, const wchar_t *title, const wchar_t *start)
+{
+    wchar_t at[MAX_PATH * 4] = L"";
+    if (start && start[0]) {
+        swprintf(at, MAX_PATH * 4, L"%ls", start);
+        size_t n = wcslen(at);
+        if (n > 3 && at[n - 1] == L'\\') at[n - 1] = 0;
+        while (at[0]) {
+            DWORD a = GetFileAttributesW(at);
+            if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY)) break;
+            size_t len = wcslen(at);
+            wchar_t *cut = wcsrchr(at, L'\\');
+            if (!cut || cut[1] == 0) at[0] = 0;                 /* the top, and not there */
+            else if (cut > at && cut[-1] == L':') cut[1] = 0;   /* D:\folder becomes D:\ (the top) */
+            else *cut = 0;
+            if (wcslen(at) == len) at[0] = 0;
+        }
+    }
+    IFileOpenDialog *fd = NULL;
+    if (FAILED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **)&fd)) || !fd)
+        return pick_folder_tree(owner, title, at[0] ? at : NULL);
+    DWORD opts = 0;
+    IFileOpenDialog_GetOptions(fd, &opts);
+    IFileOpenDialog_SetOptions(fd, opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+    /* The title bar has room for a sentence; the rest goes under the folders. */
+    wchar_t head[300];
+    swprintf(head, 300, L"%ls", title ? title : L"");
+    const wchar_t *rest = NULL;
+    wchar_t *stop = wcsstr(head, L". ");
+    if (stop) {
+        stop[1] = 0;
+        rest = title + (stop - head) + 2;
+        while (*rest == L' ') rest++;
+    }
+    IFileOpenDialog_SetTitle(fd, head);
+    IFileOpenDialog_SetOkButtonLabel(fd, T(L"Choose this folder"));
+    if (rest && *rest) {
+        IFileDialogCustomize *cu = NULL;
+        if (SUCCEEDED(IFileOpenDialog_QueryInterface(fd, &IID_IFileDialogCustomize, (void **)&cu)) && cu) {
+            IFileDialogCustomize_AddText(cu, 1, rest);
+            IFileDialogCustomize_Release(cu);
+        }
+    }
+    if (at[0]) {
+        IShellItem *si = NULL;
+        if (SUCCEEDED(SHCreateItemFromParsingName(at, NULL, &IID_IShellItem, (void **)&si)) && si) {
+            IFileOpenDialog_SetFolder(fd, si);
+            IShellItem_Release(si);
+        }
+    }
+    char *out = NULL;
+    if (SUCCEEDED(IFileOpenDialog_Show(fd, owner))) {
+        IShellItem *res = NULL;
+        if (SUCCEEDED(IFileOpenDialog_GetResult(fd, &res)) && res) {
+            PWSTR p = NULL;
+            if (SUCCEEDED(IShellItem_GetDisplayName(res, SIGDN_FILESYSPATH, &p)) && p) {
+                out = narrow(p);
+                CoTaskMemFree(p);
+            }
+            IShellItem_Release(res);
+        }
+    }
+    IFileOpenDialog_Release(fd);
+    return out;
+}
+
+static char *pick_folder(HWND owner, const wchar_t *title)
+{
+    return pick_folder_at(owner, title, NULL);
 }
 
 static wchar_t g_label_buf[256];
@@ -10126,7 +10218,11 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         }
         if (LOWORD(wp) == IDOK) {
             GetDlgItemTextW(dlg, IDC_LABEL_EDIT, g_label_buf, 256);
-            if (!g_label_buf[0]) { MessageBeep(MB_ICONWARNING); return TRUE; }
+            if (!g_label_buf[wcsspn(g_label_buf, L" \t")]) { /* said, not only a beep (UX review 39) */
+                MessageBoxW(dlg, T(L"Type a name for the drive first, one you will recognise on its label."), APP_NAME, MB_ICONINFORMATION);
+                SetFocus(GetDlgItem(dlg, IDC_LABEL_EDIT));
+                return TRUE;
+            }
             g_label_encrypt = IsDlgButtonChecked(dlg, IDC_LABEL_ENCRYPT) == BST_CHECKED;
             g_label_hide = g_label_encrypt && IsDlgButtonChecked(dlg, IDC_LABEL_HIDE) == BST_CHECKED;
             GetDlgItemTextW(dlg, IDC_LABEL_LOCATION, g_label_location, 256);
@@ -13810,7 +13906,7 @@ static int relocate_source(const source_place *sp)
         }
         if (pressed >= PLACE_FOUND && pressed < PLACE_FOUND + places.n) chosen = _wcsdup(places.path[pressed - PLACE_FOUND]);
         else if (pressed == PLACE_PICK) {
-            char *f = pick_folder(g_main, T(L"Choose where this backup root is now."));
+            char *f = pick_folder_at(g_main, T(L"Choose where this backup root is now."), sp->path);
             if (!f) continue;
             chosen = widen(f);
             free(f);
@@ -14367,8 +14463,25 @@ static void add_disk(void)
     if (!n) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"No other drive is plugged in."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, ID_MENU_OTHER, T(L"Other folder..."));
+    /* Under the button that asked for it, so pressed from the keyboard it
+     * opens there too (UX review 39). From a menu: at the pointer while it
+     * is over the window, else near the window's top left. */
     POINT p;
-    GetCursorPos(&p);
+    RECT r;
+    HWND f = GetFocus();
+    int at_button = f && IsChild(g_main, f) &&
+                    (f == g_next_btn || GetDlgCtrlID(f) == ID_LOCAL_ADD || GetDlgCtrlID(f) == ID_ENC_DRIVE);
+    if (at_button && GetWindowRect(f, &r)) {
+        p.x = r.left;
+        p.y = r.bottom;
+    } else {
+        GetCursorPos(&p);
+        GetWindowRect(g_main, &r);
+        if (!PtInRect(&r, p)) {
+            p.x = r.left + S(48);
+            p.y = r.top + S(96);
+        }
+    }
     int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, p.x, p.y, 0, g_main, NULL);
     DestroyMenu(m);
     char *root = NULL;
@@ -16955,7 +17068,9 @@ static void find_drive_elsewhere(const drive_snap *d)
     wchar_t name[600], prompt[900];
     drive_name(d->label, d->location, name, 600);
     swprintf(prompt, 900, T(L"Choose the folder %ls is in now: the one that holds its BRODALF folder."), name);
-    char *root = pick_folder(g_main, prompt);
+    wchar_t *was = widen(d->root);
+    char *root = pick_folder_at(g_main, prompt, was);
+    free(was);
     if (!root) return;
     if (!is_brodalf_drive(root)) {
         wchar_t msg[1400], *w = widen(root);
@@ -19406,7 +19521,7 @@ static void local_fit_cols(void)
     RECT cr;
     GetClientRect(lv, &cr);
     int avail = cr.right - cr.left - S(2);
-    if (!(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL)) avail -= GetSystemMetrics(SM_CXVSCROLL);
+    if (!(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL)) avail -= metric(SM_CXVSCROLL);
     if (avail < S(240)) return;
     HDC dc = GetDC(lv);
     int need[6], pad = S(16);
@@ -21817,7 +21932,7 @@ static void status_bar_refresh(void)
     GetClientRect(g_status, &rc);
     int parts[4];
     parts[3] = -1;
-    parts[2] = rc.right - GetSystemMetrics(SM_CXVSCROLL) - wpart[3];
+    parts[2] = rc.right - metric(SM_CXVSCROLL) - wpart[3];
     parts[1] = parts[2] - wpart[2];
     parts[0] = parts[1] - wpart[1];
     if (parts[0] < S(120)) parts[0] = S(120);
@@ -22458,6 +22573,7 @@ static int warn_is_hidden(const wchar_t *key)
 
 static int g_warn_shown_idx[WARN_SHOWN];
 static int g_warn_rows; /* how many show now */
+static int g_warn_cut[WARN_SHOWN]; /* its words did not fit on its line: a click shows them all */
 
 static int warn_visible_count(void)
 {
@@ -22557,9 +22673,11 @@ static void warn_paint(HDC dc, const RECT *rc)
         int limit = g_warn_rc[r].right - S(8);
         RECT tr = {x, row.top, x + tw < limit ? x + tw : limit, row.bottom};
         draw_str(dc, g_font_semi, ui_text(), w->title, tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        g_warn_cut[r] = x + tw > limit || (w->text[0] && tr.right + S(40) >= limit);
         if (tr.right + S(40) < limit && w->text[0]) {
             RECT xr = {tr.right + S(10), row.top, limit, row.bottom};
             draw_str(dc, g_font, ui_text(), w->text, xr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            if (text_w(dc, g_font, w->text) > xr.right - xr.left) g_warn_cut[r] = 1;
         }
         if (!IsRectEmpty(&g_warn_x[r])) {
             RECT xr = g_warn_x[r];
@@ -22612,7 +22730,8 @@ static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         GetCursorPos(&p);
         ScreenToClient(hwnd, &p);
         int hand = !IsRectEmpty(&g_warn_more) && PtInRect(&g_warn_more, p);
-        for (int i = 0; i < g_warn_rows && !hand; i++) hand = !IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p);
+        for (int i = 0; i < g_warn_rows && !hand; i++)
+            hand = (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p)) || (g_warn_cut[i] && PtInRect(&g_warn_rc[i], p));
         if (hand) {
             SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_HAND));
             return TRUE;
@@ -22630,6 +22749,16 @@ static LRESULT CALLBACK warn_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!IsRectEmpty(&g_warn_x[i]) && PtInRect(&g_warn_x[i], p) && g_nwarn_hidden < 32) {
                 wcscpy(g_warn_hidden[g_nwarn_hidden++], g_warns[g_warn_shown_idx[i]].key);
                 layout();
+                return 0;
+            }
+        /* A warning cut short on its line: all of it, on a click as well as
+         * in its tooltip (UX review 39). */
+        for (int i = 0; i < g_warn_rows; i++)
+            if (g_warn_cut[i] && PtInRect(&g_warn_rc[i], p)) {
+                const warn_item *w = &g_warns[g_warn_shown_idx[i]];
+                wchar_t all[COUNT_OF(w->title) + COUNT_OF(w->text) + 4];
+                swprintf(all, COUNT_OF(all), L"%ls\n\n%ls", w->title, w->text);
+                MessageBoxW(g_main, all, APP_NAME, w->tone == TONE_BAD ? MB_ICONERROR : w->tone == TONE_WARN ? MB_ICONWARNING : MB_ICONINFORMATION);
                 return 0;
             }
         return 0;

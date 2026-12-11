@@ -4532,11 +4532,11 @@ static DWORD WINAPI worker(LPVOID arg)
         format_bytes(st.bytes_hashed, size, 64);
         wchar_t c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP], c4[COUNT_CAP], c5[COUNT_CAP];
         if (j->in_use_only)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from the shadow copy: %ls new, %ls changed; %ls read."),
+            swprintf(j->summary, SUMMARY_LEN, T(L"Files in use read from a snapshot: %ls new, %ls changed; %ls read."),
                      count_str(st.files_new, c1), count_str(st.files_changed, c2), size);
         else
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %ls files. Since the last scan: %ls new, %ls changed, %ls moved or renamed, %ls deleted; %ls read."),
-                     j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
+                     j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
@@ -5183,7 +5183,7 @@ static void set_busy(int busy)
  * what holds up a shutdown, and for the note after one cut a job short. */
 static const wchar_t *g_job_doing[] = {N_(L"Looking for BRODALF drives..."), N_(L"Scanning your backup roots..."),
                                        N_(L"Backing up..."), N_(L"Checking every copy on the drive..."), N_(L"Restoring..."),
-                                       N_(L"Checking copies not checked lately..."), N_(L"Reading files that are in use from a shadow copy..."),
+                                       N_(L"Checking copies not checked lately..."), N_(L"Reading files that are in use from a snapshot..."),
                                        N_(L"Compressing the copies on the drive..."), N_(L"Testing the drive..."),
                                        N_(L"Saving your changes and updating the figures...")};
 
@@ -5215,7 +5215,7 @@ static void start_next_job(void)
     /* A job of its own ends the offer to read back the last backup; a
      * save of a change made in the window does not. */
     if (j->kind != JOB_REFRESH) show_read_back(0);
-    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking for silent damage: reading every file again...")
+    const wchar_t *what = j->kind == JOB_SCAN && j->bitrot      ? T(L"Checking files for damage that shows no error: reading every file again...")
                           : j->kind == JOB_COMPRESS && !j->compress_on ? T(L"Making the copies on the drive whole again...")
                           : j->kind == JOB_REFRESH && j->pr ? T(L"Working out what to back up...")
                           : j->kind == JOB_REFRESH && !j->saving ? T(L"Updating the figures for your drives and files...")
@@ -8176,7 +8176,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              (long long)ms.copies_never_read);
     if (ms.catalog_revision) {
         format_time_ms(ms.catalog_written_ms, when, 64);
-        wadd(t, T(L"%ls    Database copy on it: revision %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
+        wadd(t, T(L"%ls    Database copy on it: version %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
     }
     if (ms.catalog_failed_ms) {
         format_time_ms(ms.catalog_failed_ms, when, 64);
@@ -8302,7 +8302,7 @@ static void drive_form(HWND lv, const drive_snap *d)
                        (long long)ms.copies_never_read);
             if (ms.catalog_revision) {
                 format_time_ms(ms.catalog_written_ms, when, 64);
-                kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Revision %lld, written %ls"), (long long)ms.catalog_revision, when);
+                kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Version %lld of the database, written %ls"), (long long)ms.catalog_revision, when);
             } else
                 kv_row(lv, KV_FACT, T(L"Database copy"), L"%ls", T(L"None known: the next backup to it puts one there"));
             if (ms.catalog_failed_ms) {
@@ -8743,9 +8743,9 @@ static void update_drives_label(void)
                 swprintf(w->title, 200, TN(n, L"%lld file in your backup roots changed without its date changing",
                                            L"%lld files in your backup roots changed without their dates changing"), n);
                 swprintf(w->text, 900, L"%ls",
-                         TN(n, L"The check for silent damage found it changed although its size and time did not: damage, or a program that keeps its "
+                         TN(n, L"The damage check found it changed although its size and time did not: damage, or a program that keeps its "
                                L"dates? Back up this version if the change is yours, or restore the good copy from a backup drive.",
-                            L"The check for silent damage found them changed although their size and time did not: damage, or a program that keeps "
+                            L"The damage check found them changed although their size and time did not: damage, or a program that keeps "
                             L"their dates? Back up the new versions of the changes that are yours, and restore the good copies of the others."));
                 warn_button(w, 0, WA_DAMAGED, 0, L"%ls", TN(n, L"Show it", L"Show them"));
             }
@@ -9146,7 +9146,7 @@ static void risk_fill(HWND dlg)
     }
     if (st.deleted_kept || st.old_versions_kept) {
         size_t len = wcslen(text);
-        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the target) and %lld older versions (%lld short)."),
+        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the goal) and %lld older versions (%lld short)."),
                  (long long)st.deleted_kept, (long long)st.deleted_short, (long long)st.old_versions_kept, (long long)st.old_versions_short);
     }
     SetDlgItemTextW(dlg, IDC_RISK_SUMMARY, text);
@@ -9230,7 +9230,7 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (s == BD_OK) s = ui_save();
             if (s != BD_OK) {
                 wchar_t *e = engine_words(g_cat);
-                MessageBoxW(dlg, e ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
+                MessageBoxW(dlg, e ? e : T(L"Could not change the goal."), APP_NAME, MB_ICONWARNING);
                 free(e);
                 return TRUE;
             }
@@ -9588,7 +9588,7 @@ static void table_damaged(HWND lv)
                     t.rows ? T(L"These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a "
                              L"program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this "
                              L"version. If not, press Restore the good copy... to get the copy on your drives back.")
-                           : T(L"Tools > Check for silent damage... reads every file again to look for them."));
+                           : T(L"Tools > Check files for damage... reads every file again to look for them."));
 }
 
 static void table_conflicts(HWND lv)
@@ -9973,7 +9973,7 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
         break;
     case JOB_SCAN:
         swprintf(out, cap, TN(n, L"%ls finished with %lld problem.", L"%ls finished with %lld problems."),
-                 j->bitrot ? T(L"Check for silent damage") : T(L"Scan"), n);
+                 j->bitrot ? T(L"Check files for damage") : T(L"Scan"), n);
         break;
     case JOB_CHECK:
         swprintf(out, cap, TN(n, L"Check finished with %lld problem.", L"Check finished with %lld problems."), n);
@@ -11829,14 +11829,14 @@ static int locked_message(const wchar_t *root, int64_t id)
         drive_name(o.label, o.location, name, 600);
         swprintf(head, 900, T(L"%ls is locked by BitLocker: unlock it in Explorer"), name);
         swprintf(content, 900, T(L"It is plugged in at %ls, but BRODALF cannot read anything on it until it is unlocked. Its copies "
-                                 L"are not touched. Unlock it with its password or recovery key, and BRODALF reads it as soon as it is."),
+                                 L"are not touched. Unlock it with its password or BitLocker recovery key, and BRODALF reads it as soon as it is."),
                  root);
     } else {
         swprintf(head, 900, T(L"The disk at %ls is locked by BitLocker: unlock it in Explorer"), root);
-        wcscpy(content, T(L"BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or recovery key, "
+        wcscpy(content, T(L"BRODALF cannot read anything on it until it is unlocked. Unlock it with its password or BitLocker recovery key, "
                           L"and BRODALF looks at it as soon as it is."));
     }
-    TASKDIALOG_BUTTON b[1] = {{670, T(L"Unlock it in Explorer\nExplorer asks for its password or recovery key.")}};
+    TASKDIALOG_BUTTON b[1] = {{670, T(L"Unlock it in Explorer\nExplorer asks for its password or BitLocker recovery key.")}};
     locked_wait w = {root8, root, 0};
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -11921,10 +11921,9 @@ static int damaged_id_ui(const char *root8)
     swprintf(head, cap, T(L"The drive ID file on %ls is damaged"), w ? w : L"");
     const wchar_t *content =
              T(L"BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is "
-               L"damaged: cut short as it was written, for example by a power cut, or spoiled. So BRODALF cannot tell which drive "
-               L"this is, and does not use the disk.\n\nTo set the disk up again, BRODALF first moves the damaged file aside, as "
-               L"BRODALF.media.damaged. It is kept, not deleted, and nothing else on the disk is touched. Then you say which of "
-               L"your drives the disk is, and its copies on it keep counting, or set it up as a new drive.");
+               L"damaged, for example by a power cut as it was written, so BRODALF does not use the disk.\n\nTo set it up again, "
+               L"BRODALF renames the damaged file to BRODALF.media.damaged and keeps it; nothing else on the disk is touched. Then "
+               L"you say which of your drives it is, so its copies keep counting, or set it up as a new drive.");
     TASKDIALOG_BUTTON b[2] = {
         {4340, T(L"Move it aside and set the disk up again\nThe file is renamed and kept. The copies on the disk stay where they are.")},
         {4341, T(L"Not now\nThe disk is left as it is.")},
@@ -12233,20 +12232,20 @@ static int offer_drive_database(int64_t id)
     format_time_ms(dc.written_ms, written, 64);
     format_time_ms(dc.open_saved_ms, saved, 64);
     if (dc.newer || dc.other_copy) {
-        swprintf(content, 2000, T(L"%ls holds a newer copy of this database: revision %lld, written to the drive %ls. The open database "
-                                L"is revision %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
+        swprintf(content, 2000, T(L"%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database "
+                                L"is version %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
                                 L"drive that missed the last backups. Then backups made since are only in the drive's copy, and a "
                                 L"restore from the open one misses them."),
                  name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.other_copy) /* whatever its revision: its number does not tell */
-            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: revision %lld, written to the "
-                                    L"drive %ls. The open database is revision %lld, saved %ls.\n\nAnother copy of this database "
+            swprintf(content, 2000, T(L"%ls holds a copy of this database that the open one did not save: version %lld, written to the "
+                                    L"drive %ls. The open database is version %lld, saved %ls.\n\nAnother copy of this database "
                                     L"was used and backed up to this drive, for example the one used before the open one was "
                                     L"recovered from an older drive. Backups made with that copy are only in the drive's copy, and a "
                                     L"restore from the open one misses them."),
                      name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.separate)
-            wcsncat(content, T(L"\n\nThe drive also holds two different copies of that revision: two copies of this database were used "
+            wcsncat(content, T(L"\n\nThe drive also holds two different copies of that version: two copies of this database were used "
                                L"separately."), 1999 - wcslen(content));
         TASKDIALOG_BUTTON b[2] = {
             {4200, T(L"Recover from this drive\nBRODALF copies its database to this PC and opens it in place of the one open now. "
@@ -12270,7 +12269,7 @@ static int offer_drive_database(int64_t id)
         int pressed = 4201;
         if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path);
     } else {
-        swprintf(content, 2000, T(L"%ls holds two different copies of this database at revision %lld: two copies of it were used "
+        swprintf(content, 2000, T(L"%ls holds two different copies of version %lld of this database: two copies of it were used "
                                 L"separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups "
                                 L"the other does not know of.\n\nBoth stay on the drive; nothing was overwritten. To see what the "
                                 L"other one holds, use File > Recover the database from a backup drive... and choose that drive."),
@@ -12753,10 +12752,9 @@ static void settings_command(int cmd)
         if (on &&
             ask_verbs(g_main, T(L"Back up to several drives at once?\n\nWhen you back up to every plugged-in drive, BRODALF then reads "
                                 L"each file once and writes it to all of them at the same time. With two or more drives that is "
-                                L"quicker than one drive after another.\n\nWhat it means for your PC: it works harder while the "
-                                L"backup runs. The USB ports, memory and processor are shared by every drive at once, so other "
-                                L"programs may be slower, and the backup goes at the pace of the slowest drive.\n\nWhen it is off "
-                                L"(as it starts), drives are backed up one after another."),
+                                L"quicker, but your PC works harder while it runs: other programs may be slower, and the backup "
+                                L"goes at the pace of the slowest drive.\n\nWhen it is off (as it starts), drives are backed up one "
+                                L"after another."),
                       MB_ICONQUESTION | MB_YESNO, T(L"Back up to several at once"), T(L"Cancel")) != IDYES)
             return;
         if (bd_option_set(g_cat, "parallel_copies", on) == BD_OK && ui_save() == BD_OK)
@@ -12946,7 +12944,7 @@ static int settings_apply(HWND dlg)
         bd_status s = bd_target_set(g_cat, &t);
         if (s != BD_OK) {
             wchar_t *e = engine_words(g_cat);
-            MessageBoxW(dlg, e && e[0] ? e : T(L"Could not change the target."), APP_NAME, MB_ICONWARNING);
+            MessageBoxW(dlg, e && e[0] ? e : T(L"Could not change the goal."), APP_NAME, MB_ICONWARNING);
             free(e);
             return 0;
         }
@@ -16334,7 +16332,7 @@ static bd_status run_shadow(job *j)
     wchar_t *whash = widen(hash);
     swprintf(params, MAX_PATH * 2 + 160, L"--shadow-copy \"%ls\" \"%ls\" %ls", out, list, whash ? whash : L"");
     free(whash);
-    post_text(WM_APP_LOG, T(L"Asking Windows for administrator permission to take a shadow copy..."));
+    post_text(WM_APP_LOG, T(L"Asking Windows for administrator permission to take a snapshot of files in use..."));
     SHELLEXECUTEINFOW sei;
     memset(&sei, 0, sizeof(sei));
     sei.cbSize = sizeof(sei);
@@ -16350,7 +16348,7 @@ static bd_status run_shadow(job *j)
             swprintf(j->summary, SUMMARY_LEN, T(L"Without administrator permission the files in use stay as they were last backed up."));
             return BD_OK;
         }
-        swprintf(j->summary, SUMMARY_LEN, T(L"Could not start the shadow copy helper (Windows error %lu)."), (unsigned long)err);
+        swprintf(j->summary, SUMMARY_LEN, T(L"Could not start the snapshot helper (Windows error %lu)."), (unsigned long)err);
         return BD_ERR_IO;
     }
     WaitForSingleObject(sei.hProcess, INFINITE);
@@ -16386,12 +16384,12 @@ static bd_status run_shadow(job *j)
     }
     if (!got) {
         wchar_t *e = widen(err);
-        swprintf(j->summary, SUMMARY_LEN, T(L"The shadow copy did not work: %ls"), e && *e ? e : T(L"no reason was given (see the app log)"));
+        swprintf(j->summary, SUMMARY_LEN, T(L"The snapshot did not work: %ls"), e && *e ? e : T(L"no reason was given (see the app log)"));
         free(e);
         return BD_OK;
     }
     j->in_use = got;
-    swprintf(j->summary, SUMMARY_LEN, T(L"Read %d of %d files in use from a shadow copy. Scanning them now."), got, total);
+    swprintf(j->summary, SUMMARY_LEN, T(L"Read %d of %d files in use from a snapshot. Scanning them now."), got, total);
     return BD_OK;
 }
 
@@ -16445,19 +16443,19 @@ static void show_in_use(int say_none, const job *after)
     if (offer) {
         wadd(&msg, L"%ls",
              TN(l.n, L"\nYou can close the program that has it open (an email program often keeps its mail files open) and scan "
-                     L"again. Or Windows can take a shadow copy of the drive, a snapshot no program holds open, and BRODALF can read "
-                     L"it from that. Windows will ask for administrator permission.\n\nRead it from a shadow copy now?",
+                     L"again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read "
+                     L"it from that. Windows will ask for administrator permission.\n\nRead it from a snapshot now?",
                 L"\nYou can close the program that has them open (an email program often keeps its mail files open) and scan "
-                L"again. Or Windows can take a shadow copy of the drive, a snapshot no program holds open, and BRODALF can read "
-                L"them from that. Windows will ask for administrator permission.\n\nRead them from a shadow copy now?"));
+                L"again. Or Windows can take a snapshot of the files in use, which no program holds open, and BRODALF can read "
+                L"them from that. Windows will ask for administrator permission.\n\nRead them from a snapshot now?"));
     } else {
         wadd(&msg, L"%ls",
-             TN(l.n, L"\nThe shadow copy could not read it either. Close the program that has it open, then press Scan now, "
+             TN(l.n, L"\nThe snapshot could not read it either. Close the program that has it open, then press Scan now, "
                      L"and Back up if you were backing up.",
-                L"\nThe shadow copy could not read them either. Close the program that has them open, then press Scan now, "
+                L"\nThe snapshot could not read them either. Close the program that has them open, then press Scan now, "
                 L"and Back up if you were backing up."));
     }
-    int yes = offer ? ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO, TN(l.n, L"Read it from a shadow copy", L"Read them from a shadow copy"),
+    int yes = offer ? ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO, TN(l.n, L"Read it from a snapshot", L"Read them from a snapshot"),
                                 T(L"Not now")) == IDYES
                     : (MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION), 0);
     free(msg.p);
@@ -16540,7 +16538,7 @@ static void fill_storage_menus(void)
     AppendMenuW(g_menu_local, MF_STRING, ID_M_ADD_DISK, T(L"Set up an external or removable drive..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_ADD_PLACE, T(L"Add an extra place for starred files..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_BACKUP_ALL, T(L"Back up to every plugged-in drive"));
-    AppendMenuW(g_menu_local, MF_STRING, ID_M_DRIVES, T(L"All drives..."));
+    AppendMenuW(g_menu_local, MF_STRING, ID_M_DRIVES, T(L"Drives..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_STATUS_ALL, T(L"Status of every drive..."));
     AppendMenuW(g_menu_local, MF_STRING, ID_M_RISK, T(L"Files at risk, and which drive to plug in..."));
 }
@@ -16579,7 +16577,7 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(g_menu_view, MF_STRING, ID_M_LARGEST, T(L"Lar&gest files..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_VERSIONS, T(L"Older &versions using the most space..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_DELETED, T(L"Deleted f&iles..."));
-    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the check for silent damage)..."));
+    AppendMenuW(g_menu_view, MF_STRING, ID_M_DAMAGED, T(L"Da&maged files (found by the damage check)..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_IN_USE, T(L"Files that were in &use at the last scan..."));
     AppendMenuW(g_menu_view, MF_STRING, ID_M_CONFLICTS, T(L"Files t&he last restore left alone..."));
     AppendMenuW(g_menu_view, MF_SEPARATOR, 0, NULL);
@@ -16600,9 +16598,9 @@ static void create_menu_bar(HWND hwnd)
     AppendMenuW(bar, MF_POPUP, (UINT_PTR)g_menu_view, T(L"&View"));
 
     HMENU tools = CreatePopupMenu();
-    AppendMenuW(tools, MF_STRING, ID_M_ADD_FOLDER, T(L"&Add a backup root..."));
+    AppendMenuW(tools, MF_STRING, ID_M_ADD_FOLDER, T(L"&Add backup root..."));
     menu_keyed(tools, ID_M_SCAN, T(L"S&can the backup roots for changes now"), 0, 0, L"F5");
-    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"C&heck for silent damage: read every file again..."));
+    AppendMenuW(tools, MF_STRING, ID_M_BITROT, T(L"C&heck files for damage: read every file again..."));
     AppendMenuW(tools, MF_STRING, ID_M_RELOCATE, T(L"Change &where a backup root is..."));
     AppendMenuW(tools, MF_SEPARATOR, 0, NULL);
     menu_keyed(tools, ID_M_BACKUP, T(L"Back &up..."), 1, 0, L"B");
@@ -17043,12 +17041,11 @@ static void compress_drive_ui(int64_t id)
         MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION);
         yes = 0;
     } else {
-        wadd(&msg, T(L"Windows can compress the copies on %ls with its own file compression. They stay ordinary files that any "
-                   L"Windows PC reads without BRODALF; they just take less room on the drive.\n\n"
-                   L"Documents and similar files often shrink to half their size or less. Photos, videos, music and zipped "
-                   L"files are compressed already and barely shrink.\n\n"
-                   L"Compressing takes about as long as reading and writing every copy on the drive, and later backups to it "
-                   L"are a little slower. You can turn it off again here.\n\nCompress the copies on this drive now?"), name);
+        wadd(&msg, T(L"Windows can compress the copies on %ls. They stay ordinary files that any Windows PC reads without "
+                   L"BRODALF, and take less room on the drive.\n\nDocuments often shrink to half their size or less; photos, "
+                   L"videos, music and zipped files barely shrink.\n\nCompressing takes about as long as reading and writing "
+                   L"every copy on the drive, and later backups to it are a little slower. You can turn it off again here."
+                   L"\n\nCompress the copies on this drive now?"), name);
         yes = ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, T(L"Compress"), T(L"Cancel")) == IDYES;
     }
     free(msg.p);
@@ -17326,7 +17323,7 @@ static void menu_command(int cmd)
  * good ones. */
 static void cmd_bitrot(void)
 {
-    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nChecking for silent damage reads every file in your backup roots again and "
+    if (ask_verbs(g_main, T(L"Look for damaged files on this PC?\n\nChecking for damage that shows no error reads every file in your backup roots again and "
                             L"compares it with its checksum, to find files that changed although their size and time did not. It takes "
                             L"as long as the first scan did. Nothing is changed or backed up."),
                   MB_ICONQUESTION | MB_YESNO, T(L"Start the check"), T(L"Cancel")) != IDYES)
@@ -17712,9 +17709,9 @@ static void later_warnings(void)
                      g_in_use_note.n);
             swprintf(w->text, 900,
                      g_in_use_note.shadow_tried
-                         ? TN(g_in_use_note.n, L"%ls (%ls). The shadow copy could not read it either. Close the program that has it open, "
+                         ? TN(g_in_use_note.n, L"%ls (%ls). The snapshot could not read it either. Close the program that has it open, "
                                                L"then scan again.",
-                              L"%ls (%ls in all). The shadow copy could not read them either. Close the program that has them open, "
+                              L"%ls (%ls in all). The snapshot could not read them either. Close the program that has them open, "
                               L"then scan again.")
                          : TN(g_in_use_note.n, L"%ls (%ls). Close the program that has it open and scan again, or read it from a shadow "
                                                L"copy of the drive: Windows asks for administrator permission.",
@@ -17722,7 +17719,7 @@ static void later_warnings(void)
                               L"copy of the drive: Windows asks for administrator permission."),
                      g_in_use_note.names, size);
             if (!g_in_use_note.shadow_tried)
-                warn_button(w, 0, WA_IN_USE_SHADOW, 0, L"%ls", TN(g_in_use_note.n, L"Read it from a shadow copy", L"Read them from a shadow copy"));
+                warn_button(w, 0, WA_IN_USE_SHADOW, 0, L"%ls", TN(g_in_use_note.n, L"Read it from a snapshot", L"Read them from a snapshot"));
             warn_button(w, g_in_use_note.shadow_tried ? 0 : 1, WA_IN_USE_QUIET, 0, L"%ls", T(L"Don't show this again"));
         }
     }
@@ -21140,7 +21137,7 @@ static void db_more(void)
     AppendMenuW(m, MF_STRING, ID_DB_LARGEST, T(L"Largest files..."));
     AppendMenuW(m, MF_STRING, ID_DB_VERSIONS, T(L"Older versions..."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING, ID_DB_BITROT, T(L"Check for silent damage..."));
+    AppendMenuW(m, MF_STRING, ID_DB_BITROT, T(L"Check files for damage..."));
     AppendMenuW(m, MF_STRING | (root_count() > 0 ? 0 : MF_GRAYED), ID_DB_RELOCATE, T(L"Change where a backup root is..."));
     AppendMenuW(m, MF_STRING, ID_DB_EXPORT, T(L"Export the list (CSV)..."));
     RECT r;
@@ -21586,9 +21583,9 @@ static void header_bars_refresh(void)
         if (b->files_done > b->files_read_back) {
             tip_line(b->tip, 600,
                      TN(b->files_done - b->files_read_back,
-                        L"Written, not read back yet (striped): %lld file (%ls). Its checksum was right as it was written; "
+                        L"Written, not read back yet (the hatched part of the bar): %lld file (%ls). Its checksum was right as it was written; "
                         L"Check drive... reads it back from the drive, best after the drive was unplugged and plugged in again.",
-                        L"Written, not read back yet (striped): %lld files (%ls). Their checksums were right as they were "
+                        L"Written, not read back yet (the hatched part of the bar): %lld files (%ls). Their checksums were right as they were "
                         L"written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged "
                         L"in again."),
                      (long long)(b->files_done - b->files_read_back), t);
@@ -24368,7 +24365,7 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             {T(L"Budget.xlsx"), T(L"Only an older version is backed up; the next backup copies it.")},
             {T(L"Holiday.jpg"), T(L"Its copy on the plugged-in drive is missing or damaged; back up again to fix it.")},
             {T(L"Old plan.docx"), T(L"Name struck through: gone from its folder; its copies are still kept.")},
-            {T(L"Song.mp3"), T(L"The check for silent damage found it changed while its size and time stayed the same.")},
+            {T(L"Song.mp3"), T(L"The damage check found it changed while its size and time stayed the same.")},
             {T(L"Photos"), T(L"A folder: how many files in it have a good copy on a plugged-in drive.")},
             {T(L"Passport.pdf"), T(L"Star: also copied to your extra places. Lock: encrypted wherever it is copied.")},
         };
@@ -24397,9 +24394,15 @@ static INT_PTR CALLBACK legend_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
         }
         ListView_SetColumnWidth(lv, 0, LVSCW_AUTOSIZE_USEHEADER); /* as wide as it is, less its scroll bar */
-        SetDlgItemTextW(dlg, IDC_LEGEND_TEXT, T(L"Each file and folder shows its name, its state, the drives its copies are on (in grey when "
-                                                L"not plugged in), when it was changed, its type and its size. Point at a name for all of it "
-                                                L"in words; a file's versions are in its details."));
+        /* "Read back" is used all over the app: said once here (UX review 40). */
+        wchar_t intro[1600];
+        swprintf(intro, 1600, L"%ls %ls",
+                 T(L"Each file and folder shows its name, its state, the drives its copies are on (in grey when "
+                   L"not plugged in), when it was changed, its type and its size. Point at a name for all of it "
+                   L"in words; a file's versions are in its details."),
+                 T(L"A copy that is read back was read from its drive again after it was written, and was as written."));
+        SetDlgItemTextW(dlg, IDC_LEGEND_TEXT, intro);
+        fit_dialog_text(dlg);
         SetFocus(GetDlgItem(dlg, IDCANCEL));
         return FALSE;
     }
@@ -26348,7 +26351,7 @@ static int pick_found(const found_list *l)
         wchar_t when[64], ago[64], rev[64], *wp = widen(l->items[i].path);
         format_time_ms(l->items[i].saved_ms, when, 64);
         format_ago_ms(l->items[i].saved_ms, ago, 64);
-        if (l->items[i].revision > 0) swprintf(rev, 64, T(L"revision %lld"), (long long)l->items[i].revision);
+        if (l->items[i].revision > 0) swprintf(rev, 64, T(L"version %lld of the database"), (long long)l->items[i].revision);
         else swprintf(rev, 64, T(L"saved by BRODALF 0.6 or older"));
         swprintf(text[i], MAX_PATH * 2 + 160, T(L"Database saved %ls, %ls (%ls)\n%ls"), when, ago, rev, wp ? wp : L"");
         free(wp);
@@ -26669,10 +26672,10 @@ static int recover_copy(const char *path)
             wchar_t when[64], msg[1400], *wp = widen(rp.paths[used]);
             format_time_ms(rp.saved[used], when, 64);
             swprintf(msg, 1400, TN(used - start, L"The newest copy of your database is damaged, so BRODALF opened the next older one, from "
-                                                 L"another drive: revision %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved "
+                                                 L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved "
                                                  L"is not in it. The next scan and backup catch up.",
                                    L"The newest copies of your database are damaged, so BRODALF opened the newest one that opens, from "
-                                   L"another drive: revision %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved is not in it. "
+                                   L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved is not in it. "
                                    L"The next scan and backup catch up."),
                      (long long)rp.revs[used], when, wp ? wp : L"");
             free(wp);
@@ -26681,10 +26684,10 @@ static int recover_copy(const char *path)
             wchar_t when[64], msg[900];
             format_time_ms(rp.saved[used], when, 64);
             swprintf(msg, 900, TN(used - start, L"The newest copy of your database on the drive is damaged, so BRODALF opened the next older one: "
-                                                L"revision %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
+                                                L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
                                                 L"The next scan and backup catch up.",
                                   L"The newest copies of your database on the drive are damaged, so BRODALF opened the newest one that "
-                                  L"opens: revision %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
+                                  L"opens: version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
                                   L"The next scan and backup catch up."),
                      (long long)rp.revs[used], when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);

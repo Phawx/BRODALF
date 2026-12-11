@@ -13,6 +13,8 @@
 # and two virtual disks under C:\BrodalfVHD, both left unplugged:
 #   red.vhdx    a backup drive (R:), backed up to, then unplugged
 #   spare.vhdx  a disk BRODALF has never seen (N:)
+#   tiny.vhdx   the only drive of Waiting questions.brodalf (T:), smaller
+#               than a file in it
 # After the backups, 40 photos change, two letters are deleted, a file is
 # damaged in place and a large video is added, so there is something to
 # back up and something to warn about.
@@ -144,4 +146,30 @@ Set-Content -Path (Join-Path $VhdDir "attach-new.txt") -Encoding Ascii -Value @(
     "select vdisk file=`"$spare`"", "attach vdisk", "select partition 1", "assign letter=N noerr")
 Set-Content -Path (Join-Path $VhdDir "detach-new.txt") -Encoding Ascii -Value @(
     "select vdisk file=`"$spare`"", "detach vdisk noerr")
+# ---- A database for the questions that wait in the warning bar ----------------
+# One backup root with a file bigger than its only drive, a tiny virtual disk
+# at T: (left unplugged). The screenshot run holds a file in it open and adds
+# a link to a folder outside it, then scans and backs up.
+$tiny = Join-Path $VhdDir "tiny.vhdx"
+if (Test-Path $tiny) { Remove-Item -Force $tiny }
+Diskpart "create-tiny.txt" @(
+    "create vdisk file=`"$tiny`" maximum=40 type=expandable",
+    "select vdisk file=`"$tiny`"", "attach vdisk", "create partition primary",
+    "format fs=ntfs quick label=`"TINY`"", "assign letter=T")
+Set-Content -Path (Join-Path $VhdDir "attach-tiny.txt") -Encoding Ascii -Value @(
+    "select vdisk file=`"$tiny`"", "attach vdisk", "select partition 1", "assign letter=T noerr")
+Set-Content -Path (Join-Path $VhdDir "detach-tiny.txt") -Encoding Ascii -Value @(
+    "select vdisk file=`"$tiny`"", "detach vdisk noerr")
+for ($i = 0; $i -lt 40 -and -not (Test-Path "T:\"); $i++) { Start-Sleep -Milliseconds 500 }
+if (-not (Test-Path "T:\")) { throw "T: did not appear" }
+$waiting = Join-Path $Root "Waiting\Files"
+New-File "$waiting\Notes.txt" 4KB
+New-File "$waiting\Open all day.xlsx" 30KB
+New-File "$waiting\Big video.mp4" 64MB
+$WaitingDb = Join-Path $Root "Waiting questions.brodalf"
+Run-Cli @("new", $WaitingDb, $waiting)
+Run-Cli @("scan", $WaitingDb) @(0, 2)
+Run-Cli @("drive", $WaitingDb, "T:\", "Tiny", "--location", "On the desk")
+Diskpart "detach-tiny-now.txt" @("select vdisk file=`"$tiny`"", "detach vdisk")
+
 Write-Host "Sample database ready: $Db"

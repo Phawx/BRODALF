@@ -589,6 +589,7 @@ static class Shots {
             k.SetValue("LastCatalog", lastDb, RegistryValueKind.String);
             k.DeleteValue("Interrupted", false);
             k.DeleteValue("OpenLast", false); // asks which database at start, unless a phase says not to
+            k.DeleteValue("AskInUse", false); // files in use are shown after a scan (the warning bar's own button turns it off)
         }
         try { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\BRODALF\IgnoredDisks"); } catch (Exception) { }
     }
@@ -1210,6 +1211,10 @@ static class Shots {
         //    plugged in (as on a new PC): everything is faded, and each file
         //    says which drives hold it. Then the red drive is plugged in.
         NoLocalData();
+
+        // 6. The three questions that wait in the warning bar after a scan
+        //    or a backup, on a database of their own.
+        WaitingQuestions();
     }
 
     static void SampleDatabase() {
@@ -1997,29 +2002,193 @@ static class Shots {
         });
     }
 
+    // Answer what Back up to every drive asks before it starts: the
+    // passphrase, and go ahead on its warnings.
+    static void BackupQuestions(string name) {
+        IntPtr d = WaitDialog(10000, IntPtr.Zero);
+        for (int i = 1; i <= 4 && d != IntPtr.Zero; i++) {
+            IntPtr edit = N.GetDlgItem(d, Id("IDC_PASS_EDIT"));
+            if (edit != IntPtr.Zero && N.GetDlgItem(d, Id("IDC_PASS_EDIT2")) == IntPtr.Zero) {
+                Shot(d, name + "-passphrase");
+                SetText(edit, pass);
+                Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
+            } else if (IsTaskDialog(d)) {
+                Shot(d, name + "-question-" + i);
+                GoAhead(d, 620); // Back up anyway
+            } else {
+                Shot(d, name + "-question-" + i);
+                Yes(d, true);
+            }
+            if (!WaitGone(d, 5000)) Fail(name + ": a question did not close when answered");
+            d = NextDialogOrBusy(3000);
+        }
+    }
+
+    // ---- The questions that wait in the warning bar ---------------------------
+    //
+    // Files in use, links to folders no backup root holds, and files bigger
+    // than every drive come back in the warning bar after a scan or backup
+    // (UX review 17). make-sample.ps1 makes "Waiting questions.brodalf" for
+    // them: one backup root, Waiting\Files, with a file bigger than its only
+    // drive, a small virtual disk at T:. Here a file in it is held open and
+    // a link to a folder outside it is made; the scan must then put up the
+    // first two, and a backup to T: the third, and their buttons must put
+    // them away.
+    static void WaitingQuestions() {
+        string here = Path.GetDirectoryName(db);
+        string wdb = Path.Combine(here, "Waiting questions.brodalf");
+        string files = Path.Combine(here, @"Waiting\Files");
+        string outside = @"C:\BrodalfOutside";
+        string link = Path.Combine(files, "Shared");
+        if (!File.Exists(wdb)) { Fail("there is no " + wdb + " (make-sample.ps1 makes it)"); return; }
+        Phase("questions-that-wait-in-the-warning-bar", delegate {
+            FileStream held = null;
+            try {
+                Directory.CreateDirectory(outside);
+                File.WriteAllText(Path.Combine(outside, "Shared notes.txt"), "kept outside every backup root");
+                if (!Directory.Exists(link)) Junction(link, outside);
+                // Rewritten and kept open with no sharing, as a program that
+                // keeps its file locked does: the scan cannot read it.
+                held = new FileStream(Path.Combine(files, "Open all day.xlsx"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                byte[] b = new byte[30000];
+                new Random(17).NextBytes(b);
+                held.Write(b, 0, b.Length);
+                held.Flush();
+                Registry("0", wdb);
+                Start(wdb);
+                WaitIdle("waiting-questions-on-opening", 90000);
+                JobStep("waiting-questions-scan", delegate { Command("ID_M_SCAN"); });
+                Step("warning-bar-after-the-scan", delegate {
+                    ExpectWarning("inuse:", true, "a file another program holds open");
+                    ExpectWarning("links:", true, "a link to a folder no backup root holds");
+                    Shot(main, "warning-bar-a-file-in-use-and-a-link");
+                    PressWarning("links:", 1, "Don't ask again");
+                    ExpectWarning("links:", false, "the link, after Don't ask again");
+                    Shot(main, "warning-bar-after-don-t-ask-again-on-the-link");
+                });
+                held.Close();
+                held = null;
+                Step("waiting-questions-plug-in-t", delegate {
+                    Plug("attach-tiny.txt", @"T:\", true);
+                    Thread.Sleep(3000);
+                    WaitIdle("waiting-questions-t-plugged-in", 60000);
+                });
+                Step("waiting-questions-backup", delegate {
+                    long logAt = AppLogLength();
+                    sawBusy = false;
+                    Command("ID_M_BACKUP_ALL");
+                    BackupQuestions("waiting-questions-backup");
+                    WaitIdle("waiting-questions-backup-finished", 240000);
+                    if (!JobRan(logAt)) Fail("no backup ran to T:");
+                });
+                Step("warning-bar-after-the-backup", delegate {
+                    ExpectWarning("toobig:", true, "a file bigger than the only drive");
+                    Shot(main, "warning-bar-a-file-bigger-than-every-drive");
+                    PressWarning("toobig:", 0, "Leave it out");
+                    ExpectWarning("toobig:", false, "the file too big, after Leave it out");
+                });
+                // The link stays put away after the next scan too.
+                JobStep("waiting-questions-scan-again", delegate { Command("ID_M_SCAN"); });
+                Step("warning-bar-after-scanning-again", delegate {
+                    ExpectWarning("links:", false, "the link it was told not to ask about again");
+                });
+            } finally {
+                if (held != null) held.Close();
+            }
+        });
+        try { if (Directory.Exists(link)) Directory.Delete(link); } catch (Exception e) { Fail("could not take away the link " + link + ": " + e.Message); }
+        if (vhdDir.Length > 0) Diskpart("detach-tiny.txt");
+    }
+
+    // A junction at link that leads to target, as mklink /J makes one.
+    static void Junction(string link, string target) {
+        ProcessStartInfo si = new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + target + "\"");
+        si.UseShellExecute = false;
+        si.CreateNoWindow = true;
+        si.RedirectStandardOutput = true;
+        using (Process p = Process.Start(si)) {
+            string o = p.StandardOutput.ReadToEnd();
+            p.WaitForExit(30000);
+            if (p.ExitCode != 0 || !Directory.Exists(link)) Fail("mklink /J " + link + " failed (" + Clean(o.Trim()) + ")");
+        }
+    }
+
+    // The warnings up now, read from the warning bar's own text (gui/main.c,
+    // warn_layout): each key, with the row it shows in, or -1 when it waits
+    // under "more warnings".
+    static Dictionary<string, int> Warnings() {
+        Dictionary<string, int> d = new Dictionary<string, int>();
+        IntPtr bar = Control(Id("ID_WARNBAR"), null);
+        if (bar == IntPtr.Zero) { Fail("there is no warning bar"); return d; }
+        foreach (string line in Text(bar).Split('\n')) {
+            int tab = line.IndexOf('\t'), row;
+            if (tab < 0) continue;
+            d[line.Substring(tab + 1)] = int.TryParse(line.Substring(0, tab), out row) ? row : -1;
+        }
+        return d;
+    }
+
+    static string WarningKey(string prefix) {
+        foreach (string k in Warnings().Keys) if (k.StartsWith(prefix, StringComparison.Ordinal)) return k;
+        return null;
+    }
+
+    static void ExpectWarning(string prefix, bool up, string what) {
+        string key = null;
+        Stopwatch sw = Stopwatch.StartNew();
+        while (true) {
+            key = WarningKey(prefix);
+            if ((key != null) == up || sw.ElapsedMilliseconds > 6000) break;
+            Thread.Sleep(250);
+        }
+        if (up && key == null)
+            Fail("the warning bar shows nothing for " + what + " (it holds: " + string.Join(", ", new List<string>(Warnings().Keys).ToArray()) + ")");
+        if (!up && key != null) Fail("the warning bar still shows " + key + ": " + what);
+    }
+
+    // Press button k of the warning whose key starts with prefix, after
+    // bringing it into view with "more warnings" if it waits there.
+    static void PressWarning(string prefix, int k, string what) {
+        WaitIdle("before-pressing-" + Slug(what), 30000);
+        string key = WarningKey(prefix);
+        if (key == null) { Fail("there is no warning to press " + what + " on"); return; }
+        int row = Warnings()[key];
+        if (row < 0) {
+            MoreWarnings();
+            Dictionary<string, int> now = Warnings();
+            row = now.ContainsKey(key) ? now[key] : -1;
+            Shot(main, "warning-bar-more-warnings-shown");
+        }
+        if (row < 0) { Fail(key + " stays under \"more warnings\" after that link is clicked"); return; }
+        int id = Id("ID_WARN_BTN0") + row * 2 + k;
+        IntPtr b = Control(id, null);
+        if (b == IntPtr.Zero || !N.IsWindowVisible(b) || !N.IsWindowEnabled(b)) { Fail("the " + what + " button on " + key + " is not there"); return; }
+        Log("pressing \"" + Text(b) + "\" on " + key);
+        Post(main, WM_COMMAND, id | (0 /* BN_CLICKED */ << 16), b);
+        Thread.Sleep(1000);
+    }
+
+    // The "N more warnings" link under the rows shown has no window of its
+    // own: it is clicked where the warning bar draws it, under the last row
+    // (rows 40 high with 4 between, at 96 DPI; a button is 28 high).
+    static void MoreWarnings() {
+        IntPtr bar = Control(Id("ID_WARNBAR"), null), b0 = Control(Id("ID_WARN_BTN0"), null);
+        if (bar == IntPtr.Zero || b0 == IntPtr.Zero || !N.IsWindowVisible(b0)) { Fail("no warning rows to find \"more warnings\" under"); return; }
+        double s = Bounds(b0).Height / 28.0;
+        int rows = 0;
+        foreach (int r in Warnings().Values) if (r >= 0) rows++;
+        int x = (int)(s * 28), y = (int)(rows * s * 44 + s * 11);
+        Post(bar, 0x0202 /* WM_LBUTTONUP */, 0, (IntPtr)((y << 16) | (x & 0xFFFF)));
+        Thread.Sleep(800);
+    }
+
     static void BackupAll() {
         Step("back-up-to-every-drive", delegate {
             Tab(0);
             long logAt = AppLogLength();
             sawBusy = false;
             Command("ID_M_BACKUP_ALL");
-            IntPtr d = WaitDialog(10000, IntPtr.Zero);
-            for (int i = 1; i <= 4 && d != IntPtr.Zero; i++) {
-                IntPtr edit = N.GetDlgItem(d, Id("IDC_PASS_EDIT"));
-                if (edit != IntPtr.Zero && N.GetDlgItem(d, Id("IDC_PASS_EDIT2")) == IntPtr.Zero) {
-                    Shot(d, "back-up-to-every-drive-passphrase");
-                    SetText(edit, pass);
-                    Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
-                } else if (IsTaskDialog(d)) {
-                    Shot(d, "back-up-to-every-drive-question-" + i);
-                    GoAhead(d, 620); // Back up anyway
-                } else {
-                    Shot(d, "back-up-to-every-drive-question-" + i);
-                    Yes(d, true);
-                }
-                if (!WaitGone(d, 5000)) Fail("back up to every drive: a question did not close when answered");
-                d = NextDialogOrBusy(3000);
-            }
+            BackupQuestions("back-up-to-every-drive");
             Stopwatch sw = Stopwatch.StartNew();
             int shots = 0;
             long[] at = { 800, 3000, 7000 };

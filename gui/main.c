@@ -22052,6 +22052,22 @@ static void warn_layout(void)
         g_warn_rc[row].right = bx; /* the text stops before the buttons */
         row++;
     }
+    /* The window's own text lists the warnings it holds, one a line: the
+     * row it shows in (- when it waits under "more warnings"), a tab and
+     * its key; closed ones are left out. Nothing shows it: the screenshot
+     * run reads it to check which warnings are up, in any language. */
+    wchar_t keys[1400];
+    size_t kl = 0;
+    keys[0] = 0;
+    for (int i = 0; i < g_nwarn && kl + 100 < COUNT_OF(keys); i++) {
+        if (warn_is_hidden(g_warns[i].key)) continue;
+        int at = -1;
+        for (int r = 0; r < row; r++)
+            if (g_warn_shown_idx[r] == i) at = r;
+        if (at >= 0) kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"%d\t%ls\n", at, g_warns[i].key);
+        else kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"-\t%ls\n", g_warns[i].key);
+    }
+    set_text_changed(g_warnbar, keys);
     for (int r = row; r < WARN_SHOWN; r++) {
         ShowWindow(g_warn_btns[r][0], SW_HIDE);
         ShowWindow(g_warn_btns[r][1], SW_HIDE);

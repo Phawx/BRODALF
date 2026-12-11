@@ -21,6 +21,7 @@ robocopy $Root $Pristine /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "could not keep a copy of the sample" }
 Copy-Item "$VhdDir\red.vhdx" "$VhdDir\red.pristine"
 Copy-Item "$VhdDir\spare.vhdx" "$VhdDir\spare.pristine"
+Copy-Item "$VhdDir\tiny.vhdx" "$VhdDir\tiny.pristine"
 $global:LASTEXITCODE = 0
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -29,12 +30,13 @@ foreach ($combo in $Combos.Split(",")) {
     $lang, $theme = $combo.Trim().Split("-")
     Write-Host "::group::$combo"
     # Back to the sample as it was made: unplug the virtual disks, put the files back.
-    foreach ($s in "detach-red.txt", "detach-new.txt") { & diskpart.exe /s (Join-Path $VhdDir $s) | Out-Null }
+    foreach ($s in "detach-red.txt", "detach-new.txt", "detach-tiny.txt") { & diskpart.exe /s (Join-Path $VhdDir $s) | Out-Null }
     Get-Process brodalf -ErrorAction SilentlyContinue | Stop-Process -Force
     robocopy $Pristine $Root /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "could not put the sample back" }
     Copy-Item -Force "$VhdDir\red.pristine" "$VhdDir\red.vhdx"
     Copy-Item -Force "$VhdDir\spare.pristine" "$VhdDir\spare.vhdx"
+    Copy-Item -Force "$VhdDir\tiny.pristine" "$VhdDir\tiny.vhdx"
     $global:LASTEXITCODE = 0
     # Where the restore goes: it already holds a different IMG_0001.jpg, which the restore leaves alone.
     if (Test-Path C:\BrodalfRestore) { Remove-Item -Recurse -Force C:\BrodalfRestore }
@@ -63,6 +65,6 @@ foreach ($combo in $Combos.Split(",")) {
     $f = Join-Path $dir "failures.txt"
     if (Test-Path $f) { Get-Content $f | ForEach-Object { Write-Host "$combo`: $_" } }
 }
-foreach ($s in "detach-red.txt", "detach-new.txt") { & diskpart.exe /s (Join-Path $VhdDir $s) | Out-Null }
+foreach ($s in "detach-red.txt", "detach-new.txt", "detach-tiny.txt") { & diskpart.exe /s (Join-Path $VhdDir $s) | Out-Null }
 if ($failed.Count) { Write-Host "Something went wrong in: $($failed -join ', ') (failures.txt beside the screenshots says what)"; exit 1 }
 exit 0

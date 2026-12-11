@@ -9,8 +9,13 @@ which any .po editor (Poedit, for one) opens.
 
     python3 tools/lang.py pot           writes gui/lang/brodalf.pot from the source
     python3 tools/lang.py update        adds the new English to every .po, marks gone English obsolete
-    python3 tools/lang.py check         checks every .po and the format calls in gui/main.c
+    python3 tools/lang.py check         checks every .po and the format calls in gui/main.c,
+                                        that every message the engine (src/*.c) writes has a
+                                        pattern in core_line()'s lists in gui/main.c, and that
+                                        no two items of a menu or dialog share an & letter, in
+                                        any language
     python3 tools/lang.py check --strict    also fails when a .po lacks a translation
+    python3 tools/lang.py engine        lists the engine's messages with no pattern
 
 A translation must keep the %-codes of the English exactly (the same ones,
 in the same order), and the spaces and line breaks at its start and end.
@@ -408,6 +413,586 @@ def check_calls(src):
     return problems, checked
 
 
+# ---- the engine's messages -------------------------------------------------
+#
+# The engine (src/*.c) words its messages in English. The window app shows
+# them through core_line() in gui/main.c, which puts each in the language
+# shown when it matches one of the patterns in g_core_lines (a whole line)
+# or g_core_errs (what went wrong, the %e of a line). check finds every
+# message format the engine has and fails when no pattern is that format:
+# a new engine message needs its pattern (and its translations) too.
+
+SRC = os.path.join(ROOT, 'src')
+HEADERS = [os.path.join(ROOT, 'include', 'brodalf.h'), os.path.join(SRC, 'internal.h')]
+
+# The calls that word a message, and which argument is the format.
+ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2}
+# snprintf into these words a whole message: the database's open error and
+# a drive's hardware note and health word (shown in Drive details).
+ENGINE_LINE_BUFFERS = ('g_open_error', 'hw->note', 'hw->health')
+# snprintf into these words what went wrong, which another message takes
+# as its %s (a pattern's %e).
+ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf')
+# Functions whose returned words are what went wrong.
+ENGINE_PIECE_FUNCS = ('dest_error_text',)
+# Functions whose returned words a message takes in as part of itself.
+ENGINE_WORD_FUNCS = ('bd_save_failed_words', 'bd_root_out_text')
+
+# Files whose words the window app never shows: it runs only on Windows.
+ENGINE_SKIP_FILES = ('platform_posix.c',)
+
+# Formats with no pattern on purpose, each with why.
+ENGINE_IGNORE = {
+    # Words put together in two steps (a "1" or the drive's name in quotes
+    # made beforehand): core_line's CL_LONG_PATHS and CL_LONG_PATHS_ON
+    # patterns are the lines these make.
+    '1 copy on %s has a full path there of more than 259 characters: File Explorer and some other programs may not open '
+    'or copy it by hand, but BRODALF restores it as usual': 'made in two steps; CL_LONG_PATHS covers it',
+    '%lld copies on %s have a full path there of more than 259 characters: File Explorer and some other programs may not '
+    'open or copy them by hand, but BRODALF restores them as usual': 'made in two steps; CL_LONG_PATHS covers it',
+    # The start of a list the engine goes on writing (platform_win32.c);
+    # g_core_lines has the whole line.
+    'these names in this folder are not valid Unicode, so they cannot be read:': 'the start of a longer line',
+    # Only on Linux, where there is no window app.
+    'SMART health is read on Windows': 'Linux only',
+    'shadow copies are a Windows feature': 'Linux only',
+    '%s is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.': 'Linux only',
+    '%s is in use by BRODALF on another computer. If BRODALF is not running there, delete %s and try again.': 'Linux only',
+    # Calls the window app never makes: the command line's, or ones it
+    # checks before it calls.
+    'back up to 1 to %d drives at once': 'the window asks for no more drives than that',
+    "give room for each drive's results": 'a caller that gives no room for the results',
+    'the same drive is listed twice': 'the window lists each drive once',
+    'there is no option called %s': 'the window sets only options there are',
+    '%s must be between %d and %d': 'the window sets options within their bounds',
+    'no link target given': 'the window always gives one',
+    'no file given': 'the window always gives one',
+    'cloud accounts are not supported in this version of BRODALF': 'the window offers nothing on a cloud account',
+}
+
+# What SQLite says when the database itself fails in ways a person can do
+# something about (sqlite3_errmsg); others are BRODALF's bugs, said as they are.
+SQLITE_WORDS = ('database or disk is full', 'disk I/O error', 'database is locked', 'database disk image is malformed',
+                'file is not a database', 'unable to open database file', 'attempt to write a readonly database',
+                'out of memory', 'no database')
+
+PRINTF = re.compile(r'%(?:%|[-+ #0]*(?:\d+|\*)?(?:\.(?:\d+|\*)?)?(?:hh|h|ll|l|L|z|j|t|I64)?[diouxXcsfgeEp])')
+
+
+def engine_macros():
+    out = {'PRId64': 'lld', 'PRIu64': 'llu', 'PRIx64': 'llx', 'PRIi64': 'lli'}
+    for h in HEADERS:
+        t = open(h, encoding='utf-8').read()
+        for m in re.finditer(r'#define\s+(BD_[A-Z0-9_]+)[ \t]*(?:\\\n\s*)?((?:"(?:[^"\\\n]|\\.)*"\s*(?:\\\n\s*)?)+)', t):
+            out[m.group(1)] = ''.join(c_unescape(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(2)))
+    return out
+
+
+class CSource(Source):
+    """A C file of the engine: narrow strings, joined to macros that are strings."""
+
+    def stmt_end(self, i):
+        """The ; that ends the statement i is in."""
+        return self.top(i, len(self.text), ';', True)[0]
+
+    def __init__(self, path, macros):
+        Source.__init__(self, path)
+        self.macros = macros
+
+    def narrow_group(self, start, end):
+        t, i, parts = self.text, self.skip(start), []
+        while i < end:
+            if t.startswith('"', i):
+                j = self.literal_end(i)
+                parts.append(c_unescape(t[i + 1:j - 1]))
+                i = self.skip(j)
+                continue
+            m = re.match(r'[A-Za-z_][A-Za-z0-9_]*', t[i:end])
+            if m and m.group(0) in self.macros:
+                parts.append(self.macros[m.group(0)])
+                i = self.skip(i + m.end())
+                continue
+            return None
+        return ''.join(parts) if parts else None
+
+    def top(self, start, end, chars, first=False):
+        """Where chars stand at the top level of start..end (not in brackets
+        or strings); with first, only where the first does."""
+        t, i, depth, out = self.text, start, 0, []
+        while i < end:
+            c = t[i]
+            if t.startswith('/*', i):
+                i = t.index('*/', i) + 2
+                continue
+            if t.startswith('//', i):
+                i = t.index('\n', i)
+                continue
+            if c == '"':
+                i = self.literal_end(i)
+                continue
+            if c == "'":
+                i += 1
+                while t[i] != "'":
+                    i += 2 if t[i] == '\\' else 1
+                i += 1
+                continue
+            if c in '([{':
+                depth += 1
+            elif c in ')]}':
+                depth -= 1
+            elif depth == 0 and c in chars:
+                out.append(i)
+                if first:
+                    break
+            i += 1
+        return out
+
+    def choices(self, start, end, sides=()):
+        """The texts an argument can be, each with the sides of the ?: that
+        give it: words written out, both sides of a ?:, and None for a side
+        that is not written out."""
+        t = self.text
+        a, b = self.skip(start), end
+        while b > a and t[b - 1] in ' \t\r\n':
+            b -= 1
+        q = self.top(a, b, '?')
+        if q:
+            depth, k = 0, None
+            for i in self.top(q[0] + 1, b, '?:'):
+                if t[i] == '?':
+                    depth += 1
+                elif depth:
+                    depth -= 1
+                else:
+                    k = i
+                    break
+            if k is not None:
+                cond = re.sub(r'\s+', ' ', t[a:q[0]].strip().strip('()'))
+                return self.choices(q[0] + 1, k, sides + ((cond, 1),)) + self.choices(k + 1, b, sides + ((cond, 0),))
+        if t[a] == '(' and self.args(a)[1] == b - 1:
+            return self.choices(a + 1, b - 1, sides)
+        return [(self.narrow_group(a, b), sides)]
+
+
+def expand(fmt, values):
+    """The formats a format and its values (as choices) make: a %s whose
+    value is words written out takes those words in. Two ?: on the same
+    condition take the same side."""
+    out, parts, k = [('', {})], PRINTF.split(fmt), 0
+    convs = PRINTF.findall(fmt)
+    spans = [m.span() for m in PRINTF.finditer(fmt)]
+
+    def fits(sides, more):
+        return all(sides.get(c, b) == b for c, b in more)
+
+    for i, piece in enumerate(parts):
+        out = [(o + piece, s) for o, s in out]
+        if i == len(convs):
+            break
+        c = convs[i]
+        if c == '%%':
+            out = [(o + '%%', s) for o, s in out]
+            continue
+        n = 1 + c.count('*')
+        v = values[k + n - 1] if k + n - 1 < len(values) else [(None, ())]
+        k += n
+        if not (c.endswith('s') and '*' not in c):
+            out = [(o + c, s) for o, s in out]
+            continue
+        # Nothing in place of a name in running text (" %s " or "\"%s\"")
+        # is no name at all, not words left out.
+        before = fmt[:spans[i][0]]
+        after = fmt[spans[i][1]:spans[i][1] + 1]
+        named = (before == '' or before[-1] == ' ' or re.search(r'(^|\s)"$', before) is not None) and \
+            after in ('', ' ', '"', '.', ',', ';', ':')
+        # A %s that only joins the next one on (": " or nothing, then what
+        # went wrong) is nothing when the next one is, and the other way round.
+        joins = i + 1 < len(convs) and spans[i + 1][0] == spans[i][1] and \
+            any(x == '' for x, _ in v) and all(x is not None and len(x) <= 3 for x, _ in v)
+        grown = []
+        for o, s in out:
+            joined = s.get(('join', i))
+            choices = v if joined is None else [x for x in v if x[0] != ''] if joined else [('', ())]
+            for text, more in choices:
+                if fits(s, more):
+                    words = c if text is None or (named and text == '' and joined is None) else text.replace('%', '%%')
+                    side = dict(s, **dict(more))
+                    if joins:
+                        side[('join', i + 1)] = text != ''
+                    grown.append((o + words, side))
+        out = grown
+    return [o for o, s in out]
+
+
+def function_at(t, pos):
+    """The name, parameters and body (start, end) of the C function around pos, or None."""
+    best = None
+    for m in re.finditer(r'\n(?:static\s+)?[A-Za-z_][\w \t\*]*?\b(\w+)\s*\(([^;{}]*)\)\s*\{', t[:pos]):
+        best = m
+    if not best:
+        return None
+    depth, i = 0, best.end() - 1
+    while i < len(t):
+        if t[i] == '{':
+            depth += 1
+        elif t[i] == '}':
+            depth -= 1
+            if not depth:
+                break
+        i += 1
+    if i < pos:
+        return None
+    params = [re.findall(r'\w+', x)[-1] if re.findall(r'\w+', x) else '' for x in best.group(2).split(',')]
+    return best.group(1), params, best.end(), i
+
+
+def function_body(t, fn):
+    m = re.search(r'\n[^\n;]*\b%s\s*\([^;{]*\)\s*\{' % re.escape(fn), t)
+    if not m:
+        return None
+    f = function_at(t, m.end())
+    return (f[2], f[3]) if f else None
+
+
+def engine_formats():
+    """{format: [where]} for every message format of the engine, for every
+    piece (what went wrong), and for every failure of the database itself
+    (bd_fail_db: what it was doing, and SQLite's words)."""
+    macros = engine_macros()
+    lines, pieces, db = {}, {}, {}
+    files = {}
+    for name in sorted(os.listdir(SRC)):
+        if name.endswith('.c') and name not in ENGINE_SKIP_FILES:
+            files[name] = CSource(os.path.join(SRC, name), macros)
+
+    def add(d, fmt, ref):
+        if fmt and re.search('[A-Za-z]', PRINTF.sub('', fmt)):
+            d.setdefault(fmt, []).append(ref)
+
+    def returns(src, start, end):
+        """What return gives back in start..end, as choices."""
+        out = []
+        for r in re.finditer(r'\breturn\b', src.text[start:end]):
+            a = start + r.end()
+            out += src.choices(a, src.stmt_end(a))
+        return out
+
+    # The words that functions give back, which a message takes in as they are.
+    words = {}
+    for fn in ENGINE_WORD_FUNCS:
+        for src in files.values():
+            body = function_body(src.text, fn)
+            if body:
+                words[fn] = [c for c in returns(src, *body) if c[0]]
+
+    def values(src, start, end, at, depth=0):
+        """What an argument can be, as choices: words written out, words a
+        function in ENGINE_WORD_FUNCS gives back, and for a name, what it is
+        set to before in the function, or what the function's callers in the
+        file give it."""
+        t = src.text
+        got = src.choices(start, end)
+        if any(c[0] is not None for c in got) or depth > 1:
+            return got
+        e = t[src.skip(start):end].strip()
+        m = re.match(r'(\w+)\s*\(', e)
+        if m and m.group(1) in words:
+            return words[m.group(1)]
+        if not re.fullmatch(r'[A-Za-z_]\w*', e):
+            return got
+        f = function_at(t, at)
+        if not f:
+            return got
+        fname, params, body_start, _ = f
+        sets = [m for m in re.finditer(r'\b%s\s*=(?!=)\s*' % re.escape(e), t[body_start:at])
+                if not src.in_block_comment(body_start + m.start())
+                and '//' not in t[t.rfind('\n', 0, body_start + m.start()):body_start + m.start()]
+                and t[t.rfind('\n', 0, body_start + m.start()):body_start + m.start()].count('"') % 2 == 0]
+        if sets:
+            a = body_start + sets[-1].end()
+            return values(src, a, src.stmt_end(a), a, depth + 1)
+        if e in params:
+            k = params.index(e)
+            out = []
+            for call, c_at, paren in src.calls([fname]):
+                if c_at == body_start or function_at(t, c_at) is None:
+                    continue
+                cargs, _ = src.args(paren)
+                if k < len(cargs):
+                    out += values(src, cargs[k][0], cargs[k][1], c_at, depth + 1)
+            return out or got
+        return got
+
+    for name, src in files.items():
+        t = src.text
+        for call, at, paren in src.calls(list(ENGINE_CALLS) + ['bd_fail_db', 'snprintf']):
+            args, _ = src.args(paren)
+            ref = 'src/%s:%d' % (name, src.line(at))
+            if call == 'bd_fail_db':
+                for what, _ in values(src, args[1][0], args[1][1], at):
+                    add(db, (what.replace('%', '%%') if what is not None else '%s') + ': %s', ref)
+                continue
+            if call == 'snprintf':
+                target = t[args[0][0]:args[0][1]].strip()
+                if target in ENGINE_LINE_BUFFERS:
+                    d = lines
+                elif target in ENGINE_PIECE_BUFFERS:
+                    d = pieces
+                else:
+                    continue
+                k = 2
+            else:
+                d, k = lines, ENGINE_CALLS[call]
+            if len(args) <= k:
+                continue
+            vals = [values(src, a, b, at) for a, b in args[k + 1:]]
+            for fmt, sides in src.choices(*args[k]):
+                if fmt is None:
+                    continue
+                for f in expand(fmt, [[c for c in v if all(dict(sides).get(x, y) == y for x, y in c[1])] for v in vals]):
+                    add(d, f, ref)
+        # Words set as a note, and words a function gives back as what went wrong.
+        for m in re.finditer(r'\bcat->open_note\s*=\s*', t):
+            add(lines, src.narrow_group(m.end(), src.stmt_end(m.end())), 'src/%s:%d' % (name, src.line(m.start())))
+        for fn in ENGINE_PIECE_FUNCS:
+            body = function_body(t, fn)
+            if body:
+                for text, _ in returns(src, *body):
+                    add(pieces, text, 'src/%s:%d' % (name, src.line(body[0])))
+    return lines, pieces, db
+
+
+def core_patterns():
+    """The patterns of g_core_lines and g_core_errs in gui/main.c."""
+    macros = engine_macros()
+    src = CSource(MAIN, macros)
+    out = {}
+    for table in ('g_core_lines', 'g_core_errs'):
+        m = re.search(r'\b%s\[\]\s*=\s*\{' % table, src.text)
+        if not m:
+            raise ValueError('gui/main.c has no %s' % table)
+        items, _ = src.args(m.end() - 1)
+        pats = []
+        for a, b in items:
+            a = src.skip(a)
+            if a >= b or src.text[a] != '{':
+                continue
+            inner, _ = src.args(a)
+            pat = src.narrow_group(*inner[0])
+            if pat is None:
+                raise ValueError('gui/main.c:%d: a pattern that is not written out' % src.line(a))
+            pats.append((pat, src.line(a)))
+        out[table] = pats
+    return out
+
+
+def core_match(pat, msg, caps=()):
+    """gui/main.c's core_match: the pieces, or None."""
+    if not pat:
+        return list(caps) if not msg else None
+    if pat[0] == '%' and len(pat) > 1 and pat[1] in 'psne':
+        for n in range(1, len(msg) + 1):
+            if pat[1] == 'n' and not msg[n - 1].isdigit():
+                break
+            got = core_match(pat[2:], msg[n:], caps + (msg[:n],))
+            if got is not None:
+                return got
+        return None
+    if not msg or pat[0] != msg[0]:
+        return None
+    return core_match(pat[1:], msg[1:], caps)
+
+
+def sample(fmt, words):
+    """A line as the engine would write it from fmt, each value a marker."""
+    out, i = [], 0
+    for piece, c in zip(PRINTF.split(fmt), PRINTF.findall(fmt) + [None]):
+        out.append(piece)
+        if c is None:
+            break
+        if c == '%%':
+            out.append('%')
+        elif c[-1] == 's' and words:
+            out.append('Qz%d' % i)
+        else:
+            out.append('7%d' % i)
+        i += 1
+    return ''.join(out)
+
+
+def takes(line, pats, errs):
+    """The pattern the window takes for a line, if it takes it as it is
+    meant: the first that matches, with no words of the line in what it
+    takes as a path, a name or a number, and what it takes as what went
+    wrong (%e) itself a piece it knows. False when the first that matches
+    takes it wrong, None when none matches."""
+    for pat, at in pats:
+        caps = core_match(pat, line)
+        if caps is None:
+            continue
+        for kind, c in zip(re.findall(r'%([psne])', pat), caps):
+            if not re.search(r'[A-Za-z]', re.sub(r'Qz\d+', '', c)):
+                continue
+            if kind == 'e' and errs and takes(c, errs, errs):
+                continue
+            return False
+        return pat, at
+    return None
+
+
+def covered(fmt, tables, errs):
+    """The pattern for lines of fmt (with each value a name, or else each a
+    number) from the first of tables that has one that matches."""
+    for words in (True, False):
+        line = sample(fmt, words)
+        for pats in tables:
+            got = takes(line, pats, errs)
+            if got is not None:
+                break
+        if got:
+            return got
+    return None
+
+
+def check_engine():
+    lines, pieces, db = engine_formats()
+    pats = core_patterns()
+    problems = []
+    # A failure of the database itself is what the engine was doing and
+    # SQLite's own words: the window says the second in the language shown
+    # and keeps the first as it is.
+    for fmt, refs in sorted(db.items(), key=lambda kv: kv[1][0]):
+        for said in SQLITE_WORDS:
+            line = fmt[:-2].replace('%%', '%') + said
+            if not any(core_match(p, line) is not None for p, _ in pats['g_core_lines']):
+                problems.append('%s: no pattern in g_core_lines (gui/main.c) for %r' % (refs[0], line))
+    lp, ep = pats['g_core_lines'], pats['g_core_errs']
+    for fmt, refs in sorted(lines.items(), key=lambda kv: kv[1][0]):
+        # core_line takes a line that no line pattern fits as what went wrong.
+        if fmt not in ENGINE_IGNORE and not covered(fmt, [lp, ep], ep):
+            problems.append('%s: no pattern in g_core_lines (gui/main.c) for the engine message %r' % (refs[0], fmt))
+    for fmt, refs in sorted(pieces.items(), key=lambda kv: kv[1][0]):
+        if fmt not in ENGINE_IGNORE and not covered(fmt, [ep], ep) and not covered(fmt, [lp, ep], ep):
+            problems.append('%s: no pattern in g_core_errs (gui/main.c) for what went wrong, %r' % (refs[0], fmt))
+    for fmt in ENGINE_IGNORE:
+        if fmt not in lines and fmt not in pieces:
+            problems.append('tools/lang.py: ENGINE_IGNORE names %r, which the engine no longer writes' % fmt)
+    return problems, len(lines) + len(pieces) + len(db)
+
+
+# ---- & letters ---------------------------------------------------------------
+#
+# The letter after & in a menu item is the key that picks it while the menu
+# is open (Alt and the letter in a dialog). Two items of one menu with the
+# same letter make that key pick neither at once, so check finds every menu
+# of gui/main.c and every dialog of gui/brodalf.rc and fails where two of its
+# items share a letter, in English or in a language a .po gives.
+
+MENU_CALLS = {'AppendMenuW': 0, 'InsertMenuW': 0, 'ModifyMenuW': 0, 'menu_keyed': 0}
+
+
+def key_letter(text):
+    """The letter & marks in text (&& is an &), or None."""
+    i = 0
+    while True:
+        i = text.find('&', i)
+        if i < 0 or i + 1 >= len(text):
+            return None
+        if text[i + 1] == '&':
+            i += 2
+            continue
+        return text[i + 1].lower()
+
+
+def menu_items(src):
+    """{(function, menu): [[text, ...] for each item]}: each item with the
+    texts it can have (both sides of a ?:)."""
+    t = src.text
+    menus = {}
+    for call, at, paren in src.calls(list(MENU_CALLS)):
+        before = t[max(0, at - 40):at].rstrip()
+        if before.endswith('void') or before.endswith('*'):
+            continue  # its definition
+        args, _ = src.args(paren)
+        f = function_at(t, at)
+        fname = f[0] if f else ''
+        menu = re.sub(r'\s+', '', t[args[0][0]:args[0][1]])
+        texts, arrays = [], []
+        for a, b in args[1:]:
+            for m in re.finditer(r'\b(?:T|N_)\s*\(', t[a:b]):
+                inner, _ = src.args(a + m.end() - 1)
+                lit = src.literal_group(*inner[0]) if len(inner) == 1 else None
+                if lit is not None:
+                    texts.append(lit)
+                else:
+                    name = re.match(r'\s*(\w+)\s*\[', t[inner[0][0]:inner[0][1]])
+                    if name:
+                        arrays.append(name.group(1))
+            if not texts:
+                lit = src.literal_group(a, b)
+                if lit is not None:
+                    texts.append(lit)
+        items = menus.setdefault((fname, menu), [])
+        if texts:
+            items.append(texts)
+        for name in arrays:
+            m = re.search(r'\b%s\s*\[[^\]]*\]\s*=\s*\{' % re.escape(name), t[f[2]:f[3]] if f else t)
+            if m:
+                start = (f[2] if f else 0) + m.end() - 1
+                for a, b in src.args(start)[0]:
+                    inner = re.match(r'\s*N_\s*\(', t[a:b])
+                    lit = src.literal_group(a + inner.end(), b - 1) if inner else src.literal_group(a, b)
+                    if lit is not None:
+                        items.append([lit])
+    return menus
+
+
+def dialog_items():
+    """{dialog: [[text] for each control]} from gui/brodalf.rc."""
+    out, name = {}, None
+    for line in open(RC, encoding='utf-8').read().split('\n'):
+        m = re.match(r'(\w+)\s+DIALOGEX\b', line)
+        if m:
+            name = m.group(1)
+            out[name] = []
+            continue
+        if name and re.match(r'\s*END\b', line):
+            name = None
+            continue
+        m = re.match(r'\s*(?:CAPTION|LTEXT|RTEXT|CTEXT|PUSHBUTTON|DEFPUSHBUTTON|AUTOCHECKBOX|CHECKBOX|GROUPBOX|AUTORADIOBUTTON|RADIOBUTTON|CONTROL)\s+"((?:[^"]|"")*)"', line)
+        if name and m and not line.strip().startswith('CAPTION'):
+            out[name].append([m.group(1).replace('""', '"')])
+    return out
+
+
+def check_keys():
+    src = Source(MAIN)
+    groups = {('gui/main.c', '%s: menu %s' % k): v for k, v in menu_items(src).items()}
+    groups.update({('gui/brodalf.rc', 'dialog %s' % k): v for k, v in dialog_items().items()})
+    # The main window's buttons share Alt with the menu bar's titles.
+    bar = groups.get(('gui/main.c', 'create_menu_bar: menu bar'), [])
+    buttons = [[m.group(1)] for m in re.finditer(r'\bmake_button\s*\(\s*T\s*\(\s*L"((?:[^"\\]|\\.)*)"', src.text)]
+    if buttons:
+        groups[('gui/main.c', 'the main window\'s buttons and the menu bar')] = buttons + bar
+    langs = [('English', {})]
+    for path in po_files():
+        tr = {e.msgid: e.msgstr.get(0, '') for e in read_po(path) if e.msgid and not e.obsolete and not e.fuzzy}
+        langs.append((os.path.relpath(path, ROOT), tr))
+    problems = []
+    for (where, what), items in sorted(groups.items()):
+        for lang, tr in langs:
+            seen = {}
+            for texts in items:
+                shown = [tr.get(x) or x for x in texts]
+                for letter in sorted({key_letter(x) for x in shown} - {None}):
+                    if letter in seen:
+                        problems.append('%s, %s: "%s" and "%s" both have &%s in %s'
+                                        % (where, what, seen[letter], shown[0], letter.upper(), lang))
+                    else:
+                        seen[letter] = shown[0]
+    return problems, len(groups)
+
+
 # ---- commands --------------------------------------------------------------
 
 def cmd_pot():
@@ -447,6 +1032,12 @@ def cmd_check(strict):
     call_problems, checked = check_calls(src)
     problems += call_problems
     print('format calls: %d checked' % checked)
+    engine_problems, formats = check_engine()
+    problems += engine_problems
+    print('engine messages: %d formats, %d with no pattern' % (formats, len(engine_problems)))
+    menu_problems, menus = check_keys()
+    problems += menu_problems
+    print('menu and dialog & letters: %d menus and dialogs checked' % menus)
     for path in po_files():
         name = os.path.relpath(path, ROOT)
         entries = read_po(path)
@@ -493,6 +1084,12 @@ def main(argv):
         return cmd_update()
     if len(argv) >= 2 and argv[1] == 'check':
         return cmd_check('--strict' in argv[2:])
+    if len(argv) >= 2 and argv[1] == 'engine':
+        problems, formats = check_engine()
+        for p in problems:
+            print(p)
+        print('%d engine message formats, %d with no pattern' % (formats, len(problems)))
+        return 1 if problems else 0
     print(__doc__)
     return 2
 

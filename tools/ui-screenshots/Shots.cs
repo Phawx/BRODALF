@@ -2076,8 +2076,11 @@ static class Shots {
                 Step("waiting-questions-backup", delegate {
                     long logAt = AppLogLength();
                     sawBusy = false;
+                    // It asks nothing first (no passphrase, nothing to warn
+                    // about); what it says when done (T: is full) is
+                    // captured and closed.
                     Command("ID_M_BACKUP_ALL");
-                    BackupQuestions("waiting-questions-backup");
+                    Thread.Sleep(1500);
                     WaitIdle("waiting-questions-backup-finished", 240000);
                     if (!JobRan(logAt)) Fail("no backup ran to T:");
                 });

@@ -245,7 +245,8 @@ middle, with a line above them saying where you are, and the details of
 what is selected on the right (under the list in a narrow window).
 Double-click a folder to open it; Backspace goes up. The list has the
 columns **Name**, **Status**, **Copies on**, **Date modified**, **Type** and
-**Size**; click a heading to sort by it. **Copies on** names the drives that
+**Size**, where **Type** shows only when the list is wide enough (the icon
+says it too); click a heading to sort by it. **Copies on** names the drives that
 hold a copy of the newest version, in grey for those not plugged in.
 
 A file or folder that is not on this PC (its backup root is not here, or it
@@ -470,8 +471,8 @@ A drive that fails to write a file does not stop the others.
 
 ### Starred files and extra places
 
-Star the files and folders that matter most (**Star it** on the **Primary
-Database** tab, or right-click in the tree). Starred files are backed up to
+Star the files and folders that matter most (**Star it** on the **Files**
+tab, or right-click in the tree). Starred files are backed up to
 your drives like every other file, and also to your **extra places**: a
 second, secondary kind of backup, such as your Dropbox, OneDrive or Google
 Drive folder on this PC, a network share or a folder on another disk.
@@ -949,7 +950,8 @@ The exit code says how it went, for scripts and the Task Scheduler:
 A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
-yet. Run it with no arguments for the full list.
+yet. `brodalf-cli help` lists every command and these codes; run with no
+arguments, it names only the few commands most people need.
 
 Two drives may share a name from before names had to differ. `drives`
 then shows each one's ID, and `--id` with the name says which one is

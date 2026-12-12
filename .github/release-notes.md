@@ -1,47 +1,47 @@
-Run the installer (`brodalf-v0.21.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
+Run the installer (`brodalf-v0.22.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
 **Nothing new in this build has been tried on a real Windows PC or on real USB drives yet.** It was built and tested on Linux and by Windows CI, where a test run drives the window app as a person would. Please try it on a test folder first.
 
-This build fixes what a review of 0.20.0's window app and command line found. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files, and the only thing ever moved is a damaged copy, set aside whole; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
+This build fixes what a critique of 0.21.0's window app and command line found. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files, and the only thing ever moved is a damaged copy, set aside whole; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
 
-**After the first drive**
-- With one drive set up and nothing more it can add, the banner says to set up a second drive, and its button is Set up another drive... instead of Which drive to plug in..., which led to a window saying no drive would help. Which drive to plug in... stays for when another drive you have would help.
-- Files at risk is now only about which files are short and which drive helps. The goal (copies and places) is set in Settings, which its Change goal... button opens.
+**Extra places**
+- An extra place whose starred files are over the size limit you set no longer says "Up to date": its card says how many starred files are over the limit, and so do Next backup, the preview and `places`.
+- A backup to an extra place no longer says its copies do not count and to use a drive on another disk. Starred files over the limit are a note ("N starred files are over the limit you set for it, so they were not copied there"), not "the drive is full" or problems.
+- The limit now counts BRODALF's own files there too (the database copies, their lists, the program and READ ME.txt) and keeps room for the next database copy. Setting up an extra place says that each backup also puts a copy of the database and of BRODALF there, and that a database copy that is not encrypted names every file in your backup roots.
 
-**A drive too small to hold anything**
-- BRODALF keeps some space free on each drive for its database copies (537 MB unless you change it). A drive with less free than that is still set up, but you are told at once that nothing will fit on it, with both sizes, in the window and on the command line.
-- The preview says nothing will fit instead of showing more kept free than the drive has, a backup says nothing fits after the space kept for the database instead of "the drive is full", and Which drive to plug in and `need` no longer suggest such a drive.
+**The database's copies**
+- A drive's or extra place's details (and `drives`, `status` and `places` on the command line) say how many copies of the database are on it and how much space they take, with a warning when its free space nears what is kept free for them. Nothing removes them; removing old ones stays up to you.
+- Turning on **Encrypt the database file** lists the drives and extra places that still hold earlier copies that are not encrypted, and how many. Changing the passphrase lists the copies that still open with the earlier passphrase, for good. Neither removes or changes them.
 
-**Recovery key**
-- A first recovery key no longer mentions an old key or an old sheet.
-- On the command line, the key and a new passphrase go to the drives that are plugged in at once; drives that are not get them at their next backup, and until then their copies open only with the passphrase. The window says the same.
-- Recovering with the key from a copy made before the key says so, and that a drive backed up since then, or the passphrase, will open it.
+**Drives**
+- Setting up a drive no longer asks where it is kept. That stays in a drive's details as a note for you only: two separate drives in the same drawer are two places.
+- When nothing fits on a drive (its free space is below what is kept free for the database), the window no longer offers "Back up to" it or ends with a green "Backup finished": it offers Set up a bigger drive..., the card says Nothing fits, and the question when it is plugged in says first that it is too small for BRODALF.
+- A drive marked lost or broken that is plugged in again says so on its card and asks whether to count its copies again; the full-copy bars keep each piece with its own drive; a drive with a bad copy shows a red mark in Local backups, not a green check.
 
-**The window**
-- Setting up a drive backs up by default; the hours-long drive test is the second choice, with a line on when it is worth it (cheap USB sticks and memory cards).
-- OK, Cancel, Yes, No and Close in questions are in the app's language, not Windows'.
-- Local backups has four buttons, with a drive's rarer commands under More; Next backup has one way to back up.
-- Long text wraps or shows whole when the mouse rests on it, instead of being cut off at the default size.
-- A restore asks one question after the folder, with a Keep both tick for files already where restored ones would go; Choose another folder... goes back to the picker. Nothing is ever overwritten.
-- A drive "holds X of copies; N not checked yet", not "good copies".
-- Choosing a language says so in the new language and offers Restart now.
-- The very first start shows the start screen alone, not the same question twice.
-- The Encryption tab opens with three sentences on what encryption protects and what to keep; how long encrypting takes is under Help.
+**Backing up and restoring**
+- The many-files-changed stop counts a changed file only while no drive holds its new contents, so a drive kept away is not stopped by edits already backed up elsewhere. A backup to several drives leaves out only the drives it stops and backs up the rest (exit 2; exit 5 only when it is every drive).
+- After a drive is wiped and set up again, the current versions are at their plain paths on it again.
+- Command-line progress names the drive and the file, and ends with how far each full copy is.
+- `need` says when what is missing is the passphrase, not a drive; restore takes copies that need no passphrase first.
+- A damaged file found by a bit-rot scan comes with the command that restores it; a single-file restore in place no longer makes a stray folder. The window says "No damaged files found" after a check, and when it ran.
+- A restore that brings a file back as an older version exits 2; each file a full drive could not take says why.
 
 **The command line**
-- Run with nothing after it, `brodalf-cli` lists the six main commands and exits 0; `brodalf-cli help` lists every one.
-- "is plugged in at" goes to standard error, so it no longer mixes with a command's output.
-- `need` and `status` find drives that are plugged in where they were last, so they no longer say a plugged-in drive is not; `status` shows "[plugged in at ...]".
-- The many-files-changed warning is said once, and its restore command names the drive.
-- `restore --path ROOT/PATH` with several roots puts the file under the root's name, as a whole restore does, and says where.
-- The scan counts every folder; the goal reads "in 1 place"; `new` and `add` say "will back up". Confirmations still want "yes".
+- After recovering with the recovery key, the command it prints for a new passphrase works.
+- A drive name that matches no drive says which drive you may mean and exits 1, not "not plugged in" (exit 4).
+- Recovering from one database copy file reports its revision and date, not "revision 0, 1970".
+- On Linux, folders on one disk count as one copy, and a wiped drive's vanished copies stop counting.
+- A renamed folder is one line; `status` after `--wiped` no longer shows the old disk's check; `drive-test write` says there is no room before asking; a passphrase gets three tries on a terminal; sizes are 1024-based everywhere (the 512 MB kept free reads 512 MB); hints are real commands; `deleted --new` says deleted files are still tracked; `--drive` finds the other drives plugged in.
 
-**Changes for scripts:** "is plugged in at" lines are on standard error; bare `brodalf-cli` exits 0; `restore --path ROOT/PATH` with several roots and no `--root` restores into a folder named after the root.
+**The window**
+- Save dialogs start outside your backup roots; the lists stay usable at 800×600; plurals and "(location: ...)" read right; the Encryption tab says to set a passphrase first; places cannot go above copies in Settings; less cut-off text in German and Spanish; and a few small mismatches in what cards and banners say are fixed.
 
-German now says "Mit Stern" for starred files everywhere. German and Spanish for the new texts are machine-translated and have not been checked by a speaker.
+**Changes for scripts:** a multi-drive `backup` where the many-files-changed stop holds back one drive exits 2, not 5; `restore` exits 2 when files came back as older versions; a drive name that matches no drive exits 1, not 4; starred files over an extra place's limit are in the new `files_over_limit` and `bytes_over_limit` JSON fields, no longer in `files_no_room`; `places`, `drives` and `status` JSON have `own_bytes` and `database_copies` fields; `at-risk` no longer adds "on drives set as kept in the same place" (`same_place` is always false); sizes are 1024-based.
 
-0.21.0 opens databases made by 0.20.0 and older, and the database format is unchanged: on Linux, 0.20.0's command line was seen scanning, checking and backing up a database 0.21.0 saved (encrypted, with an encrypted drive and a recovery key), and 0.21.0 then restoring every file as it was and recovering the database from the drive.
+German and Spanish for the new texts are machine-translated and have not been checked by a speaker.
+
+0.22.0 opens databases made by 0.21.0 and older. It adds columns to one table, which 0.21.0 ignores: on Linux, 0.21.0's command line was seen scanning, checking and backing up a database 0.22.0 saved (encrypted, with an encrypted drive and a recovery key), and 0.22.0 then restoring every file as it was and recovering the database from the drive.
 
 `brodalf-cli.exe` is the command-line version; run it with no arguments for its main commands, or `brodalf-cli help` for all of them.

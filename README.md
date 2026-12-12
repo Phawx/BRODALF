@@ -19,7 +19,21 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.21.0** (2026-12-11) fixes what a review of 0.20.0 found:
+Version **0.22.0** (2026-12-12) fixes what a critique of 0.21.0 found:
+an extra place over its size limit says so instead of "Up to date", its
+limit counts the database copies and the program that go there too, and
+a backup to it gives a note instead of "the drive is full"; each drive
+says how many database copies it holds and the space they take; turning
+on the database file's encryption, or changing the passphrase, lists the
+earlier copies on the drives that it leaves as they were; drive setup no
+longer asks where a drive is kept, which is now only a note and never
+makes two drives one place; a drive where nothing fits is no longer
+offered for a backup that ends green; one drive's many-files-changed stop
+no longer holds back the other drives; and many smaller fixes in the
+window and on the command line. None of it has been tried on a real
+Windows PC yet.
+
+0.21.0 (2026-12-11) fixes what a review of 0.20.0 found:
 after the first drive the window says to set up a second one instead of
 leading to a dead end; a drive too small to hold anything past the space
 kept for the database is called that at setup, in the preview, the
@@ -1489,6 +1503,26 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.22.0 (2026-12-12): the fixes from the 0.21.0 critique that the
+  owner said yes to (all 39; keyboard and screen-reader reach of the
+  painted panels stays declined, and no step asks where a drive is kept).
+  Extra places: over-limit starred files are a warning and a note, never
+  "Up to date", no room or problems; the limit counts BRODALF's own files
+  (bd_media_own_get) and keeps room for the next database copy; no
+  same-disk warning for them. Database copies: how many and their size on
+  each drive and place, a warning near the reserve; encrypting the
+  database file or changing the passphrase lists earlier copies, none
+  removed. "Where it is kept" is a note only (BD_SQL_PLACE is the disk)
+  and setup no longer asks it. A drive where nothing fits: Set up a bigger
+  drive..., Nothing fits, a warning ending. Many-files-changed stops only
+  the drives it trips for (exit 2); wiped drives get current versions at
+  plain paths; progress names drive and file; `need` and restore know the
+  passphrase; bit-rot restore commands; "did you mean" (exit 1); recover
+  from one copy reads its revision; Linux volume UUIDs; and the window's
+  and command line's low findings 19 to 39 (tests/cli_critique_021a.py,
+  021b, 021c). media_catalog gains own_* columns; 0.21.0's command line
+  was seen scanning, checking and backing up a database 0.22.0 saved, and
+  0.22.0 then restoring every file as it was.
 - v0.21.0 (2026-12-11): the fixes from the 0.20.0 UX review that the
   owner said yes to (all 20; keyboard and screen-reader reach of the
   painted panels stays declined, and no step asks where a drive is
@@ -1810,6 +1844,15 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.22.0 (built by CI; the window app driven by its
+test run on a CI runner, never on a real PC): a real extra place such as
+a Dropbox folder filling to its size limit; the database-copy space and
+the reserve warning on a real drive that has many copies; the list of
+earlier copies after turning on the database file's encryption with
+drives in a drawer; a real drive too small for BRODALF plugged in; the
+many-files-changed stop on one of several real drives; and the window's
+new texts read in German and Spanish by a speaker.
 
 Everything new in 0.21.0 (built by CI; the window app driven by its
 test run on a CI runner, never on a real PC): a real USB stick smaller

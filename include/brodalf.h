@@ -939,6 +939,11 @@ typedef struct {
  * they all are, so a power cut never leaves a saved catalog that reads
  * this test's data with another test's seed. */
 bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
+/* Before asking whether to test a connected drive: how much test data
+ * bd_drive_test_write would write (*bytes). BD_ERR_INVALID, with the same
+ * words as bd_drive_test_write, when the drive has no free space to test
+ * beyond what is kept free on it; nothing is written or removed. */
+bd_status bd_drive_test_room(bd_catalog *cat, int64_t media_id, int64_t *bytes);
 /* Step two, on a drive whose test data waits, plugged in again: read it
  * back. The result is recorded and the catalog saved, then the test data
  * is removed (files_left: what could not be). Only test data that reads
@@ -1935,6 +1940,12 @@ typedef struct {
     int64_t catalog_written_ms;
     int64_t catalog_failed_ms;
     int64_t catalog_failed_revision;
+    /* Of copies_bad: the copies marked missing when the drive was set up
+     * again as wiped (bd_media_erased), and not checked since; the next
+     * backup puts those files on it again. */
+    int64_t copies_wiped;
+    int64_t wiped_ms;           /* when it was last set up again as wiped; 0 never. last_check_ms
+                                   counts only checks since then */
 } bd_media_status;
 
 bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out);
@@ -1947,6 +1958,12 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *rows);
 
 /* "2026-11-25 14:03:00" in UTC; "" for 0. */
 void bd_format_utc(int64_t ms, char *out, size_t cap);
+
+/* A size as BRODALF says it everywhere: 1024-based, as Windows Explorer
+ * counts them, so the 512 MB kept free reads "512 MB" (critique 0.21.0,
+ * 34). "1 byte", "999 bytes", "2.6 MB", "512 MB": one decimal below 10,
+ * none from 10 on, and none when it is .0. */
+void bd_size_text(int64_t n, char *out, size_t cap);
 
 /* ---- Options ------------------------------------------------------------ */
 

@@ -470,3 +470,21 @@ int bd_pool_size_for_files(void)
     int t = cpus < 1 ? 1 : cpus;
     return t > 4 ? 4 : t;
 }
+
+void bd_size_text(int64_t n, char *out, size_t cap)
+{
+    static const char *const units[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
+    if (n < 0) n = 0;
+    double v = (double)n;
+    int u = 0;
+    /* Never "1000 KB": from 999.5 on it is the next unit. */
+    while (v >= 999.5 && u < 5) { v /= 1024.0; u++; }
+    if (!u) {
+        snprintf(out, cap, n == 1 ? "1 byte" : "%lld bytes", (long long)n);
+        return;
+    }
+    double tenths = (double)(int64_t)(v * 10 + 0.5) / 10;
+    if (tenths >= 10) snprintf(out, cap, "%.0f %s", v, units[u]);
+    else if (tenths == (double)(int64_t)tenths) snprintf(out, cap, "%.0f %s", tenths, units[u]);
+    else snprintf(out, cap, "%.1f %s", tenths, units[u]);
+}

@@ -33,13 +33,10 @@ static void put_html(FILE *f, const char *s)
 
 static void put_bytes(FILE *f, int64_t b)
 {
-    static const char *units[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
-    double v = (double)b;
-    int u = 0;
-    /* 1024-based, as BRODALF shows sizes everywhere else (UX review D). */
-    while (v >= 1024.0 && u < 5) { v /= 1024.0; u++; }
-    if (u == 0) fprintf(f, "%lld bytes", (long long)b);
-    else fprintf(f, "%.1f %s", v, units[u]);
+    /* As BRODALF shows sizes everywhere else (UX review D). */
+    char t[32];
+    bd_size_text(b, t, sizeof(t));
+    fputs(t, f);
 }
 
 static void put_time(FILE *f, int64_t ms)

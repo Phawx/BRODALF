@@ -162,6 +162,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_flow_cli PRIVATE brodalf_core)
     target_include_directories(test_flow_cli PRIVATE src)
     add_test(NAME flow_cli COMMAND test_flow_cli)
+    # A drive that fills up during a backup says so for each copy (critique
+    # 0.21.0, 39); a small tmpfs, so as root on Linux only, else skipped.
+    add_executable(test_drive_fills tests/test_drive_fills.c)
+    target_link_libraries(test_drive_fills PRIVATE brodalf_core)
+    target_include_directories(test_drive_fills PRIVATE src)
+    add_test(NAME drive_fills COMMAND test_drive_fills)
     add_executable(test_flow_scan tests/test_flow_scan.c)
     target_link_libraries(test_flow_scan PRIVATE brodalf_core)
     target_include_directories(test_flow_scan PRIVATE src)
@@ -340,6 +346,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_critique_021a
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_021a.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-021a)
+            # The command line's low findings 30 to 38 of the 0.21.0 critique.
+            add_test(NAME cli_critique_021b
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_021b.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-021b)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

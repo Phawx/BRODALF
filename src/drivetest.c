@@ -28,14 +28,11 @@ int64_t bd_test_drive_test_file_bytes = 0;
 #define SECTOR 512
 #define CHUNK (1024 * 1024)
 #define FILE_BYTES ((int64_t)1024 * 1024 * 1024)
-#define MB ((int64_t)1024 * 1024) /* as Explorer counts them */
 
-/* "171.3 MB", as Explorer counts them. */
+/* "171 MB", as Explorer counts them and BRODALF says sizes everywhere. */
 static const char *size_text(int64_t n, char *out, size_t cap)
 {
-    if (n >= 1024 * MB) snprintf(out, cap, "%.1f GB", (double)n / (double)(1024 * MB));
-    else if (n >= MB) snprintf(out, cap, "%.1f MB", (double)n / (double)MB);
-    else snprintf(out, cap, "%.1f KB", (double)n / 1024.0);
+    bd_size_text(n, out, cap);
     return out;
 }
 
@@ -111,12 +108,15 @@ static int remove_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return 0;
 }
 
-typedef struct { int64_t n; } count_walk;
+typedef struct { int64_t n, bytes; } count_walk;
 
 static int count_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     count_walk *w = ctx;
-    if (st->is_file && !strchr(rel, '/') && is_test_name(rel)) w->n++;
+    if (st->is_file && !strchr(rel, '/') && is_test_name(rel)) {
+        w->n++;
+        w->bytes += st->size;
+    }
     return 0;
 }
 
@@ -129,7 +129,7 @@ static void remove_test_files(const char *dir, int64_t *removed, int64_t *left)
     bd_stat_t st;
     if (bd_stat(dir, &st) == 0 && st.is_dir) {
         if (bd_needs_check(dir) == 1) {
-            count_walk c = {0};
+            count_walk c = {0, 0};
             bd_walk(dir, count_cb, NULL, &c);
             w.left = c.n;
         } else {
@@ -265,6 +265,49 @@ static int disk_full(const char *dir)
     return bd_test_free_bytes < 0 && bd_disk_space(dir, &total, &free_bytes) == 0 && free_bytes < 2 * CHUNK;
 }
 
+/* How much test data the drive takes: its free space (and extra, the
+ * test files of an earlier test that go first), less what a backup keeps
+ * free and a little more for the file system's own records of the test
+ * files. Fails when that leaves nothing to test. */
+static bd_status test_plan(bd_catalog *cat, const char *root, int64_t extra, int64_t *free_out, int64_t *plan_out)
+{
+    int64_t total = 0, free_bytes = 0;
+    if (bd_test_free_bytes >= 0) free_bytes = bd_test_free_bytes;
+    else if (bd_disk_space(root, &total, &free_bytes) != 0)
+        return bd_fail(cat, BD_ERR_IO, "cannot read how much free space the drive has");
+    free_bytes += extra;
+    int64_t plan = free_bytes;
+    if (bd_test_free_bytes < 0) plan -= bd_reserve_bytes(cat) + 16 * (int64_t)CHUNK + free_bytes / 1000;
+    plan -= plan % SECTOR;
+    *free_out = free_bytes;
+    *plan_out = plan;
+    if (plan < SECTOR)
+        return bd_fail(cat, BD_ERR_INVALID, "the drive has no free space to test, beyond what BRODALF keeps free on it");
+    return BD_OK;
+}
+
+bd_status bd_drive_test_room(bd_catalog *cat, int64_t media_id, int64_t *bytes)
+{
+    *bytes = 0;
+    char *root;
+    bd_status s = drive_root(cat, media_id, &root);
+    if (s != BD_OK) return s;
+    char *dir = test_dir(cat, root);
+    if (!dir) {
+        free(root);
+        return BD_ERR_NOMEM;
+    }
+    /* The test data of an earlier test is removed first: its room counts. */
+    count_walk c = {0, 0};
+    bd_stat_t st;
+    if (bd_stat(dir, &st) == 0 && st.is_dir) bd_walk(dir, count_cb, NULL, &c);
+    free(dir);
+    int64_t free_bytes = 0;
+    s = test_plan(cat, root, c.bytes, &free_bytes, bytes);
+    free(root);
+    return s;
+}
+
 bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx)
 {
     memset(stats, 0, sizeof(*stats));
@@ -309,22 +352,12 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     remove_test_files(dir, &old, NULL);
     if (old) bd_logf(log, log_ctx, "removed %lld test files left from an earlier drive test", (long long)old);
 
-    int64_t total = 0, free_bytes = 0;
-    if (bd_test_free_bytes >= 0) free_bytes = bd_test_free_bytes;
-    else if (bd_disk_space(root, &total, &free_bytes) != 0) {
+    int64_t free_bytes = 0, plan = 0;
+    s = test_plan(cat, root, 0, &free_bytes, &plan);
+    if (s != BD_OK) {
         free(dir);
         free(root);
-        return bd_fail(cat, BD_ERR_IO, "cannot read how much free space the drive has");
-    }
-    /* What a backup keeps free stays free, and a little more for the file
-     * system's own records of the test files. */
-    int64_t plan = free_bytes;
-    if (bd_test_free_bytes < 0) plan -= bd_reserve_bytes(cat) + 16 * (int64_t)CHUNK + free_bytes / 1000;
-    plan -= plan % SECTOR;
-    if (plan < SECTOR) {
-        free(dir);
-        free(root);
-        return bd_fail(cat, BD_ERR_INVALID, "the drive has no free space to test, beyond what BRODALF keeps free on it");
+        return s;
     }
     stats->bytes_planned = plan;
     int64_t fb = file_bytes_now();
@@ -730,7 +763,7 @@ bd_status bd_drive_test_get(bd_catalog *cat, int64_t media_id, bd_drive_test_inf
     char *root = bd_connected_root(cat, media_id);
     if (root) {
         char *dir = test_dir(cat, root);
-        count_walk c = {0};
+        count_walk c = {0, 0};
         bd_stat_t st;
         if (dir && bd_stat(dir, &st) == 0 && st.is_dir) bd_walk(dir, count_cb, NULL, &c);
         out->files_on_drive = c.n;

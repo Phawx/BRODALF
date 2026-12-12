@@ -221,12 +221,7 @@ bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64
 
 static void cost_size(int64_t n, char *out, size_t cap)
 {
-    const char *u[] = {"bytes", "KB", "MB", "GB", "TB"};
-    double v = (double)n;
-    int i = 0;
-    while (v >= 1024.0 && i < 4) { v /= 1024.0; i++; }
-    if (i == 0) snprintf(out, cap, "%lld bytes", (long long)n);
-    else snprintf(out, cap, v < 10 ? "%.1f %s" : "%.0f %s", v, u[i]);
+    bd_size_text(n, out, cap);
 }
 
 static void cost_time(double s, char *out, size_t cap)

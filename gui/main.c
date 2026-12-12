@@ -974,12 +974,18 @@ static void format_bytes(int64_t b, wchar_t *out, size_t n)
     const wchar_t *units[] = {T(L"bytes"), T(L"KB"), T(L"MB"), T(L"GB"), T(L"TB")};
     double v = (double)b;
     int u = 0;
-    while (v >= 1000.0 && u < 4) { v /= 1024.0; u++; }
+    /* As the command line and the engine say sizes (bd_size_text): one
+     * decimal below 10, none from 10 on or when it is .0, so the 512 MB
+     * kept free reads "512 MB" here too (critique 0.21.0, 34). */
+    while (v >= 999.5 && u < 4) { v /= 1024.0; u++; }
     if (u == 0) {
         swprintf(out, n, T(L"%lld bytes"), (long long)b);
         return;
     }
-    swprintf(out, n, L"%.1f %ls", v, units[u]);
+    double tenths = (double)(int64_t)(v * 10 + 0.5) / 10;
+    if (tenths >= 10) swprintf(out, n, L"%.0f %ls", v, units[u]);
+    else if (tenths == (double)(int64_t)tenths) swprintf(out, n, L"%.0f %ls", tenths, units[u]);
+    else swprintf(out, n, L"%.1f %ls", tenths, units[u]);
     wchar_t dec[8];
     if (GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8) == 2 && dec[0] != L'.') {
         wchar_t *dot = wcschr(out, L'.');
@@ -3675,6 +3681,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
+    /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
+    {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
     {"skipped link: %p", N_(L"Skipped a link: %ls")},
     {"online-only, skipped: %p", N_(L"Online only (not on this PC), so it was skipped: %ls")},
@@ -3749,6 +3757,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot find a free name on the drive for %p: %e", N_(L"Could not find a free name on the drive for %ls: %ls")},
     {"cannot copy %p to the drive: %e", N_(L"Could not copy %ls to the drive: %ls")},
     {"cannot copy %p to the drive", N_(L"Could not copy %ls to the drive")},
+    {"cannot write the copy of %p to the drive: %e", N_(L"Could not write the copy of %ls to the drive: %ls")},
     {"cannot write the copy of %p to the drive", N_(L"Could not write the copy of %ls to the drive")},
     {"a file appeared at %p while copying; left alone, back up again",
      N_(L"A file appeared at %ls while it was being copied, so it was left alone. Back up again.")},

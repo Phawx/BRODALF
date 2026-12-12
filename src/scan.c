@@ -2274,9 +2274,13 @@ done:
  * until the user forgets them (bd_deleted_forget). */
 typedef struct {
     int64_t *id;
-    unsigned char *is_dir;
+    unsigned char *is_dir; /* GONE_DIR, GONE_LEFT_OUT */
     size_t n, cap;
 } gone_list;
+
+/* A folder; a file a skip rule now leaves out, still in its folder
+ * (critique 0.22.0, 26). */
+enum { GONE_DIR = 1, GONE_LEFT_OUT = 2 };
 
 static void gone_free(gone_list *g)
 {
@@ -2328,9 +2332,12 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
             if (!ni || !nd) { s = bd_fail(c->cat, BD_ERR_NOMEM, "out of memory"); break; }
             g->cap = cap;
         }
+        /* Not seen because a skip rule leaves it out now: not gone, and
+         * not one of the files the root is judged by. */
+        int left_out = !is_dir && rel && (skip_any(c->skip, rel, 0) || skip_any(c->own_skip, rel, 0));
         g->id[g->n] = id;
-        g->is_dir[g->n++] = (unsigned char)(is_dir != 0);
-        if (is_dir) continue;
+        g->is_dir[g->n++] = (unsigned char)(is_dir ? GONE_DIR : left_out ? GONE_LEFT_OUT : 0);
+        if (is_dir || left_out) continue;
         (*files)++;
         sqlite3_reset(match);
         sqlite3_bind_int64(match, 1, id);
@@ -2342,7 +2349,10 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
     return s;
 }
 
-/* Marks deleted what find_gone found. */
+/* Marks deleted what find_gone found. A file a skip rule now leaves out is
+ * marked so too, as before, for the user to keep or forget, but counted
+ * apart: it was not deleted from its folder (critique 0.22.0, 26), and it
+ * was not moved either. */
 static bd_status mark_gone(scan_ctx *c, const gone_list *g)
 {
     sqlite3_stmt *u, *gone;
@@ -2350,16 +2360,21 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
                                        /* A file found as it was keeps the time it changed as its
                                         * last_seen_ms; the scan before this one saw it too. */
                                        " last_seen_ms=MAX(last_seen_ms, COALESCE((SELECT last_scan_ms FROM sources WHERE id=nodes.source_id),0))"
-                                       " WHERE id=?", -1, &u, NULL) != SQLITE_OK)
+                                       " WHERE id=?1", -1, &u, NULL) != SQLITE_OK)
         return bd_fail_db(c->cat, "mark deleted files");
     if (sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO temp.scan_gone(node_id) VALUES(?)", -1, &gone, NULL) != SQLITE_OK) {
         sqlite3_finalize(u);
         return bd_fail_db(c->cat, "mark deleted files");
     }
     for (size_t i = 0; i < g->n; i++) {
+        int left_out = g->is_dir[i] == GONE_LEFT_OUT;
         sqlite3_reset(u);
         sqlite3_bind_int64(u, 1, g->id[i]);
         sqlite3_step(u);
+        if (left_out) {
+            c->stats->files_left_out++;
+            continue;
+        }
         sqlite3_reset(gone);
         sqlite3_bind_int64(gone, 1, g->id[i]);
         sqlite3_step(gone);

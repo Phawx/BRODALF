@@ -92,7 +92,7 @@ endif()
 
 # --plugged: every drive of the catalog that is there.
 run(0 "backup --plugged" backup "${cat}" --plugged)
-expect_text("backup --plugged" "\"F\" is plugged in")
+expect_text("backup --plugged" "\"F\" (is plugged in )?at")
 file(GLOB_RECURSE on_f "${WORK}/F/BRODALF/*/a.txt")
 if(NOT on_f)
     fail_check("backup --plugged did not back up F")

@@ -350,6 +350,8 @@ static const char g_usage_text[] =
          "     again later; no error report\n"
          "  5  many files changed at once, so nothing was backed up to any drive: look at them\n"
          "     (preview, changed) and back up with --accept-changes if you meant it\n"
+         "  130  Ctrl+C while a question waited for an answer (a yes, a passphrase):\n"
+         "       nothing more was done\n"
          "\n"
          "--drive connects a drive for this command (tree, search, versions and the\n"
          "restores also find the other drives plugged in). Files are shown as available\n"
@@ -1010,10 +1012,10 @@ static void on_progress(void *ctx, const bd_progress *p)
     else
         snprintf(phase, sizeof(phase), "%s", p->phase);
     if (p->files_total > 0)
-        snprintf(line, sizeof(line), "%s: %lld of %lld files, %s of %s", phase, (long long)p->files_done,
-                 (long long)p->files_total, done_s, total_s);
+        snprintf(line, sizeof(line), "%s: %lld of %lld file%s, %s of %s", phase, (long long)p->files_done,
+                 (long long)p->files_total, PL(p->files_total), done_s, total_s);
     else
-        snprintf(line, sizeof(line), "%s: %lld files, %s", phase, (long long)p->files_done, done_s);
+        snprintf(line, sizeof(line), "%s: %lld file%s, %s", phase, (long long)p->files_done, PL(p->files_done), done_s);
     if (rate_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), ", %s%s", rate_s, left_s);
     size_t cols = (size_t)progress_cols();
     if (p->file_bytes_total > 64 * 1024 * 1024 && p->file_bytes_done < p->file_bytes_total) {
@@ -1075,6 +1077,9 @@ static void log_line(void *ctx, const char *msg)
         }
         return;
     }
+    /* Files changed since the scan: the result says how many (critique
+     * 0.22.0, 22). */
+    if (!strcmp(msg, "files changed since the scan are read again and backed up as they are now")) return;
     if (ends_with(msg, " backup root(s) could not be found; nothing in them was marked deleted") ||
         ends_with(msg, " left alone because something else was already there") ||
         (!strncmp(msg, "something else is already at ", 29) && ends_with(msg, "; left alone")))
@@ -2710,19 +2715,28 @@ static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *targ
  * connected, since a backup to it looks like any other. */
 static int64_t g_count_told[32];
 static int g_n_count_told;
+/* Two drives on one disk are said once a command, not once for each of
+ * the two (critique 0.22.0, 22). */
+static char g_pair_told[32][2][128];
+static int g_n_pair_told;
+
+typedef struct { char line[600]; char label[128], other[128]; } count_info;
 
 static int read_count_info(void *ctx, const bd_media_info *m)
 {
-    char *out = ctx;
+    count_info *c = ctx;
     /* An extra place never counts toward the copies you want and is
      * normally on this PC's own disk (critique 0.21.0, 4). */
     if (m->lost_ms || m->secondary) return 0;
     if (m->uncounted == 1)
-        snprintf(out, 600, "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
+        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
                             "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label);
-    else if (m->same_disk_as && m->same_disk_as[0])
-        snprintf(out, 600, "brodalf: warning: drive \"%s\" is on the same disk as the drive \"%s\", so one disk failure "
+    else if (m->same_disk_as && m->same_disk_as[0]) {
+        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as the drive \"%s\", so one disk failure "
                             "would lose both: copies on the two count as one.", m->label, m->same_disk_as);
+        snprintf(c->label, sizeof(c->label), "%s", m->label);
+        snprintf(c->other, sizeof(c->other), "%s", m->same_disk_as);
+    }
     return 0;
 }
 
@@ -2736,10 +2750,20 @@ static void tell_drive_does_not_count(bd_catalog *cat, int64_t id)
     if (g_reading) return;
     for (int i = 0; i < g_n_count_told; i++)
         if (g_count_told[i] == id) return;
-    char line[600] = "";
-    if (bd_media_get(cat, id, 0, read_count_info, line) != BD_OK || !line[0]) return;
+    count_info c;
+    memset(&c, 0, sizeof(c));
+    if (bd_media_get(cat, id, 0, read_count_info, &c) != BD_OK || !c.line[0]) return;
     if (g_n_count_told < (int)(sizeof(g_count_told) / sizeof(g_count_told[0]))) g_count_told[g_n_count_told++] = id;
-    say_line(line);
+    if (c.label[0]) {
+        for (int i = 0; i < g_n_pair_told; i++)
+            if (!strcmp(g_pair_told[i][0], c.other) && !strcmp(g_pair_told[i][1], c.label)) return;
+        if (g_n_pair_told < (int)(sizeof(g_pair_told) / sizeof(g_pair_told[0]))) {
+            snprintf(g_pair_told[g_n_pair_told][0], sizeof(g_pair_told[0][0]), "%s", c.label);
+            snprintf(g_pair_told[g_n_pair_told][1], sizeof(g_pair_told[0][1]), "%s", c.other);
+            g_n_pair_told++;
+        }
+    }
+    say_line(c.line);
 }
 
 /* What opening did that the person should know (a save cut short that it
@@ -3119,13 +3143,29 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
                o.db_old_key == 1 ? "s" : "");
     /* Files stop going to a drive once its free space is down to what is
      * kept for the database; from then on each new copy of the database
-     * takes from that. */
-    if (!m->secondary && m->space_ms > 0 && m->reserve_bytes > 0 && o.db_newest_bytes > 0 && m->free_bytes < m->reserve_bytes) {
-        int64_t more = m->free_bytes / o.db_newest_bytes;
-        char fr[32];
-        human_bytes(m->free_bytes, fr, sizeof(fr));
-        printf("  %-*sonly %s free: room for about %lld more cop%s of the database; set up a bigger drive or free some "
-               "space on it\n", w, "warning:", fr, (long long)more, more == 1 ? "y" : "ies");
+     * takes from that. Said before that, and with what it means: no file
+     * fits (critique 0.22.0, 11). Nothing is removed. */
+    int64_t more = 0;
+    int room = m->secondary || m->space_ms <= 0
+                   ? BD_ROOM_OK
+                   : bd_room_for_copies(m->free_bytes, m->reserve_bytes, o.db_newest_bytes, &more);
+    if (room != BD_ROOM_OK) {
+        char fr[32], res[32];
+        human_bytes(room == BD_ROOM_NO_FILES ? m->free_bytes : m->free_bytes - m->reserve_bytes, fr, sizeof(fr));
+        human_bytes(m->reserve_bytes, res, sizeof(res));
+        if (room == BD_ROOM_NEARLY_FULL)
+            printf("  %-*salmost full: only %s free past the %s kept free for the database; once that is used,\n"
+                   "  %-*sno more files fit on it: set up a bigger drive or free some space on it\n",
+                   w, "warning:", fr, res, w, "");
+        else {
+            printf("  %-*sno files fit on it: %s free, less than the %s kept free for the database\n", w,
+                   "warning:", fr, res);
+            if (more == 0) printf("  %-*snot even the next copy of the database fits\n", w, "");
+            else if (more < BD_ROOM_FEW_COPIES)
+                printf("  %-*sonly about %lld more cop%s of the database fit%s\n", w, "", (long long)more, more == 1 ? "y" : "ies",
+                       more == 1 ? "s" : "");
+            printf("  %-*sset up a bigger drive or free some space on it\n", w, "");
+        }
     }
 }
 
@@ -3721,7 +3761,14 @@ static int print_status(void *ctx, const bd_media_info *m)
     }
     if (st.last_check_ms) {
         print_when("  last check:    ", st.last_check_ms);
-        printf(" (%s, %s)\n", st.last_check_kind, st.last_check_status);
+        /* What it read and what it found, in words (critique 0.22.0, 23):
+         * "partial" is a check that found copies damaged or missing. */
+        const char *found = strcmp(st.last_check_status, "done") == 0      ? "nothing wrong found"
+                            : strcmp(st.last_check_status, "partial") == 0 ? "found damaged or missing copies"
+                            : strcmp(st.last_check_status, "stopped") == 0 ? "stopped partway"
+                                                                            : "did not finish";
+        printf(" (%s: %s)\n", strcmp(st.last_check_kind, "read back") == 0 ? "the copies not read back lately" : "every copy",
+               found);
     } else if (st.wiped_ms) {
         /* A check from before was of the old disk's contents (critique
          * 0.21.0, 31). */
@@ -4661,7 +4708,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                (long long)bs->copies_repaired, bs->copies_repaired == 1 ? "y" : "ies", bs->copies_repaired == 1 ? "y is" : "ies are",
                bs->copies_repaired == 1 ? "its" : "their", bs->copies_repaired == 1 ? "" : "s");
     if (bs->files_rehashed)
-        printf("%lld had changed since the scan and were backed up as they are now\n", (long long)bs->files_rehashed);
+        printf("%s changed since the scan, so %s read again and backed up as %s now\n",
+               count_of(bs->files_rehashed, "file had", "files had"), bs->files_rehashed == 1 ? "it was" : "they were",
+               bs->files_rehashed == 1 ? "it is" : "they are");
     if (bs->folders_made)
         printf("%lld empty folder%s made on the drive, as in the backup roots\n", (long long)bs->folders_made,
                bs->folders_made == 1 ? "" : "s");
@@ -4673,17 +4722,19 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                bs->files_efs_plain == 1 ? "" : "s");
     report_in_use(cat, bs->files_in_use);
     if (bs->files_online_only)
-        printf("%lld online-only files (not on this PC) were not copied, so as not to download them\n",
-               (long long)bs->files_online_only);
+        printf("%s (not on this PC) %s not copied, so as not to download %s\n",
+               count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
+               bs->files_online_only == 1 ? "it" : "them");
     if (bs->files_no_room) {
         human_bytes(bs->bytes_no_room, size, sizeof(size));
         if (bs->nothing_fits)
             printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
-                   "so they wait for another drive\n",
-                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
+                   "so %s for another drive\n",
+                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size,
+                   bs->files_no_room == 1 ? "it waits" : "they wait");
         else
-            printf("%lld file%s (%s) did not fit (the drive is full) and wait for another drive\n",
-                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
+            printf("%lld file%s (%s) did not fit (the drive is full) and wait%s for another drive\n",
+                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size, bs->files_no_room == 1 ? "s" : "");
     }
     if (bs->files_over_limit) {
         char lim[32];
@@ -4843,9 +4894,13 @@ static void plug_gather(bd_catalog *cat, plug_roots *r)
 #endif
 }
 
-/* The drives of the catalog found plugged in, connected; each is said on
- * standard error (never mixed into the results a command prints, UX review
- * 0.20.0, 9), or not at all when quiet. */
+/* The drives of the catalog found plugged in, connected; said on standard
+ * error (never mixed into the results a command prints, UX review 0.20.0,
+ * 9), in one line and once a command (critique 0.22.0, 22), or not at all
+ * when quiet. */
+static int64_t g_plug_told[64];
+static int g_n_plug_told;
+
 /* As connect_plugged_as, after the n0 drives already in ids (given with
  * --drive): those are not said again. Returns how many are in ids. */
 static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap, int quiet)
@@ -4854,6 +4909,9 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
     memset(&r, 0, sizeof(r));
     plug_gather(cat, &r);
     int n = n0;
+    char line[4096] = "";
+    size_t len = 0;
+    int said = 0;
     for (int i = 0; i < r.n; i++) {
         int64_t id;
         if (n < cap && has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
@@ -4864,9 +4922,15 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
                 if (ids[k] == id) seen = 1;
             if (!seen) {
                 ids[n++] = id;
-                if (!quiet) {
-                    clear_progress();
-                    fprintf(stderr, "\"%s\" is plugged in at %s\n", label_of(cat, id), r.roots[i]);
+                int told = 0;
+                for (int k = 0; k < g_n_plug_told; k++)
+                    if (g_plug_told[k] == id) told = 1;
+                if (!quiet && !told && len < sizeof(line) - 1) {
+                    if (g_n_plug_told < (int)(sizeof(g_plug_told) / sizeof(g_plug_told[0]))) g_plug_told[g_n_plug_told++] = id;
+                    int w = snprintf(line + len, sizeof(line) - len, "%s\"%s\"%s %s", said ? ", " : "", label_of(cat, id),
+                                     said ? " at" : " is plugged in at", r.roots[i]);
+                    if (w > 0) len += (size_t)w < sizeof(line) - len ? (size_t)w : sizeof(line) - len - 1;
+                    said++;
                 }
             }
         } else if (bd_media_locked(cat, r.roots[i], &id) && id && !quiet) {
@@ -4874,6 +4938,10 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
                     label_of(cat, id), r.roots[i]);
         }
         free(r.roots[i]);
+    }
+    if (said) {
+        clear_progress();
+        fprintf(stderr, "%s\n", line);
     }
     return n;
 }
@@ -5357,6 +5425,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_changed", st.files_changed);
         j_int("files_moved", st.files_moved);
         j_int("files_deleted", st.files_deleted);
+        j_int("files_left_out", st.files_left_out);
         j_int("deleted_no_copy", st.deleted_no_copy);
         j_int("bytes_hashed", st.bytes_hashed);
         j_int("skipped", st.skipped);
@@ -5441,6 +5510,15 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    (long long)st.files_deleted, one ? " was" : "s were", one ? "its" : "their", one ? "" : "s", drives,
                    one ? "it stays" : "they stay", one ? "it" : "them", one ? "it" : "them", one ? "it" : "them");
         }
+        /* Still in their folders: a skip rule added since leaves them out
+         * (critique 0.22.0, 26). */
+        if (st.files_left_out)
+            printf("%s now left out by a skip rule: still in %s folder%s, no longer backed up. The database keeps\n"
+                   "%s with %s copies: see %s with deleted, then keep %s (deleted-ack) or forget %s (deleted-forget)\n",
+                   count_of(st.files_left_out, "file", "files"), st.files_left_out == 1 ? "its" : "their",
+                   st.files_left_out == 1 ? "" : "s", st.files_left_out == 1 ? "it" : "them",
+                   st.files_left_out == 1 ? "its" : "their", st.files_left_out == 1 ? "it" : "them",
+                   st.files_left_out == 1 ? "it" : "them", st.files_left_out == 1 ? "it" : "them");
         report_in_use(cat, st.files_in_use);
         if (mass) {
             g_mass_said = 1;
@@ -7170,8 +7248,9 @@ static int run(int argc, char **argv)
                 j_int("bytes_on_disk", cs.bytes_on_disk);
                 J_END();
             } else {
-                printf("compression %s: %lld files, %lld changed, %lld could not be; %s of copies take %s on the drive\n",
-                       want ? "on" : "off", (long long)cs.files, (long long)cs.changed, (long long)cs.failed, before, after);
+                printf("compression %s: %s, %lld changed, %lld could not be; %s of copies take %s on the drive\n",
+                       want ? "on" : "off", count_of(cs.files, "file", "files"), (long long)cs.changed, (long long)cs.failed, before,
+                       after);
                 if (want) puts("copies made from now on are compressed too");
             }
             if (cs.failed) problems = 1;
@@ -7233,9 +7312,16 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 J_END();
             } else {
-                printf("%s: read back %lld of %lld copies: %lld ok, %lld missing, %lld damaged\n", verify ? "verify" : "check",
-                       (long long)cs.rehashed, (long long)cs.copies, (long long)cs.ok, (long long)cs.missing, (long long)cs.bad);
-                if (cs.missing || cs.bad) puts("those copies no longer count; the next backup to this drive writes them again");
+                /* Each copy once: read back ok, damaged, missing or not
+                 * checked (critique 0.22.0, 23). */
+                char unchecked[80] = "";
+                if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
+                printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
+                       count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                if (cs.missing || cs.bad)
+                    printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
+                           cs.missing + cs.bad == 1 ? "that copy" : "those copies", cs.missing + cs.bad == 1 ? "s" : "",
+                           cs.missing + cs.bad == 1 ? "it" : "them");
                 if (!verify && cs.leftovers) {
                     char size[32];
                     human_bytes(cs.leftover_bytes, size, sizeof(size));
@@ -7530,6 +7616,20 @@ static int run(int argc, char **argv)
          * files; among a drive's copies it does not belong at all. */
         char *what = NULL;
         int odd = bd_restore_dest_check(cat, source_id, dest, &what);
+        /* One version back into the file's own folder is what restore-version
+         * is for: no warning then (critique 0.22.0, 27). */
+        if (odd == 1 && one) {
+            root_by_id r = {0};
+            r.id = source_id;
+            bd_list_sources(cat, root_by_id_cb, &r);
+            char own[4096 + 1024];
+            const char *slash = strrchr(pos[1], '/'), *back = strrchr(pos[1], '\\');
+            if (back && (!slash || back > slash)) slash = back;
+            if (r.found) {
+                snprintf(own, sizeof(own), "%s%s%.*s", r.path, slash ? "/" : "", slash ? (int)(slash - pos[1]) : 0, pos[1]);
+                if (same_folder(dest, own)) odd = 0;
+            }
+        }
         if (odd == 1) {
             fprintf(stderr, "warning: %s is in the backup root %s: what is restored there is backed up again as new files\n",
                     dest, what ? what : "");
@@ -7664,11 +7764,17 @@ static int run(int argc, char **argv)
             if (!steps) puts("  (nothing to plug in)");
             printf("%lld file%s to restore, %lld with no copy anywhere\n", (long long)total, PL(total), (long long)none);
             if (counts.files_to_compare)
-                printf("%lld of them already have a file of the same size where they go: the restore compares each,"
-                       " and leaves it be when it is the same\n", (long long)counts.files_to_compare);
+                printf(counts.files_to_compare == 1
+                           ? "%lld of them already has a file of the same size where it goes: the restore compares the two,"
+                             " and leaves it be when it is the same\n"
+                           : "%lld of them already have a file of the same size where they go: the restore compares each,"
+                             " and leaves it be when it is the same\n",
+                       (long long)counts.files_to_compare);
             if (counts.files_in_the_way)
-                printf("%lld of them have another file (or a folder) where they go: %s\n", (long long)counts.files_in_the_way,
-                       ro.keep_both ? "each is restored beside it" : "left alone and listed, or use --keep-both");
+                printf("%lld of them %s another file (or a folder) where %s: %s\n", (long long)counts.files_in_the_way,
+                       counts.files_in_the_way == 1 ? "has" : "have", counts.files_in_the_way == 1 ? "it goes" : "they go",
+                       counts.files_in_the_way == 1 ? (ro.keep_both ? "it is restored beside it" : "left alone and listed, or use --keep-both")
+                                                    : (ro.keep_both ? "each is restored beside it" : "left alone and listed, or use --keep-both"));
             if (counts.files_checked)
                 printf("%s already there: this restore compared %s before, and %s not changed since\n",
                        count_of(counts.files_checked, "file is", "files are"), counts.files_checked == 1 ? "it" : "them",

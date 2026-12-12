@@ -475,7 +475,7 @@ typedef struct {
     int64_t dirs_seen;
     int64_t files_new;
     int64_t files_changed;   /* a new version was recorded (the checksum changed) */
-    int64_t files_deleted;   /* in the catalog but no longer on disk (or newly left out) */
+    int64_t files_deleted;   /* in the catalog but no longer on disk */
     int64_t files_moved;     /* moved or renamed: recognised by checksum, keeping their versions and copies */
     int64_t deleted_no_copy; /* of the files this scan found deleted, those no drive holds */
     int64_t bytes_hashed;
@@ -513,6 +513,12 @@ typedef struct {
      * holding their files (bd_source_old_place): the user should say which
      * is the real one. */
     int64_t roots_back;
+    /* Files the catalog had that a skip rule leaves out now: still in their
+     * folder, no longer backed up. Not in files_deleted, though they are
+     * marked deleted in the catalog like files gone from their folder, for
+     * the user to keep or forget (bd_list_deleted), with their versions and
+     * copies. */
+    int64_t files_left_out;
 } bd_scan_stats;
 
 /* The skip lists: files and folders a scan leaves out. One list for the
@@ -1311,6 +1317,20 @@ typedef struct {
     int live;                 /* 1: counted just now on the plugged-in drive */
 } bd_media_own;
 bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out);
+
+/* Whether a drive is filling up toward the space kept free on it for the
+ * database's copies (critique 0.22.0, 11), from its free space, that space
+ * (bd_media_info.reserve_bytes) and the newest database copy's size:
+ * BD_ROOM_NO_FILES when the free space is already below it, so no file
+ * fits any more and each new copy of the database takes from it;
+ * BD_ROOM_NEARLY_FULL when what is free past it is less than a tenth of it
+ * or 20 copies of the database, whichever is more, so files soon stop
+ * fitting; else BD_ROOM_OK. *copies_left (may be NULL): how many more
+ * copies of the database the free space holds. */
+enum { BD_ROOM_OK = 0, BD_ROOM_NEARLY_FULL = 1, BD_ROOM_NO_FILES = 2 };
+/* Below this many, how many more copies fit is worth saying. */
+#define BD_ROOM_FEW_COPIES 100
+int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_copy_bytes, int64_t *copies_left);
 
 /* Whether the drive's ID turned up where it should not, as when a drive is
  * cloned to another disk: 1 on two disks at once (*root where it is now,

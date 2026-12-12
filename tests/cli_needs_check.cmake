@@ -139,7 +139,7 @@ endif()
 same("copy written" "${dir}/src/b.txt" "bravo bravo")
 same("leftover kept by the backup" "${left}" "half a copy")
 run(0 "check the drive" check "${cat}" "${drive}")
-has("check: copies good" "${OUT}" "2 ok, 0 missing, 0 damaged")
+has("check: copies good" "${OUT}" "2 copies: 2 read back ok, 0 damaged, 0 missing")
 has("check: leftover kept" "${OUT}" "1 half-written file (11 bytes) from a copy that stopped is on it; it stays until the")
 lacks("check: no --remove offered" "${OUT}" "--remove")
 

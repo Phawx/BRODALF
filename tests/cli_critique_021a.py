@@ -199,7 +199,7 @@ try:
     if len(plain) != 1 or read(plain[0]) != "two, changed\n":
         bad("8: the current version is not at its plain path: %r" % [(p, read(p)) for p in plain])
     # The current copy reads back; v1 went with the wipe and stays missing.
-    expect(None, "8: the current copy reads back", "verify", cat, "Blue WD", out="1 ok")
+    expect(None, "8: the current copy reads back", "verify", cat, "Blue WD", out="1 read back ok")
 
     # ---- 11: a backup ends with the full-copy bars ----------------------------------
     write(os.path.join(src, "more.txt"), "more\n")

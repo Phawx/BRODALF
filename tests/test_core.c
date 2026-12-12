@@ -546,8 +546,9 @@ static void test_drives_and_versions(void)
     CHECK(ss.skipped == 0 && count_hits(cat, "index.js") == 1);
     REQUIRE_OK(bd_skip_list_set(cat, "*.js\nnode_modules/\n*.tmp\n"), cat);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    /* Newly left out: marked deleted, for the user to acknowledge or forget. */
-    CHECK(ss.files_deleted == 2);
+    /* Newly left out: marked deleted, for the user to acknowledge or forget,
+     * but said as left out, not deleted (critique 0.22.0, 26). */
+    CHECK(ss.files_deleted == 0 && ss.files_left_out == 2);
     {
         int64_t n = 0;
         REQUIRE_OK(bd_list_deleted(cat, 0, 1, NULL, NULL, &n), cat);

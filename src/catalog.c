@@ -193,7 +193,9 @@ static const char *SCHEMA_SQL =
     "  revision INTEGER,"
     "  written_ms INTEGER,"
     "  failed_ms INTEGER,"
-    "  failed_revision INTEGER);"
+    "  failed_revision INTEGER,"
+    "  own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER, own_db_plain INTEGER,"
+    "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER);"
     /* Drives whose ID turned up where it should not: on two disks at once
      * (why 1) or on a disk with another serial number (why 2), as when a
      * drive is cloned. Their copies do not count until a check of every
@@ -688,6 +690,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* Before 0.19.0 a root's disk was told only by its serial number.
          * An older BRODALF leaves the column be (it names its columns). */
         {"SELECT volume_serial FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN volume_serial TEXT"},
+        /* Before 0.22.0 what BRODALF's own files take on a drive was not
+         * kept (bd_media_own_get). */
+        {"SELECT own_ms FROM media_catalog LIMIT 0",
+         "ALTER TABLE media_catalog ADD COLUMN own_db_copies INTEGER; ALTER TABLE media_catalog ADD COLUMN own_db_bytes INTEGER;"
+         " ALTER TABLE media_catalog ADD COLUMN own_db_newest INTEGER; ALTER TABLE media_catalog ADD COLUMN own_db_plain INTEGER;"
+         " ALTER TABLE media_catalog ADD COLUMN own_db_old_key INTEGER; ALTER TABLE media_catalog ADD COLUMN own_other_bytes INTEGER;"
+         " ALTER TABLE media_catalog ADD COLUMN own_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);

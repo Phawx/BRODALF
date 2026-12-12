@@ -354,7 +354,19 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the starred files");
     sqlite3_bind_int64(q, 1, media_id);
-    int64_t budget = out->limit_bytes > 0 ? out->limit_bytes - out->used_bytes : -1;
+    /* BRODALF's own files there count against the limit too, and the next
+     * backup puts one more copy of the database there. */
+    bd_media_own own;
+    if (bd_media_own_get(cat, media_id, &own) == BD_OK) {
+        out->own_bytes = own.db_bytes + own.other_bytes;
+        out->used_bytes += out->own_bytes;
+        out->next_db_bytes = own.db_newest_bytes;
+    }
+    int64_t budget = -1;
+    if (out->limit_bytes > 0) {
+        budget = out->limit_bytes - out->used_bytes - out->next_db_bytes;
+        if (budget < 0) budget = 0;
+    }
     while (sqlite3_step(q) == SQLITE_ROW) {
         int64_t size = sqlite3_column_int64(q, 0);
         int have = sqlite3_column_int(q, 1), sealed = encrypted || sqlite3_column_int(q, 2);

@@ -2481,7 +2481,8 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision)
  * session; kept in media_catalog by bd_media_record_catalog_copies. */
 #define COPY_RESULT_TABLE \
     "CREATE TEMP TABLE IF NOT EXISTS copy_result(media_id INTEGER PRIMARY KEY, revision INTEGER NOT NULL," \
-    " at_ms INTEGER NOT NULL, ok INTEGER NOT NULL);"
+    " at_ms INTEGER NOT NULL, ok INTEGER NOT NULL, own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER," \
+    " own_db_plain INTEGER, own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER);"
 
 static void note_copy_result(bd_catalog *cat, int64_t media_id, int64_t rev, int ok)
 {
@@ -2525,6 +2526,10 @@ void bd_media_record_catalog_copies(bd_catalog *cat)
                  " written_ms=(SELECT r.at_ms FROM temp.copy_result r WHERE r.media_id=media_catalog.media_id),"
                  " failed_ms=NULL, failed_revision=NULL"
                  " WHERE media_id IN (SELECT media_id FROM temp.copy_result WHERE ok<>0);"
+                 "UPDATE media_catalog SET"
+                 " own_db_copies=r.own_db_copies, own_db_bytes=r.own_db_bytes, own_db_newest=r.own_db_newest,"
+                 " own_db_plain=r.own_db_plain, own_db_old_key=r.own_db_old_key, own_other_bytes=r.own_other_bytes, own_ms=r.own_ms"
+                 " FROM temp.copy_result r WHERE r.media_id=media_catalog.media_id AND r.own_ms IS NOT NULL;"
                  "UPDATE media_catalog SET"
                  " failed_ms=(SELECT r.at_ms FROM temp.copy_result r WHERE r.media_id=media_catalog.media_id),"
                  " failed_revision=(SELECT r.revision FROM temp.copy_result r WHERE r.media_id=media_catalog.media_id)"
@@ -2628,6 +2633,134 @@ int bd_media_list_failed(bd_catalog *cat, int64_t media_id)
     return failed;
 }
 
+/* ---- What BRODALF's own files take on a drive -------------------------- */
+
+/* The revision at which the passphrase was last set or changed: an
+ * encrypted copy of the database older than it opens with an older one. */
+static int64_t passphrase_since(bd_catalog *cat)
+{
+    char v[32];
+    return bd_setting_get(cat, "passphrase_rev", v, sizeof(v)) ? atoll(v) : 0;
+}
+
+typedef struct { bd_media_own *o; int64_t since; } own_ctx;
+
+static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    own_ctx *c = ctx;
+    bd_stat_t st;
+    if (bd_stat(info->path, &st) != 0 || !st.is_file) return 0;
+    if (c->o->db_copies == 0) c->o->db_newest_bytes = st.size; /* newest first */
+    c->o->db_copies++;
+    c->o->db_bytes += st.size;
+    FILE *in = bd_fopen(info->path, "rb");
+    unsigned char header[16];
+    int sealed = -1;
+    if (in) {
+        if (fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, "BRODALF\x1a", 8) == 0)
+            sealed = (header[12] | header[13] << 8 | header[14] << 16 | (uint32_t)header[15] << 24) & 1u;
+        fclose(in);
+    }
+    if (sealed == 0) c->o->db_plain++;
+    else if (sealed == 1 && c->since > 0 && info->revision < c->since) c->o->db_old_key++;
+    return 0;
+}
+
+static int own_other_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    if (st->is_dir) return BD_WALK_SKIP;
+    if (!strchr(rel, '/') && !strchr(rel, '\\')) {
+        size_t n = strlen(rel), pl = strlen("catalog-r"), sl = strlen(".brodalf");
+        int db = n > pl + sl && strncmp(rel, "catalog-r", pl) == 0 && strcmp(rel + n - sl, ".brodalf") == 0;
+        if (!db && strcmp(rel, "catalog-backup.brodalf") != 0) *(int64_t *)ctx += st->size;
+    }
+    return 0;
+}
+
+static void own_walk_quiet(void *ctx, const char *path, const char *message)
+{
+    (void)ctx;
+    (void)path;
+    (void)message;
+}
+
+/* Counted on the drive plugged in at root. */
+static void own_count(bd_catalog *cat, const char *root, bd_media_own *o)
+{
+    memset(o, 0, sizeof(*o));
+    char *dir = bd_media_catalog_dir(cat, root);
+    char *top = bd_path_join(root, BD_MEDIA_DIR);
+    own_ctx c = {o, passphrase_since(cat)};
+    if (dir) {
+        bd_find_catalog_revisions(dir, own_copy_cb, &c);
+        bd_walk(dir, own_other_cb, own_walk_quiet, &o->other_bytes);
+    }
+    if (top) bd_walk(top, own_other_cb, own_walk_quiet, &o->other_bytes); /* the program and READ ME.txt */
+    o->measured_ms = bd_now_ms();
+    o->live = 1;
+    free(dir);
+    free(top);
+}
+
+static void note_own(bd_catalog *cat, int64_t media_id)
+{
+    char *root = bd_connected_root(cat, media_id);
+    if (!root) return;
+    bd_media_own o;
+    own_count(cat, root, &o);
+    free(root);
+    sqlite3_stmt *u;
+    bd_exec(cat, COPY_RESULT_TABLE);
+    if (sqlite3_prepare_v2(cat->db,
+                           "UPDATE temp.copy_result SET own_db_copies=?, own_db_bytes=?, own_db_newest=?, own_db_plain=?,"
+                           " own_db_old_key=?, own_other_bytes=?, own_ms=? WHERE media_id=?",
+                           -1, &u, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(u, 1, o.db_copies);
+    sqlite3_bind_int64(u, 2, o.db_bytes);
+    sqlite3_bind_int64(u, 3, o.db_newest_bytes);
+    sqlite3_bind_int64(u, 4, o.db_plain);
+    sqlite3_bind_int64(u, 5, o.db_old_key);
+    sqlite3_bind_int64(u, 6, o.other_bytes);
+    sqlite3_bind_int64(u, 7, o.measured_ms);
+    sqlite3_bind_int64(u, 8, media_id);
+    sqlite3_step(u);
+    sqlite3_finalize(u);
+}
+
+bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out)
+{
+    memset(out, 0, sizeof(*out));
+    char *root = bd_connected_root(cat, media_id);
+    if (root) {
+        own_count(cat, root, out);
+        free(root);
+        return BD_OK;
+    }
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT own_db_copies, own_db_bytes, own_db_newest, own_db_plain, own_db_old_key, own_other_bytes, own_ms,"
+                           " revision FROM media_catalog WHERE media_id=? AND own_ms IS NOT NULL",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read what BRODALF keeps on the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->db_copies = sqlite3_column_int64(q, 0);
+        out->db_bytes = sqlite3_column_int64(q, 1);
+        out->db_newest_bytes = sqlite3_column_int64(q, 2);
+        out->db_plain = sqlite3_column_int64(q, 3);
+        out->db_old_key = sqlite3_column_int64(q, 4);
+        out->other_bytes = sqlite3_column_int64(q, 5);
+        out->measured_ms = sqlite3_column_int64(q, 6);
+        /* The passphrase changed since: every encrypted copy there opens
+         * with the one before. */
+        int64_t since = passphrase_since(cat), rev = sqlite3_column_int64(q, 7);
+        if (since > 0 && rev < since) out->db_old_key = out->db_copies - out->db_plain;
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
     /* What the copies put on the drives were is no change to save as a
@@ -2657,9 +2790,6 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         if (s == BD_OK) s = put_catalog_copy(cat, media_id, name, sizeof(name));
     }
     note_copy_result(cat, media_id, bd_catalog_revision(cat), s == BD_OK);
-    /* Kept now, so it is there when the database is closed with nothing
-     * else to save; it is no change of its own (see only_noted above). */
-    bd_media_record_catalog_copies(cat);
     if (s == BD_OK) {
         /* Beside it, the plain list of where each file's newest copy is on
          * the drive (newest.c). Without it the newest list there is an
@@ -2680,6 +2810,12 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         if (bd_app_to_media(cat, media_id) != BD_OK) bd_applog("%s", bd_catalog_error(cat));
         memcpy(cat->err, keep, sizeof(keep));
     }
+    /* What BRODALF's own files now take there, kept with the record of
+     * the copy, for when the drive is not plugged in. */
+    note_own(cat, media_id);
+    /* Kept now, so it is there when the database is closed with nothing
+     * else to save; it is no change of its own (see only_noted above). */
+    bd_media_record_catalog_copies(cat);
     return s;
 }
 

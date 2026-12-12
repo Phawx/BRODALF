@@ -1989,7 +1989,15 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (known > 0 && test && !strcmp(test, "failed")) known = -2;
                 if (known > 0 && test && !strcmp(test, "written")) known = -3;
                 if (d->secondary && limit > 0) {
-                    d->budget = limit - sqlite3_column_int64(q, 5);
+                    /* BRODALF's own files there count against the limit too,
+                     * with room for the copy of the database this backup
+                     * puts there. */
+                    bd_media_own own;
+                    int64_t ownb = 0;
+                    if (bd_media_own_get(cat, d->media_id, &own) == BD_OK)
+                        ownb = own.db_bytes + own.other_bytes + own.db_newest_bytes;
+                    d->stats->limit_bytes = limit;
+                    d->budget = limit - sqlite3_column_int64(q, 5) - ownb;
                     if (d->budget < 0) d->budget = 0;
                 }
             }
@@ -2361,8 +2369,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     if (!limit_said[k]++)
                         bd_logf(log, log_ctx, "\"%s\" has reached the size you set for it; starred files over it are not copied there",
                                 d->label);
-                    stats[k].files_no_room++;
-                    stats[k].bytes_no_room += it->version_size;
+                    stats[k].files_over_limit++;
+                    stats[k].bytes_over_limit += it->version_size;
                     continue;
                 }
                 pending_copy *p = &d->group[d->ng];
@@ -2745,6 +2753,17 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         }
         out->bytes_short += need > room ? need - room : 0;
         if (out->bytes_short > out->bytes_to_copy) out->bytes_short = out->bytes_to_copy;
+    }
+    /* An extra place's limit, as the backup applies it (critique 0.21.0, 1). */
+    bd_place_status ps;
+    if (sqlite3_prepare_v2(cat->db, "SELECT secondary<>0 AND COALESCE(limit_bytes,0)>0 FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0) && bd_place_status_get(cat, media_id, &ps) == BD_OK) {
+            out->limit_bytes = ps.limit_bytes;
+            out->files_over_limit = ps.over_limit_files < out->files_to_copy ? ps.over_limit_files : out->files_to_copy;
+            out->bytes_over_limit = ps.over_limit_bytes < out->bytes_to_copy ? ps.over_limit_bytes : out->bytes_to_copy;
+        }
+        sqlite3_finalize(q);
     }
     return BD_OK;
 }

@@ -2714,7 +2714,9 @@ static int g_n_count_told;
 static int read_count_info(void *ctx, const bd_media_info *m)
 {
     char *out = ctx;
-    if (m->lost_ms) return 0;
+    /* An extra place never counts toward the copies you want and is
+     * normally on this PC's own disk (critique 0.21.0, 4). */
+    if (m->lost_ms || m->secondary) return 0;
     if (m->uncounted == 1)
         snprintf(out, 600, "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
                             "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label);
@@ -3092,6 +3094,116 @@ static void hw_json(const bd_drive_hw *h)
     J_END();
 }
 
+/* What the copies of the database and BRODALF's other own files take on
+ * a drive or an extra place (critique 0.21.0, 3 and 14): they are never
+ * removed, so they add up, one copy more at each backup. */
+static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
+{
+    bd_media_own o;
+    if (!cat || bd_media_own_get(cat, m->media_id, &o) != BD_OK || o.measured_ms == 0 || o.db_copies == 0) return;
+    char all[32], one[32], when[32] = "";
+    human_bytes(o.db_bytes, all, sizeof(all));
+    human_bytes(o.db_newest_bytes, one, sizeof(one));
+    if (!o.live) {
+        format_day(o.measured_ms, when, sizeof(when));
+        when[10] = '\0';
+    }
+    printf("  %-*s%lld cop%s of the database (%s; the newest %s)%s%s\n", w, "database:", (long long)o.db_copies,
+           o.db_copies == 1 ? "y" : "ies", all, one, o.live ? "" : ", as counted ", when);
+    printf("  %-*sone more at each backup; none is ever removed, so they add up\n", w, "");
+    if (o.db_plain && bd_catalog_file_encrypted(cat))
+        printf("  %-*s%lld of them %s not encrypted: anyone with %s can open %s and read every file name in %s\n", w, "",
+               (long long)o.db_plain, o.db_plain == 1 ? "is" : "are", m->secondary ? "this folder" : "this drive",
+               o.db_plain == 1 ? "it" : "them", o.db_plain == 1 ? "it" : "them");
+    if (o.db_old_key)
+        printf("  %-*s%lld of them open%s with the passphrase you had before the last change\n", w, "", (long long)o.db_old_key,
+               o.db_old_key == 1 ? "s" : "");
+    /* Files stop going to a drive once its free space is down to what is
+     * kept for the database; from then on each new copy of the database
+     * takes from that. */
+    if (!m->secondary && m->space_ms > 0 && m->reserve_bytes > 0 && o.db_newest_bytes > 0 && m->free_bytes < m->reserve_bytes) {
+        int64_t more = m->free_bytes / o.db_newest_bytes;
+        char fr[32];
+        human_bytes(m->free_bytes, fr, sizeof(fr));
+        printf("  %-*sonly %s free: room for about %lld more cop%s of the database; set up a bigger drive or free some "
+               "space on it\n", w, "warning:", fr, (long long)more, more == 1 ? "y" : "ies");
+    }
+}
+
+/* Earlier copies of the database on the drives and extra places that the
+ * change just made does not reach (critique 0.21.0, 3): turning on the
+ * database's encryption leaves the plain copies plain, and a new
+ * passphrase leaves the encrypted copies opening with the old one, since
+ * nothing on a drive is ever overwritten or removed. old_key 0: count the
+ * plain copies; 1: those that open with the earlier passphrase. */
+typedef struct { bd_catalog *cat; int old_key; int64_t copies, drives, unknown; int list; } earlier_ctx;
+
+static int earlier_cb(void *ctx, const bd_media_info *m)
+{
+    earlier_ctx *e = ctx;
+    if (m->lost_ms) return 0;
+    bd_media_own o;
+    if (bd_media_own_get(e->cat, m->media_id, &o) != BD_OK) return 0;
+    if (o.measured_ms == 0) {
+        bd_media_status st;
+        if (bd_media_status_get(e->cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
+            e->unknown++;
+            if (e->list && !g_json)
+                fprintf(msg_out(), "  %s%s: not counted yet (last backed up by an older BRODALF); plug it in and run status to count them\n",
+                        m->label, m->secondary ? " (extra place)" : "");
+        }
+        return 0;
+    }
+    int64_t n = e->old_key ? o.db_old_key : o.db_plain;
+    if (!n) return 0;
+    e->copies += n;
+    e->drives++;
+    if (e->list && !g_json)
+        fprintf(msg_out(), "  %s%s: %lld cop%s\n", m->label, m->secondary ? " (extra place)" : "", (long long)n, n == 1 ? "y" : "ies");
+    return 0;
+}
+
+static void report_earlier_copies(bd_catalog *cat, int old_key)
+{
+    earlier_ctx e = {cat, old_key, 0, 0, 0, 0};
+    bd_list_media(cat, earlier_cb, &e);
+    if (g_json) {
+        j_int(old_key ? "earlier_copies_old_passphrase" : "earlier_copies_not_encrypted", e.copies);
+        j_int("drives_with_earlier_copies", e.drives);
+        j_int("drives_not_counted", e.unknown);
+        return;
+    }
+    if (!e.copies && !e.unknown) return;
+    if (old_key)
+        fprintf(msg_out(), "Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
+                           "passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file "
+                           "name in your backup roots and the drives that hold them.%s\n",
+                e.copies ? " They are:" : "");
+    else
+        fprintf(msg_out(), "Earlier copies of the database on your drives and extra places stay as they were, not encrypted: "
+                           "BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or "
+                           "folders can open them and read every file name in your backup roots and the drives that hold "
+                           "them.%s\n",
+                e.copies ? " They are:" : "");
+    e.list = 1;
+    e.copies = e.drives = e.unknown = 0;
+    bd_list_media(cat, earlier_cb, &e);
+    fprintf(msg_out(), "Removing them is up to you; BRODALF leaves them be.\n");
+}
+
+static void own_json(bd_catalog *cat, int64_t media_id)
+{
+    bd_media_own o;
+    if (!cat || bd_media_own_get(cat, media_id, &o) != BD_OK || o.measured_ms == 0) return;
+    j_int("database_copies", o.db_copies);
+    j_int("database_copies_bytes", o.db_bytes);
+    j_int("database_newest_bytes", o.db_newest_bytes);
+    j_int("database_copies_not_encrypted", o.db_plain);
+    j_int("database_copies_old_passphrase", o.db_old_key);
+    j_int("brodalf_other_bytes", o.other_bytes);
+    j_int("counted_ms", o.measured_ms);
+}
+
 static int print_drive(void *ctx, const bd_media_info *m)
 {
     bd_catalog *cat = ctx;
@@ -3120,6 +3232,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_str("lost", m->lost_ms ? m->lost_why : "");
         j_int("lost_ms", m->lost_ms);
         j_int("uncounted", m->uncounted);
+        own_json(cat, m->media_id);
         if (m->hw) hw_json(m->hw);
         J_END();
         return 0;
@@ -3191,7 +3304,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
     }
     char held[32];
     human_bytes(m->bytes_held, held, sizeof(held));
-    printf("  copies:    %lld (%s)\n\n", (long long)m->copies, held);
+    printf("  copies:    %lld (%s)\n", (long long)m->copies, held);
+    print_own(cat, m, 11);
+    putchar('\n');
     return 0;
 }
 
@@ -3413,6 +3528,8 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         j_int("bytes_too_big", p->bytes_too_big);
         if (p->too_big_why) j_str("too_big_why", p->too_big_why);
         j_int("files_need_passphrase", p->files_need_passphrase);
+        j_int("files_over_limit", p->files_over_limit);
+        j_int("bytes_over_limit", p->bytes_over_limit);
         if (cat) {
             J_ARR("roots_left_out");
             bd_list_roots_left_out(cat, 0, print_left_out, NULL, NULL);
@@ -3449,6 +3566,20 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     if (p->bytes_short > 0 && !(p->nothing_fits && p->bytes_short >= p->bytes_to_copy)) {
         human_bytes(p->bytes_short, size, sizeof(size));
         printf("about %s will not fit: those files wait for another drive\n", size);
+    }
+    if (p->files_over_limit) {
+        char lim[32], go[32];
+        human_bytes(p->bytes_over_limit, size, sizeof(size));
+        human_bytes(p->limit_bytes, lim, sizeof(lim));
+        human_bytes(p->bytes_to_copy - p->bytes_over_limit, go, sizeof(go));
+        int64_t go_n = p->files_to_copy - p->files_over_limit;
+        printf("of those, %lld starred file%s (%s) would go past the %s limit you set (BRODALF's own files there count too),\n",
+               (long long)p->files_over_limit, p->files_over_limit == 1 ? "" : "s", size, lim);
+        if (go_n > 0)
+            printf("so %lld file%s (%s) go%s there and the rest wait until you raise the limit (place-limit)\n", (long long)go_n,
+                   go_n == 1 ? "" : "s", go, go_n == 1 ? "es" : "");
+        else
+            printf("so none go there: %s until you raise the limit (place-limit)\n", p->files_over_limit == 1 ? "it waits" : "they wait");
     }
     if (p->files_too_big) {
         human_bytes(p->bytes_too_big, size, sizeof(size));
@@ -3559,6 +3690,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("uncounted", m->uncounted);
         j_str("drive_test", drive_test_name(m->drive_test));
+        own_json(sc->cat, m->media_id);
         J_END();
         return 0;
     }
@@ -3606,6 +3738,7 @@ static int print_status(void *ctx, const bd_media_info *m)
     } else {
         puts("  database copy: none known");
     }
+    print_own(sc->cat, m, 15);
     if (st.catalog_failed_ms) {
         print_when("  problems:      the database could not be copied to it ", st.catalog_failed_ms);
         printf(", so no copy there knows what that backup copied\n");
@@ -4391,6 +4524,8 @@ static int print_place(void *ctx, const bd_media_info *m)
         j_bool("encrypted", m->encrypted);
         j_int("limit_bytes", st.limit_bytes);
         j_int("used_bytes", st.used_bytes);
+        j_int("own_bytes", st.own_bytes);
+        own_json(pc->cat, m->media_id);
         j_int("starred_files", st.starred_files);
         j_int("have_files", st.have_files);
         j_int("waiting_files", st.waiting_files);
@@ -4401,14 +4536,21 @@ static int print_place(void *ctx, const bd_media_info *m)
         return 0;
     }
     char a[32], b[32];
-    printf("%s%s%s\n", m->label, m->connected ? "  [connected]" : "", m->encrypted ? "  [encrypted]" : "");
+    char over[64] = "";
+    if (st.over_limit_files) snprintf(over, sizeof(over), "  [%lld over the limit]", (long long)st.over_limit_files);
+    printf("%s%s%s%s\n", m->label, m->connected ? "  [connected]" : "", m->encrypted ? "  [encrypted]" : "", over);
     printf("  folder:   %s\n", m->last_root && m->last_root[0] ? m->last_root : "?");
     human_bytes(st.used_bytes, a, sizeof(a));
     if (st.limit_bytes > 0) {
         human_bytes(st.limit_bytes, b, sizeof(b));
-        printf("  uses:     %s of the %s you allowed\n", a, b);
+        printf("  uses:     %s of the %s you allowed%s\n", a, b, st.used_bytes > st.limit_bytes ? " (over it)" : "");
     } else {
         printf("  uses:     %s (no limit)\n", a);
+    }
+    if (st.own_bytes) {
+        human_bytes(st.own_bytes, a, sizeof(a));
+        printf("  of that:  %s is BRODALF's own: copies of the database (each names every file in every backup root),\n"
+               "            its lists and the program; they count against the limit too\n", a);
     }
     printf("  starred:  %lld of %s there as %s now\n", (long long)st.have_files,
            count_of(st.starred_files, "starred file is", "starred files are"), st.starred_files == 1 ? "it is" : "they are");
@@ -4419,9 +4561,11 @@ static int print_place(void *ctx, const bd_media_info *m)
     }
     if (st.over_limit_files) {
         human_bytes(st.over_limit_bytes, a, sizeof(a));
-        printf("  too big:  %lld starred file%s (%s) would go past the limit; raise it with place-limit\n",
-               (long long)st.over_limit_files, st.over_limit_files == 1 ? "" : "s", a);
+        printf("  over the limit: %lld starred file%s (%s) would go past it, so %s not copied there; raise it with place-limit\n",
+               (long long)st.over_limit_files, st.over_limit_files == 1 ? "" : "s", a,
+               st.over_limit_files == 1 ? "it is" : "they are");
     }
+    print_own(pc->cat, m, 10);
     putchar('\n');
     return 0;
 }
@@ -4468,6 +4612,8 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("files_failed", bs->files_failed);
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
+        j_int("files_over_limit", bs->files_over_limit);
+        j_int("bytes_over_limit", bs->bytes_over_limit);
         j_int("copies_alongside", bs->copies_alongside);
         j_int("copies_repaired", bs->copies_repaired);
         j_int("files_rehashed", bs->files_rehashed);
@@ -4535,8 +4681,18 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                    "so they wait for another drive\n",
                    (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
         else
-            printf("%lld file%s (%s) did not fit (the drive is full or a place reached its limit) and wait\n",
+            printf("%lld file%s (%s) did not fit (the drive is full) and wait for another drive\n",
                    (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size);
+    }
+    if (bs->files_over_limit) {
+        char lim[32];
+        human_bytes(bs->bytes_over_limit, size, sizeof(size));
+        human_bytes(bs->limit_bytes, lim, sizeof(lim));
+        printf("note: %lld starred file%s (%s) %s over the %s limit you set for %s, so %s not copied there\n"
+               "(raise the limit with: brodalf-cli place-limit <database> <place> <size>)\n",
+               (long long)bs->files_over_limit, bs->files_over_limit == 1 ? "" : "s", size,
+               bs->files_over_limit == 1 ? "is" : "are", lim, label ? label : "this place",
+               bs->files_over_limit == 1 ? "it was" : "they were");
     }
     if (bs->files_too_big) {
         human_bytes(bs->bytes_too_big, size, sizeof(size));
@@ -4863,6 +5019,9 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->files_failed += first->files_failed - first->files_in_use;
     bs->files_no_room = first->files_no_room;
     bs->bytes_no_room = first->bytes_no_room;
+    bs->files_over_limit = first->files_over_limit;
+    bs->bytes_over_limit = first->bytes_over_limit;
+    bs->limit_bytes = first->limit_bytes;
     bs->files_too_big = first->files_too_big;
     bs->bytes_too_big = first->bytes_too_big;
     bs->too_big_why = first->too_big_why;
@@ -6550,7 +6709,15 @@ static int run(int argc, char **argv)
         if (changing && !copied && !failed)
             fprintf(msg_out(), "note: your drives get a copy of the database with the new passphrase at their next backup; until "
                                "then the copy on each opens with the earlier one.\n");
-        if (g_json) { J_OBJ(NULL); j_bool("passphrase", 1); j_int("drives_copied", copied); j_int("drives_failed", failed); J_END(); }
+        if (changing && !g_json) report_earlier_copies(cat, 1);
+        if (g_json) {
+            J_OBJ(NULL);
+            j_bool("passphrase", 1);
+            j_int("drives_copied", copied);
+            j_int("drives_failed", failed);
+            if (changing) report_earlier_copies(cat, 1);
+            J_END();
+        }
         if (failed) problems = 1;
         save = 1;
     } else if (strcmp(cmd, "recovery-key") == 0 || strcmp(cmd, "sheet") == 0) {
@@ -6743,8 +6910,17 @@ static int run(int argc, char **argv)
                                                "come back encrypted");
         if (g_saved != BD_OK) return die_keys_not_saved(cat, snap, "cannot save database, so the database file is as it was");
         bd_catalog_keys_free(snap);
-        if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); J_END(); }
-        else printf("the database file is %s\n", on ? "encrypted from now on" : "no longer encrypted");
+        if (g_json) {
+            J_OBJ(NULL);
+            j_bool("encrypted", on);
+            if (on) report_earlier_copies(cat, 0);
+            J_END();
+        } else {
+            printf("the database file is %s\n",
+                   on ? "encrypted from now on, and so is every copy of it put on a drive or extra place from now on"
+                      : "no longer encrypted");
+            if (on) report_earlier_copies(cat, 0);
+        }
         save = 1;
     } else if (strcmp(cmd, "drive-test") == 0) {
         const char *step = npos >= 2 ? pos[1] : "";
@@ -7219,6 +7395,12 @@ static int run(int argc, char **argv)
             printf("set up %s as an extra place, \"%s\"%s\n", pos[0], pos[1], encrypt ? ", encrypted" : "");
             puts("it gets a second copy of your starred files (star adds them) when you back up to it;");
             puts("its copies never count toward the copies you want, since a synced folder is not a backup drive");
+            printf("each backup to it also puts a copy of the database there, %s, beside a copy of BRODALF;\n"
+                   "the database names every file in every backup root, not only the starred ones%s\n",
+                   encrypt || bd_catalog_file_encrypted(cat) ? "encrypted" : "not encrypted",
+                   limit ? ", and those copies count against the limit" : "");
+            if (!encrypt && !bd_catalog_file_encrypted(cat))
+                puts("in a synced folder that ends up in the cloud too: use --encrypt to keep it, and your files there, encrypted");
         }
         save = 1;
     } else if (strcmp(cmd, "place-limit") == 0) {

@@ -1045,6 +1045,12 @@ typedef struct {
      * be encrypted (bd_encrypt_path_set). Anyone who has the drive can read
      * them. */
     int64_t files_efs_plain;
+    /* To an extra place with a size limit: starred files not copied there
+     * because they would go past the limit you set (not in files_no_room:
+     * the place is not full, and nothing is wrong), and that limit. */
+    int64_t files_over_limit;
+    int64_t bytes_over_limit;
+    int64_t limit_bytes;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -1145,6 +1151,13 @@ typedef struct {
      * leaves these waiting (files_need_passphrase); one to an encrypted
      * drive asks for the passphrase first. */
     int64_t files_need_passphrase;
+    /* An extra place with a size limit (bd_place_add): of files_to_copy,
+     * the starred files that would go past the limit, BRODALF's own files
+     * there counted (bd_place_status); they are not copied there. 0 for a
+     * drive. */
+    int64_t files_over_limit;
+    int64_t bytes_over_limit;
+    int64_t limit_bytes;
 } bd_backup_preview_info;
 
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out);
@@ -1280,6 +1293,24 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
  * gets a copy with the new one at its next backup, or from
  * bd_catalog_copy_to_media. */
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery);
+
+/* What BRODALF's own files take on a drive or an extra place, beside the
+ * copies of your files: every copy of the database put there (one more at
+ * each backup; never overwritten or removed, so they add up), its lists
+ * and the program. Counted on the drive when it is plugged in now, and
+ * otherwise as counted after its last backup (measured_ms; 0: never
+ * counted, as on a drive last backed up by 0.21.0 or older). */
+typedef struct {
+    int64_t db_copies;        /* copies of the database there */
+    int64_t db_bytes;         /* what they take in all */
+    int64_t db_newest_bytes;  /* the newest one */
+    int64_t db_plain;         /* of those, not encrypted: anyone who finds the drive can open them, every file name in them */
+    int64_t db_old_key;       /* encrypted, but they open with the passphrase the database had before its last change */
+    int64_t other_bytes;      /* BRODALF's other files there: the lists beside the copies, the program, READ ME.txt */
+    int64_t measured_ms;      /* when it was counted; 0 never */
+    int live;                 /* 1: counted just now on the plugged-in drive */
+} bd_media_own;
+bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out);
 
 /* Whether the drive's ID turned up where it should not, as when a drive is
  * cloned to another disk: 1 on two disks at once (*root where it is now,
@@ -1866,10 +1897,13 @@ bd_status bd_place_set_limit(bd_catalog *cat, int64_t media_id, int64_t limit_by
 typedef struct {
     int64_t starred_files, starred_bytes;   /* every live starred file */
     int64_t have_files, have_bytes;         /* of those, the file as it is now is there */
-    int64_t used_bytes;                     /* every good copy there, older versions included */
+    int64_t used_bytes;                     /* every good copy there, older versions included, and own_bytes */
+    int64_t own_bytes;                      /* of that, BRODALF's own files: the copies of the database (each names
+                                               every file in every backup root), its lists and the program */
+    int64_t next_db_bytes;                  /* room the next backup there keeps for one more copy of the database */
     int64_t limit_bytes;                    /* 0: no limit */
     int64_t waiting_files, waiting_bytes;   /* the next backup to it would copy these */
-    int64_t over_limit_files;               /* of those, these would not fit under the limit */
+    int64_t over_limit_files;               /* starred files that would not fit under the limit (not in waiting_*) */
     int64_t over_limit_bytes;
 } bd_place_status;
 bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status *out);

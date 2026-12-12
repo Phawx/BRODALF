@@ -13469,8 +13469,8 @@ static void offer_new_disk(const wchar_t *root)
     else
         swprintf(content, 900, T(L"The drive at %ls was plugged in. It is not one of your backup drives."), root);
     wchar_t small_free[64], small_keep[64], all[1600];
-    int small = disk_too_small(root, small_free, small_keep);
-    if (small) {
+    int too_small = disk_too_small(root, small_free, small_keep);
+    if (too_small) {
         /* Said first, before it is named (critique 0.21.0, 2). */
         too_small_text(small_free, small_keep, all, 1600);
         size_t len = wcslen(all);
@@ -13478,7 +13478,7 @@ static void offer_new_disk(const wchar_t *root)
     } else
         swprintf(all, 1600, L"%ls", content);
     TASKDIALOG_BUTTON b[3] = {
-        {640, small ? T(L"Set it up anyway\nYou name it first. BRODALF then makes its own folder on it; nothing fits on it until it has "
+        {640, too_small ? T(L"Set it up anyway\nYou name it first. BRODALF then makes its own folder on it; nothing fits on it until it has "
                         L"more free space. Nothing else on the drive is touched.")
                     : T(L"Set it up as a backup drive\nYou name it first. BRODALF then makes its own folder on it and backs up to it. "
                         L"Nothing else on the drive is touched.")},
@@ -13492,8 +13492,8 @@ static void offer_new_disk(const wchar_t *root)
     tc.hInstance = g_inst;
     tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
     tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = small ? T(L"This drive is too small for BRODALF. Use it anyway?") : T(L"Use this drive for backups?");
-    if (small) tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = too_small ? T(L"This drive is too small for BRODALF. Use it anyway?") : T(L"Use this drive for backups?");
+    if (too_small) tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszContent = all;
     tc.cButtons = *serial ? 3 : 2;
     tc.pButtons = b;
@@ -13502,7 +13502,7 @@ static void offer_new_disk(const wchar_t *root)
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 642) disk_ignore(serial);
     else if (pressed == 640) {
-        if (small) swprintf(g_small_told, MAX_PATH, L"%ls", root);
+        if (too_small) swprintf(g_small_told, MAX_PATH, L"%ls", root);
         add_disk_at(narrow(root));
         g_small_told[0] = 0;
     }

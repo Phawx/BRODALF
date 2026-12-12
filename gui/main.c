@@ -2222,6 +2222,8 @@ typedef struct job {
                                               the space kept free for the database (no_room_free >= 0), so nothing
                                               was copied or tested: said at once (UX review 0.20.0, 2) */
     int set_up_full;
+    int nothing_fit;    /* backup: nothing was copied, as nothing fits on the drive past the space kept free for the
+                           database: ends with a warning, never a green tick (critique 0.21.0, 2) */
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
@@ -3418,6 +3420,7 @@ typedef struct {
     int64_t id;
     wchar_t name[128], where[200], path[400], chip[120], tip[900];
     int tone, connected, lost, secondary, encrypted;
+    int no_room; /* plugged in, with files to back up, and nothing fits on it (critique 0.21.0, 2) */
     int64_t total, freeb, held;
 } hd_card;
 
@@ -5022,6 +5025,22 @@ static void collect_conflicts(job *j)
     bd_list_restore_conflicts(g_cat, conflict_cb, j);
 }
 
+/* Starred files over the size limit set for an extra place: a note, not
+ * a problem and not "the drive is full" (critique 0.21.0, 4). Starts with
+ * a space, to follow a summary. */
+static void over_limit_note(int64_t files, int64_t bytes, int64_t limit, const wchar_t *place, wchar_t *out, size_t cap)
+{
+    wchar_t size[64], lim[64];
+    format_bytes(bytes, size, 64);
+    format_bytes(limit, lim, 64);
+    swprintf(out, cap,
+             TN(files, L" Note: %lld starred file (%ls) is over the %ls limit you set for %ls, so it was not copied there. Raise the limit "
+                       L"or star less.",
+                L" Note: %lld starred files (%ls) are over the %ls limit you set for %ls, so they were not copied there. Raise the limit "
+                L"or star less."),
+             (long long)files, size, lim, place);
+}
+
 /* Back up to several drives and extra places: all at once (each file read
  * once and written to every one) with the parallel_copies option, else
  * one after another. */
@@ -5033,7 +5052,10 @@ typedef struct { int uncounted; char same[256]; } count_find;
 static int count_find_cb(void *ctx, const bd_media_info *m)
 {
     count_find *c = ctx;
-    if (m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    /* An extra place never counts toward the copies you want and is
+     * normally on this PC's own disk: nothing to warn about (critique
+     * 0.21.0, 4). */
+    if (m->lost_ms || strcmp(m->kind, "drive") != 0 || m->secondary) return 0;
     c->uncounted = m->uncounted;
     snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
     return 0;
@@ -5096,9 +5118,11 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0, no_list = 0, damaged = 0;
+            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0;
+    int all_full = done > 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
+        if (!bs[i].nothing_fits) all_full = 0;
         if (bs[i].files_need_passphrase > need_key) need_key = bs[i].files_need_passphrase;
         if (bs[i].roots_left_out > roots_out) roots_out = bs[i].roots_left_out;
         j->many_copied[i] = bs[i].files_copied;
@@ -5133,7 +5157,14 @@ static bd_status run_backup_many(job *j)
                                   L"misses this backup. Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
+        if (bs[i].files_over_limit) {
+            /* A note, not a problem: the limit is the user's own (critique 0.21.0, 4). */
+            over_limit_note(bs[i].files_over_limit, bs[i].bytes_over_limit, bs[i].limit_bytes, name, line, 700);
+            post_text(WM_APP_LOG, line + 1);
+            over_n += bs[i].files_over_limit;
+        }
     }
+    if (copied == 0 && no_room > 0 && all_full) j->nothing_fit = 1;
     int drives = j->n_many - j->many_places;
     wchar_t what[160];
     wchar_t some_drives[64], some_places[64];
@@ -5184,6 +5215,10 @@ static bd_status run_backup_many(job *j)
     if (roots_out)
         say(j, TN(roots_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
             (long long)roots_out);
+    if (over_n)
+        say(j, TN(over_n, L" Note: %lld starred file is over the size limit you set for an extra place, so it was not copied there; the log says which.",
+                  L" Note: %lld starred files are over the size limits you set for extra places, so they were not copied there; the log says which."),
+            (long long)over_n);
     return s;
 }
 
@@ -5335,6 +5370,7 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls is set up, but nothing was backed up to it: it has no room past the space kept "
                                                 L"free for the database."),
                      name);
+            j->nothing_fit = 1;
             break;
         }
         /* Not set up, nor used: its drive ID file is damaged. Said, with
@@ -5386,6 +5422,7 @@ static DWORD WINAPI worker(LPVOID arg)
             int64_t full = bs.files_no_room - bs.files_too_big - bs.files_bigger_than_drives;
             int64_t full_bytes = bs.bytes_no_room - bs.bytes_too_big - bs.bytes_bigger_than_drives;
             if (full > 0 && bs.nothing_fits) {
+                if (bs.files_copied == 0) j->nothing_fit = 1;
                 format_bytes(full_bytes, size, 64);
                 say(j, TN(full, L" Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld file (%ls) waits for another drive.",
                           L" Nothing fits on this drive after the space BRODALF keeps free on it for the database: %lld files (%ls) wait for another drive."),
@@ -5429,6 +5466,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 say(j, T(L" The list of where each file's newest copy is could not be written to the drive, so the list there "
                          L"misses this backup: back up to it again to put one there."));
             /* What did not fit gets its own question after the backup. */
+            if (bs.files_over_limit) {
+                wchar_t pname[600], note[1400];
+                media_name(id, pname, 600);
+                over_limit_note(bs.files_over_limit, bs.bytes_over_limit, bs.limit_bytes, pname, note, 1400);
+                say(j, L"%ls", note);
+            }
+            /* Starred files over an extra place's limit are no problem: the
+             * limit is yours (critique 0.21.0, 4). */
             j->n_problems = bs.files_failed + bs.files_no_room + bs.catalog_copy_failed + bs.newest_list_failed;
             j->n_tell = bs.files_failed + bs.catalog_copy_failed + bs.newest_list_failed;
         }
@@ -9116,6 +9161,65 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     }
 }
 
+/* What the copies of the database and BRODALF's other own files take on a
+ * drive or extra place (critique 0.21.0, 14): they are never removed, so
+ * they add up, one copy more at each backup. Up to 5 facts, each a label
+ * and its words; the last may be a warning. 0 when not known. */
+typedef struct { const wchar_t *label; wchar_t text[400]; } own_fact;
+
+static int own_facts(const drive_snap *d, own_fact *f)
+{
+    if (!g_cat || g_busy || d->lost_ms) return 0; /* the catalog belongs to a running job */
+    bd_media_own o;
+    if (bd_media_own_get(g_cat, d->id, &o) != BD_OK || (o.measured_ms == 0 && !o.live) || o.db_copies == 0) return 0;
+    int n = 0;
+    wchar_t all[64], one[64], when[64];
+    format_bytes(o.db_bytes, all, 64);
+    format_bytes(o.db_newest_bytes, one, 64);
+    f[n].label = T(L"Database copies");
+    swprintf(f[n].text, 400, T(L"%lld, %ls (one more at each backup; none is ever removed)"), (long long)o.db_copies, all);
+    if (!o.live) {
+        format_time_ms(o.measured_ms, when, 64);
+        size_t len = wcslen(f[n].text);
+        swprintf(f[n].text + len, 400 - len, T(L"; as counted %ls"), when);
+    }
+    n++;
+    if (o.other_bytes > 0) {
+        format_bytes(o.other_bytes, all, 64);
+        f[n].label = T(L"BRODALF's other files");
+        swprintf(f[n].text, 400, T(L"%ls: the lists beside the database copies, the program and READ ME.txt"), all);
+        n++;
+    }
+    if (o.db_plain > 0 && bd_catalog_file_encrypted(g_cat)) {
+        f[n].label = T(L"Not encrypted");
+        swprintf(f[n].text, 400, TN(o.db_plain, L"%lld of the database copies: whoever can reach it can read every file name in it",
+                                    L"%lld of the database copies: whoever can reach them can read every file name in them"),
+                 (long long)o.db_plain);
+        n++;
+    }
+    if (o.db_old_key > 0) {
+        f[n].label = T(L"Earlier passphrase");
+        swprintf(f[n].text, 400, TN(o.db_old_key, L"%lld of the database copies opens with the passphrase you had before the last change",
+                                    L"%lld of the database copies open with the passphrase you had before the last change"),
+                 (long long)o.db_old_key);
+        n++;
+    }
+    /* Files stop going to a drive once its free space is down to what is
+     * kept for the database; from then on each new copy of the database
+     * takes from that. */
+    if (!d->secondary && d->space_ms > 0 && d->reserve_bytes > 0 && o.db_newest_bytes > 0 && d->freeb >= 0 &&
+        d->freeb < d->reserve_bytes) {
+        int64_t more = d->freeb / o.db_newest_bytes;
+        format_bytes(d->freeb, all, 64);
+        f[n].label = T(L"Warning");
+        swprintf(f[n].text, 400, TN(more, L"Only %ls free: room for about %lld more copy of the database. Set up a bigger drive or free some space on it.",
+                                    L"Only %ls free: room for about %lld more copies of the database. Set up a bigger drive or free some space on it."),
+                 all, (long long)more);
+        n++;
+    }
+    return n;
+}
+
 static const drive_snap *g_edit_drive;
 static int g_edit_readonly; /* a job runs: the details are shown, nothing is changed (UX review 11) */
 static wchar_t g_edit_name[256], g_edit_location[256];
@@ -9244,6 +9348,13 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Database copy failed"), T(L"%ls: back up to it again to put one there"), when);
             }
         }
+    }
+
+    if (is_drive) {
+        own_fact of[5];
+        int n = own_facts(d, of);
+        if (n) kv_row(lv, KV_HEAD, T(L"BRODALF's own files on it"), NULL);
+        for (int i = 0; i < n; i++) kv_row(lv, KV_FACT, of[i].label, L"%ls", of[i].text);
     }
 
     /* An extra place is a folder: the disk under it says nothing about it. */
@@ -11006,6 +11117,11 @@ static void back_up_changes(int64_t media_id)
 static void job_headline(const job *j, wchar_t *out, size_t cap)
 {
     out[0] = 0;
+    if (j->status == BD_OK && j->kind == JOB_BACKUP && j->nothing_fit) {
+        swprintf(out, cap, L"%ls.", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
+                                              : T(L"Nothing was backed up: nothing fits on the drive"));
+        return;
+    }
     if (j->status != BD_OK || j->n_problems <= 0) return;
     long long n = (long long)j->n_problems;
     switch (j->kind) {
@@ -11662,6 +11778,95 @@ static int copy_db_to_plugged(int *failed)
 }
 
 /* Set the first passphrase, or change it. 1 on success. */
+/* Earlier copies of the database on the drives and extra places that a
+ * change just made does not reach (critique 0.21.0, 3): turning on the
+ * database's encryption leaves the plain copies plain, and a new
+ * passphrase leaves the encrypted copies opening with the old one, since
+ * nothing on a drive is ever overwritten or removed. Said, with how many
+ * on which drive; nothing is removed. old_key 0: the copies that are not
+ * encrypted; 1: those that open with the earlier passphrase. */
+typedef struct { int old_key; int64_t copies, unknown; wtext list; } earlier_ctx;
+
+static int earlier_cb(void *ctx, const bd_media_info *m)
+{
+    earlier_ctx *e = ctx;
+    if (m->lost_ms) return 0;
+    bd_media_own o;
+    if (bd_media_own_get(g_cat, m->media_id, &o) != BD_OK) return 0;
+    wchar_t *l = widen(m->label);
+    const wchar_t *name = l ? l : L"";
+    if (o.measured_ms == 0 && !o.live) {
+        /* Last backed up by 0.21.0 or older: its copies were never counted. */
+        bd_media_status st;
+        if (bd_media_status_get(g_cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
+            e->unknown++;
+            wadd(&e->list, m->secondary ? T(L"\n    %ls (extra place): not counted yet, as an older BRODALF last backed up to it")
+                                        : T(L"\n    %ls: not counted yet, as an older BRODALF last backed up to it"),
+                 name);
+        }
+        free(l);
+        return 0;
+    }
+    int64_t n = e->old_key ? o.db_old_key : o.db_plain;
+    if (n > 0) {
+        e->copies += n;
+        wadd(&e->list, m->secondary ? TN(n, L"\n    %ls (extra place): %lld copy", L"\n    %ls (extra place): %lld copies")
+                                    : TN(n, L"\n    %ls: %lld copy", L"\n    %ls: %lld copies"),
+             name, (long long)n);
+    }
+    free(l);
+    return 0;
+}
+
+static void tell_earlier_copies(int old_key)
+{
+    if (!g_cat || g_busy) return;
+    earlier_ctx e;
+    memset(&e, 0, sizeof(e));
+    e.old_key = old_key;
+    bd_list_media(g_cat, earlier_cb, &e);
+    if (!e.copies && !e.unknown) {
+        free(e.list.p);
+        return;
+    }
+    wtext t = {NULL, 0, 0};
+    if (old_key)
+        wadd(&t, L"%ls", T(L"Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
+                           L"passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file name "
+                           L"in your backup roots and the drives that hold them."));
+    else
+        wadd(&t, L"%ls", T(L"Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF "
+                           L"never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open "
+                           L"them and read every file name in your backup roots and the drives that hold them."));
+    if (e.copies) {
+        wadd(&t, L"\n\n");
+        wadd(&t, TN(e.copies, L"%lld such copy:", L"%lld such copies:"), (long long)e.copies);
+    } else
+        wadd(&t, L"\n");
+    wadd(&t, L"%ls", e.list.p ? e.list.p : L"");
+    wadd(&t, L"\n\n%ls", T(L"Removing them is up to you; BRODALF leaves them be."));
+    free(e.list.p);
+    if (!t.p) return;
+    /* The log has it on one line. */
+    wchar_t *one = _wcsdup(t.p);
+    if (one) {
+        wchar_t *w = one;
+        for (const wchar_t *r = one; *r; r++) {
+            if (*r == L'\n') {
+                if (w > one && w[-1] != L' ') *w++ = L' ';
+                continue;
+            }
+            if (*r == L' ' && w > one && w[-1] == L' ') continue;
+            *w++ = *r;
+        }
+        *w = 0;
+        log_append(one);
+        free(one);
+    }
+    MessageBoxW(g_main, t.p, APP_NAME, MB_ICONINFORMATION);
+    free(t.p);
+}
+
 static int set_passphrase_ui(void)
 {
     int changing = bd_catalog_has_passphrase(g_cat);
@@ -11717,6 +11922,7 @@ static int set_passphrase_ui(void)
         file_why = engine_words(g_cat);
         if (!file_why) file_why = _wcsdup(T(L"unknown error"));
     }
+    int file_on = g_pass_catalog && !file_why; /* the database file is encrypted from now on */
     int saved = keys_save_after(
         snap, changing ? T(L"Passphrase changed.") : T(L"Passphrase set."),
         changing ? T(L"If it cannot be saved, nothing is changed: the passphrase the database had still opens it.")
@@ -11781,6 +11987,10 @@ static int set_passphrase_ui(void)
         log_append(T(L"The other drives get a copy with the new passphrase at their next backup. Until then, the database copy on "
                    L"each of them opens with the earlier passphrase."));
     }
+    /* What the change does not reach: the database copies already on the
+     * drives (critique 0.21.0, 3). */
+    if (changing && g_main) tell_earlier_copies(1);
+    else if (file_on && g_main) tell_earlier_copies(0);
     if (changing && g_main) warn_old_secret(0);
     if (!changing && g_main) {
         /* Asked once, with what it means (UX review 0.19.0, 30). On Not now
@@ -13199,6 +13409,34 @@ static int disk_asked(const wchar_t *root)
 
 /* A disk that is not a BRODALF drive was plugged in: offer to set it up.
  * Nothing happens unless the user says so. */
+/* A disk whose free space is no more than what BRODALF keeps free on each
+ * drive for its database copies: nothing would ever fit on it, so that is
+ * said before it is named and set up (critique 0.21.0, 2). freeb and keep
+ * get the two sizes in words. */
+static int disk_too_small(const wchar_t *root, wchar_t *freeb, wchar_t *keep)
+{
+    ULARGE_INTEGER avail, total, fr;
+    if (!g_cat || !root || !GetDiskFreeSpaceExW(root, &avail, &total, &fr)) return 0;
+    int64_t reserve = (int64_t)bd_option_get(g_cat, "reserve_mb") * 1024 * 1024;
+    if (reserve <= 0 || (int64_t)avail.QuadPart > reserve) return 0;
+    format_bytes((int64_t)avail.QuadPart, freeb, 64);
+    format_bytes(reserve, keep, 64);
+    return 1;
+}
+
+/* The words for a disk too small for BRODALF (disk_too_small). */
+static void too_small_text(const wchar_t *freeb, const wchar_t *keep, wchar_t *out, size_t cap)
+{
+    swprintf(out, cap,
+             T(L"This drive is too small for BRODALF: it has %ls free, and BRODALF keeps %ls free on each drive for its database "
+               L"copies, so none of your files would fit on it. Use a bigger drive, or keep less space free (Settings, under Backups)."),
+             freeb, keep);
+}
+
+/* The disk that offer_new_disk said was too small, so naming it does not
+ * say so again. */
+static wchar_t g_small_told[MAX_PATH];
+
 static void offer_new_disk(const wchar_t *root)
 {
     wchar_t serial[16] = L"", windir[MAX_PATH] = L"";
@@ -13230,9 +13468,20 @@ static void offer_new_disk(const wchar_t *root)
         swprintf(content, 900, T(L"\"%ls\" (%ls) was plugged in. It is not one of your backup drives."), vname, root);
     else
         swprintf(content, 900, T(L"The drive at %ls was plugged in. It is not one of your backup drives."), root);
+    wchar_t small_free[64], small_keep[64], all[1600];
+    int small = disk_too_small(root, small_free, small_keep);
+    if (small) {
+        /* Said first, before it is named (critique 0.21.0, 2). */
+        too_small_text(small_free, small_keep, all, 1600);
+        size_t len = wcslen(all);
+        swprintf(all + len, 1600 - len, L"\n\n%ls", content);
+    } else
+        swprintf(all, 1600, L"%ls", content);
     TASKDIALOG_BUTTON b[3] = {
-        {640, T(L"Set it up as a backup drive\nYou name it first. BRODALF then makes its own folder on it and backs up to it. "
-                L"Nothing else on the drive is touched.")},
+        {640, small ? T(L"Set it up anyway\nYou name it first. BRODALF then makes its own folder on it; nothing fits on it until it has "
+                        L"more free space. Nothing else on the drive is touched.")
+                    : T(L"Set it up as a backup drive\nYou name it first. BRODALF then makes its own folder on it and backs up to it. "
+                        L"Nothing else on the drive is touched.")},
         {641, T(L"Not now")},
         {642, T(L"Never ask about this drive\nSettings... can ask about it again.")},
     };
@@ -13243,15 +13492,20 @@ static void offer_new_disk(const wchar_t *root)
     tc.hInstance = g_inst;
     tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
     tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = T(L"Use this drive for backups?");
-    tc.pszContent = content;
+    tc.pszMainInstruction = small ? T(L"This drive is too small for BRODALF. Use it anyway?") : T(L"Use this drive for backups?");
+    if (small) tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszContent = all;
     tc.cButtons = *serial ? 3 : 2;
     tc.pButtons = b;
     tc.nDefaultButton = 641;
     int pressed = 641;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 642) disk_ignore(serial);
-    else if (pressed == 640) add_disk_at(narrow(root));
+    else if (pressed == 640) {
+        if (small) swprintf(g_small_told, MAX_PATH, L"%ls", root);
+        add_disk_at(narrow(root));
+        g_small_told[0] = 0;
+    }
 }
 
 /* A check found half-written files BRODALF left on the drive, from a copy
@@ -13808,6 +14062,8 @@ static void settings_command(int cmd)
         if (saved == KEYS_BACK)
             log_append(on ? T(L"The database file was not encrypted: the database could not be saved.")
                           : T(L"The database file stays encrypted: the database could not be saved."));
+        else if (on)
+            tell_earlier_copies(0);
     } else if (cmd == ID_MENU_LOCK) {
         bd_catalog_lock_key(g_cat);
         log_append(T(L"Passphrase forgotten. BRODALF will ask for it again when it needs it."));
@@ -15485,9 +15741,17 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
             swprintf(what, 400, TN(g->ps.waiting_files, L"extra place, %lld starred file to copy (%ls)", L"extra place, %lld starred files to copy (%ls)"),
                      (long long)g->ps.waiting_files, size);
             c->to_copy += g->ps.waiting_files;
+        } else if (g && g->has_ps && g->ps.over_limit_files > 0) {
+            /* Not "up to date" (critique 0.21.0, 1). */
+            swprintf(what, 400, TN(g->ps.over_limit_files, L"extra place, %lld starred file over the limit you set",
+                                   L"extra place, %lld starred files over the limit you set"),
+                     (long long)g->ps.over_limit_files);
         } else {
             swprintf(what, 400, L"%ls", T(L"extra place, its starred files are up to date"));
         }
+    } else if (g && g->has_pv && g->pv.files_to_copy > 0 && g->pv.nothing_fits) {
+        /* Nothing would be copied (critique 0.21.0, 2). */
+        swprintf(what, 400, T(L"nothing fits on it (%ls free)"), freeb);
     } else if (g && g->has_pv && g->pv.files_to_copy > 0) {
         wchar_t size[64];
         format_bytes(g->pv.bytes_to_copy, size, 64);
@@ -16152,6 +16416,18 @@ static void add_disk_at_ex(char *root, int id_aside)
             }
             wcsncpy(g_label_buf, whole ? (vname[0] ? vname : T(L"Backup drive")) : slash + 1, 255);
             g_label_buf[255] = 0;
+            /* Too small for BRODALF: said before it is named, not first
+             * after it is set up (critique 0.21.0, 2). */
+            wchar_t small_free[64], small_keep[64];
+            if (w && disk_too_small(w, small_free, small_keep) && _wcsicmp(g_small_told, w) != 0) {
+                wchar_t msg[1600];
+                too_small_text(small_free, small_keep, msg, 1600);
+                if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2, T(L"Set it up anyway"), T(L"Cancel")) != IDYES) {
+                    free(w);
+                    job_free(j);
+                    return;
+                }
+            }
             free(w);
             for (int pass = 0;; pass++) {
                 if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_LABEL), g_main, label_proc) != IDOK) { job_free(j); return; }
@@ -20505,19 +20781,27 @@ static void fill_next(void)
             wadd(&t, TN(ps.starred_files, L"%lld starred file (%ls) in all; %lld of them is there as it is now.",
                         L"%lld starred files (%ls) in all; %lld of them are there as they are now."),
                  (long long)ps.starred_files, a, (long long)ps.have_files);
+            /* waiting_files leaves out the files over the limit already. */
             if (ps.waiting_files) {
                 format_bytes(ps.waiting_bytes, b, 64);
-                wadd(&t, T(L"\r\nThe next backup to it copies %lld (%ls)."), (long long)(ps.waiting_files - ps.over_limit_files), b);
+                wadd(&t, T(L"\r\nThe next backup to it copies %lld (%ls)."), (long long)ps.waiting_files, b);
             }
             if (ps.limit_bytes > 0) {
                 format_bytes(ps.limit_bytes, b, 64);
-                wadd(&t, T(L" It may take at most %ls of starred files."), b);
+                wadd(&t, T(L" It may take at most %ls in all, BRODALF's own files there included."), b);
                 if (ps.over_limit_files) {
                     format_bytes(ps.over_limit_bytes, a, 64);
                     wadd(&t, TN(ps.over_limit_files, L" %lld file (%ls) would go over that and is not copied there.",
                                 L" %lld files (%ls) would go over that and are not copied there."),
                          (long long)ps.over_limit_files, a);
                 }
+            }
+            if (ps.own_bytes > 0) {
+                /* What BRODALF itself puts there (critique 0.21.0, 5 and 14). */
+                format_bytes(ps.own_bytes, a, 64);
+                wadd(&t, T(L"\r\nOf what it uses, %ls is BRODALF's own: copies of the database (one more at each backup, each naming "
+                           L"every file in your backup roots), their lists and the program."),
+                     a);
             }
             if (ps.starred_files == 0) wadd(&t, T(L"\r\nNothing is starred yet: star files or folders on the Files tab."));
             if (!o->connected) wadd(&t, T(L"\r\nThe folder was not found the last time BRODALF looked."));
@@ -21054,6 +21338,9 @@ static void local_detail(void)
         format_time_ms(d->added_ms, added, 64);
         wadd(&t, T(L"    Set up %ls, %lld copies recorded\r\n\r\n"), added, (long long)d->copies);
         add_drive_status(&t, d->id, L"");
+        own_fact of[5];
+        int n = own_facts(d, of);
+        for (int i = 0; i < n; i++) wadd(&t, L"    %ls: %ls\r\n", of[i].label, of[i].text);
         wadd(&t, L"\r\n");
         add_drive_lines(&t, d, L"");
         SetWindowTextW(ed, t.p ? t.p : L"");
@@ -21206,9 +21493,11 @@ static void fill_starred(void)
             else wcscpy(limit, T(L"No limit"));
             format_bytes(ps.have_bytes, a, 64);
             swprintf(there, 96, T(L"%lld of %lld (%ls)"), (long long)ps.have_files, (long long)ps.starred_files, a);
-            if (ps.waiting_files > ps.over_limit_files) {
-                format_bytes(ps.waiting_bytes - ps.over_limit_bytes, a, 64);
-                swprintf(waiting, 96, L"%lld (%ls)", (long long)(ps.waiting_files - ps.over_limit_files), a);
+            /* waiting_files leaves out the files over the limit already
+             * (critique 0.21.0, 1). */
+            if (ps.waiting_files > 0) {
+                format_bytes(ps.waiting_bytes, a, 64);
+                swprintf(waiting, 96, L"%lld (%ls)", (long long)ps.waiting_files, a);
             }
             if (ps.over_limit_files) {
                 format_bytes(ps.over_limit_bytes, a, 64);
@@ -22036,6 +22325,7 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         } else {
             CheckDlgButton(dlg, IDC_PLACE_ENCRYPT, g_place_encrypt ? BST_CHECKED : BST_UNCHECKED);
             EnableWindow(GetDlgItem(dlg, IDC_PLACE_HIDE), g_place_encrypt); /* hiding names needs encryption */
+            dialog_fit_text(dlg, IDC_PLACE_TEXT);
             SetFocus(GetDlgItem(dlg, IDC_PLACE_LABEL));
             SendDlgItemMessageW(dlg, IDC_PLACE_LABEL, EM_SETSEL, 0, -1);
         }
@@ -22110,6 +22400,20 @@ static void cmd_add_place(void)
              L"syncing, and BRODALF talks to no cloud service. Nothing is copied until you back up to it."),
              w ? w : L"");
     free(w);
+    /* What else goes there, and that it counts against the limit
+     * (critique 0.21.0, 5). */
+    {
+        size_t len = wcslen(g_place_text);
+        if (bd_catalog_file_encrypted(g_cat))
+            swprintf(g_place_text + len, 1600 - len, L" %ls",
+                     T(L"Each backup to it also puts a copy of the database, encrypted, and a copy of BRODALF there; they count "
+                       L"against the size limit too."));
+        else
+            swprintf(g_place_text + len, 1600 - len, L" %ls",
+                     T(L"Each backup to it also puts a copy of the database and a copy of BRODALF there; they count against the size "
+                       L"limit too. The database copy names every file in all your backup roots, not only the starred ones: tick "
+                       L"Encrypt every copy there to keep it encrypted."));
+    }
     g_place_mode = 0;
     g_place_limit = 0;
     g_place_encrypt = g_place_hide = 0;
@@ -22140,7 +22444,8 @@ static void cmd_add_place(void)
     int ok = save_or_say(s, T(L"Could not add the extra place."));
     if (ok) {
         wchar_t *wf = widen(folder), line[1400];
-        swprintf(line, 1400, T(L"Extra place added: %ls, at %ls. Only starred files go there."), g_place_label, wf ? wf : L"");
+        swprintf(line, 1400, T(L"Extra place added: %ls, at %ls. Starred files go there, with a copy of the database and of BRODALF."),
+                 g_place_label, wf ? wf : L"");
         free(wf);
         log_append(line);
     }
@@ -22170,15 +22475,16 @@ static void cmd_place_limit(int64_t id)
     free(l);
     g_place_limit = d->limit_bytes;
     free(dl.items);
-    swprintf(g_place_text, 1600, T(L"How much of your starred files %ls may hold in all, so a small free account does not fill up. "
-                                 L"Files that would go over it are not copied there; your drives still get them."),
+    swprintf(g_place_text, 1600, T(L"How much %ls may hold in all, so a small free account does not fill up: your starred files, and "
+                                 L"BRODALF's own copies of the database and of the program there. Starred files that would go over it "
+                                 L"are not copied there; your drives still get them."),
              g_place_label);
     g_place_mode = 1;
     if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_PLACE), g_main, place_proc) != IDOK) return;
     if (save_or_say(bd_place_set_limit(g_cat, id, g_place_limit), T(L"Could not change the size limit."))) {
         wchar_t line[400], size[64];
         format_bytes(g_place_limit, size, 64);
-        if (g_place_limit > 0) swprintf(line, 400, T(L"%ls may now take at most %ls of starred files."), g_place_label, size);
+        if (g_place_limit > 0) swprintf(line, 400, T(L"%ls may now take at most %ls in all, BRODALF's own files there included."), g_place_label, size);
         else swprintf(line, 400, T(L"%ls now takes every starred file (no limit)."), g_place_label);
         log_append(line);
     }
@@ -22772,10 +23078,15 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         if (!d->connected) {
             swprintf(c->chip, 120, L"%ls", T(L"Not found now"));
         } else if (g && g->has_ps) {
-            int64_t wait = g->ps.waiting_files - g->ps.over_limit_files;
+            /* waiting_files leaves out the starred files over the limit:
+             * those are said apart, never as up to date (critique 0.21.0, 1). */
+            int64_t wait = g->ps.waiting_files, over = g->ps.over_limit_files;
             if (wait > 0) {
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, TN(wait, L"%lld starred file to copy", L"%lld starred files to copy"), (long long)wait);
+            } else if (over > 0) {
+                c->tone = TONE_WARN;
+                swprintf(c->chip, 120, TN(over, L"%lld starred file over the limit", L"%lld starred files over the limit"), (long long)over);
             } else {
                 c->tone = TONE_SAFE;
                 swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
@@ -22815,7 +23126,13 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         return;
     }
     if (g && g->has_pv) {
-        if (g->pv.files_to_copy > 0) {
+        if (g->pv.files_to_copy > 0 && g->pv.nothing_fits) {
+            /* Not "files to back up" with a green check: a backup to it
+             * copies nothing (critique 0.21.0, 2). */
+            c->tone = TONE_WARN;
+            c->no_room = 1;
+            swprintf(c->chip, 120, L"%ls", T(L"Nothing fits"));
+        } else if (g->pv.files_to_copy > 0) {
             c->tone = TONE_WARN;
             swprintf(c->chip, 120, TN(g->pv.files_to_copy, L"%lld file to back up", L"%lld files to back up"), (long long)g->pv.files_to_copy);
         } else if (d->check_due) {
@@ -22858,6 +23175,12 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
         tip_line(c->tip, 900, T(L"Last backup: %ls. Last check: %ls."), a, b);
     }
     tip_line(c->tip, 900, L"%ls", c->chip);
+    if (c->no_room && g && g->has_pv && g->pv.free_bytes >= 0) {
+        format_bytes(g->pv.free_bytes, a, 96);
+        format_bytes(g->pv.reserve_bytes, b, 96);
+        tip_line(c->tip, 900, T(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."),
+                 a, b);
+    }
     tip_line(c->tip, 900, L"%ls", d->secondary ? T(L"Click to see it on Starred files and extra places. Right-click for what you can do with it.")
                                                : T(L"Click to see it on Local backups. Right-click for what you can do with it."));
 }
@@ -23020,8 +23343,8 @@ static void header_refresh(void)
     g_last_backup_ms = 0;
     figures *f = g_cat ? g_figs : NULL;
     int primaries = 0, plugged = 0, n_enc = 0, n_unread = 0;
-    int64_t best_id = 0, best_files = 0, best_bytes = 0, unread_id = 0;
-    wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"";
+    int64_t best_id = 0, best_files = 0, best_bytes = 0, unread_id = 0, full_id = 0;
+    wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"", full_name[128] = L"";
     if (f) {
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < f->dl.n; i++) {
@@ -23048,7 +23371,17 @@ static void header_refresh(void)
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
-                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.files_to_copy > best_files) {
+                    /* A drive where nothing fits is no drive to back up to
+                     * (critique 0.21.0, 2): it is named apart. */
+                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.files_to_copy > 0 && g->pv.nothing_fits &&
+                        !full_id) {
+                        full_id = d->id;
+                        wchar_t *w = widen(d->label);
+                        swprintf(full_name, 128, L"%ls", w ? w : L"");
+                        free(w);
+                    }
+                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && !g->pv.nothing_fits &&
+                        g->pv.files_to_copy > best_files) {
                         best_files = g->pv.files_to_copy;
                         best_bytes = g->pv.bytes_to_copy;
                         best_id = d->id;
@@ -23207,6 +23540,26 @@ static void header_refresh(void)
             g_next_kind = NEXT_BACKUP;
             g_next_id = best_id;
         } else {
+            if (full_id && f->n_help_away == 0) {
+                /* The drive plugged in is too small: a bigger one is the
+                 * step, not a backup that copies nothing (critique 0.21.0, 2). */
+                swprintf(g_verdict_sub, 600,
+                         T(L"Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less "
+                           L"free than that. Set up a bigger drive."),
+                         full_name);
+                swprintf(btn, 200, L"%ls", T(L"Set up a bigger drive..."));
+                g_next_kind = NEXT_ADD_DRIVE;
+                goto verdict_sub_done;
+            }
+            if (full_id) {
+                swprintf(g_verdict_sub, 600,
+                         T(L"Nothing fits on %ls: BRODALF keeps space free on each drive for its database copies, and it has less "
+                           L"free than that. Plug in another of your drives to back up."),
+                         full_name);
+                swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
+                g_next_kind = NEXT_RISK;
+                goto verdict_sub_done;
+            }
             if (only > 0 && plugged > 0) {
                 swprintf(g_verdict_sub, 600, L"%ls",
                          TN(only, L"Its only copy is on a drive that does not count, such as one on the same disk as your files "
@@ -23765,6 +24118,7 @@ static void paint_card(HDC dc, int i)
         if (ic) DrawIconEx(dc, x, iy, ic, isz, isz, 0, NULL, DI_NORMAL);
         if (c->lost) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_CROSS);
         else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_BANG);
+        else if (c->no_room) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_WARN, GLYPH_BANG);
         else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_SAFE, GLYPH_CHECK);
         if (c->encrypted) draw_state_icon(dc, x - S(2), iy - S(2), S(10), TONE_NEUTRAL, GLYPH_LOCK);
         int tx = x + isz + S(8), tr_ = r->right - S(8), room = tr_ - tx;
@@ -23782,6 +24136,7 @@ static void paint_card(HDC dc, int i)
     if (ic) DrawIconEx(dc, x, y + S(2), ic, isz, isz, 0, NULL, DI_NORMAL);
     if (c->lost) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_CROSS);
     else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_BANG);
+    else if (c->no_room) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_WARN, GLYPH_BANG);
     else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_SAFE, GLYPH_CHECK);
     if (c->encrypted) draw_state_icon(dc, x - S(3), y - S(1), S(14), TONE_NEUTRAL, GLYPH_LOCK);
     int tx = x + isz + S(10), tr_ = r->right - S(10);
@@ -25222,6 +25577,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         /* No failure, but not a test done either: the summary says so. */
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", T(L"The test data is gone from the drive"));
+    } else if (j->kind == JOB_BACKUP && j->nothing_fit) {
+        /* A backup that copied nothing as nothing fits: a warning, not
+         * "Backup finished" with a green tick (critique 0.21.0, 2). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
+                                                    : T(L"Nothing was backed up: nothing fits on the drive"));
     } else if (j->n_problems > 0) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));

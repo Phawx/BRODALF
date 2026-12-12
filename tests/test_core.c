@@ -287,12 +287,12 @@ static void test_risk(void)
     CHECK(st.files_total == 4 && st.files_at_risk == 0 && st.files_place_only == 0);
     CHECK(help_of(cat).n == 0);
 
-    /* Saying both are kept in one place makes them one place: the files
-     * have their copies and lack only a place. */
+    /* Saying both are kept in one place is only a note: two separate
+     * drives in one drawer are still two places (critique 0.21.0, 15). */
     REQUIRE_OK(bd_media_set_location(cat, a, "Box B"), cat);
     REQUIRE_OK(bd_media_set_location(cat, b, " box b"), cat);
     st = risk_of(cat, &rc);
-    CHECK(st.files_at_risk == 4 && st.files_no_copy == 0 && st.files_place_only == 4 && rc.unknown == 4);
+    CHECK(st.files_at_risk == 0 && st.files_place_only == 0);
     CHECK(help_of(cat).n == 0);
     REQUIRE_OK(bd_media_set_location(cat, a, ""), cat);
     REQUIRE_OK(bd_media_set_location(cat, b, "Box B"), cat);
@@ -332,13 +332,13 @@ static void test_risk(void)
     h = help_of(cat);
     CHECK(h.n == 1 && strcmp(h.labels[0], "Drive C") == 0 && h.files[0] == 4);
 
-    /* Only places short: C (same place as B) no longer helps; A-place does. */
+    /* C is kept with B, but is a third place all the same. */
     t.copies = 3;
     t.places = 3;
     REQUIRE_OK(bd_target_set(cat, &t), cat);
     REQUIRE_OK(bd_backup(cat, c, 0, &bs, quiet, NULL), cat);
     st = risk_of(cat, NULL);
-    CHECK(st.files_at_risk == 4);
+    CHECK(st.files_at_risk == 0 && st.files_place_only == 0);
     CHECK(help_of(cat).n == 0);
 
     t.copies = 2;
@@ -2980,6 +2980,14 @@ static void test_stars_and_places(void)
     REQUIRE_OK(bd_starred_totals(cat, &sf, &sb), cat);
     CHECK(sf == 2 && sb == 40);
 
+    /* The limit counts BRODALF's own files there too (the database copies,
+     * the lists, the program; critique 0.21.0, 5) and keeps room for the
+     * next database copy: set it to that and 30 bytes for the files. */
+    bd_media_own own;
+    REQUIRE_OK(bd_media_own_get(cat, place, &own), cat);
+    CHECK(own.db_copies >= 1 && own.db_newest_bytes > 0 && own.db_bytes >= own.db_newest_bytes && own.other_bytes > 0);
+    REQUIRE_OK(bd_place_set_limit(cat, place, own.db_bytes + own.other_bytes + own.db_newest_bytes + 30), cat);
+
     /* The limit lets one of the two starred files in. */
     bd_place_status pst;
     REQUIRE_OK(bd_place_status_get(cat, place, &pst), cat);
@@ -2990,12 +2998,14 @@ static void test_stars_and_places(void)
     REQUIRE_OK(bd_backup_preview(cat, place, 0, &pv), cat);
     CHECK(pv.files_to_copy == 2);
     REQUIRE_OK(bd_backup(cat, place, 0, &bs, quiet, NULL), cat);
-    CHECK(bs.files_copied == 1 && bs.files_no_room == 1 && bs.files_considered == 2);
+    CHECK(bs.files_copied == 1 && bs.files_no_room == 0 && bs.files_over_limit == 1 && bs.bytes_over_limit == 20 &&
+          bs.files_considered == 2);
     char p1[1200];
     snprintf(p1, sizeof(p1), "st/Dropbox/BRODALF/%s/src/docs/a.txt", bd_catalog_uuid(cat));
     CHECK(file_equals(at(p1), "twenty bytes of text"));
     REQUIRE_OK(bd_place_status_get(cat, place, &pst), cat);
-    CHECK(pst.have_files == 1 && pst.used_bytes == 20 && pst.over_limit_files == 1 && pst.waiting_files == 0);
+    CHECK(pst.have_files == 1 && pst.used_bytes == 20 + pst.own_bytes && pst.own_bytes > own.db_bytes &&
+          pst.over_limit_files == 1 && pst.waiting_files == 0);
 
     /* Copies in a place never count toward the copies you want. */
     bd_target t = {1, 1};

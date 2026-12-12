@@ -3007,8 +3007,7 @@ static int print_risk(void *ctx, const bd_risk_info *r)
     human_bytes(r->size, size, sizeof(size));
     if (r->copies == 0) printf("  %s: ", p->none_words ? p->none_words : "no copy");
     else printf("  %d %s in %d %s: ", r->copies, r->copies == 1 ? "copy" : "copies", r->places, r->places == 1 ? "place" : "places");
-    printf("%s/%s (%s)%s%s\n", r->source_name, r->rel_path, size, r->older_copies ? ", changed since its last backup" : "",
-           r->same_place ? ", on drives set as kept in the same place" : "");
+    printf("%s/%s (%s)%s\n", r->source_name, r->rel_path, size, r->older_copies ? ", changed since its last backup" : "");
     return 0;
 }
 

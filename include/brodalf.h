@@ -2119,10 +2119,10 @@ typedef struct {
     int64_t size;
     int copies;         /* good copies of the current version */
     int places;         /* different places they are in */
-    int same_place;     /* it has all the copies it needs, but too few places: its
-                           drives are set as kept in the same place (0.20.0: each
-                           separate physical drive is a place of its own; before,
-                           this was "one of them has no kept-in set") */
+    int same_place;     /* it has all the copies it needs, but too few places.
+                           Since 0.22.0 always 0: each separate physical drive is a
+                           place of its own and a "kept in" text no longer merges
+                           drives (critique 0.21.0, 15); kept for scripts */
     int older_copies;   /* the current version has no good copy anywhere, but an
                            older version has: the file changed since its last backup */
     /* A cloud file that is online-only on this PC (OneDrive, Dropbox): 1
@@ -2154,8 +2154,8 @@ typedef struct {
      * disk as a backup root, failing, cloned, failing its drive test), not
      * lost (UX review 5: "no copy at all" was not true of them). */
     int64_t files_uncounted_only;
-    /* Of files_at_risk, those with all the copies they need whose drives are
-     * set as kept in fewer places than the goal (same_place). */
+    /* Of files_at_risk, those with all the copies they need in fewer places
+     * than the goal (same_place; always 0 since 0.22.0). */
     int64_t files_place_only;
     /* Of files_at_risk, those in folders set to be encrypted while the
      * passphrase is not entered: a backup to any drive leaves them waiting

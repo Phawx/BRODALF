@@ -11,20 +11,18 @@ IDI_BRODALF ICON "brodalf.ico"
 IDR_LANG_DE RCDATA "lang/de.po"
 IDR_LANG_ES RCDATA "lang/es.po"
 
-IDD_LABEL DIALOGEX 0, 0, 240, 164
+IDD_LABEL DIALOGEX 0, 0, 240, 122
 STYLE DS_MODALFRAME | DS_CENTER | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Name this drive"
 FONT 9, "Segoe UI", 0, 0, 1
 BEGIN
     LTEXT "Give the drive a name you will recognise on its label, like ""Blue WD 4TB"".", IDC_LABEL_TEXT, 8, 8, 224, 18
     EDITTEXT IDC_LABEL_EDIT, 8, 30, 224, 14, ES_AUTOHSCROLL
-    LTEXT "Where it is kept (optional). Drives kept in the same place count as one place:", IDC_LABEL_LOC_TEXT, 8, 50, 224, 18
-    COMBOBOX IDC_LABEL_LOCATION, 8, 70, 224, 80, CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX "Encrypt the files on this drive (needs a passphrase)", IDC_LABEL_ENCRYPT, 8, 92, 224, 12
-    AUTOCHECKBOX "Also hide the names of the files and folders on it", IDC_LABEL_HIDE, 20, 106, 212, 12
-    LTEXT "Neither choice can be changed later for this drive.", IDC_LABEL_NOTE, 20, 121, 212, 10
-    DEFPUSHBUTTON "Set up drive", IDOK, 118, 142, 60, 14
-    PUSHBUTTON "Cancel", IDCANCEL, 182, 142, 50, 14
+    AUTOCHECKBOX "Encrypt the files on this drive (needs a passphrase)", IDC_LABEL_ENCRYPT, 8, 50, 224, 12
+    AUTOCHECKBOX "Also hide the names of the files and folders on it", IDC_LABEL_HIDE, 20, 64, 212, 12
+    LTEXT "Neither choice can be changed later for this drive.", IDC_LABEL_NOTE, 20, 79, 212, 10
+    DEFPUSHBUTTON "Set up drive", IDOK, 118, 100, 60, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 182, 100, 50, 14
 END
 
 IDD_SETTINGS DIALOGEX 0, 0, 460, 276
@@ -39,7 +37,7 @@ BEGIN
     LTEXT "Different places they must be in:", -1, 14, 44, 150, 18
     EDITTEXT IDC_SET_PLACES, 170, 42, 40, 13, ES_NUMBER
     CONTROL "", IDC_SET_PLACES_UD, "msctls_updown32", UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS, 210, 42, 10, 13
-    LTEXT "Each separate drive is a place of its own, and folders on one disk count once. Drives set as kept in the same place (in their details) count as one.", -1, 14, 62, 210, 26
+    LTEXT "Each separate drive is a place of its own, and folders on one disk count once.", -1, 14, 62, 210, 26
     LTEXT "", IDC_SET_PREVIEW, 14, 90, 210, 18
     LTEXT "Checks", IDC_SET_HEAD_CHECKS, 8, 116, 216, 10
     LTEXT "A plugged-in drive offers a check of its copies:", -1, 14, 130, 210, 10
@@ -81,7 +79,7 @@ FONT 9, "Segoe UI", 0, 0, 1
 BEGIN
     LTEXT "Name:", IDC_DRIVE_NAME_TEXT, 8, 8, 384, 10
     EDITTEXT IDC_DRIVE_NAME, 8, 20, 384, 14, ES_AUTOHSCROLL
-    LTEXT "Where it is kept (optional). Drives kept in the same place count as one place:", IDC_DRIVE_LOC_TEXT, 8, 40, 384, 10
+    LTEXT "Where it is kept (optional, a note for you; each drive still counts as a place of its own):", IDC_DRIVE_LOC_TEXT, 8, 40, 384, 10
     COMBOBOX IDC_DRIVE_LOCATION, 8, 52, 384, 80, CBS_DROPDOWN | CBS_AUTOHSCROLL | CBS_SORT | WS_VSCROLL | WS_TABSTOP
     CONTROL "", IDC_DRIVE_INFO, "SysListView32", LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 8, 74, 384, 174
     LTEXT "", IDC_DRIVE_NOTE, 8, 254, 384, 26

@@ -510,10 +510,10 @@ You choose how many copies of every file you want, in how many places (by
 default **2 copies, in 2 places**), in **Settings** or the **Files at
 risk** window. Each separate physical drive is a place of its own, so a
 file on two different drives has 2 copies in 2 places. Folders or
-partitions on one disk count once, as one copy and one place. If you do say
-where a drive is kept (its details, optional), drives kept in the same
-place count as one place together ("Box A" and "Office shelf" are two).
-BRODALF never asks where a drive is kept. A copy counts when BRODALF last
+partitions on one disk count once, as one copy and one place. Where a
+drive is kept (its details, optional) is only a note for you: two separate
+drives in the same drawer are still two places. BRODALF never asks where a
+drive is kept, and setting up a drive does not ask it. A copy counts when BRODALF last
 saw it good, whether or not the drive is plugged in right now.
 
 The **Files at risk** button shows how many files fall short, or "none".
@@ -531,7 +531,7 @@ When a disk BRODALF does not know is plugged in, it says its name, its size
 and how much of it is used, and asks whether to set it up as a backup
 drive: **Set it up as a backup drive**, **Not now**, or **Never ask about
 this drive**. Setting it up asks for a name (the disk's own label to start
-with) and where it is kept, then makes BRODALF's own folder on it, touches
+with), then makes BRODALF's own folder on it, touches
 nothing else on the disk and backs up to it. For a whole drive it first asks
 whether to test the drive (below): **Test it first** or **Back up without
 testing**. Whether the drive is encrypted
@@ -545,8 +545,9 @@ number, firmware, bus and size; the volume name, serial and file system;
 and SMART health (the drive's own failure prediction, temperature, hours
 powered on, power cycles, bad sectors and SSD wear), where the disk passes
 it through. Every drive can also have a free-text **where it is kept**
-label, such as "Box 3, garage shelf"; the places other drives already have
-are offered in a list, so drives kept together get the same words.
+note in its details, such as "Box 3, garage shelf"; the places other drives
+already have are offered in a list. It is a note for you only and never
+changes how copies or places are counted.
 
 ![Drive details](docs/images/gui-drive-details.png)
 

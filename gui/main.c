@@ -10031,7 +10031,6 @@ static int risk_file_cb(void *ctx, const bd_risk_info *r)
     if (r->online_only == 2) wcscat(note, T(L"Changed in the cloud, not on this PC: set it to Always keep on this device. "));
     else if (r->online_only == 1) wcscat(note, T(L"Online-only, never on this PC: set it to Always keep on this device. "));
     else if (r->older_copies) wcscat(note, T(L"Changed since its last backup. "));
-    if (r->same_place) wcscat(note, T(L"Its drives are set as kept in the same place."));
     const wchar_t *cells[] = {file, copies, places, size, note};
     lv_row(f->lv, cells, 5);
     free(src);
@@ -11234,7 +11233,6 @@ static char *pick_folder(HWND owner, const wchar_t *title)
 
 static wchar_t g_label_buf[256];
 static int g_label_encrypt, g_label_hide;
-static wchar_t g_label_location[256];
 
 static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -11244,8 +11242,6 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG:
         SetDlgItemTextW(dlg, IDC_LABEL_EDIT, g_label_buf);
-        g_label_location[0] = 0;
-        fill_places_combo(GetDlgItem(dlg, IDC_LABEL_LOCATION), L"");
         CheckDlgButton(dlg, IDC_LABEL_ENCRYPT, g_label_encrypt_default ? BST_CHECKED : BST_UNCHECKED);
         EnableWindow(GetDlgItem(dlg, IDC_LABEL_HIDE), g_label_encrypt_default); /* hiding names needs encryption */
         SendDlgItemMessageW(dlg, IDC_LABEL_EDIT, EM_SETSEL, 0, -1);
@@ -11267,7 +11263,6 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             }
             g_label_encrypt = IsDlgButtonChecked(dlg, IDC_LABEL_ENCRYPT) == BST_CHECKED;
             g_label_hide = g_label_encrypt && IsDlgButtonChecked(dlg, IDC_LABEL_HIDE) == BST_CHECKED;
-            GetDlgItemTextW(dlg, IDC_LABEL_LOCATION, g_label_location, 256);
             EndDialog(dlg, IDOK);
             return TRUE;
         }
@@ -16163,7 +16158,9 @@ static void add_disk_at_ex(char *root, int id_aside)
                 free(j->label);
                 free(j->location);
                 j->label = narrow(g_label_buf);
-                j->location = narrow(g_label_location);
+                /* Setup does not ask where a drive is kept: that is a note in
+                 * its details, and never merges drives (critique 0.21.0, 15). */
+                j->location = NULL;
                 int64_t wiped = pass == 0 && !asked_which ? offer_maybe_erased(j->root, j->label) : 0;
                 if (wiped < 0) { job_free(j); return; }
                 if (wiped > 0) {
@@ -23198,9 +23195,6 @@ static void header_refresh(void)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
         else if (none >= n)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy yet", L"%ls files have no copy yet"), cn);
-        else if (f->risk.files_place_only >= n)
-            swprintf(g_verdict, 400, TN(n, L"%ls file is not in %d places yet", L"%ls files are not in %d places yet"), cn,
-                     g_target_places);
         else
             swprintf(g_verdict, 400, TN(n, L"%ls file does not have %d copies yet", L"%ls files do not have %d copies yet"), cn,
                      g_target_copies);
@@ -23226,13 +23220,10 @@ static void header_refresh(void)
             if (plugged > 0 && f->n_help_away == 0) {
                 /* No drive the person has would help: plugging one in is no
                  * step, setting up another one is (UX review 0.20.0, 1). */
-                if (f->risk.files_place_only >= n)
-                    swprintf(g_verdict_sub, 600, L"%ls",
-                             TN(n, L"It has its copies, but on drives set as kept in the same place, so they count as one place. "
-                                   L"Set up a drive kept somewhere else to give it its next place.",
-                                L"They have their copies, but on drives set as kept in the same place, so they count as one place. "
-                                L"Set up a drive kept somewhere else to give them their next place."));
-                else if (primaries < 2)
+                /* Each separate drive is a place of its own, so a file with
+                 * the copies it needs is in enough places too (critique
+                 * 0.21.0, 15: a "kept in" text no longer merges drives). */
+                if (primaries < 2)
                     swprintf(g_verdict_sub, 600, L"%ls",
                              TN(n, L"Set up a second drive to give this file its next copy.",
                                 L"Set up a second drive to give these files their next copy."));
@@ -23244,16 +23235,7 @@ static void header_refresh(void)
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
-            if (f->risk.files_place_only >= n && plugged > 0)
-                /* Every copy is there, but the drives are set as kept in
-                 * one place (each separate drive is a place of its own
-                 * otherwise): another drive in the same place would not help. */
-                swprintf(g_verdict_sub, 600, L"%ls",
-                         TN(n, L"It has its copies, but on drives set as kept in the same place, so they count as one place. "
-                               L"A drive kept somewhere else gives it its next place.",
-                            L"They have their copies, but on drives set as kept in the same place, so they count as one place. "
-                            L"A drive kept somewhere else gives them their next place."));
-            else if (plugged == 0)
+            if (plugged == 0)
                 swprintf(g_verdict_sub, 600, L"%ls",
                          TN(primaries, L"Your backup drive is not plugged in. Plug it in to back up.",
                             L"None of your backup drives are plugged in. Plug one in to back up."));

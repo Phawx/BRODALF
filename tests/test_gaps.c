@@ -559,16 +559,17 @@ static void test_places_by_drive(void)
     CHECK(rk.files_at_risk == 0);
     CHECK(at_risk(cat).n == 0);
 
-    /* Both disks set as kept in one place: copies, but one place. */
+    /* Both disks set as kept in one place: still two places, since a
+     * "kept in" text is only a note (critique 0.21.0, 15). */
     REQUIRE_OK(bd_media_set_location(cat, p1, "Home"), cat);
     REQUIRE_OK(bd_media_set_location(cat, p2, "Home"), cat);
     REQUIRE_OK(bd_media_set_location(cat, other, "home "), cat);
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
-    CHECK(rk.files_at_risk == 3 && rk.files_place_only == 3 && rk.files_no_copy == 0);
+    CHECK(rk.files_at_risk == 0 && rk.files_place_only == 0);
     /* The Next backup list agrees (pending counts places the same way). */
-    int64_t pending = 0;
+    int64_t pending = -1;
     REQUIRE_OK(bd_list_pending(cat, 0, 0, NULL, NULL, &pending), cat);
-    CHECK(pending == 3);
+    CHECK(pending == 0);
     REQUIRE_OK(bd_media_set_location(cat, other, ""), cat);
     REQUIRE_OK(bd_list_at_risk(cat, 0, NULL, NULL, &rk), cat);
     CHECK(rk.files_at_risk == 0);

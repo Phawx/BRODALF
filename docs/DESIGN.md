@@ -1096,9 +1096,9 @@ a backup root is" does the same at any time.
 The catalog's settings hold a target of N copies in M places (default 2 and
 2). For every live file in a root still backed up, the current version's
 good copies are counted by distinct drive (drives marked lost or broken do
-not count), and places by distinct place key: a drive's location (trimmed,
-ignoring case; empty for all drives with none set; a cloud account left by
-0.3.0 keeps a key of its own). A file is at risk when copies < N or
+not count), and places by distinct place key: the drive's physical disk (`BD_SQL_PLACE`;
+its "where it is kept" text is only a note and never merges two drives,
+since 0.22.0; a cloud account left by 0.3.0 keeps a key of its own). A file is at risk when copies < N or
 places < M. Offline copies count: the target is about what exists, not what
 is plugged in.
 
@@ -1214,7 +1214,8 @@ copies, but they stay in the database and their copies restore.
 
 ## Drive hardware
 
-`media.location` holds the optional "where it is kept" text. `media_hardware`
+`media.location` holds the optional "where it is kept" text, a note only:
+it does not change how places are counted. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in
 (`src/drive_hw.c`): on Windows the volume is mapped to its physical disk
 (`IOCTL_STORAGE_GET_DEVICE_NUMBER`), then `IOCTL_STORAGE_QUERY_PROPERTY` gives

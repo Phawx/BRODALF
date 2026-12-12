@@ -966,9 +966,14 @@ static void test_bitrot_kept(void)
     setup u = make_setup();
     scan(u.cat);
     backup(u.cat, u.drive);
+    int64_t last_ms = -1, last_read = -1;
+    REQUIRE_OK(bd_last_bitrot_scan(u.cat, &last_ms, &last_read), u.cat);
+    CHECK(last_ms == 0 && last_read == 0); /* a plain scan is no check for damage */
 
     rewrite_keeping_time(at("src/a.txt"), "alpha ALPHA");
     CHECK(bitrot_scan(u.cat) == 1);
+    REQUIRE_OK(bd_last_bitrot_scan(u.cat, &last_ms, &last_read), u.cat);
+    CHECK(last_ms > 0 && last_read == 2);
     damaged_seen l = list_damaged(u.cat);
     CHECK(l.n == 1 && strcmp(l.rel, "a.txt") == 0 && l.found_ms > 0);
     int64_t first_found = l.found_ms;

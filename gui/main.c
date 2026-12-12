@@ -1256,6 +1256,10 @@ static void post_live_sets(void);
  * to Blue (1 of 2)". Set by the worker before each drive, read by
  * job_progress; empty when not backing up. */
 static wchar_t g_job_dest[400];
+/* A backup to many drives one after another: the drive written to now, as
+ * its place in the job's drives plus 1; 0 for none, or all at once. Set by
+ * the worker, read for the drives' cards. */
+static volatile LONG g_job_many_now;
 
 /* ---- The keyboard -------------------------------------------------------- *
  *
@@ -2261,6 +2265,7 @@ typedef struct job {
     int64_t copied, copied_to; /* backup to one drive: copies written, and to which drive */
     int64_t many_copied[16]; /* backup: copies written to each of many[] */
     int64_t damaged;    /* scan: files changed without their size or time changing */
+    int64_t scan_read;  /* scan: files read, those that could not be left out */
     int64_t found_deleted; /* scan: files gone from their folder */
     int64_t roots_missing; /* scan: backup roots not found */
     int64_t links;         /* scan: links not followed, leading somewhere no backup root holds */
@@ -3431,6 +3436,7 @@ typedef struct {
     hd_seg seg[16];
     wchar_t tip[600];
 } hd_bar;
+static void bar_info(const hd_bar *b, wchar_t *info, size_t cap);
 static hd_bar g_hbars[MAX_SET_BARS];
 static int g_nhbars;
 
@@ -3496,6 +3502,9 @@ typedef struct {
 #define WARN_SHOWN 6
 static warn_item g_warns[MAX_WARNS];
 static int g_nwarn, g_warn_all;
+/* A window too low for the lists (critique 0.21.0, 20): the warnings fold
+ * into their "N warnings" line, and the job panel takes less room. */
+static int g_warn_fold, g_jp_fold;
 static int g_nwarn_shown;
 static RECT g_warn_rc[WARN_SHOWN], g_warn_x[WARN_SHOWN], g_warn_more;
 static HWND g_warn_btns[WARN_SHOWN][2];
@@ -4931,8 +4940,14 @@ static void run_drives(job *j)
     (void)found;
     int plugged = 0;
     bd_list_media_light(g_cat, count_plugged_cb, &plugged);
-    swprintf(j->summary, SUMMARY_LEN, plugged ? TN(plugged, L"%d backup drive is plugged in.", L"%d backup drives are plugged in.") : T(L"No backup drive is plugged in."),
-             plugged);
+    if (!plugged && j->n_other)
+        /* A new disk, asked about next: not "No backup drive" (critique 0.21.0, 27). */
+        swprintf(j->summary, SUMMARY_LEN, TN(j->n_other, L"%d disk that is not a backup drive yet is plugged in.",
+                                             L"%d disks that are not backup drives yet are plugged in."),
+                 j->n_other);
+    else
+        swprintf(j->summary, SUMMARY_LEN, plugged ? TN(plugged, L"%d backup drive is plugged in.", L"%d backup drives are plugged in.") : T(L"No backup drive is plugged in."),
+                 plugged);
 }
 
 typedef struct { int64_t ids[256]; char *roots[256]; int n; } media_snapshot;
@@ -5070,12 +5085,14 @@ static bd_status run_backup_many(job *j)
                      j->n_many);
             swprintf(line, 700, L"%ls.", g_job_dest);
             post_text(WM_APP_LOG, line);
+            InterlockedExchange(&g_job_many_now, i + 1);
             bd_status one = bd_backup(g_cat, j->many[i], 0, &bs[i], job_log, j);
             done = i + 1;
             if (one == BD_ERR_CANCELLED || one == BD_ERR_PASSPHRASE) { s = one; break; }
             if (one != BD_OK && first_err == BD_OK) first_err = one;
         }
         if (s == BD_OK) s = first_err;
+        InterlockedExchange(&g_job_many_now, 0);
     }
     g_job_dest[0] = 0;
     int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
@@ -5099,7 +5116,10 @@ static bd_status run_backup_many(job *j)
         if (bs[i].files_in_use > j->in_use) j->in_use = bs[i].files_in_use;
         media_name(j->many[i], name, 600);
         format_bytes(bs[i].bytes_copied, size, 64);
-        swprintf(line, 700, T(L"%ls: %lld files copied (%ls), %lld already there, %lld failed%ls."), name, (long long)bs[i].files_copied,
+        swprintf(line, 700,
+                 TN(bs[i].files_copied, L"%ls: %lld file copied (%ls), %lld already there, %lld failed%ls.",
+                    L"%ls: %lld files copied (%ls), %lld already there, %lld failed%ls."),
+                 name, (long long)bs[i].files_copied,
                  size, (long long)bs[i].files_already_there, (long long)bs[i].files_failed,
                  bs[i].files_no_room ? T(L", some did not fit") : L"");
         post_text(WM_APP_LOG, line);
@@ -5122,7 +5142,10 @@ static bd_status run_backup_many(job *j)
     if (drives && j->many_places) swprintf(what, 160, T(L"%ls and %ls"), some_drives, some_places);
     else wcscpy(what, drives ? some_drives : some_places);
     format_bytes(bytes, size, 64);
-    swprintf(j->summary, SUMMARY_LEN, T(L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %lld failed."), what,
+    swprintf(j->summary, SUMMARY_LEN,
+             TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %lld failed.",
+                L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %lld failed."),
+             what,
              s == BD_ERR_CANCELLED ? T(L"stopped") : T(L"done"), parallel ? T(L"all at once") : T(L"one after another"), (long long)copied, size,
              (long long)failed);
     j->n_problems = j->n_tell = failed + no_room + no_catalog + no_list;
@@ -5272,6 +5295,7 @@ static DWORD WINAPI worker(LPVOID arg)
         j->n_tell = st.errors;
         j->in_use = st.files_in_use;
         j->damaged = st.files_damaged;
+        j->scan_read = st.files_seen > st.errors ? st.files_seen - st.errors : 0;
         j->found_deleted = st.files_deleted;
         j->roots_missing = st.roots_missing - st.roots_waiting;
         j->links = st.links_not_followed;
@@ -5331,7 +5355,9 @@ static DWORD WINAPI worker(LPVOID arg)
             j->copied = bs.files_copied;
             j->copied_to = id;
             format_bytes(bs.bytes_copied, size, 64);
-            swprintf(j->summary, SUMMARY_LEN, T(L"Backup done: %lld files copied (%ls), %lld already there, %lld failed."),
+            swprintf(j->summary, SUMMARY_LEN,
+                     TN(bs.files_copied, L"Backup done: %lld file copied (%ls), %lld already there, %lld failed.",
+                        L"Backup done: %lld files copied (%ls), %lld already there, %lld failed."),
                      (long long)bs.files_copied, size, (long long)bs.files_already_there, (long long)bs.files_failed);
             say_not_counted(j, id);
             if (bs.copies_alongside)
@@ -7509,6 +7535,13 @@ static void files_fit_cols(void)
         int t = text_w(dc, g_font, probe[i]) + S(26);
         if (t > want[FC_STATUS]) want[FC_STATUS] = t;
     }
+    {
+        /* A folder's count, which is longest in German and Spanish. */
+        wchar_t counts[200];
+        swprintf(counts, COUNT_OF(counts), T(L"%ls of %ls on a plugged-in drive"), L"999", L"999");
+        int t = text_w(dc, g_font, counts) + S(26);
+        if (t > want[FC_STATUS]) want[FC_STATUS] = t;
+    }
     wchar_t sample[64];
     format_ns(INT64_C(1795000000) * 1000000000, sample, COUNT_OF(sample));
     want[FC_DATE] = text_w(dc, g_font, sample) + S(18);
@@ -8500,14 +8533,69 @@ static void kv_unwrap(HWND lv)
     wchar_t v[1200], more[1200];
     for (int i = ListView_GetItemCount(lv) - 1; i > 0; i--) {
         if (lv_index(lv, i) != KV_CONT) continue;
-        v[0] = more[0] = 0;
-        ListView_GetItemText(lv, i - 1, 1, v, COUNT_OF(v));
-        ListView_GetItemText(lv, i, 1, more, COUNT_OF(more));
-        size_t len = wcslen(v);
-        swprintf(v + len, COUNT_OF(v) - len, L" %ls", more);
-        ListView_SetItemText(lv, i - 1, 1, v);
+        /* The value's words, then the label's, each back on the row above. */
+        for (int col = 1; col >= 0; col--) {
+            v[0] = more[0] = 0;
+            ListView_GetItemText(lv, i, col, more, COUNT_OF(more));
+            if (!more[0]) continue;
+            ListView_GetItemText(lv, i - 1, col, v, COUNT_OF(v));
+            size_t len = wcslen(v);
+            swprintf(v + len, COUNT_OF(v) - len, len ? L" %ls" : L"%ls", more);
+            ListView_SetItemText(lv, i - 1, col, v);
+        }
         ListView_DeleteItem(lv, i);
     }
+}
+
+/* The longest run of whole words of s that is no wider than room: where
+ * it ends (the space after it), or 0 when even the first word is wider. */
+static int kv_fit_words(HWND lv, wchar_t *s, int room)
+{
+    if (ListView_GetStringWidth(lv, s) <= room) return 0;
+    int cut = 0;
+    for (int k = 1; s[k]; k++) {
+        if (s[k] != L' ') continue;
+        wchar_t keep = s[k];
+        s[k] = 0;
+        int w = ListView_GetStringWidth(lv, s);
+        s[k] = keep;
+        if (w > room) break;
+        cut = k;
+    }
+    return cut;
+}
+
+/* A label too long for its column goes on, between words, in the rows
+ * under it, as a value does: a long label in German or Spanish is read
+ * whole, not cut off (critique 0.21.0, 26). */
+static void kv_wrap_label(HWND lv, int i)
+{
+    int room = ListView_GetColumnWidth(lv, 0) - S(7) - S(4);
+    if (room < S(40)) return;
+    wchar_t a[600];
+    a[0] = 0;
+    ListView_GetItemText(lv, i, 0, a, COUNT_OF(a));
+    int cut = a[0] ? kv_fit_words(lv, a, room) : 0;
+    if (cut <= 0) return;
+    a[cut] = 0;
+    const wchar_t *rest = a + cut + 1;
+    while (*rest == L' ') rest++;
+    if (!*rest) return;
+    int row = i + 1;
+    wchar_t there[600] = L"";
+    if (row < ListView_GetItemCount(lv) && lv_index(lv, row) == KV_CONT) ListView_GetItemText(lv, row, 0, there, COUNT_OF(there));
+    if (row >= ListView_GetItemCount(lv) || lv_index(lv, row) != KV_CONT || there[0]) {
+        LVITEMW it;
+        memset(&it, 0, sizeof(it));
+        it.mask = LVIF_TEXT | LVIF_PARAM;
+        it.iItem = row;
+        it.lParam = KV_CONT;
+        it.pszText = L"";
+        row = (int)SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
+        if (row < 0) return;
+    }
+    ListView_SetItemText(lv, row, 0, (wchar_t *)rest);
+    ListView_SetItemText(lv, i, 0, a);
 }
 
 static void kv_wrap(HWND lv)
@@ -8520,34 +8608,28 @@ static void kv_wrap(HWND lv)
         if (kind != KV_FACT && kind != KV_CONT) continue;
         v[0] = 0;
         ListView_GetItemText(lv, i, 1, v, COUNT_OF(v));
-        if (ListView_GetStringWidth(lv, v) <= room) continue;
         /* The longest run of whole words that fits; a word longer than the
          * row (a path) is left as it is, with its ellipsis. */
-        int cut = 0;
-        for (int k = 1; v[k]; k++) {
-            if (v[k] != L' ') continue;
-            wchar_t keep = v[k];
-            v[k] = 0;
-            int w = ListView_GetStringWidth(lv, v);
-            v[k] = keep;
-            if (w > room) break;
-            cut = k;
+        int cut = kv_fit_words(lv, v, room);
+        if (cut > 0) {
+            v[cut] = 0;
+            const wchar_t *rest = v + cut + 1;
+            while (*rest == L' ') rest++;
+            if (*rest) {
+                LVITEMW it;
+                memset(&it, 0, sizeof(it));
+                it.mask = LVIF_TEXT | LVIF_PARAM;
+                it.iItem = i + 1;
+                it.lParam = KV_CONT;
+                it.pszText = L"";
+                int row = (int)SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
+                if (row >= 0) {
+                    ListView_SetItemText(lv, row, 1, (wchar_t *)rest);
+                    ListView_SetItemText(lv, i, 1, v);
+                }
+            }
         }
-        if (cut <= 0) continue;
-        v[cut] = 0;
-        const wchar_t *rest = v + cut + 1;
-        while (*rest == L' ') rest++;
-        if (!*rest) continue;
-        LVITEMW it;
-        memset(&it, 0, sizeof(it));
-        it.mask = LVIF_TEXT | LVIF_PARAM;
-        it.iItem = i + 1;
-        it.lParam = KV_CONT;
-        it.pszText = L"";
-        int row = (int)SendMessageW(lv, LVM_INSERTITEMW, 0, (LPARAM)&it);
-        if (row < 0) continue;
-        ListView_SetItemText(lv, row, 1, (wchar_t *)rest);
-        ListView_SetItemText(lv, i, 1, v);
+        kv_wrap_label(lv, i);
     }
 }
 
@@ -8560,6 +8642,7 @@ static void kv_fit_cols(HWND lv, int cap)
     RECT rc;
     GetClientRect(lv, &rc);
     if (rc.right <= 0) return;
+    kv_unwrap(lv); /* the labels whole, to measure them */
     int n = ListView_GetItemCount(lv), w0 = S(60);
     wchar_t a[600];
     for (int i = 0; i < n; i++) {
@@ -8570,8 +8653,6 @@ static void kv_fit_cols(HWND lv, int cap)
         if (w > w0) w0 = w;
     }
     if (w0 > rc.right * cap / 100) w0 = rc.right * cap / 100;
-    kv_unwrap(lv);
-    n = ListView_GetItemCount(lv);
     int bar = n > ListView_GetCountPerPage(lv) && !(GetWindowLongW(lv, GWL_STYLE) & WS_VSCROLL) ? metric(SM_CXVSCROLL) : 0;
     ListView_SetColumnWidth(lv, 0, w0);
     int w1 = rc.right - w0 - bar;
@@ -8670,6 +8751,7 @@ static void detail_copy(int row)
             if (len + 2 >= COUNT_OF(text)) break;
             text[len] = L' ';
             ListView_GetItemText(g_detail, i, 1, text + len + 1, (int)(COUNT_OF(text) - len - 1));
+            if (!text[len + 1]) text[len] = 0; /* a row that only goes on with the label */
         }
     if (!text[0] || !OpenClipboard(g_main)) return;
     EmptyClipboard();
@@ -8753,7 +8835,7 @@ static void detail_where(const drive_snap *d, wchar_t *out, size_t cap)
     }
     if (loc && *loc) {
         size_t n = wcslen(out);
-        swprintf(out + n, cap - n, T(L" \x00B7 kept in %ls"), loc);
+        swprintf(out + n, cap - n, T(L" \x00B7 location: %ls"), loc);
     }
     free(root);
     free(loc);
@@ -8815,6 +8897,10 @@ static void show_detail(void)
     }
     if (!r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER && r->copies_on && *r->copies_on)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."));
+    else if (r->is_dir && r->files_total == 0 && r->state == BD_STATE_AVAILABLE)
+        /* No file in it (yet: a first scan may still be listing it), so
+         * nothing in it is "backed up" (critique 0.21.0, 21). */
+        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
     if (r->away)
@@ -9000,7 +9086,8 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     }
     if (ms.last_backup_ms) {
         format_time_ms(ms.last_backup_ms, when, 64);
-        wadd(t, T(L"%ls    Last backup %ls: %ls, %lld files copied"), indent, when,
+        wadd(t, TN(ms.last_backup_files, L"%ls    Last backup %ls: %ls, %lld file copied", L"%ls    Last backup %ls: %ls, %lld files copied"),
+             indent, when,
              job_end_words(ms.last_backup_status, ms.last_backup_end_ms), (long long)ms.last_backup_files);
         if (ms.last_backup_failed) wadd(t, T(L", %lld failed"), (long long)ms.last_backup_failed);
         wadd(t, L"\r\n");
@@ -9128,7 +9215,8 @@ static void drive_form(HWND lv, const drive_snap *d)
                 wchar_t failed[96] = L"";
                 format_time_ms(ms.last_backup_ms, when, 64);
                 if (ms.last_backup_failed) swprintf(failed, 96, T(L", %lld failed"), (long long)ms.last_backup_failed);
-                kv_row(lv, KV_FACT, T(L"Last backup"), T(L"%ls: %ls, %lld files copied%ls"), when,
+                kv_row(lv, KV_FACT, T(L"Last backup"), TN(ms.last_backup_files, L"%ls: %ls, %lld file copied%ls", L"%ls: %ls, %lld files copied%ls"),
+                       when,
                        job_end_words(ms.last_backup_status, ms.last_backup_end_ms), (long long)ms.last_backup_files, failed);
             } else
                 kv_row(lv, KV_FACT, T(L"Last backup"), L"%ls", T(L"Never backed up to"));
@@ -9972,7 +10060,7 @@ static int risk_help_cb(void *ctx, const bd_risk_help *h)
     if (g_risk_media_n < 64) {
         g_risk_media[g_risk_media_n] = h->media_id;
         g_risk_connected[g_risk_media_n] = h->connected;
-        swprintf(g_risk_media_name[g_risk_media_n], 128, L"%ls%ls%ls%ls", label ? label : L"", loc && *loc ? T(L" (kept in ") : L"",
+        swprintf(g_risk_media_name[g_risk_media_n], 128, L"%ls%ls%ls%ls", label ? label : L"", loc && *loc ? T(L" (location: ") : L"",
                  loc && *loc ? loc : L"", loc && *loc ? L")" : L"");
         swprintf(g_risk_label[g_risk_media_n], 64, L"%ls", label ? label : L"");
         g_risk_media_n++;
@@ -10516,13 +10604,33 @@ static void table_damaged(HWND lv)
     bd_list_damaged(g_cat, table_damaged_cb, &t);
     g_table_cnodes = t.cap;
     g_table_n = t.rows;
-    swprintf(g_table_empty, 400, L"%ls", T(L"No damaged files."));
+    /* What the last check for damage found, and when (critique 0.21.0,
+     * 25): an empty list alone does not say whether any check ran. */
+    int64_t last_ms = 0, last_read = 0;
+    wchar_t when[96], c[COUNT_CAP], last[400] = L"";
+    bd_last_bitrot_scan(g_cat, &last_ms, &last_read);
+    if (last_ms > 0) {
+        format_time_ms(last_ms, when, 96);
+        if (t.rows) swprintf(last, 400, T(L"The last check for damage finished %ls."), when);
+        else
+            swprintf(last, 400, TN(last_read, L"No damaged files found in %ls file when the files were last checked for damage, %ls.",
+                                   L"No damaged files found in %ls files when the files were last checked for damage, %ls."),
+                     count_str(last_read, c), when);
+    }
+    swprintf(g_table_empty, 400, L"%ls", last_ms > 0 && !t.rows ? last : T(L"No damaged files."));
     lv_fit_all(lv, 0);
-    SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT,
-                    t.rows ? T(L"These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a "
-                             L"program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this "
-                             L"version. If not, press Restore the good copy... to get the copy on your drives back.")
-                           : T(L"Tools > Check files for damage... reads every file again to look for them."));
+    wchar_t text[1200];
+    if (t.rows)
+        swprintf(text, 1200, L"%ls%ls%ls", last, last[0] ? L" " : L"",
+                 T(L"These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a "
+                   L"program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this "
+                   L"version. If not, press Restore the good copy... to get the copy on your drives back."));
+    else if (last_ms > 0)
+        swprintf(text, 1200, L"%ls %ls", last, T(L"Tools > Check files for damage... reads every file again to look for them."));
+    else
+        swprintf(text, 1200, L"%ls %ls", T(L"The files have not been checked for damage yet."),
+                 T(L"Tools > Check files for damage... reads every file again to look for them."));
+    SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
 }
 
 static void table_conflicts(HWND lv)
@@ -11802,11 +11910,11 @@ static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary)
     if (secondary) *secondary = o.found && o.info.secondary;
 }
 
-/* "Blue WD 4TB (kept in Box A)" */
+/* "Blue WD 4TB (location: Box A)" */
 static void drive_name(const char *label, const char *location, wchar_t *out, size_t cap)
 {
     wchar_t *l = widen(label), *loc = widen(location);
-    if (loc && *loc) swprintf(out, cap, T(L"%ls (kept in %ls)"), l ? l : L"", loc);
+    if (loc && *loc) swprintf(out, cap, T(L"%ls (location: %ls)"), l ? l : L"", loc);
     else swprintf(out, cap, L"%ls", l ? l : L"");
     free(l);
     free(loc);
@@ -13469,10 +13577,12 @@ static void after_damaged_id(const job *j)
     }
 }
 
+static void mark_found_ui(const drive_snap *d);
+
 static void after_drives(job *j)
 {
-    int64_t waiting[16];
-    int n_waiting = 0;
+    int64_t waiting[16], back[16];
+    int n_waiting = 0, n_back = 0;
     for (int i = 0; i < j->n_new; i++) {
         media_one o;
         media_get(j->new_ids[i], 0, &o);
@@ -13481,10 +13591,11 @@ static void after_drives(job *j)
         drive_name(o.label, o.location, name, 600);
         if (o.info.secondary) swprintf(line, 1400, T(L"Extra place found: %ls."), name);
         else swprintf(line, 1400, T(L"%ls is plugged in."), name);
-        if (o.info.lost_ms)
+        if (o.info.lost_ms) {
             wcsncat(line, T(L" It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., "
                           L"choose it and press Found it."), 1399 - wcslen(line));
-        else if (o.info.drive_test == BD_DRIVE_TEST_WAITING && !o.info.secondary && n_waiting < 16)
+            if (!o.info.secondary && n_back < 16) back[n_back++] = o.id;
+        } else if (o.info.drive_test == BD_DRIVE_TEST_WAITING && !o.info.secondary && n_waiting < 16)
             waiting[n_waiting++] = o.id; /* its test data first; a check can wait */
         if (g_pending.active && pending_needs(o.id))
             wcsncat(line, T(L" It holds files for the restore that is waiting: press Restore... to continue it."), 1399 - wcslen(line));
@@ -13509,6 +13620,23 @@ static void after_drives(job *j)
                 offer_found_check(j->new_ids[i]);
                 break;
             }
+    /* A drive marked lost or broken that is plugged in again is asked
+     * about, not only said in the log: Found it as under Drives... */
+    for (int i = 0; i < n_back; i++) {
+        drive_list l = {NULL, 0, 0};
+        bd_media_get(g_cat, back[i], 0, drive_snap_cb, &l);
+        const drive_snap *d = find_drive(&l, back[i]);
+        if (d && d->lost_ms && d->connected) {
+            wchar_t name[600], msg[1600];
+            drive_name(d->label, d->location, name, 600);
+            swprintf(msg, 1600, T(L"%ls is back. Count its copies again?\n\nIt is marked %ls, so its copies do not count now. Found it "
+                                  L"counts them again, as they were when it went, and offers to check every copy on it. Not now leaves "
+                                  L"it marked; Found it stays under Drives..."),
+                     name, strcmp(d->lost_why, "broken") == 0 ? T(L"broken") : T(L"lost"));
+            if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO, T(L"Found it"), T(L"Not now")) == IDYES) mark_found_ui(d);
+        }
+        free(l.items);
+    }
     /* A drive plugged in again whose test data waits: read it back now. */
     for (int i = 0; i < n_waiting; i++) {
         wchar_t name[600], msg[1200];
@@ -13858,6 +13986,16 @@ static void settings_preview(HWND dlg)
     int c = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE), pl = (int)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
     wchar_t text[300] = L"";
     g_set_preview_tone = TONE_NEUTRAL;
+    /* No more places than copies: the places go no higher (critique
+     * 0.21.0, 24). Here, after the pause in typing, so "12" copies is not
+     * taken for 1 on the way. */
+    if (ok1 && c >= 1 && c <= 16) {
+        SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, c);
+        if (ok2 && pl > c) {
+            SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)c, FALSE);
+            pl = c;
+        }
+    }
     InterlockedIncrement(&g_goal_gen); /* a count still running is for other numbers */
     if (g_goal_thread && WaitForSingleObject(g_goal_thread, 0) != WAIT_TIMEOUT) {
         CloseHandle(g_goal_thread); /* it is done, but has not come back (or never will: its dialog closed) */
@@ -14011,7 +14149,7 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         bd_target t;
         bd_target_get(g_cat, &t);
         SendDlgItemMessageW(dlg, IDC_SET_COPIES_UD, UDM_SETRANGE32, 1, 16);
-        SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, 16);
+        SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, t.copies >= 1 && t.copies <= 16 ? t.copies : 16);
         SetDlgItemInt(dlg, IDC_SET_COPIES, (UINT)t.copies, FALSE);
         SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)t.places, FALSE);
         CheckRadioButton(dlg, IDC_SET_SERIAL, IDC_SET_PARALLEL,
@@ -14357,6 +14495,54 @@ static int ask_sheet_in_root(const char *root)
     return pressed == 4202 ? 1 : pressed == 4203 ? 2 : 0;
 }
 
+/* 1 when a backup root holds folder dir (or is it): one of roots, or with
+ * roots NULL one of the open database's (none when none is open). */
+static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
+{
+    char *d = narrow(dir);
+    int in = 0;
+    if (d && roots) {
+        for (int i = 0; i < nroots && !in; i++) {
+            int how = bd_folders_overlap(d, roots[i]);
+            in = how == 1 || how == 2;
+        }
+    } else if (d && g_cat) {
+        char *h = bd_root_holding(g_cat, d);
+        in = h != NULL;
+        free(h);
+    }
+    free(d);
+    return in;
+}
+
+/* Where a save dialog starts: a folder no backup root holds, so BRODALF
+ * need not warn about it right after (critique 0.21.0, 19). Documents when
+ * no root holds it; else, for a database, BRODALF's own folder in the app
+ * data (made if need be); for the recovery sheet the Desktop, then
+ * Downloads, none synced to the cloud when it holds a key (not_synced).
+ * "" when every one is in a root: the caller's own choice stands. */
+static void dir_outside_roots(wchar_t *out, size_t cap, int sheet, int not_synced, char **roots, int nroots)
+{
+    out[0] = 0;
+    const KNOWNFOLDERID *db_ids[] = {&FOLDERID_Documents, &FOLDERID_LocalAppData};
+    const KNOWNFOLDERID *sheet_ids[] = {&FOLDERID_Documents, &FOLDERID_Desktop, &FOLDERID_Downloads};
+    const KNOWNFOLDERID **ids = sheet ? sheet_ids : db_ids;
+    int n = sheet ? 3 : 2;
+    for (int i = 0; i < n && !out[0]; i++) {
+        wchar_t *k = NULL, dir[MAX_PATH * 2];
+        if (FAILED(SHGetKnownFolderPath(ids[i], 0, NULL, &k)) || !k || !k[0]) {
+            if (k) CoTaskMemFree(k);
+            continue;
+        }
+        if (ids[i] == &FOLDERID_LocalAppData) swprintf(dir, MAX_PATH * 2, L"%ls\\BRODALF", k);
+        else swprintf(dir, MAX_PATH * 2, L"%ls", k);
+        CoTaskMemFree(k);
+        if (dir_in_root(dir, roots, nroots) || (not_synced && synced_service(dir))) continue;
+        if (ids[i] == &FOLDERID_LocalAppData && !CreateDirectoryW(dir, NULL) && GetLastError() != ERROR_ALREADY_EXISTS) continue;
+        swprintf(out, cap, L"%ls", dir);
+    }
+}
+
 static void cmd_sheet(int with_key)
 {
     char key[BD_RECOVERY_KEY_SIZE] = "";
@@ -14413,8 +14599,10 @@ static void cmd_sheet(int with_key)
      * it is made only once there is somewhere to write it down. */
     wchar_t path[MAX_PATH * 2], docs[MAX_PATH];
     /* In Documents, outside any backup root, not the database's folder or
-     * wherever Windows was last (UX review 15). */
-    documents_dir(docs, MAX_PATH);
+     * wherever Windows was last (UX review 15); when a root holds
+     * Documents, the Desktop or Downloads (critique 0.21.0, 19). */
+    dir_outside_roots(docs, MAX_PATH, 1, with_key || same_key, NULL, 0);
+    if (!docs[0]) documents_dir(docs, MAX_PATH);
     /* Documents synced to the cloud (OneDrive often is): Downloads instead,
      * which seldom is (UX review 0.19.0, 9). */
     if (docs[0] && (with_key || same_key) && synced_service(docs)) {
@@ -16249,7 +16437,8 @@ static void restore_selection(int whole, int64_t source_id)
             wadd(&msg, TN(from_drives, L"Restoring %lld file needs these drives:\n\n%ls", L"Restoring %lld files needs these drives:\n\n%ls"),
                  (long long)from_drives, p.t.p);
         else
-            wadd(&msg, L"%ls\n", T(L"This restore needs no drive: none of its files is copied from one."));
+            wadd(&msg, L"%ls\n", T(L"No drive is needed as things are: each file already has a file where it would go, as below. "
+                                   L"Keep both would copy them from the drives the Restore tab lists."));
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
         if (none) wadd(&msg, TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n"), (long long)none);
         if (rc.files_in_the_way)
@@ -19814,10 +20003,18 @@ static void layout_pages(void)
     y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
     mv(CTL(ID_ENC_LIST), pad, y, iw, h - y - pad);
 
-    /* Restore */
+    /* Restore: the plan and the list share what the label and the
+     * buttons between them leave, so in a low window nothing lies over
+     * anything (critique 0.21.0, 20). */
     y = pad + mv(CTL(ID_REST_TEXT), pad, pad, iw, text_height(CTL(ID_REST_TEXT), iw)) + gap;
     y += flow(g_rest_btns, COUNT_OF(g_rest_btns), pad, y, iw) + gap;
-    part = (h - y - pad) * 40 / 100;
+    {
+        int lab_h = text_height(CTL(ID_REST_LABEL), iw), b2_h = flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw);
+        int left = h - y - pad - gap - lab_h - S(2) - b2_h - gap, min_plan = font_h(g_font) * 2 + S(8);
+        if (left < 0) left = 0;
+        part = left * 40 / 100;
+        if (part < min_plan) part = left < min_plan ? left : min_plan;
+    }
     y += mv(CTL(ID_REST_PLAN), pad, y, iw, part) + gap;
     y += mv(CTL(ID_REST_LABEL), pad, y, iw, text_height(CTL(ID_REST_LABEL), iw)) + S(2);
     y += flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw) + gap;
@@ -20402,7 +20599,7 @@ static void friendly_time(int64_t ms, wchar_t *out, size_t cap);
 static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g);
 static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g);
 static int job_uses(int64_t id);
-static const wchar_t *job_chip(void);
+static const wchar_t *job_chip(int64_t id);
 static int font_h(HFONT f);
 static int draw_chip_fit(HDC dc, int x, int y, int h, const wchar_t *s, int tone, int max);
 static const wchar_t *ui_locale(void);
@@ -20750,6 +20947,8 @@ static void local_paint_row(NMLVCUSTOMDRAW *cd, int pos, const local_view *v)
     int isz = S(24), iy = row.top + (rh - isz) / 2;
     if (g_ico_drive) DrawIconEx(dc, cell[0].left, iy, g_ico_drive, isz, isz, 0, NULL, DI_NORMAL);
     if (v->lost) draw_state_icon(dc, cell[0].left + isz - S(9), iy + isz - S(9), S(12), TONE_BAD, GLYPH_CROSS);
+    /* As the drive's card marks it: a bad copy is no green check (critique 0.21.0, 29). */
+    else if (v->chip_tone == TONE_BAD) draw_state_icon(dc, cell[0].left + isz - S(9), iy + isz - S(9), S(12), TONE_BAD, GLYPH_BANG);
     else if (v->connected) draw_state_icon(dc, cell[0].left + isz - S(9), iy + isz - S(9), S(12), TONE_SAFE, GLYPH_CHECK);
     RECT c0 = cell[0];
     c0.left += isz + S(10);
@@ -20757,7 +20956,7 @@ static void local_paint_row(NMLVCUSTOMDRAW *cd, int pos, const local_view *v)
 
     /* Its state, as the drive's card in the header says it. */
     int busy = job_uses(v->id);
-    const wchar_t *chip = busy ? job_chip() : v->chip;
+    const wchar_t *chip = busy ? job_chip(v->id) : v->chip;
     int tone = busy ? TONE_WORK : v->chip_tone;
     int ch = g_lv_h2 + S(4), block = ch + S(3) + g_lv_h2;
     int top = v->state2[0] ? row.top + (rh - block) / 2 : row.top + (rh - ch) / 2;
@@ -21177,7 +21376,9 @@ static void fill_encrypt(void)
     int file_enc = bd_catalog_file_encrypted(g_cat);
     enc_state_row(sl, T(L"This database file"), file_enc ? T(L"Encrypted") : T(L"Not encrypted"), file_enc,
                   file_enc ? T(L"The list of your files and where their copies are. BRODALF asks for the passphrase when it opens it.")
-                           : T(L"The list of your files and where their copies are. Tick Encrypt the database file above to encrypt it."),
+                  : has    ? T(L"The list of your files and where their copies are. Tick Encrypt the database file above to encrypt it.")
+                           : T(L"The list of your files and where their copies are. Set a passphrase first, then tick Encrypt the "
+                               L"database file above to encrypt it."),
                   0, 0);
     drive_list dl = load_drives();
     int n_drives = 0;
@@ -22562,8 +22763,12 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
 {
     c->tone = TONE_NEUTRAL;
     if (d->lost_ms) {
-        c->tone = TONE_BAD;
-        swprintf(c->chip, 120, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"Broken: not counted") : T(L"Lost: not counted"));
+        int broken = strcmp(d->lost_why, "broken") == 0;
+        /* Plugged in again: Found it counts its copies again. */
+        c->tone = d->connected ? TONE_WARN : TONE_BAD;
+        swprintf(c->chip, 120, L"%ls", d->connected ? (broken ? T(L"Broken, now plugged in") : T(L"Lost, now plugged in"))
+                                       : broken     ? T(L"Broken: not counted")
+                                                    : T(L"Lost: not counted"));
         return;
     }
     if (d->secondary) {
@@ -22660,6 +22865,81 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
                                                : T(L"Click to see it on Local backups. Right-click for what you can do with it."));
 }
 
+/* The pieces of the full-copy bars: which drive each piece is. The
+ * database ranks a file's copies read back first, so after a check of one
+ * drive its copies come first and the bars swap drives (critique 0.21.0,
+ * 10). Here each drive keeps a bar of its own: a drive that holds every
+ * file fills a bar alone, in the order the drives were set up; then the
+ * others, in that order, fill what is left of the bars, one bar after
+ * another. A drive's pieces are as many files as it holds copies of; the
+ * part not read back yet is its own. */
+static void header_bar_pieces(int n)
+{
+    hd_seg dv[96]; /* each drive: its copies (files) and those not read back */
+    int nd = 0;
+    for (int k = 0; k < g_figs->nsd; k++) {
+        const bd_set_drive *sd = &g_figs->sd[k];
+        if (sd->files <= 0) continue;
+        int at = 0;
+        while (at < nd && dv[at].media_id != sd->media_id) at++;
+        if (at == nd) {
+            if (nd == 96) continue;
+            dv[nd].media_id = sd->media_id;
+            dv[nd].files = dv[nd].unread = 0;
+            nd++;
+        }
+        dv[at].files += sd->files;
+        dv[at].unread += sd->files_unread;
+    }
+    int64_t live = n > 0 ? g_figs->sets[0].files_total : 0;
+    /* Whole copies first, then by drive (the oldest drive first): a
+     * sort that keeps the order of equals. */
+    for (int a = 1; a < nd; a++)
+        for (int b = a; b > 0; b--) {
+            int whole_b = live > 0 && dv[b].files >= live, whole_a = live > 0 && dv[b - 1].files >= live;
+            if (whole_b > whole_a || (whole_b == whole_a && dv[b].media_id < dv[b - 1].media_id)) {
+                hd_seg t = dv[b];
+                dv[b] = dv[b - 1];
+                dv[b - 1] = t;
+            } else
+                break;
+        }
+    int bar = 0;
+    int64_t room = n > 0 ? g_hbars[0].files_done : 0;
+    for (int i = 0; i < nd; i++) {
+        int64_t left = dv[i].files, uleft = dv[i].unread;
+        while (left > 0 && bar < n) {
+            if (room <= 0) {
+                if (++bar < n) room = g_hbars[bar].files_done;
+                continue;
+            }
+            int64_t take = left < room ? left : room;
+            int64_t un = take == left ? uleft : uleft * take / left;
+            hd_bar *b = &g_hbars[bar];
+            if (b->nseg < 16) {
+                b->seg[b->nseg].media_id = dv[i].media_id;
+                b->seg[b->nseg].files = take;
+                b->seg[b->nseg].unread = un;
+                b->nseg++;
+            }
+            room -= take;
+            left -= take;
+            uleft -= un;
+        }
+    }
+    /* What is not read back yet is now the pieces' own. */
+    for (int i = 0; i < n; i++) {
+        hd_bar *b = &g_hbars[i];
+        int64_t un = 0;
+        for (int k = 0; k < b->nseg; k++) un += b->seg[k].unread;
+        if (un > b->files_done) un = b->files_done;
+        int64_t rb = b->files_done - un;
+        if (rb != b->files_read_back)
+            b->bytes_read_back = b->files_done > 0 ? (int64_t)((double)b->bytes_done * (double)rb / (double)b->files_done) : 0;
+        b->files_read_back = rb;
+    }
+}
+
 /* The full-copy bars, from the figures (also during a backup). */
 static void header_bars_refresh(void)
 {
@@ -22677,13 +22957,10 @@ static void header_bars_refresh(void)
         b->bytes_total = s->bytes_total;
         b->files_read_back = s->files_read_back;
         b->bytes_read_back = s->bytes_read_back;
-        for (int k = 0; k < g_figs->nsd && b->nseg < 16; k++)
-            if (g_figs->sd[k].set == s->set && g_figs->sd[k].files > 0) {
-                b->seg[b->nseg].media_id = g_figs->sd[k].media_id;
-                b->seg[b->nseg].files = g_figs->sd[k].files;
-                b->seg[b->nseg].unread = g_figs->sd[k].files_unread;
-                b->nseg++;
-            }
+    }
+    header_bar_pieces(n);
+    for (int i = 0; i < n; i++) {
+        hd_bar *b = &g_hbars[i];
         /* Which drives the pieces are, and what the two shades mean, over
          * the bar: a full copy is not one drive (UX review 14). */
         wchar_t a[64], t[64], on[300] = L"";
@@ -22718,6 +22995,24 @@ static void header_bars_refresh(void)
                         L"written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged "
                         L"in again."),
                      (long long)(b->files_done - b->files_read_back), t);
+        }
+    }
+}
+
+/* A size keeps its number and its unit on one line when the words wrap:
+ * "(911,9 MB)", never "(911,9" over "MB)" (critique 0.21.0, 26). */
+static void keep_units(wchar_t *s)
+{
+    const wchar_t *units[] = {T(L"bytes"), T(L"KB"), T(L"MB"), T(L"GB"), T(L"TB")};
+    if (!s[0]) return;
+    for (size_t i = 1; s[i]; i++) {
+        if (s[i] != L' ' || !iswdigit(s[i - 1])) continue;
+        for (int u = 0; u < COUNT_OF(units); u++) {
+            size_t n = wcslen(units[u]);
+            if (n && !wcsncmp(s + i + 1, units[u], n) && !iswalnum(s[i + 1 + n])) {
+                s[i] = 0x00A0;
+                break;
+            }
         }
     }
 }
@@ -23022,6 +23317,7 @@ static void header_refresh(void)
                         L"Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
     }
+    keep_units(g_verdict_sub);
     if (g_next_btn) {
         SetWindowTextW(g_next_btn, btn);
         ShowWindow(g_next_btn, g_next_kind != NEXT_NONE && !(g_busy && g_running_kind != JOB_REFRESH) ? SW_SHOWNA : SW_HIDE);
@@ -23199,9 +23495,20 @@ static int header_measure(int w, int place)
             int tw = text_w(dc, g_font_semi, s);
             if (tw > g_hd_label_w) g_hd_label_w = tw;
         }
+        /* The words at the right as wide as the widest needs, so that the
+         * longer German and Spanish ones are not cut off (critique 0.21.0,
+         * 26); the bar keeps room to be read. */
+        g_hd_right_w = S(200);
+        for (int i = 0; i < g_nhbars; i++) {
+            wchar_t info[300];
+            bar_info(&g_hbars[i], info, COUNT_OF(info));
+            int tw = text_w(dc, g_font, info) + S(4);
+            if (tw > g_hd_right_w) g_hd_right_w = tw;
+        }
         ReleaseDC(NULL, dc);
-        g_hd_right_w = S(260);
-        if (g_hd_right_w > (left_r - x) / 3) g_hd_right_w = (left_r - x) / 3;
+        int most = (left_r - x) - g_hd_label_w - S(24) - S(160);
+        if (most < (left_r - x) / 3) most = (left_r - x) / 3;
+        if (g_hd_right_w > most) g_hd_right_w = most;
         g_hd_bar_row = g_hd_small ? S(20) : S(24);
         SetRect(&g_hd_bars, x, y, left_r, y + g_hd_bar_row * g_nhbars);
         y += g_hd_bar_row * g_nhbars;
@@ -23338,10 +23645,20 @@ static int job_uses(int64_t id)
     return 0;
 }
 
-static const wchar_t *job_chip(void)
+static const wchar_t *job_chip(int64_t id)
 {
     switch (g_running_kind) {
-    case JOB_BACKUP: return T(L"Backing up...");
+    case JOB_BACKUP: {
+        /* One drive after another: only the one written to now is backing
+         * up; the others are done or wait (critique 0.21.0, 27). */
+        LONG now = g_job_many_now;
+        int at = -1;
+        for (int i = 0; now > 0 && i < g_njob_ids; i++)
+            if (g_job_ids[i] == id) at = i;
+        if (at >= 0 && at < now - 1) return T(L"Done in this backup");
+        if (at > now - 1 && now > 0) return T(L"Waiting its turn");
+        return T(L"Backing up...");
+    }
     case JOB_CHECK:
     case JOB_VERIFY: return T(L"Checking...");
     case JOB_COMPRESS: return T(L"Compressing...");
@@ -23350,13 +23667,10 @@ static const wchar_t *job_chip(void)
     return T(L"In use...");
 }
 
-static void paint_bar_row(HDC dc, const hd_bar *b, int y)
+/* The words at the right of a full-copy bar. */
+static void bar_info(const hd_bar *b, wchar_t *info, size_t cap)
 {
-    int x = g_hd_bars.left, right = g_hd_bars.right, row = g_hd_bar_row;
-    wchar_t label[120], info[300], a[64], t[64];
-    swprintf(label, 120, T(L"Full copy %d of %d"), b->set, g_nhbars);
-    RECT lr = {x, y, x + g_hd_label_w, y + row};
-    draw_str(dc, g_font_semi, ui_text(), label, lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    wchar_t a[64], t[64];
     int complete = b->files_total > 0 && b->files_done >= b->files_total;
     int64_t unread = b->files_done - b->files_read_back;
     format_bytes(b->bytes_done, a, 64);
@@ -23366,13 +23680,24 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     count_str(b->files_done, cd);
     count_str(b->files_total, ct);
     count_str(unread, cu);
-    if (b->files_total == 0) swprintf(info, 300, L"%ls", T(L"Nothing to back up yet"));
+    if (b->files_total == 0) swprintf(info, cap, L"%ls", T(L"Nothing to back up yet"));
     else if (complete && unread > 0)
-        swprintf(info, 300, TN(unread, L"Complete; %ls file not read back yet", L"Complete; %ls files not read back yet"), cu);
-    else if (complete) swprintf(info, 300, TN(b->files_total, L"Complete: %ls file (%ls)", L"Complete: %ls files (%ls)"), ct, t);
+        swprintf(info, cap, TN(unread, L"Complete; %ls file not read back yet", L"Complete; %ls files not read back yet"), cu);
+    else if (complete) swprintf(info, cap, TN(b->files_total, L"Complete: %ls file (%ls)", L"Complete: %ls files (%ls)"), ct, t);
     else if (unread > 0)
-        swprintf(info, 300, TN(unread, L"%ls of %ls files, %ls not read back yet", L"%ls of %ls files, %ls not read back yet"), cd, ct, cu);
-    else swprintf(info, 300, T(L"%ls of %ls files (%ls of %ls)"), cd, ct, a, t);
+        swprintf(info, cap, TN(unread, L"%ls of %ls files, %ls not read back yet", L"%ls of %ls files, %ls not read back yet"), cd, ct, cu);
+    else swprintf(info, cap, T(L"%ls of %ls files (%ls of %ls)"), cd, ct, a, t);
+}
+
+static void paint_bar_row(HDC dc, const hd_bar *b, int y)
+{
+    int x = g_hd_bars.left, right = g_hd_bars.right, row = g_hd_bar_row;
+    wchar_t label[120], info[300];
+    swprintf(label, 120, T(L"Full copy %d of %d"), b->set, g_nhbars);
+    RECT lr = {x, y, x + g_hd_label_w, y + row};
+    draw_str(dc, g_font_semi, ui_text(), label, lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    int complete = b->files_total > 0 && b->files_done >= b->files_total;
+    bar_info(b, info, COUNT_OF(info));
     int bar_l = x + g_hd_label_w + S(12), bar_r = right - g_hd_right_w - S(12);
     RECT ir = {bar_r + S(12), y, right, y + row};
     draw_str(dc, g_font, complete ? tone_text(TONE_SAFE) : ui_sub(), info, ir, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -23465,7 +23790,7 @@ static void paint_card(HDC dc, int i)
         if (nw > room * 45 / 100) nw = room * 45 / 100;
         RECT nr = {tx, r->top, tx + nw, r->bottom};
         draw_str(dc, g_font_semi, ui_text(), c->name, nr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        const wchar_t *chip = job_uses(c->id) ? job_chip() : c->chip;
+        const wchar_t *chip = job_uses(c->id) ? job_chip(c->id) : c->chip;
         int tone = job_uses(c->id) ? TONE_WORK : c->tone, chip_x = tx + nw + S(8);
         if (tr_ - chip_x > S(24)) draw_chip(dc, chip_x, cy - S(10), S(20), chip, tone, tr_ - chip_x);
         return;
@@ -23482,7 +23807,7 @@ static void paint_card(HDC dc, int i)
     draw_str(dc, g_font_semi, ui_text(), c->name, nr, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     /* The state as a chip, then where it is kept. */
     int chip_y = nr.bottom + S(3), chip_h = S(20);
-    const wchar_t *chip = job_uses(c->id) ? job_chip() : c->chip;
+    const wchar_t *chip = job_uses(c->id) ? job_chip(c->id) : c->chip;
     int tone = job_uses(c->id) ? TONE_WORK : c->tone;
     int cw = draw_chip(dc, tx, chip_y, chip_h, chip, tone, tr_ - tx);
     if (c->where[0] && tx + cw + S(30) < tr_) {
@@ -23765,14 +24090,17 @@ static int warn_visible_count(void)
     return n;
 }
 
+/* How many warnings show before "N more warnings". */
+static int warn_lim(void) { return g_warn_fold ? 0 : g_hd_compact ? 1 : 2; }
+
 static int warn_height(void)
 {
     int n = warn_visible_count();
     if (!n || !g_cat) return 0;
-    int max = g_warn_all ? WARN_SHOWN : (g_hd_compact ? 1 : 2);
+    int lim = warn_lim(), max = g_warn_all ? WARN_SHOWN : lim;
     int rows = n < max ? n : max;
-    int h = rows * S(40) + (rows - 1) * S(4);
-    if (n > (g_hd_compact ? 1 : 2)) h += S(24);
+    int h = rows ? rows * S(40) + (rows - 1) * S(4) : 0;
+    if (n > lim) h += S(24);
     return h;
 }
 
@@ -23781,7 +24109,7 @@ static void warn_layout(void)
     if (!g_warnbar) return;
     RECT rc;
     GetClientRect(g_warnbar, &rc);
-    int max = g_warn_all ? WARN_SHOWN : (g_hd_compact ? 1 : 2), row = 0;
+    int max = g_warn_all ? WARN_SHOWN : warn_lim(), row = 0;
     for (int i = 0; i < g_nwarn && row < max; i++) {
         if (warn_is_hidden(g_warns[i].key)) continue;
         g_warn_shown_idx[row] = i;
@@ -23830,7 +24158,7 @@ static void warn_layout(void)
         ShowWindow(g_warn_btns[r][1], SW_HIDE);
     }
     g_warn_rows = row;
-    int n = warn_visible_count(), lim = g_hd_compact ? 1 : 2;
+    int n = warn_visible_count(), lim = warn_lim();
     if (n > lim) {
         int y = row * (S(40) + S(4));
         SetRect(&g_warn_more, S(8), y, S(8) + S(320), y + S(22));
@@ -23875,9 +24203,10 @@ static void warn_paint(HDC dc, const RECT *rc)
         }
     }
     if (!IsRectEmpty(&g_warn_more)) {
-        int n = warn_visible_count(), lim = g_hd_compact ? 1 : 2;
+        int n = warn_visible_count(), lim = warn_lim();
         wchar_t s[120];
         if (g_warn_all) swprintf(s, 120, L"%ls", T(L"Show fewer warnings"));
+        else if (lim == 0) swprintf(s, 120, TN(n, L"%d warning: show it", L"%d warnings: show them"), n);
         else swprintf(s, 120, TN(n - lim, L"%d more warning", L"%d more warnings"), n - lim);
         RECT mr = g_warn_more;
         draw_str(dc, g_font, ui_link(), s, mr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -24410,8 +24739,8 @@ static int jobpanel_height(int w)
     int line = font_h(g_font), pad = S(10);
     switch (g_jp_state) {
     case JP_RUN: return pad + S(28) + S(6) + S(8) + S(6) + line + (g_jp_file[0] ? S(4) + line : 0) + pad;
-    case JP_IDLE: return S(44);
-    case JP_OK: return pad + S(28) + pad; /* all went well: one line */
+    case JP_IDLE: return g_jp_fold ? S(36) : S(44);
+    case JP_OK: return g_jp_fold ? S(36) : pad + S(28) + pad; /* all went well: one line */
     }
     /* A result: its title and up to three lines of what happened. */
     HDC dc = GetDC(NULL);
@@ -24421,7 +24750,7 @@ static int jobpanel_height(int w)
     SelectObject(dc, o);
     ReleaseDC(NULL, dc);
     int th = r.bottom;
-    if (th > line * 3) th = line * 3;
+    if (th > line * (g_jp_fold ? 1 : 3)) th = line * (g_jp_fold ? 1 : 3);
     if (th < line) th = line;
     return pad + S(28) + S(2) + th + pad;
 }
@@ -24432,12 +24761,12 @@ static void jobpanel_layout(void)
     RECT rc;
     GetClientRect(g_jobpanel, &rc);
     int pad = S(10), bx = rc.right - pad, y = pad, bh = S(28);
+    if (g_jp_state == JP_IDLE || g_jp_state == JP_OK) y = (rc.bottom - bh) / 2; /* one line: as high as the panel lets it */
     if (g_jp_state >= JP_OK) {
         SetRect(&g_jp_close, bx - S(24), y + S(2), bx, y + S(26));
         bx -= S(30);
     } else
         SetRectEmpty(&g_jp_close);
-    if (g_jp_state == JP_IDLE) y = (rc.bottom - bh) / 2;
     HWND order[5] = {g_log_btn, g_stop, g_readback, g_jp_btn[1], g_jp_btn[0]};
     for (int i = 0; i < 5; i++) {
         HWND b = order[i];
@@ -24491,6 +24820,7 @@ static void jobpanel_paint(HDC dc, const RECT *rc)
     case JP_FAILED: tone = TONE_BAD; glyph = GLYPH_CROSS; break;
     case JP_PROBLEM: tone = TONE_WARN; glyph = GLYPH_BANG; break;
     }
+    if (g_jp_state == JP_OK) y = (rc->bottom - rc->top - S(28)) / 2; /* one line, centred: pad in a panel as high as it wants */
     draw_state_icon(dc, x, y + S(2), S(24), tone, glyph);
     int tx = x + S(34);
     if (g_jp_state == JP_RUN) {
@@ -24927,6 +25257,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         if (j->kind == JOB_SCAN && j->bitrot && j->damaged > 0) {
             g_jp_act[0] = JA_DAMAGED;
             SetWindowTextW(g_jp_btn[0], T(L"Show the damaged files"));
+        } else if (j->kind == JOB_SCAN && j->bitrot) {
+            /* The check for damage says what it found, nothing too
+             * (critique 0.21.0, 25). */
+            wchar_t c[COUNT_CAP];
+            swprintf(g_jp_title, 600, TN(j->scan_read, L"No damaged files found in %ls file", L"No damaged files found in %ls files"),
+                     count_str(j->scan_read, c));
         }
     }
     if (j->kind == JOB_RESTORE && j->status == BD_OK && !stopped && !drive_gone && j->dest && j->dest[0]) {
@@ -25160,7 +25496,7 @@ static void layout(void)
 
     /* A low window: one row of drives and of warnings, and no goal line
      * (the status bar has it), so the tabs keep room for their lists. */
-    int jh = g_jobpanel ? jobpanel_height(hw) : 0;
+    int jh = 0;
     /* Until the user opens or closes the log, it is closed in a low window. */
     if (g_log_auto && g_log_btn) {
         int open = h >= S(725);
@@ -25171,12 +25507,21 @@ static void layout(void)
     }
     int log_h = g_log_open ? S(g_log_h ? g_log_h : 110) : 0, want = S(340), hh = 0, wh = 0, body_h = 0;
     g_hd_small = h < S(690);
-    for (int pass = 0; pass < 2; pass++) {
-        g_hd_compact = pass == 1 || h < S(720);
+    /* Then, still too low for the lists to show several rows, the warnings
+     * fold into their line and the job panel takes less room (critique
+     * 0.21.0, 20). The warnings fold again each time the window gets that
+     * low; "N warnings" opens them as before. */
+    int was_fold = g_warn_fold;
+    for (int pass = 0; pass < 3; pass++) {
+        g_hd_compact = pass >= 1 || h < S(720);
+        g_warn_fold = g_jp_fold = pass == 2;
+        if (pass == 2 && !was_fold) g_warn_all = 0;
+        jh = g_jobpanel ? jobpanel_height(hw) : 0;
         hh = g_header ? header_height(hw) : 0;
         wh = g_warnbar ? warn_height() : 0;
         body_h = h - top - (hh ? hh + gap : 0) - (wh ? wh + gap : 0) - gap - jh - (log_h ? log_h + gap : 0) - pad;
-        if (body_h >= want || g_hd_compact) break;
+        if (body_h >= (g_hd_compact ? S(260) : want)) break;
+        if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
         MoveWindow(g_header, pad, top, hw, hh, TRUE);
@@ -25450,6 +25795,17 @@ static void files_paint_cells(HDC dc, RECT row, const node_ref *r, const int *cw
             wchar_t buf[300];
             int tone;
             const wchar_t *chip = list_chip(r, buf, COUNT_OF(buf), &tone);
+            /* A folder's count too long for the column, as in German or
+             * Spanish: the two numbers whole, not the words cut off in the
+             * middle of them (critique 0.21.0, 26). The details and a screen
+             * reader still give the whole sentence. */
+            if (chip == buf && r->is_dir && r->files_total > 0 && text_w(dc, g_font, chip) + S(12) > cell.right - cell.left) {
+                wchar_t c1[COUNT_CAP], c2[COUNT_CAP], full[300];
+                count_str(r->files_available, c1);
+                count_str(r->files_total, c2);
+                swprintf(full, COUNT_OF(full), T(L"%ls of %ls on a plugged-in drive"), c1, c2);
+                if (!wcscmp(full, chip)) swprintf(buf, COUNT_OF(buf), L"%ls / %ls", c1, c2);
+            }
             if (chip) draw_chip_fit(dc, cell.left, cy, ch, chip, tone, cell.right - cell.left);
             break;
         }
@@ -27275,6 +27631,15 @@ static void close_database(void)
     g_n_damaged_told = 0;
     g_n_found_check = 0;
     g_gone_new = 0;
+    /* How the last database's job ended is not the next one's to show
+     * (critique 0.21.0, 27). */
+    KillTimer(g_jobpanel, JP_TIMER);
+    g_jp_state = JP_IDLE;
+    memset(&g_jp_saved, 0, sizeof(g_jp_saved));
+    memset(&g_jp_ok, 0, sizeof(g_jp_ok));
+    SetWindowTextW(g_jp_btn[0], L"");
+    SetWindowTextW(g_jp_btn[1], L"");
+    layout();
     SetWindowTextW(g_search, L"");
     end_search();
     rebuild_tree();
@@ -27654,6 +28019,13 @@ static int new_database_ui(void)
     INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_NEWDB), g_main, newdb_proc);
     int ok = 0;
     wchar_t path[MAX_PATH * 2] = L"";
+    if (r == IDOK && g_newdb.n > 0) {
+        /* Outside the folders it backs up, so it need not be left out of
+         * them (critique 0.21.0, 19). */
+        wchar_t dir[MAX_PATH * 2];
+        dir_outside_roots(dir, MAX_PATH * 2, 0, 0, g_newdb.paths, g_newdb.n);
+        if (dir[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", dir, T(L"My backups.brodalf"));
+    }
     if (r == IDOK && g_newdb.n > 0 && save_dialog(path, MAX_PATH * 2, T(L"Choose where to keep the new database file")) &&
         save_before_close(SAVE_CLOSING_DB, 1)) { /* the one open is saved before the new one is made */
         char *p = narrow(path);
@@ -28020,8 +28392,11 @@ static int recover_copy(const char *path)
         if (old_last[0] && cut && GetFileAttributesW(old_last) == INVALID_FILE_ATTRIBUTES && is_folder(dir)) {
             wcscpy(dest, old_last);
         } else {
-            wchar_t docs[MAX_PATH];
-            documents_dir(docs, MAX_PATH);
+            /* Outside the open database's backup roots, when one is open
+             * (critique 0.21.0, 19). */
+            wchar_t docs[MAX_PATH * 2];
+            dir_outside_roots(docs, MAX_PATH * 2, 0, 0, NULL, 0);
+            if (!docs[0]) documents_dir(docs, MAX_PATH);
             if (docs[0]) swprintf(dest, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"My backups (recovered).brodalf"));
             else swprintf(dest, MAX_PATH * 2, L"%ls", T(L"My backups (recovered).brodalf"));
         }

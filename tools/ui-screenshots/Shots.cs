@@ -2356,11 +2356,13 @@ static class Shots {
 
     // The "N more warnings" link under the rows shown has no window of its
     // own: it is clicked where the warning bar draws it, under the last row
-    // (rows 40 high with 4 between, at 96 DPI; a button is 28 high).
+    // (rows 40 high with 4 between, at 96 DPI; a button is 28 high). In a
+    // low window no row shows, and the link is the bar's only line.
     static void MoreWarnings() {
         IntPtr bar = Control(Id("ID_WARNBAR"), null), b0 = Control(Id("ID_WARN_BTN0"), null);
-        if (bar == IntPtr.Zero || b0 == IntPtr.Zero || !N.IsWindowVisible(b0)) { Fail("no warning rows to find \"more warnings\" under"); return; }
-        double s = Bounds(b0).Height / 28.0;
+        if (bar == IntPtr.Zero || !N.IsWindowVisible(bar)) { Fail("no warning bar to find \"more warnings\" in"); return; }
+        IntPtr sized = b0 != IntPtr.Zero && N.IsWindowVisible(b0) ? b0 : Control(Id("ID_BTN_LOGTOGGLE"), null);
+        double s = sized != IntPtr.Zero ? Bounds(sized).Height / 28.0 : 1.0;
         int rows = 0;
         foreach (int r in Warnings().Values) if (r >= 0) rows++;
         int x = (int)(s * 28), y = (int)(rows * s * 44 + s * 11);

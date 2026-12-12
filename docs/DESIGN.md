@@ -1395,7 +1395,7 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   and are marked stale when a job ends, a database opens or closes, or the
   selection changes. Their buttons are greyed without a database and
   during a job, like the main buttons.
-  - Primary Database: the tree, search, results and detail panel, with
+  - Files: the tree, search, results and detail panel, with
     buttons for the database's lists and tools. Starred and encrypted
     entries show "★ starred" and "[encrypted]" after their names.
   - Next backup: a drive, an extra place or any drive in a combo box, a

@@ -22,7 +22,20 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.22.0** (2026-12-12) fixes what a critique of 0.21.0 found:
+Version **0.23.0** (2026-12-12) fixes what a critique of 0.22.0 found:
+a file put back to earlier contents and then changed again is restored
+as it was at the last backup, not as a version already thrown away; the
+full-copy bars and the big button count drives by disk and say how much
+fits on a drive; a second partition of a disk already in use asks first
+and reads "Same disk as" in amber; a backup to every drive leaves out a
+drive where nothing fits; a crash between writing copies and saving the
+database is reported as a cut-short backup; extra words on the command
+line are refused instead of dropped; setting up a drive that already is
+that drive no longer suggests `--wiped`; and many smaller fixes in the
+window and on the command line. None of it has been tried on a real
+Windows PC yet.
+
+0.22.0 (2026-12-12) fixes what a critique of 0.21.0 found:
 an extra place over its size limit says so instead of "Up to date", its
 limit counts the database copies and the program that go there too, and
 a backup to it gives a note instead of "the drive is full"; each drive
@@ -1557,6 +1570,21 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.23.0 (2026-12-12): the fixes from the 0.22.0 critique that the
+  owner said yes to (all 30; the three points the critique left to the
+  owner stay as they are). Restore: versions.current_seq, kept by the
+  triggers versions_current and versions_current_new on nodes, orders a
+  file's versions by when each was last current (BD_SQL_RECENT_FIRST), so
+  the restore fallback is the last good version, not the highest number
+  (tests/cli_critique_022.py). Drives by disk in bd_backup_set_drives,
+  bd_media_same_disk and bd_backup_fit for the bars, the big button and
+  setup; the job marker stays until the save; a full drive adopts whole
+  unknown copies; extra positional words refused; the low findings in
+  both apps (tests/cli_critique_022a.py, 022b, 022d; test_read_back,
+  test_misc, test_flow_drives, test_open_recovery). 0.22.0's command line
+  was seen scanning, checking and backing up a database 0.23.0 saved,
+  keeping current_seq up through the triggers, and 0.23.0 then restoring
+  every file as it was.
 - v0.22.0 (2026-12-12): the fixes from the 0.21.0 critique that the
   owner said yes to (all 39; keyboard and screen-reader reach of the
   painted panels stays declined, and no step asks where a drive is kept).
@@ -1898,6 +1926,14 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.23.0 (built by CI; the window app driven by its
+test run on a CI runner, never on a real PC): two partitions of one real
+disk set up as drives, with the setup question and the full-copy bars; a
+real USB stick where little fits beside bigger drives, with the big
+button and a backup to every drive; a real power cut between the copies
+and the database save; Last seen on real drives; and the window's new
+texts read in German and Spanish by a speaker.
 
 Everything new in 0.22.0 (built by CI; the window app driven by its
 test run on a CI runner, never on a real PC): a real extra place such as

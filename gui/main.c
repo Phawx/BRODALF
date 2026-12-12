@@ -25854,11 +25854,16 @@ static void layout(void)
      * fold into their line and the job panel takes less room (critique
      * 0.21.0, 20). The warnings fold again each time the window gets that
      * low; "N warnings" opens them as before. */
-    int was_fold = g_warn_fold;
+    /* Only the window getting lower folds warnings the user opened: the
+     * longer bar that opening them makes does not close them again. */
+    static int last_h = -1;
+    int was_fold = g_warn_fold, lower = last_h >= 0 && h < last_h;
+    last_h = h;
     for (int pass = 0; pass < 3; pass++) {
         g_hd_compact = pass >= 1 || h < S(720);
-        g_warn_fold = g_jp_fold = pass == 2;
-        if (pass == 2 && !was_fold) g_warn_all = 0;
+        if (pass == 2 && !was_fold && lower) g_warn_all = 0;
+        g_jp_fold = pass == 2;
+        g_warn_fold = pass == 2 && !g_warn_all;
         jh = g_jobpanel ? jobpanel_height(hw) : 0;
         hh = g_header ? header_height(hw) : 0;
         wh = g_warnbar ? warn_height() : 0;

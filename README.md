@@ -449,6 +449,13 @@ SQLite's own check of the database finds it sound. A database damaged
 inside is not copied: the copies on the drive stay the last good ones, and
 the backup says so, so you can recover from one of them.
 
+Those copies add up, one per backup, as none is ever removed. A drive's
+details (and `brodalf-cli drives`, `status` and `places`) say how many
+there are and how much space they take, and warn when the free space is
+getting near what is kept free for them. On an extra place they count
+against the size limit you set, with the lists beside them and the
+program, and the limit keeps room for the next one.
+
 A file that is mostly empty space that takes no room (a virtual machine's
 disk, some databases: a *sparse* file) keeps that empty space out of its
 plain copies too, on drives that allow it, and whether it fits is weighed
@@ -2012,9 +2019,12 @@ limits of the new work:
 - The files are encrypted with one key that never changes. After a
   passphrase change or a new recovery key, BRODALF writes a new copy of
   the database to each drive that is plugged in (on the command line, to
-  each `--drive ROOT` given); a drive that was not plugged in keeps copies
-  that open with the old passphrase until its next backup, and BRODALF
-  says so. A new key for later copies would make the database unreadable
+  each `--drive ROOT` given). The copies already on the drives, plugged
+  in or not, still open with the old passphrase for good, as nothing on a
+  drive is overwritten; BRODALF lists which drives hold them and how many,
+  and leaves removing them to you. In the same way, turning on **Encrypt
+  the database file** leaves the earlier plain copies on the drives as they
+  were, and BRODALF lists them. A new key for later copies would make the database unreadable
   by 0.11.0 and older, so it is not done.
 - A change that keeps a file's size and modified time is caught by its
   change time, which NTFS keeps. Where a file system or share keeps none,

@@ -4638,7 +4638,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     char size[32];
     const char *pre = label ? label : "backup";
     human_bytes(bs->bytes_copied, size, sizeof(size));
-    if (!bs->files_copied && !bs->files_failed && !bs->files_no_room && !bs->files_need_passphrase && g_last_scan_ms > 0) {
+    if (!bs->files_copied && !bs->files_failed && !bs->files_no_room && !bs->files_need_passphrase && bs->files_over_limit)
+        printf("%s: nothing copied: every file it is missing is over its limit (below)\n", pre);
+    else if (!bs->files_copied && !bs->files_failed && !bs->files_no_room && !bs->files_need_passphrase && g_last_scan_ms > 0) {
         char when[32];
         format_day(g_last_scan_ms, when, sizeof(when));
         if (g_scanned_now) printf("%s: nothing new to back up: it holds every file as the scan just now found it\n", pre);

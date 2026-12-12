@@ -5356,6 +5356,8 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_new", st.files_new);
         j_int("files_changed", st.files_changed);
         j_int("files_moved", st.files_moved);
+        j_int("files_back", st.files_back);
+        j_int("files_same", st.files_same);
         j_int("files_deleted", st.files_deleted);
         j_int("deleted_no_copy", st.deleted_no_copy);
         j_int("bytes_hashed", st.bytes_hashed);
@@ -5398,6 +5400,16 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    (long long)st.files_moved, (long long)st.files_deleted, (long long)st.skipped, (long long)st.errors,
                    PL(st.errors));
         }
+        /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
+        if (st.files_back)
+            printf("%lld deleted file%s back as %s\n", (long long)st.files_back, st.files_back == 1 ? " is" : "s are",
+                   st.files_back == 1 ? "it was" : "they were");
+        if (st.files_same)
+            printf(st.files_same == 1 ? "%lld file is not new: it is the same as a file already backed up, and gets a copy of its own\n"
+                                        "at the next backup\n"
+                                      : "%lld files are not new: each is the same as a file already backed up, and they get copies\n"
+                                        "of their own at the next backup\n",
+                   (long long)st.files_same);
         int64_t not_found = st.roots_missing - st.roots_emptied - st.roots_waiting;
         if (not_found > 0)
             printf("%lld backup root%s not found and %s left as %s: plug in %s drive, or say where\n"

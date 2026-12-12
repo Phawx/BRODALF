@@ -207,7 +207,9 @@ database** and **New database** work: every other button, the tabs and the
   newest, and asks where to save it. Plug a backup drive in first, or point
   it at a folder. A copy that does not open, or that SQLite's own check
   finds damaged inside, is passed over for the next older one, on that
-  drive or another one plugged in, and BRODALF says which it opened.
+  drive or another one plugged in, and BRODALF says which it opened. It
+  names the drive by the name you gave it in BRODALF, not by its Windows
+  label.
 
 Opening a database starts a scan of the backup roots straight away. **That
 scan is the one thing BRODALF starts by itself**, because a backup is only
@@ -360,7 +362,9 @@ Apart from the scan when a database opens, BRODALF does what you press, and
 only then. It schedules nothing, does not back up or check a drive because
 it was plugged in, and does not care what else runs on the PC. When a drive
 is plugged in it reads only the drive's `BRODALF.media` file, its free space
-and its health data, so the tree can show what is reachable. A plugged-in
+and its health data, so the tree can show what is reachable; when it was
+last seen moves on at the end of each job and each look for drives while
+it is plugged in. A plugged-in
 drive that is due for a check offers one, which you can turn down. Close
 BRODALF and nothing of it runs.
 
@@ -519,7 +523,10 @@ waiting, what would go past the limit and the space it uses. **It is
 gone** marks an extra place that is no longer there: BRODALF stops copying
 to it, and your full copies do not change, since it never counted toward
 them. Its details window is called **Extra place details** and asks for a
-description instead of a name.
+description instead of a name; it says what uses the place's space: the
+copies of starred files, and BRODALF's own (copies of the database, their
+lists and the program), which count against the limit too. A file's details
+list extra places on a row of their own, apart from the drives plugged in.
 
 A scan leaves out BRODALF's own copies when an extra place sits inside a
 backup root (a Dropbox folder in your home folder, say), so they are not
@@ -682,7 +689,11 @@ When a scan finds files gone from your backup roots, BRODALF says so and
 offers **View > Deleted files**, where you can keep tracking them (they
 stay in the database, with the drives that still hold them) or forget them.
 Forgetting changes the database only; their copies stay on the drives.
-Nothing is ever dropped from the database without your say.
+Nothing is ever dropped from the database without your say. A deleted file
+put back where it was is not counted as new at the next scan, which says
+it is back; nor is a file kept beside another with **Keep both**: the scan
+says its contents are backed up already, and it gets a copy under its own
+name at the next backup.
 
 **Tools > Check for silent damage** (a bit-rot scan) reads every file again, including ones whose
 size and time did not change. A file whose checksum changed anyway is

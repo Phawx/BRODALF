@@ -1050,6 +1050,107 @@ static void test_drive_names_not_shared(void)
     bd_catalog_close(cat);
 }
 
+/* Critique 0.22.0, 17, 18 and 30e. */
+static int count_copy(void *ctx, const bd_catalog_copy_info *info)
+{
+    (void)info;
+    (*(int *)ctx)++;
+    return 0;
+}
+
+static int first_copy(void *ctx, const bd_catalog_copy_info *info)
+{
+    char *dir = bd_strdup(info->path), *slash = strrchr(dir, '/');
+    char *back = strrchr(dir, '\\');
+    if (back && (!slash || back > slash)) slash = back;
+    if (slash) *slash = '\0';
+    snprintf((char *)ctx, 2048, "%s", dir);
+    free(dir);
+    return 1;
+}
+
+static int copies_in(const char *root, char *folder)
+{
+    char where[2048], f[2048] = "";
+    snprintf(where, sizeof(where), "%s", root);
+    if (bd_find_catalog_copies(where, first_copy, f) != BD_OK || !*f) return 0;
+    if (folder) snprintf(folder, 2048, "%s", f);
+    int n = 0;
+    bd_find_catalog_revisions(f, count_copy, &n);
+    return n;
+}
+
+static int seen_cb(void *ctx, const bd_media_info *info)
+{
+    *(int64_t *)ctx = info->last_seen_ms;
+    return 0;
+}
+
+static int64_t seen_ms(bd_catalog *cat, int64_t id)
+{
+    int64_t ms = -1;
+    bd_media_get(cat, id, 0, seen_cb, &ms);
+    return ms;
+}
+
+static void pause_ms(int ms)
+{
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    usleep((useconds_t)ms * 1000);
+#endif
+}
+
+static void test_one_copy_name_and_seen(void)
+{
+    bd_catalog *cat;
+    bd_mkdirs(at("c7/green"));
+    bd_mkdirs(at("c7/grey"));
+    REQUIRE_OK(bd_catalog_create(at("c7/db.brodalf"), &cat), NULL);
+    int64_t green, grey;
+    /* Set up and backed up at once: the setup writes no copy, the caller's
+     * copy is the only one (30e). A plain setup still writes its own. */
+    REQUIRE_OK(bd_media_init(cat, at("c7/green"), "Green", BD_MEDIA_COPY_LATER, &green), cat);
+    CHECK(copies_in(at("c7/green"), NULL) == 0);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, green), cat);
+    char folder[2048];
+    CHECK(copies_in(at("c7/green"), folder) == 1);
+    REQUIRE_OK(bd_media_init(cat, at("c7/grey"), "Grey", 0, &grey), cat);
+    CHECK(copies_in(at("c7/grey"), NULL) == 1);
+
+    /* The drive a copy is on, by its BRODALF name, a rename included (18). */
+    char copy[2200];
+    snprintf(copy, sizeof(copy), "%s/catalog-r00000001.brodalf", folder);
+    char *name = bd_catalog_copy_drive_name(NULL, copy);
+    CHECK(name && strcmp(name, "Green") == 0);
+    free(name);
+    REQUIRE_OK(bd_media_rename(cat, green, "Lime"), cat);
+    name = bd_catalog_copy_drive_name(cat, copy);
+    CHECK(name && strcmp(name, "Lime") == 0);
+    free(name);
+    name = bd_catalog_copy_drive_name(cat, at("c7/nowhere/catalog-r00000001.brodalf"));
+    CHECK(name == NULL);
+    free(name);
+
+    /* Last seen moves on for the drives plugged in (17), with no save of
+     * its own, and the next save keeps it. */
+    int64_t before = seen_ms(cat, green);
+    pause_ms(20);
+    bd_media_seen(cat);
+    int64_t after = seen_ms(cat, green);
+    CHECK(after > before);
+    CHECK(seen_ms(cat, grey) > before);
+    bd_media_disconnect(cat, grey);
+    int64_t grey_was = seen_ms(cat, grey);
+    pause_ms(20);
+    bd_media_seen(cat);
+    CHECK(seen_ms(cat, grey) == grey_was);
+    CHECK(seen_ms(cat, green) > after);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -1074,6 +1175,7 @@ int main(void)
     test_long_paths_counted();
     test_drive_found_elsewhere();
     test_drive_names_not_shared();
+    test_one_copy_name_and_seen();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

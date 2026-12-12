@@ -511,6 +511,39 @@ static bd_status name_free(bd_catalog *cat, const char *label, int64_t except_id
                    place ? "an extra place" : "another drive", name, lost ? " (marked lost or broken)" : "");
 }
 
+char *bd_catalog_copy_drive_name(bd_catalog *cat, const char *copy_path)
+{
+    if (!copy_path) return NULL;
+    char *dir = bd_strdup(copy_path);
+    if (!dir) return NULL;
+    char *slash = strrchr(dir, '/'), *back = strrchr(dir, '\\');
+    if (back && (!slash || back > slash)) slash = back;
+    if (!slash) {
+        free(dir);
+        return NULL;
+    }
+    *slash = '\0';
+    char *path = bd_path_join(dir, BD_MEDIA_FILE);
+    free(dir);
+    bd_media_file mf;
+    int ok = path && bd_media_file_read(path, &mf) == 0;
+    free(path);
+    if (!ok) return NULL;
+    /* Renamed since it was set up: the database knows the name it has now. */
+    if (cat && cat->db && strcmp(mf.catalog_uuid, cat->uuid) == 0) {
+        sqlite3_stmt *q;
+        char *now = NULL;
+        if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE uuid=?", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_text(q, 1, mf.media_uuid, -1, SQLITE_TRANSIENT);
+            if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0) && sqlite3_column_text(q, 0)[0])
+                now = bd_strdup((const char *)sqlite3_column_text(q, 0));
+            sqlite3_finalize(q);
+        }
+        if (now) return now;
+    }
+    return mf.label[0] ? bd_strdup(mf.label) : NULL;
+}
+
 bd_status bd_media_rename(bd_catalog *cat, int64_t media_id, const char *label)
 {
     if (!label || !*label) return bd_fail(cat, BD_ERR_INVALID, "give the drive a label");
@@ -593,7 +626,10 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (s == BD_OK && out_media_id) *out_media_id = id;
     /* Every drive gets the latest catalog as soon as it is added. A copy
      * that fails here is put there by the next backup. */
-    if (s == BD_OK) bd_catalog_copy_to_media(cat, id);
+    if (s == BD_OK && !(flags & BD_MEDIA_COPY_LATER)) bd_catalog_copy_to_media(cat, id);
+    /* The copy comes with the backup that follows; the drive is kept in
+     * the database on this PC now, as a copy would have. */
+    else if (s == BD_OK) bd_catalog_save(cat);
     return s;
 }
 
@@ -1315,9 +1351,62 @@ void bd_media_disconnect(bd_catalog *cat, int64_t media_id)
 
 int64_t bd_test_presence_asks = 0;
 
+static int media_there(bd_catalog *cat, int64_t media_id);
+
 int bd_media_present(bd_catalog *cat, int64_t media_id)
 {
     bd_test_presence_asks++;
+    return media_there(cat, media_id);
+}
+
+/* Every drive plugged in now, and still there (its ID file reads), was
+ * seen now: its last_seen_ms moves on to the end of a job or a refresh,
+ * not only to when it was plugged in (critique 0.22.0, 17). */
+static void seen_now(bd_catalog *cat)
+{
+    int64_t ids[256];
+    int n = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT media_id FROM temp.connected ORDER BY media_id", -1, &q, NULL) != SQLITE_OK) return;
+    while (n < 256 && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    int64_t now = bd_now_ms();
+    int began = 0;
+    for (int i = 0; i < n; i++) {
+        if (!media_there(cat, ids[i])) continue;
+        if (!began) {
+            if (bd_exec(cat, "BEGIN") != 0) return;
+            began = 1;
+        }
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media SET last_seen_ms=? WHERE id=? AND COALESCE(last_seen_ms,0)<?", -1, &q, NULL) !=
+            SQLITE_OK)
+            break;
+        sqlite3_bind_int64(q, 1, now);
+        sqlite3_bind_int64(q, 2, ids[i]);
+        sqlite3_bind_int64(q, 3, now);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    if (began && bd_exec(cat, "COMMIT") != 0) bd_exec(cat, "ROLLBACK");
+}
+
+void bd_media_seen_saving(bd_catalog *cat)
+{
+    if (cat && cat->db) seen_now(cat);
+}
+
+void bd_media_seen(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return;
+    /* A reading, as when it was plugged in: no change that needs a save of
+     * its own; the next save keeps it. */
+    int64_t before = cat->changes;
+    seen_now(cat);
+    bd_catalog_noted(cat, before);
+}
+
+static int media_there(bd_catalog *cat, int64_t media_id)
+{
     char *root = bd_connected_root(cat, media_id);
     char *path = NULL;
     int same = 0;

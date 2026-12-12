@@ -225,8 +225,19 @@ and says which drives to plug in.
 Along the top are the buttons **Add backup root**, **Scan now**, **Back
 up**, **Check drive**, **Restore**, **Drives**, **Settings** and **Files
 at risk**. The **Back up** menu says, for each plugged-in drive, how many
-files a backup to it would copy, and the **Check drive** menu how many
-copies a check reads and when the drive was last checked. Beside them, one line says, for each drive that is plugged in, what
+files a backup to it would copy (and, when not all of them fit, how many
+do, with the room past the space kept free), and the **Check drive** menu how many
+copies a check reads and when the drive was last checked. A drive where
+nothing fits reads "nothing fits (no room past the 512 MB kept free)",
+with an amber mark under **Local backups**, and a backup to every
+plugged-in drive leaves it out, with one line in the log, and asks no
+passphrase for it. Copies that did not fit count as problems only while
+files are still short of the copies you want, and every "drive is full"
+line names the drive. When files are at risk, the big button names the
+drive that gives the most of them a copy that counts, then the one where
+most fits, and says how much of it fits ("copies 1 of 97 files; 96 do not
+fit"). After a backup that ran out of room, BRODALF offers only a drive
+that would give the files still short of their copies one that counts. Beside them, one line says, for each drive that is plugged in, what
 a backup to it would copy right now, or that it is up to date, and how
 your extra places stand. Under them, one bar per full copy of your backup
 roots: copy 1 is done when every file has at least one good copy, copy 2
@@ -536,6 +547,13 @@ drive is kept (its details, optional) is only a note for you: two separate
 drives in the same drawer are still two places. BRODALF never asks where a
 drive is kept, and setting up a drive does not ask it. A copy counts when BRODALF last
 saw it good, whether or not the drive is plugged in right now.
+
+Setting up a drive on the same disk as a drive already set up (another
+partition of it) asks first, with **Choose another drive** as the
+default; the command line says so as it sets one up. Under **Local
+backups** such a drive reads **Same disk as** the other one, in amber, and
+the full-copy bars never name it for a copy its disk already gave: each
+bar names the drive that really holds those copies.
 
 The **Files at risk** button shows how many files fall short, or "none".
 It opens a list of those files, fewest copies first, and the drives that

@@ -3457,6 +3457,24 @@ bd_status bd_list_damaged(bd_catalog *cat, bd_damaged_fn fn, void *ctx)
     return BD_OK;
 }
 
+bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *files_read)
+{
+    if (finished_ms) *finished_ms = 0;
+    if (files_read) *files_read = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT finished_ms, MAX(files_done-files_failed,0) FROM jobs WHERE kind='bit-rot scan'"
+                           " AND finished_ms IS NOT NULL AND status IN ('done','partial') ORDER BY finished_ms DESC, id DESC LIMIT 1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the last check for damage");
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        if (finished_ms) *finished_ms = sqlite3_column_int64(q, 0);
+        if (files_read) *files_read = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id)
 {
     /* The user says the file as it is now is right: record it as a new

@@ -626,6 +626,11 @@ typedef struct {
 } bd_damaged_info;
 typedef int (*bd_damaged_fn)(void *ctx, const bd_damaged_info *info);
 bd_status bd_list_damaged(bd_catalog *cat, bd_damaged_fn fn, void *ctx);
+/* The last bit-rot scan (bd_scan_opts.bitrot) that went through every
+ * backup root, with or without files it could not read: when it finished
+ * and how many files it read (those it could not read left out). Both 0
+ * when there was none. */
+bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *files_read);
 /* The file as it is now is right after all (it was changed on purpose):
  * record it as a new version, to be backed up like any change, and stop
  * listing it. BD_ERR_NOT_FOUND if it is not listed. To get the good

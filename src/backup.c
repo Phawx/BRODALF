@@ -96,17 +96,10 @@ typedef struct {
     int64_t data_bytes; /* it has holes: the bytes that are data; -1 none */
 } backup_item;
 
-/* "206 MB": decimal units, as drives are sold and as the command line
- * says sizes (1 MB is 1,000,000 bytes). */
+/* "206 MB", as BRODALF says sizes everywhere (bd_size_text). */
 static void room_text(int64_t n, char *out, size_t cap)
 {
-    const char *u[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
-    if (n < 0) n = 0;
-    double v = (double)n;
-    int i = 0;
-    while (v >= 999.5 && i < 5) { v /= 1000; i++; }
-    if (i == 0) snprintf(out, cap, "%lld bytes", (long long)n);
-    else snprintf(out, cap, v < 9.95 ? "%.1f %s" : "%.0f %s", v, u[i]);
+    bd_size_text(n, out, cap);
 }
 
 static void free_items(backup_item *items, size_t n)
@@ -1119,6 +1112,23 @@ static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item 
  * in found, counted once flushed). A copy found gone from the drive is
  * added to marks, to be recorded as missing once the backup ends with the
  * drive still there. found has room for one more. */
+static int disk_full(int e);
+static const char *dest_error_text(int e, char *buf, size_t cap);
+
+/* Why a copy could not be written to the drive, for its line: what the
+ * drive said, or the system's error e; a drive that has no room left is
+ * full, whatever the write said (critique 0.21.0, 39: each line had no
+ * reason when the drive filled up during a backup). "" when nothing says. */
+static const char *copy_fail_why(bd_store *store, int e, char *buf, size_t cap)
+{
+    if (store->err[0]) return store->err;
+    int64_t total = 0, free_bytes = -1;
+    if (disk_full(e) || (store->ops->space && store->ops->space(store, &total, &free_bytes) == 0 && free_bytes >= 0 &&
+                         free_bytes < 1024 * 1024))
+        return dest_error_text(ENOSPC, buf, cap);
+    return e ? dest_error_text(e, buf, cap) : "";
+}
+
 static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, backup_item *it, pending_copy *p,
                         const temp_waiting *waiting, bd_copy_marks *marks, found_list *found, bd_backup_stats *stats,
                         bd_log_fn log, void *log_ctx)
@@ -1269,7 +1279,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
      * as it was always written over: not one of this run's copies waiting
      * under a name that differs only in letter case, and not one the
      * catalog may know as a copy (leftover_ours). */
-    int cleared = 0;
+    int cleared = 0, open_err = 0;
     for (int i = 0; i < 1000 && !p->out; i++) {
         free(p->tmp_rel);
         free(p->local_tmp);
@@ -1290,11 +1300,14 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             p->out = bd_fopen_new(p->local_tmp);
             err = errno;
         }
+        open_err = p->out ? 0 : err;
         if (!p->out && err != EEXIST) break;
     }
     if (!p->out) {
         stats->files_failed++;
-        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, store->err[0] ? ": " : "", store->err);
+        char wb[64];
+        const char *why = copy_fail_why(store, open_err == EEXIST ? 0 : open_err, wb, sizeof(wb));
+        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, why[0] ? ": " : "", why);
         goto drop;
     }
     return 1;
@@ -1356,7 +1369,9 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
      * after the rename (record_copy), so the quick check compares like with
      * like whether this worked or not. */
     if (rc == 0 && !failed && it->node_mtime > 0) bd_set_mtime(p->out, it->node_mtime);
+    errno = 0;
     int closed = fclose(p->out) == 0;
+    int close_err = closed ? 0 : errno;
     p->out = NULL;
     int keep = 0;
     if (rc == -4) {
@@ -1377,7 +1392,9 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
         }
     } else if (failed || !closed) {
         stats->files_failed++;
-        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", p->orig, store->err[0] ? ": " : "", store->err);
+        char wb[64];
+        const char *why = copy_fail_why(store, close_err, wb, sizeof(wb));
+        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", p->orig, why[0] ? ": " : "", why);
     } else if (strcmp(hash, it->hash) != 0) {
         stats->files_failed++;
         /* Once is a file saved during the backup. Again and again is a file
@@ -1451,7 +1468,11 @@ static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     bd_remote_stat new_st;
     if (p->failed) {
         stats->files_failed++;
-        if (say_failure(sq, store, gf)) bd_logf(log, log_ctx, "cannot write the copy of %s to the drive", p->orig);
+        if (say_failure(sq, store, gf)) {
+            char wb[64];
+            const char *why = copy_fail_why(store, 0, wb, sizeof(wb));
+            bd_logf(log, log_ctx, "cannot write the copy of %s to the drive%s%s", p->orig, why[0] ? ": " : "", why);
+        }
         store->ops->remove(store, tmp_rel);
         return;
     }

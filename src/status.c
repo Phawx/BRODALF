@@ -93,12 +93,35 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
     sqlite3_finalize(q);
 
+    /* Set up again as wiped: a check before that was of the old disk's
+     * contents, and the copies marked missing then went with the wipe
+     * (critique 0.21.0, 31). */
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(finished_ms),0) FROM jobs WHERE media_id=? AND kind='wiped'", -1, &q,
+                           NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the drive's last check");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) out->wiped_ms = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    if (out->wiped_ms) {
+        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='missing'"
+                                        " AND COALESCE(last_quick_check_ms,0)<=?2 AND COALESCE(last_full_check_ms,0)<=?2",
+                               -1, &q, NULL) != SQLITE_OK)
+            return bd_fail_db(cat, "count the copies on the drive");
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, out->wiped_ms);
+        if (sqlite3_step(q) == SQLITE_ROW) out->copies_wiped = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+        if (out->copies_wiped > out->copies_bad) out->copies_wiped = out->copies_bad;
+    }
+
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT finished_ms, kind, status FROM jobs WHERE media_id=? AND finished_ms IS NOT NULL"
-                           " AND kind IN ('check','quick check','full check','read back') ORDER BY finished_ms DESC, id DESC LIMIT 1",
+                           "SELECT finished_ms, kind, status FROM jobs WHERE media_id=?1 AND finished_ms IS NOT NULL"
+                           " AND kind IN ('check','quick check','full check','read back') AND finished_ms>=?2"
+                           " ORDER BY finished_ms DESC, id DESC LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive's last check");
     sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, out->wiped_ms);
     if (sqlite3_step(q) == SQLITE_ROW) {
         out->last_check_ms = sqlite3_column_int64(q, 0);
         copy_text(out->last_check_kind, sizeof(out->last_check_kind), sqlite3_column_text(q, 1));

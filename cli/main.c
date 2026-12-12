@@ -334,11 +334,11 @@ static const char g_usage_text[] =
          "     database could not be copied to the drive (backup); copies missing or\n"
          "     damaged (check, verify); files that could not be read, files damaged on\n"
          "     this PC, backup roots not found, cloud files changed on another device,\n"
-         "     or links not followed (scan); files not restored (restore); files short\n"
-         "     of the copies you want, or backup roots that never finished a scan\n"
-         "     (need, at-risk, pending without a drive); files whose compression could\n"
-         "     not be changed (compress); a drive that failed the drive test\n"
-         "     (drive-test)\n"
+         "     or links not followed (scan); files not restored, or restored only as\n"
+         "     an older version (restore, restore-version); files short of the\n"
+         "     copies you want, or backup roots that never finished a scan (need,\n"
+         "     at-risk, pending without a drive); files whose compression could not\n"
+         "     be changed (compress); a drive that failed the drive test (drive-test)\n"
          "  3  stopped with Ctrl+C; what it finished is kept\n"
          "  4  not possible now: the drive is not plugged in (no drive of the database\n"
          "     is, with --plugged), or went away during the job (what it finished first\n"
@@ -347,9 +347,10 @@ static const char g_usage_text[] =
          "  5  many files changed at once, so nothing was backed up: look at them\n"
          "     (preview, changed) and back up with --accept-changes if you meant it\n"
          "\n"
-         "--drive connects a drive for this command. Files are shown as available only\n"
-         "when a correct copy is on a connected drive. A root is named as `roots` lists\n"
-         "it. Where a command takes <root> <path>, the file as the lists print it\n"
+         "--drive connects a drive for this command (tree, search, versions and the\n"
+         "restores also find the other drives plugged in). Files are shown as available\n"
+         "only when a correct copy is on a connected drive. A root is named as `roots`\n"
+         "lists it. Where a command takes <root> <path>, the file as the lists print it\n"
          "(ROOT/PATH, one argument) works too.\n"
          "--json prints the result as one JSON object (messages go to stderr); when the\n"
          "command fails, the object has \"error\", with the exit code, what kind of\n"
@@ -776,6 +777,18 @@ static const char *count_of(int64_t n, const char *one, const char *many)
     return b;
 }
 
+/* How many backup drives there are (lost ones too: drives says why they do
+ * not count) and extra places not marked lost (bd_list_media). */
+typedef struct { int64_t drives, places; } media_count;
+
+static int media_count_cb(void *ctx, const bd_media_info *m)
+{
+    media_count *c = ctx;
+    if (!m->secondary) c->drives++;
+    else if (!m->lost_ms) c->places++;
+    return 0;
+}
+
 /* The catalog as given on the command line, for the commands that hints
  * print: they can then be pasted as they are. */
 static const char *g_cat_path;
@@ -905,23 +918,13 @@ static void clear_progress(void)
     g_progress_shown = 0;
 }
 
-/* Sizes as Explorer shows them: 1 KB is 1024 bytes. */
-/* A size in decimal units, as drives are sold and Windows' own dialogs
- * round (1 MB is 1,000,000 bytes): "600 bytes", "1.5 MB", "12 GB"; one
- * decimal below 10, and none when it is 0 (UX review 0.19.0, 38). */
+/* Sizes as Explorer shows them: 1 KB is 1024 bytes; "600 bytes", "1.5 MB",
+ * "12 GB": one decimal below 10, and none when it is 0 (UX review 0.19.0,
+ * 38). 1024-based, as the engine and the window app say sizes, so one figure
+ * reads the same in every message (critique 0.21.0, 34). */
 static void human_bytes(int64_t n, char *out, size_t cap)
 {
-    const char *units[] = {"bytes", "KB", "MB", "GB", "TB", "PB"};
-    double v = (double)n;
-    int u = 0;
-    while (v >= 999.5 && u < 5) { v /= 1000; u++; }
-    if (!u) {
-        snprintf(out, cap, n == 1 ? "1 byte" : "%lld bytes", (long long)n);
-        return;
-    }
-    double tenths = (double)(int64_t)(v * 10 + 0.5) / 10;
-    if (tenths >= 10 || tenths == (double)(int64_t)tenths) snprintf(out, cap, "%.0f %s", v >= 10 ? v : tenths, units[u]);
-    else snprintf(out, cap, "%.1f %s", tenths, units[u]);
+    bd_size_text(n, out, cap);
 }
 
 static void human_time(int64_t s, char *out, size_t cap)
@@ -1570,27 +1573,38 @@ static int get_new_passphrase(char *buf, size_t cap)
                         "BRODALF_NEW_PASSPHRASE (for a script), or run the command in a terminal\n");
         return -1;
     }
-    char again[512];
-    if (read_secret("New passphrase (at least 8 characters): ", buf, cap) != 0) {
-        no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
-        return -1;
+    /* Three tries on a terminal, as restore and recover give (critique
+     * 0.21.0, 33); from BRODALF_NEW_PASSPHRASE there is none to give. */
+    for (int tries = 0; tries < 3; tries++) {
+        const char *tail = tries < 2 ? "; try again" : "; nothing was changed";
+        char again[512];
+        if (read_secret("New passphrase (at least 8 characters): ", buf, cap) != 0) {
+            memset(buf, 0, cap);
+            no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
+            return -1;
+        }
+        /* Too short is said at once, not after typing it twice (UX review 0.19.0, 35a). */
+        if (strlen(buf) < 8) {
+            memset(buf, 0, cap);
+            fprintf(stderr, "brodalf: a passphrase needs at least 8 characters%s\n", tail);
+            continue;
+        }
+        if (read_secret("Type it again: ", again, sizeof(again)) != 0) {
+            memset(buf, 0, cap);
+            no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
+            return -1;
+        }
+        int same = strcmp(buf, again) == 0;
+        memset(again, 0, sizeof(again));
+        if (!same) {
+            memset(buf, 0, cap);
+            fprintf(stderr, "brodalf: the passphrases do not match%s\n", tail);
+            continue;
+        }
+        fprintf(stderr, "Write it down somewhere safe. Without it, encrypted copies cannot be read.\n");
+        return 0;
     }
-    /* Too short is said at once, not after typing it twice (UX review 0.19.0, 35a). */
-    if (strlen(buf) < 8) {
-        memset(buf, 0, cap);
-        fprintf(stderr, "brodalf: a passphrase needs at least 8 characters; nothing was changed\n");
-        return -1;
-    }
-    if (read_secret("Type it again: ", again, sizeof(again)) != 0) {
-        memset(buf, 0, cap);
-        no_secret_given("new passphrase", "BRODALF_NEW_PASSPHRASE");
-        return -1;
-    }
-    int same = strcmp(buf, again) == 0;
-    memset(again, 0, sizeof(again));
-    if (!same) { fprintf(stderr, "brodalf: the passphrases do not match\n"); return -1; }
-    fprintf(stderr, "Write it down somewhere safe. Without it, encrypted copies cannot be read.\n");
-    return 0;
+    return -1;
 }
 
 static int g_setting_passphrase; /* the passphrase command: it says the rest itself */
@@ -1620,19 +1634,27 @@ static int ensure_unlocked(bd_catalog *cat)
 {
     if (!bd_catalog_has_passphrase(cat) || bd_catalog_is_unlocked(cat)) return 0;
     char secret[512];
-    bd_status s;
-    if (g_recovery) {
-        if (!bd_catalog_has_recovery_key(cat)) {
-            fprintf(stderr, "brodalf: this database has no recovery key; unlock it with the passphrase\n");
-            return -1;
-        }
-        if (get_recovery_key(secret, sizeof(secret)) != 0) return -1;
-        s = bd_catalog_unlock_recovery(cat, secret);
-    } else {
-        if (get_passphrase(secret, sizeof(secret)) != 0) return -1;
-        s = bd_catalog_unlock(cat, secret);
+    bd_status s = BD_OK;
+    if (g_recovery && !bd_catalog_has_recovery_key(cat)) {
+        fprintf(stderr, "brodalf: this database has no recovery key; unlock it with the passphrase\n");
+        return -1;
     }
-    memset(secret, 0, sizeof(secret));
+    /* A wrong one typed on a terminal is asked for again, three tries in
+     * all, as restore and recover do (critique 0.21.0, 33); one from the
+     * environment fails at once. */
+    int tries = isatty(fileno(stdin)) && !env_set(g_recovery ? "BRODALF_RECOVERY_KEY" : "BRODALF_PASSPHRASE") ? 3 : 1;
+    for (int t = 0; t < tries; t++) {
+        if (g_recovery) {
+            if (get_recovery_key(secret, sizeof(secret)) != 0) return -1;
+            s = bd_catalog_unlock_recovery(cat, secret);
+        } else {
+            if (get_passphrase(secret, sizeof(secret)) != 0) return -1;
+            s = bd_catalog_unlock(cat, secret);
+        }
+        memset(secret, 0, sizeof(secret));
+        if (s != BD_ERR_PASSPHRASE || t + 1 == tries) break;
+        fprintf(stderr, "brodalf: %s; try again\n", bd_catalog_error(cat));
+    }
     if (s != BD_OK) {
         fprintf(stderr, "brodalf: %s%s\n", bd_catalog_error(cat), g_unlock_tail ? g_unlock_tail : "");
         if (s == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
@@ -2215,7 +2237,15 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     return s;
 }
 
+static int connect_drives_ids(bd_catalog *cat, int argc, char **argv, int64_t *ids, int cap, int *n);
+
 static int connect_drives(bd_catalog *cat, int argc, char **argv)
+{
+    return connect_drives_ids(cat, argc, argv, NULL, 0, NULL);
+}
+
+/* The drives given with --drive, each id in ids (up to cap; *n of them). */
+static int connect_drives_ids(bd_catalog *cat, int argc, char **argv, int64_t *ids, int cap, int *n)
 {
     for (int i = 0; i + 1 < argc; i++) {
         if (strcmp(argv[i], "--drive") != 0) continue;
@@ -2229,6 +2259,7 @@ static int connect_drives(bd_catalog *cat, int argc, char **argv)
             return -1;
         }
         fprintf(msg_out(), "connected %s as \"%s\"\n", argv[i + 1], label_of(cat, id));
+        if (ids && n && *n < cap) ids[(*n)++] = id;
     }
     return 0;
 }
@@ -3340,6 +3371,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("old_versions", st.old_versions);
         j_int("old_bytes", st.old_bytes);
         j_int("copies_bad", st.copies_bad);
+        j_int("copies_wiped", st.copies_wiped);
+        j_int("wiped_ms", st.wiped_ms);
         j_int("copies_never_read", st.copies_never_read);
         j_int("last_backup_ms", st.last_backup_ms);
         j_int("last_backup_end_ms", st.last_backup_end_ms);
@@ -3385,6 +3418,11 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (st.last_check_ms) {
         print_when("  last check:    ", st.last_check_ms);
         printf(" (%s, %s)\n", st.last_check_kind, st.last_check_status);
+    } else if (st.wiped_ms) {
+        /* A check from before was of the old disk's contents (critique
+         * 0.21.0, 31). */
+        print_when("  last check:    none since it was set up again as wiped (", st.wiped_ms);
+        puts(")");
     } else {
         puts("  last check:    never");
     }
@@ -3409,7 +3447,11 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),
                m->label);
-    if (st.copies_bad) printf("  problems:      %s missing or damaged when last checked\n", count_of(st.copies_bad, "copy", "copies"));
+    if (st.copies_bad > st.copies_wiped)
+        printf("  problems:      %s missing or damaged when last checked\n", count_of(st.copies_bad - st.copies_wiped, "copy", "copies"));
+    if (st.copies_wiped)
+        printf("  wiped:         %s went with the wipe; the next backup copies %s files to it again\n",
+               count_of(st.copies_wiped, "old copy", "old copies"), st.copies_wiped == 1 ? "its" : "their");
     if (st.copies_never_read)
         printf("  not read back: %s written, not read back from the drive yet\n", count_of(st.copies_never_read, "copy", "copies"));
     if (m->drive_test == BD_DRIVE_TEST_WAITING)
@@ -3630,9 +3672,17 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         puts("back up to these next:");
         int helps = 0;
         bd_list_risk_help(cat, print_risk_help, &helps);
-        if (!helps)
-            puts(CATT("  none of your drives: set up another drive (drive <database> <drive folder> <name>), on another disk than your "
-                 "files; drives says why a drive does not count"));
+        if (!helps) {
+            media_count mc = {0, 0};
+            bd_list_media(cat, media_count_cb, &mc);
+            if (!mc.drives)
+                puts(CATT("  no backup drive yet: set one up, on another disk than your files:\n"
+                          "  brodalf-cli drive <database> <drive folder> <name>"));
+            else
+                puts(CATT("  none of your drives: set up another drive, on another disk than your files:\n"
+                          "  brodalf-cli drive <database> <drive folder> <name>\n"
+                          "  (brodalf-cli drives <database> says why a drive does not count)"));
+        }
     }
     return st.files_at_risk > 0 || st.roots_not_scanned > 0;
 }
@@ -4069,16 +4119,17 @@ static int cmd_recover(int argc, char **argv)
 
 /* ---- Starred files, extra places, encrypted folders, pending ---------------- */
 
-/* "2GB", "500 MB", "1.5T", "123" (bytes), in the decimal units sizes are
- * shown in (1 GB is 1,000,000,000 bytes); with binary 1 GB is 1024 MB, for
- * reserve_mb, whose unit is 1,048,576 bytes. -1 if not a size. */
-static int64_t parse_size_as(const char *s, int binary)
+/* "2GB", "500 MB", "1.5T", "123" (bytes), in the units sizes are shown in
+ * (binary: 1 GB is 1024 MB, as Explorer counts them; critique 0.21.0, 34),
+ * as reserve_mb counts them too: its unit is 1,048,576 bytes. -1 if not a
+ * size. */
+static int64_t parse_size(const char *s)
 {
     char *end;
     double v = strtod(s, &end);
     if (end == s || v < 0) return -1;
     while (*end == ' ') end++;
-    double k = binary ? 1024.0 : 1000.0, mul = 1;
+    double k = 1024.0, mul = 1;
     switch (*end) {
     case 'k': case 'K': mul = k; end++; break;
     case 'm': case 'M': mul = k * k; end++; break;
@@ -4090,8 +4141,6 @@ static int64_t parse_size_as(const char *s, int binary)
     if (*end) return -1;
     return (int64_t)(v * mul);
 }
-
-static int64_t parse_size(const char *s) { return parse_size_as(s, 0); }
 
 static int print_mark(void *ctx, const bd_mark_info *m)
 {
@@ -4429,12 +4478,14 @@ static void plug_gather(bd_catalog *cat, plug_roots *r)
 /* The drives of the catalog found plugged in, connected; each is said on
  * standard error (never mixed into the results a command prints, UX review
  * 0.20.0, 9), or not at all when quiet. */
-static int connect_plugged_as(bd_catalog *cat, int64_t *ids, int cap, int quiet)
+/* As connect_plugged_as, after the n0 drives already in ids (given with
+ * --drive): those are not said again. Returns how many are in ids. */
+static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap, int quiet)
 {
     plug_roots r;
     memset(&r, 0, sizeof(r));
     plug_gather(cat, &r);
-    int n = 0;
+    int n = n0;
     for (int i = 0; i < r.n; i++) {
         int64_t id;
         if (n < cap && has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
@@ -4457,6 +4508,11 @@ static int connect_plugged_as(bd_catalog *cat, int64_t *ids, int cap, int quiet)
         free(r.roots[i]);
     }
     return n;
+}
+
+static int connect_plugged_as(bd_catalog *cat, int64_t *ids, int cap, int quiet)
+{
+    return connect_plugged_after(cat, ids, 0, cap, quiet);
 }
 
 static int connect_plugged(bd_catalog *cat, int64_t *ids, int cap)
@@ -4544,16 +4600,18 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
 
 
 /* For a command that only reads the drives (tree, search, versions,
- * restore, restore-plan): the drives given with --drive, or without any,
- * every drive of the catalog found plugged in (where it was last seen, or
- * under the usual mount folders), so a drive that is plugged in is not
- * shown as offline (UX review 11). */
+ * restore, restore-plan): the drives given with --drive, and every other
+ * drive of the catalog found plugged in (where it was last seen, or under
+ * the usual mount folders), so a drive that is plugged in is not shown as
+ * offline (UX review 11), also when another was given (critique 0.21.0,
+ * 37). */
 static int connect_reading(bd_catalog *cat, int argc, char **argv)
 {
     g_reading = 1;
-    if (opt(argc, argv, "--drive")) return connect_drives(cat, argc, argv);
     int64_t ids[64];
-    connect_plugged(cat, ids, 64);
+    int n = 0;
+    if (connect_drives_ids(cat, argc, argv, ids, 64, &n) != 0) return -1;
+    connect_plugged_after(cat, ids, n, 64, 0);
     return 0;
 }
 
@@ -5499,7 +5557,12 @@ static int run(int argc, char **argv)
         }
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
         if (g_json) { J_OBJ(NULL); j_str("catalog", path); j_str("id", bd_catalog_uuid(cat)); J_END(); }
-        else printf("created %s (database %s); %s\n", path, bd_catalog_uuid(cat), npos ? "scan it next" : "add folders to back up next");
+        else {
+            /* The next step as a command to paste (critique 0.21.0, 35). */
+            printf("created %s (database %s)\n", path, bd_catalog_uuid(cat));
+            puts(npos ? CATT("scan it next:  brodalf-cli scan <database>")
+                      : CATT("add folders to back up next:  brodalf-cli add <database> <folder>..."));
+        }
         close_cat(cat);
         return 0;
     }
@@ -5534,9 +5597,16 @@ static int run(int argc, char **argv)
         if (g_recovery && !bd_catalog_file_has_recovery_key(path))
             return refuse(NULL, "this database has no recovery key; open it with the passphrase");
         char secret[512];
-        if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) return 1;
-        os = g_recovery ? bd_catalog_open_with_recovery(path, secret, &cat) : bd_catalog_open_with(path, secret, &cat);
-        memset(secret, 0, sizeof(secret));
+        /* Three tries on a terminal (critique 0.21.0, 33). */
+        int tries = isatty(fileno(stdin)) && !env_set(g_recovery ? "BRODALF_RECOVERY_KEY" : "BRODALF_PASSPHRASE") ? 3 : 1;
+        os = BD_ERR_PASSPHRASE;
+        for (int t = 0; t < tries; t++) {
+            if ((g_recovery ? get_recovery_key(secret, sizeof(secret)) : get_passphrase(secret, sizeof(secret))) != 0) return 1;
+            os = g_recovery ? bd_catalog_open_with_recovery(path, secret, &cat) : bd_catalog_open_with(path, secret, &cat);
+            memset(secret, 0, sizeof(secret));
+            if (os != BD_ERR_PASSPHRASE || t + 1 == tries) break;
+            fprintf(stderr, "brodalf: %s; try again\n", bd_open_error());
+        }
         if (os == BD_OK && g_recovery) said_recovery_key();
     } else {
         os = bd_catalog_open(path, &cat);
@@ -5643,7 +5713,15 @@ static int run(int argc, char **argv)
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list deleted files");
         if (!g_json) {
-            if (!count) puts("no deleted files");
+            int64_t all = 0;
+            int new_only = has_flag(argc, argv, "--new");
+            /* --new lists only the deleted files not marked as seen: the
+             * ones that are stay tracked, and are said to be (critique
+             * 0.21.0, 36). */
+            if (!count && new_only && bd_list_deleted(cat, source_id, 0, NULL, NULL, &all) == BD_OK && all)
+                printf(CATF("no newly deleted files (%s still tracked: brodalf-cli deleted <database> lists %s)\n"),
+                       count_of(all, "deleted file is", "deleted files are"), all == 1 ? "it" : "them");
+            else if (!count) puts("no deleted files");
             else {
                 /* The star is explained only when one is shown. */
                 if (starred) puts("(* not marked as seen yet)");
@@ -5906,7 +5984,7 @@ static int run(int argc, char **argv)
             int ok = parse_whole(pos[1], &v);
             if (!ok && only == 2) {
                 /* reserve_mb also takes a size: "1GB" is 1024, not 1. */
-                int64_t bytes = parse_size_as(pos[1], 1);
+                int64_t bytes = parse_size(pos[1]);
                 if (bytes >= 0) {
                     v = (bytes + 512 * 1024) / (1024 * 1024);
                     ok = 1;
@@ -6429,13 +6507,21 @@ static int run(int argc, char **argv)
             return refuse(cat, strcmp(step, "write") == 0 ? "the drive was not tested: " BD_WHY_NEEDS_CHECK
                                                          : "no test data was removed: " BD_WHY_NEEDS_CHECK);
         if (strcmp(step, "write") == 0) {
-            char q[1200];
+            /* No room to test is said before yes is asked for (critique
+             * 0.21.0, 32). */
+            int64_t room = 0;
+            bd_status rs = bd_drive_test_room(cat, id, &room);
+            if (rs == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (rs == BD_ERR_INVALID || rs == BD_ERR_NOT_FOUND) return drive_refused(cat, rs);
+            if (rs != BD_OK) return die(cat, "cannot read how much free space the drive has");
+            char q[1200], roomt[32];
+            human_bytes(room, roomt, sizeof(roomt));
             snprintf(q, sizeof(q),
-                     "Test \"%s\"? Its free space is filled with test data (BRODALF's own files, in their own folder),\n"
-                     "less what BRODALF keeps free on it; then you unplug it, plug it in again and read the test data back.\n"
-                     "Writing takes about as long as copying that much. If the drive holds less than it says, the\n"
-                     "test data may land on what is already on it, BRODALF's copies too: that is what the test finds out.",
-                     label);
+                     "Test \"%s\"? Its free space, less what BRODALF keeps free on it, is filled with %s of test data\n"
+                     "(BRODALF's own files, in their own folder); then you unplug it, plug it in again and read the test\n"
+                     "data back. Writing takes about as long as copying that much. If the drive holds less than it says,\n"
+                     "the test data may land on what is already on it, BRODALF's copies too: that is what the test finds out.",
+                     label, roomt);
             if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
             bd_status s = bd_drive_test_write(cat, id, &st, log_line, NULL);
             if (s == BD_ERR_CANCELLED) {
@@ -6774,8 +6860,17 @@ static int run(int argc, char **argv)
             J_END();
         } else if (star) {
             printf("%s %s/%s\n", on ? "starred" : "no longer starred:", pos[0], rel);
-            if (on) puts("it goes to your extra places at their next backup (places lists them)");
-            else puts("copies already in your extra places stay there");
+            /* Only what is true of the extra places there are (critique
+             * 0.21.0, 35). */
+            media_count mc = {0, 0};
+            bd_list_media(cat, media_count_cb, &mc);
+            if (on && mc.places)
+                printf(CATF("it goes to your extra %s at %s next backup (brodalf-cli places <database> lists %s)\n"),
+                       mc.places == 1 ? "place" : "places", mc.places == 1 ? "its" : "their", mc.places == 1 ? "it" : "them");
+            else if (on)
+                puts(CATT("starred files also go to extra places, and you have none yet: set one up with\n"
+                          "  brodalf-cli place <database> <folder> <description>"));
+            else if (mc.places) puts("copies already in your extra places stay there");
         } else if (on) {
             bd_encrypt_stats es;
             char note[1024];
@@ -7055,7 +7150,10 @@ static int run(int argc, char **argv)
         /* Nothing restored into a folder made for it: no empty folders left. */
         if (!dest_was_there && !rs.files_restored) remove_empty_folders(dest, 0);
         print_restore_stats(cat, &rs);
-        if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict)
+        /* A file that came back older than it is, or could not be written,
+         * is a problem too: a script can tell (critique 0.21.0, 38). */
+        if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict ||
+            rs.files_older_version || rs.files_cannot_write)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
@@ -7151,9 +7249,17 @@ static int run(int argc, char **argv)
                     print_risk_help(NULL, &h);
                     printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, h.connected ? "" : "  (once it is plugged in)");
                 } else {
-                    puts(CATT("none of your drives can help: set up another drive, on another disk than your files\n"
-                              "  brodalf-cli drive <database> <drive folder> <name>\n"
-                              "(drives says why a drive does not count)"));
+                    /* With no drive at all there is nothing for drives to
+                     * explain (critique 0.21.0, 35). */
+                    media_count mc = {0, 0};
+                    bd_list_media(cat, media_count_cb, &mc);
+                    if (!mc.drives)
+                        puts(CATT("you have no backup drive yet: set one up, on another disk than your files\n"
+                                  "  brodalf-cli drive <database> <drive folder> <name>"));
+                    else
+                        puts(CATT("none of your drives can help: set up another drive, on another disk than your files\n"
+                                  "  brodalf-cli drive <database> <drive folder> <name>\n"
+                                  "(brodalf-cli drives <database> says why a drive does not count)"));
                 }
                 puts(CATT("which files: brodalf-cli at-risk <database>"));
             }

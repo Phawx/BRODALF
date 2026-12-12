@@ -921,13 +921,17 @@ option is refused with the nearest match, and an option the command does
 not take with the ones it does. Before a step that cannot easily be undone
 (forgetting deleted files, marking a drive lost, a new recovery key over
 the old one), a command asks you to type `yes`; without a terminal it does
-nothing unless given `--yes`. Sizes are in decimal units (1 KB is 1,000
-bytes), as drive makers count them; `reserve_mb` still takes
-`1GB` as 1,024 MB. `search` finds a name with or without its accents
-(`resume` finds `Résumé.docx`).
+nothing unless given `--yes`. Sizes are counted as Windows Explorer
+counts them (1 KB is 1,024 bytes, 1 GB is 1,024 MB), in the window app and
+on the command line alike, and so are sizes you type, like `place-limit`'s
+and `reserve_mb`'s: the 512 MB kept free reads as 512 MB. `search`
+finds a name with or without its accents (`resume` finds `Résumé.docx`).
 
 Passphrases are asked for on the terminal, or read from `BRODALF_PASSPHRASE`
-(and `BRODALF_NEW_PASSPHRASE` when setting one). With `--recovery-key`,
+(and `BRODALF_NEW_PASSPHRASE` when setting one). On a terminal a wrong
+passphrase, or a new one that is too short or typed differently the second
+time, is asked for again, three tries in all; from the environment it
+fails at once. With `--recovery-key`,
 the recovery key is asked for, or read from `BRODALF_RECOVERY_KEY`. Without
 a terminal or either variable, as in a task you schedule, a backup copies
 what needs no passphrase and says what it left (exit 2); a wrong one backs
@@ -941,7 +945,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 2 | done, with problems to look at: files not read, copied or restored, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
 | 5 | many files changed at once and nothing was backed up (look at them, then use `--accept-changes`) |

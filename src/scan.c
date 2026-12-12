@@ -2893,6 +2893,92 @@ done:
  * old one's versions and with them its copies, wherever they are on the
  * drives, so nothing is copied again and nothing on a drive is moved: the
  * catalog records where each copy is. */
+/* What was moved, said once a folder at a time: a folder renamed or moved
+ * is one line with how many files it held, not one line a file (critique
+ * 0.21.0, 30). Each move is reduced to the folders it went between: the
+ * end of the path both have the same is left off ("Pics/Hiking/day1/a.jpg"
+ * to "Pics/Hiking-Alps/day1/a.jpg" is "Pics/Hiking" to "Pics/Hiking-Alps").
+ * A move alone in its pair of folders is said as before, file by file. */
+typedef struct { char *from, *to; size_t from_len, to_len; } moved_one;
+typedef struct { moved_one *v; size_t n, cap; } moved_list;
+
+static void moved_add(moved_list *l, const char *from, const char *to)
+{
+    if (l->n == l->cap) {
+        size_t nc = l->cap ? l->cap * 2 : 64;
+        moved_one *m = realloc(l->v, nc * sizeof(*m));
+        if (!m) return;
+        l->v = m;
+        l->cap = nc;
+    }
+    moved_one *m = &l->v[l->n];
+    m->from = bd_strdup(from ? from : "?");
+    m->to = bd_strdup(to ? to : "?");
+    if (!m->from || !m->to) {
+        free(m->from);
+        free(m->to);
+        return;
+    }
+    size_t a = strlen(m->from), b = strlen(m->to);
+    /* Leave off the last part of both while it is the same and each keeps
+     * at least one part before it. */
+    for (;;) {
+        const char *sa = NULL, *sb = NULL;
+        for (size_t i = a; i > 0; i--)
+            if (m->from[i - 1] == '/') { sa = m->from + i - 1; break; }
+        for (size_t i = b; i > 0; i--)
+            if (m->to[i - 1] == '/') { sb = m->to + i - 1; break; }
+        if (!sa || !sb) break;
+        size_t ta = a - (size_t)(sa - m->from), tb = b - (size_t)(sb - m->to);
+        if (ta != tb || memcmp(sa, sb, ta) != 0) break;
+        a = (size_t)(sa - m->from);
+        b = (size_t)(sb - m->to);
+    }
+    m->from_len = a;
+    m->to_len = b;
+    l->n++;
+}
+
+static int moved_cmp(const void *x, const void *y)
+{
+    const moved_one *a = x, *b = y;
+    size_t n = a->from_len < b->from_len ? a->from_len : b->from_len;
+    int c = memcmp(a->from, b->from, n);
+    if (c || a->from_len != b->from_len) return c ? c : (a->from_len < b->from_len ? -1 : 1);
+    n = a->to_len < b->to_len ? a->to_len : b->to_len;
+    c = memcmp(a->to, b->to, n);
+    if (c || a->to_len != b->to_len) return c ? c : (a->to_len < b->to_len ? -1 : 1);
+    return strcmp(a->from, b->from);
+}
+
+static int moved_same(const moved_one *a, const moved_one *b)
+{
+    return a->from_len == b->from_len && a->to_len == b->to_len && !memcmp(a->from, b->from, a->from_len) &&
+           !memcmp(a->to, b->to, a->to_len);
+}
+
+static void moved_say(moved_list *l, bd_log_fn log, void *log_ctx)
+{
+    if (l->n) qsort(l->v, l->n, sizeof(l->v[0]), moved_cmp);
+    for (size_t i = 0; i < l->n;) {
+        size_t j = i + 1;
+        while (j < l->n && moved_same(&l->v[i], &l->v[j])) j++;
+        if (j - i == 1)
+            bd_logf(log, log_ctx, "moved or renamed, copies kept: %s -> %s", l->v[i].from, l->v[i].to);
+        else
+            bd_logf(log, log_ctx, "moved or renamed, copies kept: %lld files from %.*s to %.*s", (long long)(j - i),
+                    (int)l->v[i].from_len, l->v[i].from, (int)l->v[i].to_len, l->v[i].to);
+        i = j;
+    }
+    for (size_t i = 0; i < l->n; i++) {
+        free(l->v[i].from);
+        free(l->v[i].to);
+    }
+    free(l->v);
+    l->v = NULL;
+    l->n = l->cap = 0;
+}
+
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs;"
@@ -2928,6 +3014,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         goto done;
     }
     typedef struct { int64_t to, from; } pair;
+    moved_list said = {NULL, 0, 0};
     pair *pairs = NULL;
     size_t np = 0, cap = 0;
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -3001,12 +3088,13 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
             stats->files_moved++;
             stats->files_new--;
             stats->files_deleted--;
-            bd_logf(log, log_ctx, "moved or renamed, copies kept: %s -> %s", from_path ? from_path : "?", to_path ? to_path : "?");
+            moved_add(&said, from_path, to_path);
         }
         free(from_path);
         free(to_path);
     }
     free(pairs);
+    moved_say(&said, log, log_ctx);
     /* Folders left empty by moves were moved too: drop them, and then any
      * folder above them left empty the same way. */
     for (int round = 0; s == BD_OK && round < 256; round++) {

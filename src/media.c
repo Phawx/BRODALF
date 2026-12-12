@@ -973,15 +973,28 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
      * known yet (set up again) whose copies do not count, never the drive
      * known again with copies that count but are gone. */
     sqlite3_stmt *u;
+    int64_t now = bd_now_ms();
     if (sqlite3_prepare_v2(cat->db, "UPDATE copies SET state='missing', last_quick_check_ms=?2 WHERE media_id=?1 AND state<>'missing'",
                            -1, &u, NULL) != SQLITE_OK) {
         free(path);
         return bd_fail_db(cat, "mark the copies missing");
     }
     sqlite3_bind_int64(u, 1, media_id);
-    sqlite3_bind_int64(u, 2, bd_now_ms());
+    sqlite3_bind_int64(u, 2, now);
     int rc = sqlite3_step(u);
     sqlite3_finalize(u);
+    /* When, so its status says no check since and that those copies went
+     * with the wipe, not that a check found them missing (critique
+     * 0.21.0, 31). */
+    if (rc == SQLITE_DONE &&
+        sqlite3_prepare_v2(cat->db, "INSERT INTO jobs(kind, media_id, started_ms, finished_ms, status) VALUES('wiped',?,?,?,'done')",
+                           -1, &u, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_bind_int64(u, 2, now);
+        sqlite3_bind_int64(u, 3, now);
+        rc = sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
     if (rc != SQLITE_DONE) {
         free(path);
         return bd_fail_db(cat, "mark the copies missing");

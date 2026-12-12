@@ -12,8 +12,11 @@ app, files stay greyed out until BRODALF can see a correct copy on a drive
 that is plugged in right now.
 
 On the drives, copies are plain files and folders you can open in Explorer.
-BRODALF never overwrites, moves or deletes anything it wrote to a drive, and
-it writes nothing on your own files or folders.
+BRODALF never overwrites or deletes anything it wrote to a drive, and it
+writes nothing on your own files or folders. The only thing it moves there
+is a copy a check found damaged: the next backup to that drive sets it
+aside, whole, under `.versions` and writes the good copy in its place (see
+Checking a drive).
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
@@ -222,9 +225,10 @@ and says which drives to plug in.
 
 ### The main window
 
-Along the top are the buttons **Add backup root**, **Scan now**, **Back
-up**, **Check drive**, **Restore**, **Drives**, **Settings** and **Files
-at risk**. The **Back up** menu says, for each plugged-in drive, how many
+Along the top are the buttons **Scan now**, **Back up**, **Check
+drive**, **Restore**, **Drives**, **Settings** and **Files at risk**.
+**Add backup root...** is on the **Files** tab (and in the **Tools**
+menu). The **Back up** menu says, for each plugged-in drive, how many
 files a backup to it would copy, and the **Check drive** menu how many
 copies a check reads and when the drive was last checked. Beside them, one line says, for each drive that is plugged in, what
 a backup to it would copy right now, or that it is up to date, and how
@@ -390,8 +394,11 @@ If nothing has been scanned yet, it offers to scan first; if you stop a
 scan, it says that a backup now works from what the scans so far found, and
 asks you to scan again when you can.
 
-Nothing on a drive is ever overwritten, moved or deleted, apart from
-BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
+Nothing on a drive is ever overwritten or deleted, and nothing is moved
+except a copy a check found damaged (set aside under `.versions`, kept, so
+the good copy goes back to its place) and a damaged drive ID file (kept as
+`BRODALF.media.damaged` when you set the drive up again). The one exception to
+deleting is BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
 stopped copy leaves (removed only when you say so) and the drive test's
 test files (see Testing a drive). On a drive that was not closed properly
 (a power cut, or pulled out while in use) and that Windows has not checked
@@ -507,7 +514,7 @@ refuses a description that is too short. You can give it a size limit, so
 a small free account does not fill up, and have every copy there
 encrypted. Back up to it like a drive (**Back up starred files to it**).
 Only starred files go there, plain files in their folders, and nothing
-there is overwritten, moved or deleted either.
+there is overwritten or deleted either.
 
 BRODALF only copies files into the folder; it talks to no cloud service,
 and the folder's own app does any syncing. Copies in an extra place can be
@@ -674,7 +681,9 @@ to the drive; the drive's own cache can still answer, so unplugging the
 drive and plugging it in again first is best. A copy a check read back and
 found good counts as **read back**, solid in the full-copy bars. A copy
 found damaged is written again by the next backup
-to that drive, alongside the damaged one.
+to that drive, if there is room on it: the damaged file is moved aside,
+whole and kept, under `.versions` with `.damaged` in its name, and the good
+copy goes back to its usual place.
 
 ### Deleted, damaged and in-use files
 
@@ -684,7 +693,7 @@ stay in the database, with the drives that still hold them) or forget them.
 Forgetting changes the database only; their copies stay on the drives.
 Nothing is ever dropped from the database without your say.
 
-**Tools > Check for silent damage** (a bit-rot scan) reads every file again, including ones whose
+**Tools > Check files for damage: read every file again...** (a bit-rot scan) reads every file again, including ones whose
 size and time did not change. A file whose checksum changed anyway is
 usually damage on this PC's disk, and the copies on your drives are the good
 ones. **View > Damaged files** lists them, to restore from a drive or to
@@ -734,8 +743,9 @@ every backup root (**Settings > What to leave out in every backup root**)
 and one per root (right-click it). One pattern per line, `*` and `?` as
 wildcards, a trailing `/` for folders only, and a `/` in the middle (like
 `Photos/Exports/`) or at the start (like `/big.vhdx`) for a path inside a
-backup root. A file that is newly left out shows among the deleted files,
-for you to keep or forget. When a newer BRODALF leaves out more by default,
+backup root. A file that is newly left out is still in its folder, so the
+scan says it is now left out by a skip rule, not that it was deleted; it
+shows among the deleted files, with its copies, for you to keep or forget. When a newer BRODALF leaves out more by default,
 opening a database adds those lines to its list for every backup root,
 even one you changed, but never a line you took out, and says once how
 many it added; a list you emptied stays empty. **Largest files** and **Older versions using the
@@ -992,6 +1002,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2) |
+| 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
 A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, and `need` and `at-risk` when a
@@ -2043,7 +2054,8 @@ limits of the new work:
   mistake for a good one, but it costs time on drives with slow syncs.
 - Copies of the database pile up on each drive, one per backup, since none
   is ever overwritten or deleted. The space kept free is for the newest;
-  remove old `catalog-r*.brodalf` files by hand if a drive needs the room.
+  `drives` and the drive's details warn once the free space comes near
+  it, and say when no files fit any more. Remove old `catalog-r*.brodalf` files by hand if a drive needs the room.
 - Two copies of one database used apart (say, one brought back from a
   drive while the other went on) can reach the same revision. The later
   one then goes beside the other with a tag in its name,

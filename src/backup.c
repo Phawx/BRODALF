@@ -635,8 +635,9 @@ static int rehash_changed(bd_catalog *cat, int64_t media_id, backup_item *it, co
         bd_logf(log, log_ctx, "cannot record the new version of %s: %s", src, sqlite3_errmsg(cat->db));
         return -1;
     }
+    /* Said once a run, by the caller, which counts them (critique 0.22.0,
+     * 22): stats here is a scratch one for each file. */
     stats->files_rehashed++;
-    if (stats->files_rehashed == 1) bd_logf(log, log_ctx, "files changed since the scan are read again and backed up as they are now");
     char *h = bd_strdup(hash);
     if (!h) return -1;
     free(it->hash);
@@ -1760,6 +1761,16 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
 int64_t bd_reserve_bytes(bd_catalog *cat)
 {
     return (int64_t)bd_option_get(cat, "reserve_mb") * 1024 * 1024;
+}
+
+int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_copy_bytes, int64_t *copies_left)
+{
+    if (copies_left) *copies_left = db_copy_bytes > 0 && free_bytes > 0 ? free_bytes / db_copy_bytes : 0;
+    if (free_bytes < 0 || reserve_bytes <= 0 || db_copy_bytes <= 0) return BD_ROOM_OK;
+    if (free_bytes < reserve_bytes) return BD_ROOM_NO_FILES;
+    int64_t margin = reserve_bytes / 10;
+    if (db_copy_bytes <= INT64_MAX / 20 && 20 * db_copy_bytes > margin) margin = 20 * db_copy_bytes;
+    return free_bytes - reserve_bytes < margin ? BD_ROOM_NEARLY_FULL : BD_ROOM_OK;
 }
 
 enum { MAX_DESTS = 16 };

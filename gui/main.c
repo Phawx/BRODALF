@@ -5291,6 +5291,10 @@ static DWORD WINAPI worker(LPVOID arg)
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
+        if (st.files_left_out)
+            say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
+                      L" %lld files are now left out by a skip rule: they are still in their folders, no longer backed up."),
+                (long long)st.files_left_out);
         if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
         if (st.files_online_only) say(j, T(L" %lld online-only cloud files left alone (not downloaded)."), (long long)st.files_online_only);
         {
@@ -5346,7 +5350,7 @@ static DWORD WINAPI worker(LPVOID arg)
         j->in_use = st.files_in_use;
         j->damaged = st.files_damaged;
         j->scan_read = st.files_seen > st.errors ? st.files_seen - st.errors : 0;
-        j->found_deleted = st.files_deleted;
+        j->found_deleted = st.files_deleted + st.files_left_out;
         j->roots_missing = st.roots_missing - st.roots_waiting;
         j->links = st.links_not_followed;
         j->roots_back = st.roots_back;
@@ -9221,15 +9225,32 @@ static int own_facts(const drive_snap *d, own_fact *f)
     }
     /* Files stop going to a drive once its free space is down to what is
      * kept for the database; from then on each new copy of the database
-     * takes from that. */
-    if (!d->secondary && d->space_ms > 0 && d->reserve_bytes > 0 && o.db_newest_bytes > 0 && d->freeb >= 0 &&
-        d->freeb < d->reserve_bytes) {
-        int64_t more = d->freeb / o.db_newest_bytes;
-        format_bytes(d->freeb, all, 64);
+     * takes from that. Said before that, and with what it means: no file
+     * fits (critique 0.22.0, 11). Nothing is removed. */
+    int64_t more = 0;
+    int room = d->secondary || d->space_ms <= 0 ? BD_ROOM_OK : bd_room_for_copies(d->freeb, d->reserve_bytes, o.db_newest_bytes, &more);
+    if (room != BD_ROOM_OK) {
+        format_bytes(room == BD_ROOM_NO_FILES ? d->freeb : d->freeb - d->reserve_bytes, all, 64);
+        format_bytes(d->reserve_bytes, one, 64);
         f[n].label = T(L"Warning");
-        swprintf(f[n].text, 400, TN(more, L"Only %ls free: room for about %lld more copy of the database. Set up a bigger drive or free some space on it.",
-                                    L"Only %ls free: room for about %lld more copies of the database. Set up a bigger drive or free some space on it."),
-                 all, (long long)more);
+        if (room == BD_ROOM_NEARLY_FULL)
+            swprintf(f[n].text, 400, T(L"Almost full: only %ls free past the %ls kept free for the database. Once that is used, no more "
+                                       L"files fit on it. Set up a bigger drive or free some space on it."),
+                     all, one);
+        else if (more == 0)
+            swprintf(f[n].text, 400, T(L"No files fit on it: %ls free, less than the %ls kept free for the database, and not even the "
+                                       L"next copy of the database fits. Set up a bigger drive or free some space on it."),
+                     all, one);
+        else if (more < BD_ROOM_FEW_COPIES)
+            swprintf(f[n].text, 400, TN(more, L"No files fit on it: %ls free, less than the %ls kept free for the database, and only about "
+                                              L"%lld more copy of the database fits. Set up a bigger drive or free some space on it.",
+                                        L"No files fit on it: %ls free, less than the %ls kept free for the database, and only about "
+                                        L"%lld more copies of the database fit. Set up a bigger drive or free some space on it."),
+                     all, one, (long long)more);
+        else
+            swprintf(f[n].text, 400, T(L"No files fit on it: %ls free, less than the %ls kept free for the database. Set up a bigger "
+                                       L"drive or free some space on it."),
+                     all, one);
         n++;
     }
     return n;
@@ -12243,7 +12264,7 @@ static int ask_drive_test_first(const char *root)
              vroot);
     swprintf(content, 2000,
              T(L"Some drives say they are bigger than they are and lose what goes past their real size. The test fills the %ls "
-               L"free on the drive and reads it back, which takes hours on a big drive."),
+               L"free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive."),
              freeb);
     TASKDIALOG_BUTTON b[2] = {
         {4331, T(L"Back up now\nYou can test the drive later: select it under Local backups and choose More, then Test the drive...")},

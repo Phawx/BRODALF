@@ -1143,6 +1143,27 @@ static void test_mkdirs_and_flush(void)
     }
 }
 
+/* The warning about the space kept free for the database's copies: before
+ * files stop fitting, and "no files fit" once they do (critique 0.22.0,
+ * 11). */
+static void test_room_for_copies(void)
+{
+    const int64_t mb = 1024 * 1024;
+    int64_t left = -1;
+    CHECK(bd_room_for_copies(10000 * mb, 512 * mb, 30 * mb, &left) == BD_ROOM_OK && left == 333);
+    CHECK(bd_room_for_copies(-1, 512 * mb, 30 * mb, &left) == BD_ROOM_OK && left == 0);
+    CHECK(bd_room_for_copies(1000 * mb, 0, 30 * mb, NULL) == BD_ROOM_OK);
+    CHECK(bd_room_for_copies(1000 * mb, 512 * mb, 0, NULL) == BD_ROOM_OK);
+    /* A tenth of 512 MB past it, or 20 copies, whichever is more. */
+    CHECK(bd_room_for_copies(560 * mb, 512 * mb, 40 * 1024, NULL) == BD_ROOM_NEARLY_FULL);
+    CHECK(bd_room_for_copies(570 * mb, 512 * mb, 40 * 1024, NULL) == BD_ROOM_OK);
+    CHECK(bd_room_for_copies(1000 * mb, 512 * mb, 30 * mb, NULL) == BD_ROOM_NEARLY_FULL);
+    CHECK(bd_room_for_copies(1200 * mb, 512 * mb, 30 * mb, NULL) == BD_ROOM_OK);
+    /* Below it: no files fit; the copies of the database still do. */
+    CHECK(bd_room_for_copies(330 * mb, 512 * mb, 40 * 1024, &left) == BD_ROOM_NO_FILES && left == 8448);
+    CHECK(bd_room_for_copies(10 * mb, 512 * mb, 30 * mb, &left) == BD_ROOM_NO_FILES && left == 0);
+}
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -1160,6 +1181,7 @@ int main(int argc, char **argv)
     printf("working in %s\n", top);
 
     test_mkdirs_and_flush();
+    test_room_for_copies();
     test_drive_status();
     test_one_drive_and_root_count();
     test_restore_room_from_plan();

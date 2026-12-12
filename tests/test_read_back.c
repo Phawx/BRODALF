@@ -177,6 +177,131 @@ static void test_counts(void)
     bd_catalog_close(cat);
 }
 
+/* ---- Two partitions of one disk (critique 0.22.0, 2, 3, 4, 13) ---------- */
+
+/* The folders named twin... stand for partitions of one disk: the same
+ * model, serial number and size. Every other folder says nothing. */
+static int twin_disks(const char *root, bd_drive_hw *hw)
+{
+    memset(hw, 0, sizeof(*hw));
+    if (!strstr(root, "twin")) return -1;
+    snprintf(hw->model, sizeof(hw->model), "%s", "Test Disk");
+    snprintf(hw->serial, sizeof(hw->serial), "%s", "TWIN00042");
+    hw->disk_bytes = (int64_t)500 * 1000 * 1000 * 1000;
+    return 0;
+}
+
+typedef struct { int64_t id, same_id; char same[64]; } same_find;
+
+static int same_find_cb(void *ctx, const bd_media_info *m)
+{
+    same_find *f = ctx;
+    f->id = m->media_id;
+    f->same_id = m->same_disk_id;
+    snprintf(f->same, sizeof(f->same), "%s", m->same_disk_as ? m->same_disk_as : "");
+    return 0;
+}
+
+static void test_same_disk(void)
+{
+    bd_test_hw_read = twin_disks;
+    write_file(at("s/Src/a.txt"), "alpha");
+    write_file(at("s/Src/b.txt"), "bravo charlie");
+    write_file(at("s/Src/c.txt"), "charlie delta echo");
+    bd_mkdirs(at("s/one"));
+    bd_mkdirs(at("s/twinA"));
+    bd_mkdirs(at("s/twinB"));
+    bd_mkdirs(at("s/twinC"));
+    bd_mkdirs(at("s/stick"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("s/c.brodalf"), &cat), NULL);
+    bd_target tg = {3, 3};
+    REQUIRE_OK(bd_target_set(cat, &tg), cat);
+    int64_t src, d1, ta, tb, st;
+    REQUIRE_OK(bd_source_add(cat, at("s/Src"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("s/one"), "One", 0, &d1), cat);
+    REQUIRE_OK(bd_media_init(cat, at("s/twinA"), "Twin A", 0, &ta), cat);
+
+    /* Before a third folder of that disk is set up: the drive already on it. */
+    char label[64];
+    CHECK(bd_media_same_disk(cat, at("s/twinB"), label, sizeof(label)) == ta && strcmp(label, "Twin A") == 0);
+    CHECK(bd_media_same_disk(cat, at("s/stick"), label, sizeof(label)) == 0 && label[0] == 0);
+    REQUIRE_OK(bd_media_init(cat, at("s/twinB"), "Twin B", 0, &tb), cat);
+    REQUIRE_OK(bd_media_init(cat, at("s/stick"), "Stick", 0, &st), cat);
+    CHECK(bd_media_same_disk(cat, at("s/twinC"), label, sizeof(label)) == ta);
+
+    /* Each knows the other; the one set up later names the earlier one. */
+    same_find f;
+    memset(&f, 0, sizeof(f));
+    REQUIRE_OK(bd_media_get(cat, tb, 0, same_find_cb, &f), cat);
+    CHECK(f.same_id == ta && strcmp(f.same, "Twin A") == 0);
+    memset(&f, 0, sizeof(f));
+    REQUIRE_OK(bd_media_get(cat, ta, 0, same_find_cb, &f), cat);
+    CHECK(f.same_id == tb && strcmp(f.same, "Twin B") == 0);
+    memset(&f, 0, sizeof(f));
+    REQUIRE_OK(bd_media_get(cat, d1, 0, same_find_cb, &f), cat);
+    CHECK(f.same_id == 0 && f.same[0] == 0);
+
+    /* Every file a copy short of three: a copy on each counts. */
+    bd_backup_preview_info pv;
+    bd_backup_fit_info fi;
+    REQUIRE_OK(bd_backup_preview(cat, tb, 0, &pv), cat);
+    REQUIRE_OK(bd_backup_fit(cat, tb, &pv, &fi), cat);
+    CHECK(pv.files_to_copy == 3 && fi.files_fit == 3 && fi.files_short == 3 && fi.files_short_fit == 3);
+
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, d1, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, ta, 0, &bs, quiet, NULL), cat);
+    /* Twin B would add nothing that counts: Twin A, on its disk, has them. */
+    REQUIRE_OK(bd_backup_preview(cat, tb, 0, &pv), cat);
+    REQUIRE_OK(bd_backup_fit(cat, tb, &pv, &fi), cat);
+    CHECK(pv.files_to_copy == 3 && fi.files_fit == 3 && fi.files_short == 0 && fi.files_short_fit == 0);
+    /* The stick would. */
+    REQUIRE_OK(bd_backup_preview(cat, st, 0, &pv), cat);
+    REQUIRE_OK(bd_backup_fit(cat, st, &pv, &fi), cat);
+    CHECK(fi.files_short == 3 && fi.files_short_fit == 3);
+
+    /* Twin B holds every file too, but its disk counts once: the full
+     * copies name One and Twin A, never Twin B. */
+    REQUIRE_OK(bd_backup(cat, tb, 0, &bs, quiet, NULL), cat);
+    bd_set_progress sp[4];
+    int n = 0;
+    sets(cat, sp, &n);
+    CHECK(n == 3 && sp[0].files_done == 3 && sp[1].files_done == 3 && sp[2].files_done == 0);
+    bd_set_drive sd[8];
+    int nd = 0;
+    REQUIRE_OK(bd_backup_set_drives(cat, sd, 8, &nd), cat);
+    CHECK(nd == 2 && set_drive(sd, nd, 1, d1) && set_drive(sd, nd, 2, ta));
+    for (int i = 0; i < nd; i++) CHECK(sd[i].media_id != tb);
+
+    /* The stick holds one file only: the third full copy is the stick's
+     * one file, not Twin B's three. */
+    bd_test_free_bytes = 10; /* room for "alpha" only, nothing kept free */
+    REQUIRE_OK(bd_backup_preview(cat, st, 0, &pv), cat);
+    REQUIRE_OK(bd_backup_fit(cat, st, &pv, &fi), cat);
+    CHECK(pv.files_to_copy == 3 && pv.bytes_short > 0);
+    CHECK(fi.files_fit == 1 && fi.bytes_fit == 5 && fi.files_short == 3 && fi.files_short_fit == 1);
+    REQUIRE_OK(bd_backup(cat, st, 0, &bs, quiet, NULL), cat);
+    bd_test_free_bytes = -1;
+    CHECK(bs.files_copied == 1);
+    REQUIRE_OK(bd_backup_set_drives(cat, sd, 8, &nd), cat);
+    const bd_set_drive *e = set_drive(sd, nd, 3, st);
+    CHECK(nd == 3 && e && e->files == 1);
+    for (int i = 0; i < nd; i++) CHECK(sd[i].media_id != tb);
+
+    /* A copy Twin B has read back stands for the disk instead of Twin A's. */
+    bd_check_stats cs;
+    REQUIRE_OK(bd_media_verify_unread(cat, tb, &cs, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup_set_drives(cat, sd, 8, &nd), cat);
+    e = set_drive(sd, nd, 1, tb);
+    CHECK(e && e->files == 3 && e->files_unread == 0);
+    for (int i = 0; i < nd; i++) CHECK(sd[i].media_id != ta);
+    bd_catalog_close(cat);
+    bd_test_hw_read = no_disk_known;
+}
+
 /* ---- The drive test ---------------------------------------------------- */
 
 #define MB (1024 * 1024)
@@ -406,6 +531,7 @@ int main(void)
     printf("working in %s\n", base);
 
     test_counts();
+    test_same_disk();
     test_drive_test();
 
     if (failures) {

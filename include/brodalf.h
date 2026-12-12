@@ -1175,6 +1175,23 @@ typedef struct {
 
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out);
 
+/* For choosing which drive to back up to, from what bd_backup_preview
+ * found for it (every backup root, pv): of the files a backup to it would
+ * copy, about how many fit in its room past the space kept free, taken in
+ * the order a backup copies them (one that does not fit waits, and smaller
+ * ones after it still go); and of them, the files short of the copies you
+ * want (bd_target) to which a copy there adds one that counts: the drive
+ * counts, and none of the file's copies that count is on its disk. With
+ * the free space unknown, only files too big for its file system are taken
+ * not to fit. Reads only. */
+typedef struct {
+    int64_t files_fit;
+    int64_t bytes_fit;
+    int64_t files_short;     /* of files_to_copy, short of the goal, and a copy there counts */
+    int64_t files_short_fit; /* of those, the ones that fit */
+} bd_backup_fit_info;
+bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out);
+
 /* The mass-change check of bd_backup_preview over every drive at once: of
  * the files the drives hold, how many changed or are gone since (*mass: a
  * quarter or more, of at least 50). A scan runs it to warn before any
@@ -1381,6 +1398,12 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
  * shared by other disks, BD_ERR_EXISTS if it is set up for this catalog.
  * Nothing is changed. */
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id);
+/* Before a disk at root is set up as a new drive: a drive already set up
+ * (not marked lost or broken, not an extra place) on the same physical
+ * disk, as BD_SQL_DISK tells it (two partitions or folders of one disk).
+ * Copies on the two would count as one. Its id, with its label in label;
+ * 0 when there is none or the disk cannot be told. Reads only. */
+int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_t cap);
 /* Before a disk at root is set up as a new drive called label: the known
  * drives it may be, wiped or reformatted, most likely first (up to max in
  * ids; returns how many). First the one bd_media_match_disk gives, then,
@@ -1800,8 +1823,12 @@ typedef struct {
      * catalog, so a later run knows it without scanning). */
     int uncounted;
     /* Another drive on the same physical disk (two partitions of one disk):
-     * its label, "" if none. Copies on both count as one. */
+     * its label, "" if none, and its id, 0 if none; the one set up first
+     * when there are more. Copies on both count as one. A drive whose
+     * same_disk_id is less than its own was set up after that one, so a
+     * backup to it adds no copy that counts for files that one holds. */
     const char *same_disk_as;
+    int64_t same_disk_id;
     /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
      * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
     int drive_test;
@@ -2133,8 +2160,12 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
 /* Which drives make up each full copy, for naming them: a file's good
  * copies on drives that count are ranked, those read back first, then by
  * drive (oldest drive first), and full copy k is on the drives that hold
- * some file's k-th copy. So a file's k-th copy is read back when it has k
- * copies read back, as bd_backup_sets counts them. out gets one entry for
+ * some file's k-th copy. Copies count by disk, as in bd_backup_sets: of a
+ * file's copies on two drives on one physical disk (two partitions) only
+ * one is ranked (the one read back, else the oldest drive's), so a drive
+ * is never named for a copy its disk already gave. So a file's k-th copy
+ * is read back when it has k copies read back, as bd_backup_sets counts
+ * them. out gets one entry for
  * each set and drive, ordered by set and then drive, up to cap; *n how
  * many. */
 typedef struct {

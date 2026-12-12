@@ -353,6 +353,12 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     return sqlite3_column_type(q, col) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, col);
 }
 
+/* SQL: o is another drive, not marked lost or broken, on the same physical
+ * disk as the drive m (two partitions of one disk). */
+#define SAME_DISK_OTHER                                                                                          \
+    "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive'"                                  \
+    " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
+
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The four
  * totals over a drive's copies are given as SQL: the full list counts
  * them, a lookup of one drive's name and state does not. */
@@ -370,11 +376,11 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " m.secondary, COALESCE(m.limit_bytes,0), m.hide_names,"                                                      \
     " " OLDEST_UNREAD ","                                                                                        \
     " COALESCE((SELECT u.why FROM temp.uncounted u WHERE u.media_id=m.id),0),"                                    \
-    " (SELECT o.label FROM media o WHERE o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL"                  \
-    "   AND m.kind='drive' AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id") " ORDER BY o.label LIMIT 1),"        \
+    " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
     " (SELECT CASE WHEN t.seed IS NOT NULL THEN 'written' ELSE t.result END FROM media_test t"                    \
     "   WHERE t.media_id=m.id),"                                                                                 \
-    " " UNREAD ", " OLDEST_READ                                                                                  \
+    " " UNREAD ", " OLDEST_READ ","                                                                              \
+    " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1)"                                 \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -431,6 +437,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.hide_names = sqlite3_column_int(q, 39);
         info.uncounted = sqlite3_column_int(q, 41);
         info.same_disk_as = sqlite3_column_type(q, 42) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 42);
+        info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
         const char *test = (const char *)sqlite3_column_text(q, 43);
         info.drive_test = !test ? BD_DRIVE_TEST_NONE
                           : !strcmp(test, "written") ? BD_DRIVE_TEST_WAITING

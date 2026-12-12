@@ -1141,6 +1141,23 @@ is plugged in.
 when every live file, as the last scan found it, has at least k good copies
 that count. A new or changed file lowers every one until it is backed up
 again. The GUI shows one bar per full copy, up to N.
+`bd_backup_set_drives` names the drives each full copy is on. It ranks a
+file's copies by disk, as the counts do: of two drives on one physical disk
+(two partitions) only one copy is ranked, the one read back, else the
+oldest drive's, so a partition whose disk already gave a file its copy is
+never named for a further full copy (critique 0.22.0, 2).
+`bd_media_info.same_disk_id` names the drive set up first on the same disk;
+the window shows a drive set up after it as "Same disk as ..." in amber,
+and `bd_media_same_disk` lets it ask before a second partition is set up.
+
+`bd_backup_fit` takes what `bd_backup_preview` found for one drive and
+works out, in the order a backup copies, about how many of those files fit
+in the room past the space kept free, and how many files short of the
+target would get a copy there that counts (the drive counts and none of the
+file's counting copies is on its disk). The window's verdict names the
+drive that helps the most such files, then the one where most fits, and
+says what fits when not all of it does; after a backup that ran out of
+room it offers only a drive that helps (critique 0.22.0, 3 and 13).
 
 `bd_list_pending` lists what the next backup would copy, for one drive (or
 extra place) or, with no drive, every file short of the target, with its

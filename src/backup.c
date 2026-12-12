@@ -2768,6 +2768,87 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     return BD_OK;
 }
 
+bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!pv || pv->files_to_copy <= 0) return BD_OK;
+    if (roots_left_out(cat, 0, "pv_out", NULL, NULL, NULL, NULL) < 0) return bd_fail_db(cat, "list the backup roots left out");
+    bd_target t;
+    bd_target_get(cat, &t);
+    char *root = bd_connected_root(cat, media_id);
+    int64_t max_file = bd_drive_file_limit(cat, media_id, root);
+    int drive_sealed = bd_media_encrypted(cat, media_id), holes_kept = drive_keeps_holes(root);
+    free(root);
+    /* The room past what is kept free; -1 unknown (then only files too
+     * big for the file system are left out). */
+    int64_t room = pv->free_bytes < 0 ? -1 : pv->free_bytes - pv->reserve_bytes;
+    if (pv->nothing_fits || (room >= 0 && room <= 0)) room = 0;
+    /* Whether a copy here counts at all (not an extra place, not lost or
+     * broken, not on a backup root's disk), and its disk. */
+    int counts = 0;
+    char disk[300] = "";
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT (SELECT COUNT(*) FROM (SELECT ?1 AS media_id) x WHERE " BD_SQL_COUNTS("x") "), " BD_SQL_DISK("?1"),
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "work out what fits on the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        counts = sqlite3_column_int(q, 0) > 0;
+        snprintf(disk, sizeof(disk), "%s", sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
+    }
+    sqlite3_finalize(q);
+    /* Each file a backup to it copies, in the order it copies them
+     * (starred files, then those with no copy that counts, then the
+     * smaller before the bigger): its
+     * size as stored there, and whether it is short of the copies you want
+     * with none of its copies that count on this drive's disk, so a copy
+     * here is one more that counts (?6 copies, ?7 places, ?8 the disk). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
+                           "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
+                           " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
+                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here, size FROM ("
+                           " SELECT n.id AS nid, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
+                           " " BD_SQL_MARKED("stars", "n") " AS star,"
+                           " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
+                           "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes,"
+                           " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp,"
+                           " (SELECT COUNT(DISTINCT " BD_SQL_PLACE("m") ") FROM copies c JOIN media m ON m.id=c.media_id"
+                           "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS pl,"
+                           " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c")
+                           "   AND " BD_SQL_DISK("c.media_id") "=?8) AS here"
+                           " FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
+                           " WHERE" TODO_WHERE ") ORDER BY star DESC, cp>0, size, nid",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "work out what fits on the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, 0);
+    sqlite3_bind_int64(q, 3, 0);
+    sqlite3_bind_int64(q, 4, max_file);
+    sqlite3_bind_int(q, 5, drive_sealed);
+    sqlite3_bind_int(q, 6, t.copies);
+    sqlite3_bind_int(q, 7, t.places);
+    sqlite3_bind_text(q, 8, disk, -1, SQLITE_STATIC);
+    sqlite3_bind_int(q, 9, holes_kept);
+    sqlite3_bind_int(q, 10, counts);
+    /* As the backup goes: a file that would eat into the space kept free
+     * waits, and smaller ones after it are still copied. */
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        int64_t need = sqlite3_column_int64(q, 0), size = sqlite3_column_int64(q, 3);
+        int big = sqlite3_column_int(q, 1), is_short = sqlite3_column_int(q, 2);
+        if (need < 0) need = 0;
+        out->files_short += is_short;
+        if (big || (room >= 0 && need > room)) continue;
+        if (room >= 0) room -= need;
+        out->files_fit++;
+        out->bytes_fit += size;
+        out->files_short_fit += is_short;
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx)
 {
     sqlite3_stmt *q;

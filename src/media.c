@@ -811,6 +811,33 @@ static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *medi
     return *media_id ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s is not one of your drives", root);
 }
 
+int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_t cap)
+{
+    if (label && cap) label[0] = '\0';
+    bd_drive_hw hw;
+    int rc = bd_test_hw_read ? bd_test_hw_read(root, &hw) : bd_drive_hw_identity(root, &hw);
+    if (rc != 0) return 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH h(model, serial, disk_bytes, volume_serial) AS (SELECT ?1, ?2, ?3, ?4)"
+                           " SELECT m.id, m.label FROM media m, h WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0"
+                           " AND " BD_SQL_VOL_KEY("h") " IS NOT NULL AND " BD_SQL_VOL_KEY("h") "=" BD_SQL_DISK("m.id")
+                           " ORDER BY m.id LIMIT 1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_text(q, 1, hw.model, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 2, hw.serial, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, hw.disk_bytes > 0 ? hw.disk_bytes : 0);
+    sqlite3_bind_text(q, 4, hw.volume_serial, -1, SQLITE_STATIC);
+    int64_t id = 0;
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        id = sqlite3_column_int64(q, 0);
+        if (label && cap) snprintf(label, cap, "%s", sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
+    }
+    sqlite3_finalize(q);
+    return id;
+}
+
 int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
 {
     if (media_id) *media_id = 0;

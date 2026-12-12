@@ -77,6 +77,7 @@ static const char *SCHEMA_SQL =
     "  size INTEGER NOT NULL,"
     "  mtime_ns INTEGER NOT NULL,"
     "  first_seen_ms INTEGER NOT NULL,"
+    "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
     "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
     "CREATE TABLE IF NOT EXISTS media("
     "  id INTEGER PRIMARY KEY,"
@@ -702,6 +703,29 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
         else if (bd_exec(cat, ADD[i].add) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     }
+    /* Before 0.23.0 nothing said which version of a file was current most
+     * recently: a file put back to earlier contents reuses that earlier
+     * (lower-numbered) version, so "the newest version number" was not "the
+     * last good one" and a restore could bring back contents already thrown
+     * away. versions.current_seq counts, per file, each time a version
+     * becomes current; the triggers keep it whoever changes the file, an
+     * older BRODALF included. What was current at the upgrade counts as the
+     * most recent so far. */
+    if (sqlite3_prepare_v2(cat->db, "SELECT current_seq FROM versions LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
+        sqlite3_finalize(probe);
+    else if (bd_exec(cat, "ALTER TABLE versions ADD COLUMN current_seq INTEGER;"
+                          " UPDATE versions SET current_seq=1 WHERE id IN (SELECT current_version_id FROM nodes"
+                          " WHERE current_version_id IS NOT NULL)") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
+    if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS versions_current AFTER UPDATE OF current_version_id ON nodes"
+                     " WHEN NEW.current_version_id IS NOT NULL AND NEW.current_version_id IS NOT OLD.current_version_id"
+                     " BEGIN UPDATE versions SET current_seq=(SELECT COALESCE(MAX(current_seq),0)+1 FROM versions"
+                     " WHERE node_id=NEW.id) WHERE id=NEW.current_version_id; END;"
+                     "CREATE TRIGGER IF NOT EXISTS versions_current_new AFTER INSERT ON nodes"
+                     " WHEN NEW.current_version_id IS NOT NULL"
+                     " BEGIN UPDATE versions SET current_seq=(SELECT COALESCE(MAX(current_seq),0)+1 FROM versions"
+                     " WHERE node_id=NEW.id) WHERE id=NEW.current_version_id; END;") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */
     if (bd_exec(cat, "UPDATE media SET lost_why='broken' WHERE retired_ms IS NOT NULL AND lost_why IS NULL") != 0)

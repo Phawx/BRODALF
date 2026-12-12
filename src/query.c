@@ -170,7 +170,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            " COALESCE((SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' LIMIT 1),"
                            "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
-                           "   WHERE v.node_id=n.id AND c.state='ok' ORDER BY v.version_no DESC LIMIT 1)),"
+                           "   WHERE v.node_id=n.id AND c.state='ok' ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1)),"
                            " n.mtime_ns, COALESCE((SELECT mtime_ns FROM versions WHERE id=n.current_version_id),0),"
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
                            "   JOIN media m ON m.id=c.media_id WHERE c.version_id=n.current_version_id AND c.state='ok'"

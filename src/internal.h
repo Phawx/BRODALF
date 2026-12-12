@@ -291,15 +291,22 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_RESTORABLE(vid)                                                                         \
     "EXISTS(SELECT 1 FROM copies rc WHERE rc.version_id=" vid " AND rc.state='ok' AND (" BD_SQL_USABLE("rc") \
     " OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=rc.media_id)))"
+/* SQL: ORDER BY terms for versions v, the one current most recently first.
+ * A file put back to earlier contents makes that earlier, lower-numbered
+ * version current again, so the version number alone is not the order in
+ * which the contents were current. Versions from before current_seq was
+ * kept fall back to their number. */
+#define BD_SQL_RECENT_FIRST(v) "COALESCE(" v ".current_seq,0) DESC, " v ".version_no DESC"
 /* SQL: the version of node n a restore brings back, the latest backed-up
- * state: the current version if it can be restored from, else the newest
- * other version that can (its newest contents were never backed up, as
- * when ransomware or a bad edit changed it after the last backup), else
- * the current version. */
+ * state: the current version if it can be restored from, else the other
+ * version that can and was current most recently (its newest contents were
+ * never backed up, as when ransomware or a bad edit changed it after the
+ * last backup; a version thrown away before then is not brought back),
+ * else the current version. */
 #define BD_SQL_RESTORE_VERSION(n)                                                                      \
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
-    "  ORDER BY ov.version_no DESC LIMIT 1), " n ".current_version_id) END)"
+    "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \

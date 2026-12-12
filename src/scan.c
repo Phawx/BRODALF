@@ -255,6 +255,53 @@ int64_t bd_source_at(bd_catalog *cat, const char *folder)
     return same;
 }
 
+static char *root_path(const char *folder);
+
+bd_status bd_drive_root_check(bd_catalog *cat, const char *folder)
+{
+    char *full = root_path(folder);
+    root_keys k;
+    if (!full || !keys_of(full, &k)) {
+        free(full);
+        return BD_ERR_NOMEM;
+    }
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE active<>0 ORDER BY id", -1, &q, NULL) != SQLITE_OK) {
+        keys_free(&k);
+        free(full);
+        return bd_fail_db(cat, "source lookup");
+    }
+    bd_status s = BD_OK;
+    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+        const char *other = (const char *)sqlite3_column_text(q, 0);
+        root_keys o;
+        if (!other || !keys_of(other, &o)) { s = BD_ERR_NOMEM; break; }
+        if (keys_same(&k, &o))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        "%s is the backup root %s itself, so it cannot be a backup drive: its copies would be lost with the "
+                        "files they back up, and every scan would find them. Choose a drive or folder outside your backup "
+                        "roots; nothing was set up",
+                        folder, other);
+        else if (keys_inside(&k, &o))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        "%s is inside the backup root %s, so it cannot be a backup drive: its copies would be lost with the "
+                        "files they back up, and every scan would find them. Choose a drive or folder outside your backup "
+                        "roots; nothing was set up",
+                        folder, other);
+        else if (keys_inside(&o, &k))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        "%s holds the backup root %s, so it cannot be a backup drive: its copies would be lost with the files "
+                        "they back up, and every scan would find them. Choose a drive or folder outside your backup roots; "
+                        "nothing was set up",
+                        folder, other);
+        keys_free(&o);
+    }
+    sqlite3_finalize(q);
+    keys_free(&k);
+    free(full);
+    return s;
+}
+
 bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_id)
 {
     return bd_source_add_ex(cat, folder, out_id, NULL);

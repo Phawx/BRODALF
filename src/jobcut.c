@@ -123,6 +123,7 @@ static char *marker_text(bd_catalog *cat, size_t *len)
     put_field(&t, cat->uuid);
     put(&t, "\n", 1);
     for (size_t i = 0; i < cat->n_jobs_cut; i++) put_job(&t, &cat->jobs_cut[i]);
+    for (size_t i = 0; i < cat->n_jobs_ended; i++) put_job(&t, &cat->jobs_ended[i].job);
     for (size_t i = 0; i < cat->n_jobs_running; i++) put_job(&t, &cat->jobs_running[i].job);
     if (t.failed) {
         free(t.s);
@@ -173,19 +174,17 @@ static void note_failure(bd_catalog *cat, int removing)
                   cat->job_path);
 }
 
-/* The folder is not flushed after the marker goes while what the job did
- * waits to be saved, on purpose. Such a job ends (bd_job_finish) before
- * the catalog that has what it did is saved, and that save, in the same
- * folder, makes the removal last with it (POSIX: the save's rename
- * flushes the folder; Windows: NTFS's log or the FAT volume flushed
- * whole). A flush here would make it last before that save: a power cut
- * in between would lose what the job did and also the one thing that
- * says so. Where no save follows (it failed), a cut soon after may leave
- * the marker, and the next open says the job was cut short, which for
- * what was not saved it was. A job whose results were saved before it
- * ended, or that changed nothing (made_last), has no save to wait for:
- * its marker's removal is made to last at once, or a cut could bring the
- * marker back and the next open say a job that finished was cut short. */
+/* A job whose results wait to be saved when it ends stays named in the
+ * marker until a save has them (bd_jobs_saved): a crash, a kill or a power
+ * cut between the job's end and that save leaves the marker, and the next
+ * open says the job was cut short, which for what was not saved it was
+ * (critique 0.22.0, 7: the marker used to go before the save). Once the
+ * save is done, or for a job whose results were saved before it ended or
+ * that changed nothing, the marker's removal is made to last at once
+ * (made_last), or a cut could bring it back and the next open say a job
+ * that finished was cut short. A catalog closed with no save after the
+ * job (bd_jobs_close) lets the marker go without that: a cut soon after
+ * may leave it, and the next open then says the job was cut short. */
 static void remove_marker(bd_catalog *cat, int made_last)
 {
     bd_stat_t st;
@@ -207,7 +206,7 @@ static void remove_marker(bd_catalog *cat, int made_last)
 static void write_marker(bd_catalog *cat, int made_last)
 {
     if (!cat->job_path) return;
-    if (!cat->n_jobs_running && !cat->n_jobs_cut) {
+    if (!cat->n_jobs_running && !cat->n_jobs_cut && !cat->n_jobs_ended) {
         remove_marker(cat, made_last);
         return;
     }
@@ -291,10 +290,55 @@ void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last)
     jobs_lock(cat);
     for (size_t i = 0; i < cat->n_jobs_running; i++) {
         if (cat->jobs_running[i].id != job_id) continue;
+        struct bd_job_running ended = cat->jobs_running[i];
         memmove(&cat->jobs_running[i], &cat->jobs_running[i + 1], (cat->n_jobs_running - i - 1) * sizeof(cat->jobs_running[0]));
         cat->n_jobs_running--;
+        /* What it did waits to be saved: it stays in the marker until then
+         * (the marker, which names the same jobs, is left as it is). Out
+         * of memory: it leaves the marker now, as before. */
+        if (!made_last && cat->job_path) {
+            struct bd_job_running *more = realloc(cat->jobs_ended, (cat->n_jobs_ended + 1) * sizeof(*more));
+            if (more) {
+                cat->jobs_ended = more;
+                cat->jobs_ended[cat->n_jobs_ended++] = ended;
+                break;
+            }
+        }
         write_marker(cat, made_last);
         break;
+    }
+    jobs_unlock(cat);
+}
+
+size_t bd_jobs_ended(bd_catalog *cat)
+{
+    if (!cat) return 0;
+    jobs_lock(cat);
+    size_t n = cat->n_jobs_ended;
+    jobs_unlock(cat);
+    return n;
+}
+
+void bd_jobs_saved(bd_catalog *cat, size_t ended)
+{
+    if (!cat || !ended) return;
+    jobs_lock(cat);
+    if (ended > cat->n_jobs_ended) ended = cat->n_jobs_ended;
+    if (ended) {
+        memmove(&cat->jobs_ended[0], &cat->jobs_ended[ended], (cat->n_jobs_ended - ended) * sizeof(cat->jobs_ended[0]));
+        cat->n_jobs_ended -= ended;
+        write_marker(cat, 1);
+    }
+    jobs_unlock(cat);
+}
+
+void bd_jobs_close(bd_catalog *cat)
+{
+    if (!cat) return;
+    jobs_lock(cat);
+    if (cat->n_jobs_ended) {
+        cat->n_jobs_ended = 0;
+        write_marker(cat, 0);
     }
     jobs_unlock(cat);
 }
@@ -363,10 +407,12 @@ void bd_jobs_read(bd_catalog *cat)
 void bd_jobs_free(bd_catalog *cat)
 {
     free(cat->jobs_running);
+    free(cat->jobs_ended);
     free(cat->jobs_cut);
     cat->jobs_running = NULL;
+    cat->jobs_ended = NULL;
     cat->jobs_cut = NULL;
-    cat->n_jobs_running = cat->n_jobs_cut = 0;
+    cat->n_jobs_running = cat->n_jobs_cut = cat->n_jobs_ended = 0;
     if (cat->jobs_lock) bd_mutex_free(cat->jobs_lock);
     cat->jobs_lock = NULL;
     free(cat->job_path);

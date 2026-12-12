@@ -372,6 +372,23 @@ On the person's yes (`brodalf-cli drive ... --new`, `--wiped NAME` or
 as `BRODALF.media.damaged` (`.damaged-2` and on: never over a file), never
 deleted, and the setup goes on as for a disk with none.
 
+Setting up a drive refuses a folder that is a backup root, is inside one
+or holds one (`bd_drive_root_check`, active roots only): its copies would
+be lost with the files they back up, and every scan would find them. An
+extra place is not checked this way, since a synced folder may well sit
+inside a backup root such as the home folder. On the command line,
+`drive` on a folder whose ID file already reads as a drive of this
+catalog (`bd_media_at`) says it already is that drive and that there is
+nothing to do, or names the drive and how to rename it when another name
+was given; `--wiped` is offered only for a folder with no ID file, when
+the name asked for is taken (critique 0.22.0, 5 and 28). On Linux a
+drive set up on a RAM disk (tmpfs) gets a note that everything on it is
+gone at the next restart.
+
+Marking an extra place lost or broken changes no count of copies, since
+its copies never counted; `drive-lost` says so instead of saying files are
+left with one copy fewer.
+
 Copies carry the original file's modified time, and so do restored files
 (the catalog's time for that version). The time recorded for a copy is
 always the one read back from the drive after it was renamed into place, so
@@ -517,6 +534,15 @@ the same way (one that cannot be opened to write, read-only or in use,
 counts as it is), and one the disk does not confirm is counted as failed
 and compared again next time. A file whose size or time changed since the scan
 is read again, and its new version is recorded and copied.
+
+A drive (or extra place) where the fit check finds that nothing more fits,
+because it is full or at its limit, is still looked at for copies already
+there whole: each file waiting for it whose usual path on the drive holds
+a file the catalog does not know, with the hash of the version being
+backed up, is adopted as above instead of being counted as no room
+(`adopt_unknown_at_place`, critique 0.22.0, 7: a backup whose catalog save
+was lost left whole copies that the next backup, finding the drive full,
+never took in). Nothing on the drive is removed or replaced.
 
 Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
 against the hash, synced, and only then renamed into place, so a failed
@@ -854,21 +880,22 @@ read back, compressing or uncompressing a drive, the drive test; not a
 scan, which is simply run again), `<catalog file>.job` beside the catalog
 names it (`src/jobcut.c`). It is written to `<catalog file>.job.brodalf-tmp`,
 flushed and renamed into place as each job starts, rewritten as each of
-several ends and removed when the last one ends, however it ended, so
-only a power cut, a crash or the program being ended leaves it. A marker
+several ends and removed when the last one has ended, however it ended,
+and what they did is saved, so only a power cut, a crash or the program being ended leaves it. A marker
 that cannot be written or removed never stops a job; it is logged once.
-When the last job ends with results not saved yet, the folder is not
-flushed after the marker is removed: the save of those results, in the
-same folder, makes the removal last with it (POSIX: its rename flushes
-the folder; Windows: NTFS's log, or a FAT volume flushed whole). Flushed
-at once, a power cut between the job's end and the save would lose its
-results and the marker that says so; unflushed, where the save fails, a
-cut soon after may say a job was cut short whose results were indeed not
-saved. When nothing waits to be saved (the job saved its results itself,
-as the drive test does, or changed nothing), no save follows, so the
+A job that ends with results not saved yet stays named in the marker
+until a save has them (`bd_jobs_saved`, from `bd_catalog_save`): a crash,
+the program being ended or a power cut between the job's end and that
+save leaves the marker, and the next open says the job was cut short,
+which for what was not saved it was (critique 0.22.0, 7: the marker used
+to go before the save, so a crash there lost the results and said
+nothing). Once the save is done, and for a job whose results were saved
+before it ended (as the drive test's are) or that changed nothing, the
 removal is made to last at once (`bd_removal_lasts`: the folder flushed;
 on Windows on FAT the volume whole, on a share the server's), and a cut
-later never says a job finished was cut short. A scan leaves the marker
+later never says a job finished was cut short. A catalog closed with no
+save after a job (one whose save failed, which was said) removes the
+marker without that flush. A scan leaves the marker
 and its `.job.brodalf-tmp` alone, as the catalog's own files (with
 `.lock` and `.saving`), when the catalog is in a backup root.
 UTF-8 text, lines ending in `\n`:
@@ -1136,7 +1163,10 @@ like any other, but they never count toward the copies wanted or the full
 copies (`BD_SQL_COUNTS` leaves secondary media out), and no "which drive
 would help" suggestion points at one. `bd_place_status_get` says, from the
 catalog, how many starred files are there as they are now, what is
-waiting, what would go past the limit and the space used.
+waiting, what would go past the limit and the space used. It counts the
+waiting files in the order a backup copies them (files with no copy that
+counts first, then smallest first), so what it says would go past the
+limit is what a backup then leaves waiting (critique 0.22.0, 9).
 
 ## Compressing a drive
 

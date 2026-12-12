@@ -542,6 +542,14 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
         free(path);
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog as \"%s\"", root, mf.label);
     }
+    /* Not in a backup root, nor holding one (critique 0.22.0, 28). */
+    if (!secondary) {
+        bd_status inside = bd_drive_root_check(cat, root);
+        if (inside != BD_OK) {
+            free(path);
+            return inside;
+        }
+    }
     if (state != 1) {
         free(path);
         return fail_id_file(cat, root, state);
@@ -861,6 +869,20 @@ int bd_media_id_damaged(bd_catalog *cat, const char *root)
     int state = bd_media_file_state(path, &mf);
     free(path);
     return state == -1 ? 1 : state == 0 ? 0 : -1;
+}
+
+int bd_media_at(bd_catalog *cat, const char *root, int64_t *media_id)
+{
+    if (media_id) *media_id = 0;
+    char *path;
+    if (bd_media_file_path(cat, root, &path) != BD_OK) return -1;
+    bd_media_file mf;
+    int state = bd_media_file_state(path, &mf);
+    free(path);
+    if (state == 1) return 0;
+    if (state != 0) return -1;
+    if (media_id) *media_id = bd_media_id_for_uuid(cat, mf.media_uuid);
+    return 1;
 }
 
 bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_out)

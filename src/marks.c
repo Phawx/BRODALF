@@ -345,12 +345,16 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
         sqlite3_finalize(q);
     }
     /* Every starred file, whether it is there, in the order a backup
-     * takes them, so the limit is applied the same way. */
+     * takes them (backup.c: those with no copy that counts anywhere first,
+     * then the smaller before the bigger), so the limit is applied the
+     * same way (critique 0.22.0, 9: it went by node id). */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.size, EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'),"
                            " " BD_SQL_MARKED("encrypt_paths", "n")
                            " FROM nodes n JOIN versions v ON v.id=n.current_version_id"
-                           " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("stars", "n") " ORDER BY n.id",
+                           " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("stars", "n") " ORDER BY"
+                           " EXISTS(SELECT 1 FROM copies oc WHERE oc.version_id=v.id AND oc.state='ok' AND " BD_SQL_COUNTS("oc") "),"
+                           " v.size, n.id",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the starred files");
     sqlite3_bind_int64(q, 1, media_id);

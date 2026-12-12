@@ -4317,6 +4317,21 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "folder can be in only one backup root. Stop backing up %p first, or choose another folder",
      N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A "
         L"folder can be in only one backup root. Stop backing up %ls first, or choose another folder.")},
+    {"%p is the backup root %p itself, so it cannot be a backup drive: its copies would be lost with the files they "
+     "back up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up",
+     N_(L"%ls is the backup root %ls itself, so it cannot be a backup drive: its copies would be lost with the files "
+        L"they back up, and every scan would find them. Choose a drive or folder outside your backup roots. Nothing was "
+        L"set up.")},
+    {"%p is inside the backup root %p, so it cannot be a backup drive: its copies would be lost with the files they "
+     "back up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up",
+     N_(L"%ls is inside the backup root %ls, so it cannot be a backup drive: its copies would be lost with the files "
+        L"they back up, and every scan would find them. Choose a drive or folder outside your backup roots. Nothing was "
+        L"set up.")},
+    {"%p holds the backup root %p, so it cannot be a backup drive: its copies would be lost with the files they back "
+     "up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up",
+     N_(L"%ls holds the backup root %ls, so it cannot be a backup drive: its copies would be lost with the files they "
+        L"back up, and every scan would find them. Choose a drive or folder outside your backup roots. Nothing was set "
+        L"up.")},
     {"%p is a link to %p. BRODALF does not follow links: add %p instead",
      N_(L"%ls is a link to %ls. BRODALF does not follow links: add %ls instead.")},
     {"%p is a link that leads nowhere", N_(L"%ls is a link that leads nowhere.")},

@@ -554,8 +554,11 @@ static void test_jobs_cut(void)
     CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\tDrive D\t") != NULL);
     free(text);
     copy_file(marker, aside);
-    /* Ended: gone. */
+    /* Ended, with what it did not saved yet: still named until the save
+     * that has it (critique 0.22.0, 7). Saved: gone. */
     bd_job_finish(cat, j, "done", 0, 0, 0);
+    CHECK(exists(marker));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(!exists(marker));
     bd_catalog_close(cat);
 
@@ -583,6 +586,11 @@ static void test_jobs_cut(void)
     free(text);
     copy_file(marker, aside);
     bd_job_finish(cat, r, "done", 0, 0, 0);
+    CHECK(exists(marker));
+    text = (char *)slurp(marker, &n);
+    CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\trestore\t") != NULL);
+    free(text);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(exists(marker));
     text = (char *)slurp(marker, &n);
     CHECK(text && strstr(text, "\tbackup\t") != NULL && strstr(text, "\trestore\t") == NULL);
@@ -625,6 +633,8 @@ static void test_jobs_cut(void)
     bd_job_finish(cat, j1, "done", 0, 0, 0);
     CHECK(exists(marker));
     bd_job_finish(cat, j2, "done", 0, 0, 0);
+    CHECK(exists(marker));
+    REQUIRE_OK(bd_catalog_save(cat), cat);
     CHECK(!exists(marker));
     bd_catalog_close(cat);
     copy_file(aside, marker);
@@ -655,10 +665,14 @@ static void test_jobs_cut(void)
     w.aside = NULL;
     bd_check_stats cs;
     REQUIRE_OK(bd_media_check(cat, d, &cs, quiet, NULL), cat);
-    CHECK(w.calls > 0 && w.seen_marker && !exists(marker));
+    CHECK(w.calls > 0 && w.seen_marker);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!exists(marker));
     w.calls = w.seen_marker = 0;
     REQUIRE_OK(bd_media_verify(cat, d, 0, &cs, quiet, NULL), cat);
-    CHECK(w.calls > 0 && w.seen_marker && !exists(marker));
+    CHECK(w.calls > 0 && w.seen_marker);
+    REQUIRE_OK(bd_catalog_save(cat), cat);
+    CHECK(!exists(marker));
     bd_catalog_set_progress(cat, NULL, NULL);
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);
@@ -728,8 +742,10 @@ static void test_jobs_cut(void)
     CHECK(text && strncmp(text, "BRODALF jobs running", 20) == 0 && strstr(text, "\tcheck\t") != NULL);
     free(text);
     bd_job_finish(cat, j, "done", 0, 0, 0);
-    CHECK(!exists(marker));
+    /* Closed with no save after it: it goes then, as before. */
+    CHECK(exists(marker));
     bd_catalog_close(cat);
+    CHECK(!exists(marker));
 
 #ifndef _WIN32
     /* A real crash: the process ends in the middle of a job. */
@@ -748,6 +764,28 @@ static void test_jobs_cut(void)
     bd_remove(at("c/db.brodalf.lock"));
     REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
     CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "drive test") == 0 && strcmp(jc.media_label, "Drive E") == 0);
+    bd_catalog_job_cut_seen(cat);
+    bd_catalog_close(cat);
+    CHECK(!exists(marker));
+
+    /* The process ends after the job ended but before the save that has
+     * what it did: the marker is still there, and the next open says so
+     * (critique 0.22.0, 7; it used to go before the save). */
+    fflush(NULL);
+    pid = fork();
+    if (pid == 0) {
+        bd_catalog *child = NULL;
+        if (bd_catalog_open(path, &child) != BD_OK) _exit(2);
+        int64_t cj = bd_job_start(child, "backup", d);
+        bd_job_finish(child, cj, "done", 1, 0, 1);
+        _exit(0);
+    }
+    status = 0;
+    waitpid(pid, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    bd_remove(at("c/db.brodalf.lock"));
+    REQUIRE_OK(bd_catalog_open(path, &cat), NULL);
+    CHECK(bd_catalog_job_cut(cat, &jc) == 1 && strcmp(jc.kind, "backup") == 0 && strcmp(jc.media_label, "Drive D") == 0);
     bd_catalog_job_cut_seen(cat);
     bd_catalog_close(cat);
     CHECK(!exists(marker));

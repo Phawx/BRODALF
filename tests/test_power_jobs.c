@@ -177,11 +177,13 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     REQUIRE_OK(bd_media_init(cat, at("dt/drive"), "Stick", 0, &drive), cat);
     bd_backup_stats bs;
-    /* A job whose results wait to be saved leaves its marker's removal to
-     * that save. */
+    /* A job whose results wait to be saved stays in its marker until that
+     * save (here the one that copies the catalog to the drive as the backup
+     * ends), and then the marker's removal is made to last (critique
+     * 0.22.0, 7). */
     long removals = bd_test_removals_made_last;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
-    CHECK(bd_test_removals_made_last == removals && !there(at("dt/c.brodalf.job")));
+    CHECK(bd_test_removals_made_last == removals + 1 && !there(at("dt/c.brodalf.job")));
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_test_free_bytes = 3 * 1024 * 1024 + 4096;
     bd_test_drive_test_file_bytes = 1024 * 1024;

@@ -83,6 +83,11 @@ struct bd_catalog {
      * (NULL if the system gave none: then unlocked). */
     struct bd_job_running *jobs_running;
     size_t n_jobs_running;
+    /* Jobs that ended while what they did waited to be saved: still named
+     * in the marker until a save of the catalog has it (critique 0.22.0,
+     * 7), oldest first. */
+    struct bd_job_running *jobs_ended;
+    size_t n_jobs_ended;
     bd_job_cut *jobs_cut;
     size_t n_jobs_cut;
     struct bd_mutex *jobs_lock;
@@ -611,10 +616,20 @@ void bd_job_finish(bd_catalog *cat, int64_t job_id, const char *status, int64_t 
  * lock is held; bd_jobs_free as it is freed (the marker stays). */
 void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int64_t media_id, const char *detail,
                          int64_t started_ms);
-/* made_last: nothing of what the job did waits to be saved, so a marker
- * removed is made to last at once (bd_removal_lasts); otherwise the next
- * save makes its removal last with what the job did (jobcut.c). */
+/* made_last: nothing of what the job did waits to be saved, so the job
+ * leaves the marker at once (a marker removed is made to last,
+ * bd_removal_lasts); otherwise it stays named there until the catalog is
+ * saved (bd_jobs_saved), so a crash or a power cut between the job's end
+ * and that save is told when the catalog next opens (jobcut.c). */
 void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last);
+/* A save of the catalog: how many ended jobs wait for one as it starts
+ * (bd_jobs_ended), and once it succeeded, those leave the marker
+ * (bd_jobs_saved). */
+size_t bd_jobs_ended(bd_catalog *cat);
+void bd_jobs_saved(bd_catalog *cat, size_t ended);
+/* The catalog closes without a save after them: the ended jobs leave the
+ * marker as before (their removal not made to last). */
+void bd_jobs_close(bd_catalog *cat);
 void bd_jobs_read(bd_catalog *cat);
 void bd_jobs_free(bd_catalog *cat);
 

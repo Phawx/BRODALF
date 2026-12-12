@@ -920,7 +920,7 @@ brodalf-cli encrypted-folders family.brodalf          # what is encrypted, and w
 
 brodalf-cli drive family.brodalf G:\ "Grey Vault" --encrypt --hide-names   # names on it are hidden too
 brodalf-cli compress family.brodalf E:\ on            # Windows' own file compression for the copies on E:
-brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read files in use from a shadow copy
+brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read files in use from a shadow copy (Windows only)
 
 brodalf-cli backup  family.brodalf --plugged          # every drive of the database that is plugged in
 brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then back up (by name: where it was last seen)
@@ -955,8 +955,11 @@ names.
 
 Options may come anywhere, also before the database, and `--help` (or
 `-h`) after a command shows what that command takes. A mistyped command or
-option is refused with the nearest match, and an option the command does
-not take with the ones it does. Before a step that cannot easily be undone
+option is refused with the nearest match, an option the command does
+not take with the ones it does, and words after the last one a command
+takes (often a name with spaces not put in quotes) are refused too, exit
+1, with nothing done. A database given after the drive or folder instead
+of right after the command is named, with the command as it should be. Before a step that cannot easily be undone
 (forgetting deleted files, marking a drive lost, a new recovery key over
 the old one), a command asks you to type `yes`; without a terminal it does
 nothing unless given `--yes`. Sizes are counted as Windows Explorer
@@ -973,7 +976,9 @@ fails at once. With `--recovery-key`,
 the recovery key is asked for, or read from `BRODALF_RECOVERY_KEY`. Without
 a terminal or either variable, as in a task you schedule, a backup copies
 what needs no passphrase and says what it left (exit 2); a wrong one backs
-up nothing (exit 1). A restore asks for the passphrase before it starts,
+up nothing (exit 1). So `encrypt-database ... on` says, when it is done,
+that from then on a script or scheduled task needs `BRODALF_PASSPHRASE`
+set. A restore asks for the passphrase before it starts,
 when files are only on encrypted copies, and lets you try three times;
 Enter leaves those files out.
 
@@ -993,6 +998,15 @@ links lead outside the backup roots, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
 yet. `brodalf-cli help` lists every command and these codes; run with no
 arguments, it names only the few commands most people need.
+
+`drive` on a folder that already is a drive of the database says so and
+does nothing (with another name it says how to rename the drive); it
+refuses a folder that is a backup root, is inside one or holds one, since
+its copies would be lost with the files they back up. On Linux, a drive
+on a RAM disk (tmpfs) is set up with a note that everything on it is gone
+when the computer restarts, and `--shadow-copy` notes that it works only
+on Windows. `drive-lost` on an extra place says that no file has fewer
+copies that count, since its copies never counted.
 
 Two drives may share a name from before names had to differ. `drives`
 then shows each one's ID, and `--id` with the name says which one is

@@ -117,7 +117,7 @@ expect(0, "scan", "scan", cat)
 expect(0, "set up a drive", "drive", cat, drive, "Alpha")
 expect(0, "backup", "backup", cat, drive)
 before = reports()
-expect(1, "the same drive set up twice", "drive", cat, drive, "Alpha2", err="already set up")
+expect(1, "the same drive set up twice", "drive", cat, drive, "Alpha2", err="already is the drive \"Alpha\"")
 if reports() != before:
     bad("setting up a drive twice saved an error report")
 

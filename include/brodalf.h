@@ -380,6 +380,13 @@ bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_source
 /* The backup root whose folder this is, however it is spelled or reached
  * (a link, a mapped drive), stopped or not; 0 if none. */
 int64_t bd_source_at(bd_catalog *cat, const char *folder);
+/* A backup drive is never a backup root, inside one or holding one (as a
+ * home folder that is backed up would hold it): its copies would be lost
+ * with the files they back up. BD_ERR_EXISTS, with a message naming the
+ * root, or BD_OK. Stopped roots do not count. bd_media_init refuses such
+ * a folder for a drive; an extra place may be inside a backup root (a
+ * Dropbox folder in the home folder). */
+bd_status bd_drive_root_check(bd_catalog *cat, const char *folder);
 /* The same; *is_new gets 1 when a new root was added, 0 when the folder
  * was a root already. */
 bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_source_id, int *is_new);
@@ -1381,6 +1388,13 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root);
  * file at root is damaged so, 0 if it reads, -1 if there is none or it
  * cannot be told. Changes nothing. */
 int bd_media_id_damaged(bd_catalog *cat, const char *root);
+/* Whether the folder root already is a drive or extra place of this
+ * catalog: 1 when its drive ID file for this catalog reads, with *media_id
+ * (may be NULL) the drive it names (0 when the catalog does not know that
+ * drive, as with an older copy of the catalog); 0 when it has none; -1
+ * when one is there but does not read (bd_media_id_damaged) or it cannot
+ * be told. Changes nothing. */
+int bd_media_at(bd_catalog *cat, const char *root, int64_t *media_id);
 /* On the person's yes only (set the disk up again: as a new drive,
  * bd_media_init, or as the drive it was, wiped, bd_media_erased): the
  * damaged ID file at root is moved aside, as BRODALF.media.damaged (or

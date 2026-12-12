@@ -949,6 +949,35 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
     return adopted;
 }
 
+/* A drive with no room for a file may already hold a whole copy of it at
+ * its usual place that the catalog does not know: written by a backup
+ * whose catalog was never saved after it (a crash, a power cut). Taken in
+ * as dest_prepare would take it in, so it counts and its room is not
+ * wanted again, instead of staying on the drive unknown to every command
+ * (critique 0.22.0, 7). Only exactly this version, at a place no copy the
+ * catalog knows has, is taken; it is kept in found, recorded once flushed.
+ * 1 if adopted (or keeping it failed: counted), 0 if not. Nothing on the
+ * drive is touched. */
+static int adopt_unknown_at_place(backup_sql *sq, bd_store *store, const uint8_t *key, const backup_item *it,
+                                  found_list *found, bd_backup_stats *stats)
+{
+    char *main_rel = bd_sprintf("%s/%s%s", it->source_name, it->rel, key ? BD_SEALED_SUFFIX : "");
+    char *main_disk = main_rel ? on_drive(store, main_rel) : NULL;
+    int adopted = 0;
+    bd_remote_stat st;
+    if (main_disk && store->ops->stat(store, main_disk, &st) == 0 && !path_claimed(sq, store->media_id, main_disk)) {
+        int read_back = 0;
+        if (drive_file_is(store, main_disk, key, it->hash, &read_back)) {
+            const char *shown = store->hide_names ? it->orig : main_rel;
+            if (found_add(found, it->version_id, 0, main_disk, &st, key != NULL, read_back, 1, shown) != 0) stats->files_failed++;
+            adopted = 1;
+        }
+    }
+    free(main_rel);
+    free(main_disk);
+    return adopted;
+}
+
 static int has_good_copy(bd_catalog *cat, int64_t version_id, int64_t media_id)
 {
     sqlite3_stmt *q;
@@ -2324,6 +2353,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     }
                 }
                 if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) continue;
+                /* No room, but maybe there already, unknown (critique 0.22.0, 7). */
+                if ((fit == DRIVE_FULL || fit == OVER_LIMIT) && adopt_unknown_at_place(&sql, d->store, key, it, &d->found, &stats[k]))
+                    continue;
                 if (fit == TOO_BIG_FOR_FS) {
                     /* Planned out: never read, never half written. */
                     if (!d->too_big_said++) {

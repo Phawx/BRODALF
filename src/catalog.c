@@ -432,6 +432,8 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
     bd_wipe(cat->key, sizeof(cat->key));
     bd_secret_unlock(cat->key, sizeof(cat->key));
     remove_work_files(cat);
+    /* Before the lock goes: the marker is this catalog's to change. */
+    if (owns_lock) bd_jobs_close(cat);
     if (owns_lock && cat->lock) bd_catalog_lock_release(cat->lock, cat->lock_path);
     bd_jobs_free(cat);
     free(cat->path);
@@ -1301,7 +1303,13 @@ bd_status bd_catalog_save_all(bd_catalog *cat)
 bd_status bd_catalog_save(bd_catalog *cat)
 {
     if (!cat || !cat->db) return BD_ERR_INVALID;
-    if (!bd_catalog_unsaved(cat)) return BD_OK;
+    /* Jobs that ended before this save leave the marker of jobs running
+     * once it is done (jobcut.c). */
+    size_t ended = bd_jobs_ended(cat);
+    if (!bd_catalog_unsaved(cat)) {
+        bd_jobs_saved(cat, ended);
+        return BD_OK;
+    }
     bd_media_record_catalog_copies(cat);
     char v[32];
     snprintf(v, sizeof(v), "%lld", (long long)(bd_catalog_revision(cat) + 1));
@@ -1334,6 +1342,7 @@ bd_status bd_catalog_save(bd_catalog *cat)
         cat->saved_changes = at;
         cat->failure_noted = 0;
         cat->quiet_saved = quiet_at;
+        bd_jobs_saved(cat, ended);
     }
     return s;
 }

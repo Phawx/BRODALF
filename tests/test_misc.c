@@ -945,6 +945,14 @@ static bd_catalog *reopen(bd_catalog *cat)
     return cat;
 }
 
+static int count_damaged_conflict(void *ctx, const bd_conflict_info *c)
+{
+    int *n = ctx;
+    n[0]++;
+    if (c->damaged) n[1]++;
+    return 0;
+}
+
 /* Item 10: what a bit-rot scan finds is kept in the catalog until the
  * user accepts it or a scan finds the file right again. */
 static void test_bitrot_kept(void)
@@ -964,6 +972,18 @@ static void test_bitrot_kept(void)
     damaged_seen l = list_damaged(u.cat);
     CHECK(l.n == 1 && strcmp(l.rel, "a.txt") == 0 && l.found_ms > 0);
     int64_t first_found = l.found_ms;
+    /* Restored in place, the damaged file is in the way, and the list of
+     * files left alone says it is the damaged one (critique 0.21.0, 13). */
+    {
+        bd_restore_opts ro;
+        memset(&ro, 0, sizeof(ro));
+        bd_restore_stats rs;
+        REQUIRE_OK(bd_restore_ex(u.cat, u.src, NULL, at("src"), &ro, &rs, quiet, NULL), u.cat);
+        CHECK(rs.files_conflict == 1 && rs.files_restored == 0);
+        int dmg[2] = {0, 0};
+        REQUIRE_OK(bd_list_restore_conflicts(u.cat, count_damaged_conflict, dmg), u.cat);
+        CHECK(dmg[0] == 1 && dmg[1] == 1);
+    }
 
     /* Still listed after closing and opening again, and after a plain scan
      * (which does not read files whose size and time are unchanged). */

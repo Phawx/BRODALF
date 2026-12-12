@@ -336,6 +336,10 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_ux_020
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_ux_020.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-ux-020)
+            # The command line's findings from the critique of 0.21.0, part A.
+            add_test(NAME cli_critique_021a
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_021a.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-021a)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

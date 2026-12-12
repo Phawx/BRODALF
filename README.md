@@ -426,7 +426,9 @@ it; one that is there already is never written over. A copy that cannot
 be written does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
-changed at once, BRODALF stops and asks first, since that is what
+changed at once, and no drive holds their new contents yet, BRODALF stops
+and asks first (edits already backed up to another drive do not count, so
+a drive kept away from home does not trip it when it comes back), since that is what
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when; if the changes are
 yours, **Back up these changes** in that list goes ahead. **Back up
@@ -583,6 +585,19 @@ message is up (and when you come back to BRODALF after closing it), and
 then reads the drive as if just plugged in. The command line says the same
 and does nothing with it (exit code 4), and no copy on it is marked missing.
 Drive names are kept unique.
+After a wiped drive is set up again, its next backup writes each file's
+current version at its own plain path again; an older version whose copy
+went with the wipe is listed at its `.versions` name, still missing.
+Nothing on the drive is overwritten. On the command line, a folder where a
+drive was last seen but that holds no BRODALF folder of this database (a
+wiped or reformatted drive) says which drive that was and gives the
+`drive ... --wiped "NAME"` command, and so does the refusal of a name that
+another drive has.
+
+On Linux, as on Windows, a drive folder on the same file system as your
+files counts as the same disk (its file system UUID, read from
+`/dev/disk/by-uuid`, is its volume serial); where no UUID can be read, the
+disk's serial number and model are used as before.
 
 **Testing a drive** checks that it holds what it says. Some drives, mostly
 cheap USB sticks and memory cards, say they are bigger than they are and
@@ -941,10 +956,10 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 2 | done, with problems to look at: files not read, copied or restored, encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
-| 5 | many files changed at once and nothing was backed up (look at them, then use `--accept-changes`) |
+| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2) |
 
 A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, and `need` and `at-risk` when a
@@ -964,16 +979,42 @@ takes the folder it is plugged in at, and says the drive by its name. One
 that takes a backup root and a path apart also takes the file as the lists
 print it (`root/folder/file`, one argument). `restore --path` takes it
 that way too, or a path inside `--root`; a path in more than one root
-restores nothing and lists them. A restore of one backup root (or of
-`--root`, or one path) puts the files straight into the destination, in
-their folders; of several, each root in a folder of its own name there.
-The command says which before it starts.
+restores nothing and lists them. A restore of `--root`, or of everything
+when there is one backup root, puts the files straight into the
+destination, in their folders. With several roots, each root's files go
+into a folder of its own name there, also for one `--path ROOT/PATH`
+without `--root`, so one destination never holds two layouts. To put a
+file back at its own place, give its root's folder with `--root`:
+`restore family.brodalf ~/Documents --root Documents --path Letters/a.txt`.
+The command says which before it starts, and warns when the destination is
+inside a backup root but is not the file's own place (what is restored
+there would be backed up again as new files), with that command.
+
+On the command line, `scan --bitrot` lists each damaged file with the
+restore command that puts its good copy back. Nothing is overwritten, so
+move the damaged file aside first (or add `--keep-both` to put the good
+copy beside it); a restore that finds the damaged file in the way says
+that it is the damaged one.
 A number that is not one (`verify_days abc`, `largest 10x`) is refused,
 never saved as another number; `reserve_mb` also takes a size (`2GB`).
 `recovery-key` on a database that has one asks before replacing it
 (`--yes` without a terminal), since the old key stops working.
 `recover` says when a newer copy of the database is on a drive it was not
-given, or which drives it could not look at, and what an older copy lacks.
+given, or which drives it could not look at, and what an older copy lacks;
+given one copy file, it reads that copy's revision and save time from the
+copy, and the passphrase command it prints after `--recovery-key` names the
+new database.
+A drive name that is no drive's and no folder (a typo) is refused with
+exit code 1 and the nearest name ("did you mean"); exit code 4 is for a
+drive that is not plugged in.
+While a backup runs, its progress line starts with the drive's name (or
+how many drives at once) and names the file being copied; when it ends,
+the full-copy bars (as `sets` shows them) follow.
+`need` and `at-risk` count apart the files in folders set to be encrypted
+that wait for the passphrase: plugging in a drive alone backs none of them
+up. A restore plan takes copies that need no passphrase first, while it is
+not entered, and a restore asks for it only for the files that only
+encrypted copies plugged in hold.
 
 ## Speed
 

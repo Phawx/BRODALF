@@ -64,9 +64,14 @@ line beside its buttons up to date with `bd_backup_preview` for every
 plugged-in drive: what `bd_backup` would copy, how much, and whether it
 fits. It reads only the catalog and the drive's free space. The preview also
 counts the files whose copy on the drive is good and how many of them
-changed or were deleted since (moves aside); a quarter or more of at least
+changed or were deleted since (moves aside); a changed file counts only
+while its contents now have no good copy on any drive (not an extra place
+or a drive marked lost), so a drive kept away from home is not tripped by
+edits already backed up to the others; a quarter or more of at least
 50 is `mass_change`, and the GUI then asks before backing up, with a list
-of the changed files (`bd_list_changed`). The GUI also asks before a backup
+of the changed files (`bd_list_changed`). The command line's `backup` to
+several drives leaves out only the drives it trips for, says which and
+why, and backs up the others (exit 2); exit 5 when it trips for every drive. The GUI also asks before a backup
 when nothing has been scanned yet, and says after a stopped scan that a
 backup works from what the scans so far found.
 
@@ -188,7 +193,14 @@ the disk; Stop between files flushes and names what was written, and a full
 or read-only disk found at the flush stops the restore. `bd_restore_version`
 restores one version of one file. A
 restore plan orders the drives a restore needs, plugged-in ones first, then
-by how many files each covers. Restoring as of a date was taken out in
+by how many files each covers; while the passphrase is not entered, copies
+that need none come first at each of those two steps, and each step counts
+the files only an encrypted copy covers (`bd_restore_step.files_sealed`), so
+the passphrase is asked for those alone. A file found in the way of a
+restore is checked against what a bit-rot scan read
+(`bd_conflict_info.damaged`), so the list says when it is the damaged one.
+A destination is compared with the backup roots as a full path, so a
+relative one inside a root is warned about too. Restoring as of a date was taken out in
 0.7.0.
 
 ## Files in use
@@ -478,7 +490,11 @@ already at the path that the catalog does not know about is adopted if its
 hash matches (for example after a crash before the catalog was saved), or,
 if it is an earlier version of the file that has no copy on the drive (the
 file changed since that crash), adopted as that version's copy, the new
-version going alongside; otherwise it is left alone. A copy left alongside
+version going alongside; otherwise it is left alone. When nothing is at
+the path but the catalog has an older version's copy recorded there as
+missing (a drive wiped and set up again with `--wiped`), that record is
+moved to the older version's `.versions` name, still missing, and the
+current version is written at the path (critique 0.21.0, 8). A copy left alongside
 is adopted the same way when it is the version being backed up (an earlier
 version's copy left alongside is not looked for). It is read as a check
 reads a copy, what the system cached of it dropped first, so a copy adopted
@@ -1217,6 +1233,11 @@ out on request (`FlushCacheSupported` false) is warned of in the log when
 it is set up or plugged in, since a power cut or pulling it out right
 after a backup can lose its last copies. That reading is not kept in the
 database (`bd_drive_hw.cache_no_flush`).
+On Linux the volume serial is the file system's UUID, found by matching the
+folder's device number against `/dev/disk/by-uuid` (critique 0.21.0, 16), so
+two folders on one file system count as one disk as they do on Windows;
+model and serial come from `/sys/dev/block`, and a folder with neither
+reading has no identity, as before.
 The drive's identity stays the `BRODALF.media` UUID; a serial number that
 changes under the same UUID is logged. The disk each backup root is on
 (`root_disks`, so a drive on that disk does not count) is read only as far

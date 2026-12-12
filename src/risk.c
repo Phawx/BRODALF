@@ -121,6 +121,15 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
             stats->old_versions_short = sqlite3_column_int64(q, 3);
         }
         sqlite3_finalize(q);
+        /* Those that wait for the passphrase on any drive. */
+        if (bd_catalog_has_passphrase(cat) && !cat->have_key) {
+            if (sqlite3_prepare_v2(cat->db, FILES_CTE "SELECT COUNT(*) FROM r WHERE " BD_SQL_MARKED("encrypt_paths", "r"), -1, &q,
+                                   NULL) != SQLITE_OK)
+                return bd_fail_db(cat, "count files waiting for the passphrase");
+            bind_target(q, &t, source_id);
+            if (sqlite3_step(q) == SQLITE_ROW) stats->files_need_passphrase = sqlite3_column_int64(q, 0);
+            sqlite3_finalize(q);
+        }
         if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM sources WHERE active<>0 AND COALESCE(last_scan_ms,0)=0 AND (?1=0 OR id=?1)",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "count backup roots not scanned yet");

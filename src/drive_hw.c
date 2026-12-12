@@ -17,7 +17,8 @@
  * USB enclosures often do not pass SMART through; the note says so.
  * bd_drive_hw_identity stops after the size: no health is read.
  *
- * Linux (for tests and curiosity): model, vendor, serial and size from sysfs.
+ * Linux (for tests and curiosity): model, vendor, serial and size from sysfs,
+ * and the file system's UUID (from /dev/disk/by-uuid) as the volume serial.
  */
 #include "brodalf.h"
 #include "internal.h"
@@ -449,6 +450,7 @@ int bd_drive_volume_key(const char *root, char *out, size_t cap)
 }
 
 #elif defined(__linux__)
+#include <dirent.h>
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
@@ -466,14 +468,43 @@ static int read_sys(const char *dir, const char *name, char *out, size_t cap)
     return out[0] ? 0 : -1;
 }
 
+/* The UUID of the file system on block device dev, as udev lists it in
+ * /dev/disk/by-uuid: the volume's serial number, as Windows gives one, so
+ * that two folders on one volume of a disk that does not tell its own
+ * serial number are told to be on one disk (critique 0.21.0, 16). Nothing
+ * where there is no such list (no udev, as in a container) or the file
+ * system is not on a block device of its own (tmpfs, overlay, a btrfs
+ * subvolume): two such folders are then told apart as before. */
+static void read_fs_uuid(dev_t dev, char *out, size_t cap)
+{
+    out[0] = '\0';
+    DIR *d = opendir("/dev/disk/by-uuid");
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        char path[PATH_MAX];
+        struct stat bs;
+        snprintf(path, sizeof(path), "/dev/disk/by-uuid/%s", e->d_name);
+        if (stat(path, &bs) == 0 && S_ISBLK(bs.st_mode) && bs.st_rdev == dev && strlen(e->d_name) < cap) {
+            snprintf(out, cap, "%s", e->d_name);
+            for (char *c = out; *c; c++)
+                if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
+            break;
+        }
+    }
+    closedir(d);
+}
+
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
 {
     hw_clear(hw);
     struct stat st;
     if (stat(root, &st) != 0) return -1;
+    read_fs_uuid(st.st_dev, hw->volume_serial, sizeof(hw->volume_serial));
     char link[128], dev[PATH_MAX];
     snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev));
-    if (!realpath(link, dev)) return -1;
+    if (!realpath(link, dev)) return hw->volume_serial[0] ? 0 : -1;
     char probe[PATH_MAX + 16];
     snprintf(probe, sizeof(probe), "%s/partition", dev);
     struct stat ps;
@@ -487,7 +518,7 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     if (read_sys(dev, "size", size, sizeof(size)) == 0) hw->disk_bytes = strtoll(size, NULL, 10) * 512;
     snprintf(hw->bus, sizeof(hw->bus), "%s", strstr(dev, "/usb") ? "USB" : strstr(dev, "/nvme") ? "NVMe" : strstr(dev, "/ata") ? "SATA" : "");
     snprintf(hw->note, sizeof(hw->note), "SMART health is read on Windows");
-    return hw->model[0] || hw->serial[0] ? 0 : -1;
+    return hw->model[0] || hw->serial[0] || hw->volume_serial[0] ? 0 : -1;
 }
 
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)

@@ -222,10 +222,11 @@ static void test_drive_hw(void)
     }
     bd_catalog_close(cat);
 #else
-    /* Elsewhere: a description only where the system gives one. */
+    /* Elsewhere: a description only where the system gives one (the
+     * disk's own, or the file system's UUID as the volume's serial). */
     int rc = bd_drive_hw_read(base, &hw);
     print_hw(base, rc, &hw);
-    CHECK(rc == -1 || hw.model[0] || hw.serial[0]);
+    CHECK(rc == -1 || hw.model[0] || hw.serial[0] || hw.volume_serial[0]);
     CHECK(bd_drive_hw_read("/no/such/folder", &hw) == -1);
 #endif
 }

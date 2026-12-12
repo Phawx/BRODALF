@@ -661,6 +661,19 @@ bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, v
     return n ? BD_OK : BD_ERR_NOT_FOUND;
 }
 
+bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t *saved_ms)
+{
+    *revision = -1;
+    *saved_ms = 0;
+    bd_stat_t st;
+    if (!path || bd_stat(path, &st) != 0 || !st.is_file) return BD_ERR_NOT_FOUND;
+    const char *name = path + strlen(path);
+    while (name > path && name[-1] != '/' && name[-1] != '\\') name--;
+    *revision = copy_revision(name);
+    *saved_ms = st.mtime_ns / 1000000;
+    return BD_OK;
+}
+
 int bd_path_is_drive_copy(const char *path)
 {
     if (!path) return 0;

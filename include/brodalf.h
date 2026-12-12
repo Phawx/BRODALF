@@ -109,6 +109,12 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
  * to try the next older one when the newest will not open. */
 bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, void *ctx);
 
+/* One copy file given by itself (recover from a copy): its revision from
+ * its name as bd_find_catalog_revisions reads it (-1 when the name is not
+ * a copy's), and its modified time. BD_ERR_NOT_FOUND when there is no file
+ * there. */
+bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t *saved_ms);
+
 /* Read the whole catalog copy at path (one on a drive) through, as opening
  * it would, without keeping it: BD_OK if it reads, BD_ERR_FORMAT if it is
  * damaged or not a catalog, BD_ERR_PASSPHRASE if it is encrypted and cat
@@ -170,6 +176,9 @@ bd_status bd_catalog_save_all(bd_catalog *cat);
  * a drive carries it in its name, and copies are never overwritten, so a
  * drive keeps every revision it was given. */
 int64_t bd_catalog_revision(bd_catalog *cat);
+/* When the open database was last saved (ms since 1970), as it says
+ * itself; 0 for one last saved by an older BRODALF. */
+int64_t bd_catalog_saved_ms(bd_catalog *cat);
 
 /* Close without saving, remove the working copy (if any) and the lock. */
 void bd_catalog_close(bd_catalog *cat);
@@ -1092,6 +1101,10 @@ typedef struct {
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.
+     * A changed file counts only while its contents now have no good copy
+     * on any drive: one a backup to another drive took in since is not
+     * counted, so a drive kept away from home does not trip it for edits
+     * already backed up at home.
      * A large share at once is what ransomware encrypting the folders
      * looks like, in place or to new names with the originals deleted:
      * show the list (bd_list_changed_on_media) before backing that up. A
@@ -1185,7 +1198,7 @@ typedef int (*bd_pending_fn)(void *ctx, const bd_pending_info *info);
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total);
 
 /* The files counted in held_changed: the drive holds an older version
- * than the file's contents now, or the file is gone from its folder and
+ * than the file's contents now and no drive holds those yet, or the file is gone from its folder and
  * not yet acknowledged (deleted set; version_now and size_now are then
  * its last version, and changed_ms when that was first seen). */
 typedef struct {
@@ -1438,13 +1451,16 @@ typedef struct {
     int64_t have_size;      /* -1: a folder is there */
     int64_t have_mtime_ns;
     int64_t version_id;     /* the version it was going to put there, to restore it elsewhere (bd_restore_version) */
+    int damaged;            /* 1: the file there is the one a bit-rot scan found damaged (its checksum is
+                             * the one the scan read): moving it aside and restoring again repairs it */
 } bd_conflict_info;
 typedef int (*bd_conflict_fn)(void *ctx, const bd_conflict_info *info);
 bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ctx);
 
 /* Which drives a restore needs, in the order to plug them in: drives that
  * are already plugged in first, then each drive that holds the most of
- * what is still missing. Drives marked lost or broken are left out. With
+ * what is still missing; while the passphrase is not entered, copies that
+ * need none come before encrypted ones at each of those two steps. Drives marked lost or broken are left out. With
  * dest_root given, a file counts as already there only when an earlier
  * run of this restore compared it by checksum (and its size and modified
  * time have not changed since); any other file already where one goes is
@@ -1459,6 +1475,8 @@ typedef struct {
     int connected;
     int64_t files;         /* files this drive supplies in the plan */
     int64_t bytes;
+    int64_t files_sealed;  /* of files, those that need the passphrase, which is not
+                            * entered: no copy that needs none is planned for them */
 } bd_restore_step;
 
 typedef int (*bd_restore_step_fn)(void *ctx, const bd_restore_step *step);
@@ -1644,7 +1662,7 @@ typedef struct {
     char bus[32];            /* "USB", "SATA", "NVMe", ... */
     int64_t disk_bytes;      /* the whole disk, not just this volume */
     char volume_name[64];
-    char volume_serial[16];  /* "1A2B-3C4D" */
+    char volume_serial[40];  /* "1A2B-3C4D" (Windows), the file system UUID (Linux) */
     char filesystem[32];
     int smart;               /* 1 when health data was read */
     char health[16];         /* "good", "warning", "failing", or "" */
@@ -2083,6 +2101,11 @@ typedef struct {
     /* Of files_at_risk, those with all the copies they need whose drives are
      * set as kept in fewer places than the goal (same_place). */
     int64_t files_place_only;
+    /* Of files_at_risk, those in folders set to be encrypted while the
+     * passphrase is not entered: a backup to any drive leaves them waiting
+     * for it, so what they need first is the passphrase, not a drive
+     * (critique 0.21.0, 12). 0 when it is entered or there is none. */
+    int64_t files_need_passphrase;
 } bd_risk_stats;
 
 typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);

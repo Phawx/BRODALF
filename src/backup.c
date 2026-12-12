@@ -1173,7 +1173,31 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         revive_copy(cat, store, row_copy, row_version, main_disk, row_size, row_sealed, row_hash, main_rel, 0, found);
 
     int use_main = 0;
-    if (there == 1) {
+    if (there == 1 && row_copy && row_version != it->version_id && row_missing) {
+        /* The usual place is empty and the older version's copy recorded
+         * there is known to be gone (the drive was wiped and set up again,
+         * say): the place is free, so the file's contents now go there,
+         * where anyone copying the drive by hand finds them, not under
+         * .versions (critique 0.21.0, 8). The older version's record,
+         * still missing, moves to the name it would have alongside;
+         * nothing on the drive is overwritten, moved or deleted. */
+        char *aside = alongside_path(sq, store, main_rel, row_version);
+        sqlite3_stmt *u = NULL;
+        if (aside && sqlite3_prepare_v2(cat->db, "UPDATE copies SET path_on_media=?1 WHERE id=?2 AND state='missing'", -1, &u,
+                                        NULL) == SQLITE_OK) {
+            sqlite3_bind_text(u, 1, aside, -1, SQLITE_STATIC);
+            sqlite3_bind_int64(u, 2, row_copy);
+            if (sqlite3_step(u) == SQLITE_DONE && sqlite3_changes(cat->db) == 1) {
+                use_main = 1;
+                row_copy = 0;
+            }
+        }
+        sqlite3_finalize(u);
+        free(aside);
+    }
+    if (use_main) {
+        /* As above. */
+    } else if (there == 1) {
         if (row_copy && row_version != it->version_id) {
             /* The catalog says another version's copy is here, but it is
              * gone from the drive. Keep the record, to be marked missing if
@@ -2521,6 +2545,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 #define HELD_CTE                                                                                        \
     "WITH h AS (SELECT v.node_id AS nid, MAX(v.version_no) AS vno FROM copies c"                        \
     " JOIN versions v ON v.id=c.version_id WHERE (?1=0 OR c.media_id=?1) AND c.state='ok' GROUP BY v.node_id)"
+/* SQL: the contents node n has now have a good copy on some drive (not an
+ * extra place, nor a drive marked lost or broken): a backup to any drive
+ * since the change took it in. Such a change is not counted toward a
+ * drive's mass change (critique 0.21.0, 6): a drive kept away from home
+ * comes back to many ordinary edits, all of them already on the drives at
+ * home. Only a change no backup has taken in yet, as since the last
+ * backup (or found by the last scan), is what ransomware would look like. */
+#define CURRENT_BACKED_UP(n)                                                                              \
+    "EXISTS(SELECT 1 FROM copies bc JOIN media bm ON bm.id=bc.media_id WHERE bc.version_id=" n ".current_version_id" \
+    " AND bc.state='ok' AND bm.secondary=0 AND bm.retired_ms IS NULL)"
 
 /* The same check over every drive at once, for a scan to warn while the
  * user can still look, before any backup. */
@@ -2530,7 +2564,7 @@ bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_cha
     *mass = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           HELD_CTE " SELECT COUNT(*), COALESCE(SUM(n.deleted<>0 OR hv.id IS NOT n.current_version_id),0)"
+                           HELD_CTE " SELECT COUNT(*), COALESCE(SUM(n.deleted<>0 OR (hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")),0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " WHERE n.is_dir=0 AND (n.deleted=0 OR n.deleted_ack=0) AND (?2=0 OR n.source_id=?2)"
                            " AND " BD_SQL_ACTIVE("n"),
@@ -2620,7 +2654,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
      * worked out over every drive, so a first backup to a new drive does
      * not copy encrypted files without a word. */
     if (sqlite3_prepare_v2(cat->db,
-                           HELD_CTE " SELECT COUNT(*), COALESCE(SUM(n.deleted<>0 OR hv.id IS NOT n.current_version_id),0), COALESCE(SUM(n.deleted<>0),0)"
+                           HELD_CTE " SELECT COUNT(*), COALESCE(SUM(n.deleted<>0 OR (hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")),0),"
+                           " COALESCE(SUM(n.deleted<>0),0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " WHERE n.is_dir=0 AND (n.deleted=0 OR n.deleted_ack=0) AND (?2=0 OR n.source_id=?2)"
                            " AND " BD_SQL_ACTIVE("n"),
@@ -2702,7 +2737,8 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN sources s ON s.id=n.source_id"
                            " JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " LEFT JOIN versions cv ON cv.id=n.current_version_id"
-                           " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT cv.id) OR (n.deleted<>0 AND n.deleted_ack=0))"
+                           " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT cv.id AND NOT " CURRENT_BACKED_UP("n") ")"
+                           "  OR (n.deleted<>0 AND n.deleted_ack=0))"
                            " AND " BD_SQL_ACTIVE("n")
                            " ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
@@ -4067,6 +4103,11 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
                            "SELECT source_name, rel_path, dest, want_size, want_mtime_ns, have_size, have_mtime_ns, version_id"
                            " FROM temp.restore_conflicts ORDER BY id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list restore conflicts");
+    sqlite3_stmt *dq = NULL;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT d.found_hash FROM damaged_files d JOIN versions v ON v.node_id=d.node_id WHERE v.id=?1",
+                           -1, &dq, NULL) != SQLITE_OK)
+        dq = NULL;
     while (sqlite3_step(q) == SQLITE_ROW) {
         bd_conflict_info c;
         c.source_name = (const char *)sqlite3_column_text(q, 0);
@@ -4077,9 +4118,24 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
         c.have_size = sqlite3_column_int64(q, 5);
         c.have_mtime_ns = sqlite3_column_int64(q, 6);
         c.version_id = sqlite3_column_int64(q, 7);
+        /* The file there is the one a bit-rot scan found damaged: the
+         * checksum the scan read (critique 0.21.0, 13). */
+        c.damaged = 0;
+        if (dq && c.have_size >= 0 && c.dest) {
+            sqlite3_reset(dq);
+            sqlite3_bind_int64(dq, 1, c.version_id);
+            if (sqlite3_step(dq) == SQLITE_ROW) {
+                char found[BD_HASH_HEX_LEN + 1], now[BD_HASH_HEX_LEN + 1];
+                snprintf(found, sizeof(found), "%s", (const char *)sqlite3_column_text(dq, 0));
+                int64_t size = 0;
+                c.damaged = bd_hash_file(c.dest, NULL, now, &size) == 0 && strcmp(now, found) == 0;
+            }
+            sqlite3_reset(dq);
+        }
         if (fn(ctx, &c) != 0) break;
     }
     sqlite3_finalize(q);
+    sqlite3_finalize(dq);
     return BD_OK;
 }
 
@@ -4089,7 +4145,10 @@ typedef struct {
     int64_t id;
     char *label, *kind, *location;
     int connected;
-    int used;
+    int used;        /* picked: every copy on it is in the plan */
+    int used_plain;  /* picked for its copies that need no passphrase */
+    int order;       /* when it was first picked, from 1 */
+    int64_t files, bytes, files_sealed;
 } plan_media;
 
 static int add_step_bytes(void *ctx, const bd_restore_step *st)
@@ -4180,6 +4239,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     size_t nf = 0, capf = 0;
     /* (file, medium) pairs: a good copy of the file's current version. */
     size_t *pf = NULL, *pm = NULL, np = 0, capp = 0;
+    unsigned char *psealed = NULL; /* that copy needs the passphrase, which is not entered */
 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.kind, COALESCE(trim(m.location),''),"
@@ -4191,7 +4251,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",
                            -1, &fq, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT DISTINCT media_id FROM copies WHERE version_id=? AND state='ok'", -1, &cq, NULL) !=
+        sqlite3_prepare_v2(cat->db, "SELECT media_id, MIN(encrypted) FROM copies WHERE version_id=? AND state='ok' GROUP BY media_id", -1, &cq, NULL) !=
             SQLITE_OK) {
         s = bd_fail_db(cat, "plan the restore");
         goto done;
@@ -4206,7 +4266,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         m->kind = bd_strdup((const char *)sqlite3_column_text(mq, 2));
         m->location = bd_strdup((const char *)sqlite3_column_text(mq, 3));
         m->connected = sqlite3_column_int(mq, 4);
-        m->used = 0;
+        m->used = m->used_plain = m->order = 0;
+        m->files = m->bytes = m->files_sealed = 0;
     }
 
     /* What an earlier run of this restore found there, when it was to the
@@ -4289,11 +4350,14 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                 if (a) pf = a;
                 size_t *b = realloc(pm, nc * sizeof(size_t));
                 if (b) pm = b;
-                if (!a || !b) { s = BD_ERR_NOMEM; goto done; }
+                unsigned char *c = realloc(psealed, nc);
+                if (c) psealed = c;
+                if (!a || !b || !c) { s = BD_ERR_NOMEM; goto done; }
                 capp = nc;
             }
             pf[np] = nf;
             pm[np] = mi;
+            psealed[np] = sqlite3_column_int(cq, 1) != 0 && !cat->have_key;
             np++;
             any = 1;
         }
@@ -4302,38 +4366,61 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     }
 
     /* Greedy: plugged-in drives first, then whichever drive supplies the
-     * most of what is still missing. */
+     * most of what is still missing. While the passphrase is not entered,
+     * copies that need none come first, at each of the two steps: a file
+     * on a plain drive that is plugged in is planned from there, not from
+     * an encrypted one (critique 0.21.0, 12). A drive picked for its plain
+     * copies and later for its sealed ones is one step in the plan. */
     int64_t *gain = calloc(nm ? nm : 1, sizeof(int64_t)), *gain_bytes = calloc(nm ? nm : 1, sizeof(int64_t));
     if (!gain || !gain_bytes) { free(gain); free(gain_bytes); s = BD_ERR_NOMEM; goto done; }
-    for (int pass = 0; pass < 2; pass++) {
+    int locked = !cat->have_key, picked = 0;
+    for (int pass = 0; pass < 4; pass++) {
+        int plugged_only = pass < 2, plain_only = !(pass & 1);
+        if (plain_only && !locked) continue; /* every copy can be read */
         for (;;) {
             memset(gain, 0, nm * sizeof(int64_t));
             memset(gain_bytes, 0, nm * sizeof(int64_t));
             for (size_t i = 0; i < np; i++)
-                if (!covered[pf[i]] && !media[pm[i]].used) {
+                if (!covered[pf[i]] && !media[pm[i]].used && !(plain_only && psealed[i])) {
                     gain[pm[i]]++;
                     gain_bytes[pm[i]] += fsize[pf[i]];
                 }
             size_t best = nm;
             for (size_t m = 0; m < nm; m++) {
-                if (media[m].used || !gain[m] || (pass == 0 && !media[m].connected)) continue;
+                if (media[m].used || (plain_only && media[m].used_plain) || !gain[m] ||
+                    (plugged_only && !media[m].connected))
+                    continue;
                 if (best == nm || gain[m] > gain[best]) best = m;
             }
             if (best == nm) break;
-            media[best].used = 1;
+            plan_media *b = &media[best];
+            if (plain_only) b->used_plain = 1;
+            else b->used = 1;
+            if (!b->order) b->order = ++picked;
             for (size_t i = 0; i < np; i++)
-                if (pm[i] == best) covered[pf[i]] = 1;
-            bd_restore_step step;
-            memset(&step, 0, sizeof(step));
-            step.media_id = media[best].id;
-            step.label = media[best].label ? media[best].label : "";
-            step.kind = media[best].kind ? media[best].kind : "drive";
-            step.location = media[best].location ? media[best].location : "";
-            step.connected = media[best].connected;
-            step.files = gain[best];
-            step.bytes = gain_bytes[best];
-            if (fn && fn(ctx, &step) != 0) { pass = 2; break; }
+                if (pm[i] == best && !covered[pf[i]] && !(plain_only && psealed[i])) {
+                    covered[pf[i]] = 1;
+                    if (psealed[i]) b->files_sealed++;
+                }
+            b->files += gain[best];
+            b->bytes += gain_bytes[best];
         }
+    }
+    for (int k = 1; k <= picked; k++) {
+        size_t m = 0;
+        while (m < nm && media[m].order != k) m++;
+        if (m == nm) continue;
+        bd_restore_step step;
+        memset(&step, 0, sizeof(step));
+        step.media_id = media[m].id;
+        step.label = media[m].label ? media[m].label : "";
+        step.kind = media[m].kind ? media[m].kind : "drive";
+        step.location = media[m].location ? media[m].location : "";
+        step.connected = media[m].connected;
+        step.files = media[m].files;
+        step.bytes = media[m].bytes;
+        step.files_sealed = media[m].files_sealed;
+        if (fn && fn(ctx, &step) != 0) break;
     }
     free(gain);
     free(gain_bytes);
@@ -4353,6 +4440,7 @@ done:
     free(covered);
     free(pf);
     free(pm);
+    free(psealed);
     free(prefix);
     return s;
 }
@@ -4459,10 +4547,22 @@ static int is_file_at(const char *dir, const char *rel)
     return is;
 }
 
+static int dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what);
+
 int bd_restore_dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what)
 {
     if (what) *what = NULL;
     if (!dest || !*dest) return 0;
+    /* A relative dest is compared as the folder it names: the roots are
+     * kept as full paths (critique 0.21.0, 13). */
+    char *full = bd_full_path(dest);
+    int r = dest_check(cat, source_id, full ? full : dest, what);
+    free(full);
+    return r;
+}
+
+static int dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what)
+{
     /* A backup root itself: fine when the files go back to their own
      * place in it. */
     int flat = restore_flat(cat, source_id);

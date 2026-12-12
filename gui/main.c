@@ -3831,6 +3831,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot change the folder %p", N_(L"Could not change the folder %ls")},
     {"cannot compress %p (another program may have it open)", N_(L"Could not compress %ls (another program may have it open).")},
     {"cannot uncompress %p (another program may have it open)", N_(L"Could not uncompress %ls (another program may have it open).")},
+    /* Why a drive cannot be compressed (src/compress.c cannot_why). */
+    {"This drive is encrypted. Encrypted copies look like random data, which cannot be made smaller.",
+     N_(L"This drive is encrypted. Encrypted copies look like random data, which cannot be made smaller.")},
+    {"This drive cannot compress files: it is not formatted NTFS (exFAT and FAT32 drives cannot).",
+     N_(L"This drive cannot compress files: it is not formatted NTFS (exFAT and FAT32 drives cannot).")},
     {"compressed: %n files, %n changed, %n could not be", NULL, CL_COMPRESSED},
     {"uncompressed: %n files, %n changed, %n could not be", NULL, CL_UNCOMPRESSED},
     {"\"%s\" is on a different disk than last time (serial %s, was %s %s)", N_(L"%ls is on a different disk than last time (serial %ls; it was %ls %ls).")},
@@ -5307,8 +5312,11 @@ static DWORD WINAPI worker(LPVOID arg)
 
     switch (j->kind) {
     case JOB_DRIVES: {
-        int64_t changes = bd_catalog_changes(g_cat);
         int gone = forget_missing_drives();
+        /* Those still plugged in were seen now (critique 0.22.0, 17): a
+         * reading, before what changed is counted. */
+        bd_media_seen(g_cat);
+        int64_t changes = bd_catalog_changes(g_cat);
         run_drives(j);
         /* Nothing to read again for the window: the figures stay. */
         j->unchanged = j->changed_only && !gone && !j->n_new && bd_catalog_changes(g_cat) == changes;
@@ -5335,6 +5343,16 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls done: %ls files. Since the last scan: %ls new, %ls changed, %ls moved or renamed, %ls deleted; %ls read."),
                      j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
+        /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
+        if (st.files_back)
+            say(j, TN(st.files_back, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
+                (long long)st.files_back);
+        if (st.files_same)
+            say(j, TN(st.files_same, L" %lld file is not new: it is the same as a file already backed up. It gets a copy of its own at "
+                                     L"the next backup.",
+                      L" %lld files are not new: each is the same as a file already backed up. They get copies of their own at "
+                      L"the next backup."),
+                (long long)st.files_same);
         if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
@@ -5408,6 +5426,10 @@ static DWORD WINAPI worker(LPVOID arg)
             break;
         }
         int64_t id = j->media_id;
+        /* Set up just now: the backup that follows puts the database's
+         * copy on it, one copy and not two (critique 0.22.0, 30); when no
+         * backup does, it is put there here. */
+        int copy_owed = 0;
         if (j->erased_id) {
             s = bd_media_erased(g_cat, j->erased_id, j->root);
             if (s == BD_OK) {
@@ -5415,8 +5437,9 @@ static DWORD WINAPI worker(LPVOID arg)
                 j->erased_id = 0; /* a retry must not do it again */
             }
         } else if (j->label) {
-            s = bd_media_init(g_cat, j->root, j->label, j->flags, &id);
+            s = bd_media_init(g_cat, j->root, j->label, j->flags | BD_MEDIA_COPY_LATER, &id);
             if (s == BD_OK) {
+                copy_owed = 1;
                 if (j->location && *j->location) bd_media_set_location(g_cat, id, j->location);
                 free(j->label);
                 j->label = NULL; /* a retry must not set it up again */
@@ -5430,6 +5453,7 @@ static DWORD WINAPI worker(LPVOID arg)
         if (s == BD_OK && j->set_up_full) {
             /* Nothing would fit: not backed up, which would only say the
              * drive is full; the question at the end says why. */
+            if (copy_owed) bd_catalog_copy_to_media(g_cat, id);
             wchar_t name[600];
             media_name(id, name, 600);
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls is set up, but nothing was backed up to it: it has no room past the space kept "
@@ -5442,6 +5466,7 @@ static DWORD WINAPI worker(LPVOID arg)
          * the way on, as the job ends. */
         if ((s == BD_ERR_FORMAT || s == BD_ERR_NOT_FOUND) && j->root && bd_media_id_damaged(g_cat, j->root) == 1) j->id_damaged = 1;
         if (s == BD_OK && g_stopping) s = BD_ERR_CANCELLED;
+        if (copy_owed && s == BD_ERR_CANCELLED) bd_catalog_copy_to_media(g_cat, id);
         if (s == BD_OK) {
             bd_backup_stats bs;
             memset(&bs, 0, sizeof(bs));
@@ -5455,6 +5480,10 @@ static DWORD WINAPI worker(LPVOID arg)
             s = bd_backup(g_cat, id, 0, &bs, job_log, j);
             j->log_drive = 0;
             g_job_dest[0] = 0;
+            /* The backup ended before it put the database's copy there. */
+            if (copy_owed && (s == BD_OK || s == BD_ERR_CANCELLED) && !bs.catalog_revision && !bs.catalog_damaged &&
+                !bs.catalog_copy_failed)
+                bd_catalog_copy_to_media(g_cat, id);
             j->copied = bs.files_copied;
             j->copied_to = id;
             format_bytes(bs.bytes_copied, size, 64);
@@ -5579,7 +5608,8 @@ static DWORD WINAPI worker(LPVOID arg)
             /* After its ID file was written back: every copy on it was due. */
             wchar_t name[600];
             media_name(j->media_id, name, 600);
-            swprintf(j->summary, SUMMARY_LEN, T(L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
+                                           L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
                      name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
                      cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
         } else if (j->just_written) {
@@ -5589,16 +5619,20 @@ static DWORD WINAPI worker(LPVOID arg)
             if (cs.rehashed == 0 && s == BD_OK)
                 swprintf(j->summary, SUMMARY_LEN, T(L"Checked what was just written to %ls: every copy on it had been checked already."), name);
             else
-                swprintf(j->summary, SUMMARY_LEN, T(L"Checked what was just written to %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
+                swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
+                                               L"Checked what was just written to %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
                          name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
                          cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
         } else if (cs.rehashed == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy on the drive was checked within the last %d days."), days);
         else
-            swprintf(j->summary, SUMMARY_LEN, T(L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
+                                           L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
                      (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
                      cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
-        if (cs.skipped) say(j, T(L" %lld encrypted copies need the passphrase to check."), (long long)cs.skipped);
+        if (cs.skipped)
+            say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
+                (long long)cs.skipped);
         j->n_problems = j->n_tell = cs.bad + cs.missing;
         break;
     }
@@ -5608,10 +5642,13 @@ static DWORD WINAPI worker(LPVOID arg)
         job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
         g_job_dest[0] = 0;
-        swprintf(j->summary, SUMMARY_LEN, T(L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
+        swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
+                                     L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
                  (long long)cs.copies, (long long)cs.ok, (long long)cs.bad,
                  (long long)cs.missing, cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
-        if (cs.skipped) say(j, T(L" %lld encrypted copies need the passphrase to check."), (long long)cs.skipped);
+        if (cs.skipped)
+            say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
+                (long long)cs.skipped);
         if (cs.catalog_copy == 1) say(j, T(L" The newest copy of the database on it reads fine."));
         else if (cs.catalog_copy < 0)
             say(j, T(L" The newest copy of the database on it is damaged: the next backup to it puts a new one there."));
@@ -5731,10 +5768,13 @@ static DWORD WINAPI worker(LPVOID arg)
         wchar_t room[64];
         format_bytes(zs.bytes, size, 64);
         format_bytes(zs.bytes_on_disk, room, 64);
-        swprintf(j->summary, SUMMARY_LEN, T(L"Compression %ls: %lld files; their %ls now take %ls on the drive."),
+        swprintf(j->summary, SUMMARY_LEN, TN(zs.files, L"Compression %ls: %lld file; its %ls now take %ls on the drive.",
+                                                    L"Compression %ls: %lld files; their %ls now take %ls on the drive."),
                  j->compress_on ? T(L"turned on") : T(L"turned off"), (long long)zs.files, size, room);
         if (zs.failed)
-            say(j, T(L" %lld could not be changed (another program may have them open)."), (long long)zs.failed);
+            say(j, TN(zs.failed, L" %lld could not be changed (another program may have it open).",
+                      L" %lld could not be changed (another program may have them open)."),
+                (long long)zs.failed);
         if (j->compress_on) say(j, T(L" Copies made from now on are compressed too."));
         j->n_problems = j->n_tell = zs.failed;
         break;
@@ -5935,6 +5975,10 @@ static DWORD WINAPI worker(LPVOID arg)
         swprintf(j->summary, SUMMARY_LEN, T(L"Failed: %ls"), e ? e : T(L"unknown error"));
         free(e);
     }
+    /* The drives still plugged in were seen as the job ends, not only when
+     * they were plugged in (critique 0.22.0, 17). The drives job does this
+     * as it starts. */
+    if (j->kind != JOB_DRIVES) bd_media_seen(g_cat);
     /* Which database copies went on which drives, and what plugging a
      * drive in read off it, go with the next save or the one as the
      * database closes: the copies on the drives are of the database as it
@@ -8475,8 +8519,8 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
     if (h->smart) {
         wadd(t, T(L"%lsHealth: %ls"), indent, *health ? health : T(L"unknown"));
         if (h->temperature_c >= 0) wadd(t, L", %d \x00B0" L"C", h->temperature_c);
-        if (h->power_on_hours >= 0) wadd(t, T(L", %lld hours powered on"), (long long)h->power_on_hours);
-        if (h->power_cycles >= 0) wadd(t, T(L", %lld power cycles"), (long long)h->power_cycles);
+        if (h->power_on_hours >= 0) wadd(t, TN(h->power_on_hours, L", %lld hour powered on", L", %lld hours powered on"), (long long)h->power_on_hours);
+        if (h->power_cycles >= 0) wadd(t, TN(h->power_cycles, L", %lld power cycle", L", %lld power cycles"), (long long)h->power_cycles);
         if (h->percent_used >= 0) wadd(t, T(L", %d%% worn"), h->percent_used);
         wadd(t, L"\r\n");
         if (h->reallocated_sectors > 0 || h->pending_sectors > 0 || h->uncorrectable_sectors > 0)
@@ -9039,6 +9083,34 @@ static void db_root_refresh(void)
     free(p8);
 }
 
+/* Names with ", " between them (bd_node_info.copies_on), split into the
+ * drives and the extra places among them, each the same way. *any_drive:
+ * a drive is among them. Both malloc'd, "" when none. */
+static void split_extra_places(const wchar_t *names, const drive_list *dl, wchar_t **drives, wchar_t **places, int *any_drive)
+{
+    wtext d = {NULL, 0, 0}, p = {NULL, 0, 0};
+    *any_drive = 0;
+    const wchar_t *at = names ? names : L"";
+    while (*at) {
+        const wchar_t *end = wcsstr(at, L", ");
+        size_t len = end ? (size_t)(end - at) : wcslen(at);
+        int extra = 0;
+        for (int i = 0; i < dl->n && !extra; i++) {
+            if (!dl->items[i].secondary) continue;
+            wchar_t *w = widen(dl->items[i].label);
+            extra = w && wcslen(w) == len && wcsncmp(w, at, len) == 0;
+            free(w);
+        }
+        wtext *t = extra ? &p : &d;
+        if (!extra) *any_drive = 1;
+        wadd(t, L"%ls%.*ls", t->p ? L", " : L"", (int)len, at);
+        at += len;
+        if (end) at += 2;
+    }
+    *drives = d.p ? d.p : _wcsdup(L"");
+    *places = p.p ? p.p : _wcsdup(L"");
+}
+
 static void show_detail(void)
 {
     SendMessageW(g_list, LVM_DELETEALLITEMS, 0, 0);
@@ -9095,7 +9167,24 @@ static void show_detail(void)
                  L"of it on the drive instead."));
     if (r->is_dir && r->copies_on && *r->copies_on) {
         kv_row(g_detail, KV_FACT, T(L"Copies on"), L"%ls", r->copies_on);
-        kv_row(g_detail, KV_FACT, T(L"Plugged in"), L"%ls", r->copies_plugged && *r->copies_plugged ? r->copies_plugged : T(L"None of them"));
+        /* An extra place is a folder, found or not, never "plugged in":
+         * said apart from the drives (critique 0.22.0, 30). */
+        drive_list dl = {NULL, 0, 0};
+        if (ui_reads_figures()) dl = figures_drives(0);
+        else bd_list_media_light(g_cat, drive_snap_cb, &dl);
+        wchar_t *on_d = NULL, *on_p = NULL, *now_d = NULL, *now_p = NULL;
+        int drives_on = 0, drives_now = 0;
+        split_extra_places(r->copies_on, &dl, &on_d, &on_p, &drives_on);
+        split_extra_places(r->copies_plugged, &dl, &now_d, &now_p, &drives_now);
+        if (drives_on)
+            kv_row(g_detail, KV_FACT, T(L"Plugged in"), L"%ls", now_d && *now_d ? now_d : T(L"None of them"));
+        if (on_p && *on_p)
+            kv_row(g_detail, KV_FACT, T(L"Extra places found"), L"%ls", now_p && *now_p ? now_p : T(L"None of them"));
+        free(on_d);
+        free(on_p);
+        free(now_d);
+        free(now_p);
+        free(dl.items);
     }
     if (r->ghost) {
         /* Faded: what brings it back. */
@@ -9244,7 +9333,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     wchar_t a[64], when[64];
     wadd(t, T(L"%lsWhere it stands\r\n"), indent);
     format_bytes(ms.bytes_current, a, 64);
-    wadd(t, T(L"%ls    %lld files as they are now (%ls)\r\n"), indent, (long long)ms.files_current, a);
+    wadd(t, TN(ms.files_current, L"%ls    %lld file as it is now (%ls)\r\n", L"%ls    %lld files as they are now (%ls)\r\n"), indent, (long long)ms.files_current, a);
     if (ms.files_behind) {
         format_bytes(ms.bytes_behind, a, 64);
         wadd(t, T(L"%ls    %lld changed since (%ls): only an older version is on it\r\n"), indent, (long long)ms.files_behind, a);
@@ -9276,10 +9365,14 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
     } else
         wadd(t, T(L"%ls    Its copies were never checked (Check drive...)\r\n"), indent);
     if (ms.copies_bad)
-        wadd(t, T(L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"), indent,
+        wadd(t, TN(ms.copies_bad, L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
+                      L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
+             indent,
              (long long)ms.copies_bad);
     if (ms.copies_never_read)
-        wadd(t, T(L"%ls    %lld copies were never checked since they were written (Check drive...)\r\n"), indent,
+        wadd(t, TN(ms.copies_never_read, L"%ls    %lld copy was never checked since it was written (Check drive...)\r\n",
+                      L"%ls    %lld copies were never checked since they were written (Check drive...)\r\n"),
+             indent,
              (long long)ms.copies_never_read);
     if (ms.catalog_revision) {
         format_time_ms(ms.catalog_written_ms, when, 64);
@@ -9497,6 +9590,34 @@ static void drive_form(HWND lv, const drive_snap *d)
         }
     }
 
+    if (is_drive && d->secondary && !d->lost_ms) {
+        /* What uses an extra place's space: your starred files, and what
+         * BRODALF itself puts there (critique 0.22.0, 19). */
+        bd_place_status ps;
+        memset(&ps, 0, sizeof(ps));
+        const drive_fig *g = fig_of(d->id);
+        int have = g && g->has_ps;
+        if (have) ps = g->ps;
+        else if (g_cat && !g_busy) have = bd_place_status_get(g_cat, d->id, &ps) == BD_OK;
+        if (have && ps.used_bytes > 0) {
+            kv_row(lv, KV_HEAD, T(L"What uses its space"), NULL);
+            format_bytes(ps.used_bytes, a, 64);
+            if (ps.limit_bytes > 0) {
+                format_bytes(ps.limit_bytes, b, 64);
+                kv_row(lv, KV_FACT, T(L"In all"), T(L"%ls of the %ls you allowed"), a, b);
+            } else
+                kv_row(lv, KV_FACT, T(L"In all"), T(L"%ls (no limit)"), a);
+            format_bytes(ps.used_bytes > ps.own_bytes ? ps.used_bytes - ps.own_bytes : 0, a, 64);
+            kv_row(lv, KV_FACT, T(L"Your files"), T(L"%ls: copies of starred files, older versions included"), a);
+            if (ps.own_bytes > 0) {
+                format_bytes(ps.own_bytes, a, 64);
+                kv_row(lv, KV_FACT, T(L"BRODALF's own"),
+                       T(L"%ls: copies of the database (each names every file in your backup roots), their lists and the program. "
+                         L"They count against the limit too."),
+                       a);
+            }
+        }
+    }
     if (is_drive) {
         own_fact of[5];
         int n = own_facts(d, of);
@@ -9529,8 +9650,8 @@ static void drive_form(HWND lv, const drive_snap *d)
         wtext t = {NULL, 0, 0};
         wadd(&t, L"%ls", *health ? health : T(L"unknown"));
         if (h->temperature_c >= 0) wadd(&t, L", %d \x00B0" L"C", h->temperature_c);
-        if (h->power_on_hours >= 0) wadd(&t, T(L", %lld hours powered on"), (long long)h->power_on_hours);
-        if (h->power_cycles >= 0) wadd(&t, T(L", %lld power cycles"), (long long)h->power_cycles);
+        if (h->power_on_hours >= 0) wadd(&t, TN(h->power_on_hours, L", %lld hour powered on", L", %lld hours powered on"), (long long)h->power_on_hours);
+        if (h->power_cycles >= 0) wadd(&t, TN(h->power_cycles, L", %lld power cycle", L", %lld power cycles"), (long long)h->power_cycles);
         if (h->percent_used >= 0) wadd(&t, T(L", %d%% worn"), h->percent_used);
         kv_row(lv, KV_FACT, T(L"Health"), L"%ls", t.p ? t.p : L"");
         free(t.p);
@@ -11385,7 +11506,7 @@ static void cmd_export(void)
         return;
     }
     wchar_t line[MAX_PATH * 2 + 128];
-    swprintf(line, MAX_PATH * 2 + 128, T(L"Exported %lld files to %ls."), (long long)rows, path);
+    swprintf(line, MAX_PATH * 2 + 128, TN(rows, L"Exported %lld file to %ls.", L"Exported %lld files to %ls."), (long long)rows, path);
     log_append(line);
 }
 
@@ -11932,7 +12053,7 @@ static int copy_db_to_plugged(int *failed)
  * nothing on a drive is ever overwritten or removed. Said, with how many
  * on which drive; nothing is removed. old_key 0: the copies that are not
  * encrypted; 1: those that open with the earlier passphrase. */
-typedef struct { int old_key; int64_t copies, unknown; wtext list; } earlier_ctx;
+typedef struct { int old_key, skip_unknown; int64_t copies, unknown; wtext list; } earlier_ctx;
 
 static int earlier_cb(void *ctx, const bd_media_info *m)
 {
@@ -11945,7 +12066,7 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
     if (o.measured_ms == 0 && !o.live) {
         /* Last backed up by 0.21.0 or older: its copies were never counted. */
         bd_media_status st;
-        if (bd_media_status_get(g_cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
+        if (!e->skip_unknown && bd_media_status_get(g_cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
             e->unknown++;
             wadd(&e->list, m->secondary ? T(L"\n    %ls (extra place): not counted yet, as an older BRODALF last backed up to it")
                                         : T(L"\n    %ls: not counted yet, as an older BRODALF last backed up to it"),
@@ -11965,34 +12086,56 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-static void tell_earlier_copies(int old_key)
+/* One kind of earlier copy, added to t: what it means and where they are.
+ * 1 if there were any. A drive an older BRODALF last backed up to (not
+ * counted yet) is listed only when with_unknown, so it is said once. */
+static int earlier_section(wtext *t, int old_key, int with_unknown)
 {
-    if (!g_cat || g_busy) return;
     earlier_ctx e;
     memset(&e, 0, sizeof(e));
     e.old_key = old_key;
+    e.skip_unknown = !with_unknown;
     bd_list_media(g_cat, earlier_cb, &e);
     if (!e.copies && !e.unknown) {
         free(e.list.p);
+        return 0;
+    }
+    if (t->p) wadd(t, L"\n\n");
+    if (old_key)
+        wadd(t, L"%ls", T(L"Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
+                          L"passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file name "
+                          L"in your backup roots and the drives that hold them."));
+    else
+        wadd(t, L"%ls", T(L"Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF "
+                          L"never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open "
+                          L"them and read every file name in your backup roots and the drives that hold them."));
+    if (e.copies) {
+        wadd(t, L"\n\n");
+        wadd(t, TN(e.copies, L"%lld such copy:", L"%lld such copies:"), (long long)e.copies);
+    } else
+        wadd(t, L"\n");
+    wadd(t, L"%ls", e.list.p ? e.list.p : L"");
+    free(e.list.p);
+    return 1;
+}
+
+/* which: EARLIER_OLD_KEY, EARLIER_PLAIN or both, when a new passphrase and
+ * the database file's encryption were turned on together (critique
+ * 0.22.0, 10). */
+#define EARLIER_OLD_KEY 1
+#define EARLIER_PLAIN 2
+static void tell_earlier_copies(int which)
+{
+    if (!g_cat || g_busy) return;
+    wtext t = {NULL, 0, 0};
+    int any = 0;
+    if (which & EARLIER_OLD_KEY) any |= earlier_section(&t, 1, 1);
+    if (which & EARLIER_PLAIN) any |= earlier_section(&t, 0, !any);
+    if (!any) {
+        free(t.p);
         return;
     }
-    wtext t = {NULL, 0, 0};
-    if (old_key)
-        wadd(&t, L"%ls", T(L"Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
-                           L"passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file name "
-                           L"in your backup roots and the drives that hold them."));
-    else
-        wadd(&t, L"%ls", T(L"Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF "
-                           L"never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open "
-                           L"them and read every file name in your backup roots and the drives that hold them."));
-    if (e.copies) {
-        wadd(&t, L"\n\n");
-        wadd(&t, TN(e.copies, L"%lld such copy:", L"%lld such copies:"), (long long)e.copies);
-    } else
-        wadd(&t, L"\n");
-    wadd(&t, L"%ls", e.list.p ? e.list.p : L"");
     wadd(&t, L"\n\n%ls", T(L"Removing them is up to you; BRODALF leaves them be."));
-    free(e.list.p);
     if (!t.p) return;
     /* The log has it on one line. */
     wchar_t *one = _wcsdup(t.p);
@@ -12065,6 +12208,7 @@ static int set_passphrase_ui(void)
         return 0;
     }
     wchar_t *file_why = NULL;
+    int file_was_on = bd_catalog_file_encrypted(g_cat);
     if (g_pass_catalog && bd_catalog_set_file_encrypted(g_cat, 1) != BD_OK) {
         file_why = engine_words(g_cat);
         if (!file_why) file_why = _wcsdup(T(L"unknown error"));
@@ -12136,8 +12280,8 @@ static int set_passphrase_ui(void)
     }
     /* What the change does not reach: the database copies already on the
      * drives (critique 0.21.0, 3). */
-    if (changing && g_main) tell_earlier_copies(1);
-    else if (file_on && g_main) tell_earlier_copies(0);
+    if (g_main && (changing || file_on))
+        tell_earlier_copies((changing ? EARLIER_OLD_KEY : 0) | (file_on && !file_was_on ? EARLIER_PLAIN : 0));
     if (changing && g_main) warn_old_secret(0);
     if (!changing && g_main) {
         /* Asked once, with what it means (UX review 0.19.0, 30). On Not now
@@ -14212,7 +14356,7 @@ static void settings_command(int cmd)
             log_append(on ? T(L"The database file was not encrypted: the database could not be saved.")
                           : T(L"The database file stays encrypted: the database could not be saved."));
         else if (on)
-            tell_earlier_copies(0);
+            tell_earlier_copies(EARLIER_PLAIN);
     } else if (cmd == ID_MENU_LOCK) {
         bd_catalog_lock_key(g_cat);
         log_append(T(L"Passphrase forgotten. BRODALF will ask for it again when it needs it."));
@@ -18750,7 +18894,7 @@ static void compress_drive_ui(int64_t id)
                    L"grow back to their full size, and takes about as long as reading and writing every copy there."), name);
         yes = ask_verbs(g_main, msg.p, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, T(L"Turn it off"), T(L"Leave it on")) == IDYES;
     } else if (!can) {
-        wchar_t *w = widen(why);
+        wchar_t *w = why ? core_line(why) : NULL; /* in the language shown (critique 0.22.0, 16) */
         wadd(&msg, T(L"%ls cannot be compressed. %ls"), name, w ? w : L"");
         free(w);
         MessageBoxW(g_main, msg.p, APP_NAME, MB_ICONINFORMATION);
@@ -19174,11 +19318,18 @@ static void node_menu(node_ref *r, int x, int y)
     {
         const char *mr = r->rel ? r->rel : "";
         int st = bd_starred(g_cat, r->source_id, mr), en = bd_encrypt_marked(g_cat, r->source_id, mr);
-        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-        AppendMenuW(m, MF_STRING | (st == 2 ? MF_GRAYED : 0), ID_CTX_STAR,
-                    st == 1 ? T(L"Unstar it") : st == 2 ? T(L"Starred with its folder") : T(L"Star it: also back it up to the extra places"));
-        AppendMenuW(m, MF_STRING | (en == 2 ? MF_GRAYED : 0), ID_CTX_ENCRYPT,
-                    en == 1 ? T(L"Stop encrypting it...") : en == 2 ? T(L"Encrypted with its folder") : T(L"Encrypt it on every drive..."));
+        /* Deleted from its folder: nothing new of it is backed up, so it is
+         * not offered to star or encrypt; a mark it has can still be taken
+         * off (critique 0.22.0, 30). */
+        int gone = !is_root && r->state == BD_STATE_DELETED;
+        int show_st = !gone || st == 1, show_en = !gone || en == 1;
+        if (show_st || show_en) AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+        if (show_st)
+            AppendMenuW(m, MF_STRING | (st == 2 ? MF_GRAYED : 0), ID_CTX_STAR,
+                        st == 1 ? T(L"Unstar it") : st == 2 ? T(L"Starred with its folder") : T(L"Star it: also back it up to the extra places"));
+        if (show_en)
+            AppendMenuW(m, MF_STRING | (en == 2 ? MF_GRAYED : 0), ID_CTX_ENCRYPT,
+                        en == 1 ? T(L"Stop encrypting it...") : en == 2 ? T(L"Encrypted with its folder") : T(L"Encrypt it on every drive..."));
     }
     if (is_root) {
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -20567,7 +20718,7 @@ static void create_pages(HWND hwnd)
     {
         static const wchar_t *cols[] = {N_(L"Extra place"), N_(L"Folder"), N_(L"Found now"), N_(L"Size limit"), N_(L"Starred files there"),
                                         N_(L"Waiting"), N_(L"Over the limit"), N_(L"Space used"), N_(L"Encrypted")};
-        static const int widths[] = {240, 220, 70, 80, 120, 110, 110, 80, 70};
+        static const int widths[] = {240, 220, 70, 80, 120, 110, 110, 170, 70};
         page_list(TAB_STARRED, ID_PLACE_LIST, cols, widths, 9);
     }
 
@@ -21527,7 +21678,7 @@ static void local_detail(void)
         wchar_t added[64];
         add_drive_heading(&t, d, L"");
         format_time_ms(d->added_ms, added, 64);
-        wadd(&t, T(L"    Set up %ls, %lld copies recorded\r\n\r\n"), added, (long long)d->copies);
+        wadd(&t, TN(d->copies, L"    Set up %ls, %lld copy recorded\r\n\r\n", L"    Set up %ls, %lld copies recorded\r\n\r\n"), added, (long long)d->copies);
         add_drive_status(&t, d->id, L"");
         own_fact of[5];
         int n = own_facts(d, of);
@@ -21695,6 +21846,14 @@ static void fill_starred(void)
                 swprintf(over, 96, L"%lld (%ls)", (long long)ps.over_limit_files, a);
             }
             format_bytes(ps.used_bytes, used, 64);
+            if (ps.own_bytes > 0) {
+                /* What uses the space, as the command line splits it
+                 * (critique 0.22.0, 19). */
+                wchar_t all[64];
+                wcscpy(all, used);
+                format_bytes(ps.own_bytes, a, 64);
+                swprintf(used, 64, T(L"%ls (%ls BRODALF's own)"), all, a);
+            }
             const wchar_t *found = d->lost_ms ? (strcmp(d->lost_why, "broken") == 0 ? T(L"Marked broken") : T(L"Marked lost"))
                                  : d->connected ? T(L"Yes") : T(L"No");
             const wchar_t *cells[] = {name, root ? root : L"", found, limit, there, waiting, over, used, d->encrypted ? T(L"Yes") : T(L"No")};
@@ -22107,9 +22266,12 @@ static void page_buttons_state(void)
     /* Down while it is starred or encrypted; down and greyed when that
      * comes from a folder above it. */
     set_toggle(ID_DB_STAR, st != 0);
-    EnableWindow(CTL(ID_DB_STAR), r && st != 2);
+    /* A deleted file or folder: only a mark of its own can be taken off
+     * (critique 0.22.0, 30). */
+    int gone = r && r->node_id != 0 && r->state == BD_STATE_DELETED;
+    EnableWindow(CTL(ID_DB_STAR), r && st != 2 && (!gone || st == 1));
     set_toggle(ID_DB_ENCRYPT, en != 0);
-    EnableWindow(CTL(ID_DB_ENCRYPT), r && en != 2);
+    EnableWindow(CTL(ID_DB_ENCRYPT), r && en != 2 && (!gone || en == 1));
     /* Nothing to move until there is a root. */
 
     const media_row *o = next_opt();
@@ -22391,7 +22553,9 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
         save_or_say(s, T(L"Could not encrypt it.")); /* says why */
     } else if (yes) {
         wchar_t line[1600];
-        swprintf(line, 1600, T(L"%ls is encrypted on every drive and extra place from now on (%lld files, %ls)."), w ? w : L"",
+        swprintf(line, 1600, TN(fm.files, L"%ls is encrypted on every drive and extra place from now on (%lld file, %ls).",
+                                L"%ls is encrypted on every drive and extra place from now on (%lld files, %ls)."),
+                 w ? w : L"",
                  (long long)fm.files, size);
         save_decision(line); /* saved before it is said */
     }
@@ -22572,8 +22736,9 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
  * backup that never counts toward the full copies. */
 static void cmd_add_place(void)
 {
-    char *folder = pick_folder(g_main, T(L"Choose the folder for a second copy of your starred files: your Dropbox, OneDrive or Google "
-                                       L"Drive folder on this PC, a network share, or a folder on another disk."));
+    /* A title short enough to be read whole (critique 0.22.0, 30); the
+     * tab says what an extra place is. */
+    char *folder = pick_folder(g_main, T(L"Choose the extra place, such as your Dropbox or OneDrive folder"));
     if (!folder) return;
     if (is_brodalf_drive(folder)) {
         MessageBoxW(g_main, T(L"That folder is already one of your backup drives or extra places."), APP_NAME, MB_ICONINFORMATION);
@@ -23929,6 +24094,10 @@ static int header_busy(void) { return g_busy && g_running_kind != JOB_REFRESH; }
 static RECT g_hd_icon, g_hd_title, g_hd_sub, g_hd_bars, g_hd_goal;
 static int g_hd_label_w, g_hd_right_w, g_hd_bar_row, g_hd_compact;
 static int g_hd_small; /* a low window (under about 760 px): one-line drive cards, less padding */
+/* A window too low for the tabs' lists even then (critique 0.22.0, 15):
+ * 1 the full-copy bars fold away, 2 the drive cards too. The verdict above
+ * them stays, and the tabs have the drives. */
+static int g_hd_fold;
 static int g_card_tools; /* tooltips added for the cards */
 static int g_bar_tools;  /* and for the full-copy bars */
 static int g_card_hot = -1;
@@ -24041,7 +24210,7 @@ static int header_measure(int w, int place)
     int sub_lines = 1; /* the line under the verdict wraps, up to three lines (UX review 0.20.0, 7) */
     /* In a low window each card is one line: its icon, name and state. */
     int cw = w >= S(1400) ? S(260) : S(224), ch = g_hd_small ? S(36) : S(64), cg = g_hd_small ? S(8) : S(10);
-    int side = g_cat && g_ncards > 0 && w >= S(1000);
+    int side = g_cat && g_ncards > 0 && w >= S(1000) && g_hd_fold < 2;
     int side_w = side ? (g_ncards == 1 ? cw : cw * 2 + cg) : 0;
     int left_r = side ? w - pad - side_w - S(20) : w - pad;
     /* The buttons on the right of the verdict. */
@@ -24081,7 +24250,7 @@ static int header_measure(int w, int place)
     if (!g_cat) return y + pad;
 
     /* The full-copy bars. */
-    if (g_nhbars) {
+    if (g_nhbars && g_hd_fold < 1) {
         y += gap;
         HDC dc = GetDC(NULL);
         g_hd_label_w = 0;
@@ -24136,7 +24305,7 @@ static int header_measure(int w, int place)
         g_card_more = n - shown;
         int bottom = pad + used_rows * ch + (used_rows - 1) * cg;
         if (bottom > y) y = bottom;
-    } else if (g_ncards) {
+    } else if (g_ncards && g_hd_fold < 2) {
         y += gap;
         int avail = w - pad * 2;
         int per_row = (avail + cg) / (cw + cg);
@@ -24440,7 +24609,7 @@ static void header_paint(HDC dc, const RECT *rc)
     } else
         draw_str(dc, g_font, ui_sub(), sub, g_hd_sub, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
     if (!g_cat) return;
-    for (int i = 0; i < g_nhbars; i++) paint_bar_row(dc, &g_hbars[i], g_hd_bars.top + i * g_hd_bar_row);
+    for (int i = 0; i < g_nhbars && !IsRectEmpty(&g_hd_bars); i++) paint_bar_row(dc, &g_hbars[i], g_hd_bars.top + i * g_hd_bar_row);
     if (!IsRectEmpty(&g_hd_goal)) {
         wchar_t goal[300];
         goal_text(goal, 300);
@@ -26120,16 +26289,22 @@ static void layout(void)
     static int last_h = -1;
     int was_fold = g_warn_fold, lower = last_h >= 0 && h < last_h;
     last_h = h;
-    for (int pass = 0; pass < 3; pass++) {
+    /* Lower still, the full-copy bars fold away, then the drive cards
+     * (critique 0.22.0, 15): the lists on the tabs keep rows to use. */
+    for (int pass = 0; pass < 5; pass++) {
         g_hd_compact = pass >= 1 || h < S(720);
         if (pass == 2 && !was_fold && lower) g_warn_all = 0;
-        g_jp_fold = pass == 2;
-        g_warn_fold = pass == 2 && !g_warn_all;
+        g_jp_fold = pass >= 2;
+        g_warn_fold = pass >= 2 && !g_warn_all;
+        g_hd_fold = pass >= 3 ? pass - 2 : 0;
         jh = g_jobpanel ? jobpanel_height(hw) : 0;
         hh = g_header ? header_height(hw) : 0;
         wh = g_warnbar ? warn_height() : 0;
         body_h = h - top - (hh ? hh + gap : 0) - (wh ? wh + gap : 0) - gap - jh - (log_h ? log_h + gap : 0) - pad;
-        if (body_h >= (g_hd_compact ? S(260) : want)) break;
+        /* From the folded warnings on, what an open log can give up (below)
+         * counts before the bars fold. */
+        int give = pass >= 2 && log_h > S(56) ? log_h - S(56) : 0;
+        if (body_h + give >= (g_hd_compact ? S(260) : want)) break;
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
@@ -27371,11 +27546,12 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         layout();
         return 0;
     case WM_GETMINMAXINFO: {
-        /* The buttons go onto more rows, and the log gets lower, before
-         * anything is cut off. */
+        /* The buttons go onto more rows, the log gets lower and the header
+         * folds (layout) before anything is cut off; this low, the lists on
+         * the tabs still have a few rows (critique 0.22.0, 15). */
         MINMAXINFO *mm = (MINMAXINFO *)lp;
         mm->ptMinTrackSize.x = S(600);
-        mm->ptMinTrackSize.y = S(520);
+        mm->ptMinTrackSize.y = S(580);
         return 0;
     }
     case WM_COMMAND:
@@ -28872,18 +29048,29 @@ static void sort_revs(rev_paths *rp)
         }
 }
 
-/* Where a copy of the database is, in words: the drive as Windows names
- * it, with its letter, or the folder (UX review 8). */
+/* Where a copy of the database is, in words: the drive by the name it has
+ * in BRODALF (critique 0.22.0, 18), else as Windows names it, with its
+ * letter, or the folder (UX review 8). */
 static void copy_where(const char *path, wchar_t *out, size_t cap)
 {
     out[0] = 0;
     char *top = bd_backup_drive_holding(path);
+    char *own = top ? bd_catalog_copy_drive_name(g_cat, path) : NULL;
     if (!top) top = copy_folder(path);
     wchar_t *w = top ? widen(top) : NULL;
+    wchar_t *name = own ? widen(own) : NULL;
     free(top);
-    if (!w) return;
+    free(own);
+    if (!w) {
+        free(name);
+        return;
+    }
     size_t len = wcslen(w);
-    if (len >= 2 && len <= 3 && w[1] == L':') {
+    int letter = len >= 2 && len <= 3 && w[1] == L':';
+    if (name && name[0]) {
+        if (letter) swprintf(out, cap, T(L"the drive %ls (%lc:)"), name, w[0]);
+        else swprintf(out, cap, T(L"the drive %ls (%ls)"), name, w);
+    } else if (letter) {
         wchar_t root[4] = {w[0], L':', L'\\', 0}, label[MAX_PATH + 1] = L"";
         if (GetVolumeInformationW(root, label, MAX_PATH + 1, NULL, NULL, NULL, NULL, 0) && label[0])
             swprintf(out, cap, T(L"the drive %ls (%lc:)"), label, w[0]);
@@ -28892,6 +29079,7 @@ static void copy_where(const char *path, wchar_t *out, size_t cap)
     } else {
         swprintf(out, cap, T(L"the folder %ls"), w);
     }
+    free(name);
     free(w);
 }
 

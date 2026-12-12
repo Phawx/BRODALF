@@ -1311,6 +1311,7 @@ bd_status bd_catalog_save(bd_catalog *cat)
         return BD_OK;
     }
     bd_media_record_catalog_copies(cat);
+    bd_media_seen_saving(cat); /* the drives plugged in are seen as it is saved */
     char v[32];
     snprintf(v, sizeof(v), "%lld", (long long)(bd_catalog_revision(cat) + 1));
     if (meta_set(cat, "revision", v) != 0) return bd_fail_db(cat, "count the save");

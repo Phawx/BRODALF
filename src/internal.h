@@ -488,6 +488,9 @@ int bd_copy_claimed(bd_catalog *cat, int64_t media_id, sqlite3_stmt *exact, bd_c
  * never taken for temp files. 0, or -1 (nothing should be forgotten). */
 int bd_tmp_names_keep_forgotten(bd_catalog *cat, int64_t node_id);
 bd_status bd_media_record_connected(bd_catalog *cat, int64_t media_id, const char *root);
+/* As a save begins (bd_catalog_save): every drive plugged in and still
+ * there is seen now, so the save keeps it (critique 0.22.0, 17). */
+void bd_media_seen_saving(bd_catalog *cat);
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid);
 int64_t bd_media_insert(bd_catalog *cat, const char *uuid, const char *kind, const char *label, int encrypted);
 

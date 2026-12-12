@@ -109,6 +109,13 @@ Nothing on a drive is moved (answer 74): the copy keeps its old path on the
 drive and the catalog records it, so nothing is copied again. Pairs that are
 not unique are left as a delete plus a new file.
 
+The scan does not count as new a file it finds again where it was deleted
+(`files_back`: put back by a restore or by hand), nor a new file whose hash
+and size match a version that has a good copy on a drive (`files_same`: a
+copy kept beside another with Keep both, answer 97). Such a file still gets
+a copy of its own at the next backup, since copies belong to one version of
+one path; the count only keeps it out of the new files (critique 0.22.0, 30).
+
 On Windows names ignore letter case, so a path that only differs in case
 from one the catalog knows (Photo.JPG that is now photo.jpg) is that same
 file, renamed: the scan looks it up by `nodes.rel_fold` (the path folded

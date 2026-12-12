@@ -1519,7 +1519,9 @@ static void apply_hash(scan_ctx *c, hash_job *j)
         } else if (forget_damage(c, j->node_id) != 0) {
             goto done; /* right again (restored, say): no longer damaged */
         }
-        if (j->was_deleted) c->stats->files_new++;
+        /* Back where it was, as it was: no new file (answer 97). */
+        if (j->was_deleted && strcmp(j->hash, j->expect) == 0) c->stats->files_back++;
+        else if (j->was_deleted) c->stats->files_new++;
         goto done;
     }
 
@@ -1537,7 +1539,10 @@ static void apply_hash(scan_ctx *c, hash_job *j)
      * either way the damage once found no longer stands. */
     if (forget_damage(c, j->node_id) != 0) goto done;
 
-    if (j->is_new || j->was_deleted) c->stats->files_new++;
+    /* Deleted, and back with contents it once had (put back from a
+     * drive, say): the same checksum is no new file (answer 97). */
+    if (j->was_deleted && !j->is_new && !created) c->stats->files_back++;
+    else if (j->is_new || j->was_deleted) c->stats->files_new++;
     else if (version_id != j->old_version) c->stats->files_changed++;
 done:
     if (j->path != j->full) free(j->path);
@@ -2147,7 +2152,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
                 old_ctime = ctime_ns;
             }
             if (!c->bitrot || !old_hash[0] || st->online_only) {
-                if (was_deleted) c->stats->files_new++; /* back where it once was */
+                if (was_deleted) c->stats->files_back++; /* back where it once was, as it was */
                 return 0;
             }
             bitrot = 1;
@@ -3041,6 +3046,34 @@ static void moved_say(moved_list *l, bd_log_fn log, void *log_ctx)
     l->n = l->cap = 0;
 }
 
+/* Of the files new to this scan (temp.mv_new, as merge_moves left it, the
+ * moved ones now with their copies), those whose contents BRODALF already
+ * has a good copy of, as another file: a copy made with Keep both, say. The
+ * same checksum is no new file (answer 97): counted as files_same, not
+ * files_new. One pass over the versions, matched by the new files'
+ * checksums. */
+static void count_same_contents(bd_catalog *cat, bd_scan_stats *stats)
+{
+    if (stats->files_new <= 0) return;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(DISTINCT w.node_id) FROM versions v CROSS JOIN temp.mv_new w ON w.hash=v.hash AND w.size=v.size"
+                           " WHERE v.node_id<>w.node_id"
+                           " AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')"
+                           " AND NOT EXISTS(SELECT 1 FROM nodes n JOIN copies c2 ON c2.version_id=n.current_version_id"
+                           "   WHERE n.id=w.node_id)"
+                           " AND EXISTS(SELECT 1 FROM nodes n2 WHERE n2.id=w.node_id AND n2.deleted=0)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        int64_t same = sqlite3_column_int64(q, 0);
+        if (same > stats->files_new) same = stats->files_new;
+        stats->files_same += same;
+        stats->files_new -= same;
+    }
+    sqlite3_finalize(q);
+}
+
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs;"
@@ -3542,6 +3575,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         if (bd_exec(cat, "BEGIN") == 0) {
             bd_status m = merge_moves(cat, stats, log, log_ctx);
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {
+                count_same_contents(cat, stats);
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,

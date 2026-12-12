@@ -423,6 +423,14 @@ int bd_folders_overlap(const char *a, const char *b);
  * A database kept there is lost with the drive. */
 char *bd_backup_drive_holding(const char *path);
 
+/* The BRODALF name of the drive a copy of a database is on (copy_path: a
+ * copy as bd_find_catalog_copies gives it, in BRODALF/<id>/ on the drive):
+ * the name it has in cat when cat is that database and knows the drive (a
+ * rename since is in it), else the name it was set up with, from the
+ * drive's BRODALF.media beside the copy. cat may be NULL. malloc'd, or
+ * NULL when there is no BRODALF.media there that reads. Reads only. */
+char *bd_catalog_copy_drive_name(bd_catalog *cat, const char *copy_path);
+
 /* Point a backup root at where it is now, e.g. under another user name
  * or on another drive letter. The root keeps its name on the drives and
  * its files keep their versions and copies; the next scan finds them by
@@ -526,6 +534,15 @@ typedef struct {
      * the user to keep or forget (bd_list_deleted), with their versions and
      * copies. */
     int64_t files_left_out;
+    /* Files deleted from their folder that are back in it with contents
+     * BRODALF has (put back from a drive, say): not in files_new, as the
+     * same checksum is no new file (critique 0.22.0, 30). */
+    int64_t files_back;
+    /* Files new to the catalog whose contents BRODALF already has a good
+     * copy of, as another file (a copy restored with Keep both, say): not
+     * in files_new either. Each still gets a copy of its own under its own
+     * name at the next backup. */
+    int64_t files_same;
 } bd_scan_stats;
 
 /* The skip lists: files and folders a scan leaves out. One list for the
@@ -744,6 +761,13 @@ void bd_shadow_unstage(bd_catalog *cat, const char *dir);
  * sizes, still show. Cannot be changed later. A catalog with such a drive
  * is saved as schema 9, which BRODALF 0.8.0 and older will not open. */
 #define BD_MEDIA_HIDE_NAMES 4u
+/* A drive gets a copy of the catalog as soon as it is set up. With
+ * BD_MEDIA_COPY_LATER it does not: the caller backs up to it straight
+ * away, and that backup puts the copy there, so setting up and backing up
+ * write one copy, not two (critique 0.22.0, 30); the catalog on this PC
+ * is still saved. If that backup does not put one there, the caller does
+ * (bd_catalog_copy_to_media). */
+#define BD_MEDIA_COPY_LATER 8u
 bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, unsigned flags, int64_t *out_media_id);
 
 /* Tell BRODALF a known drive is connected at root. Identifies it by its
@@ -794,6 +818,11 @@ bd_status bd_media_set_location(bd_catalog *cat, int64_t media_id, const char *l
  * bd_media_rename give BD_ERR_EXISTS for one already taken. Drives that
  * shared a name before this was checked keep it. */
 bd_status bd_media_rename(bd_catalog *cat, int64_t media_id, const char *label);
+/* Every drive plugged in now (still there) was seen now: its last seen
+ * time moves on, as at the end of a job or a refresh while it stays
+ * plugged in. A reading: no change that needs a save of its own, and
+ * every save of the catalog takes this reading too. */
+void bd_media_seen(bd_catalog *cat);
 /* The drive or place other than except_id already called label (compared
  * as bd_media_rename does), or 0. */
 int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id);

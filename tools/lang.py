@@ -435,6 +435,9 @@ ENGINE_LINE_BUFFERS = ('g_open_error', 'hw->note', 'hw->health')
 ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf')
 # Functions whose returned words are what went wrong.
 ENGINE_PIECE_FUNCS = ('dest_error_text',)
+# Functions whose returned words are a whole line the window shows (the
+# reason a drive cannot be compressed, src/compress.c).
+ENGINE_LINE_FUNCS = ('cannot_why',)
 # Functions whose returned words a message takes in as part of itself.
 ENGINE_WORD_FUNCS = ('bd_save_failed_words', 'bd_root_out_text')
 
@@ -456,6 +459,7 @@ ENGINE_IGNORE = {
     # Only on Linux, where there is no window app.
     'SMART health is read on Windows': 'Linux only',
     'shadow copies are a Windows feature': 'Linux only',
+    "Compressing a drive uses Windows' own file compression, so it works only on Windows.": 'Linux only',
     '%s is in use by another BRODALF command or window. Wait for it to finish, or stop it, and try again.': 'Linux only',
     '%s is in use by BRODALF on another computer. If BRODALF is not running there, delete %s and try again.': 'Linux only',
     # Calls the window app never makes: the command line's, or ones it
@@ -759,6 +763,11 @@ def engine_formats():
             if body:
                 for text, _ in returns(src, *body):
                     add(pieces, text, 'src/%s:%d' % (name, src.line(body[0])))
+        for fn in ENGINE_LINE_FUNCS:
+            body = function_body(t, fn)
+            if body:
+                for text, _ in returns(src, *body):
+                    add(lines, text, 'src/%s:%d' % (name, src.line(body[0])))
     return lines, pieces, db
 
 

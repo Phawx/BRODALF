@@ -718,6 +718,19 @@ bd_status bd_media_rename(bd_catalog *cat, int64_t media_id, const char *label)
     return set_text(cat, "UPDATE media SET label=? WHERE id=?", media_id, label);
 }
 
+/* root's BRODALF folder holds this database's folder under another name
+ * (bd_media_renamed_folder): its copies are most likely in it, so the disk
+ * is neither a new drive nor a wiped one (critique 0.23.0, U161). */
+static bd_status fail_renamed(bd_catalog *cat, const char *root)
+{
+    char name[512];
+    if (!bd_media_renamed_folder(cat, root, name, sizeof(name))) return BD_OK;
+    return bd_fail(cat, BD_ERR_EXISTS,
+                   "%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder BRODALF/%s: its "
+                   "copies are most likely in it. Rename it back to BRODALF/%s and try again; nothing was done",
+                   root, name, cat->uuid, cat->uuid);
+}
+
 bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, unsigned flags, int64_t *out_media_id)
 {
     int encrypted = (flags & BD_MEDIA_ENCRYPTED) != 0, secondary = (flags & BD_MEDIA_SECONDARY) != 0;
@@ -754,6 +767,12 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (nested != BD_OK) {
         free(path);
         return nested;
+    }
+    /* Nor a drive of this database whose folder was renamed (U161). */
+    bd_status renamed = state == 1 ? fail_renamed(cat, root) : BD_OK;
+    if (renamed != BD_OK) {
+        free(path);
+        return renamed;
     }
     if (state != 1) {
         free(path);
@@ -921,6 +940,9 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max)
 {
     if (max <= 0 || bd_root_locked(root)) return 0; /* locked, not wiped: nothing on it can be read */
+    /* This database's folder renamed: not wiped (critique 0.23.0, U161). */
+    char renamed[512];
+    if (bd_media_renamed_folder(cat, root, renamed, sizeof(renamed))) return 0;
     int n = 0;
     int64_t hw_id = 0;
     if (bd_media_match_disk(cat, root, &hw_id) == BD_OK && hw_id) {
@@ -1286,6 +1308,11 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         free(path);
         return fail_id_file(cat, root, state);
     }
+    /* Not when its copies are there under a renamed folder (U161). */
+    if (fail_renamed(cat, root) != BD_OK) {
+        free(path);
+        return BD_ERR_EXISTS;
+    }
     /* Not while its ID file reads anywhere else: that disk is the drive,
      * with its copies (critique 0.23.0, U01). */
     if (refuse_elsewhere(cat, media_id, mf.label, root) != BD_OK) {
@@ -1621,16 +1648,30 @@ static int mounts_add(char ***v, size_t *n, size_t *cap, const char *dir, int de
 }
 #endif
 
-typedef struct { const char *uuid; char name[512]; } renamed_ctx;
+typedef struct { const char *uuid, *top; char name[512]; } renamed_ctx;
 
+/* A folder in BRODALF that holds this database's copies under another name:
+ * one whose name holds the database's id anywhere ("<id>.old", "old-<id>",
+ * "<id> (1)"), in any case, or whose drive ID file names this database
+ * (critique 0.23.0, U161; fix check 0.24.0: not only at the name's start). */
 static int renamed_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     renamed_ctx *r = ctx;
     if (strchr(rel, '/') || strchr(rel, '\\') || !st->is_dir) return 0;
-    size_t n = strlen(r->uuid);
-    if (strlen(rel) <= n) return 0;
-    for (size_t i = 0; i < n; i++)
-        if (tolower((unsigned char)rel[i]) != tolower((unsigned char)r->uuid[i])) return 0;
+    size_t n = strlen(r->uuid), len = strlen(rel);
+    int named = 0;
+    for (size_t at = 0; !named && at + n <= len; at++) {
+        size_t i = 0;
+        while (i < n && tolower((unsigned char)rel[at + i]) == tolower((unsigned char)r->uuid[i])) i++;
+        named = i == n;
+    }
+    if (!named) {
+        char *id = bd_sprintf("%s/%s/" BD_MEDIA_FILE, r->top, rel);
+        bd_media_file mf;
+        named = id && bd_media_file_read(id, &mf) == 0 && same_text_nocase(mf.catalog_uuid, r->uuid);
+        free(id);
+    }
+    if (!named) return BD_WALK_SKIP;
     snprintf(r->name, sizeof(r->name), "%s", rel);
     return 1;
 }
@@ -1647,6 +1688,7 @@ int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_
     bd_stat_t st;
     int have_own = own && bd_stat(own, &st) == 0 && st.is_dir;
     free(own);
+    r.top = top;
     if (!have_own) bd_walk(top, renamed_cb, NULL, &r);
     free(top);
     if (!r.name[0]) return 0;

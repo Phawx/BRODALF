@@ -74,6 +74,20 @@ for what in ("drive", "place"):
     has(main.replace('"\n        L"', "").replace('. "\n        L"', ". "), msg, "core lines", "U224")
     translated(msg, "U224")
 
+# U161: a drive folder renamed under any name is neither a new drive nor a
+# wiped one (src/media.c: bd_media_init, bd_media_erased and
+# bd_media_maybe_erased refuse it, cli_fixes_024abi U161); the app has words
+# for the engine's line.
+msg = ("%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies "
+       "are most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done.")
+has(main.replace('"\n        L"', ""), msg.replace("\\", "\\\\"), "core lines", "U161")
+translated(msg, "U161")
+media = read("src", "media.c")
+for fn in ("bd_media_maybe_erased", "bd_media_erased", "bd_media_init"):
+    m = re.search(r"\n\w[\w \*]*\b%s\([^;{]*\)\s*\{" % fn, media)
+    if not m or "renamed" not in media[m.end():media.find("\n}", m.end())]:
+        bad("U161: %s does not look for this database's renamed folder" % fn)
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

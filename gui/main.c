@@ -4224,6 +4224,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     {"%p is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
      N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
+    {"%p holds this database's BRODALF folder under another name, BRODALF/%s, and no folder BRODALF/%s: its copies are most likely "
+     "in it. Rename it back to BRODALF/%s and try again; nothing was done",
+     N_(L"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are "
+        L"most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"removed %n test file left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},

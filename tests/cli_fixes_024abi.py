@@ -195,6 +195,37 @@ if want("U158"):
     shutil.move(k + "-away", k)
     HW.clear()
 
+# ---- U161: this database's folder on a drive renamed, under any name -----------------------------
+if want("U161"):
+    db, base = fresh("u161")
+    k = folder(base, "kestrel")
+    disks(os.path.join(base, "src"), k)
+    expect(0, "U161: set up Kestrel", "drive", db, k, "Kestrel")
+    expect(0, "U161: back up", "backup", db, k)
+    top = os.path.join(k, "BRODALF")
+    uid = [n for n in os.listdir(top) if os.path.isdir(os.path.join(top, n))][0]
+    def held():
+        return [(d["label"], d["copies"], d["lost"]) for d in json_out("drives", db) or []]
+
+    copies = held()
+    for new in ("old-" + uid, uid.upper() + " (1)", "Kestrel backup, kept"):
+        os.rename(os.path.join(top, uid), os.path.join(top, new))
+        said = ["under another name, BRODALF/" + new, "Rename it back"]
+        for cmd in (("backup", db, k), ("backup", db, "Kestrel"), ("check", db, k), ("drive", db, k, "Kestrel"),
+                    ("drive", db, k, "Other one"), ("drive", db, k, "Other one", "--new"),
+                    ("drive", db, k, "--wiped", "Kestrel", "--yes")):
+            expect(1, "U161 (%s): %s" % (new, " ".join(cmd[:1] + cmd[3:])), *cmd, any_=said,
+                   no_any=["--wiped NAME", "another database", "marked missing"])
+        if os.path.exists(os.path.join(top, uid)):
+            bad("U161 (%s): a new BRODALF/%s was made beside the renamed one" % (new, uid))
+            shutil.rmtree(os.path.join(top, uid))
+        os.rename(os.path.join(top, new), os.path.join(top, uid))
+        expect(0, "U161 (%s): renamed back, Kestrel backs up" % new, "backup", db, k, no_any="marked missing")
+    if held() != copies:
+        bad("U161: Kestrel's copies changed: %s -> %s" % (copies, held()))
+    expect(0, "U161: no Other one", "drives", db, no_out="Other one")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

@@ -3106,6 +3106,15 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
                 g_target_locked = g_target_damaged = 0;
                 return BD_ERR_NOT_FOUND;
             }
+            /* There with this database's folder renamed (fix check 0.24.0,
+             * U161): said as for the folder. */
+            char renamed[512];
+            if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) &&
+                bd_media_renamed_folder(cat, a.seen, renamed, sizeof(renamed))) {
+                g_target_locked = g_target_damaged = 0;
+                target_classify(cat, a.seen);
+                return BD_ERR_NOT_FOUND;
+            }
         }
         /* Not where it was last seen: where a drive may be plugged in now,
          * as --plugged looks (critique 0.23.0, U105). */

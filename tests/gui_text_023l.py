@@ -93,6 +93,16 @@ lacks(main, "The newest copy there was saved %ls (%ls).", "gui/main.c", "U74")
 has(main, "if (bd_catalog_saved_ms(nc) > 0) rp.saved[used] = bd_catalog_saved_ms(nc);", "recover_copy", "U74")
 
 
+# U81: no "0 starred files (0 bytes)", and over the goal not "4 of 2".
+has(body("of_goal"), 'L"%d copies, goal %d"', "of_goal", "U81")
+for fn in ("risk_file_cb", "table_largest_cb", "next_row_cb"):
+    lacks(body(fn), 'T(L"%d of %d")', fn, "U81")
+    has(body(fn), "of_goal(copies,", fn, "U81")
+has(main, "no file is starred yet%ls", "the extra places label", "U81")
+has(main, 'wcscpy(there, T(L"No starred files"));', "the extra places list", "U81")
+has(main, 'if (ps.starred_files > 0) /* none: said below (U81) */', "the Next backup tab", "U81")
+has(main, 'if (pst.starred_files == 0) kv_row(lv, KV_FACT, T(L"Starred files")', "the place details", "U81")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

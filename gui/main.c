@@ -10151,9 +10151,11 @@ static void drive_form(HWND lv, const drive_snap *d)
                 /* An extra place: the files starred now, and apart the copies
                  * kept from files no longer starred (critique 0.23.0, U193). */
                 format_bytes(pst.have_bytes, a, 64);
-                kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
-                                                             L"%lld of %lld there as they are now (%ls)"),
-                       (long long)pst.have_files, (long long)pst.starred_files, a);
+                if (pst.starred_files == 0) kv_row(lv, KV_FACT, T(L"Starred files"), L"%ls", T(L"None yet: star files or folders on the Files tab")); /* U81 */
+                else
+                    kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
+                                                                 L"%lld of %lld there as they are now (%ls)"),
+                           (long long)pst.have_files, (long long)pst.starred_files, a);
                 int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
                 if (left > 0) {
                     format_bytes(left_b > 0 ? left_b : 0, a, 64);
@@ -11117,19 +11119,28 @@ static int g_risk_add;
 static int g_risk_readonly;
 #define RISK_END_ADD 2001 /* Files at risk closed to set up a drive */
 
+/* Good copies or places against the goal: "1 of 2", and over it "4
+ * copies, goal 2" rather than "4 of 2" (critique 0.23.0, U81). */
+static void of_goal(wchar_t *out, int cap, int have, int goal, int places)
+{
+    if (have <= goal || goal <= 0) swprintf(out, cap, T(L"%d of %d"), have, goal);
+    else if (places) swprintf(out, cap, TN(have, L"%d place, goal %d", L"%d places, goal %d"), have, goal);
+    else swprintf(out, cap, TN(have, L"%d copy, goal %d", L"%d copies, goal %d"), have, goal);
+}
+
 static int risk_file_cb(void *ctx, const bd_risk_info *r)
 {
     risk_fill_ctx *f = ctx;
     if (f->rows >= RISK_ROWS) return 1;
     f->rows++;
-    wchar_t *src = widen(r->source_name), *rel = widen(r->rel_path), file[1200], copies[16], places[16], size[64], note[200];
+    wchar_t *src = widen(r->source_name), *rel = widen(r->rel_path), file[1200], copies[48], places[48], size[64], note[200];
     swprintf(file, 1200, L"%ls\\%ls", src ? src : L"", rel ? rel : L"");
     for (wchar_t *c = file; *c; c++) if (*c == L'/') *c = L'\\';
     {
         bd_target t;
         bd_target_get(g_cat, &t);
-        swprintf(copies, 16, T(L"%d of %d"), r->copies, t.copies);
-        swprintf(places, 16, T(L"%d of %d"), r->places, t.places);
+        of_goal(copies, 48, r->copies, t.copies, 0);
+        of_goal(places, 48, r->places, t.places, 1);
     }
     format_bytes(r->size, size, 64);
     note[0] = 0;
@@ -11605,8 +11616,8 @@ static int table_largest_cb(void *ctx, const bd_risk_info *r)
     table_rows *t = ctx;
     wchar_t *src = widen(r->source_name), *rel = widen(r->rel_path), size[64], copies[32], places[32], file[1200];
     format_bytes(r->size, size, 64);
-    swprintf(copies, 32, T(L"%d of %d"), r->copies, g_table_target.copies);
-    swprintf(places, 32, T(L"%d of %d"), r->places, g_table_target.places);
+    of_goal(copies, 32, r->copies, g_table_target.copies, 0);
+    of_goal(places, 32, r->places, g_table_target.places, 1);
     root_path(src, rel, file, 1200);
     const wchar_t *cells[] = {file, size, copies, places};
     lv_row(t->lv, cells, 4);
@@ -22244,8 +22255,8 @@ static int next_row_cb(void *ctx, const bd_pending_info *p)
     swprintf(file, 1200, L"%ls\\%ls", src ? src : L"", rel ? rel : L"");
     for (wchar_t *c = file; *c; c++) if (*c == L'/') *c = L'\\';
     format_bytes(p->size, size, 64);
-    swprintf(copies, 48, T(L"%d of %d"), p->copies, f->goal_copies);
-    swprintf(places, 48, T(L"%d of %d"), p->places, f->goal_places);
+    of_goal(copies, 48, p->copies, f->goal_copies, 0);
+    of_goal(places, 48, p->places, f->goal_places, 1);
     const wchar_t *cells[8 + MAX_COPY_COLS];
     int n = 0;
     cells[n++] = file;
@@ -22559,9 +22570,10 @@ static void fill_next(void)
             format_bytes(ps.starred_bytes, a, 64);
             wadd(&t, L"%ls ", T(L"An extra place takes only starred files, as a second, secondary backup; its copies do not count toward "
                                L"your full copies."));
-            wadd(&t, TN(ps.starred_files, L"%lld starred file (%ls) in all; %lld of them is there as it is now.",
-                        L"%lld starred files (%ls) in all; %lld of them are there as they are now."),
-                 (long long)ps.starred_files, a, (long long)ps.have_files);
+            if (ps.starred_files > 0) /* none: said below (U81) */
+                wadd(&t, TN(ps.starred_files, L"%lld starred file (%ls) in all; %lld of them is there as it is now.",
+                            L"%lld starred files (%ls) in all; %lld of them are there as they are now."),
+                     (long long)ps.starred_files, a, (long long)ps.have_files);
             /* waiting_files leaves out the files over the limit already. */
             if (ps.waiting_files) {
                 format_bytes(ps.waiting_bytes, b, 64);
@@ -23285,7 +23297,8 @@ static void fill_starred(void)
             if (ps.limit_bytes > 0) format_bytes(ps.limit_bytes, limit, 64);
             else wcscpy(limit, T(L"No limit"));
             format_bytes(ps.have_bytes, a, 64);
-            swprintf(there, 96, T(L"%lld of %lld (%ls)"), (long long)ps.have_files, (long long)ps.starred_files, a);
+            if (ps.starred_files > 0) swprintf(there, 96, T(L"%lld of %lld (%ls)"), (long long)ps.have_files, (long long)ps.starred_files, a);
+            else wcscpy(there, T(L"No starred files")); /* U81 */
             /* waiting_files leaves out the files over the limit already
              * (critique 0.21.0, 1). */
             if (ps.waiting_files > 0) {
@@ -23319,9 +23332,13 @@ static void fill_starred(void)
             g_place_n++;
         }
         free(dl.items);
-        swprintf(label, 400, TN(files, L"Extra places: a second, secondary backup of your %lld starred file (%ls)%ls",
-                                L"Extra places: a second, secondary backup of your %lld starred files (%ls)%ls"),
-                 (long long)files, size, g_place_n ? L"" : T(L". None yet: Add an extra place... sets one up."));
+        if (files > 0)
+            swprintf(label, 400, TN(files, L"Extra places: a second, secondary backup of your %lld starred file (%ls)%ls",
+                                    L"Extra places: a second, secondary backup of your %lld starred files (%ls)%ls"),
+                     (long long)files, size, g_place_n ? L"" : T(L". None yet: Add an extra place... sets one up."));
+        else /* no "0 starred files (0 bytes)" (critique 0.23.0, U81) */
+            swprintf(label, 400, T(L"Extra places: a second, secondary backup of the files you star; no file is starred yet%ls"),
+                     g_place_n ? L"" : T(L". No extra place yet: Add an extra place... sets one up."));
         int changed = 0;
         set_text_if(ID_PLACE_LABEL, label, &changed);
         if (changed) layout_pages();

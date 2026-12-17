@@ -1145,7 +1145,9 @@ a backup root is" does the same at any time.
 ## Copies wanted and full copies
 
 The catalog's settings hold a target of N copies in M places (default 2 and
-2). For every live file in a root still backed up, the current version's
+2). M is always N since 0.23.0 (critique U179): each copy that counts is on a
+separate physical disk, which is a place of its own, so a smaller M asked for
+nothing; `bd_target_get` gives M = N whatever an older catalog stored. For every live file in a root still backed up, the current version's
 good copies are counted by distinct drive (drives marked lost or broken do
 not count), and places by distinct place key: the drive's physical disk (`BD_SQL_PLACE`;
 its "where it is kept" text is only a note and never merges two drives,

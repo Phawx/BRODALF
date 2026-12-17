@@ -239,12 +239,18 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * marked lost or broken (bd_media_mark_lost) or is an extra place for
  * starred files (a Dropbox folder, a share): those are a second line, not
  * one of the N full sets. */
+#define BD_SQL_COUNTS_MEDIA(mid) \
+    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" mid " AND (rm.retired_ms IS NOT NULL OR rm.secondary<>0))" \
+    " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=" mid ")"
 #define BD_SQL_COUNTS(c) \
-    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" c ".media_id AND (rm.retired_ms IS NOT NULL OR rm.secondary<>0))" \
-    " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=" c ".media_id)"
+    BD_SQL_COUNTS_MEDIA(c ".media_id") \
+    " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=" c ".media_id AND sd.source_id=" \
+    "(SELECT sn.source_id FROM versions sv JOIN nodes sn ON sn.id=sv.node_id WHERE sv.id=" c ".version_id))"
 /* Nor while it does not count by its disk (temp.uncounted, see
- * bd_refresh_uncounted): it is on the same physical disk as a backup root,
- * so one disk failure loses both, or its health data says it is failing. */
+ * bd_refresh_uncounted): its health data says it is failing, its ID is on
+ * two disks, it failed a drive test. Nor is a copy counted that is on the
+ * same physical disk as its file's backup root (temp.same_disk), as one
+ * disk failure would lose both; c must have version_id and media_id. */
 /* SQL: the physical disk a hardware reading h (media_hardware, or
  * root_disks) names, or NULL when it says too little to tell. */
 #define BD_SQL_HW_KEY(h)                                                                                  \
@@ -424,6 +430,9 @@ int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_
 /* Bytes a backup leaves free on every drive (the reserve_mb option): room
  * for the copies of the catalog that go there. */
 int64_t bd_reserve_bytes(bd_catalog *cat);
+/* A drive's or place's free space: read now when plugged in (*current 1),
+ * else as last seen; -1 unknown. */
+int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
 
 /* What a scan found of a backup root's folder, for bd_list_roots_left_out:
  * files_gone > 0, the scan held the root back (most of its files were not
@@ -632,6 +641,9 @@ extern const char *bd_test_app_dir;
  * other database backed up to the same drive, which puts a new one there at
  * its next backup. */
 int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id);
+/* The backup roots a backup leaves out (waiting for their disk, not found,
+ * held back), into temp.pv_out: how many, or -1. */
+int64_t bd_roots_left_out_fill(bd_catalog *cat);
 
 /* Media root directory for this catalog: <root>/BRODALF/<uuid>. */
 char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);
@@ -792,6 +804,8 @@ extern const char *bd_test_online_only;
  * another program holds them open, unless a copy stands in for them
  * (bd_substitute_add). */
 extern const char *bd_test_in_use;
+/* Tests: files whose path ends so cannot be read by the scan. */
+extern const char *bd_test_unreadable;
 /* Tests: files whose path ends with this are taken for files Windows
  * encrypts (EFS); with bd_test_efs_unreadable set, reading such a file
  * (a scan's or a backup's) fails, as it does for a Windows user other than

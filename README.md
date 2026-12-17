@@ -946,7 +946,7 @@ brodalf-cli drive-test family.brodalf E:\ read         # after unplugging it and
 brodalf-cli encrypt-database family.brodalf on       # the database file encrypted (encrypt-catalog works too)
 brodalf-cli passphrase family.brodalf                 # change it
 
-brodalf-cli target  family.brodalf 2 2                # 2 copies of everything, in 2 places
+brodalf-cli target  family.brodalf 2                  # 2 copies of everything, each on a separate disk
 brodalf-cli at-risk family.brodalf                    # what falls short, and which drive to plug in
 brodalf-cli need    family.brodalf                    # what needs backing up, and the drive to plug in
 brodalf-cli search  family.brodalf party 2024         # find a file and the drive (and box) holding it
@@ -1633,7 +1633,9 @@ on a local machine needs to pick the work up without the chat history.
   owner said yes to (all but keyboard and screen-reader reach of the
   painted panels). Places: each separate physical drive is a place, by
   its disk; folders on one disk count once; drives set as kept in one
-  place count as one; places never count for more than the copies; no
+  place counted as one (no longer since 0.22.0: a shared "kept in" text
+  never merges separate drives, so the places are always the copies);
+  places never count for more than the copies; no
   step asks where a drive is kept. Esc asks before stopping a job. The
   command line: copies never read back say so; no-terminal passphrase
   and recovery key messages, BRODALF_NEW_PASSPHRASE, arguments checked

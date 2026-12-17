@@ -1011,6 +1011,37 @@ static int adopt_unknown_at_place(backup_sql *sq, bd_store *store, const uint8_t
     return adopted;
 }
 
+/* An extra place with a limit: the limit, when the next copy of the
+ * database (as big as the catalog now) would go past it with what is
+ * there, BRODALF's own files included; else 0. */
+static int64_t place_db_copy_over(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t limit = 0, used = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT CASE WHEN secondary<>0 THEN COALESCE(limit_bytes,0) ELSE 0 END,"
+                           " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok')"
+                           " FROM media WHERE id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        limit = sqlite3_column_int64(q, 0);
+        used = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    if (limit <= 0) return 0;
+    bd_media_own own;
+    int64_t next = 0;
+    if (bd_media_own_get(cat, media_id, &own) == BD_OK) {
+        used += own.db_bytes + own.other_bytes;
+        next = own.db_newest_bytes;
+    }
+    bd_stat_t st;
+    if (cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    return used + next > limit ? limit : 0;
+}
+
 static int has_good_copy(bd_catalog *cat, int64_t version_id, int64_t media_id)
 {
     sqlite3_stmt *q;
@@ -1834,6 +1865,11 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
     return count;
 }
 
+int64_t bd_roots_left_out_fill(bd_catalog *cat)
+{
+    return roots_left_out(cat, 0, "pv_out", NULL, NULL, NULL, NULL);
+}
+
 bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_left_out_fn fn, void *ctx, int64_t *count)
 {
     int64_t n = roots_left_out(cat, source_id, NULL, fn, ctx, NULL, NULL);
@@ -2246,20 +2282,14 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         }
         if (known == 0) s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
         else if (known == -1)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID, "this drive is marked lost or broken, so nothing is backed up to it")
-                       : bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
+            s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
         else if (known == -2)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
-                                 "this drive failed the drive test: it holds less than it says, so nothing is backed up to it")
-                       : bd_fail(cat, BD_ERR_INVALID,
-                                 "\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
-                                 d->label);
+            /* Named, also alone (critique 0.23.0, U114). */
+            s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
+                        d->label);
         else if (known == -3)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
-                                 "this drive's test data waits to be read back: read it back or remove it before backing up to it")
-                       : bd_fail(cat, BD_ERR_INVALID,
-                                 "the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
-                                 d->label);
+            s = bd_fail(cat, BD_ERR_INVALID,
+                        "the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it", d->label);
         else if (d->encrypted) need_key = 1;
     }
     if (s == BD_OK && need_key && !cat->have_key)
@@ -2289,6 +2319,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return bd_fail_db(cat, "list the backup roots left out");
     }
     for (int i = 0; i < n; i++) stats[i].roots_left_out = left_out;
+    int64_t unread = bd_files_unread(cat, NULL, NULL);
+    for (int i = 0; i < n; i++) stats[i].files_unread = unread > 0 ? unread : 0;
 
     /* Folders set to be encrypted need the key even on a plain drive.
      * Without it, their files wait for it and everything else is backed
@@ -2369,7 +2401,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     for (int i = 0; i < n; i++) dests[i].job = bd_job_start(cat, "backup", dests[i].media_id);
     /* What to copy, in the order it is copied: starred files first, so on a
      * drive too small for everything the files marked as mattering most get
-     * there; then files with no copy that counts anywhere yet, so a drive
+     * there; then files short of the copies you want before those that
+     * have them all, so a drive with room for what is short gets it, not
+     * more copies of what has enough (critique 0.23.0, U106); among them,
+     * files with no copy that counts anywhere yet, so a drive
      * that takes over where a full one stopped gets what the other lacks;
      * then smaller files before bigger ones, so the most files fit and one
      * big file does not hold up the rest. The order is fixed here,
@@ -2378,12 +2413,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
      * to be encrypted are left out (above). The loop below goes through it
      * by node id: each batch starts after the last node it got. */
     const char *plain_only = cat->have_key ? "" : " AND NOT " BD_SQL_MARKED("encrypt_paths", "n");
+    bd_target goal;
+    bd_target_get(cat, &goal);
     char *order_sql = bd_sprintf("INSERT INTO temp.bk_order(node_id) SELECT n.id FROM nodes n"
                                  " JOIN versions v ON v.id=n.current_version_id WHERE" TODO_MANY_COND "%s"
                                  " ORDER BY " BD_SQL_MARKED("stars", "n") " DESC,"
+                                 " (SELECT " BD_SQL_COPIES("gc") " FROM copies gc WHERE gc.version_id=v.id AND gc.state='ok'"
+                                 "  AND " BD_SQL_COUNTS("gc") ")>=%d,"
                                  " EXISTS(SELECT 1 FROM copies oc WHERE oc.version_id=v.id AND oc.state='ok' AND " BD_SQL_COUNTS("oc") "),"
                                  " v.size, n.id",
-                                 plain_only);
+                                 plain_only, goal.copies);
     char *item_sql = bd_sprintf("SELECT n.id, n.rel_path, n.size, n.mtime_ns, s.path, s.name, v.id, v.hash, v.version_no, v.size,"
                                 " " BD_SQL_MARKED("stars", "n") ", " BD_SQL_MARKED("encrypt_paths", "n") ","
                                 " COALESCE(tr.efs,0), CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size"
@@ -2580,10 +2619,17 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         continue;
                     }
                 }
-                if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) continue;
-                /* No room, but maybe there already, unknown (critique 0.22.0, 7). */
-                if ((fit == DRIVE_FULL || fit == OVER_LIMIT) && adopt_unknown_at_place(&sql, d->store, key, it, &d->found, &stats[k]))
+                /* A copy taken in counts against a place's limit as one
+                 * written would (critique 0.23.0, U20). */
+                if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) {
+                    if (d->budget >= 0) d->budget = d->budget > copy_need(it, key != NULL) ? d->budget - copy_need(it, key != NULL) : 0;
                     continue;
+                }
+                /* No room, but maybe there already, unknown (critique 0.22.0, 7). */
+                if ((fit == DRIVE_FULL || fit == OVER_LIMIT) && adopt_unknown_at_place(&sql, d->store, key, it, &d->found, &stats[k])) {
+                    if (d->budget >= 0) d->budget = d->budget > copy_need(it, key != NULL) ? d->budget - copy_need(it, key != NULL) : 0;
+                    continue;
+                }
                 if (fit == TOO_BIG_FOR_FS) {
                     /* Planned out: never read, never half written. */
                     if (!d->too_big_said++) {
@@ -2598,7 +2644,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     continue;
                 }
                 if (fit == DRIVE_FULL) {
-                    if (biggest > 0 && room > biggest) {
+                    /* Weighed at the least it takes on any drive: its data
+                     * alone, holes left out, for a plain copy of a file with
+                     * holes (critique 0.23.0, U19). */
+                    int64_t least = !it->encrypt && it->data_bytes >= 0 && it->data_bytes < room ? it->data_bytes : room;
+                    if (biggest > 0 && least > biggest) {
                         /* No drive you have could take it. */
                         if (stats[k].files_bigger_than_drives < 20)
                             bd_logf(log, log_ctx, "%s is bigger than every backup drive you have: leave it out, or back it up to a bigger drive", it->rel);
@@ -2770,6 +2820,20 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     for (int k = 0; k < n; k++) {
         backup_dest *d = &dests[k];
         if (d->gone) continue;
+        /* An extra place's limit counts BRODALF's own files too: a copy
+         * of the database that would go past it is not written (critique
+         * 0.23.0, U20; owner's answer to 0.21.0 #5). */
+        int64_t over = place_db_copy_over(cat, d->media_id);
+        if (over > 0) {
+            char lim[32];
+            room_text(over, lim, sizeof(lim));
+            if (n > 1)
+                bd_logf(log, log_ctx, "the database was not copied to \"%s\": the copy would go past the %s limit you set there", d->label, lim);
+            else
+                bd_logf(log, log_ctx, "the database was not copied to the place: the copy would go past the %s limit you set there", lim);
+            stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
+            continue;
+        }
         if (bd_catalog_copy_to_media(cat, d->media_id) == BD_OK) {
             stats[k].catalog_revision = bd_catalog_revision(cat);
         } else if (!bd_media_present(cat, d->media_id)) {
@@ -3004,6 +3068,31 @@ bd_status bd_mass_change_accept(bd_catalog *cat)
     return BD_OK;
 }
 
+int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current)
+{
+    int64_t total = 0, free_bytes = -1;
+    sqlite3_stmt *q;
+    if (current) *current = 0;
+    char *root = bd_connected_root(cat, media_id);
+    bd_store *store = root ? bd_store_open(cat, media_id) : NULL;
+    free(root);
+    if (bd_test_free_bytes >= 0 && store) {
+        free_bytes = bd_test_free_bytes;
+        if (current) *current = 1;
+    } else if (store && store->ops->space(store, &total, &free_bytes) == 0) {
+        if (current) *current = 1;
+    } else {
+        free_bytes = -1;
+        if (sqlite3_prepare_v2(cat->db, "SELECT total_bytes, free_bytes FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, media_id);
+            if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 1) != SQLITE_NULL) free_bytes = sqlite3_column_int64(q, 1);
+            sqlite3_finalize(q);
+        }
+    }
+    bd_store_close(store);
+    return free_bytes;
+}
+
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out)
 {
     memset(out, 0, sizeof(*out));
@@ -3012,6 +3101,28 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     int64_t left_out = roots_left_out(cat, source_id, "pv_out", NULL, NULL, NULL, NULL);
     if (left_out < 0) return bd_fail_db(cat, "list the backup roots left out");
     out->roots_left_out = left_out;
+    int place = 0;
+    /* What the backup refuses it for, as bd_backup does (critique 0.23.0,
+     * U114). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT retired_ms IS NOT NULL,"
+                           " (SELECT CASE WHEN result='failed' THEN 1 WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0 THEN 2 ELSE 0 END"
+                           "   FROM media_test WHERE media_id=media.id), secondary<>0"
+                           " FROM media WHERE id=?",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            int test = sqlite3_column_int(q, 1);
+            place = sqlite3_column_int(q, 2);
+            if (sqlite3_column_int(q, 0)) {
+                out->refused_why = "is marked lost or broken";
+                out->refused_lost = 1;
+            }
+            else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";
+            else if (test == 2) out->refused_why = "holds test data that waits to be read back (drive-test)";
+        }
+        sqlite3_finalize(q);
+    }
     char *root = bd_connected_root(cat, media_id);
     int64_t max_file = bd_drive_file_limit(cat, media_id, root);
     int drive_sealed = bd_media_encrypted(cat, media_id);
@@ -3027,7 +3138,9 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                            " COALESCE(SUM(t.big),0), COALESCE(SUM(t.big*t.size),0),"
                            " COALESCE(SUM(t.big*t.enc),0), COALESCE(SUM(t.big*t.enc*t.size),0),"
                            " COALESCE(SUM(CASE WHEN t.big=0 AND t.enc=0 AND ?5=0 THEN t.holes ELSE 0 END),0), COALESCE(SUM(t.again),0),"
-                           " COALESCE(SUM(t.held),0)"
+                           " COALESCE(SUM(t.held),0),"
+                           " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE 0 END END),"
+                           " MIN(CASE WHEN t.big=0 THEN t.size + CASE WHEN ?5<>0 OR t.enc THEN t.size/1024 + 4096 ELSE -t.holes END END)"
                            " FROM (SELECT size, older AND NOT again AS older, enc, holes, again, held,"
                            "  ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4 AS big FROM ("
                            " SELECT v.size AS size, v.held_ms IS NOT NULL AS held,"
@@ -3050,6 +3163,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     sqlite3_bind_int64(q, 4, max_file);
     sqlite3_bind_int(q, 5, drive_sealed);
     int64_t sealed_files = 0, sealed_bytes = 0, big_sealed_files = 0, big_sealed_bytes = 0, holes = 0;
+    int64_t smallest = -1, smallest_holes = -1; /* the least room a file to copy takes there */
     if (sqlite3_step(q) == SQLITE_ROW) {
         out->files_to_copy = sqlite3_column_int64(q, 0);
         out->bytes_to_copy = sqlite3_column_int64(q, 1);
@@ -3065,9 +3179,12 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         out->files_again = sqlite3_column_int64(q, 10);
         out->files_new = out->files_to_copy - out->files_changed - out->files_again;
         out->held_waiting = sqlite3_column_int64(q, 11);
+        smallest = sqlite3_column_type(q, 12) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 12);
+        smallest_holes = sqlite3_column_type(q, 13) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 13);
     }
     /* Holes take no room on a drive that keeps them. */
     if (!drive_keeps_holes(root)) holes = 0;
+    else smallest = smallest_holes;
     sqlite3_finalize(q);
     if (out->files_too_big) out->too_big_why = BD_WHY_FAT32;
     if (!cat->have_key) out->files_need_passphrase = drive_sealed ? out->files_to_copy : sealed_files;
@@ -3116,28 +3233,12 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     }
 
     /* Room: read now when plugged in, else what was last seen. */
-    int64_t total = 0, free_bytes = -1;
-    bd_store *store = root ? bd_store_open(cat, media_id) : NULL;
-    if (bd_test_free_bytes >= 0 && store) {
-        free_bytes = bd_test_free_bytes;
-        out->free_is_current = 1;
-    } else if (store && store->ops->space(store, &total, &free_bytes) == 0) {
-        out->free_is_current = 1;
-    } else {
-        free_bytes = -1;
-        if (sqlite3_prepare_v2(cat->db, "SELECT total_bytes, free_bytes FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(q, 1, media_id);
-            if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 1) != SQLITE_NULL) {
-                total = sqlite3_column_int64(q, 0);
-                free_bytes = sqlite3_column_int64(q, 1);
-            }
-            sqlite3_finalize(q);
-        }
-    }
-    bd_store_close(store);
+    int64_t free_bytes = bd_media_free_now(cat, media_id, &out->free_is_current);
     free(root);
     out->free_bytes = free_bytes;
     out->reserve_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
+    out->reserve_setting = bd_test_free_bytes >= 0 || place ? 0 : bd_reserve_bytes(cat);
+    if (out->reserve_setting > out->reserve_bytes) out->reserve_setting = out->reserve_bytes;
     /* Files too big for the file system never fit, whatever the room; the
      * rest is weighed against the room. */
     out->bytes_short = out->bytes_too_big;
@@ -3153,6 +3254,13 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         if (room <= 0) {
             out->nothing_fits = out->reserve_bytes > 0;
             room = 0;
+        } else if (smallest > room) {
+            /* Room past what is kept free, but less than any file takes:
+             * a backup copies nothing, as when there is no room at all
+             * (critique 0.23.0, U07). */
+            out->no_file_fits = 1;
+            out->nothing_fits = 1;
+            out->room_bytes = room;
         }
         out->bytes_short += need > room ? need - room : 0;
         if (out->bytes_short > out->bytes_to_copy) out->bytes_short = out->bytes_to_copy;
@@ -3167,6 +3275,18 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
             out->bytes_over_limit = ps.over_limit_bytes < out->bytes_to_copy ? ps.over_limit_bytes : out->bytes_to_copy;
         }
         sqlite3_finalize(q);
+    }
+    /* What will not fit, counted file by file as the backup goes, so the
+     * preview and the backup give the same numbers (critique 0.23.0, U61). */
+    if (out->bytes_short > 0) {
+        bd_backup_fit_info fi;
+        if (out->nothing_fits) {
+            out->files_wont_fit = out->files_to_copy;
+            out->bytes_wont_fit = out->bytes_to_copy;
+        } else if (bd_backup_fit(cat, media_id, out, &fi) == BD_OK) {
+            out->files_wont_fit = out->files_to_copy - fi.files_fit;
+            out->bytes_wont_fit = out->bytes_to_copy - fi.bytes_fit;
+        }
     }
     return BD_OK;
 }
@@ -3192,7 +3312,7 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
     char disk[300] = "";
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT (SELECT COUNT(*) FROM (SELECT ?1 AS media_id) x WHERE " BD_SQL_COUNTS("x") "), " BD_SQL_DISK("?1"),
+                           "SELECT " BD_SQL_COUNTS_MEDIA("?1") ", " BD_SQL_DISK("?1"),
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out what fits on the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -3211,8 +3331,9 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
                            "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
                            "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
                            " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here, size FROM ("
-                           " SELECT n.id AS nid, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
+                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk, size FROM ("
+                           " SELECT n.id AS nid,"
+                           " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_MARKED("stars", "n") " AS star,"
                            " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
                            "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes,"
@@ -3222,7 +3343,7 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
                            " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c")
                            "   AND " BD_SQL_DISK("c.media_id") "=?8) AS here"
                            " FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
-                           " WHERE" TODO_WHERE ") ORDER BY star DESC, cp>0, size, nid",
+                           " WHERE" TODO_WHERE ") ORDER BY star DESC, cp>=?6, cp>0, size, nid",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out what fits on the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -3299,6 +3420,32 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     "   WHERE ov.node_id=n.id AND oc.media_id=?1) AS is_new,"                                           \
     " " BD_SQL_MARKED("stars", "n") " AS st, " BD_SQL_MARKED("encrypt_paths", "n") " AS en"             \
     " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
+
+int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, n.source_id, s.name, n.rel_path FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           " WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL AND s.active<>0"
+                           " ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    int64_t count = 0;
+    int stop = 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        count++;
+        if (!fn || stop) continue;
+        bd_pending_info info;
+        memset(&info, 0, sizeof(info));
+        info.node_id = sqlite3_column_int64(q, 0);
+        info.source_id = sqlite3_column_int64(q, 1);
+        info.source_name = (const char *)sqlite3_column_text(q, 2);
+        info.rel_path = (const char *)sqlite3_column_text(q, 3);
+        if (fn(ctx, &info)) stop = 1;
+    }
+    sqlite3_finalize(q);
+    return count;
+}
 
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total)
 {

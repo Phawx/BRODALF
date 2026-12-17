@@ -836,6 +836,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      * disks of the backup roots and files that changed while a
                      * backup copied them are kept in the catalog.) */
                      "CREATE TEMP TABLE IF NOT EXISTS uncounted(media_id INTEGER PRIMARY KEY, why INTEGER NOT NULL);"
+                     /* The drives on the same physical disk as a backup root
+                      * that is backed up: their copies of that root's files do
+                      * not count, as one disk failure would lose both; copies
+                      * of other roots' files there do (critique 0.23.0, U10).
+                      * Worked out with temp.uncounted. */
+                     "CREATE TEMP TABLE IF NOT EXISTS same_disk(media_id INTEGER NOT NULL, source_id INTEGER NOT NULL,"
+                     " PRIMARY KEY(media_id, source_id)) WITHOUT ROWID;"
                      /* The last scan: links it did not follow whose target no
                      * backup root holds. */
                      "CREATE TEMP TABLE IF NOT EXISTS links(source_id INTEGER NOT NULL, rel_path TEXT NOT NULL, target TEXT NOT NULL,"

@@ -10,8 +10,15 @@
  * drive test sees (bytes, all of it tested), written in files of 64 KB.
  * BRODALF_TEST_MOUNTS, when set, is a folder whose folders are looked in
  * for a drive not where it was last seen, as /mnt is.
+ * BRODALF_TEST_SPACE, when set, makes each folder listed a small disk of
+ * its own: entries separated by ';', each <folder>=<size in bytes>; its
+ * free space is that size less what the folder holds now.
  * brodalf-cli itself has no such hook. */
 #include "internal.h"
+#include "platform.h"
+
+#include <dirent.h>
+#include <sys/stat.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -66,11 +73,68 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
     return 0;
 }
 
+/* Bytes held in the files under path (as stored: blocks in use). */
+static int64_t held_under(const char *path)
+{
+    struct stat st;
+    if (lstat(path, &st) != 0) return 0;
+    if (!S_ISDIR(st.st_mode)) return (int64_t)st.st_blocks * 512;
+    int64_t sum = 0;
+    DIR *d = opendir(path);
+    if (!d) return 0;
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        size_t n = strlen(path) + strlen(e->d_name) + 2;
+        char *sub = malloc(n);
+        if (!sub) continue;
+        snprintf(sub, n, "%s/%s", path, e->d_name);
+        sum += held_under(sub);
+        free(sub);
+    }
+    closedir(d);
+    return sum;
+}
+
+static int listed_space(const char *path, int64_t *total, int64_t *free_bytes)
+{
+    const char *list = getenv("BRODALF_TEST_SPACE");
+    char *full = path ? bd_full_path(path) : NULL;
+    const char *p = full ? full : path;
+    const char *best = NULL;
+    size_t best_n = 0;
+    while (p && list && *list) {
+        const char *eq = strchr(list, '=');
+        const char *end = strchr(list, ';');
+        if (!eq || (end && eq > end)) break;
+        size_t n = (size_t)(eq - list);
+        if (n && n > best_n && strncmp(p, list, n) == 0 && (!p[n] || p[n] == '/')) {
+            best = list;
+            best_n = n;
+        }
+        list = end ? end + 1 : list + strlen(list);
+    }
+    free(full);
+    if (!best) return -1;
+    char folder[4096];
+    if (best_n >= sizeof(folder)) return -1;
+    memcpy(folder, best, best_n);
+    folder[best_n] = '\0';
+    *total = strtoll(best + best_n + 1, NULL, 10);
+    *free_bytes = *total - held_under(folder);
+    if (*free_bytes < 0) *free_bytes = 0;
+    return 0;
+}
+
 __attribute__((constructor)) static void set_hw_hook(void)
 {
+    bd_test_disk_space = listed_space;
     bd_test_hw_read = listed_hw;
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
     if (mounts && *mounts) bd_test_mounts = mounts;
+    /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */
+    const char *unreadable = getenv("BRODALF_TEST_UNREADABLE");
+    if (unreadable && *unreadable) bd_test_unreadable = unreadable;
     const char *free_bytes = getenv("BRODALF_TEST_FREE");
     if (free_bytes && *free_bytes) {
         bd_test_free_bytes = strtoll(free_bytes, NULL, 10);

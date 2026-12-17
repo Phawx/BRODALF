@@ -994,6 +994,41 @@ static void format_bytes(int64_t b, wchar_t *out, size_t n)
     }
 }
 
+/* What is kept free on a drive, as Settings has it, with room for
+ * BRODALF's own files there apart (critique 0.23.0, U50). */
+static void kept_free_words(const bd_backup_preview_info *pv, wchar_t *out, size_t n)
+{
+    wchar_t set[64], own[64];
+    int64_t setting = pv->reserve_setting > 0 ? pv->reserve_setting : 0;
+    format_bytes(setting, set, 64);
+    if (setting <= 0) {
+        /* An extra place: only room for BRODALF's own files. */
+        format_bytes(pv->reserve_bytes, own, 64);
+        swprintf(out, n, T(L"%ls for BRODALF's own files there"), own);
+    } else if (pv->reserve_bytes > setting) {
+        format_bytes(pv->reserve_bytes - setting, own, 64);
+        swprintf(out, n, T(L"%ls (as set in Settings), and %ls for BRODALF's own files there"), set, own);
+    } else {
+        swprintf(out, n, T(L"%ls (as set in Settings)"), set);
+    }
+}
+
+/* Why nothing fits on a drive: no room past what is kept free, or some
+ * room but less than any file takes (critique 0.23.0, U07). */
+static void nothing_fits_words(const bd_backup_preview_info *pv, wchar_t *out, size_t n)
+{
+    wchar_t keep[200], room[64];
+    kept_free_words(pv, keep, 200);
+    if (pv->no_file_fits) {
+        format_bytes(pv->room_bytes, room, 64);
+        swprintf(out, n, T(L"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."), keep, room);
+    } else {
+        swprintf(out, n, pv->reserve_setting > 0 ? T(L"BRODALF keeps %ls free on each drive, and this drive has less free than that.")
+                                                 : T(L"BRODALF needs %ls, and this place has less free than that."),
+                 keep);
+    }
+}
+
 /* A date and time as the language shown writes them: 26.11.2026 01:21. */
 static void format_time_ms(int64_t ms, wchar_t *out, size_t n)
 {
@@ -2221,7 +2256,7 @@ typedef struct job {
     int setup_failed;   /* backup, drive test: setting the drive up failed, so nothing was backed up or tested */
     int sheet_after;    /* backup, drive test: an encrypted drive set up with no recovery key yet: the sheet is asked
                            about once it is set up, so the sheet lists it (full pass 0.23.0, U188) */
-    int64_t no_room_free, no_room_reserve; /* backup, drive test: the drive set up just now has no more free than
+    int64_t no_room_free, no_room_reserve, no_room_setting; /* backup, drive test: the drive set up just now has no more free than
                                               the space kept free for the database (no_room_free >= 0), so nothing
                                               was copied or tested: said at once (UX review 0.20.0, 2) */
     int set_up_full;
@@ -4043,6 +4078,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
      N_(L"The test data on %ls waits to be read back: read it back or remove it before backing up to the drive.")},
     {"enter the passphrase to back up to an encrypted drive", N_(L"Enter the passphrase to back up to an encrypted drive.")},
+    {"%p is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
+     "nothing was set up",
+     N_(L"%ls is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
+        L"Nothing was set up."), 0},
+    {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
+     N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there."), 0},
+    {"the database was not copied to the place: the copy would go past the %s limit you set there",
+     N_(L"The database was not copied to the place: the copy would go past the %ls limit you set there."), 0},
     {"\"%s\" is not plugged in", N_(L"%ls is not plugged in.")},
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
     {"the drive is not answering or was unplugged; plug it in again",
@@ -5288,7 +5331,7 @@ static void over_limit_note(int64_t files, int64_t bytes, int64_t limit, const w
 /* A backup to a drive whose copies do not count, because it is on the
  * same disk as the files or as another drive (UX review 5): it looks like
  * any other backup, so the summary says so. */
-typedef struct { int uncounted; char same[256]; } count_find;
+typedef struct { int uncounted, all_roots; char same[256], roots[256]; } count_find;
 
 static int count_find_cb(void *ctx, const bd_media_info *m)
 {
@@ -5298,7 +5341,9 @@ static int count_find_cb(void *ctx, const bd_media_info *m)
      * 0.21.0, 4). */
     if (m->lost_ms || strcmp(m->kind, "drive") != 0 || m->secondary) return 0;
     c->uncounted = m->uncounted;
+    c->all_roots = m->same_disk_all_roots;
     snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
+    snprintf(c->roots, sizeof(c->roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
     return 0;
 }
 
@@ -5307,9 +5352,17 @@ static void say_not_counted(job *j, int64_t id)
     count_find c;
     memset(&c, 0, sizeof(c));
     if (bd_media_get(g_cat, id, 0, count_find_cb, &c) != BD_OK) return;
-    if (c.uncounted == 1)
+    if (c.uncounted == 1 && c.all_roots)
         say(j, L" %ls", T(L"These copies do not count as a backup: this drive is on the same disk as your files, so one disk "
                           L"failure would lose both. Use a drive on another disk."));
+    else if (c.uncounted == 1) {
+        /* Only the copies of the roots on its disk (critique 0.23.0, U10). */
+        wchar_t *roots = widen(c.roots);
+        say(j, T(L" Its copies of your files in %ls do not count as a backup: this drive is on the same disk as them, so one "
+                 L"disk failure would lose both. Its copies of other files count."),
+            roots ? roots : L"");
+        free(roots);
+    }
     else if (c.same[0]) {
         wchar_t *other = widen(c.same);
         say(j, T(L" This drive is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one."),
@@ -5508,6 +5561,7 @@ static void set_up_room(job *j, int64_t id)
         j->set_up_full = 1;
         j->no_room_free = pv.free_bytes;
         j->no_room_reserve = pv.reserve_bytes;
+        j->no_room_setting = pv.reserve_setting;
     }
 }
 
@@ -8303,6 +8357,9 @@ typedef struct {
     int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
     int64_t same_disk_id; /* its id (the one set up first), 0 none */
+    char same_disk_roots[256]; /* with uncounted 1: the backup roots on its disk (bd_media_info) */
+    int same_disk_all_roots;   /* 1: every backup root is there, so none of its copies count */
+    int ram_disk;              /* plugged in on a RAM disk: never offered to back up to */
     bd_drive_hw hw;
 } drive_snap;
 
@@ -8344,6 +8401,9 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->encrypted = m->encrypted;
     d->hide_names = m->hide_names;
     d->uncounted = m->uncounted;
+    snprintf(d->same_disk_roots, sizeof(d->same_disk_roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
+    d->same_disk_all_roots = m->same_disk_all_roots;
+    d->ram_disk = m->ram_disk;
     d->drive_test = m->drive_test;
     snprintf(d->same_disk, sizeof(d->same_disk), "%s", m->same_disk_as ? m->same_disk_as : "");
     d->same_disk_id = m->same_disk_id;
@@ -8423,7 +8483,9 @@ static int64_t offer_drive(int64_t full_id)
     int64_t best = 0, best_help = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
-        if (!d->connected || d->lost_ms || d->secondary || test_holds(d) || d->id == full_id || strcmp(d->kind, "drive") != 0) continue;
+        if (!d->connected || d->lost_ms || d->secondary || test_holds(d) || d->ram_disk || d->id == full_id ||
+            strcmp(d->kind, "drive") != 0)
+            continue;
         bd_backup_preview_info pv;
         bd_backup_fit_info fi;
         if (bd_backup_preview(g_cat, d->id, 0, &pv) != BD_OK || pv.nothing_fits || pv.files_to_copy <= 0) continue;
@@ -8843,7 +8905,17 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
 static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 {
     if (d->lost_ms || strcmp(d->kind, "drive") != 0) return NULL;
-    if (d->uncounted == 1) return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
+    if (d->uncounted == 1 && d->same_disk_all_roots)
+        return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
+    if (d->uncounted == 1) {
+        /* Only the copies of the roots on its disk (critique 0.23.0, U10). */
+        wchar_t *roots = widen(d->same_disk_roots);
+        swprintf(buf, n, T(L"Its copies of your files in %ls do not count: it is on the same disk as them, so one disk failure "
+                           L"would lose both. Its copies of other files count."),
+                 roots ? roots : L"");
+        free(roots);
+        return buf;
+    }
     if (d->uncounted == 3)
         return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. A check of "
                  L"every copy on it makes them count again.");
@@ -9655,6 +9727,10 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_bytes(ms.bytes_not_here, a, 64);
         wadd(t, T(L"%ls    %lld not on it at all (%ls)\r\n"), indent, (long long)ms.files_not_here, a);
     }
+    if (ms.files_stopped) {
+        format_bytes(ms.bytes_stopped, a, 64);
+        wadd(t, T(L"%ls    %lld in backup roots you stopped, not backed up any more (%ls)\r\n"), indent, (long long)ms.files_stopped, a);
+    }
     if (ms.deleted_kept)
         wadd(t, T(L"%ls    %lld deleted from their folders, still kept on it\r\n"), indent, (long long)ms.deleted_kept);
     if (ms.old_versions) {
@@ -9868,18 +9944,43 @@ static void drive_form(HWND lv, const drive_snap *d)
             kv_row(lv, KV_FACT, T(L"Its copies"), L"%ls", g ? T(L"Could not be read from the database.") : T(L"Being read..."));
         else {
             bd_media_status ms = g->ms;
-            format_bytes(ms.bytes_current, a, 64);
-            kv_row(lv, KV_FACT, T(L"As they are now"), TN(ms.files_current, L"%lld file (%ls)", L"%lld files (%ls)"), (long long)ms.files_current, a);
+            bd_place_status pst;
+            memset(&pst, 0, sizeof(pst));
+            int place = d->secondary && (g->has_ps ? (pst = g->ps, 1) : g_cat && !g_busy && bd_place_status_get(g_cat, d->id, &pst) == BD_OK);
+            if (place) {
+                /* An extra place: the files starred now, and apart the copies
+                 * kept from files no longer starred (critique 0.23.0, U193). */
+                format_bytes(pst.have_bytes, a, 64);
+                kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
+                                                             L"%lld of %lld there as they are now (%ls)"),
+                       (long long)pst.have_files, (long long)pst.starred_files, a);
+                int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
+                if (left > 0) {
+                    format_bytes(left_b > 0 ? left_b : 0, a, 64);
+                    kv_row(lv, KV_FACT, T(L"No longer starred"), TN(left, L"%lld file (%ls): its copy there is kept",
+                                                                     L"%lld files (%ls): their copies there are kept"),
+                           (long long)left, a);
+                }
+            } else {
+                format_bytes(ms.bytes_current, a, 64);
+                kv_row(lv, KV_FACT, T(L"As they are now"), TN(ms.files_current, L"%lld file (%ls)", L"%lld files (%ls)"), (long long)ms.files_current, a);
+            }
             if (ms.files_behind) {
                 format_bytes(ms.bytes_behind, a, 64);
                 kv_row(lv, KV_FACT, T(L"Changed since"), TN(ms.files_behind, L"%lld file (%ls): only an older version is on it",
                                                              L"%lld files (%ls): only an older version is on it"),
                        (long long)ms.files_behind, a);
             }
-            if (ms.files_not_here) {
+            if (ms.files_not_here && !place) {
                 format_bytes(ms.bytes_not_here, a, 64);
                 kv_row(lv, KV_FACT, T(L"Not on it at all"), TN(ms.files_not_here, L"%lld file (%ls)", L"%lld files (%ls)"),
                        (long long)ms.files_not_here, a);
+            }
+            if (ms.files_stopped && !place) {
+                format_bytes(ms.bytes_stopped, a, 64);
+                kv_row(lv, KV_FACT, T(L"In stopped backup roots"), TN(ms.files_stopped, L"%lld file (%ls), not backed up any more",
+                                                                     L"%lld files (%ls), not backed up any more"),
+                       (long long)ms.files_stopped, a);
             }
             if (ms.deleted_kept)
                 kv_row(lv, KV_FACT, T(L"Deleted, still kept"), TN(ms.deleted_kept, L"%lld file deleted from its folder", L"%lld files deleted from their folders"),
@@ -9964,7 +10065,7 @@ static void drive_form(HWND lv, const drive_snap *d)
             } else
                 kv_row(lv, KV_FACT, T(L"In all"), T(L"%ls (no limit)"), a);
             format_bytes(ps.used_bytes > ps.own_bytes ? ps.used_bytes - ps.own_bytes : 0, a, 64);
-            kv_row(lv, KV_FACT, T(L"Your files"), T(L"%ls: copies of starred files, older versions included"), a);
+            kv_row(lv, KV_FACT, T(L"Your files"), T(L"%ls: copies of your files, older versions and files no longer starred included"), a);
             if (ps.own_bytes > 0) {
                 format_bytes(ps.own_bytes, a, 64);
                 kv_row(lv, KV_FACT, T(L"BRODALF's own"),
@@ -10383,11 +10484,10 @@ static void update_drives_label(void)
                     swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
-                            wchar_t keepb[64];
-                            format_bytes(pv->reserve_bytes, keepb, 64);
+                            wchar_t why[400];
+                            nothing_fits_words(pv, why, 400);
                             swprintf(w->title, 200, T(L"Nothing fits on %ls"), name);
-                            swprintf(w->text, 900, T(L"BRODALF keeps %ls free on each drive for the database, and this drive has less free than that. "
-                                                     L"Use a bigger drive."), keepb);
+                            swprintf(w->text, 900, T(L"%ls Use a bigger drive."), why);
                         } else {
                             swprintf(w->title, 200, T(L"Not everything fits on %ls"), name);
                             swprintf(w->text, 900, T(L"About %ls will not fit on it. That waits for another drive."), shortb);
@@ -11470,6 +11570,15 @@ static void table_changed(HWND lv)
     else media_name(g_table_media, name, 600);
     format_bytes(t.bytes, size, 64);
     swprintf(g_table_empty, 400, T(L"Nothing changed since the copies on %ls were made."), name);
+    /* Not "nothing changed" when the drive holds only older versions whose
+     * newer ones are on other drives (critique 0.23.0, U23). */
+    bd_media_status ms;
+    memset(&ms, 0, sizeof(ms));
+    if (!g_table_everywhere && bd_media_status_get(g_cat, g_table_media, &ms) == BD_OK && ms.files_behind > 0)
+        swprintf(g_table_empty, 400,
+                 TN(ms.files_behind, L"No change that no drive holds yet. %ls holds only an older version of %lld file: back up to it to bring it up to date.",
+                    L"No change that no drive holds yet. %ls holds only an older version of %lld files: back up to it to bring them up to date."),
+                 name, (long long)ms.files_behind);
     int64_t changed = t.total - t.deleted;
     if (!t.total) text[0] = 0;
     else if (!t.deleted)
@@ -13059,9 +13168,13 @@ static int ask_drive_test_first(const char *root)
  * review 0.20.0, 2). */
 static void warn_no_room(HWND owner, const job *j)
 {
-    wchar_t freeb[64], keep[64], msg[1200];
+    wchar_t freeb[64], keep[200], msg[1200];
+    bd_backup_preview_info pv;
+    memset(&pv, 0, sizeof(pv));
+    pv.reserve_bytes = j->no_room_reserve;
+    pv.reserve_setting = j->no_room_setting;
     format_bytes(j->no_room_free, freeb, 64);
-    format_bytes(j->no_room_reserve, keep, 64);
+    kept_free_words(&pv, keep, 200); /* the Settings value, BRODALF's own files apart (critique 0.23.0, U50) */
     swprintf(msg, 1200,
              T(L"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n\n"
                L"Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."),
@@ -15076,10 +15189,9 @@ static void settings_preview(HWND dlg)
      * taken for 1 on the way. */
     if (ok1 && c >= 1 && c <= 16) {
         SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, c);
-        if (ok2 && pl > c) {
-            SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)c, FALSE);
-            pl = c;
-        }
+        /* The places are always the copies (critique 0.23.0, U179). */
+        if (!ok2 || pl != c) SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)c, FALSE);
+        pl = c;
     }
     InterlockedIncrement(&g_goal_gen); /* a count still running is for other numbers */
     if (g_goal_thread && WaitForSingleObject(g_goal_thread, 0) != WAIT_TIMEOUT) {
@@ -15136,7 +15248,9 @@ static int settings_apply(HWND dlg)
     bd_target was, t;
     bd_target_get(g_cat, &was);
     t.copies = (int)GetDlgItemInt(dlg, IDC_SET_COPIES, &ok1, FALSE);
-    t.places = (int)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
+    (void)GetDlgItemInt(dlg, IDC_SET_PLACES, &ok2, FALSE);
+    t.places = t.copies; /* the places follow the copies (critique 0.23.0, U179) */
+    ok2 = TRUE;
     if (!ok1 || !ok2 || t.copies < 1 || t.copies > 16 || t.places < 1 || t.places > t.copies) {
         MessageBoxW(dlg, T(L"Keep 1 to 16 copies of every file, in no more places than copies."), APP_NAME, MB_ICONINFORMATION);
         SetFocus(GetDlgItem(dlg, ok1 && t.copies >= 1 && t.copies <= 16 ? IDC_SET_PLACES : IDC_SET_COPIES));
@@ -15237,6 +15351,10 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SendDlgItemMessageW(dlg, IDC_SET_PLACES_UD, UDM_SETRANGE32, 1, t.copies >= 1 && t.copies <= 16 ? t.copies : 16);
         SetDlgItemInt(dlg, IDC_SET_COPIES, (UINT)t.copies, FALSE);
         SetDlgItemInt(dlg, IDC_SET_PLACES, (UINT)t.places, FALSE);
+        /* Each copy that counts is on a separate disk, a place of its own:
+         * the places follow the copies (critique 0.23.0, U179). */
+        EnableWindow(GetDlgItem(dlg, IDC_SET_PLACES), FALSE);
+        EnableWindow(GetDlgItem(dlg, IDC_SET_PLACES_UD), FALSE);
         CheckRadioButton(dlg, IDC_SET_SERIAL, IDC_SET_PARALLEL,
                          bd_option_get(g_cat, "parallel_copies") > 0 ? IDC_SET_PARALLEL : IDC_SET_SERIAL);
         CheckDlgButton(dlg, IDC_SET_LOWPRI, bd_option_get(g_cat, "low_priority") ? BST_CHECKED : BST_UNCHECKED);
@@ -16556,6 +16674,12 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
             swprintf(what, 400, TN(g->ps.waiting_files, L"extra place, %lld starred file to copy (%ls)", L"extra place, %lld starred files to copy (%ls)"),
                      (long long)g->ps.waiting_files, size);
             c->to_copy += g->ps.waiting_files;
+        } else if (g && g->has_ps && g->ps.no_room_files > 0) {
+            /* Not "up to date", nor promised: its disk has no room
+             * (critique 0.23.0, U21). */
+            swprintf(what, 400, TN(g->ps.no_room_files, L"extra place, %lld starred file does not fit: its disk is full",
+                                   L"extra place, %lld starred files do not fit: its disk is full"),
+                     (long long)g->ps.no_room_files);
         } else if (g && g->has_ps && g->ps.over_limit_files > 0) {
             /* Not "up to date" (critique 0.21.0, 1). */
             swprintf(what, 400, TN(g->ps.over_limit_files, L"extra place, %lld starred file over the limit you set",
@@ -16568,9 +16692,14 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
         /* Nothing would be copied (critique 0.21.0, 2): what free space
          * there is, is all kept for the database (critique 0.22.0, 12).
          * Left out of a backup to every drive. */
-        wchar_t keep[64];
+        wchar_t keep[64], room[64];
         format_bytes(g->pv.reserve_bytes, keep, 64);
-        swprintf(what, 400, T(L"nothing fits (no room past the %ls kept free)"), keep);
+        if (g->pv.no_file_fits) {
+            format_bytes(g->pv.room_bytes, room, 64);
+            swprintf(what, 400, T(L"nothing fits (only %ls past the %ls kept free, too little for any file)"), room, keep);
+        } else {
+            swprintf(what, 400, T(L"nothing fits (no room past the %ls kept free)"), keep);
+        }
         nothing_fits = 1;
     } else if (g && g->has_pv && g->pv.files_to_copy > 0 && g->pv.free_bytes >= 0 && g->has_fit && g->fit.files_fit < g->pv.files_to_copy) {
         /* Only part of it fits: how much, and the room past what is kept free. */
@@ -21816,8 +21945,9 @@ static void fill_next(void)
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));
             }
             if (pv.nothing_fits) {
-                format_bytes(pv.reserve_bytes, b, 64);
-                wadd(&t, T(L" BRODALF keeps %ls free on each drive for the database, so nothing fits on this one: the files wait for another drive."), b);
+                wchar_t why[400];
+                nothing_fits_words(&pv, why, 400);
+                wadd(&t, T(L" %ls So nothing fits on this one: the files wait for another drive."), why);
             } else if (pv.bytes_short > 0) {
                 format_bytes(pv.bytes_short, b, 64);
                 wadd(&t, T(L" About %ls will not fit and waits for another drive."), b);
@@ -21872,6 +22002,14 @@ static void fill_next(void)
             if (ps.waiting_files) {
                 format_bytes(ps.waiting_bytes, b, 64);
                 wadd(&t, T(L"\r\nThe next backup to it copies %lld (%ls)."), (long long)ps.waiting_files, b);
+            }
+            if (ps.no_room_files) {
+                /* Why they wait (critique 0.23.0, U21). */
+                format_bytes(ps.no_room_bytes, a, 64);
+                format_bytes(ps.free_bytes > 0 ? ps.free_bytes : 0, b, 64);
+                wadd(&t, TN(ps.no_room_files, L"\r\n%lld starred file (%ls) does not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there.",
+                            L"\r\n%lld starred files (%ls) do not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there."),
+                     (long long)ps.no_room_files, a, b);
             }
             if (ps.limit_bytes > 0) {
                 format_bytes(ps.limit_bytes, b, 64);
@@ -23402,10 +23540,14 @@ static int parse_gb(const wchar_t *s, int64_t *out)
     double v = wcstod(buf, &end);
     if (end == buf) return 0;
     while (*end == L' ') end++;
-    if (*end && _wcsicmp(end, L"GB") != 0) return 0;
-    if (!(v >= 0) || v > 1e7) return 0;
-    *out = (int64_t)(v * 1073741824.0);
-    return 1;
+    /* MB too, for a small place; 0 is not "no limit" said another way
+     * (critique 0.23.0, U65). */
+    double unit = 1073741824.0;
+    if (*end && _wcsicmp(end, L"MB") == 0) unit = 1048576.0;
+    else if (*end && _wcsicmp(end, L"GB") != 0) return 0;
+    if (!(v > 0) || v > 1e7) return 0;
+    *out = (int64_t)(v * unit);
+    return *out > 0;
 }
 
 static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -23468,7 +23610,7 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                                        L"number without a thousands separator, like 1500, or with one or two decimals, like %ls."),
                              limit, num_str(1.5, 1, 0, ex));
                 else
-                    swprintf(m, 600, T(L"Type the most it may take in GB, like 2 or %ls, or leave it empty for no limit."),
+                    swprintf(m, 600, T(L"Type the most it may take in GB, like 2 or %ls, or in MB, like 500 MB, or leave it empty for no limit."),
                              num_str(15.5, 1, 0, ex));
                 MessageBoxW(dlg, m, APP_NAME, MB_ICONINFORMATION);
                 SetFocus(GetDlgItem(dlg, IDC_PLACE_LIMIT));
@@ -23668,10 +23810,16 @@ static void cmd_backup_all(int offer_scan)
          * it (critique 0.22.0, 6). */
         const drive_fig *g = d->secondary ? NULL : fig_of(d->id);
         if (g && g->has_pv && g->pv.files_to_copy > 0 && g->pv.nothing_fits && nfull < 16) {
-            wchar_t *w = widen(d->label), keep[64];
+            wchar_t *w = widen(d->label), keep[64], room[64];
             format_bytes(g->pv.reserve_bytes, keep, 64);
-            swprintf(full_line[nfull], 400, T(L"%ls is left out of this backup: nothing fits on it (no room past the %ls kept free)."),
-                     w ? w : L"", keep);
+            format_bytes(g->pv.room_bytes, room, 64);
+            if (g->pv.no_file_fits)
+                swprintf(full_line[nfull], 400,
+                         T(L"%ls is left out of this backup: nothing fits on it (only %ls past the %ls kept free, too little for any file)."),
+                         w ? w : L"", room, keep);
+            else
+                swprintf(full_line[nfull], 400, T(L"%ls is left out of this backup: nothing fits on it (no room past the %ls kept free)."),
+                         w ? w : L"", keep);
             free(w);
             full_sealed[nfull] = (char)(d->encrypted != 0);
             full_ids[nfull++] = d->id;
@@ -24261,6 +24409,9 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             if (wait > 0) {
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, TN(wait, L"%lld starred file to copy", L"%lld starred files to copy"), (long long)wait);
+            } else if (g->ps.no_room_files > 0) {
+                c->tone = TONE_WARN;
+                swprintf(c->chip, 120, L"%ls", T(L"Nothing fits"));
             } else if (over > 0) {
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, TN(over, L"%lld starred file over the limit", L"%lld starred files over the limit"), (long long)over);
@@ -24539,7 +24690,8 @@ static void header_refresh(void)
     /* The drive the verdict names: first the one that brings the most
      * files at risk closer to the goal, then the one where most fits
      * (critique 0.22.0, 3); what fits of what it would copy. */
-    int64_t best_help = -1, best_fit = -1, best_fit_bytes = 0;
+    int64_t best_help = 0, best_fit = -1, best_fit_bytes = 0;
+    int best_all = 0;
     wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"", full_name[128] = L"";
     /* A drive where many files changed at once waits for review (U118):
      * the first such drive plugged in, and the files changed on it. */
@@ -24587,13 +24739,21 @@ static void header_refresh(void)
                         swprintf(full_name, 128, L"%ls", w ? w : L"");
                         free(w);
                     }
-                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && !g->pv.nothing_fits && g->pv.files_to_copy > 0) {
-                        /* Without the fit read, all of it is taken to fit. */
-                        int64_t help = g->has_fit ? g->fit.files_short_fit : 0;
+                    if (d->connected && !d->lost_ms && !test_holds(d) && !d->ram_disk && g->has_pv && !g->pv.nothing_fits &&
+                        g->pv.files_to_copy > 0) {
+                        /* Without the fit read, all of it is taken to fit.
+                         * Only a drive that gives a file short of the goal a
+                         * copy that counts is named, then on a tie the one
+                         * where all of it fits, then where most does; never
+                         * one on a RAM disk (critique 0.23.0, U06). */
+                        int64_t help = g->has_fit ? g->fit.files_short_fit : g->pv.files_to_copy;
                         int64_t fit = g->has_fit ? g->fit.files_fit : g->pv.files_to_copy;
                         int64_t fit_bytes = g->has_fit ? g->fit.bytes_fit : g->pv.bytes_to_copy;
-                        if (fit > 0 && (help > best_help || (help == best_help && fit > best_fit))) {
+                        int all = fit >= g->pv.files_to_copy;
+                        if (fit > 0 && help > 0 &&
+                            (help > best_help || (help == best_help && (all > best_all || (all == best_all && fit > best_fit))))) {
                             best_help = help;
+                            best_all = all;
                             best_fit = fit;
                             best_fit_bytes = fit_bytes;
                             best_files = g->pv.files_to_copy;

@@ -222,7 +222,7 @@ except Exception as ex:  # noqa: BLE001
     bad("31: status --json is not JSON (%s): %r" % (ex, o))
 
 # ---- 34: one unit for sizes -----------------------------------------------------------
-o, _ = expect(0, "34: preview", "preview", cat, "Blue", out="512 MB stays free", no_out="537 MB")
+o, _ = expect(0, "34: preview", "preview", cat, "Blue", out="keeps free 512 MB (reserve_mb)", no_out="537 MB")
 big = os.path.join(WORK, "big")
 write(os.path.join(big, "docs", "a.bin"), "x" * 2800000)
 bcat = os.path.join(WORK, "b.brodalf")

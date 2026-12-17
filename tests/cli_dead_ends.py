@@ -247,7 +247,7 @@ o, _ = expect(0, "one option", "option", dcat, "reserve_mb", out="reserve_mb")
 if "verify_days" in o:
     bad("option NAME listed the other options too:\n" + o)
 expect(1, "largest abc", "largest", dcat, "abc", err="whole number")
-expect(1, "target with letters", "target", dcat, "2", "x", err="two whole numbers")
+expect(1, "target with letters", "target", dcat, "2", "x", err="the number of copies")
 # A wrong count says what was wrong, on stderr, with only that command.
 o, e = expect(1, "drive-lost with a wrong word", "drive-lost", dcat, "Alpha", "stolen", err="say lost or broken")
 if o.strip() or "usage: brodalf-cli" in e:

@@ -33,7 +33,8 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
      * grows with the number of files, not with files times copies. */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT st, COUNT(*), COALESCE(SUM(size),0) FROM (SELECT n.size,"
-                           "  CASE WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
+                           "  CASE WHEN (SELECT s.active FROM sources s WHERE s.id=n.source_id)=0 THEN 3"
+                           "   WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
                            "    AND c.media_id=?1 AND c.state='ok') THEN 2"
                            "   WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND EXISTS("
                            "    SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')) THEN 1"
@@ -49,6 +50,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         switch (sqlite3_column_int(q, 0)) {
         case 2: out->files_current = files; out->bytes_current = bytes; break;
         case 1: out->files_behind = files; out->bytes_behind = bytes; break;
+        case 3: out->files_stopped = files; out->bytes_stopped = bytes; break;
         default: out->files_not_here = files; out->bytes_not_here = bytes; break;
         }
     }
@@ -276,10 +278,18 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.path, n.rel_path, n.size, n.mtime_ns, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out THEN 2 ELSE 1 END,"
                            " (SELECT COUNT(*) FROM versions v WHERE v.node_id=n.id),"
-                           " (SELECT COUNT(DISTINCT c.media_id) FROM copies c WHERE c.version_id=n.current_version_id"
-                           "   AND c.state='ok'),"
+                           /* Counted as at-risk counts them: by disk (two folders on one
+                            * disk are one), and only copies that count (not on a drive
+                            * marked lost or broken, failing, failed a test, on the
+                            * file's own disk, nor in an extra place); those that do
+                            * not count are still listed, and say so (critique 0.23.0,
+                            * U32). */
+                           " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=n.current_version_id"
+                           "   AND c.state='ok' AND " BD_SQL_COUNTS("c") "),"
                            " (SELECT group_concat(lbl, '; ') FROM (SELECT DISTINCT m.label ||"
-                           "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END AS lbl"
+                           "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END ||"
+                           "   CASE WHEN m.secondary<>0 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"
+                           "    THEN ' (does not count)' ELSE '' END AS lbl"
                            "   FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label COLLATE NOCASE))"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"

@@ -1572,6 +1572,13 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
  * nothing. */
 int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
+/* The version of a file a restore brings back now (its id; 0 none or on
+ * error): the current one if it can be restored from, else the one current
+ * most recently that can. *order_unknown (if given): 1 when that is only the
+ * highest-numbered of two or more earlier versions whose order is not known,
+ * as in a database kept by a BRODALF before 0.23.0. */
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
+
 /* The drives marked lost or broken, not plugged in now, that hold a good
  * copy of a file: of node node_id, or (node_id 0) of any file under
  * rel_prefix ("" or NULL: all) in source_id (0: every root). fn gets each

@@ -3486,6 +3486,10 @@ static void restore_count(restore_run *r, const restore_pending *p, bd_restore_s
         stats->files_older_version++;
         bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", p->dest, p->when ? p->when : "before",
                 p->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
+        if (p->older == 2)
+            bd_logf(log, log_ctx, "%s: which of its earlier versions was current last is not known (the database is from before "
+                    "BRODALF 0.23.0), so this is the newest of them; if you wanted another, restore that version (restore-version)",
+                    p->dest);
     }
 }
 
@@ -4156,7 +4160,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
-                           " n.btime_ns, v.id<>n.current_version_id,"
+                           " n.btime_ns, CASE WHEN v.id<>n.current_version_id THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
                            " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=n.current_version_id),"
                            " strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
                            "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime') FROM nodes n"

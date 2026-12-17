@@ -3860,6 +3860,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
+    {"%p: which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is the "
+     "newest of them; if you wanted another, restore that version (restore-version)",
+     N_(L"%ls: which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is "
+        L"the newest of them. If you wanted another, select the file on the Restore tab and restore that version.")},
     {"%n file was left alone because something else was already there", NULL, CL_CONFLICTS},
     {"%n files were left alone because something else was already there", NULL, CL_CONFLICTS},
     {"cannot change the folder %p", N_(L"Could not change the folder %ls")},
@@ -9064,30 +9068,43 @@ static void version_note(const node_ref *r, wchar_t *out, size_t cap)
 {
     out[0] = 0;
     if (!g_cat || !r || r->is_dir || !r->node_id) return;
+    /* The version the restore takes, as the restore takes it: a file put
+     * back to earlier contents brings back the version current last, not
+     * the highest number (critique 0.23.0, U41). */
+    int unknown = 0;
+    int64_t vid = bd_restore_version_of(g_cat, r->node_id, &unknown);
+    if (!vid) return;
     copy_list cl = {NULL, 0, 0};
     bd_list_copies(g_cat, r->node_id, copy_snap_cb, &cl);
-    int cur = 0, best = 0;
+    int cur = 0, best = 0, cur_vid_is_best = 0;
     int64_t cur_size = 0, best_size = 0, best_mtime = 0;
     for (int i = 0; i < cl.n; i++) {
         const bd_copy_info *c = &cl.items[i].c;
         if (c->is_current) {
             cur = c->version_no;
             cur_size = c->size;
+            if (c->version_id == vid) cur_vid_is_best = 1;
         }
-        if (c->media_id && !c->media_lost && strcmp(cl.items[i].state, "ok") == 0 && c->version_no > best) {
+        if (c->version_id == vid) {
             best = c->version_no;
             best_size = c->size;
             best_mtime = c->mtime_ns;
         }
     }
     free(cl.items);
-    if (!cur || !best || best >= cur) return;
+    if (!cur || !best || cur_vid_is_best) return;
     wchar_t a[64], b[64], m[64];
     format_bytes(best_size, a, 64);
     format_bytes(cur_size, b, 64);
     format_ns(best_mtime, m, 64);
     swprintf(out, cap, T(L"You will get version %d, as it was on %ls (%ls). The newest version, %d (%ls), has no copy yet: back it up first to keep it."),
              best, m, a, cur, b);
+    if (unknown) {
+        size_t len = wcslen(out);
+        swprintf(out + len, cap - len, L" %ls",
+                 T(L"Which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is "
+                   L"the newest of them."));
+    }
 }
 
 /* The full name of what is selected: its backup root, then its path, the

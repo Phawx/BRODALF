@@ -432,6 +432,25 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
     return s;
 }
 
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown)
+{
+    if (order_unknown) *order_unknown = 0;
+    sqlite3_stmt *q;
+    int64_t vid = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT v.id, CASE WHEN v.id<>n.current_version_id THEN " BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END"
+                           " FROM nodes n JOIN versions v ON v.id=" BD_SQL_RESTORE_VERSION("n") " WHERE n.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, node_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        vid = sqlite3_column_int64(q, 0);
+        if (order_unknown) *order_unknown = sqlite3_column_int(q, 1);
+    }
+    sqlite3_finalize(q);
+    return vid;
+}
+
 bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
                                   void *ctx)
 {

@@ -318,6 +318,14 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+/* SQL: version v of node n is one of two or more restorable earlier
+ * versions none of which was seen current since current_seq was kept (a
+ * database from before 0.23.0): which of them was current last is not
+ * known, and the one taken is only the highest-numbered (critique 0.23.0,
+ * U40). */
+#define BD_SQL_ORDER_UNKNOWN(v, n)                                                                       \
+    "(" v ".current_seq IS NULL AND EXISTS(SELECT 1 FROM versions uv WHERE uv.node_id=" n ".id AND uv.id<>" v ".id" \
+    " AND uv.id IS NOT " n ".current_version_id AND uv.current_seq IS NULL AND " BD_SQL_RESTORABLE("uv.id") "))"
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \

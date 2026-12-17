@@ -3945,6 +3945,18 @@ static int media_lost_why(int64_t media_id)
     return w.broken;
 }
 
+/* versions: the version a restore brings back now (U40, U41). */
+static int64_t g_restore_vid;
+typedef struct { int64_t vid; int no, cur_no; } vno_find;
+
+static int vno_cb(void *ctx, const bd_copy_info *c)
+{
+    vno_find *f = ctx;
+    if (c->version_id == f->vid) f->no = c->version_no;
+    if (c->is_current) f->cur_no = c->version_no;
+    return 0;
+}
+
 static int print_copy(void *ctx, const bd_copy_info *c)
 {
     (void)ctx;
@@ -3952,6 +3964,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
         J_OBJ(NULL);
         j_int("version", c->version_no);
         j_bool("current", c->is_current);
+        j_bool("restore_gives", g_restore_vid && c->version_id == g_restore_vid);
         j_int("bytes", c->size);
         j_str("checksum", c->hash);
         j_int("first_seen_ms", c->first_seen_ms);
@@ -8828,10 +8841,23 @@ static int run(int argc, char **argv)
             free(now);
         }
         if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
+        int order_unknown = 0;
+        g_restore_vid = bd_restore_version_of(cat, node_id, &order_unknown);
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
         bd_list_copies(cat, node_id, print_copy, NULL);
         if (g_json) J_END_ARR();
+        /* Which of them restore brings back, when not the current one (U40, U41). */
+        vno_find vf = {g_restore_vid, 0, 0};
+        if (!g_json && g_restore_vid) bd_list_copies(cat, node_id, vno_cb, &vf);
+        if (!g_json && vf.no && vf.cur_no && vf.no != vf.cur_no) {
+            printf("what restore gives now: v%d (v%d, the current one, has no good copy to restore from)\n", vf.no, vf.cur_no);
+            if (order_unknown)
+                printf(CATF("which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0),\n"
+                            "so v%d is only the newest of them; another one:  brodalf-cli restore-version <database> %s \"%s\" <version> "
+                            "<folder>\n"),
+                       vf.no, pos[0], pos[1]);
+        }
         /* Its good copies only on drives marked lost or broken: what to do (U29). */
         retired_names rn;
         char rw[1400];

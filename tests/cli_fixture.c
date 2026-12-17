@@ -2,6 +2,9 @@
  *   cli_fixture same-name <catalog> <label> <other label>
  *     gives the drive called <other label> the name <label> too, as two
  *     drives could share a name before names had to differ
+ *   cli_fixture pre-023 <catalog>
+ *     leaves its versions as an upgrade from 0.22.0 leaves them: only the
+ *     version current now has a current_seq (critique 0.23.0, U40)
  *   cli_fixture old-file <path>
  *     writes a small file there, last changed two hours ago (as a
  *     half-written copy left by a backup that stopped) */
@@ -32,6 +35,22 @@ static int same_name(const char *catalog, const char *label, const char *other)
     return ok ? 0 : 1;
 }
 
+static int pre_023(const char *catalog)
+{
+    bd_catalog *cat;
+    if (bd_catalog_open(catalog, &cat) != BD_OK) {
+        fprintf(stderr, "cannot open %s: %s\n", catalog, bd_open_error());
+        return 1;
+    }
+    int ok = bd_exec(cat, "UPDATE versions SET current_seq=CASE WHEN id IN (SELECT current_version_id FROM nodes"
+                          " WHERE current_version_id IS NOT NULL) THEN 1 END") == 0;
+    bd_catalog_mark_changed(cat);
+    if (ok && bd_catalog_save(cat) != BD_OK) ok = 0;
+    if (!ok) fprintf(stderr, "cannot change it: %s\n", bd_catalog_error(cat));
+    bd_catalog_close(cat);
+    return ok ? 0 : 1;
+}
+
 static int old_file(const char *path)
 {
     FILE *f = bd_fopen(path, "wb");
@@ -50,7 +69,9 @@ int main(int argc, char **argv)
 {
     if (argc == 5 && strcmp(argv[1], "same-name") == 0) return same_name(argv[2], argv[3], argv[4]);
     if (argc == 3 && strcmp(argv[1], "old-file") == 0) return old_file(argv[2]);
+    if (argc == 3 && strcmp(argv[1], "pre-023") == 0) return pre_023(argv[2]);
     fprintf(stderr, "usage: cli_fixture same-name <catalog> <label> <other label>\n"
-                    "       cli_fixture old-file <path>\n");
+                    "       cli_fixture old-file <path>\n"
+                    "       cli_fixture pre-023 <catalog>\n");
     return 1;
 }

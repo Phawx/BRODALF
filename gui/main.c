@@ -9534,6 +9534,10 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_bytes(ms.bytes_not_here, a, 64);
         wadd(t, T(L"%ls    %lld not on it at all (%ls)\r\n"), indent, (long long)ms.files_not_here, a);
     }
+    if (ms.files_stopped) {
+        format_bytes(ms.bytes_stopped, a, 64);
+        wadd(t, T(L"%ls    %lld in backup roots you stopped, not backed up any more (%ls)\r\n"), indent, (long long)ms.files_stopped, a);
+    }
     if (ms.deleted_kept)
         wadd(t, T(L"%ls    %lld deleted from their folders, still kept on it\r\n"), indent, (long long)ms.deleted_kept);
     if (ms.old_versions) {
@@ -9739,6 +9743,12 @@ static void drive_form(HWND lv, const drive_snap *d)
                 format_bytes(ms.bytes_not_here, a, 64);
                 kv_row(lv, KV_FACT, T(L"Not on it at all"), TN(ms.files_not_here, L"%lld file (%ls)", L"%lld files (%ls)"),
                        (long long)ms.files_not_here, a);
+            }
+            if (ms.files_stopped) {
+                format_bytes(ms.bytes_stopped, a, 64);
+                kv_row(lv, KV_FACT, T(L"In stopped backup roots"), TN(ms.files_stopped, L"%lld file (%ls), not backed up any more",
+                                                                     L"%lld files (%ls), not backed up any more"),
+                       (long long)ms.files_stopped, a);
             }
             if (ms.deleted_kept)
                 kv_row(lv, KV_FACT, T(L"Deleted, still kept"), TN(ms.deleted_kept, L"%lld file deleted from its folder", L"%lld files deleted from their folders"),

@@ -470,6 +470,22 @@ if want("U114"):
     HW.clear()
 
 
+# ---- U115: status does not count a stopped root's files as "not on it" ------------------------------
+if want("U115"):
+    db, base, r = roots("u115", "Docs", "Music")
+    expect(0, "U115: scan", "scan", db)
+    expect(0, "U115: stop Music", "root-stop", db, "Music")
+    f = folder(base, "fig")
+    expect(0, "U115: set up Fig", "drive", db, f, "Fig")
+    expect(None, "U115: back up Fig", "backup", db, "Fig")
+    j = json_out("status", db, "Fig")
+    jj = j[0] if isinstance(j, list) and j else j
+    if not jj or jj.get("files_not_here") != 0 or jj.get("files_stopped_roots") != 3:
+        bad("U115: status --json of Fig: %r" % j)
+    expect(None, "U115: status gives them a line of their own", "status", db, "Fig",
+           out="in backup roots you stopped", no_out="not on it:     3 files")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

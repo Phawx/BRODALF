@@ -33,7 +33,8 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
      * grows with the number of files, not with files times copies. */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT st, COUNT(*), COALESCE(SUM(size),0) FROM (SELECT n.size,"
-                           "  CASE WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
+                           "  CASE WHEN (SELECT s.active FROM sources s WHERE s.id=n.source_id)=0 THEN 3"
+                           "   WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
                            "    AND c.media_id=?1 AND c.state='ok') THEN 2"
                            "   WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND EXISTS("
                            "    SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')) THEN 1"
@@ -49,6 +50,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         switch (sqlite3_column_int(q, 0)) {
         case 2: out->files_current = files; out->bytes_current = bytes; break;
         case 1: out->files_behind = files; out->bytes_behind = bytes; break;
+        case 3: out->files_stopped = files; out->bytes_stopped = bytes; break;
         default: out->files_not_here = files; out->bytes_not_here = bytes; break;
         }
     }

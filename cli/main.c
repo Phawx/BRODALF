@@ -4239,6 +4239,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("bytes_behind", st.bytes_behind);
         j_int("files_not_here", st.files_not_here);
         j_int("bytes_not_here", st.bytes_not_here);
+        j_int("files_stopped_roots", st.files_stopped);
+        j_int("bytes_stopped_roots", st.bytes_stopped);
         j_int("deleted_kept", st.deleted_kept);
         j_int("old_versions", st.old_versions);
         j_int("old_bytes", st.old_bytes);
@@ -4274,6 +4276,12 @@ static int print_status(void *ctx, const bd_media_info *m)
     printf("  changed since: %s (%s) %s only an older version here\n", count_of(st.files_behind, "file", "files"), b,
            st.files_behind == 1 ? "has" : "have");
     printf("  not on it:     %s (%s)\n", count_of(st.files_not_here, "file", "files"), c);
+    if (st.files_stopped) {
+        /* Not owed to any drive: a line of their own (critique 0.23.0, U115). */
+        human_bytes(st.bytes_stopped, c, sizeof(c));
+        printf("  stopped roots: %s (%s) in backup roots you stopped, not backed up any more\n",
+               count_of(st.files_stopped, "file", "files"), c);
+    }
     if (st.deleted_kept || st.old_versions) {
         human_bytes(st.old_bytes, a, sizeof(a));
         printf("  also holds:    %s, %s (%s)\n", count_of(st.deleted_kept, "deleted file", "deleted files"),

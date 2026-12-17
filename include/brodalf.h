@@ -2159,6 +2159,11 @@ typedef struct {
     int64_t bytes_behind;
     int64_t files_not_here;     /* no version of the file is on it */
     int64_t bytes_not_here;
+    /* Files of stopped backup roots, in none of the three above: they are
+     * not backed up any more, so not owed to any drive (critique 0.23.0,
+     * U115). */
+    int64_t files_stopped;
+    int64_t bytes_stopped;
     int64_t deleted_kept;       /* files deleted from their folder whose last version is on it */
     int64_t old_versions;       /* copies on it of versions that are no longer the file as it is now */
     int64_t old_bytes;

@@ -7043,7 +7043,8 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
      * NOT_FOUND error while the drive's folder is gone. */
     switch (s) {
     case BD_ERR_DRIVE_GONE:
-        drive_gone = 1;
+        /* 2 (a check, from the caller) stays 2 (fix check 0.24.0, U189). */
+        if (!drive_gone) drive_gone = 1;
         break;
     case BD_ERR_IO:
         title = T(L"BRODALF could not read or write a file or a drive.");
@@ -30656,7 +30657,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* 2: a job that reads the drive, which a backup does not
                  * set right (full pass 0.23.0, U189). */
                 report_status(hwnd, j->status,
-                              job_drive_gone(j) ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1) : 0, j->summary);
+                              job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE
+                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1)
+                                  : 0,
+                              j->summary);
             } else if (j->status == BD_OK && j->n_tell > 0) {
                 show_job_problems(j, headline);
             }

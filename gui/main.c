@@ -1000,7 +1000,11 @@ static void kept_free_words(const bd_backup_preview_info *pv, wchar_t *out, size
     wchar_t set[64], own[64];
     int64_t setting = pv->reserve_setting > 0 ? pv->reserve_setting : 0;
     format_bytes(setting, set, 64);
-    if (pv->reserve_bytes > setting) {
+    if (setting <= 0) {
+        /* An extra place: only room for BRODALF's own files. */
+        format_bytes(pv->reserve_bytes, own, 64);
+        swprintf(out, n, T(L"%ls for BRODALF's own files there"), own);
+    } else if (pv->reserve_bytes > setting) {
         format_bytes(pv->reserve_bytes - setting, own, 64);
         swprintf(out, n, T(L"%ls (as set in Settings), and %ls for BRODALF's own files there"), set, own);
     } else {
@@ -1018,7 +1022,9 @@ static void nothing_fits_words(const bd_backup_preview_info *pv, wchar_t *out, s
         format_bytes(pv->room_bytes, room, 64);
         swprintf(out, n, T(L"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."), keep, room);
     } else {
-        swprintf(out, n, T(L"BRODALF keeps %ls free on each drive, and this drive has less free than that."), keep);
+        swprintf(out, n, pv->reserve_setting > 0 ? T(L"BRODALF keeps %ls free on each drive, and this drive has less free than that.")
+                                                 : T(L"BRODALF needs %ls, and this place has less free than that."),
+                 keep);
     }
 }
 
@@ -4035,6 +4041,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
      N_(L"The test data on %ls waits to be read back: read it back or remove it before backing up to the drive.")},
     {"enter the passphrase to back up to an encrypted drive", N_(L"Enter the passphrase to back up to an encrypted drive.")},
+    {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
+     N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there.")},
+    {"the database was not copied to the place: the copy would go past the %s limit you set there",
+     N_(L"The database was not copied to the place: the copy would go past the %ls limit you set there.")},
     {"\"%s\" is not plugged in", N_(L"%ls is not plugged in.")},
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
     {"the drive is not answering or was unplugged; plug it in again",
@@ -16312,6 +16322,12 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
             swprintf(what, 400, TN(g->ps.waiting_files, L"extra place, %lld starred file to copy (%ls)", L"extra place, %lld starred files to copy (%ls)"),
                      (long long)g->ps.waiting_files, size);
             c->to_copy += g->ps.waiting_files;
+        } else if (g && g->has_ps && g->ps.no_room_files > 0) {
+            /* Not "up to date", nor promised: its disk has no room
+             * (critique 0.23.0, U21). */
+            swprintf(what, 400, TN(g->ps.no_room_files, L"extra place, %lld starred file does not fit: its disk is full",
+                                   L"extra place, %lld starred files do not fit: its disk is full"),
+                     (long long)g->ps.no_room_files);
         } else if (g && g->has_ps && g->ps.over_limit_files > 0) {
             /* Not "up to date" (critique 0.21.0, 1). */
             swprintf(what, 400, TN(g->ps.over_limit_files, L"extra place, %lld starred file over the limit you set",
@@ -21466,6 +21482,14 @@ static void fill_next(void)
                 format_bytes(ps.waiting_bytes, b, 64);
                 wadd(&t, T(L"\r\nThe next backup to it copies %lld (%ls)."), (long long)ps.waiting_files, b);
             }
+            if (ps.no_room_files) {
+                /* Why they wait (critique 0.23.0, U21). */
+                format_bytes(ps.no_room_bytes, a, 64);
+                format_bytes(ps.free_bytes > 0 ? ps.free_bytes : 0, b, 64);
+                wadd(&t, TN(ps.no_room_files, L"\r\n%lld starred file (%ls) does not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there.",
+                            L"\r\n%lld starred files (%ls) do not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there."),
+                     (long long)ps.no_room_files, a, b);
+            }
             if (ps.limit_bytes > 0) {
                 format_bytes(ps.limit_bytes, b, 64);
                 wadd(&t, T(L" It may take at most %ls in all, BRODALF's own files there included."), b);
@@ -23845,6 +23869,9 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             if (wait > 0) {
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, TN(wait, L"%lld starred file to copy", L"%lld starred files to copy"), (long long)wait);
+            } else if (g->ps.no_room_files > 0) {
+                c->tone = TONE_WARN;
+                swprintf(c->chip, 120, L"%ls", T(L"Nothing fits"));
             } else if (over > 0) {
                 c->tone = TONE_WARN;
                 swprintf(c->chip, 120, TN(over, L"%lld starred file over the limit", L"%lld starred files over the limit"), (long long)over);

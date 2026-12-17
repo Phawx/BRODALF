@@ -2115,6 +2115,11 @@ typedef struct {
     int64_t waiting_files, waiting_bytes;   /* the next backup to it would copy these */
     int64_t over_limit_files;               /* starred files that would not fit under the limit (not in waiting_*) */
     int64_t over_limit_bytes;
+    /* Starred files under the limit that its disk has no room for, past
+     * what is kept free there (not in waiting_*; critique 0.23.0, U21). */
+    int64_t no_room_files, no_room_bytes;
+    int64_t free_bytes;                     /* now when plugged in, else as last seen; -1 unknown */
+    int64_t keep_free_bytes;                /* kept free there for BRODALF's own next files */
 } bd_place_status;
 bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status *out);
 

@@ -770,6 +770,21 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
 {
     int64_t keep = bd_reserve_bytes(cat);
     sqlite3_stmt *q;
+    /* An extra place keeps no reserve for many database copies: only room
+     * for the next one, beside the lists and the program below (critique
+     * 0.23.0, U176; owner's answer 9: starred files go to any folder small
+     * enough). */
+    if (sqlite3_prepare_v2(cat->db, "SELECT secondary<>0 FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        int place = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
+        sqlite3_finalize(q);
+        if (place) {
+            bd_media_own own;
+            bd_stat_t st;
+            keep = bd_media_own_get(cat, media_id, &own) == BD_OK ? own.db_newest_bytes : 0;
+            if (keep <= 0 && cat->path && bd_stat(cat->path, &st) == 0 && st.is_file) keep = st.size;
+        }
+    }
     char *label = NULL;
     /* The two lists the next database copy gets on a plain drive, about as
      * big as they can be: every file in the newest list (two paths and what

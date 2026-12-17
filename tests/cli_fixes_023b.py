@@ -522,6 +522,59 @@ if want("U23"):
            out="only an older version of 1 file")
 
 
+# ---- U21, U176: a place keeps free only room for BRODALF's own next files; no room is said ------------
+if want("U176"):
+    db, base, r = roots("u176", "Docs", files=21)
+    expect(0, "U176: scan", "scan", db)
+    expect(0, "U176: star Docs", "star", db, "Docs")
+    pl = folder(base, "place")
+    SPACE[pl] = 220 * MB
+    expect(0, "U176: place with a 100 MB limit", "place", db, pl, "Shelf on the NAS", "--limit", "100MB")
+    j = json_out("places", db)
+    p0 = (j or [{}])[0] if isinstance(j, list) else (j or {})
+    if p0.get("waiting_files") != 21 or p0.get("no_room_files"):
+        bad("U176: places should have the 21 starred files waiting: %r" % j)
+    expect(None, "U176: backup copies the starred files", "backup", db, "Shelf on the NAS", out="21 copied", no_any="Nothing fits")
+    SPACE.clear()
+
+if want("U21"):
+    db, base, r = roots("u21", "Docs", files=5)
+    expect(0, "U21: scan", "scan", db)
+    expect(0, "U21: star Docs", "star", db, "Docs")
+    pl = folder(base, "place")
+    SPACE[pl] = 1 << 40
+    expect(0, "U21: place", "place", db, pl, "Shelf on the NAS")
+    SPACE[pl] = 1  # its disk is full
+    j = json_out("places", db)
+    p0 = (j or [{}])[0] if isinstance(j, list) else (j or {})
+    if p0.get("waiting_files") != 0 or p0.get("no_room_files") != 5:
+        bad("U21: places should promise nothing and say 5 have no room: %r" % j)
+    expect(None, "U21: places says why", "places", db, out="no room:", no_out="go there at its next backup")
+    expect(None, "U21: the backup copies nothing either", "backup", db, "Shelf on the NAS", no_out="5 copied")
+    SPACE.clear()
+
+
+# ---- U20: BRODALF's own database copy does not take a place past its limit ----------------------------
+if want("U20"):
+    db, base, r = roots("u20", "Docs", files=3)
+    expect(0, "U20: scan", "scan", db)
+    expect(0, "U20: star Docs", "star", db, "Docs")
+    pl = folder(base, "place")
+    expect(0, "U20: place", "place", db, pl, "Shelf on the NAS", "--limit", "10MB")
+    expect(None, "U20: first backup", "backup", db, "Shelf on the NAS")
+    j = json_out("places", db)
+    p0 = (j or [{}])[0] if isinstance(j, list) else (j or {})
+    used = p0.get("used_bytes", 0)
+    lim = used + os.path.getsize(db) // 2  # room for half a database copy more
+    expect(0, "U20: limit just past what is used", "place-limit", db, "Shelf on the NAS", str(lim))
+    expect(None, "U20: backup with nothing to copy", "backup", db, "Shelf on the NAS",
+           any_="the database was not copied to the place")
+    j = json_out("places", db)
+    p0 = (j or [{}])[0] if isinstance(j, list) else (j or {})
+    if p0.get("used_bytes", 0) > lim:
+        bad("U20: the place uses %r of a %d limit" % (p0.get("used_bytes"), lim))
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

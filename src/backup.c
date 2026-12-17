@@ -985,6 +985,37 @@ static int adopt_unknown_at_place(backup_sql *sq, bd_store *store, const uint8_t
     return adopted;
 }
 
+/* An extra place with a limit: the limit, when the next copy of the
+ * database (as big as the catalog now) would go past it with what is
+ * there, BRODALF's own files included; else 0. */
+static int64_t place_db_copy_over(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t limit = 0, used = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT CASE WHEN secondary<>0 THEN COALESCE(limit_bytes,0) ELSE 0 END,"
+                           " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok')"
+                           " FROM media WHERE id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        limit = sqlite3_column_int64(q, 0);
+        used = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    if (limit <= 0) return 0;
+    bd_media_own own;
+    int64_t next = 0;
+    if (bd_media_own_get(cat, media_id, &own) == BD_OK) {
+        used += own.db_bytes + own.other_bytes;
+        next = own.db_newest_bytes;
+    }
+    bd_stat_t st;
+    if (cat->path && bd_stat(cat->path, &st) == 0 && st.is_file && st.size > next) next = st.size;
+    return used + next > limit ? limit : 0;
+}
+
 static int has_good_copy(bd_catalog *cat, int64_t version_id, int64_t media_id)
 {
     sqlite3_stmt *q;
@@ -2427,10 +2458,17 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         continue;
                     }
                 }
-                if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) continue;
-                /* No room, but maybe there already, unknown (critique 0.22.0, 7). */
-                if ((fit == DRIVE_FULL || fit == OVER_LIMIT) && adopt_unknown_at_place(&sql, d->store, key, it, &d->found, &stats[k]))
+                /* A copy taken in counts against a place's limit as one
+                 * written would (critique 0.23.0, U20). */
+                if (adopt_alongside(&sql, d->store, key, it, &d->found, &stats[k])) {
+                    if (d->budget >= 0) d->budget = d->budget > copy_need(it, key != NULL) ? d->budget - copy_need(it, key != NULL) : 0;
                     continue;
+                }
+                /* No room, but maybe there already, unknown (critique 0.22.0, 7). */
+                if ((fit == DRIVE_FULL || fit == OVER_LIMIT) && adopt_unknown_at_place(&sql, d->store, key, it, &d->found, &stats[k])) {
+                    if (d->budget >= 0) d->budget = d->budget > copy_need(it, key != NULL) ? d->budget - copy_need(it, key != NULL) : 0;
+                    continue;
+                }
                 if (fit == TOO_BIG_FOR_FS) {
                     /* Planned out: never read, never half written. */
                     if (!d->too_big_said++) {
@@ -2617,6 +2655,20 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     for (int k = 0; k < n; k++) {
         backup_dest *d = &dests[k];
         if (d->gone) continue;
+        /* An extra place's limit counts BRODALF's own files too: a copy
+         * of the database that would go past it is not written (critique
+         * 0.23.0, U20; owner's answer to 0.21.0 #5). */
+        int64_t over = place_db_copy_over(cat, d->media_id);
+        if (over > 0) {
+            char lim[32];
+            room_text(over, lim, sizeof(lim));
+            if (n > 1)
+                bd_logf(log, log_ctx, "the database was not copied to \"%s\": the copy would go past the %s limit you set there", d->label, lim);
+            else
+                bd_logf(log, log_ctx, "the database was not copied to the place: the copy would go past the %s limit you set there", lim);
+            stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
+            continue;
+        }
         if (bd_catalog_copy_to_media(cat, d->media_id) == BD_OK) {
             stats[k].catalog_revision = bd_catalog_revision(cat);
         } else if (bd_media_list_failed(cat, d->media_id)) {
@@ -2726,6 +2778,31 @@ bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_cha
     return BD_OK;
 }
 
+int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current)
+{
+    int64_t total = 0, free_bytes = -1;
+    sqlite3_stmt *q;
+    if (current) *current = 0;
+    char *root = bd_connected_root(cat, media_id);
+    bd_store *store = root ? bd_store_open(cat, media_id) : NULL;
+    free(root);
+    if (bd_test_free_bytes >= 0 && store) {
+        free_bytes = bd_test_free_bytes;
+        if (current) *current = 1;
+    } else if (store && store->ops->space(store, &total, &free_bytes) == 0) {
+        if (current) *current = 1;
+    } else {
+        free_bytes = -1;
+        if (sqlite3_prepare_v2(cat->db, "SELECT total_bytes, free_bytes FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, media_id);
+            if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 1) != SQLITE_NULL) free_bytes = sqlite3_column_int64(q, 1);
+            sqlite3_finalize(q);
+        }
+    }
+    bd_store_close(store);
+    return free_bytes;
+}
+
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out)
 {
     memset(out, 0, sizeof(*out));
@@ -2734,17 +2811,19 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     int64_t left_out = roots_left_out(cat, source_id, "pv_out", NULL, NULL, NULL, NULL);
     if (left_out < 0) return bd_fail_db(cat, "list the backup roots left out");
     out->roots_left_out = left_out;
+    int place = 0;
     /* What the backup refuses it for, as bd_backup does (critique 0.23.0,
      * U114). */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT retired_ms IS NOT NULL,"
                            " (SELECT CASE WHEN result='failed' THEN 1 WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0 THEN 2 ELSE 0 END"
-                           "   FROM media_test WHERE media_id=media.id)"
+                           "   FROM media_test WHERE media_id=media.id), secondary<>0"
                            " FROM media WHERE id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         if (sqlite3_step(q) == SQLITE_ROW) {
             int test = sqlite3_column_int(q, 1);
+            place = sqlite3_column_int(q, 2);
             if (sqlite3_column_int(q, 0)) {
                 out->refused_why = "is marked lost or broken";
                 out->refused_lost = 1;
@@ -2855,29 +2934,11 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     }
 
     /* Room: read now when plugged in, else what was last seen. */
-    int64_t total = 0, free_bytes = -1;
-    bd_store *store = root ? bd_store_open(cat, media_id) : NULL;
-    if (bd_test_free_bytes >= 0 && store) {
-        free_bytes = bd_test_free_bytes;
-        out->free_is_current = 1;
-    } else if (store && store->ops->space(store, &total, &free_bytes) == 0) {
-        out->free_is_current = 1;
-    } else {
-        free_bytes = -1;
-        if (sqlite3_prepare_v2(cat->db, "SELECT total_bytes, free_bytes FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(q, 1, media_id);
-            if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 1) != SQLITE_NULL) {
-                total = sqlite3_column_int64(q, 0);
-                free_bytes = sqlite3_column_int64(q, 1);
-            }
-            sqlite3_finalize(q);
-        }
-    }
-    bd_store_close(store);
+    int64_t free_bytes = bd_media_free_now(cat, media_id, &out->free_is_current);
     free(root);
     out->free_bytes = free_bytes;
     out->reserve_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
-    out->reserve_setting = bd_test_free_bytes >= 0 ? 0 : bd_reserve_bytes(cat);
+    out->reserve_setting = bd_test_free_bytes >= 0 || place ? 0 : bd_reserve_bytes(cat);
     if (out->reserve_setting > out->reserve_bytes) out->reserve_setting = out->reserve_bytes;
     /* Files too big for the file system never fit, whatever the room; the
      * rest is weighed against the room. */

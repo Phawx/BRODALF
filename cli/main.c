@@ -3509,7 +3509,11 @@ static void kept_free_text(int64_t setting, int64_t all, char *out, size_t cap)
 {
     char keep_s[32], own_s[32];
     human_bytes(setting > 0 ? setting : 0, keep_s, sizeof(keep_s));
-    if (all > setting && setting >= 0) {
+    if (setting <= 0) {
+        /* An extra place: no reserve_mb, only room for its own files. */
+        human_bytes(all > 0 ? all : 0, own_s, sizeof(own_s));
+        snprintf(out, cap, "%s for its own files there", own_s);
+    } else if (all > setting) {
         human_bytes(all - setting, own_s, sizeof(own_s));
         snprintf(out, cap, "%s (reserve_mb), and %s for its own files there", keep_s, own_s);
     } else {
@@ -5132,6 +5136,10 @@ static int print_place(void *ctx, const bd_media_info *m)
         j_int("waiting_bytes", st.waiting_bytes);
         j_int("over_limit_files", st.over_limit_files);
         j_int("over_limit_bytes", st.over_limit_bytes);
+        j_int("no_room_files", st.no_room_files);
+        j_int("no_room_bytes", st.no_room_bytes);
+        j_int("free_bytes", st.free_bytes);
+        j_int("kept_free_bytes", st.keep_free_bytes);
         J_END();
         return 0;
     }
@@ -5158,6 +5166,16 @@ static int print_place(void *ctx, const bd_media_info *m)
         human_bytes(st.waiting_bytes, a, sizeof(a));
         printf("  waiting:  %lld file%s (%s) go there at its next backup\n", (long long)st.waiting_files,
                st.waiting_files == 1 ? "" : "s", a);
+    }
+    if (st.no_room_files) {
+        /* Not promised: its disk has no room for them (critique 0.23.0, U21). */
+        char fr[32], kp[32];
+        human_bytes(st.no_room_bytes, a, sizeof(a));
+        human_bytes(st.free_bytes, fr, sizeof(fr));
+        human_bytes(st.keep_free_bytes, kp, sizeof(kp));
+        printf("  no room:  %lld starred file%s (%s) do%s not fit: its disk has %s free, and BRODALF needs %s of it\n"
+               "            for its own files there; make room there, or they wait\n",
+               (long long)st.no_room_files, st.no_room_files == 1 ? "" : "s", a, st.no_room_files == 1 ? "es" : "", fr, kp);
     }
     if (st.over_limit_files) {
         human_bytes(st.over_limit_bytes, a, sizeof(a));
@@ -8613,6 +8631,10 @@ static int run(int argc, char **argv)
         } else printf("\"%s\" has no limit now\n", pos[0]);
         save = 1;
     } else if (strcmp(cmd, "places") == 0) {
+        /* Found where they are, so their free space is read now
+         * (critique 0.23.0, U21). */
+        int64_t plugged[64];
+        connect_plugged_as(cat, plugged, 64, 1);
         places_ctx pc = {cat, 0};
         if (g_json) J_ARR(NULL);
         bd_list_media(cat, print_place, &pc);

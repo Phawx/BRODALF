@@ -393,6 +393,9 @@ int bd_record_version(bd_catalog *cat, int64_t node_id, const char *hash, int64_
 /* Bytes a backup leaves free on every drive (the reserve_mb option): room
  * for the copies of the catalog that go there. */
 int64_t bd_reserve_bytes(bd_catalog *cat);
+/* A drive's or place's free space: read now when plugged in (*current 1),
+ * else as last seen; -1 unknown. */
+int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
 
 /* What a scan found of a backup root's folder, for bd_list_roots_left_out:
  * files_gone > 0, the scan held the root back (most of its files were not

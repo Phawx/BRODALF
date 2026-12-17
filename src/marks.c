@@ -384,6 +384,12 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
         budget = out->limit_bytes - out->used_bytes - out->next_db_bytes;
         if (budget < 0) budget = 0;
     }
+    /* And its disk's room past what is kept free there, as the backup
+     * weighs it (critique 0.23.0, U21). */
+    out->free_bytes = bd_media_free_now(cat, media_id, NULL);
+    out->keep_free_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
+    int64_t room = out->free_bytes < 0 ? -1 : out->free_bytes - out->keep_free_bytes;
+    if (out->free_bytes >= 0 && room < 0) room = 0;
     while (sqlite3_step(q) == SQLITE_ROW) {
         int64_t size = sqlite3_column_int64(q, 0);
         int have = sqlite3_column_int(q, 1), sealed = encrypted || sqlite3_column_int(q, 2);
@@ -400,7 +406,13 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
             out->over_limit_bytes += size;
             continue;
         }
+        if (room >= 0 && need > room) {
+            out->no_room_files++;
+            out->no_room_bytes += size;
+            continue;
+        }
         if (budget >= 0) budget -= need;
+        if (room >= 0) room -= need;
         out->waiting_files++;
         out->waiting_bytes += size;
     }

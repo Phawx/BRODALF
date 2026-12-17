@@ -5251,7 +5251,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf("  wiped:         %s went with the wipe; the next backup copies %s files to it again\n",
                count_of(st.copies_wiped, "old copy", "old copies"), st.copies_wiped == 1 ? "its" : "their");
     if (st.copies_never_read)
-        printf("  not read back: %s written, not read back from the drive yet\n", count_of(st.copies_never_read, "copy", "copies"));
+        printf("  not read back: %s written, not read back from the %s yet\n", count_of(st.copies_never_read, "copy", "copies"),
+               m->secondary ? "extra place" : "drive"); /* U64 */
     if (m->drive_test == BD_DRIVE_TEST_WAITING)
         printf(CATF("  drive test:    test data waits on it: unplug it, plug it in again and run\n"
                     "                 drive-test <database> \"%s\" read (nothing is backed up to it until then)\n"), m->label);

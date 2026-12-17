@@ -371,6 +371,27 @@ if want("U48"):
             if len(back) != len(words):
                 bad("U48: on Windows the words run into each other: %s -> %r" % (line, back))
 
+# ---- U64: an extra place is not called a drive -------------------------------------------------
+if want("U64"):
+    db, base = fresh("u64", files=2)
+    expect(0, "U64: star the files", "star", db, os.path.join(base, "src"))
+    pl = folder(base, "place")
+    expect(0, "U64: place", "place", db, pl, "Cloud folder")
+    expect(0, "U64: backup to the place", "backup", db, "Cloud folder")
+    expect(None, "U64: status of the place", "status", db, out="not read back from the extra place yet",
+           no_out="from the drive")
+    copies = sorted(os.path.join(r, n) for r, ds, fs in os.walk(pl) for n in fs if n.startswith("f"))
+    if len(copies) < 2:
+        bad("U64: the place holds no copies of the starred files: %r" % copies)
+    else:
+        with open(copies[0], "r+b") as f:
+            b = f.read(1)
+            f.seek(0)
+            f.write(bytes([b[0] ^ 0xff]))
+        os.remove(copies[1])
+        expect(None, "U64: check the place", "check", db, "Cloud folder",
+               any_=["damaged on the extra place", "missing on the extra place"], no_any=["damaged on drive", "missing on drive"])
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

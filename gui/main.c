@@ -3932,6 +3932,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n backup root(s) could not be found; nothing in them was marked deleted", NULL, CL_ROOTS_MISSING},
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
+    {"missing on the extra place: %p", N_(L"Missing on the extra place: %ls")},
+    {"damaged on the extra place: %p", N_(L"Damaged on the extra place: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
     {"the copy of a file you stopped tracking is at %p; it is left alone, and the new file goes alongside",
      N_(L"The copy of a file you stopped tracking is at %ls. It is left alone, and the new file goes alongside it.")},
@@ -6225,7 +6227,7 @@ static DWORD WINAPI worker(LPVOID arg)
                          name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
                          rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (cs.rehashed == 0 && s == BD_OK)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy on the drive was checked within the last %d days."), days);
+            swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
                                            L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
@@ -13973,9 +13975,9 @@ static void offer_read_back(const job *j)
     if (n)
         swprintf(g_readback_tip, 2400,
                  TN(n, L"Checks the copies on %ls that were not checked since they were written: it reads each one and compares it with its "
-                       L"checksum, to be sure it was written right. It changes nothing on the drive, and starts only when you press it.",
+                       L"checksum, to be sure it was written right. It changes nothing there, and starts only when you press it.",
                     L"Checks the copies on %ls that were not checked since they were written: it reads each one and compares it with its "
-                    L"checksum, to be sure it was written right. It changes nothing on the drives, and starts only when you press it."),
+                    L"checksum, to be sure it was written right. It changes nothing there, and starts only when you press it."),
                  names.p ? names.p : L"");
     /* A read straight after the backup may come from what Windows still
      * holds in memory rather than from the drive itself. */
@@ -14033,19 +14035,19 @@ static void check_drive(int64_t id)
         /* None read back yet, not "some" (U91). */
         format_time_ms(o.info.oldest_unread_ms, since, 64);
         swprintf(content, 1400, T(L"None of the copies on %ls was checked since it was written (the oldest %ls).%ls Checking changes "
-                                L"nothing on the drive."), name,
+                                L"nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else if (o.info.oldest_unread_ms > 0) {
         format_time_ms(o.info.oldest_unread_ms, since, 64);
         swprintf(content, 1400, T(L"Some copies on %ls were never checked since they were written (the oldest %ls).%ls Checking changes "
-                                L"nothing on the drive."), name,
+                                L"nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else if (o.info.oldest_check_ms > 0) {
         format_time_ms(o.info.oldest_check_ms, since, 64);
-        swprintf(content, 1400, T(L"Some copies on %ls have not been checked since %ls.%ls Checking changes nothing on the drive."), name,
+        swprintf(content, 1400, T(L"Some copies on %ls have not been checked since %ls.%ls Checking changes nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else
-        swprintf(content, 1400, T(L"Checking reads the copies on %ls and compares each one with its checksum. It changes nothing on the drive."), name);
+        swprintf(content, 1400, T(L"Checking reads the copies on %ls and compares each one with its checksum. It changes nothing there."), name);
     int days = bd_option_get(g_cat, "verify_days");
     if (days > 0)
         swprintf(verify, 400, T(L"Check copies not checked lately\nReads the copies not checked in the last %d days, and new ones. "
@@ -14053,7 +14055,8 @@ static void check_drive(int64_t id)
     else
         swprintf(verify, 400, T(L"Check copies not checked lately\nSettings has this set to every copy, so it is the same as checking every copy."));
     TASKDIALOG_BUTTON b[2] = {
-        {611, T(L"Check every copy\nReads every copy and compares its size, time and checksum. Takes a while on a big drive.")},
+        /* The same words for a drive and an extra place (U64). */
+        {611, T(L"Check every copy\nReads every copy and compares its size, time and checksum. Takes a while when there are many.")},
         {612, verify},
     };
     TASKDIALOGCONFIG tc;

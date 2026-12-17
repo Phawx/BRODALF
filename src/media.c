@@ -2786,6 +2786,16 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_store *store = bd_store_open(cat, media_id);
     if (!store) return BD_ERR_NOT_FOUND;
     int hide = bd_media_hides_names(cat, media_id, NULL);
+    /* An extra place is not called a drive in what the check says (U64). */
+    int place = 0;
+    {
+        sqlite3_stmt *p;
+        if (sqlite3_prepare_v2(cat->db, "SELECT secondary FROM media WHERE id=?", -1, &p, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(p, 1, media_id);
+            if (sqlite3_step(p) == SQLITE_ROW) place = sqlite3_column_int(p, 0) != 0;
+            sqlite3_finalize(p);
+        }
+    }
 
     sqlite3_stmt *q = NULL, *u = NULL;
     bd_status s = BD_OK;
@@ -2964,8 +2974,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
-            if (missing) { stats->missing++; bd_logf(log, log_ctx, "missing on drive: %s", shown); }
-            else { stats->bad++; bd_logf(log, log_ctx, "damaged on drive: %s", shown); }
+            if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
+            else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
             if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;

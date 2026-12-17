@@ -169,6 +169,23 @@ if font:
     if more:
         print("U82: buttons on more rows than in English, which the least height makes room for: " + "; ".join(more))
 
+# U64: an extra place is not called a drive. The check question uses words
+# that fit both; the engine names a damaged or missing copy on a place as
+# being on "the extra place" (cli_fixes_024abi U64), and the app has words
+# for that.
+chk = body("check_drive")
+for w in ("on the drive", "on a big drive"):
+    lacks(chk, w, "check_drive (asked for a drive and an extra place)", "U64")
+has(chk, "Checking changes nothing there.", "check_drive", "U64")
+for m in ("Missing on the extra place: %ls", "Damaged on the extra place: %ls"):
+    eng = "missing" if m.startswith("Missing") else "damaged"
+    has(main, '{"%s on the extra place: %%p", N_(L"%s")},' % (eng, m), "core lines", "U64")
+    translated(m, "U64")
+lacks(main, "Check done: every copy on the drive was checked", "the check's summary", "U64")
+lacks(main, "It changes nothing on the drive, and starts only", "the read-back tip (extra places too)", "U64")
+media = read("src", "media.c")
+has(media, 'place ? "damaged on the extra place: %s" : "damaged on drive: %s"', "src/media.c check_copies", "U64")
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

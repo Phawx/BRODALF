@@ -7295,6 +7295,7 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
     case BD_STATE_DELETED: return T(L"deleted");
     case BD_STATE_NO_COPY: return n->is_dir ? NULL : T(L"not backed up");
     case BD_STATE_OFFLINE: return n->is_dir || label ? NULL : T(L"drive not plugged in"); /* else "on <drive>" says it */
+    case BD_STATE_PLACE_ONLY: return T(L"only in an extra place, on no drive");
     default: return NULL;
     }
 }
@@ -7975,6 +7976,7 @@ static int status_rank(const node_ref *r)
     case BD_STATE_NO_COPY: return 2;
     case BD_STATE_AVAILABLE_OLDER: return 3;
     case BD_STATE_PARTIAL: return 4;
+    case BD_STATE_PLACE_ONLY: return 3;
     case BD_STATE_OFFLINE: return 5;
     case BD_STATE_DELETED: return 6;
     default: return 7;
@@ -8305,10 +8307,13 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     it.pszText = buf;
     SendMessageW(g_list, LVM_SETITEMTEXTW, *row, (LPARAM)&it);
 
+    /* A copy never read back was never checked: no time beside "not
+     * checked yet" (critique 0.23.0, U89). */
     wchar_t when[64];
-    format_time_ms(c->media_id ? c->last_check_ms : 0, when, 64);
+    int checked = c->media_id && (c->read_back || strcmp(c->copy_state, "ok") != 0);
+    format_time_ms(checked ? c->last_check_ms : 0, when, 64);
     it.iSubItem = 3;
-    it.pszText = c->media_id ? when : L"";
+    it.pszText = checked ? when : L"";
     SendMessageW(g_list, LVM_SETITEMTEXTW, *row, (LPARAM)&it);
 
     wchar_t size[64];
@@ -8336,6 +8341,8 @@ static const wchar_t *state_words(bd_node_state s)
     case BD_STATE_BAD: return T(L"The copy on the plugged-in drive is missing or damaged. Back up again to fix it.");
     case BD_STATE_DELETED: return T(L"Deleted from your folder. BRODALF still tracks its copies.");
     case BD_STATE_PARTIAL: return T(L"Some files inside have a good copy on a drive that is plugged in.");
+    case BD_STATE_PLACE_ONLY:
+        return T(L"Only in an extra place: no drive has a copy of it, and copies in an extra place do not count.");
     }
     return L"";
 }
@@ -9519,6 +9526,13 @@ static void show_detail(void)
     }
     if (!r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER && r->copies_on && *r->copies_on)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."));
+    else if (r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER)
+        /* Every file in it changed since its backup (critique 0.23.0, U116). */
+        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
+               T(L"Changed since its last backup: older versions of its files are on a plugged-in drive."));
+    else if (r->is_dir && r->state == BD_STATE_PLACE_ONLY)
+        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
+               T(L"Only in an extra place: no drive has a copy of its files, and copies in an extra place do not count."));
     else if (r->is_dir && r->files_total == 0 && r->state == BD_STATE_AVAILABLE)
         /* No file in it (yet: a first scan may still be listing it), so
          * nothing in it is "backed up" (critique 0.21.0, 21). */
@@ -9644,22 +9658,30 @@ static void show_detail(void)
             free(label);
         }
         if (!any) kv_row(g_detail, KV_FACT, T(L"None yet"), L"%ls", T(L"Back up to put a copy on a drive."));
-        /* Drives holding only older versions. */
+        /* Every drive with a good copy of an older version, whether or not
+         * it holds the current one too: those plugged in first, then those
+         * not plugged in, then those marked lost or broken (critique
+         * 0.23.0, U141). */
         int header = 0;
-        for (int i = 0; i < cl.n; i++) {
-            const bd_copy_info *c = &cl.items[i].c;
-            if (c->is_current || !c->media_id) continue;
-            int dup = 0;
-            for (int k = 0; k < i; k++) if (!cl.items[k].c.is_current && cl.items[k].c.media_id == c->media_id) dup = 1;
-            if (dup) continue;
-            const drive_snap *d = find_drive(&dl, c->media_id);
-            if (!d) continue;
-            if (!header) { kv_row(g_detail, KV_HEAD, T(L"Older versions are also on"), NULL); header = 1; }
-            wchar_t where[400], *label = widen(d->label);
-            detail_where(d, where, COUNT_OF(where));
-            kv_row(g_detail, KV_FACT, label ? label : L"", L"%ls", where);
-            free(label);
-        }
+        for (int pass = 0; pass < 3; pass++)
+            for (int i = 0; i < cl.n; i++) {
+                const bd_copy_info *c = &cl.items[i].c;
+                if (c->is_current || !c->media_id || strcmp(cl.items[i].state, "ok") != 0) continue;
+                int dup = 0;
+                for (int k = 0; k < i; k++)
+                    if (!cl.items[k].c.is_current && cl.items[k].c.media_id == c->media_id && strcmp(cl.items[k].state, "ok") == 0)
+                        dup = 1;
+                if (dup) continue;
+                const drive_snap *d = find_drive(&dl, c->media_id);
+                if (!d) continue;
+                int rank = d->lost_ms ? 2 : d->connected ? 0 : 1;
+                if (rank != pass) continue;
+                if (!header) { kv_row(g_detail, KV_HEAD, T(L"Older versions are also on"), NULL); header = 1; }
+                wchar_t where[400], *label = widen(d->label);
+                detail_where(d, where, COUNT_OF(where));
+                kv_row(g_detail, KV_FACT, label ? label : L"", L"%ls", where);
+                free(label);
+            }
         g_copy_rows = calloc((size_t)(cl.n ? cl.n : 1), sizeof(copy_row));
         for (int i = 0; i < cl.n && g_copy_rows; i++) {
             int row = i;
@@ -17885,6 +17907,33 @@ static void del_rows_free(del_row *r, int n)
     free(r);
 }
 
+/* The drives holding a deleted file, each one plugged in marked so, not
+ * the list as a whole (critique 0.23.0, U90). Both lists are names with
+ * ", " between them. */
+static void deleted_on_text(const char *drives, const char *plugged, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    const char *p = drives ? drives : "";
+    while (*p) {
+        const char *end = strstr(p, ", ");
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        char name[300];
+        snprintf(name, sizeof(name), "%.*s", (int)(len < 299 ? len : 299), p);
+        int here = 0;
+        for (const char *q = plugged ? plugged : ""; *q;) {
+            const char *qe = strstr(q, ", ");
+            size_t ql = qe ? (size_t)(qe - q) : strlen(q);
+            if (ql == len && strncmp(q, p, len) == 0) here = 1;
+            q += ql + (qe ? 2 : 0);
+        }
+        wchar_t *w = widen(name);
+        size_t n = wcslen(out);
+        swprintf(out + n, cap - n, L"%ls%ls%ls", n ? L", " : L"", w ? w : L"", here ? T(L" (plugged in)") : L"");
+        free(w);
+        p += len + (end ? 2 : 0);
+    }
+}
+
 static int deleted_cb(void *ctx, const bd_deleted_info *d)
 {
     HWND lv = ctx;
@@ -17898,7 +17947,7 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].left_out = d->left_out;
     if (d->left_out) g_del_left_out++;
     g_del_n++;
-    wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path), *drv = widen(d->drives);
+    wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path);
     wchar_t file[1200], when[64], size[64], on[600];
     swprintf(file, 1200, L"%ls\\%ls", src ? src : L"", wrel ? wrel : L"");
     for (wchar_t *c = file; *c; c++) if (*c == L'/') *c = L'\\';
@@ -17909,13 +17958,12 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     }
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
-    if (d->backed_up) swprintf(on, 600, L"%ls%ls", drv ? drv : L"", d->connected ? T(L"  (plugged in)") : L"");
+    if (d->backed_up) deleted_on_text(d->drives, d->drives_plugged, on, 600);
     else wcscpy(on, T(L"Never backed up"));
     const wchar_t *cells[] = {d->acknowledged ? L"" : T(L"New"), file, when, size, on};
     lv_row(lv, cells, 5);
     free(src);
     free(wrel);
-    free(drv);
     return 0;
 }
 
@@ -20642,6 +20690,7 @@ static const wchar_t *short_state(bd_node_state s)
     case BD_STATE_BAD: return T(L"Copy damaged");
     case BD_STATE_DELETED: return T(L"Deleted");
     case BD_STATE_PARTIAL: return T(L"Some on a plugged-in drive");
+    case BD_STATE_PLACE_ONLY: return T(L"Only in an extra place");
     }
     return L"";
 }
@@ -27485,6 +27534,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
             *tone = TONE_WARN;
             return T(L"Changed since backup");
         case BD_STATE_NO_COPY: *tone = TONE_WARN; return T(L"Not backed up");
+        case BD_STATE_PLACE_ONLY: *tone = TONE_WARN; return T(L"Only in an extra place");
         case BD_STATE_DELETED: return T(L"Deleted");
         case BD_STATE_OFFLINE:
             if (!r->drive) return T(L"Drive not plugged in");
@@ -27499,6 +27549,8 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
         return buf;
     }
     if (r->state == BD_STATE_NO_COPY && r->files_total > 0) { *tone = TONE_WARN; return T(L"Not backed up"); }
+    if (r->state == BD_STATE_PLACE_ONLY && r->files_total > 0) { *tone = TONE_WARN; return T(L"Only in an extra place"); }
+    if (r->state == BD_STATE_AVAILABLE_OLDER && r->files_total > 0) { *tone = TONE_WARN; return T(L"Changed since backup"); }
     if (r->state == BD_STATE_OFFLINE && r->drive) {
         swprintf(buf, cap, T(L"On %ls"), r->drive);
         return buf;

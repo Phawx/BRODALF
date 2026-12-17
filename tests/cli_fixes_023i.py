@@ -256,6 +256,42 @@ if want("U55") or want("U120"):
     expect(0, "U120: a name with ' is fine", "drive-rename", db, "Big", "Dad's")
     o, e = expect(None, "U120: status", "status", db, "Dad's")
 
+
+# ---- U53: scan --accept and --gone that do nothing say so --------------------------------------------
+if want("U53"):
+    db, base = fresh("u53")
+    expect(0, "U53: --accept on a file that is not damaged", "scan", db, "--accept", "src/f0.txt", any_="not a damaged file")
+    expect(0, "U53: --gone on a root that is there", "scan", db, "--gone", "src", any_="nothing was marked gone")
+
+# ---- U58: scan counts: links are skipped, one folder count ---------------------------------------
+if want("U58"):
+    db, base = fresh("u58")
+    src = os.path.join(base, "src")
+    os.makedirs(os.path.join(src, "sub", "deeper"))
+    os.symlink("/etc", os.path.join(src, "l1"))
+    os.symlink(os.path.join(base, "nowhere"), os.path.join(src, "l2"))
+    o, e = expect(None, "U58: scan", "scan", db, out="2 skipped")
+    j = json_out("scan", db)
+    import re
+    m = re.search(r"in (\d+) folder", o)
+    if j is not None and m and j["folders_seen"] != int(m.group(1)):
+        bad("U58: folders: text %s, JSON %s" % (m.group(1), j["folders_seen"]))
+
+# ---- U59: hints that lead to a refusal --------------------------------------------------------
+if want("U59"):
+    db, base = fresh("u59")
+    src = os.path.join(base, "src")
+    os.symlink("/etc/hostname", os.path.join(src, "hl"))
+    o, e = expect(None, "U59: scan with a link to a file", "scan", db, no_any="add it as a backup root")
+    o, e = expect(1, "U59: backup on the folder holding the root", "backup", db, base, no_any="To make it one")
+
+# ---- U60: a link to a root is refused as a root ----------------------------------------------------
+if want("U60"):
+    db, base = fresh("u60")
+    link = os.path.join(base, "doclink")
+    os.symlink(os.path.join(base, "src"), link)
+    expect(1, "U60: drive on a link to the root", "drive", db, link, "X", err="backup root", no_err="not a drive or folder")
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

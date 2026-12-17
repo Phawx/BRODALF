@@ -946,6 +946,37 @@ static int is_folder(const char *path)
 #endif
 }
 
+/* 1 when the folder at path holds nothing. */
+static int folder_empty(const char *path)
+{
+#ifdef _WIN32
+    char *pat = malloc(strlen(path) + 3);
+    if (!pat) return 0;
+    sprintf(pat, "%s\\*", path);
+    wchar_t *w = wide_path(pat);
+    free(pat);
+    WIN32_FIND_DATAW fd;
+    HANDLE h = w ? FindFirstFileW(w, &fd) : INVALID_HANDLE_VALUE;
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return 1;
+    int empty = 1;
+    do {
+        if (wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L"..")) empty = 0;
+    } while (empty && FindNextFileW(h, &fd));
+    FindClose(h);
+    return empty;
+#else
+    DIR *d = opendir(path);
+    if (!d) return 1;
+    int empty = 1;
+    struct dirent *e;
+    while (empty && (e = readdir(d)) != NULL)
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) empty = 0;
+    closedir(d);
+    return empty;
+#endif
+}
+
 /* root/BRODALF/<catalog ID>: this catalog's folder on a drive (free it). */
 static char *catalog_folder(bd_catalog *cat, const char *root)
 {
@@ -2724,6 +2755,13 @@ static void target_classify(bd_catalog *cat, const char *target)
                       "If \"%s\" is not mounted there, mount it and try again. If the disk is another one, make it a new\n"
                       "drive:  brodalf-cli drive <database> %s <name> --new"),
                  target, h.label, h.label, sh_word(target), h.label, h.label, sh_word(target));
+        return;
+    }
+    /* A folder that cannot be a drive is not offered as one (full pass
+     * 0.23.0, U59). */
+    if (bd_drive_root_check(cat, target) != BD_OK) {
+        snprintf(g_target_what, sizeof(g_target_what), "%s is not a backup drive of this database, and cannot be one: %s",
+                 target, bd_catalog_error(cat));
         return;
     }
     snprintf(g_target_what, sizeof(g_target_what),
@@ -5103,7 +5141,15 @@ static int print_in_use(void *ctx, const char *path, int64_t size)
     return 0;
 }
 
-typedef struct { bd_catalog *cat; int argc; char **argv; int shown, accepted; } damaged_ctx;
+typedef struct { bd_catalog *cat; int argc; char **argv; int shown, accepted; const char *done[16]; } damaged_ctx;
+
+/* 1 when --accept path was taken (full pass 0.23.0, U53). */
+static int accepted_arg(const damaged_ctx *dc, const char *path)
+{
+    for (int i = 0; i < dc->accepted && i < 16; i++)
+        if (dc->done[i] == path) return 1;
+    return 0;
+}
 
 static int count_damaged(void *ctx, const bd_damaged_info *d)
 {
@@ -5121,6 +5167,7 @@ static int print_damaged(void *ctx, const bd_damaged_info *d)
         char full[2048];
         snprintf(full, sizeof(full), "%s/%s", d->source_name, d->rel_path);
         if (strcmp(full, dc->argv[i + 1]) == 0 && bd_damaged_accept(dc->cat, d->node_id) == BD_OK) {
+            if (dc->accepted < 16) dc->done[dc->accepted] = dc->argv[i + 1];
             dc->accepted++;
             fprintf(msg_out(), "recorded %s as changed on purpose: it is a new version now\n", full);
             return 0;
@@ -7052,6 +7099,13 @@ static int count_active_root_cb(void *ctx, const bd_source_info *info)
     return 0;
 }
 
+/* Counts the links that lead to a folder. */
+static int link_folder_cb(void *ctx, const bd_link_info *l)
+{
+    if (l->is_dir) ++*(int64_t *)ctx;
+    return 0;
+}
+
 /* scan: record what is in the backup roots, and say what it found. With
 `backup --scan` it runs first (UX review 0.19.0, 8); json_key names its
 object there. -1: done; otherwise the exit code. */
@@ -7063,6 +7117,16 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         if (strcmp(argv[i], "--gone") != 0) continue;
         int64_t id = source_id_by_name(cat, argv[i + 1]);
         if (!id) { close_cat(cat); return 1; }
+        /* A root whose folder is there has nothing gone to accept: said,
+         * not passed over (full pass 0.23.0, U53). */
+        root_by_id r = {0};
+        r.id = id;
+        bd_list_sources(cat, root_by_id_cb, &r);
+        if (r.found && is_folder(r.path) && !folder_empty(r.path)) {
+            fprintf(msg_out(), "note: %s's folder holds its files, so --gone does nothing for it: nothing was marked gone\n",
+                    argv[i + 1]);
+            continue;
+        }
         bd_source_accept_gone(cat, id);
     }
     bd_status s = bd_scan_ex(cat, &so, &st, log_line, NULL);
@@ -7078,7 +7142,11 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     }
     if (s == BD_ERR_CANCELLED) return stopped(cat, "scan");
     if (s != BD_OK) return die(cat, "scan failed");
-    damaged_ctx dc = {cat, argc, argv, 0, 0};
+    damaged_ctx dc;
+    memset(&dc, 0, sizeof(dc));
+    dc.cat = cat;
+    dc.argc = argc;
+    dc.argv = argv;
     /* Found by this bit-rot scan or an earlier one, and not right again yet. */
     int64_t listed = 0;
     bd_list_damaged(cat, count_damaged, &listed);
@@ -7090,10 +7158,20 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     int64_t held = 0, held_changed = 0, held_deleted = 0;
     int mass = 0;
     bd_mass_change_ex(cat, &held, &held_changed, &held_deleted, &mass);
+    /* The roots' own folders count too, so there is always a count (UX
+     * review 0.20.0, 19); the same count in the text and the JSON (full
+     * pass 0.23.0, U58). */
+    int64_t dirs;
+    {
+        int64_t roots = 0;
+        bd_list_sources(cat, count_active_root_cb, &roots);
+        roots -= st.roots_missing;
+        dirs = st.dirs_seen + (roots > 0 ? roots : 0);
+    }
     if (g_json) {
         J_OBJ(json_key);
         j_int("files_seen", st.files_seen);
-        j_int("folders_seen", st.dirs_seen);
+        j_int("folders_seen", dirs);
         j_int("files_new", st.files_new);
         j_int("files_changed", st.files_changed);
         j_int("files_moved", st.files_moved);
@@ -7131,19 +7209,13 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         J_END();
     } else {
         {
-            /* The roots' own folders count too, so there is always a count
-             * (UX review 0.20.0, 19). */
             char folders[64] = "";
-            int64_t roots = 0;
-            bd_list_sources(cat, count_active_root_cb, &roots);
-            roots -= st.roots_missing;
-            int64_t dirs = st.dirs_seen + (roots > 0 ? roots : 0);
             if (dirs) snprintf(folders, sizeof(folders), " in %lld folder%s", (long long)dirs, PL(dirs));
             printf("scanned %lld file%s%s: %lld new, %lld changed, %lld moved or renamed, %lld deleted, %lld skipped, "
                    "%lld error%s\n",
                    (long long)st.files_seen, PL(st.files_seen), folders, (long long)st.files_new, (long long)st.files_changed,
-                   (long long)st.files_moved, (long long)st.files_deleted, (long long)st.skipped, (long long)st.errors,
-                   PL(st.errors));
+                   (long long)st.files_moved, (long long)st.files_deleted, (long long)(st.skipped + st.skipped_links),
+                   (long long)st.errors, PL(st.errors));
         }
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
         int64_t back_same = st.files_back - st.files_back_older;
@@ -7225,11 +7297,18 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    "\"Always keep on this device\" and scan again\n", (long long)st.files_cloud_changed,
                    st.files_cloud_changed == 1 ? "its newest version is" : "their newest versions are",
                    st.files_cloud_changed == 1 ? "it" : "them");
-        if (st.links_not_followed)
+        if (st.links_not_followed) {
+            /* Only a folder can be a backup root (full pass 0.23.0, U59). */
+            int64_t to_folders = 0;
+            bd_list_links(cat, link_folder_cb, &to_folders);
             printf("%lld link%s outside your backup roots and %s not followed, so what %s to is not\n"
-                   "backed up (the log says where each leads): add it as a backup root\n", (long long)st.links_not_followed,
+                   "backed up (the log says where each leads)%s\n", (long long)st.links_not_followed,
                    st.links_not_followed == 1 ? " leads" : "s lead", st.links_not_followed == 1 ? "was" : "were",
-                   st.links_not_followed == 1 ? "it leads" : "they lead");
+                   st.links_not_followed == 1 ? "it leads" : "they lead",
+                   !to_folders ? ": to back up a file a link leads to, add the folder it is in as a backup root"
+                   : to_folders == st.links_not_followed ? ": add it as a backup root"
+                                                         : ": add a folder as a backup root, or for a file the folder it is in");
+        }
         if (efs_plain)
             printf("%lld file%s encrypted by Windows, but %s copies on drives that are not encrypted would not be:\n"
                    "set %s folder%s to be encrypted with encrypt-folder\n",
@@ -7251,6 +7330,12 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
             puts("no damaged files found");
         }
     }
+    /* --accept for a file that is not damaged does nothing: said (full
+     * pass 0.23.0, U53). */
+    for (int i = 3; i + 1 < argc; i++)
+        if (strcmp(argv[i], "--accept") == 0 && !accepted_arg(&dc, argv[i + 1]))
+            fprintf(msg_out(), "note: %s is not a damaged file (a bit-rot scan lists them), so --accept does nothing for "
+                               "it: nothing was recorded\n", argv[i + 1]);
     /* Also 2: cloud files changed elsewhere and links not followed
      * leave files the scan could not bring in for backup. */
     if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown || st.files_cloud_changed ||

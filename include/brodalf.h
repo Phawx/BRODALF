@@ -1144,6 +1144,11 @@ typedef struct {
      * copied, a problem to show as a failed file is. */
     int64_t catalog_revision;
     int catalog_copy_failed;
+    /* Of files_failed: files that changed while they were copied (their
+     * copy did not match what was read), so their copies were not kept;
+     * a scan and a backup copy them as they are then (critique 0.23.0,
+     * U70). */
+    int64_t files_changed_copying;
     /* With catalog_copy_failed: why, when it was the drive's: ENOSPC (no
      * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
      * The database on the PC is as it was (critique 0.23.0, U62). */

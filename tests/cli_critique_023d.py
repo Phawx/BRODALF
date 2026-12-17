@@ -325,6 +325,40 @@ if want("U222"):
     else:
         bad("U222: the killed new left no database (the kill came too early)")
 
+# ---- U70: a file changed while it is copied is said in the summary ---------------
+if want("U70"):
+    src70, c70, (d70,) = new_db("u70", drives=("Elk",))
+    write(os.path.join(src70, "docs", "new.txt"), "new " * 300)
+    expect(0, "U70: scan", "scan", c70)
+    o, e = expect(2, "U70: backup, the file changed as it is copied", "backup", c70, "Elk",
+                  env={"LD_PRELOAD": FAIL, "CHANGE_AT_OPEN": "src-u70/docs/new.txt"},
+                  out=["changed while it was copied", "scan again"])
+    src70j, c70j, (d70j,) = new_db("u70j", drives=("Yak",))
+    write(os.path.join(src70j, "docs", "new.txt"), "new " * 300)
+    expect(0, "U70: scan", "scan", c70j)
+    o, e = expect(2, "U70: --json", "backup", c70j, "Yak", "--json",
+                  env={"LD_PRELOAD": FAIL, "CHANGE_AT_OPEN": "src-u70j/docs/new.txt"})
+    if '"files_changed_while_copied":1' not in o.replace(" ", ""):
+        bad("U70: --json lacks files_changed_while_copied\n%s" % o)
+
+# ---- U77: a scan stopped says how many files it kept, as the next scan finds -----
+if want("U77"):
+    import re
+    src77 = os.path.join(WORK, "src-u77")
+    for i in range(60):
+        write(os.path.join(src77, "f%02d.txt" % i), "file %d " % i * 40)
+    for k in range(4):
+        c77 = os.path.join(WORK, "u77-%d.brodalf" % k)
+        expect(0, "U77: new", "new", c77, src77)
+        o, e = expect(3, "U77: scan stopped", "scan", c77, env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "src-u77/f01.txt"})
+        m = re.search(r"the (\d+) files it read", o + e)
+        o2, _ = expect(0, "U77: the next scan", "scan", c77)
+        m2 = re.search(r"(\d+) new", o2)
+        if not m or not m2:
+            bad("U77: counts not found\n%s%s%s" % (o, e, o2))
+        elif int(m.group(1)) + int(m2.group(1)) != 60:
+            bad("U77: the stopped scan kept %s files, but the next scan found %s new of 60" % (m.group(1), m2.group(1)))
+
 # ---- end ---------------------------------------------------------------------------
 if failures:
     print("%d failure(s)" % len(failures))

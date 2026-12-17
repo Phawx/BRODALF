@@ -5329,6 +5329,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("bytes_copied", bs->bytes_copied);
         j_int("files_already_there", bs->files_already_there);
         j_int("files_failed", bs->files_failed);
+        j_int("files_changed_while_copied", bs->files_changed_copying);
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
         j_int("files_over_limit", bs->files_over_limit);
@@ -5401,6 +5402,13 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                bs->files_efs_plain == 1 ? "it" : "them", bs->files_efs_plain == 1 ? "its" : "their",
                bs->files_efs_plain == 1 ? "" : "s");
     report_in_use(cat, bs->files_in_use);
+    if (bs->files_changed_copying)
+        /* Said with the count, not in the log alone (critique 0.23.0, U70). */
+        printf("of those that failed, %s while %s copied, so %s copy was not kept: scan again, then back up, to copy %s as "
+               "%s now\n",
+               count_of(bs->files_changed_copying, "file changed", "files changed"),
+               bs->files_changed_copying == 1 ? "it was" : "they were", bs->files_changed_copying == 1 ? "its" : "their",
+               bs->files_changed_copying == 1 ? "it" : "them", bs->files_changed_copying == 1 ? "it is" : "they are");
     if (bs->files_online_only)
         printf("%s (not on this PC) %s not copied, so as not to download %s\n",
                count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
@@ -5789,6 +5797,7 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->bytes_copied += first->bytes_copied;
     bs->files_already_there += first->files_already_there;
     bs->files_failed += first->files_failed - first->files_in_use;
+    bs->files_changed_copying += first->files_changed_copying;
     bs->files_no_room = first->files_no_room;
     bs->bytes_no_room = first->bytes_no_room;
     bs->files_over_limit = first->files_over_limit;

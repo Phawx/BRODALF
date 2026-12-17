@@ -5625,6 +5625,11 @@ static DWORD WINAPI worker(LPVOID arg)
                     (long long)bs.copies_repaired);
             if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
             if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
+            if (bs.files_changed_copying)
+                /* Critique 0.23.0, U70: not in the log alone. */
+                say(j, TN(bs.files_changed_copying, L" %lld file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.",
+                          L" %lld files changed while they were copied, so their copies were not kept: back up again to copy them as they are now."),
+                    (long long)bs.files_changed_copying);
             if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
             if (bs.files_efs_plain)
                 say(j, TN(bs.files_efs_plain, L" %lld file encrypted by Windows was copied without encryption, so anyone with this drive "

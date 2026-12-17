@@ -3065,8 +3065,27 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             bd_exec(cat, "ROLLBACK");
             *stats = before;
         } else {
-            bd_logf(log, log_ctx, "scan of %s stopped: the %lld files it read are kept; nothing was marked deleted", root,
-                    (long long)seen);
+            /* Said of the files it read through, which have a version: a
+             * file only found, not read yet, is read by the next scan
+             * (critique 0.23.0, U77). */
+            int64_t read = 0;
+            sqlite3_stmt *rq;
+            if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.current_version_id IS NOT NULL"
+                                            " AND n.id IN (SELECT node_id FROM temp.scan_seen UNION SELECT node_id FROM temp.scan_new)",
+                                   -1, &rq, NULL) == SQLITE_OK) {
+                if (sqlite3_step(rq) == SQLITE_ROW) read = sqlite3_column_int64(rq, 0);
+                sqlite3_finalize(rq);
+            } else {
+                read = seen;
+            }
+            if (read > seen) read = seen;
+            if (read < seen)
+                bd_logf(log, log_ctx, "scan of %s stopped: the %lld files it read through are kept, and the next scan reads the "
+                                      "other %lld it found; nothing was marked deleted",
+                        root, (long long)read, (long long)(seen - read));
+            else
+                bd_logf(log, log_ctx, "scan of %s stopped: the %lld files it read are kept; nothing was marked deleted", root,
+                        (long long)seen);
         }
         s = bd_fail_cancelled(cat);
         goto done;

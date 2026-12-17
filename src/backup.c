@@ -1509,6 +1509,7 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
             }
         }
         if (*in_use_noted == 3) stats->files_in_use++;
+        else stats->files_changed_copying++;
     } else {
         keep = 1;
     }

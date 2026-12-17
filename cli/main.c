@@ -4760,6 +4760,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_retired", rs->files_retired);
         j_int("files_link", rs->files_link);
+        j_int("files_no_good_copy", rs->files_no_good_copy);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -4769,9 +4770,12 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     char restored[32];
     human_bytes(rs->bytes_restored, restored, sizeof(restored));
     printf("restore: %lld restored (%s), %lld already there, %lld on drives that are not connected, "
-           "%lld never backed up, %lld failed\n",
+           "%lld never backed up, ",
            (long long)rs->files_restored, restored, (long long)rs->files_already_there,
-           (long long)rs->files_offline, (long long)rs->files_no_copy, (long long)rs->files_failed);
+           (long long)rs->files_offline, (long long)(rs->files_no_copy - rs->files_no_good_copy));
+    /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
+    if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
+    printf("%lld failed\n", (long long)rs->files_failed);
     if (rs->files_older_version)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
                " (each is named above)\n", (long long)rs->files_older_version, rs->files_older_version == 1 ? " came" : "s came",

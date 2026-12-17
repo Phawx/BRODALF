@@ -1613,6 +1613,8 @@ typedef struct {
     int64_t files_link;       /* left alone: a folder on the way to where they go, inside the folder restored into, is
                                  a link or junction to somewhere else, or a file is where that folder must go;
                                  nothing is written through it. The log names each one */
+    int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest
+                                   were never backed up (U71) */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:

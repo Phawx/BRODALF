@@ -439,6 +439,23 @@ if want("U72"):
             bad("U72: the second restore did not give version one\n" + o + e)
 
 
+if want("U71"):
+    # A file whose only copy was found damaged is not "never backed up".
+    base, src, cat, (red,) = setup("u71", {"a.txt": "hello"})
+    expect(0, "U71: back up", "backup", cat, red)
+    hits = [os.path.join(d, n) for d, _, ns in os.walk(os.path.join(red, "BRODALF")) for n in ns if n == "a.txt"]
+    with open(hits[0], "r+b") as f:
+        f.write(b"XX")
+    expect(None, "U71: restore finds it damaged", "restore", cat, os.path.join(base, "o1"), "--drive", "Red")
+    expect(None, "U71: restore again", "restore", cat, os.path.join(base, "o2"), "--drive", "Red",
+           out=["0 never backed up", "1 with no good copy left"])
+    expect(None, "U71: restore-version", "restore-version", cat, "R/a.txt", "1", os.path.join(base, "o3"),
+           out=["0 never backed up", "1 with no good copy left"])
+    o, _ = expect(None, "U71: --json", "restore", cat, os.path.join(base, "o4"), "--drive", "Red", "--json")
+    if '"files_no_good_copy":1' not in o.replace(" ", ""):
+        bad("U71: JSON has no files_no_good_copy 1\n" + o)
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

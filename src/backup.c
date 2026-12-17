@@ -3927,6 +3927,17 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             if (!sqlite3_column_int(r->any, 0)) stats->files_retired++;
         } else {
             stats->files_no_copy++;
+            /* Backed up once, but no copy is good now (U71). */
+            sqlite3_stmt *was = NULL;
+            if (sqlite3_prepare_v2(cat->db,
+                                   "SELECT 1 FROM copies c WHERE c.version_id=?1"
+                                   " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
+                                   -1, &was, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(was, 1, it->version_id);
+                sqlite3_bind_int64(was, 2, it->node_id);
+                if (sqlite3_step(was) == SQLITE_ROW) stats->files_no_good_copy++;
+            }
+            sqlite3_finalize(was);
         }
         sqlite3_reset(r->any);
         free(copies);

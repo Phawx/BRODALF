@@ -6024,6 +6024,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_restored += one.files_restored;
             rs.files_offline += one.files_offline;
             rs.files_no_copy += one.files_no_copy;
+            rs.files_no_good_copy += one.files_no_good_copy;
             rs.files_failed += one.files_failed;
             rs.files_need_passphrase += one.files_need_passphrase;
             rs.bytes_restored += one.bytes_restored;
@@ -6055,8 +6056,13 @@ static DWORD WINAPI worker(LPVOID arg)
         if (rs.files_offline)
             say(j, TN(rs.files_offline, L" %lld is on drives that are not plugged in.", L" %lld are on drives that are not plugged in."),
                 (long long)rs.files_offline);
-        if (rs.files_no_copy)
-            say(j, TN(rs.files_no_copy, L" %lld was never backed up.", L" %lld were never backed up."), (long long)rs.files_no_copy);
+        int64_t never = rs.files_no_copy - rs.files_no_good_copy;
+        if (never > 0) say(j, TN(never, L" %lld was never backed up.", L" %lld were never backed up."), (long long)never);
+        /* Backed up, but every copy is damaged or missing (U71). */
+        if (rs.files_no_good_copy)
+            say(j, TN(rs.files_no_good_copy, L" %lld has no good copy left: each copy was found damaged or missing.",
+                      L" %lld have no good copy left: each copy was found damaged or missing."),
+                (long long)rs.files_no_good_copy);
         if (rs.files_failed) say(j, TN(rs.files_failed, L" %lld failed.", L" %lld failed."), (long long)rs.files_failed);
         if (rs.files_cannot_write)
             say(j, TN(rs.files_cannot_write, L" %lld of them could not be written where it goes (the log says why).",

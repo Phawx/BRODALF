@@ -151,8 +151,10 @@ for i in range(60):
 o, e = expect(5, "11: many files changed", "backup", mcat, "Red2", "--scan")
 if (o + e).count("WARNING:") != 1:
     bad("11: the warning is said %d times\n%s%s" % ((o + e).count("WARNING:"), o, e))
-if "<where this drive is>" in o + e or '--drive "Red2"' not in o + e:
-    bad("11: the restore command does not name the drive\n%s%s" % (o, e))
+# Since 0.24.0 (U27) the command is restore --changed, which takes only the
+# changed files back from whichever drive holds their earlier versions.
+if "<where this drive is>" in o + e or "<folder to restore to> --changed" not in o + e:
+    bad("11: the restore command is not restore --changed\n%s%s" % (o, e))
 o, e = expect(5, "11: without --scan", "backup", mcat, "Red2")
 if (o + e).count("WARNING:") != 1:
     bad("11: without --scan the warning is said %d times\n%s%s" % ((o + e).count("WARNING:"), o, e))

@@ -1043,7 +1043,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | 2 | done, with problems to look at: files not read, copied or restored, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
-| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2) |
+| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet |
 | 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
 A scan also ends with 2 when cloud files changed on another device or

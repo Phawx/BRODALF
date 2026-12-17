@@ -71,10 +71,19 @@ changed or were deleted since (moves aside); a changed file counts only
 while its contents now have no good copy on any drive (not an extra place
 or a drive marked lost), so a drive kept away from home is not tripped by
 edits already backed up to the others; a quarter or more of at least
-50 is `mass_change`, and the GUI then asks before backing up, with a list
-of the changed files (`bd_list_changed`). The command line's `backup` to
-several drives leaves out only the drives it trips for, says which and
-why, and backs up the others (exit 2); exit 5 when it trips for every drive. The GUI also asks before a backup
+50, over all the backup roots together or over any one root on its own,
+is `mass_change`, and the GUI then asks before backing up, with a list
+of the changed files (`bd_list_changed`). A mass change is remembered
+until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
+set by a scan and by any refused backup; `bd_mass_change_accept`, by
+`--accept-changes` or "Back up anyway"): until then a drive or extra place
+that would copy those contents trips too (`held_waiting`), also one that
+holds none of the changed files and would take them in as new ones, and
+a copy of them made without the user's word never makes them count as
+backed up. The command line's `backup` to several drives leaves out only
+the drives it trips for, says which and why, and backs up the others
+(exit 2); exit 5 when it trips for every drive, whatever extra places
+would take. The GUI also asks before a backup
 when nothing has been scanned yet, and says after a stopped scan that a
 backup works from what the scans so far found.
 

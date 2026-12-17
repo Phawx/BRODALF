@@ -148,8 +148,10 @@ try:
         expect(0, "6: Blue is not stopped for edits Red holds", "backup", cat, "Blue",
                no_out="many files", no_err="was not backed up")
         # A second root, backed up to Red only, while Green holds the first
-        # root alone: when all of the second root changes, Red stops and
-        # Green, which holds none of it, is still backed up.
+        # root alone: when all of the second root changes, Red stops, and
+        # so does Green, which holds none of it and would take the changed
+        # files in as new ones (U162 of the 0.23.0 full pass; this was
+        # "Green is still backed up" before).
         green = mkdrive("d6green")
         expect(0, "6: Green", "drive", cat, green, "Green")
         expect(0, "6: back up to Green", "backup", cat, "Green")
@@ -165,11 +167,11 @@ try:
         write(os.path.join(src, "f50.txt"), "new for Green\n")
         expect(None, "6: scan a change Green takes", "scan", cat)
         expect(5, "6: every drive stops: exit 5", "backup", cat, "Red", "Blue", err="many files changed")
-        o, e = expect(2, "6: one drive stops, the others are backed up", "backup", cat, "Red", "Green",
-                      err=['"Red" was not backed up', "--accept-changes", "The other drives are"])
-        found = [p for t, _, fs in os.walk(green) for p in [os.path.join(t, f) for f in fs] if "f50" in p]
-        if not any(read(p) == "new for Green\n" for p in found):
-            bad("6: Green was not backed up: %r" % found)
+        o, e = expect(5, "6: Green, which would take the changed files as new ones, stops too", "backup", cat, "Red", "Green",
+                      err=["many files changed", "--accept-changes"])
+        found = [p for t, _, fs in os.walk(green) for p in [os.path.join(t, f) for f in fs] if "g0" in p]
+        if found:
+            bad("6: Green took the changed files: %r" % found[:3])
     else:
         print("6: skipped: no file system of its own at /dev/shm")
 

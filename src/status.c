@@ -274,7 +274,7 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
     if (out_rows) *out_rows = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.path, n.rel_path, n.size, n.mtime_ns, n.deleted,"
+                           "SELECT s.path, n.rel_path, n.size, n.mtime_ns, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out THEN 2 ELSE 1 END,"
                            " (SELECT COUNT(*) FROM versions v WHERE v.node_id=n.id),"
                            " (SELECT COUNT(DISTINCT c.media_id) FROM copies c WHERE c.version_id=n.current_version_id"
                            "   AND c.state='ok'),"
@@ -317,7 +317,9 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
         if (rc == 0) rc = put_field(f, (const char *)sqlite3_column_text(q, 1), 1, 0);
         if (rc == 0) rc = put_number(f, sqlite3_column_int64(q, 2), 0);
         if (rc == 0) rc = put_field(f, when, 0, 0);
-        if (rc == 0) rc = put_field(f, deleted ? "yes" : "no", 0, 0);
+        /* Left out by a skip rule is not deleted: it is still in its
+         * folder (U142). */
+        if (rc == 0) rc = put_field(f, deleted == 1 ? "yes" : deleted == 2 ? "no (left out by a skip rule)" : "no", 0, 0);
         if (rc == 0) rc = put_number(f, sqlite3_column_int64(q, 5), 0);
         if (rc == 0) rc = put_field(f, (const char *)sqlite3_column_text(q, 7), 0, 0);
         if (rc == 0) rc = put_number(f, sqlite3_column_int64(q, 6), 1);

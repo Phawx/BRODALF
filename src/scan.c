@@ -1702,7 +1702,14 @@ static void apply_hash(scan_ctx *c, hash_job *j)
 
     /* Deleted, and back with contents it once had (put back from a
      * drive, say): the same checksum is no new file (answer 97). */
-    if (j->was_deleted && !j->is_new && !created) c->stats->files_back++;
+    if (j->was_deleted && !j->is_new && !created) {
+        c->stats->files_back++;
+        if (version_id != j->old_version) {
+            /* Contents it once had, but not the last ones (U75). */
+            c->stats->files_back_older++;
+            bd_logf(c->log, c->log_ctx, "deleted, and back with the contents of an older version: %s", j->rel);
+        }
+    }
     else if (j->is_new || j->was_deleted) c->stats->files_new++;
     else if (version_id != j->old_version) c->stats->files_changed++;
 done:
@@ -2409,6 +2416,27 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     return c->db_error || c->cancelled ? 1 : 0;
 }
 
+/* The folder, relative to root and with '/', that the walk could not read
+ * at path (a Windows walk adds a search pattern, "\\*"). Every separator
+ * after the root's text is skipped: for a root at the top of a disk ("D:\\",
+ * "/") the walk reports "D:\\Photos\\*" or "//Photos" (U212). Allocated;
+ * NULL when out of memory. */
+char *bd_scan_failed_rel(const char *root, const char *path)
+{
+    size_t rlen = strlen(root);
+    while (rlen > 0 && (root[rlen - 1] == '/' || root[rlen - 1] == '\\')) rlen--;
+    const char *rel = strlen(path) > rlen ? path + rlen : "";
+    while (*rel == '/' || *rel == '\\') rel++;
+    char *copy = bd_strdup(rel);
+    if (!copy) return NULL;
+    for (char *p = copy; *p; p++) if (*p == '\\') *p = '/';
+    size_t n = strlen(copy);
+    if (n >= 2 && strcmp(copy + n - 2, "/*") == 0) copy[n - 2] = '\0'; /* Windows search pattern */
+    else if (n == 1 && copy[0] == '*') copy[0] = '\0';
+    while ((n = strlen(copy)) > 0 && copy[n - 1] == '/') copy[n - 1] = '\0';
+    return copy;
+}
+
 static void scan_error(void *ctx, const char *path, const char *message)
 {
     scan_ctx *c = ctx;
@@ -2416,15 +2444,8 @@ static void scan_error(void *ctx, const char *path, const char *message)
     bd_logf(c->log, c->log_ctx, "cannot read %s: %s", path, message);
 
     /* Remember the relative folder so nothing under it is marked deleted. */
-    size_t rlen = strlen(c->root);
-    while (rlen > 0 && (c->root[rlen - 1] == '/' || c->root[rlen - 1] == '\\')) rlen--;
-    const char *rel = strlen(path) > rlen ? path + rlen + 1 : "";
-    char *copy = bd_strdup(rel);
+    char *copy = bd_scan_failed_rel(c->root, path);
     if (!copy) return;
-    for (char *p = copy; *p; p++) if (*p == '\\') *p = '/';
-    size_t n = strlen(copy);
-    if (n >= 2 && strcmp(copy + n - 2, "/*") == 0) copy[n - 2] = '\0'; /* Windows search pattern */
-    else if (n == 1 && copy[0] == '*') copy[0] = '\0';
     if (c->failed_len == c->failed_cap) {
         size_t cap = c->failed_cap ? c->failed_cap * 2 : 8;
         char **nd = realloc(c->failed_dirs, cap * sizeof(char *));
@@ -2581,7 +2602,7 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
 static bd_status mark_gone(scan_ctx *c, const gone_list *g)
 {
     sqlite3_stmt *u, *gone;
-    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0,"
+    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0, left_out=?2,"
                                        /* A file found as it was keeps the time it changed as its
                                         * last_seen_ms; the scan before this one saw it too. */
                                        " last_seen_ms=MAX(last_seen_ms, COALESCE((SELECT last_scan_ms FROM sources WHERE id=nodes.source_id),0))"
@@ -2595,6 +2616,7 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
         int left_out = g->is_dir[i] == GONE_LEFT_OUT;
         sqlite3_reset(u);
         sqlite3_bind_int64(u, 1, g->id[i]);
+        sqlite3_bind_int(u, 2, left_out);
         sqlite3_step(u);
         if (left_out) {
             c->stats->files_left_out++;
@@ -4438,6 +4460,13 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {
                 count_same_contents(cat, stats);
                 say_lost_marks(cat, stats, log, log_ctx);
+                /* Many files changed at once: remembered until the user
+                 * accepts it (U162), so a backup to a drive that holds none
+                 * of them does not take them in without a word. */
+                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                    if (bd_mass_change_hold(cat) == BD_OK) bd_exec(cat, "COMMIT");
+                    else bd_exec(cat, "ROLLBACK");
+                }
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,

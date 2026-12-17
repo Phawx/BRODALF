@@ -601,6 +601,9 @@ typedef struct {
      * BRODALF has (put back from a drive, say): not in files_new, as the
      * same checksum is no new file (critique 0.22.0, 30). */
     int64_t files_back;
+    /* Of files_back, those back with the contents of an older version, not
+     * the ones they had when they were deleted (U75). */
+    int64_t files_back_older;
     /* Files new to the catalog whose contents BRODALF already has a good
      * copy of, as another file (a copy restored with Keep both, say): not
      * in files_new either. Each still gets a copy of its own under its own
@@ -1290,6 +1293,11 @@ typedef struct {
      * and the rest are worked out over every drive: files with a good copy
      * on any drive. bd_list_changed_on_media with media_id 0 lists them. */
     int held_everywhere;
+    /* Of files_to_copy, those whose contents were found in a mass change
+     * the user has not accepted yet (bd_mass_change_hold): then
+     * mass_change is set for this drive too, even one that holds none of
+     * the files changed, which would take them in as new files. */
+    int64_t held_waiting;
     /* Of files_to_copy, those too big for the drive's file system (FAT32:
      * 4 GiB or more): they will not fit and are in bytes_short. The file
      * system is read now when the drive is plugged in, else as last seen.
@@ -1340,6 +1348,22 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
  * quarter or more, of at least 50). A scan runs it to warn before any
  * backup. */
 bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass);
+/* The same, with how many of held_changed are gone from their folder. */
+bd_status bd_mass_change_ex(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int64_t *held_deleted, int *mass);
+/* The mass-change check counts each backup root on its own as well as all
+ * of them together, so a change to most of one root is seen however many
+ * files the others hold.
+ * A mass change, once found, is remembered until the user accepts it: when
+ * the check over every drive finds one, bd_mass_change_hold marks the new
+ * contents of the changed files (of every root, or of the roots where the
+ * change is large), and every backup that would copy them, to any drive or
+ * extra place, has mass_change set (held_waiting) until
+ * bd_mass_change_accept. A scan calls bd_mass_change_hold itself; a
+ * window or command that refuses a backup for a mass change calls it too.
+ * Nothing is marked when there is no mass change. */
+bd_status bd_mass_change_hold(bd_catalog *cat);
+/* The user expected the change: back it up (clears every mark). */
+bd_status bd_mass_change_accept(bd_catalog *cat);
 
 /* Backup roots a backup leaves out, and why. A backup copies only what a
  * scan found in a root's own folder: a root whose folder cannot be found
@@ -1706,6 +1730,18 @@ typedef struct {
      * number after the day if that is taken too) instead of leaving it
      * out. Nothing is ever overwritten. */
     int keep_both;
+    /* Only the files a mass change counts (bd_list_changed_on_media with
+     * every drive): each changed one as its latest backed-up version other
+     * than its contents now (never contents found in a mass change not yet
+     * accepted), each deleted one not yet seen as when last seen. Not
+     * counted in files_older_version: that is what was asked for. */
+    int changed_only;
+    /* > 0: every file as it was at this time (ms since 1970): the version
+     * current most recently of those first seen before then (one with a
+     * copy to restore from first), files deleted since included, files
+     * first seen since left out. The other choices above are not looked
+     * at, but keep_both. Not counted in files_older_version either. */
+    int64_t before_ms;
 } bd_restore_opts;
 
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
@@ -2114,6 +2150,13 @@ typedef struct {
     int connected;           /* one of them is plugged in */
     int backed_up;           /* its last version has a good copy on a drive that counts */
     int acknowledged;        /* the user has seen it (bd_deleted_ack) */
+    /* When no drive holds its last version (drives ""): the drives holding
+     * a good copy of an older version, which a restore brings back, ", "
+     * between them; "" if none, or when drives is not "". */
+    const char *older_drives;
+    /* 1: not deleted from its folder, but left out by a skip rule (it is
+     * still there and no longer backed up), U142. */
+    int left_out;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

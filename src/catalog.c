@@ -65,6 +65,7 @@ static const char *SCHEMA_SQL =
     "  last_seen_ms INTEGER NOT NULL,"
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
+    "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  UNIQUE(source_id, rel_path));"
@@ -78,6 +79,7 @@ static const char *SCHEMA_SQL =
     "  mtime_ns INTEGER NOT NULL,"
     "  first_seen_ms INTEGER NOT NULL,"
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
+    "  held_ms INTEGER,"                /* found in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
     "CREATE TABLE IF NOT EXISTS media("
     "  id INTEGER PRIMARY KEY,"
@@ -275,7 +277,15 @@ static const char *SCHEMA_SQL =
     "  file_bytes INTEGER,"              /* size of each test file but the last */
     "  written_bytes INTEGER,"
     "  written_ms INTEGER,"
-    "  free_bytes INTEGER);";            /* free space before it was written */
+    "  free_bytes INTEGER);"             /* free space before it was written */
+    /* The copies of files the user stopped tracking (bd_deleted_forget):
+     * they stay on the drives, and a backup that finds one where a new
+     * file of the same name goes says what it is (U219). Earlier versions
+     * of BRODALF do not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS forgotten_copies("
+    "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
+    "  path_on_media TEXT NOT NULL,"
+    "  PRIMARY KEY(media_id, path_on_media));";
 
 /* How many of its own saves a database remembers (save_ids). */
 #define SAVE_HISTORY 2048
@@ -732,6 +742,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * were not told apart from two disks (media_hardware.disk_tag). */
         {"SELECT disk_tag FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_tag TEXT"},
         {"SELECT disk_tag FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN disk_tag TEXT"},
+        /* Before 0.24.0 a mass change was not remembered: a backup to a
+         * drive that held none of the changed files took them in, and from
+         * then on they counted as backed up (bd_mass_change_hold). */
+        {"SELECT held_ms FROM versions LIMIT 0", "ALTER TABLE versions ADD COLUMN held_ms INTEGER"},
+        /* Before 0.24.0 a file a skip rule left out was marked deleted with
+         * no word of why (U142). */
+        {"SELECT left_out FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN left_out INTEGER NOT NULL DEFAULT 0"},
         /* Before 0.22.0 what BRODALF's own files take on a drive was not
          * kept (bd_media_own_get). */
         {"SELECT own_ms FROM media_catalog LIMIT 0",

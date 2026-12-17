@@ -3457,7 +3457,7 @@ static int g_verdict_tone = TONE_NEUTRAL, g_verdict_glyph = GLYPH_INFO;
 static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
-enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK };
+enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
 static RECT g_goal_link, g_add_drive_link;
@@ -3476,6 +3476,8 @@ enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_R
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
+static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
+static int64_t g_gone_left_out; /* files newly left out by a skip rule, still in their folders (U142) */
 
 /* A job the database's last session left cut short by a power cut, a
  * crash or a forced end (bd_catalog_job_cut), as found when the database
@@ -3703,6 +3705,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
+    {"the copy of a file you stopped tracking is at %p; it is left alone, and the new file goes alongside",
+     N_(L"The copy of a file you stopped tracking is at %ls. It is left alone, and the new file goes alongside it.")},
+    {"deleted, and back with the contents of an older version: %p",
+     N_(L"Deleted, and back with the contents of an older version, not its last ones: %ls")},
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
@@ -5546,9 +5552,14 @@ static DWORD WINAPI worker(LPVOID arg)
                      j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
-        if (st.files_back)
-            say(j, TN(st.files_back, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
-                (long long)st.files_back);
+        if (st.files_back - st.files_back_older)
+            say(j, TN(st.files_back - st.files_back_older, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
+                (long long)(st.files_back - st.files_back_older));
+        /* Back with contents it once had, but not its last ones (U75). */
+        if (st.files_back_older)
+            say(j, TN(st.files_back_older, L" %lld deleted file is back with the contents of an older version.",
+                      L" %lld deleted files are back with the contents of older versions."),
+                (long long)st.files_back_older);
         if (st.files_same)
             say(j, TN(st.files_same, L" %lld file is not new: it is the same as a file already backed up. It gets a copy of its own at "
                                      L"the next backup.",
@@ -10441,11 +10452,42 @@ static void update_drives_label(void)
             swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
-                long long n = (long long)g_gone_new;
+                long long n = (long long)g_gone_new, none = (long long)g_gone_no_copy;
+                if (none > n) none = n;
                 swprintf(w->title, 200, TN(n, L"%lld file was deleted from your backup roots", L"%lld files were deleted from your backup roots"), n);
+                /* Copies on the drives only for those that have some (U101). */
+                if (!none)
+                    swprintf(w->text, 900, L"%ls",
+                             TN(n, L"Its copies are still on your drives. You can restore it, keep tracking it, or forget it.",
+                                L"Their copies are still on your drives. You can restore them, keep tracking them, or forget them."));
+                else if (none == n)
+                    swprintf(w->text, 900, L"%ls",
+                             TN(n, L"It was never backed up, so it cannot be brought back. You can keep tracking it, or forget it.",
+                                L"They were never backed up, so they cannot be brought back. You can keep tracking them, or forget them."));
+                else
+                    swprintf(w->text, 900,
+                             TN(none, L"%lld of them was never backed up and cannot be brought back. The copies of the others are still on "
+                                      L"your drives: you can restore them, keep tracking them, or forget them.",
+                                L"%lld of them were never backed up and cannot be brought back. The copies of the others are still on "
+                                L"your drives: you can restore them, keep tracking them, or forget them."),
+                             none);
+                warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
+            }
+        }
+        /* Files a skip rule now leaves out: not deleted, still in their
+         * folders, no longer backed up (U142). */
+        if (g_gone_left_out > 0) {
+            wchar_t key[80];
+            swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
+            warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
+            if (w) {
+                long long n = (long long)g_gone_left_out;
+                swprintf(w->title, 200, TN(n, L"%lld file is now left out by a skip rule", L"%lld files are now left out by a skip rule"), n);
                 swprintf(w->text, 900, L"%ls",
-                         TN(n, L"Its copies are still on your drives. You can restore it, keep tracking it, or forget it.",
-                            L"Their copies are still on your drives. You can restore them, keep tracking them, or forget them."));
+                         TN(n, L"It is still in its folder, but no longer backed up. Keep tracking it or forget it; to back it up again, "
+                               L"take the rule away in What to leave out.",
+                            L"They are still in their folders, but no longer backed up. Keep tracking them or forget them; to back them "
+                            L"up again, take the rule away in What to leave out."));
                 warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
             }
         }
@@ -11721,6 +11763,15 @@ static int show_changed(int64_t media_id)
 /* Back up to a drive after the user said its changed files are theirs:
  * the question about many changes at once is not asked again. */
 static int64_t g_changes_ok;
+
+/* A mass change is remembered from the moment it is asked about until the
+ * user backs it up anyway (U162): a drive that holds none of the changed
+ * files then asks too, and does not take them in as new files. */
+static void mass_change_said(int accepted)
+{
+    if (!g_cat) return;
+    if ((accepted ? bd_mass_change_accept(g_cat) : bd_mass_change_hold(g_cat)) == BD_OK) ui_save();
+}
 
 static void back_up_changes(int64_t media_id)
 {
@@ -13376,9 +13427,13 @@ static void backup_previewed(job *p)
                      (long long)pv.files_need_passphrase);
             if (unlock_ui(why)) continue; /* what it copies, with the key */
         }
-        if (pr->changes_ok) pv.mass_change = 0;
+        if (pr->changes_ok && pv.mass_change) {
+            pv.mass_change = 0;
+            mass_change_said(1);
+        }
         int unscanned = !pv.last_scan_ms && offer_scan;
         if (!pv.mass_change && !unscanned) { enqueue(b); return; }
+        if (pv.mass_change) mass_change_said(0);
         wtext t = {NULL, 0, 0};
         TASKDIALOG_BUTTON btn[2];
         wchar_t title[700];
@@ -13449,7 +13504,11 @@ static void backup_previewed(job *p)
         int pressed = IDCANCEL;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(t.p);
-        if (pressed == 620) { enqueue(b); return; }
+        if (pressed == 620) {
+            if (pv.mass_change) mass_change_said(1);
+            enqueue(b);
+            return;
+        }
         if (pressed == 621) {
             job *s = new_job(JOB_SCAN);
             if (s) {
@@ -17683,7 +17742,8 @@ static void cmd_restore(void)
 static int confirm_checked(HWND owner, const wchar_t *question, const wchar_t *content, const wchar_t *yes, const wchar_t *check);
 
 /* The list's rows, by row; and what the user chose to restore. */
-typedef struct { int64_t source_id, node_id; char *rel, *root; } del_row;
+typedef struct { int64_t source_id, node_id; char *rel, *root; int left_out; } del_row;
+static int64_t g_del_left_out; /* rows left out by a skip rule, not deleted (U142) */
 static del_row *g_del, *g_del_pick;
 static int g_del_n, g_del_npick;
 
@@ -17706,11 +17766,18 @@ static int deleted_cb(void *ctx, const bd_deleted_info *d)
     g_del[g_del_n].node_id = d->node_id;
     g_del[g_del_n].rel = rel;
     g_del[g_del_n].root = xstrdup(d->source_name);
+    g_del[g_del_n].left_out = d->left_out;
+    if (d->left_out) g_del_left_out++;
     g_del_n++;
     wchar_t *src = widen(d->source_name), *wrel = widen(d->rel_path), *drv = widen(d->drives);
     wchar_t file[1200], when[64], size[64], on[600];
     swprintf(file, 1200, L"%ls\\%ls", src ? src : L"", wrel ? wrel : L"");
     for (wchar_t *c = file; *c; c++) if (*c == L'/') *c = L'\\';
+    /* Not deleted: a skip rule leaves it out (U142). */
+    if (d->left_out) {
+        size_t fl = wcslen(file);
+        swprintf(file + fl, 1200 - fl, L"  (%ls)", T(L"left out by a skip rule, still in its folder"));
+    }
     format_time_ms(d->last_seen_ms, when, 64);
     format_bytes(d->size, size, 64);
     if (d->backed_up) swprintf(on, 600, L"%ls%ls", drv ? drv : L"", d->connected ? T(L"  (plugged in)") : L"");
@@ -17793,6 +17860,7 @@ static void deleted_fill(HWND dlg)
     ListView_DeleteAllItems(lv);
     del_rows_free(g_del, g_del_n);
     g_del_n = 0;
+    g_del_left_out = 0;
     int64_t total = 0, fresh = 0;
     bd_list_deleted(g_cat, 0, 0, NULL, NULL, &total);
     bd_list_deleted(g_cat, 0, 1, NULL, NULL, &fresh);
@@ -17813,6 +17881,15 @@ static void deleted_fill(HWND dlg)
         swprintf(text, 700, L"%ls %ls %ls", gone, fresh_text,
                  T(L"Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or "
                    L"forget them (BRODALF stops tracking them; nothing on the drives is deleted)."));
+        if (g_del_left_out > 0) {
+            size_t tl = wcslen(text);
+            swprintf(text + tl, 700 - tl,
+                     TN(g_del_left_out, L" %lld of them is not deleted but left out by a skip rule: it is still in its folder. "
+                                        L"To back it up again, take the rule away in What to leave out.",
+                        L" %lld of them are not deleted but left out by a skip rule: they are still in their folders. "
+                        L"To back them up again, take the rule away in What to leave out."),
+                     (long long)g_del_left_out);
+        }
     }
     SetDlgItemTextW(dlg, IDC_DEL_SUMMARY, text);
     SetWindowLongPtrW(dlg, DWLP_USER, (LONG_PTR)fresh);
@@ -17837,6 +17914,27 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         return TRUE;
     }
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_DEL_FILES) {
+            /* Left out by a skip rule, still in its folder: there is
+             * nothing to put back (U142). */
+            HWND lv = GetDlgItem(dlg, IDC_DEL_LIST);
+            int sel = 0, out = 0;
+            for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
+                int row = lv_index(lv, pos);
+                if (row < 0 || row >= g_del_n) continue;
+                sel++;
+                if (g_del[row].left_out) out++;
+            }
+            if (sel > 0 && out == sel) {
+                MessageBoxW(dlg,
+                            TN(out, L"This file is not deleted: a skip rule leaves it out, and it is still in its folder. To back it "
+                                    L"up again, take the rule away in What to leave out.",
+                               L"These files are not deleted: a skip rule leaves them out, and they are still in their folders. To "
+                               L"back them up again, take the rule away in What to leave out."),
+                            APP_NAME, MB_ICONINFORMATION);
+                return TRUE;
+            }
+        }
         if (LOWORD(wp) == IDC_DEL_FILES || LOWORD(wp) == IDC_DEL_FOLDERS) {
             if (!deleted_pick(GetDlgItem(dlg, IDC_DEL_LIST), LOWORD(wp) == IDC_DEL_FOLDERS)) {
                 del_rows_free(g_del_pick, g_del_npick);
@@ -18030,7 +18128,7 @@ static void cmd_deleted(void)
     g_del_n = 0;
     rebuild_tree();
     /* They have been looked at: the warning about them goes. */
-    g_gone_new = 0;
+    g_gone_new = g_gone_no_copy = g_gone_left_out = 0;
     update_drives_label();
     del_row *picks = g_del_pick;
     int n = g_del_npick;
@@ -20336,6 +20434,16 @@ static void later_action(int act)
     update_drives_label();
 }
 
+/* A deleted file no drive or extra place holds any version of: it was
+ * never backed up, and cannot be brought back (U101). */
+static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
+{
+    int64_t *n = ctx; /* [0] never backed up, [1] left out by a skip rule (U142) */
+    if (d->left_out) n[1]++;
+    else if (!d->drives[0] && !d->older_drives[0]) n[0]++;
+    return 0;
+}
+
 static void after_scan(job *j)
 {
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
@@ -20363,9 +20471,11 @@ static void after_scan(job *j)
     }
     /* Files gone from the backup roots: a warning above the tabs says so,
      * with a button to look at them (it does not stop everything else). */
-    int64_t gone = 0;
-    if ((j->found_deleted || j->after_open) && bd_list_deleted(g_cat, 0, 1, NULL, NULL, &gone) == BD_OK) {
-        g_gone_new = gone;
+    int64_t gone = 0, no_copy[2] = {0, 0};
+    if ((j->found_deleted || j->after_open) && bd_list_deleted(g_cat, 0, 1, gone_no_copy_cb, no_copy, &gone) == BD_OK) {
+        g_gone_new = gone - no_copy[1];
+        g_gone_no_copy = no_copy[0];
+        g_gone_left_out = no_copy[1];
         update_drives_label();
     }
     if (j->then_backup) {
@@ -23676,7 +23786,17 @@ static void backup_all_previewed(job *p)
             if (!first_changed) first_changed = ids[i];
             /* One line each, at the margin: a line that wraps goes on at
              * the margin too, so an indent would set the first line apart. */
-            if (pv.held_deleted > 0)
+            /* A drive or place that holds few or none of the files is
+             * counted over every drive, and said so (U46): its line does
+             * not claim it holds them all. */
+            if (pv.held_everywhere && pv.held_deleted > 0)
+                wadd(&changed, TN(pv.held_deleted, L"%ls holds few of your files yet; over all your drives, of %lld files, %lld changed and %lld was deleted\n",
+                                  L"%ls holds few of your files yet; over all your drives, of %lld files, %lld changed and %lld were deleted\n"),
+                     name, (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
+            else if (pv.held_everywhere)
+                wadd(&changed, T(L"%ls holds few of your files yet; over all your drives, %lld of %lld files changed\n"), name,
+                     (long long)pv.held_changed, (long long)pv.files_held);
+            else if (pv.held_deleted > 0)
                 wadd(&changed, TN(pv.held_deleted, L"%ls: of %lld files, %lld changed and %lld was deleted\n",
                                   L"%ls: of %lld files, %lld changed and %lld were deleted\n"),
                      name, (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
@@ -23717,6 +23837,8 @@ static void backup_all_previewed(job *p)
     }
     /* The same question a backup to one drive asks, with the same way to
      * look at the changed files before anything is copied. */
+    if (changed.p) mass_change_said(0);
+    int accepted = 0;
     while (changed.p) {
         wtext q = {NULL, 0, 0};
         wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many at once can mean ransomware encrypted your files. Backing up "
@@ -23748,14 +23870,17 @@ static void backup_all_previewed(job *p)
         if (pressed == 622) {
             if (show_changed_as(first_changed, T(L"Back up to every plugged-in drive"))) {
                 free(changed.p);
+                accepted = 1;
                 break;
             }
             continue;
         }
         free(changed.p);
         if (pressed != 620) return;
+        accepted = 1;
         break;
     }
+    if (accepted) mass_change_said(1);
     job *j = new_job(JOB_BACKUP);
     if (!j) return;
     memcpy(j->many, ids, sizeof(int64_t) * (size_t)n);
@@ -24416,6 +24541,9 @@ static void header_refresh(void)
      * (critique 0.22.0, 3); what fits of what it would copy. */
     int64_t best_help = -1, best_fit = -1, best_fit_bytes = 0;
     wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"", full_name[128] = L"";
+    /* A drive where many files changed at once waits for review (U118):
+     * the first such drive plugged in, and the files changed on it. */
+    int64_t mass_id = 0, mass_files = 0;
     if (f) {
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < f->dl.n; i++) {
@@ -24446,6 +24574,10 @@ static void header_refresh(void)
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
+                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.mass_change && !mass_id) {
+                        mass_id = d->id;
+                        mass_files = g->pv.held_changed;
+                    }
                     /* A drive where nothing fits is no drive to back up to
                      * (critique 0.21.0, 2): it is named apart. */
                     if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.files_to_copy > 0 && g->pv.nothing_fits &&
@@ -24699,6 +24831,21 @@ static void header_refresh(void)
             size_t len = wcslen(g_verdict_sub);
             swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
                      count_str(none, cn));
+        }
+        if (mass_id) {
+            /* Many files changed at once: the files are changed since their
+             * last backup, not without a copy, and the step is to look at
+             * them, not to back them up (U118). */
+            wchar_t mc[COUNT_CAP];
+            count_str(mass_files, mc);
+            swprintf(g_verdict_sub, 600,
+                     TN(mass_files, L"%ls file changed or was deleted since its last backup, at once with many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version.",
+                        L"%ls files changed or were deleted since their last backup, all at once; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."),
+                     mc);
+            swprintf(btn, 200, L"%ls", T(L"Review the changed files..."));
+            g_next_kind = NEXT_CHANGED;
+            g_next_id = mass_id;
+            swprintf(g_verdict, 400, L"%ls", T(L"Many files changed at once"));
         }
         if (f->risk.roots_not_scanned > 0) {
             size_t len = wcslen(g_verdict_sub);
@@ -25545,8 +25692,16 @@ static int warn_visible_count(void)
     return n;
 }
 
-/* How many warnings show before "N more warnings". */
-static int warn_lim(void) { return g_warn_fold ? 0 : g_hd_compact ? 1 : 2; }
+/* How many warnings show before "N more warnings". A red one is never
+ * folded away (U195): red ones come first and all show. */
+static int warn_lim(void)
+{
+    int lim = g_warn_fold ? 0 : g_hd_compact ? 1 : 2, bad = 0;
+    for (int i = 0; i < g_nwarn; i++)
+        if (g_warns[i].tone == TONE_BAD && !warn_is_hidden(g_warns[i].key)) bad++;
+    if (bad > WARN_SHOWN) bad = WARN_SHOWN;
+    return bad > lim ? bad : lim;
+}
 
 static int warn_height(void)
 {
@@ -26884,6 +27039,9 @@ static void header_next(void)
     case NEXT_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case NEXT_SHEET: cmd_sheet(1); break;
     case NEXT_CHECK: check_drive(g_next_id); break;
+    case NEXT_CHANGED:
+        if (show_changed(g_next_id)) back_up_changes(g_next_id);
+        break;
     }
 }
 
@@ -29172,7 +29330,7 @@ static void close_database(void)
     for (int i = 0; i < g_n_damaged_told; i++) free(g_damaged_told[i]);
     g_n_damaged_told = 0;
     g_n_found_check = 0;
-    g_gone_new = 0;
+    g_gone_new = g_gone_no_copy = g_gone_left_out = 0;
     /* How the last database's job ended is not the next one's to show
      * (critique 0.21.0, 27). */
     KillTimer(g_jobpanel, JP_TIMER);

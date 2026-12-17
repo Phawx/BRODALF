@@ -1165,7 +1165,12 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
                            " EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"
                            "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") "),"
                            " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") "),"
-                           " n.deleted_ack"
+                           " n.deleted_ack,"
+                           /* An older version where the last one has no copy (U163). */
+                           " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM versions ov"
+                           "   JOIN copies c ON c.version_id=ov.id JOIN media m ON m.id=c.media_id"
+                           "   WHERE ov.node_id=n.id AND ov.id IS NOT v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
+                           " n.left_out"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=n.current_version_id"
                            DELETED_WHERE
                            " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
@@ -1185,6 +1190,8 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.connected = sqlite3_column_int(q, 7);
         info.backed_up = sqlite3_column_int(q, 8);
         info.acknowledged = sqlite3_column_int(q, 9);
+        info.older_drives = info.drives[0] || sqlite3_column_type(q, 10) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 10);
+        info.left_out = sqlite3_column_int(q, 11);
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
@@ -1224,6 +1231,26 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
         bd_status s = bd_fail_db(cat, "forget deleted files");
         sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
         return s;
+    }
+    /* Where their copies are, which stay on the drives: a backup that
+     * finds one there says what it is (U219). */
+    {
+        int krc = SQLITE_ERROR;
+        if (sqlite3_prepare_v2(cat->db,
+                               "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
+                               " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                               " INSERT OR IGNORE INTO forgotten_copies(media_id, path_on_media)"
+                               " SELECT c.media_id, c.path_on_media FROM copies c JOIN versions v ON v.id=c.version_id"
+                               " JOIN nodes n ON n.id=v.node_id WHERE n.id IN (SELECT id FROM t) AND n.deleted<>0",
+                               -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            krc = sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+        if (krc != SQLITE_DONE) {
+            sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+            return bd_fail_db(cat, "forget deleted files");
+        }
     }
     /* Count the files first; the folders' children go with them (ON DELETE CASCADE). */
     int64_t n = 0;

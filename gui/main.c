@@ -12054,7 +12054,7 @@ static void cmd_export(void)
     of.nMaxFile = MAX_PATH * 2;
     of.lpstrDefExt = L"csv";
     of.lpstrTitle = T(L"Export the file list");
-    of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (!GetSaveFileNameW(&of)) return;
     char *u = narrow(path);
     int64_t rows = 0;
@@ -15781,7 +15781,7 @@ static void cmd_sheet(int with_key)
         of.nMaxFile = MAX_PATH * 2;
         of.lpstrDefExt = L"html";
         of.lpstrTitle = T(L"Save the recovery sheet to print");
-        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
         if (!GetSaveFileNameW(&of)) {
             SecureZeroMemory(key, sizeof(key));
             return;
@@ -29236,7 +29236,10 @@ static int open_dialog_in(wchar_t *out, DWORD cap, const wchar_t *dir)
     out[0] = 0;
     of.lpstrTitle = T(L"Open a BRODALF database");
     of.lpstrInitialDir = dir && dir[0] ? dir : NULL;
-    of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    /* No "Open as read-only" box: a database is always opened to be
+     * worked on, and the box was shown and then ignored (full pass 0.23.0,
+     * U146). */
+    of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     return GetOpenFileNameW(&of);
 }
 
@@ -29265,7 +29268,7 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
         of.nMaxFile = cap;
         of.lpstrDefExt = L"brodalf";
         of.lpstrTitle = title;
-        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
         if (!GetSaveFileNameW(&of)) return 0;
         if (GetFileAttributesW(out) == INVALID_FILE_ATTRIBUTES) {
             /* On a backup drive the database is lost with the drive. */

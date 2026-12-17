@@ -313,7 +313,8 @@ static const char g_usage_text[] =
          "                                             restore one version of one file\n"
          "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted] [--keep-both] [--drive DRIVE]...\n"
          "                                             which drives a restore needs, in order\n"
-         "  export   <database> <file.csv>             every file and the drives holding it, for a spreadsheet\n"
+         "  export   <database> <file.csv> [--replace] every file and the drives holding it, for a spreadsheet; a file\n"
+         "                                             there is written over only with --replace\n"
          "\n"
          "A lost database, passphrases and settings\n"
          "  recover  <drive folder>... <new database> [--id ID] [--recovery-key]\n"
@@ -493,7 +494,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help", "--anyway", "--changed"};
+                                       "--scan", "--help", "--anyway", "--changed", "--replace"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -536,6 +537,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes"},
     {"sheet", "--yes"},
+    {"export", "--replace"},
     {"passphrase", "--drive"},
 };
 
@@ -10459,7 +10461,17 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;
-        if (bd_export_csv(cat, pos[0], &rows) != BD_OK) return die(cat, "cannot export the file list");
+        /* A file there is written over only with --replace (full pass
+         * 0.23.0, U04). */
+        bd_status es = bd_export_csv(cat, pos[0], has_flag(argc, argv, "--replace"), &rows);
+        if (es == BD_ERR_EXISTS) {
+            fprintf(stderr, "brodalf: %s is already there: give another file name, or add --replace to write over it "
+                            "(nothing was written)\n", pos[0]);
+            close_cat(cat);
+            return 1;
+        }
+        if (es == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
+        if (es != BD_OK) return die(cat, "cannot export the file list");
         if (g_json) { J_OBJ(NULL); j_str("file", pos[0]); j_int("rows", rows); J_END(); }
         else printf("wrote %lld file%s to %s\n", (long long)rows, PL(rows), pos[0]);
     } else if (strcmp(cmd, "skip") == 0) {

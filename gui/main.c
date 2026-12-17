@@ -4542,6 +4542,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
      N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
         L"or check the drive first (in File Explorer: right-click it, Properties, Tools, Check).")},
+    {"%p is the database or one of its own files: give the file list another name",
+     N_(L"%ls is the database or one of its own files. Give the file list another name.")},
+    {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name.")},
+    {"%p is already there: give another file name (nothing was written)",
+     N_(L"%ls is already there. Give another file name. Nothing was written.")},
     {"the disk did not confirm that %p was written, so it was removed",
      N_(L"The disk did not confirm that %ls was written, so it was removed.")},
     {"the disk did not confirm that %p was written", N_(L"The disk did not confirm that %ls was written.")},
@@ -12050,7 +12055,9 @@ static void cmd_export(void)
     char *u = narrow(path);
     int64_t rows = 0;
     HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
-    bd_status s = u ? bd_export_csv(g_cat, u, &rows) : BD_ERR_NOMEM;
+    /* The dialog asked before a file there is replaced (OFN_OVERWRITEPROMPT);
+     * the database's own files are refused all the same (U04). */
+    bd_status s = u ? bd_export_csv(g_cat, u, 1, &rows) : BD_ERR_NOMEM;
     SetCursor(old);
     free(u);
     if (s != BD_OK) {

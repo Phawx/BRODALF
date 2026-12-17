@@ -977,7 +977,7 @@ static void test_moves_guard_and_progress(void)
 
     /* The whole list as CSV. */
     int64_t rows = 0;
-    REQUIRE_OK(bd_export_csv(cat, at("g/files.csv"), &rows), cat);
+    REQUIRE_OK(bd_export_csv(cat, at("g/files.csv"), 0, &rows), cat);
     CHECK(rows == 61); /* 60 live, mail.pst */
     FILE *csv = fopen(at("g/files.csv"), "rb");
     char line[512] = "";

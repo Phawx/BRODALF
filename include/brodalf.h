@@ -1921,6 +1921,13 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
 /* rel_path as the catalog spells it (bd_find_node's matching); NULL if no
  * one file or folder fits. malloc'd. */
 char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path);
+/* Where a file or folder that is not at rel_path any more went, when a scan
+ * found it moved or renamed from there (U183): as "<root name>/<path>",
+ * malloc'd, with *node_id (may be NULL) the file now there, or 0 for a
+ * folder; NULL if nothing moved from there. source_id 0
+ * takes rel_path as "<root name>/<path>". Only the place a file was last
+ * moved from is known. */
+char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id);
 
 /* Files deleted from their folder since BRODALF last saw them, backed up or
  * not, most recently seen first. Nothing leaves the catalog by itself: the
@@ -2149,6 +2156,9 @@ typedef struct {
      * broken are left out, unless plugged in. */
     const char *where;
     int64_t mtime_ns;        /* modified, as last seen */
+    /* Found by the name it had before a scan found it moved or renamed
+     * ("<root name>/<path>"), or NULL (U183). */
+    const char *moved_from;
 } bd_search_info;
 
 typedef int (*bd_search_fn)(void *ctx, const bd_search_info *info);

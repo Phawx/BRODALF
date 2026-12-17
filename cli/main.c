@@ -3118,11 +3118,15 @@ static int print_search(void *ctx, const bd_search_info *r)
         j_int("bytes", r->size);
         j_str("state", bd_node_state_name(r->state));
         j_drive_names(g_list_cat, r->where, "; ", 1);
+        if (r->moved_from) j_str("moved_from", r->moved_from);
         J_END();
         return 0;
     }
-    printf("%s/%s%s  [%s]  %s\n", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
+    printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
            r->where[0] ? r->where : "(no copies)");
+    /* Found by its old name (U183). */
+    if (r->moved_from) printf("  (moved or renamed from %s)", r->moved_from);
+    printf("\n");
     return 0;
 }
 
@@ -5434,7 +5438,14 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     }
     clear_progress();
     fail_kind("refused");
-    if (!hits) {
+    /* Moved or renamed since (U183). */
+    char *now = !hits ? bd_moved_to(cat, *source_id, *rel, NULL) : NULL;
+    if (!now && !hits && split_id) now = bd_moved_to(cat, split_id, split_rest, NULL);
+    if (now) {
+        fprintf(stderr, "brodalf: %s was moved or renamed: it is %s now, so nothing was %s. Give that --path\n", *rel, now,
+                verb);
+        free(now);
+    } else if (!hits) {
         fprintf(stderr, "brodalf: %s, so nothing was %s:\ngive it as search prints it (ROOT/PATH), or a path inside --root %s\n",
                 ro->deleted_only ? "no deleted file in the database is at that --path" : "no file in the database is at that --path",
                 verb, ro->deleted_only ? "(deleted lists them)" : "(add --deleted for files deleted from their folder)");
@@ -7909,6 +7920,21 @@ static int run(int argc, char **argv)
         int64_t source_id = root_arg(cat, &pos[0]), node_id = 0;
         if (!source_id) { close_cat(cat); return 1; }
         bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
+        if (fs == BD_ERR_NOT_FOUND) {
+            /* Moved or renamed since: where it is now, and its versions there (U183). */
+            char *now = bd_moved_to(cat, source_id, pos[1], &node_id);
+            if (now && node_id) {
+                fprintf(msg_out(), "%s/%s was moved or renamed: it is %s now, with these versions\n", pos[0], pos[1], now);
+                fs = BD_OK;
+            } else if (now) {
+                char *m = fmt_new("%s/%s was moved or renamed: it is %s now (versions takes a file in it)", pos[0], pos[1], now);
+                free(now);
+                int rc = refuse(cat, m ? m : "it was moved or renamed");
+                free(m);
+                return rc;
+            }
+            free(now);
+        }
         if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
         if (g_json) J_ARR(NULL);
         bd_list_copies(cat, node_id, print_copy, NULL);

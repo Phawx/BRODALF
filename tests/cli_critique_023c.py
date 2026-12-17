@@ -345,6 +345,21 @@ expect(2, "u220: scan names the link's target", "scan", cat, out=["is a link now
 o, _ = expect(0, "u220: root-move to the link", "root-move", cat, "R", src, out=moved)
 expect(0, "u220: scan after", "scan", cat, out="0 new")
 
+# U183: a moved file is found by its old name.
+base, src, cat, drive = setup("u183", {"work/b/hist.txt": "history", "work/b/other.txt": "other"})
+expect(0, "u183: back up", "backup", cat, drive)
+os.makedirs(os.path.join(src, "work/b/sub"))
+os.rename(os.path.join(src, "work/b/hist.txt"), os.path.join(src, "work/b/sub/renamed.txt"))
+expect(0, "u183: scan", "scan", cat)
+expect(0, "u183: versions by the old name", "versions", cat, "R", "work/b/hist.txt",
+       out=["v1   current", "it is R/work/b/sub/renamed.txt now"])
+expect(0, "u183: search by the old name", "search", cat, "hist", out=["R/work/b/sub/renamed.txt", "from R/work/b/hist.txt"])
+expect(1, "u183: restore --path by the old name", "restore", cat, os.path.join(base, "out"), "--path", "R/work/b/hist.txt",
+       err="it is R/work/b/sub/renamed.txt now")
+os.rename(os.path.join(src, "work/b"), os.path.join(src, "work/c"))
+expect(0, "u183: scan after the folder is renamed", "scan", cat)
+expect(1, "u183: versions on the old folder", "versions", cat, "R", "work/b", err="it is R/work/c now")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

@@ -373,6 +373,50 @@ if want("U63"):
     expect(0, "u63: deleted-ack", "deleted-ack", db, "--all")
     expect(0, "u63: no drive stops after it", "backup", db, "--plugged", no_any="many files changed")
 
+# U131: recover scans, and says what it found and many files changed at once.
+if want("U131"):
+    b = base_of("u131")
+    r = os.path.join(b, "R")
+    fill(r, 60)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u131: new", "new", db, r)
+    expect(0, "u131: scan", "scan", db)
+    d = drive(b, db, "Red")
+    expect(0, "u131: back up", "backup", db, "Red")
+    change(r, names(20))
+    db2 = os.path.join(b, "again.brodalf")
+    expect(0, "u131: recover", "recover", d, db2,
+           out=["20 changed", "WARNING: 20 of the 60 files", "brodalf-cli changed %s" % db2, "--changed"])
+
+# U228: need names the change held back before its backup command.
+if want("U228"):
+    b = base_of("u228")
+    # The files on another disk than the drives, or no drive counts and need
+    # names none: /dev/shm where it is its own file system.
+    shm = "/dev/shm" if os.path.isdir("/dev/shm") and os.stat("/dev/shm").st_dev != os.stat(b).st_dev else None
+    import tempfile
+    r = os.path.join(tempfile.mkdtemp(prefix="brodalf-023g-", dir=shm), "R") if shm else os.path.join(b, "R")
+    fill(r, 53)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u228: new", "new", db, r)
+    expect(0, "u228: scan", "scan", db)
+    drive(b, db, "Main")
+    expect(0, "u228: back up", "backup", db, "Main")
+    drive(b, db, "Spare")
+    change(r, names(20))
+    expect(0, "u228: scan", "scan", db, out="WARNING")
+    o, _ = expect(None, "u228: need", "need", db,
+                  out=["20 of the 53 files your drives hold changed", "brodalf-cli changed %s" % db, "--accept-changes"])
+    expect(None, "u228: need --json", "need", db, "--json", out='"mass_change":true')
+    cmd = [l.strip() for l in o.splitlines() if l.strip().startswith("brodalf-cli backup")]
+    if not cmd:
+        bad("u228: need prints no backup command\n%s" % o)
+    else:
+        args = cmd[0].split()[1:]
+        expect(0, "u228: the command as printed", *[a.strip('"') for a in args])
+    if shm:
+        shutil.rmtree(os.path.dirname(r), ignore_errors=True)
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

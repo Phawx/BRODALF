@@ -4065,8 +4065,6 @@ static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
 /* The many-files-changed warning was said already in this command. */
 static int g_mass_said;
 
-/* label: the drive's name, when there are several; cat: to list the
- * roots left out (NULL: not listed). */
 /* The first time a scan saw the new contents of a changed file. */
 static int earliest_change_cb(void *ctx, const bd_changed_info *c)
 {
@@ -4091,6 +4089,27 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
                CATT("<database>"));
 }
 
+/* Many files changed at once, as a scan finds it: the warning, naming no
+ * drive (the one with the most copies may hold an earlier, smaller burst,
+ * U111), and how to look and put them back. 1 when it was said. */
+static int mass_warning(bd_catalog *cat)
+{
+    int64_t held = 0, held_changed = 0, held_deleted = 0;
+    int mass = 0;
+    bd_mass_change_ex(cat, &held, &held_changed, &held_deleted, &mass);
+    if (!mass) return 0;
+    g_mass_said = 1;
+    printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
+           "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
+           "it, do not back up: look at them with\n"
+           "  brodalf-cli changed %s\n",
+           (long long)held_changed, (long long)held, CATT("<database>"));
+    mass_change_hint(held_changed, held_deleted);
+    return 1;
+}
+
+/* label: the drive's name, when there are several; cat: to list the
+ * roots left out (NULL: not listed). */
 static void print_preview(bd_catalog *cat, const char *label, const bd_backup_preview_info *p)
 {
     if (g_json) {
@@ -5090,11 +5109,26 @@ static int cmd_recover(int argc, char **argv)
         j_bool("older_copy", fell_back);
         j_int("roots_missing", st.roots_missing);
         j_int("roots_found", st.roots_found);
+        j_int("files_new", st.files_new);
+        j_int("files_changed", st.files_changed);
+        j_int("files_deleted", st.files_deleted);
+        {
+            int64_t mh = 0, mc = 0, md = 0;
+            int mass = 0;
+            bd_mass_change_ex(cat, &mh, &mc, &md, &mass);
+            j_bool("mass_change", mass);
+        }
         j_int("unsafe_paths", unsafe);
         recover_notes(cat, seen_rev, seen_ms, given, ngiven, dest);
         J_END();
     } else {
         printf("recovered the database to %s from %s\n", dest, from_path);
+        /* What the scan found since that copy was saved, and many files
+         * changed at once, as scan says them (U131). */
+        printf("scanned %lld file%s: since that copy was saved %lld new, %lld changed, %lld moved or renamed, %lld deleted\n",
+               (long long)st.files_seen, PL(st.files_seen), (long long)st.files_new, (long long)st.files_changed,
+               (long long)st.files_moved, (long long)st.files_deleted);
+        mass_warning(cat);
         recover_notes(cat, seen_rev, seen_ms, given, ngiven, dest);
     }
     int missing = 0;
@@ -6182,17 +6216,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    st.files_left_out == 1 ? "its" : "their", st.files_left_out == 1 ? "it" : "them",
                    st.files_left_out == 1 ? "it" : "them", st.files_left_out == 1 ? "it" : "them");
         report_in_use(cat, st.files_in_use);
-        if (mass) {
-            g_mass_said = 1;
-            /* No drive named: the one with the most copies may hold an
-             * earlier, smaller burst (U111). */
-            printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
-                   "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
-                   "it, do not back up: look at them with\n"
-                   "  brodalf-cli changed %s\n",
-                   (long long)held_changed, (long long)held, CATT("<database>"));
-            mass_change_hint(held_changed, held_deleted);
-        }
+        if (mass) mass_warning(cat);
         if (st.files_online_only)
             printf("%lld file%s online-only (in the cloud, not on this PC) and %s left alone\n",
                    (long long)st.files_online_only, st.files_online_only == 1 ? " is" : "s are",
@@ -9039,8 +9063,15 @@ static int run(int argc, char **argv)
         bd_target_get(cat, &t);
         bd_risk_help h;
         int have = rs.files_at_risk && bd_suggest_drive(cat, &h) == BD_OK;
+        /* Many files changed at once: a backup stops for them, so need
+         * says so before its backup command (U228). */
+        int64_t m_held = 0, m_changed = 0, m_deleted = 0;
+        int mass = 0;
+        bd_mass_change_ex(cat, &m_held, &m_changed, &m_deleted, &mass);
         if (g_json) {
             J_OBJ(NULL);
+            j_bool("mass_change", mass);
+            if (mass) j_int("mass_change_files", m_changed);
             j_int("files_total", rs.files_total);
             j_int("files_at_risk", rs.files_at_risk);
             j_int("bytes_at_risk", rs.bytes_at_risk);
@@ -9077,11 +9108,20 @@ static int run(int argc, char **argv)
                     printf("%lld of them %s set to be encrypted and wait%s for the passphrase: a backup copies %s\n"
                            "only with it (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts)\n",
                            (long long)pw, pw == 1 ? "is in a folder" : "are in folders", pw == 1 ? "s" : "", pw == 1 ? "it" : "them");
+                if (mass)
+                    printf("%lld of the %lld files your drives hold changed or were deleted at once, so a backup stops for\n"
+                           "them until you look: see them with\n"
+                           "  brodalf-cli changed %s\n"
+                           "If you did not make the change, put them back with\n"
+                           "  brodalf-cli restore %s <folder to restore to> --changed\n"
+                           "If you did, back up with --accept-changes as below\n",
+                           (long long)m_changed, (long long)m_held, CATT("<database>"), CATT("<database>"));
                 /* What to do next (UX review 0.19.0, 32). */
                 if (have) {
                     printf("plug in next, and back up to it:\n");
                     print_risk_help(NULL, &h);
-                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, h.connected ? "" : "  (once it is plugged in)");
+                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s%s\n"), h.label, mass ? " --accept-changes" : "",
+                           h.connected ? "" : "  (once it is plugged in)");
                 } else {
                     /* With no drive at all there is nothing for drives to
                      * explain (critique 0.21.0, 35). */

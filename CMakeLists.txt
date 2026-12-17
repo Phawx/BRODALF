@@ -453,6 +453,13 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_024h1
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024h1.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024h1)
+            # Group h2 of the 0.24.0 fix check: a database on a dropped line
+            # with an encrypted drive alone (U99); disks with no model and no
+            # serial (U104, U223), read through a made-up sysfs.
+            add_test(NAME cli_fixes_024h2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024h2.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024h2)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -469,6 +476,9 @@ if(BRODALF_BUILD_TESTS)
             # 0.24.0 fix check (root-move, renamed left-out files).
             add_test(NAME gui_text_024h1
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024h1.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of group h2 of the 0.24.0 fix check (U99).
+            add_test(NAME gui_text_024h2
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024h2.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's screens that family K of the 0.23.0 pass
             # (round 2) fixed: lists at the smallest size, sized buttons.
             add_test(NAME gui_layout_023k

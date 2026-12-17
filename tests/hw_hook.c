@@ -13,6 +13,13 @@
  * BRODALF_TEST_SPACE, when set, makes each folder listed a small disk of
  * its own: entries separated by ';', each <folder>=<size in bytes>; its
  * free space is that size less what the folder holds now.
+ * BRODALF_TEST_SYSDEV (Linux), for a folder not in BRODALF_TEST_HW: entries
+ * separated by ';', each <folder>=<major>:<minor>, the block device the
+ * folder is on; what its disk says is then read by the real Linux reader
+ * (bd_drive_hw_read_dev) from the made-up tree BRODALF_TEST_SYSFS, its
+ * sys folder as /sys and its dev/disk/by-uuid as /dev/disk/by-uuid, so a
+ * folder can be a partition of a disk that says no model, no serial and no
+ * volume serial (fix check 0.24.0, U104, U223).
  * brodalf-cli itself has no such hook. */
 #include "internal.h"
 #include "platform.h"
@@ -20,6 +27,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -36,6 +44,37 @@ static void field(const char **p, char *out, size_t cap)
     }
     *p += n;
     if (**p == '|') (*p)++;
+}
+
+/* BRODALF_TEST_SYSDEV: the real reader over a made-up sysfs. */
+static int sysdev_hw(const char *path, bd_drive_hw *hw)
+{
+#ifdef __linux__
+    const char *list = getenv("BRODALF_TEST_SYSDEV"), *tree = getenv("BRODALF_TEST_SYSFS");
+    const char *best = NULL;
+    size_t best_n = 0;
+    while (path && tree && list && *list) {
+        const char *eq = strchr(list, '=');
+        const char *end = strchr(list, ';');
+        if (!eq || (end && eq > end)) break;
+        size_t n = (size_t)(eq - list);
+        if (n && n > best_n && strncmp(path, list, n) == 0 && (!path[n] || path[n] == '/')) {
+            best = eq + 1;
+            best_n = n;
+        }
+        list = end ? end + 1 : list + strlen(list);
+    }
+    unsigned maj, min;
+    if (!best || sscanf(best, "%u:%u", &maj, &min) != 2) return -1;
+    char sys[4096], uuids[4096];
+    snprintf(sys, sizeof(sys), "%s/sys", tree);
+    snprintf(uuids, sizeof(uuids), "%s/dev/disk/by-uuid", tree);
+    return bd_drive_hw_read_dev(maj, min, sys, uuids, 1, hw);
+#else
+    (void)path;
+    (void)hw;
+    return -1;
+#endif
 }
 
 static int listed_hw(const char *root, bd_drive_hw *hw)
@@ -61,8 +100,12 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
         }
         list = end ? end + 1 : list + strlen(list);
     }
+    if (!best) {
+        int rc = sysdev_hw(path, hw);
+        free(full);
+        return rc;
+    }
     free(full);
-    if (!best) return -1;
     char bytes[32];
     field(&best, hw->model, sizeof(hw->model));
     field(&best, hw->serial, sizeof(hw->serial));

@@ -460,6 +460,9 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     HANDLE h = CreateFileW(dev_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (h == INVALID_HANDLE_VALUE) {
         snprintf(hw->note, sizeof(hw->note), "cannot open disk %lu", (unsigned long)disk);
+        /* Which disk it is, all the same: two volumes of disk N plugged in
+         * together are on one disk (fix check 0.24.0, U104). */
+        snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu:-1", (unsigned long)disk);
         return known ? 0 : -1;
     }
     int bus = 0;
@@ -487,6 +490,9 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     DWORD got = 0;
     if (DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, NULL, 0, &geo, sizeof(geo), &got, NULL))
         hw->disk_bytes = geo.DiskSize.QuadPart;
+    /* Kept also when the disk tells nothing else (known 0): the callers
+     * then tell two volumes of one disk by it while both are plugged in
+     * (fix check 0.24.0, U104). */
     snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu:%lld", (unsigned long)disk, (long long)hw->disk_bytes);
     if (!health) {
         CloseHandle(h);
@@ -552,6 +558,7 @@ int bd_drive_volume_key(const char *root, char *out, size_t cap)
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <unistd.h>
 
 static int read_sys(const char *dir, const char *name, char *out, size_t cap)
 {
@@ -572,19 +579,33 @@ static int read_sys(const char *dir, const char *name, char *out, size_t cap)
  * serial number are told to be on one disk (critique 0.21.0, 16). Nothing
  * where there is no such list (no udev, as in a container) or the file
  * system is not on a block device of its own (tmpfs, overlay, a btrfs
- * subvolume): two such folders are then told apart as before. */
-static void read_fs_uuid(dev_t dev, char *out, size_t cap)
+ * subvolume): two such folders are then told apart as before. by_name (a
+ * made-up list, for tests): a link names the device by its kernel name,
+ * kname, as udev's links do, and is not opened. */
+static void read_fs_uuid(dev_t dev, const char *list, const char *kname, int by_name, char *out, size_t cap)
 {
     out[0] = '\0';
-    DIR *d = opendir("/dev/disk/by-uuid");
+    DIR *d = opendir(list);
     if (!d) return;
     struct dirent *e;
     while ((e = readdir(d)) != NULL) {
         if (e->d_name[0] == '.') continue;
         char path[PATH_MAX];
         struct stat bs;
-        snprintf(path, sizeof(path), "/dev/disk/by-uuid/%s", e->d_name);
-        if (stat(path, &bs) == 0 && S_ISBLK(bs.st_mode) && bs.st_rdev == dev && strlen(e->d_name) < cap) {
+        snprintf(path, sizeof(path), "%s/%s", list, e->d_name);
+        int match = 0;
+        if (by_name) {
+            char to[PATH_MAX];
+            ssize_t n = readlink(path, to, sizeof(to) - 1);
+            if (n > 0) {
+                to[n] = '\0';
+                const char *base = strrchr(to, '/');
+                match = kname && strcmp(base ? base + 1 : to, kname) == 0;
+            }
+        } else {
+            match = stat(path, &bs) == 0 && S_ISBLK(bs.st_mode) && bs.st_rdev == dev;
+        }
+        if (match && strlen(e->d_name) < cap) {
             snprintf(out, cap, "%s", e->d_name);
             for (char *c = out; *c; c++)
                 if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 'a' + 'A');
@@ -594,22 +615,62 @@ static void read_fs_uuid(dev_t dev, char *out, size_t cap)
     closedir(d);
 }
 
-int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
+/* A device-mapper or md device (LVM, LUKS, software RAID) stands on others,
+ * listed in its slaves folder: the first of them, in place of dev (a sysfs
+ * device folder, PATH_MAX). 1 if one was found. */
+static int first_slave(char *dev)
+{
+    char dir[PATH_MAX + 16];
+    snprintf(dir, sizeof(dir), "%s/slaves", dev);
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    struct dirent *e;
+    char best[256] = "";
+    while ((e = readdir(d)) != NULL)
+        if (e->d_name[0] != '.' && (!best[0] || strcmp(e->d_name, best) < 0) && strlen(e->d_name) < sizeof(best))
+            snprintf(best, sizeof(best), "%s", e->d_name);
+    closedir(d);
+    if (!best[0]) return 0;
+    char link[PATH_MAX + 300], to[PATH_MAX];
+    snprintf(link, sizeof(link), "%s/%s", dir, best);
+    if (!realpath(link, to)) return 0;
+    snprintf(dev, PATH_MAX, "%s", to);
+    return 1;
+}
+
+/* bd_drive_hw_read for a folder on block device major:minor, read from the
+ * sysfs at sys ("/sys") and the list of file system UUIDs at uuids
+ * ("/dev/disk/by-uuid"). by_name: see read_fs_uuid. Tests give a made-up
+ * sysfs and list (tests/hw_hook.c). */
+int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, int by_name, bd_drive_hw *hw)
 {
     hw_clear(hw);
-    struct stat st;
-    if (stat(root, &st) != 0) return -1;
-    read_fs_uuid(st.st_dev, hw->volume_serial, sizeof(hw->volume_serial));
-    char link[128], dev[PATH_MAX];
-    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev));
-    if (!realpath(link, dev)) return hw->volume_serial[0] ? 0 : -1;
+    char link[PATH_MAX], dev[PATH_MAX];
+    snprintf(link, sizeof(link), "%s/dev/block/%u:%u", sys, maj, min);
+    int in_sys = realpath(link, dev) != NULL;
+    const char *kname = in_sys ? strrchr(dev, '/') : NULL;
+    read_fs_uuid(makedev(maj, min), uuids, kname ? kname + 1 : NULL, by_name, hw->volume_serial, sizeof(hw->volume_serial));
+    if (!in_sys) return hw->volume_serial[0] ? 0 : -1;
+    /* Vendor, model, serial and size are the volume's own disk's, as
+     * before; the disk it stands on, through LVM, LUKS or RAID, only names
+     * the disk as plugged in now (fix check 0.24.0, U104). */
+    char under[PATH_MAX];
+    snprintf(under, sizeof(under), "%s", dev);
+    for (int depth = 0; depth < 8 && first_slave(under); depth++) {}
     char probe[PATH_MAX + 16];
-    snprintf(probe, sizeof(probe), "%s/partition", dev);
     struct stat ps;
+    snprintf(probe, sizeof(probe), "%s/partition", dev);
     if (stat(probe, &ps) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
+    snprintf(probe, sizeof(probe), "%s/partition", under);
+    if (stat(probe, &ps) == 0) { char *slash = strrchr(under, '/'); if (slash) *slash = '\0'; }
     char device[PATH_MAX + 16], size[32], devno[32];
-    /* The whole disk as plugged in now: its block device number. */
-    if (read_sys(dev, "dev", devno, sizeof(devno)) == 0) snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s", devno);
+    /* The whole disk as plugged in now: its block device number, then
+     * the volume's, so that two partitions of one disk are told to be on
+     * one disk even when it says no model, no serial and no volume serial
+     * (fix check 0.24.0, U104), and two folders on one volume are not
+     * taken for two partitions. */
+    if (read_sys(under, "dev", devno, sizeof(devno)) == 0)
+        snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s@%u:%u", devno, maj, min);
     snprintf(device, sizeof(device), "%s/device", dev);
     read_sys(device, "vendor", hw->vendor, sizeof(hw->vendor));
     read_sys(device, "model", hw->model, sizeof(hw->model));
@@ -618,7 +679,17 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     if (read_sys(dev, "size", size, sizeof(size)) == 0) hw->disk_bytes = strtoll(size, NULL, 10) * 512;
     snprintf(hw->bus, sizeof(hw->bus), "%s", strstr(dev, "/usb") ? "USB" : strstr(dev, "/nvme") ? "NVMe" : strstr(dev, "/ata") ? "SATA" : "");
     snprintf(hw->note, sizeof(hw->note), "SMART health is read on Windows");
+    /* -1 still when nothing tells the disk for good: disk_now is then all
+     * there is, and the callers use it while the disk is plugged in. */
     return hw->model[0] || hw->serial[0] || hw->volume_serial[0] ? 0 : -1;
+}
+
+int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
+{
+    hw_clear(hw);
+    struct stat st;
+    if (stat(root, &st) != 0) return -1;
+    return bd_drive_hw_read_dev(major(st.st_dev), minor(st.st_dev), "/sys", "/dev/disk/by-uuid", 0, hw);
 }
 
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)

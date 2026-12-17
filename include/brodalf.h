@@ -1544,6 +1544,9 @@ typedef struct {
                              (one recovered from an older drive, say) and backed up to this drive. 0 when it
                              is the open database's own, or when that cannot be told (a copy from BRODALF
                              0.14.0 or older, an encrypted copy while the passphrase is not entered). */
+    int other_copy_locked; /* 1: other_copy cannot be told yet: the newest copy is encrypted, the passphrase is
+                             not entered, and the open database has no record of putting that copy there, so it
+                             may be another copy's (full pass 0.23.0, U99). Entering the passphrase tells. */
     int64_t open_revision;  /* the open database's revision, and when it was saved (0 if not known) */
     int64_t open_saved_ms;
 } bd_drive_catalog;
@@ -2073,9 +2076,12 @@ typedef struct {
      * plugged in. */
     int cache_no_flush;
     /* The physical disk as it is plugged in now (Windows: its disk number
-     * and size; Linux: its parent block device), to tell two volumes of one
+     * and size; Linux: its parent block device, the one under LVM, LUKS or
+     * RAID too, then '@' and the volume's own), to tell two volumes of one
      * disk that says no serial number from two disks while both are
-     * plugged in. Changes when it is plugged in again; not kept. "" unknown. */
+     * plugged in. Changes when it is plugged in again; not kept. "" unknown.
+     * Read also when the disk says nothing else about itself (the reading
+     * then returns -1). */
     char disk_now[96];
 } bd_drive_hw;
 

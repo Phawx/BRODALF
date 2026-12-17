@@ -366,33 +366,55 @@ static int same_text_nocase(const char *a, const char *b)
     return *a == *b;
 }
 
+/* hw->disk_now names the physical disk, then, after an '@', the volume on
+ * it (Linux: "blk:<disk>@<volume>", both as major:minor); no '@' when the
+ * volume is not told. Two readings on one disk, and on one volume. */
+static int same_disk_now(const char *a, const char *b)
+{
+    size_t na = strcspn(a, "@"), nb = strcspn(b, "@");
+    return na && na == nb && strncmp(a, b, na) == 0;
+}
+
+static int same_volume_now(const char *a, const char *b)
+{
+    const char *va = strchr(a, '@'), *vb = strchr(b, '@');
+    return va && vb && va[1] && strcmp(va, vb) == 0 && same_disk_now(a, b);
+}
+
 /* The disk tag (media_hardware.disk_tag) for a disk that says no serial
  * number, from the drives plugged in now: the tag of a drive found on the
  * same physical disk (hw->disk_now), so two partitions count as one place
  * (critique 0.23.0, U104); or a tag of its own when a drive plugged in now
  * shares its volume serial but is on another disk, as a sector clone is
- * (U223). A drive counts as plugged in when its ID file reads at its last
- * place. media_id 0: a disk not set up yet (bd_media_same_disk). *same_id:
- * the drive found on the same disk, else 0. "" when nothing is learnt. */
+ * (U223). The disk is read also when it says nothing else about itself: no
+ * model, no serial and no volume serial, as a loop or card-reader disk
+ * with no udev (fix check 0.24.0, U104, U223); a volume serial that cannot
+ * be read now is taken as last read. Two folders on one volume that tells
+ * no serial are told apart as before. A drive counts as plugged in when
+ * its ID file reads at its last place. media_id 0: a disk not set up yet
+ * (bd_media_same_disk). *same_id: the drive found on the same disk, else
+ * 0. "" when nothing is learnt. */
 static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, const bd_drive_hw *hw, char *tag, size_t cap,
                          int64_t *same_id)
 {
     tag[0] = '\0';
     if (same_id) *same_id = 0;
     if (serial_tells(hw->serial) || !hw->disk_now[0]) return;
-    typedef struct { int64_t id; char uuid[64], tag[128]; char *root; } other_drive;
+    typedef struct { int64_t id; char uuid[64], tag[128], vol[64]; char *root; } other_drive;
     other_drive *o = NULL;
     int n = 0, cap_o = 0;
-    char own_uuid[64] = "";
+    char own_uuid[64] = "", own_vol[64] = "";
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id, m.uuid, m.last_root, h.disk_tag FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id"
+                           "SELECT m.id, m.uuid, m.last_root, h.disk_tag, h.volume_serial FROM media m"
+                           " LEFT JOIN media_hardware h ON h.media_id=m.id"
                            " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.last_root IS NOT NULL ORDER BY m.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     while (sqlite3_step(q) == SQLITE_ROW) {
         if (sqlite3_column_int64(q, 0) == media_id) {
             snprintf(own_uuid, sizeof(own_uuid), "%s", (const char *)sqlite3_column_text(q, 1));
+            if (sqlite3_column_text(q, 4)) snprintf(own_vol, sizeof(own_vol), "%s", (const char *)sqlite3_column_text(q, 4));
             continue;
         }
         if (n == cap_o) {
@@ -405,15 +427,24 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
         snprintf(o[n].uuid, sizeof(o[n].uuid), "%s", (const char *)sqlite3_column_text(q, 1));
         o[n].root = bd_strdup((const char *)sqlite3_column_text(q, 2));
         if (sqlite3_column_text(q, 3)) snprintf(o[n].tag, sizeof(o[n].tag), "%s", (const char *)sqlite3_column_text(q, 3));
+        if (sqlite3_column_text(q, 4)) snprintf(o[n].vol, sizeof(o[n].vol), "%s", (const char *)sqlite3_column_text(q, 4));
         n++;
     }
     sqlite3_finalize(q);
+    const char *my_vol = hw->volume_serial[0] ? hw->volume_serial : own_vol;
     int64_t apart = 0;
     for (int i = 0; i < n; i++) {
         if (!o[i].root || (root && same_root(o[i].root, root)) || !holds_media_id(cat, o[i].root, o[i].uuid)) continue;
         bd_drive_hw oh;
-        if (hw_reader(o[i].root, &oh) != 0 || serial_tells(oh.serial) || !oh.disk_now[0]) continue;
-        if (strcmp(oh.disk_now, hw->disk_now) == 0) {
+        /* What the disk tells of itself counts, also when that is only
+         * which disk it is now. */
+        hw_reader(o[i].root, &oh);
+        if (serial_tells(oh.serial) || !oh.disk_now[0]) continue;
+        const char *their_vol = oh.volume_serial[0] ? oh.volume_serial : o[i].vol;
+        if (same_disk_now(oh.disk_now, hw->disk_now)) {
+            /* One volume, and neither tells its serial: two folders, as
+             * before (the case the volume serial is for). */
+            if (same_volume_now(oh.disk_now, hw->disk_now) && !oh.volume_serial[0] && !hw->volume_serial[0]) continue;
             if (!o[i].tag[0]) snprintf(o[i].tag, sizeof(o[i].tag), "p:%s", o[i].uuid);
             snprintf(tag, cap, "%s", o[i].tag);
             if (same_id) *same_id = o[i].id;
@@ -424,10 +455,18 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
                 sqlite3_step(q);
                 sqlite3_finalize(q);
             }
+            if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO media_hardware(media_id, read_ms, disk_tag) VALUES(?2,?3,?1)", -1,
+                                   &q, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(q, 1, o[i].tag, -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int64(q, 2, o[i].id);
+                sqlite3_bind_int64(q, 3, bd_now_ms());
+                sqlite3_step(q);
+                sqlite3_finalize(q);
+            }
             apart = 0;
             break;
         }
-        if (!apart && oh.volume_serial[0] && hw->volume_serial[0] && same_text_nocase(oh.volume_serial, hw->volume_serial)) {
+        if (!apart && their_vol[0] && my_vol[0] && same_text_nocase(their_vol, my_vol)) {
             /* Two disks, one volume serial: each gets a tag of its own. */
             apart = o[i].id;
             if (!o[i].tag[0]) {
@@ -446,6 +485,36 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
     if (!tag[0] && apart) snprintf(tag, cap, "p:%s", own_uuid[0] ? own_uuid : "new");
     for (int i = 0; i < n; i++) free(o[i].root);
     free(o);
+}
+
+/* A disk that says nothing about itself but which disk it is now
+ * (bd_drive_hw_read gave -1): the disk tag learnt from the drives plugged
+ * in with it is kept, and nothing else of the reading (fix check 0.24.0,
+ * U104, U223). */
+static void store_disk_tag_only(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw)
+{
+    if (!hw->disk_now[0]) return;
+    char tag[128];
+    char *here = bd_connected_root(cat, media_id);
+    disk_tag_now(cat, media_id, here, hw, tag, sizeof(tag), NULL);
+    free(here);
+    if (!tag[0]) return;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE media_hardware SET disk_tag=?1, read_ms=?3 WHERE media_id=?2", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, tag, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(q, 2, media_id);
+        sqlite3_bind_int64(q, 3, bd_now_ms());
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO media_hardware(media_id, read_ms, disk_tag) VALUES(?2,?3,?1)", -1, &q,
+                           NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, tag, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(q, 2, media_id);
+        sqlite3_bind_int64(q, 3, bd_now_ms());
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
 }
 
 void bd_media_store_hw(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, bd_log_fn log, void *log_ctx)
@@ -591,6 +660,9 @@ static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, b
     int rc = bd_test_hw_read ? bd_test_hw_read(root, &hw) : bd_drive_hw_read(root, &hw);
     if (rc == 0) {
         bd_media_store_hw(cat, media_id, &hw, log, log_ctx);
+        bd_refresh_uncounted(cat);
+    } else if (hw.disk_now[0]) {
+        store_disk_tag_only(cat, media_id, &hw);
         bd_refresh_uncounted(cat);
     }
     /* Set up or plugged in: said each time, to the job's log, or where
@@ -1035,7 +1107,7 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
     if (label && cap) label[0] = '\0';
     bd_drive_hw hw;
     int rc = hw_reader(root, &hw);
-    if (rc != 0) return 0;
+    if (rc != 0 && !hw.disk_now[0]) return 0;
     /* A disk that says no serial number: a drive plugged in now on the same
      * disk, or none that only shares its volume serial (critique 0.23.0,
      * U104, U223). */
@@ -3033,13 +3105,30 @@ static int compare_cb(void *ctx, const bd_catalog_copy_info *info)
 
 static int64_t recorded_copy_revision(bd_catalog *cat, int64_t media_id);
 
+/* When the open database's own save of that revision was made, from the
+ * saves it remembers (save_ids); 0 when it does not remember one. */
+static int64_t own_save_ms(bd_catalog *cat, int64_t revision)
+{
+    sqlite3_stmt *q;
+    int64_t ms = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(saved_ms) FROM save_ids WHERE revision=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, revision);
+    if (sqlite3_step(q) == SQLITE_ROW) ms = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return ms;
+}
+
 /* Who saved the drive's newest copy of the database, dc: 1 the open
  * database or one it was saved from, 0 another copy of it, -1 it cannot be
- * told. What the database records says first: it put a copy of that
- * revision or a later one there (records travel with the database, so its
- * earlier saves' are there too). Past that, the copy's save id is read
- * (once a session for each copy) and looked for among the database's own
- * saves. */
+ * told, -3 it is encrypted and the passphrase is not entered, and the open
+ * database has no record of putting it there. What the database records
+ * says first: it put a copy of that revision or a later one there (records
+ * travel with the database, so its earlier saves' are there too). Past
+ * that, the copy's save id is read (once a session for each copy) and
+ * looked for among the database's own saves. A locked copy written to the
+ * drive before the open database made its own save of that revision is
+ * another copy's too: that much is told without the passphrase (full pass
+ * 0.23.0, U99). */
 static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate)
 {
     /* Two copies of that revision: the records cannot say which is whose. */
@@ -3061,11 +3150,15 @@ static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_
     memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
     bd_status s = bd_catalog_copy_meta(cat, dc->path, "save_id", theirs, sizeof(theirs));
     memcpy(cat->err, keep, sizeof(keep));
-    if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, encrypted and locked, or unreadable */
+    if (s == BD_ERR_PASSPHRASE) {
+        /* Some leeway for a drive's coarse file times (FAT keeps 2 s). */
+        int64_t mine_ms = own_save_ms(cat, dc->revision);
+        own = mine_ms > 0 && dc->written_ms > 0 && dc->written_ms + 5000 < mine_ms ? 0 : -3;
+    } else if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, or unreadable */
     else if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, theirs) == 0) own = 1;
     else own = bd_catalog_own_save(cat, theirs, dc->revision);
     /* Locked: the answer may change once the passphrase is entered. */
-    if (s != BD_ERR_PASSPHRASE &&
+    if (own != -3 &&
         sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own) VALUES(?,?,?)", -1, &q, NULL) ==
             SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
@@ -3102,7 +3195,11 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
         /* Not the open database's own, whatever its number: a copy recovered
          * from an older drive passes a newer drive's revision after a few
          * saves, and its number no longer tells. */
-        if (origin) out->other_copy = newest_copy_origin(cat, media_id, out, out->separate) == 0;
+        if (origin) {
+            int own = newest_copy_origin(cat, media_id, out, out->separate);
+            out->other_copy = own == 0;
+            out->other_copy_locked = own == -3;
+        }
     }
     return BD_OK;
 }

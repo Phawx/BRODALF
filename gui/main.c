@@ -15169,7 +15169,7 @@ static int offer_drive_database(int64_t id)
     if (dbcopy_offered(id)) return 0;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK) return 0;
-    if (!dc.newer && !dc.separate && !dc.other_copy) {
+    if (!dc.newer && !dc.separate && !dc.other_copy && !dc.other_copy_locked) {
         free(dc.path);
         return 0;
     }
@@ -15177,9 +15177,28 @@ static int offer_drive_database(int64_t id)
     if (g_n_dbcopy_offered < 64) g_dbcopy_offered[g_n_dbcopy_offered++] = id;
     wchar_t name[600], written[64], saved[64], content[2000];
     media_name(id, name, 600);
+    /* An encrypted copy the open database has no record of putting there:
+     * the passphrase tells whether another copy of the database saved it
+     * (full pass 0.23.0, U99). */
+    int maybe = dc.other_copy_locked && !dc.newer;
+    if (maybe) {
+        wchar_t why[600];
+        swprintf(why, 600, T(L"%ls holds an encrypted copy of this database that the open one has no record of saving. Enter the "
+                             L"passphrase to tell whether another copy of this database saved it."),
+                 name);
+        if (unlock_ui(why)) {
+            free(dc.path);
+            if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK) return 0;
+            maybe = 0;
+            if (!dc.newer && !dc.separate && !dc.other_copy) {
+                free(dc.path);
+                return 0;
+            }
+        }
+    }
     format_time_ms(dc.written_ms, written, 64);
     format_time_ms(dc.open_saved_ms, saved, 64);
-    if (dc.newer || dc.other_copy) {
+    if (dc.newer || dc.other_copy || maybe) {
         swprintf(content, 2000, T(L"%ls holds a newer version of this database: version %lld, written to the drive %ls. The open database "
                                 L"is version %lld, saved %ls.\n\nThe open one may be an older copy, for example one recovered from a "
                                 L"drive that missed the last backups. Then backups made since are only in the drive's copy, and a "
@@ -15191,6 +15210,13 @@ static int offer_drive_database(int64_t id)
                                     L"was used and backed up to this drive, for example the one used before the open one was "
                                     L"recovered from an older drive. Backups made with that copy are only in the drive's copy, and a "
                                     L"restore from the open one misses them."),
+                     name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
+        if (maybe) /* the passphrase was not entered: what is told without it */
+            swprintf(content, 2000, T(L"%ls holds an encrypted copy of this database that the open one has no record of saving: version "
+                                    L"%lld, written to the drive %ls. The open database is version %lld, saved %ls.\n\nIt may be "
+                                    L"from another copy of this database, used and backed up to this drive apart from the open one. "
+                                    L"Then backups made with it are only in the drive's copy, and a restore from the open one misses "
+                                    L"them. Entering the passphrase tells."),
                      name, (long long)dc.revision, written, (long long)dc.open_revision, saved);
         if (dc.separate)
             wcsncat(content, T(L"\n\nThe drive also holds two different copies of that version: two copies of this database were used "
@@ -15209,6 +15235,7 @@ static int offer_drive_database(int64_t id)
         tc.pszWindowTitle = APP_NAME;
         tc.pszMainIcon = TD_WARNING_ICON;
         tc.pszMainInstruction = dc.other_copy ? T(L"This drive has another copy of this database: recover from it?")
+                                : maybe       ? T(L"This drive may have another copy of this database: recover from it?")
                                               : T(L"This drive has a newer database: recover from it?");
         tc.pszContent = content;
         tc.cButtons = 2;

@@ -2262,6 +2262,10 @@ typedef struct job {
     int set_up_full;
     int nothing_fit;    /* backup: nothing was copied, as nothing fits on the drive past the space kept free for the
                            database: ends with a warning, never a green tick (critique 0.21.0, 2) */
+    int64_t nothing_key; /* backup: nothing was copied, and this many files wait for the passphrase (critique 0.23.0, U229) */
+    int64_t nothing_out; /* backup: nothing was copied, and this many backup roots were left out (U214) */
+    int not_counted;    /* backup: to a drive on the same disk as every backup root: its copies do not count (U216) */
+    wchar_t many_left[600]; /* backup to every drive: the plugged-in drives left out of it and why (U169, U216) */
     int bitrot;         /* scan: also re-read every unchanged file */
     int after_open;     /* scan: the scan that runs when a catalog is opened */
     int saves_for;      /* scan: the drives job before it left its save and figures to it (scan_saves) */
@@ -2278,6 +2282,7 @@ typedef struct job {
     int64_t bigger;     /* backup: files bigger than every drive you have */
     int64_t erased_id;  /* backup: the disk at root is this drive, wiped: put it back first (bd_media_erased) */
     int64_t leftovers;  /* check: half-written files left on the drive */
+    int check_lost;     /* check: of a drive marked lost or broken, whose copies do not count until Found it (U149) */
     int64_t offline;    /* restore: files on drives not plugged in */
     int deleted;        /* restore: only files deleted from their folder */
     int put_back;       /* restore: into their own backup roots, where they were (a scan follows) */
@@ -2362,6 +2367,7 @@ typedef struct preview_read {
     int asked_key;   /* start_backup: the passphrase was asked for already */
     int changes_ok;  /* start_backup: the changed files are the user's own */
     int places, left_out; /* cmd_backup_all */
+    wchar_t left[600];    /* cmd_backup_all: the drives left out and why, for the end message (U169, U216) */
 } preview_read;
 
 static void start_backup(job *b, int offer_scan);
@@ -5363,6 +5369,7 @@ static void say_not_counted(job *j, int64_t id)
     count_find c;
     memset(&c, 0, sizeof(c));
     if (bd_media_get(g_cat, id, 0, count_find_cb, &c) != BD_OK) return;
+    if (c.uncounted == 1 && c.all_roots) j->not_counted = 1;
     if (c.uncounted == 1 && c.all_roots)
         say(j, L" %ls", T(L"These copies do not count as a backup: this drive is on the same disk as your files, so one disk "
                           L"failure would lose both. Use a drive on another disk."));
@@ -5493,6 +5500,8 @@ static bd_status run_backup_many(job *j)
         }
     }
     if (copied == 0 && no_room > 0 && all_full) j->nothing_fit = 1;
+    else if (copied == 0 && need_key) j->nothing_key = need_key;
+    else if (copied == 0 && roots_out) j->nothing_out = roots_out;
     int drives = j->n_many - j->many_places;
     wchar_t what[160];
     wchar_t some_drives[64], some_places[64];
@@ -5574,6 +5583,13 @@ static void set_up_room(job *j, int64_t id)
         j->no_room_reserve = pv.reserve_bytes;
         j->no_room_setting = pv.reserve_setting;
     }
+}
+
+/* When the drive was marked lost or broken; 0 when it was not. */
+static int lost_ms_cb(void *ctx, const bd_media_info *m)
+{
+    *(int64_t *)ctx = m->lost_ms;
+    return 1;
 }
 
 static DWORD WINAPI worker(LPVOID arg)
@@ -5798,6 +5814,10 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.roots_left_out)
                 say(j, TN(bs.roots_left_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
                     (long long)bs.roots_left_out);
+            /* Nothing copied while files wait: not a green "finished"
+             * (critique 0.23.0, U214, U229). */
+            if (bs.files_copied == 0 && bs.files_need_passphrase) j->nothing_key = bs.files_need_passphrase;
+            else if (bs.files_copied == 0 && bs.roots_left_out) j->nothing_out = bs.roots_left_out;
             int64_t full = bs.files_no_room - bs.files_too_big - bs.files_bigger_than_drives;
             int64_t full_bytes = bs.bytes_no_room - bs.bytes_too_big - bs.bytes_bigger_than_drives;
             /* What did not fit waits for another drive only while files
@@ -5951,6 +5971,15 @@ static DWORD WINAPI worker(LPVOID arg)
         }
         j->leftovers = cs.leftovers;
         j->n_problems = j->n_tell = cs.bad + cs.missing;
+        {
+            /* Good copies on a drive marked lost still do not count
+             * (critique 0.23.0, U149). */
+            int64_t lost = 0;
+            if (s == BD_OK && bd_media_get(g_cat, j->media_id, 0, lost_ms_cb, &lost) == BD_OK && lost > 0) {
+                j->check_lost = 1;
+                say(j, T(L" Its copies still do not count: it is marked lost or broken. If it is back, choose Found it."));
+            }
+        }
         break;
     }
     case JOB_SHADOW:
@@ -13381,6 +13410,8 @@ static void offer_read_back(const job *j)
         media_one o;
         media_get(g_readback_ids[i], 0, &o);
         if (!o.found || !o.info.connected || o.info.lost_ms) continue;
+        /* Copies that do not count: no check offered for them (U216). */
+        if (o.info.uncounted == 1 && o.info.same_disk_all_roots) continue;
         wchar_t name[600];
         drive_name(o.label, o.location, name, 600);
         wadd(&names, L"%ls%ls", n ? L", " : L"", name);
@@ -16772,6 +16803,26 @@ static void cmd_add_folder(void)
     free(folder);
 }
 
+/* Why a backup to every drive leaves a plugged-in drive out, in a few
+ * words; NULL when it does not (critique 0.23.0, U169, U216). */
+static const wchar_t *left_out_why(const drive_snap *d)
+{
+    if (d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED) return T(L"it failed the drive test");
+    if (d->drive_test == BD_DRIVE_TEST_WAITING) return T(L"its test data waits to be read back");
+    if (!d->secondary && d->uncounted == 1 && d->same_disk_all_roots)
+        return T(L"it is on the same disk as your files, so its copies do not count");
+    if (!d->secondary && d->uncounted == 3) return T(L"its ID turned up on another disk too, so its copies do not count");
+    return NULL;
+}
+
+static void left_add(wchar_t *out, size_t cap, const drive_snap *d, const wchar_t *why)
+{
+    wchar_t *w = widen(d->label);
+    size_t len = wcslen(out);
+    if (len + 4 < cap) swprintf(out + len, cap - len, L"%ls%ls (%ls)", len ? L"; " : L"", w ? w : L"", why);
+    free(w);
+}
+
 typedef struct {
     HMENU menu;
     int count, greyed_lost, usable;
@@ -16801,10 +16852,26 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     if (!m->connected || strcmp(m->kind, "drive") != 0) return 0; /* a cloud account from an earlier version is never listed */
     wchar_t *l = widen(m->label), *root = widen(m->last_root), text[600], freeb[64], what[400];
     const drive_fig *g = fig_of(m->media_id);
-    int backup = c->greyed_lost, nothing_fits = 0;
+    int backup = c->greyed_lost, nothing_fits = 0, held = 0;
+    const wchar_t *left_why = NULL;
+    if (backup && !m->lost_ms) {
+        /* As a backup to every drive sees it: a drive its test holds takes
+         * no backup, one whose copies would not count is left out of
+         * "every drive" (critique 0.23.0, U169, U216). */
+        drive_list dl = load_drive(m->media_id, 0);
+        const drive_snap *d = find_drive(&dl, m->media_id);
+        if (d) {
+            held = test_holds(d);
+            left_why = left_out_why(d);
+            if (held && !left_why) left_why = T(L"its drive test holds it");
+        }
+        free(dl.items);
+    }
     format_bytes(m->free_bytes, freeb, 64);
     if (m->lost_ms) {
         swprintf(what, 400, L"%ls", strcmp(m->lost_why ? m->lost_why : "", "broken") == 0 ? T(L"marked broken") : T(L"marked lost"));
+    } else if (left_why) {
+        swprintf(what, 400, L"%ls", left_why);
     } else if (!backup) {
         wchar_t when[96];
         if (g && g->has_ms && g->ms.last_check_ms) friendly_time(g->ms.last_check_ms, when, 96);
@@ -16873,17 +16940,18 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     }
     swprintf(text, 600, L"%ls: %ls%ls\t%ls", l, what, m->hide_names ? T(L", encrypted, names hidden") : m->encrypted ? T(L", encrypted") : L"",
              root ? root : L"");
-    if (backup && !m->lost_ms && !m->secondary && g && g->has_pv && g->pv.last_scan_ms > 0 &&
+    if (backup && !m->lost_ms && !left_why && !m->secondary && g && g->has_pv && g->pv.last_scan_ms > 0 &&
         (!c->oldest_scan || g->pv.last_scan_ms < c->oldest_scan))
         c->oldest_scan = g->pv.last_scan_ms;
-    if (!m->lost_ms && !(backup && nothing_fits)) {
+    if (!m->lost_ms && !(backup && (nothing_fits || left_why))) {
         c->usable++;
         size_t len = wcslen(c->names);
         int parallel = bd_option_get(g_cat, "parallel_copies") > 0;
         if (len < 300) swprintf(c->names + len, 400 - len, L"%ls%ls", len ? (parallel ? L", " : T(L", then ")) : L"", l);
     }
     /* A drive marked lost or broken takes no backups: shown greyed. */
-    AppendMenuW(c->menu, MF_STRING | (m->lost_ms && c->greyed_lost ? MF_GRAYED : 0), (UINT_PTR)(ID_MENU_DRIVE_BASE + m->media_id), text);
+    AppendMenuW(c->menu, MF_STRING | ((m->lost_ms || held) && c->greyed_lost ? MF_GRAYED : 0), (UINT_PTR)(ID_MENU_DRIVE_BASE + m->media_id),
+                text);
     c->count++;
     free(l);
     free(root);
@@ -19813,7 +19881,18 @@ static void mark_found_ui(const drive_snap *d)
                             L"to be sure they are still good."), name);
     /* Saved before it is said (save_decision); what follows only once it is. */
     if (!save_decision(line) || d->secondary) return;
-    if (d->connected) offer_found_check(d->id);
+    if (d->connected) {
+        /* Every copy was checked since it was marked lost: no second
+         * check is offered (critique 0.23.0, U149). */
+        bd_media_status ms;
+        memset(&ms, 0, sizeof(ms));
+        if (d->lost_ms > 0 && bd_media_status_get(g_cat, d->id, &ms) == BD_OK && ms.last_check_ms >= d->lost_ms &&
+            strcmp(ms.last_check_kind, "check") == 0) {
+            swprintf(line, 800, T(L"Every copy on %ls was checked since it was marked lost: those found good count again."), name);
+            log_append(line);
+        } else
+            offer_found_check(d->id);
+    }
     else if (g_n_found_check < 16) {
         int known = 0;
         for (int k = 0; k < g_n_found_check; k++) known |= g_found_check[k] == d->id;
@@ -21204,7 +21283,7 @@ static const int g_rest_btns[] = {ID_REST_SEL, ID_REST_ALL, ID_REST_DELETED, ID_
 static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE};
 
 /* What each row of a page's list is. */
-typedef struct { int64_t id; int connected, lost, secondary, test_waiting; } media_row;
+typedef struct { int64_t id; int connected, lost, secondary, test_waiting, held, nothing_fits; } media_row;
 static media_row g_local_rows[256], g_place_rows[256], g_next_opts[65];
 static int g_local_n, g_place_n, g_next_nopts;
 static mark_key *g_next_rows, *g_star_rows, *g_enc_rows;
@@ -22018,6 +22097,9 @@ static void fill_next(void)
         o->connected = d->connected;
         o->lost = d->lost_ms != 0;
         o->secondary = d->secondary;
+        o->held = test_holds(d); /* nothing is backed up to it (U215) */
+        o->test_waiting = d->drive_test == BD_DRIVE_TEST_WAITING;
+        o->nothing_fits = 0;
         if (d->id == g_next_media) {
             sel = g_next_nopts;
             fig = fig_of(d->id);
@@ -22095,9 +22177,26 @@ static void fill_next(void)
         if (have) pv = fig->pv;
         else have = bd_backup_preview(g_cat, g_next_media, 0, &pv) == BD_OK; /* a drive not plugged in: chosen just now */
         if (have) {
-            if (!o->connected) wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
+            /* What keeps a backup off it comes first, never "copies N
+             * files" (critique 0.23.0, U215). */
+            g_next_opts[sel].nothing_fits = pv.files_to_copy > 0 && pv.nothing_fits;
+            if (o->held && g_next_opts[sel].test_waiting)
+                wadd(&t, T(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive."));
+            else if (o->held)
+                wadd(&t, T(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it."));
+            else if (!o->connected) wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
             format_bytes(pv.bytes_to_copy, a, 64);
-            if (pv.files_to_copy == 0 && pv.last_scan_ms > 0) {
+            if (o->held) {
+                if (pv.files_to_copy)
+                    wadd(&t, TN(pv.files_to_copy, L" %lld file waits for another drive.", L" %lld files wait for another drive."),
+                         (long long)pv.files_to_copy);
+            } else if (pv.files_to_copy > 0 && pv.nothing_fits) {
+                wchar_t why[400];
+                nothing_fits_words(&pv, why, 400);
+                wadd(&t, TN(pv.files_to_copy, L"Nothing fits on this drive: %ls The %lld file to copy waits for another drive.",
+                            L"Nothing fits on this drive: %ls The %lld files to copy wait for another drive."),
+                     why, (long long)pv.files_to_copy);
+            } else if (pv.files_to_copy == 0 && pv.last_scan_ms > 0) {
                 friendly_time(pv.last_scan_ms, when, 64);
                 wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
             } else if (pv.files_to_copy == 0)
@@ -22108,7 +22207,7 @@ static void fill_next(void)
                             L"The next backup to this drive copies %lld files (%ls): %lld new, %lld changed. A changed file goes "
                             L"alongside its older copy; nothing on the drive is overwritten."),
                      (long long)pv.files_to_copy, a, (long long)pv.files_new, (long long)pv.files_changed);
-            if (pv.files_to_copy && pv.files_again)
+            if (pv.files_to_copy && pv.files_again && !o->held && !pv.nothing_fits)
                 wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first.",
                             L" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."),
                      (long long)pv.files_again);
@@ -22116,10 +22215,8 @@ static void fill_next(void)
                 format_bytes(pv.free_bytes, b, 64);
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));
             }
-            if (pv.nothing_fits) {
-                wchar_t why[400];
-                nothing_fits_words(&pv, why, 400);
-                wadd(&t, T(L" %ls So nothing fits on this one: the files wait for another drive."), why);
+            if (pv.nothing_fits || o->held) {
+                /* Said first, above. */
             } else if (pv.bytes_short > 0) {
                 format_bytes(pv.bytes_short, b, 64);
                 wadd(&t, T(L" About %ls will not fit and waits for another drive."), b);
@@ -22136,7 +22233,7 @@ static void fill_next(void)
             } else if (!pv.roots_left_out)
                 wadd(&t, T(L"\r\nYour backup roots have not been scanned yet, so there is nothing to copy. Press Scan now."));
             if (pv.roots_left_out > 0) bd_list_roots_left_out(g_cat, 0, left_out_line_cb, &t, NULL);
-            if (pv.files_need_passphrase > 0 && !media_encryption(g_next_media).encrypted)
+            if (pv.files_need_passphrase > 0 && !o->held && !pv.nothing_fits && !media_encryption(g_next_media).encrypted)
                 wadd(&t, TN(pv.files_need_passphrase, L"\r\n%lld file is in a folder you chose to encrypt, so it waits for the passphrase. "
                                                       L"Back up asks for it.",
                             L"\r\n%lld files are in folders you chose to encrypt, so they wait for the passphrase. Back up asks for it."),
@@ -23340,7 +23437,7 @@ static void page_buttons_state(void)
         else swprintf(go, 200, L"%ls", T(L"Back up..."));
         set_text_if(ID_NEXT_BACKUP, go, &changed);
     }
-    EnableWindow(CTL(ID_NEXT_BACKUP), !g_next_media || (o && o->connected && !o->lost));
+    EnableWindow(CTL(ID_NEXT_BACKUP), !g_next_media || (o && o->connected && !o->lost && !o->held && !o->nothing_fits));
     EnableWindow(CTL(ID_NEXT_CHANGED), g_next_media && o && !o->secondary);
 
     int lr = lv_selected(ID_LOCAL_LIST);
@@ -23969,12 +24066,20 @@ static void cmd_backup_all(int offer_scan)
     int64_t ids[16], full_ids[16];
     int n = 0, places = 0, encrypted = 0, left_out = 0, tested = 0, nfull = 0;
     char sealed[16] = {0}, place[16] = {0}, full_sealed[16] = {0};
-    wchar_t full_line[16][400];
+    wchar_t full_line[16][400], left[600] = L"";
+    int same = 0;
     for (int i = 0; i < dl.n; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0 || !d->connected || d->lost_ms) continue;
         if (test_holds(d)) { /* the core would refuse the whole backup */
             tested++;
+            left_add(left, 600, d, left_out_why(d) ? left_out_why(d) : T(L"its drive test holds it"));
+            continue;
+        }
+        /* Its copies would not count: not one of "every drive" (U216). */
+        if (left_out_why(d)) {
+            same++;
+            left_add(left, 600, d, left_out_why(d));
             continue;
         }
         /* A drive where nothing fits gets nothing: left out, said once
@@ -24016,10 +24121,12 @@ static void cmd_backup_all(int offer_scan)
     } else {
         for (int i = 0; i < nfull; i++) log_append(full_line[i]);
     }
-    if (!n && tested) {
-        MessageBoxW(g_main, T(L"Nothing is backed up to the drives plugged in now: they failed the drive test, or their test data waits "
-                              L"to be read back. Right-click each under Local backups to see which, and what to do."),
-                    APP_NAME, MB_ICONINFORMATION);
+    if (!n && (tested || same)) {
+        wchar_t msg[900];
+        swprintf(msg, 900, T(L"Nothing is backed up to the drives plugged in now: %ls. Right-click each under Local backups to see "
+                             L"what to do."),
+                 left);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
         return;
     }
     if (!n) {
@@ -24063,6 +24170,7 @@ static void cmd_backup_all(int offer_scan)
         job *j = new_job(JOB_BACKUP);
         if (!j) return;
         j->media_id = ids[0];
+        swprintf(j->many_left, 600, L"%ls", left);
         g_key_asked = 1;
         start_backup(j, offer_scan);
         g_key_asked = 0;
@@ -24080,6 +24188,7 @@ static void cmd_backup_all(int offer_scan)
     pr->places = places;
     pr->left_out = left_out;
     pr->offer_scan = offer_scan;
+    swprintf(pr->left, 600, L"%ls", left);
     p->pr = pr;
     p->then = backup_all_previewed;
     enqueue(p);
@@ -24206,6 +24315,7 @@ static void backup_all_previewed(job *p)
     memcpy(j->many, ids, sizeof(int64_t) * (size_t)n);
     j->n_many = n;
     j->many_places = places;
+    swprintf(j->many_left, 600, L"%ls", pr->left);
     if (left_out) {
         wchar_t line[200];
         swprintf(line, 200, TN(left_out, L"%d more plugged-in drive is left for the next backup: at most 16 at a time.",
@@ -27300,6 +27410,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
     int k = (int)j->kind;
     if (k < 0 || k > JOB_REFRESH) k = JOB_REFRESH;
     swprintf(g_jp_line, SUMMARY_LEN + 400, L"%ls", j->summary);
+    if (j->kind == JOB_BACKUP && j->many_left[0]) {
+        /* Which plugged-in drives were left out, and why (U169, U216). */
+        size_t len = wcslen(g_jp_line);
+        swprintf(g_jp_line + len, SUMMARY_LEN + 400 - len, T(L" Left out: %ls."), j->many_left);
+    }
     if (drive_gone) {
         wchar_t name[600];
         media_name(j->media_id, name, 600);
@@ -27362,6 +27477,27 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
                                                     : T(L"Nothing was backed up: nothing fits on the drive"));
+    } else if (j->kind == JOB_BACKUP && j->nothing_key && !j->n_problems) {
+        /* The files that waited need the passphrase (critique 0.23.0, U229). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, TN(j->nothing_key, L"Nothing was backed up: %lld file waits for the passphrase",
+                                     L"Nothing was backed up: %lld files wait for the passphrase"),
+                 (long long)j->nothing_key);
+    } else if (j->kind == JOB_BACKUP && j->nothing_out && !j->n_problems) {
+        /* A root whose disk is away (critique 0.23.0, U214). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", TN(j->nothing_out, L"Nothing was backed up: a backup root was left out",
+                                             L"Nothing was backed up: backup roots were left out"));
+    } else if (j->kind == JOB_CHECK && j->check_lost && !j->n_problems) {
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Check done, but the drive is marked lost, so its copies do not count"));
+    } else if (j->kind == JOB_BACKUP && j->many_left[0] && !j->n_problems) {
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Backup finished, but some plugged-in drives were left out"));
+    } else if (j->kind == JOB_BACKUP && j->not_counted && !j->n_problems) {
+        /* Copies on the disk of the files are no backup (U216). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"Backup finished, but these copies do not count"));
     } else if (j->n_problems > 0) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
@@ -27467,7 +27603,18 @@ static void jp_action(int k)
     case JA_DAMAGED: cmd_table(TABLE_DAMAGED); break;
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_BACKUP:
-        if (g_cat && g_jp_arg[k]) drive_action(g_jp_arg[k], 0);
+        if (g_cat && g_jp_arg[k]) {
+            /* The drive may have been marked lost or broken, or unplugged,
+             * since the check offered the repair (critique 0.23.0, U138). */
+            wchar_t repair[200];
+            if (repair_button_text(g_jp_arg[k], repair, 200)) drive_action(g_jp_arg[k], 0);
+            else {
+                jp_refresh_actions();
+                MessageBoxW(g_main, T(L"That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or "
+                                      L"has nothing left to repair. Local backups shows where it stands."),
+                            APP_NAME, MB_ICONINFORMATION);
+            }
+        }
         break;
     case JA_ACCEPT_OLD:
         if (g_cat && g_jp_arg[k]) accept_old_ui(g_jp_arg[k]);

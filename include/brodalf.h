@@ -585,6 +585,14 @@ bd_status bd_leave_out(bd_catalog *cat, int64_t node_id);
 /* 1 if rel_path (inside a backup root, '/'-separated) is skipped. */
 int bd_skip_match(const char *patterns, const char *rel_path, int is_dir);
 
+/* Names typed in either Unicode form: s with the accented Latin letters
+ * (U+00C0..U+017F) that have one written as an ASCII letter and a
+ * combining mark (NFD), so that "Clé" typed either way compares equal;
+ * other text as it is. Free it; NULL when out of memory (critique 0.23.0,
+ * U51). bd_same_name: a and b are the same name so. */
+char *bd_nfd(const char *s);
+int bd_same_name(const char *a, const char *b);
+
 typedef struct {
     /* Bit-rot scan: also read every file whose size and time are
      * unchanged and compare its checksum with the catalog's. A file whose

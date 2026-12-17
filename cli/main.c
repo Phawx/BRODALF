@@ -1996,7 +1996,7 @@ typedef struct { const char *label; int64_t id; int n; int want_named; } find_me
 static int find_any_media_cb(void *ctx, const bd_media_info *info)
 {
     find_media_ctx *f = ctx;
-    if (strcmp(info->label, f->label) != 0) return 0;
+    if (!bd_same_name(info->label, f->label)) return 0; /* accents typed either way (critique 0.23.0, U51) */
     if (f->n++ == 0) f->id = info->media_id;
     if (g_drive_id && info->media_id == g_drive_id) f->want_named = 1;
     return 0;
@@ -2043,7 +2043,7 @@ static const char *drive_name_near(bd_catalog *cat, const char *word, char *out,
 /* One of the drives that share a name, as a line to pick it by. */
 static int print_namesake(void *ctx, const bd_media_info *m)
 {
-    if (strcmp(m->label, (const char *)ctx) != 0) return 0;
+    if (!bd_same_name(m->label, (const char *)ctx)) return 0;
     char seen[32];
     format_day(m->last_seen_ms, seen, sizeof(seen));
     fprintf(stderr, "  --id %lld: last plugged in %s%s%s%s%s, %s%s\n", (long long)m->media_id,
@@ -2322,7 +2322,7 @@ typedef struct {
 static int seen_at_cb(void *ctx, const bd_media_info *m)
 {
     seen_at *a = ctx;
-    if (strcmp(m->label, a->label) == 0 && (!g_drive_id || m->media_id == g_drive_id)) {
+    if (bd_same_name(m->label, a->label) && (!g_drive_id || m->media_id == g_drive_id)) {
         a->n++;
         a->id = m->media_id;
         snprintf(a->seen, sizeof(a->seen), "%s", m->last_root ? m->last_root : "");
@@ -8482,6 +8482,12 @@ static int run(int argc, char **argv)
         bd_status st = BD_OK;
         const char *add = opt(argc, argv, "--add"), *file = opt(argc, argv, "--set");
         int reset = has_flag(argc, argv, "--reset");
+        /* One change at a time: --add with --reset would add to a list it
+         * also clears (critique 0.23.0, U51). */
+        if ((add != NULL) + (file != NULL) + reset > 1) {
+            free(list);
+            return refuse(cat, "use one of --add, --set and --reset at a time; nothing was changed");
+        }
         if (reset) {
             st = root ? bd_source_skip_set(cat, root, NULL) : bd_skip_list_set(cat, NULL);
         } else if (add && list) {
@@ -8506,7 +8512,9 @@ static int run(int argc, char **argv)
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;
-            fprintf(msg_out(), "files already in the database that this leaves out are marked deleted at the next scan\n");
+            /* As the scan says it (critique 0.23.0, U51). */
+            fprintf(msg_out(), "files already in the database that this leaves out stay in their folders, but are no longer backed up\n"
+                               "from the next scan; the database keeps them with their copies (deleted lists them)\n");
         }
         if (g_json) { J_OBJ(NULL); j_str("patterns", list ? list : ""); J_END(); }
         else fputs(list ? list : "", stdout);
@@ -8525,7 +8533,7 @@ static int run(int argc, char **argv)
     if (added > 0)
         fprintf(msg_out(),
                 "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
-                "files already in the database that %s leaves out are marked deleted at the next scan\n",
+                "files already in the database that %s leaves out stay in their folders, but are no longer backed up from the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save == 1) forget_cut(cat);
     set_cat(NULL);

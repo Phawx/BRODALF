@@ -1173,6 +1173,10 @@ static void skip_parse(const char *text, skip_list *l)
         if (has_high(r.pat)) {
             char *f = bd_fold_case(r.pat);
             if (f) { free(r.pat); r.pat = f; }
+            /* Accents typed either way (NFC, NFD) match a name written
+             * either way (critique 0.23.0, U51). */
+            f = bd_nfd(r.pat);
+            if (f) { free(r.pat); r.pat = f; }
         }
         skip_rule *nr = realloc(l->rules, sizeof(skip_rule) * (size_t)(l->n + 1));
         if (!nr) { free(r.pat); continue; }
@@ -1186,11 +1190,16 @@ static int lower_c(int c)
     return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
-/* The character after the one s starts (UTF-8). */
+/* The character after the one s starts (UTF-8), with the combining marks
+ * (U+0300..U+036F) after it, so that ? takes an accented letter whole
+ * however it is written (bd_nfd). */
 static const char *next_char(const char *s)
 {
     s++;
     while ((*s & 0xC0) == 0x80) s++;
+    while (((unsigned char)s[0] == 0xCC && ((unsigned char)s[1] & 0xC0) == 0x80) ||
+           ((unsigned char)s[0] == 0xCD && (unsigned char)s[1] >= 0x80 && (unsigned char)s[1] <= 0xAF))
+        s += 2;
     return s;
 }
 
@@ -1214,7 +1223,11 @@ static int glob_match(const char *p, const char *s)
  * beyond ASCII (*fold gets the copy to free), else rel itself. */
 static const char *skip_key(const char *rel, char **fold)
 {
-    *fold = has_high(rel) ? bd_fold_case(rel) : NULL;
+    *fold = NULL;
+    if (!has_high(rel)) return rel;
+    char *f = bd_fold_case(rel);
+    *fold = f ? bd_nfd(f) : NULL;
+    free(f);
     return *fold ? *fold : rel;
 }
 

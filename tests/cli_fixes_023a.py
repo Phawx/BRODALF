@@ -530,6 +530,30 @@ if want("U103") or want("U157"):
     expect(0, "U157: an upper-case UUID is the same drive", "backup", db, h, no_any=["re-registered", "same disk"])
     HW.clear()
 
+# ---- U51: names and skip rules typed in either Unicode form (NFC, NFD) ---------------------------------------
+if want("U51"):
+    import unicodedata
+    db, base = fresh("u51")
+    a, b = folder(base, "a"), folder(base, "b")
+    disks(os.path.join(base, "src"), a, b)
+    nfc, nfd = unicodedata.normalize("NFC", "Clé USB"), unicodedata.normalize("NFD", "Clé USB")
+    expect(0, "U51: set up an NFC name", "drive", db, a, nfc)
+    expect(1, "U51: the same name in NFD is taken", "drive", db, b, nfd, any_="already called")
+    expect(0, "U51: the NFD name finds the NFC drive", "backup", db, nfd)
+    # A rule typed in NFC leaves out a file named in NFD, and the other way round.
+    src = os.path.join(base, "src")
+    write(os.path.join(src, unicodedata.normalize("NFD", "Résumé 2026.txt")), "cv " * 50)
+    write(os.path.join(src, unicodedata.normalize("NFC", "Été.txt")), "summer " * 50)
+    expect(0, "U51: NFC rule", "skip", db, "--add", unicodedata.normalize("NFC", "Résumé*"),
+           no_any="marked deleted", any_="no longer backed up")
+    expect(0, "U51: NFD rule", "skip", db, "--add", unicodedata.normalize("NFD", "Été*"))
+    o, e = expect(0, "U51: scan", "scan", db)
+    if "2 skipped" not in o + e:
+        bad("U51: both files left out by their rules\n" + o + e)
+    expect(1, "U51: --add with --reset refused", "skip", db, "--add", "x", "--reset", any_="one of")
+    expect(0, "U51: --reset alone", "skip", db, "--reset", no_any="marked deleted")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

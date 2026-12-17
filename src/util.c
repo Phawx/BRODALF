@@ -122,6 +122,53 @@ char *bd_rel_dirname(const char *rel)
     return d;
 }
 
+/* Latin letters U+00C0..U+017F that Unicode also writes as an ASCII letter
+ * and a combining mark: two characters each, the letter and the mark
+ * ('a' + its place in nfd_marks); ".." for those it does not. */
+static const char nfd_latin[] =
+    "AaAbAcAdAhAi..ClEaEbEcEhIaIbIcIh..NdOaObOcOdOh....UaUbUcUhYb...."
+    "aaabacadahai..cleaebecehiaibicih..ndoaobocodoh....uaubucuhyb..yh"
+    "AeaeAfafAmamCbcbCcccCgcgCkckDkdk....EeeeEfefEgegEmemEkekGcgcGfgf"
+    "GgggGlglHchc....IdidIeieIfifImimIg......JcjcKlkl..LblbLlllLklk.."
+    "......NbnbNlnlNknk......OeoeOfofOjoj....RbrbRlrlRkrkSbsbScscSlsl"
+    "SkskTltlTktk....UdudUeueUfufUiuiUjujUmumWcwcYcycYhZbzbZgzgZkzk..";
+static const unsigned short nfd_marks[] = {0x300, 0x301, 0x302, 0x303, 0x304, 0x306, 0x307, 0x308, 0x30a, 0x30b, 0x30c, 0x327, 0x328};
+
+char *bd_nfd(const char *s)
+{
+    if (!s) return NULL;
+    size_t n = strlen(s);
+    char *out = malloc(n * 2 + 1), *o = out;
+    if (!out) return NULL;
+    for (const unsigned char *p = (const unsigned char *)s; *p;) {
+        if (p[0] >= 0xC3 && p[0] <= 0xC5 && (p[1] & 0xC0) == 0x80) {
+            unsigned cp = ((unsigned)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+            if (cp >= 0xC0 && cp < 0x180 && nfd_latin[(cp - 0xC0) * 2] != '.') {
+                unsigned m = nfd_marks[nfd_latin[(cp - 0xC0) * 2 + 1] - 'a'];
+                *o++ = nfd_latin[(cp - 0xC0) * 2];
+                *o++ = (char)(0xC0 | (m >> 6));
+                *o++ = (char)(0x80 | (m & 0x3F));
+                p += 2;
+                continue;
+            }
+        }
+        *o++ = (char)*p++;
+    }
+    *o = '\0';
+    return out;
+}
+
+int bd_same_name(const char *a, const char *b)
+{
+    if (!a || !b) return 0;
+    if (strcmp(a, b) == 0) return 1;
+    char *x = bd_nfd(a), *y = bd_nfd(b);
+    int same = x && y && strcmp(x, y) == 0;
+    free(x);
+    free(y);
+    return same;
+}
+
 int bd_test_fold_case = 0;
 
 char *bd_path_key(const char *rel)

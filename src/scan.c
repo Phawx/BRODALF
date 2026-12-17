@@ -4663,8 +4663,12 @@ static bd_status pair_in_folders(bd_catalog *cat)
         sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY n.rel_path LIMIT 1",
                            -1, &first, NULL) != SQLITE_OK ||
+        /* ... with the same path under its folder (U204): among many
+         * files alike (empty ones), the one that moved with it is found
+         * whatever order they come in. */
         sqlite3_prepare_v2(cat->db, "SELECT n.source_id, n.rel_path FROM temp.mv_new w CROSS JOIN nodes n ON n.id=w.node_id"
-                                    " WHERE w.hash=?1 AND w.size=?2 LIMIT 17", -1, &same, NULL) != SQLITE_OK ||
+                                    " WHERE w.hash=?1 AND w.size=?2 AND length(n.rel_path)>length(?3)"
+                                    " AND substr(n.rel_path,-length(?3))=?3 LIMIT 17", -1, &same, NULL) != SQLITE_OK ||
         /* Files from under it already paired: where they went. */
         sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n JOIN temp.mv_pair p ON p.from_id=n.id"
                                     " JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
@@ -4697,6 +4701,7 @@ static bd_status pair_in_folders(bd_catalog *cat)
             sqlite3_reset(same);
             sqlite3_bind_text(same, 1, (const char *)sqlite3_column_text(first, 1), -1, SQLITE_TRANSIENT);
             sqlite3_bind_int64(same, 2, sqlite3_column_int64(first, 2));
+            sqlite3_bind_text(same, 3, frel && strlen(frel) > strlen(gr) ? frel + strlen(gr) : "", -1, SQLITE_TRANSIENT);
             while (frel && sqlite3_step(same) == SQLITE_ROW) {
                 char *f = folder_of(gr, frel, (const char *)sqlite3_column_text(same, 1));
                 place_add(cand, &nc, 16, sqlite3_column_int64(same, 0), f);

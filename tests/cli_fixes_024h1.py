@@ -377,6 +377,23 @@ expect(0, "u202c: scan", "scan", cat)
 shutil.rmtree(os.path.join(src, "tmp"))
 expect(0, "u202c: scan after deleting it", "scan", cat, no_out="no longer there")
 
+# ---- U204: a renamed folder of empty files (and of files alike) is moved,
+# whatever order the scan meets them in, and sets off no guard.
+for tag, names in (("a", ["empty%02d.py" % i for i in range(30)]), ("b", ["empty%d.py" % i for i in range(1, 31)]),
+                   ("c", ["empty%02d.py" % i for i in range(10, 40)]), ("d", ["e%03d" % i for i in range(0, 120, 3)]),
+                   ("e", ["z%d" % i for i in range(17)] + ["sub/a%d" % i for i in range(20)])):
+    files = {"x%02d.txt" % j: "x %d" % j for j in range(70)}
+    files.update({"proj/" + n: "" for n in names})
+    files["proj/same1.txt"] = files["proj/same2.txt"] = "the same"
+    base, src, cat, drive = setup("u204" + tag, files)
+    expect(0, "u204%s: back up" % tag, "backup", cat, drive)
+    os.rename(os.path.join(src, "proj"), os.path.join(src, "project"))
+    j = scan_json("u204%s: scan after rename" % tag, cat)
+    if j.get("files_deleted") != 0 or j.get("files_new") != 0 or j.get("files_moved") != len(names) + 2:
+        bad("u204%s: renamed folder of %d empty files: %r" % (tag, len(names), j))
+    expect(0, "u204%s: backup is not stopped" % tag, "backup", cat, drive, no_err="many files changed",
+           out="nothing new")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

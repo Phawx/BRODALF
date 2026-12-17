@@ -44,7 +44,8 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     sqlite3_stmt *q;
     int found = 0;
     int active = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT active FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) {
+    char *was = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT active, path FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) {
         free(path);
         return bd_fail_db(cat, "source lookup");
     }
@@ -52,6 +53,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     if (sqlite3_step(q) == SQLITE_ROW) {
         found = 1;
         active = sqlite3_column_int(q, 0);
+        if (sqlite3_column_text(q, 1)) was = bd_strdup((const char *)sqlite3_column_text(q, 1));
     }
     sqlite3_finalize(q);
     if (!found) s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such backup root");
@@ -104,6 +106,17 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
         snprintf(key, sizeof(key), "moved_from.%lld", (long long)source_id);
         if (bd_setting_del(cat, key) != 0) s = bd_fail_db(cat, "change the folder");
     }
+    /* Where the folder was, which the catalog's paths are those of, for
+     * the next scan: if the root is now the folder above or one inside it,
+     * its stars, encrypted folders and skip lines go with its files (U197).
+     * Kept from the first of several moves before a scan. */
+    if (s == BD_OK && was && *was) {
+        char key[48], cur[8];
+        snprintf(key, sizeof(key), "root_moved.%lld", (long long)source_id);
+        if (!bd_setting_get(cat, key, cur, sizeof(cur)) && bd_setting_set(cat, key, was) != 0)
+            s = bd_fail_db(cat, "change the folder");
+    }
+    free(was);
     free(path);
     return s;
 }

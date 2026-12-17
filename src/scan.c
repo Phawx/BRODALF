@@ -1,6 +1,7 @@
 #include "internal.h"
 
 #include <ctype.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -3065,6 +3066,547 @@ static int walk_in_use(scan_ctx *c, in_use_files *files)
 }
 
 /* only: read just these files (bd_scan_opts.in_use), else the whole root. */
+/* ---- A root pointed one folder up or down (U197) ---------------------------
+ *
+ * root-move (bd_source_relocate) keeps where the root was before, as long
+ * as the catalog's paths are still those of that folder. The next scan
+ * that finds the root works out from the paths, or else from where the
+ * catalog's files are on disk now, whether the root is now the folder
+ * above (its files under a folder of it) or a folder inside the one it
+ * was. Before the walk, then, every setting that names a path in the root
+ * follows: its own skip list (at any depth, the top of the root too, also
+ * for a folder that held only left-out files, which no moved file shows),
+ * its stars and its folders set to be encrypted. What is outside the root
+ * after a move down is set aside, written "../name", and comes back if the
+ * root is moved up again; nothing set aside matches a file. */
+#define PARKED_LINE "# outside the backup root since root-move: "
+
+static char *mark_name(bd_catalog *cat, int64_t src, const char *rel);
+
+typedef struct { char *rel; int is_dir; int64_t size; } probe;
+typedef struct { char **v; size_t n, cap; } name_list;
+
+static void names_free(name_list *l)
+{
+    for (size_t i = 0; i < l->n; i++) free(l->v[i]);
+    free(l->v);
+    memset(l, 0, sizeof(*l));
+}
+
+static void names_add(name_list *l, const char *s, size_t len)
+{
+    if (l->n == l->cap) {
+        size_t cap = l->cap ? l->cap * 2 : 16;
+        char **nv = realloc(l->v, cap * sizeof(*nv));
+        if (!nv) return;
+        l->v = nv;
+        l->cap = cap;
+    }
+    char *d = malloc(len + 1);
+    if (!d) return;
+    memcpy(d, s, len);
+    d[len] = '\0';
+    l->v[l->n++] = d;
+}
+
+/* The names of a path, split at '/' and '\\'. */
+static void path_names(const char *p, name_list *out)
+{
+    memset(out, 0, sizeof(*out));
+    while (p && *p) {
+        while (*p == '/' || *p == '\\') p++;
+        const char *e = p;
+        while (*e && *e != '/' && *e != '\\') e++;
+        if (e > p) names_add(out, p, (size_t)(e - p));
+        p = e;
+    }
+}
+
+/* names from..to-1 joined with '/'; "" when none. */
+static char *names_join(const name_list *l, size_t from, size_t to)
+{
+    size_t len = 1;
+    for (size_t i = from; i < to && i < l->n; i++) len += strlen(l->v[i]) + 1;
+    char *out = malloc(len);
+    if (!out) return NULL;
+    out[0] = '\0';
+    for (size_t i = from; i < to && i < l->n; i++) {
+        if (i > from) strcat(out, "/");
+        strcat(out, l->v[i]);
+    }
+    return out;
+}
+
+/* a and b name the same file or folder: letter case ignored where the
+ * file system ignores it (Windows, and tests). */
+static int same_name(const char *a, const char *b)
+{
+    if (strcmp(a, b) == 0) return 1;
+#ifdef _WIN32
+    int fold = 1;
+#else
+    int fold = bd_test_fold_case;
+#endif
+    if (!fold) return 0;
+    char *fa = bd_fold_case(a), *fb = bd_fold_case(b);
+    int same = fa && fb && strcmp(fa, fb) == 0;
+    free(fa);
+    free(fb);
+    return same;
+}
+
+static void probes_free(probe *v, size_t n)
+{
+    for (size_t i = 0; i < n; i++) free(v[i].rel);
+    free(v);
+}
+
+/* Up to 64 of the files the catalog knows in root src (under folder
+ * `under` when given), picked by checksum so that the same ones are taken
+ * each time; a root with no file with contents gives its folders and empty
+ * files instead (as files_there in recover.c). */
+static size_t load_probes(bd_catalog *cat, int64_t src, const char *under, probe **out)
+{
+    static const char *const sql[2] = {
+        "SELECT n.rel_path, n.is_dir, n.size FROM nodes n JOIN versions v ON v.id=n.current_version_id"
+        " WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0 AND n.size>0"
+        " AND (?2 IS NULL OR (n.rel_path>?2||'/' AND n.rel_path<?2||'0')) ORDER BY v.hash, n.id LIMIT 64",
+        "SELECT rel_path, is_dir, size FROM nodes WHERE source_id=?1 AND deleted=0 AND rel_path<>''"
+        " AND (?2 IS NULL OR (rel_path>?2||'/' AND rel_path<?2||'0')) ORDER BY id LIMIT 64",
+    };
+    size_t n = 0;
+    *out = calloc(64, sizeof(probe));
+    if (!*out) return 0;
+    for (int k = 0; k < 2 && n == 0; k++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, sql[k], -1, &q, NULL) != SQLITE_OK) break;
+        sqlite3_bind_int64(q, 1, src);
+        if (under) sqlite3_bind_text(q, 2, under, -1, SQLITE_STATIC);
+        else sqlite3_bind_null(q, 2);
+        while (n < 64 && sqlite3_step(q) == SQLITE_ROW) {
+            const char *rel = (const char *)sqlite3_column_text(q, 0);
+            if (!rel || !(((*out)[n].rel = bd_strdup(rel)))) continue;
+            (*out)[n].is_dir = sqlite3_column_int(q, 1);
+            (*out)[n].size = sqlite3_column_int64(q, 2);
+            n++;
+        }
+        sqlite3_finalize(q);
+    }
+    return n;
+}
+
+/* How many of the probes are in folder base, at their path with the first
+ * `skip` bytes left off, as they were (kind and size). */
+static int64_t probes_there(const probe *v, size_t n, const char *base, size_t skip)
+{
+    int64_t there = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (strlen(v[i].rel) <= skip) continue;
+        char *p = bd_path_join(base, v[i].rel + skip);
+        bd_stat_t st;
+        if (p && bd_stat(p, &st) == 0 && !st.is_link && !!st.is_dir == !!v[i].is_dir &&
+            (v[i].is_dir || v[i].size <= 0 || st.size == v[i].size))
+            there++;
+        free(p);
+    }
+    return there;
+}
+
+static int subdir_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    name_list *l = ctx;
+    if (st->is_dir && !st->is_link && l->n < 1000) names_add(l, rel, strlen(rel));
+    return st->is_dir ? BD_WALK_SKIP : 0;
+}
+
+/* The number of names in the part of inner after outer (both root_key). */
+static size_t names_below(const char *inner, const char *outer)
+{
+    const char *r = inner + strlen(outer);
+    while (*r == '/') r++;
+    size_t k = *r ? 1 : 0;
+    for (; *r; r++) k += *r == '/';
+    return k;
+}
+
+/* 1 when root src, whose catalog paths are those of the folder old_path,
+ * is at root now one or more folders up (*up 1; *pfx the folders in root
+ * its files are in now) or down (*up 0; *pfx the folders of the old
+ * layout that root is). */
+static int root_shift(bd_catalog *cat, int64_t src, const char *old_path, const char *root, int *up, char **pfx)
+{
+    *pfx = NULL;
+    char *ok = root_key(old_path), *nk = root_key(root);
+    int found = 0;
+    if (ok && nk && strcmp(ok, nk) != 0 && (key_inside(ok, nk) || key_inside(nk, ok))) {
+        /* One folder is in the other: the paths say how. */
+        *up = key_inside(ok, nk);
+        size_t k = *up ? names_below(ok, nk) : names_below(nk, ok);
+        name_list l;
+        path_names(*up ? old_path : root, &l);
+        if (k > 0 && k <= l.n) {
+            *pfx = names_join(&l, l.n - k, l.n);
+            found = *pfx != NULL;
+        }
+        names_free(&l);
+    }
+    free(ok);
+    free(nk);
+    if (found) return 1;
+    /* Elsewhere (copied, then pointed at): where the files are says. */
+    probe *v = NULL;
+    size_t n = load_probes(cat, src, NULL, &v);
+    if (n == 0 || probes_there(v, n, root, 0) * 2 >= (int64_t)n) {
+        probes_free(v, n);
+        return 0;
+    }
+    name_list subs = {0};
+    bd_walk(root, subdir_cb, NULL, &subs);
+    int64_t best = 0, second = 0;
+    size_t at = 0;
+    for (size_t i = 0; i < subs.n; i++) {
+        char *base = bd_path_join(root, subs.v[i]);
+        int64_t c = base ? probes_there(v, n, base, 0) : 0;
+        free(base);
+        if (c > best) { second = best; best = c; at = i; }
+        else if (c > second) second = c;
+    }
+    if (best * 2 > (int64_t)n && best > second) {
+        *up = 1;
+        *pfx = bd_strdup(subs.v[at]);
+        found = *pfx != NULL;
+    }
+    names_free(&subs);
+    probes_free(v, n);
+    if (found) return 1;
+    /* Down: a folder at the top of the old layout whose files are at the
+     * top of root now. */
+    sqlite3_stmt *q;
+    name_list tops = {0};
+    if (sqlite3_prepare_v2(cat->db, "SELECT rel_path FROM nodes WHERE source_id=? AND is_dir=1 AND deleted=0 AND rel_path<>''"
+                                    " AND instr(rel_path,'/')=0 LIMIT 1000", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, src);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            const char *t = (const char *)sqlite3_column_text(q, 0);
+            if (t) names_add(&tops, t, strlen(t));
+        }
+        sqlite3_finalize(q);
+    }
+    double best_share = 0;
+    int ties = 0;
+    for (size_t i = 0; i < tops.n; i++) {
+        probe *u = NULL;
+        size_t un = load_probes(cat, src, tops.v[i], &u);
+        int64_t c = un ? probes_there(u, un, root, strlen(tops.v[i]) + 1) : 0;
+        probes_free(u, un);
+        if (!un || c * 2 <= (int64_t)un) continue;
+        double share = (double)c / (double)un;
+        if (share > best_share) { best_share = share; at = i; ties = 0; }
+        else if (share == best_share) ties++;
+    }
+    if (best_share > 0 && !ties) {
+        *up = 0;
+        *pfx = bd_strdup(tops.v[at]);
+        found = *pfx != NULL;
+    }
+    names_free(&tops);
+    return found;
+}
+
+/* rel (a mark's path, "../" for each folder above the root it is set
+ * aside by) after the move; NULL when out of memory. *parked: 1 when it is
+ * set aside now and was not, -1 when it is back in the root. */
+static char *rebase_rel(const char *rel, int up, const name_list *pl, int *parked)
+{
+    size_t m = 0;
+    const char *x = rel;
+    while (strncmp(x, "../", 3) == 0) { m++; x += 3; }
+    size_t k = pl->n;
+    *parked = 0;
+    if (up) {
+        if (m > k) return bd_sprintf("%.*s%s", (int)((m - k) * 3), rel, x);
+        char *base = names_join(pl, 0, k - m);
+        if (!base) return NULL;
+        char *out = !*base ? bd_strdup(x) : *x ? bd_sprintf("%s/%s", base, x) : bd_strdup(base);
+        free(base);
+        if (m) *parked = -1;
+        return out;
+    }
+    if (m) return bd_sprintf("%.*s%s", (int)(k * 3), "../../../../../../../../../../../../../../../../../../../../", rel);
+    if (!*x) return bd_strdup("");
+    name_list xl;
+    path_names(x, &xl);
+    int inside = xl.n >= k;
+    for (size_t i = 0; inside && i < k; i++) inside = same_name(xl.v[i], pl->v[i]);
+    char *out;
+    if (inside) out = names_join(&xl, k, xl.n);
+    else {
+        out = bd_sprintf("%.*s%s", (int)(k * 3), "../../../../../../../../../../../../../../../../../../../../", x);
+        *parked = 1;
+    }
+    names_free(&xl);
+    return out;
+}
+
+typedef struct { char *s; size_t n, cap; int failed; } text_buf;
+
+static void text_add(text_buf *t, const char *s, size_t len)
+{
+    if (t->failed) return;
+    if (t->n + len + 1 > t->cap) {
+        size_t cap = (t->n + len + 1) * 2;
+        char *ns = realloc(t->s, cap);
+        if (!ns) { t->failed = 1; return; }
+        t->s = ns;
+        t->cap = cap;
+    }
+    memcpy(t->s + t->n, s, len);
+    t->n += len;
+    t->s[t->n] = '\0';
+}
+
+static void text_line(text_buf *t, const char *s)
+{
+    if (!s) { t->failed = 1; return; }
+    if (t->n) text_add(t, "\n", 1);
+    text_add(t, s, strlen(s));
+}
+
+/* The root's own skip list after the move; NULL when nothing changed (or
+ * out of memory). *moved counts the lines changed. */
+static char *rebase_skip_text(const char *list, int up, const name_list *pl, int64_t *moved, bd_log_fn log, void *log_ctx)
+{
+    text_buf t = {0};
+    int changed = 0;
+    size_t k = pl->n;
+    static const char dots[] = "../../../../../../../../../../../../../../../../../../../../";
+    if (k * 3 >= sizeof(dots)) return NULL;
+    char *joined = names_join(pl, 0, k);
+    if (!joined) return NULL;
+    for (const char *p = list; *p;) {
+        const char *end = p;
+        while (*end && *end != '\n') end++;
+        const char *line_start = p;
+        p = *end ? end + 1 : end;
+        const char *a = line_start, *b = end;
+        int quoted;
+        skip_line_text(&a, &b, &quoted);
+        const char *q = quoted ? "\"" : "";
+        char *out = NULL, *extra = NULL;
+        size_t pll = strlen(PARKED_LINE);
+        if (!quoted && b - a > (ptrdiff_t)pll && strncmp(a, PARKED_LINE, pll) == 0) {
+            /* Set aside by an earlier move down. */
+            const char *pa = a + pll, *pb = b;
+            int pq;
+            skip_line_text(&pa, &pb, &pq);
+            const char *qq = pq ? "\"" : "";
+            size_t m = 0;
+            const char *x = pa;
+            while (pb - x > 3 && strncmp(x, "../", 3) == 0) { m++; x += 3; }
+            if (up && m <= k) {
+                char *base = names_join(pl, 0, k - m);
+                if (base) out = bd_sprintf("%s/%s%s%.*s%s", qq, base, *base ? "/" : "", (int)(pb - x), x, qq);
+                free(base);
+                if (out) bd_logf(log, log_ctx, "left out still, where it is now: %s (was %.*s)", out, (int)(b - a), a);
+            } else {
+                size_t nm = up ? m - k : m + k;
+                if (nm * 3 < sizeof(dots)) out = bd_sprintf("%s%s%.*s%.*s%s", PARKED_LINE, qq, (int)(nm * 3), dots, (int)(pb - x), x, qq);
+            }
+        } else if (a < b && (*a != '#' || quoted)) {
+            char *body = bd_sprintf("%.*s", (int)(b - a), a);
+            if (body) {
+                for (char *c = body; *c; c++) if (*c == '\\') *c = '/';
+                int anchored = body[0] == '/';
+                size_t bl = strlen(body);
+                int dir_only = 0;
+                if (bl > 1 && body[bl - 1] == '/') { dir_only = 1; body[--bl] = '\0'; }
+                char *path = body + strspn(body, "/");
+                const char *ds = dir_only ? "/" : "";
+                if (*path && (anchored || strchr(path, '/'))) {
+                    if (up) {
+                        out = bd_sprintf("%s/%s/%s%s%s", q, joined, path, ds, q);
+                    } else {
+                        name_list xl;
+                        path_names(path, &xl);
+                        int inside = xl.n > k, wild = 0;
+                        for (size_t i = 0; inside && i < k; i++) {
+                            wild |= strpbrk(xl.v[i], "*?") != NULL;
+                            inside = glob_match(xl.v[i], pl->v[i]);
+                        }
+                        if (inside) {
+                            char *rest = names_join(&xl, k, xl.n);
+                            if (rest) out = bd_sprintf("%s/%s%s%s", q, rest, ds, q);
+                            free(rest);
+                            /* A pattern may still match deeper down. */
+                            if (wild) extra = bd_sprintf("%.*s", (int)(b - a), a);
+                        } else {
+                            out = bd_sprintf("%s%s%.*s%s%s%s", PARKED_LINE, q, (int)(k * 3), dots, path, ds, q);
+                            if (out)
+                                bd_logf(log, log_ctx, "left out, but outside the backup root now: %.*s; the line is set "
+                                                      "aside in its skip list, in case it comes back into the root",
+                                        (int)(b - a), a);
+                        }
+                        names_free(&xl);
+                    }
+                    if (out && strncmp(out, PARKED_LINE, pll) != 0)
+                        bd_logf(log, log_ctx, "left out still, where it is now: %s (was %.*s)", out, (int)(b - a), a);
+                }
+                free(body);
+            }
+        }
+        if (out) {
+            changed++;
+            if (extra) text_line(&t, extra);
+            text_line(&t, out);
+        } else {
+            char *same = bd_sprintf("%.*s", (int)(end - line_start), line_start);
+            text_line(&t, same);
+            free(same);
+        }
+        free(out);
+        free(extra);
+    }
+    free(joined);
+    if (!changed || t.failed) {
+        free(t.s);
+        return NULL;
+    }
+    *moved += changed;
+    if (!t.s) t.s = bd_strdup("");
+    return t.s;
+}
+
+/* The root's stars and folders set to be encrypted after the move. */
+static int64_t rebase_marks(bd_catalog *cat, int64_t src, int up, const name_list *pl, bd_log_fn log, void *log_ctx)
+{
+    static const char *const tbls[] = {"stars", "encrypt_paths"};
+    int64_t moved = 0;
+    for (int t = 0; t < 2; t++) {
+        char sql[160];
+        snprintf(sql, sizeof(sql), "SELECT rel_path, added_ms FROM %s WHERE source_id=?", tbls[t]);
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) continue;
+        sqlite3_bind_int64(q, 1, src);
+        name_list rels = {0};
+        int64_t *added = NULL;
+        size_t cap = 0;
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            const char *r = (const char *)sqlite3_column_text(q, 0);
+            if (!r) continue;
+            if (rels.n == cap) {
+                cap = cap ? cap * 2 : 16;
+                int64_t *na = realloc(added, cap * sizeof(*na));
+                if (!na) break;
+                added = na;
+            }
+            size_t before = rels.n;
+            names_add(&rels, r, strlen(r));
+            if (rels.n > before) added[before] = sqlite3_column_int64(q, 1);
+        }
+        sqlite3_finalize(q);
+        char **to = rels.n ? calloc(rels.n, sizeof(char *)) : NULL;
+        int *parked = rels.n ? calloc(rels.n, sizeof(int)) : NULL;
+        int any = 0, ok = to && parked;
+        for (size_t i = 0; ok && i < rels.n; i++) {
+            to[i] = rebase_rel(rels.v[i], up, pl, &parked[i]);
+            if (!to[i]) ok = 0;
+            else any |= strcmp(to[i], rels.v[i]) != 0;
+        }
+        if (ok && any) {
+            sqlite3_stmt *d, *ins;
+            snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE source_id=?", tbls[t]);
+            if (sqlite3_prepare_v2(cat->db, sql, -1, &d, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(d, 1, src);
+                sqlite3_step(d);
+                sqlite3_finalize(d);
+            }
+            snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) VALUES(?,?,?)", tbls[t]);
+            if (sqlite3_prepare_v2(cat->db, sql, -1, &ins, NULL) == SQLITE_OK) {
+                for (size_t i = 0; i < rels.n; i++) {
+                    sqlite3_reset(ins);
+                    sqlite3_bind_int64(ins, 1, src);
+                    sqlite3_bind_text(ins, 2, to[i], -1, SQLITE_STATIC);
+                    sqlite3_bind_int64(ins, 3, added[i]);
+                    sqlite3_step(ins);
+                    if (strcmp(to[i], rels.v[i]) == 0) continue;
+                    moved++;
+                    char *a = mark_name(cat, src, rels.v[i]), *b = mark_name(cat, src, to[i]);
+                    if (parked[i] == 1) {
+                        if (t == 0) bd_logf(log, log_ctx, "the star on %s is outside the backup root now: set aside, in case it "
+                                                          "comes back into the root", a ? a : rels.v[i]);
+                        else bd_logf(log, log_ctx, "%s is set to be encrypted and is outside the backup root now: set aside, in "
+                                                   "case it comes back into the root", a ? a : rels.v[i]);
+                    } else if (t == 0) {
+                        bd_logf(log, log_ctx, "the star on %s moved with its files to %s", a ? a : rels.v[i], b ? b : to[i]);
+                    } else {
+                        bd_logf(log, log_ctx, "%s moved, and is still encrypted where its files are now: %s", a ? a : rels.v[i],
+                                b ? b : to[i]);
+                    }
+                    free(a);
+                    free(b);
+                }
+                sqlite3_finalize(ins);
+            }
+        }
+        for (size_t i = 0; to && i < rels.n; i++) free(to[i]);
+        free(to);
+        free(parked);
+        free(added);
+        names_free(&rels);
+    }
+    return moved;
+}
+
+/* Run by scan_source in its transaction, before the walk, for a root
+ * moved with root-move. 1 when the root's own skip list changed. */
+static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    char key[48];
+    snprintf(key, sizeof(key), "root_moved.%lld", (long long)src);
+    char *old = malloc(8192);
+    if (!old) return 0;
+    if (!bd_setting_get(cat, key, old, 8192)) {
+        free(old);
+        return 0;
+    }
+    int up = 0, skip_changed = 0;
+    char *pfx = NULL;
+    if (*old && root_shift(cat, src, old, root, &up, &pfx)) {
+        name_list pl;
+        path_names(pfx, &pl);
+        char *at = up ? bd_path_join(root, pfx) : NULL;
+        if (up)
+            bd_logf(log, log_ctx, "backup root %s is now the folder above the one it was, %s: its stars, folders set to be "
+                                  "encrypted and left-out files go with its files", root, at ? at : pfx);
+        else
+            bd_logf(log, log_ctx, "backup root %s is now a folder inside the one it was, %s: its stars, folders set to be "
+                                  "encrypted and left-out files go with its files", root, old);
+        free(at);
+        int64_t moved = 0;
+        char *list = bd_source_skip_get(cat, src);
+        char *now = list && *list && pl.n ? rebase_skip_text(list, up, &pl, &moved, log, log_ctx) : NULL;
+        if (now && bd_source_skip_set(cat, src, now) == BD_OK) skip_changed = 1;
+        free(now);
+        free(list);
+        if (pl.n) moved += rebase_marks(cat, src, up, &pl, log, log_ctx);
+        stats->marks_moved += moved;
+        sqlite3_stmt *r;
+        if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.root_shifts(source_id, up, pfx) VALUES(?,?,?)", -1, &r,
+                               NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(r, 1, src);
+            sqlite3_bind_int(r, 2, up);
+            sqlite3_bind_text(r, 3, pfx, -1, SQLITE_STATIC);
+            sqlite3_step(r);
+            sqlite3_finalize(r);
+        }
+        names_free(&pl);
+    }
+    free(pfx);
+    free(old);
+    bd_setting_del(cat, key);
+    return skip_changed;
+}
+
 static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot, hash_pool *pool, int64_t source_id,
                              const char *root, int64_t scan_ms, in_use_files *only, bd_scan_stats *stats, bd_log_fn log,
                              void *log_ctx)
@@ -3189,6 +3731,14 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     c.have_damaged = sqlite3_step(any) == SQLITE_ROW;
     sqlite3_finalize(any);
+    /* Pointed one folder up or down with root-move: its settings go with
+     * its files before the walk, so a left-out file is never read (U197). */
+    if (!only && follow_root_move(cat, source_id, root, stats, log, log_ctx)) {
+        skip_free(&own);
+        own_text = bd_source_skip_get(cat, source_id);
+        skip_parse(own_text, &own);
+        free(own_text);
+    }
     /* What the last scan of this root found is found again: the cloud
      * files not on this PC (online_only) are noted as the walk meets them,
      * and drop_online forgets the others at the end. */
@@ -3874,10 +4424,11 @@ static void say_lost_marks(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log,
 {
     static const char *const tbls[] = {"stars", "encrypt_paths"};
     for (int t = 0; t < 2; t++) {
-        char sql[400];
+        char sql[640];
         snprintf(sql, sizeof(sql),
                  "SELECT k.source_id, k.rel_path FROM %s k JOIN sources s ON s.id=k.source_id AND s.active=1"
-                 " WHERE k.rel_path<>'' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
+                 " WHERE k.rel_path<>'' AND substr(k.rel_path,1,3)<>'../'" /* set aside outside the root (U197) */
+                 " AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
                  " AND (n.rel_path=k.rel_path OR (n.rel_path>k.rel_path||'/' AND n.rel_path<k.rel_path||'0')))"
                  " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=k.source_id)",
                  tbls[t]);
@@ -4086,6 +4637,29 @@ out:
     return s;
 }
 
+/* Whether rel in root src was set to be encrypted before this scan: a
+ * root pointed one folder up or down had its marks moved before the walk
+ * (follow_root_move), so its old paths are looked up where they went. */
+static int was_encrypted(bd_catalog *cat, int64_t src, const char *rel)
+{
+    sqlite3_stmt *q;
+    char *mapped = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT up, pfx FROM temp.root_shifts WHERE source_id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, src);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 1)) {
+            name_list pl;
+            int parked = 0;
+            path_names((const char *)sqlite3_column_text(q, 1), &pl);
+            if (pl.n) mapped = rebase_rel(rel, sqlite3_column_int(q, 0), &pl, &parked);
+            names_free(&pl);
+        }
+        sqlite3_finalize(q);
+    }
+    int enc = bd_encrypt_marked(cat, src, mapped ? mapped : rel) != 0;
+    free(mapped);
+    return enc;
+}
+
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs; DELETE FROM temp.mv_pair;"
@@ -4164,7 +4738,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         if (sqlite3_step(get) == SQLITE_ROW) {
             to_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
             pairs_add(&went, from_source, from_rel, sqlite3_column_int64(get, 3), (const char *)sqlite3_column_text(get, 4));
-            if (went.n && from_rel) went.v[went.n - 1].enc = bd_encrypt_marked(cat, from_source, from_rel) != 0;
+            if (went.n && from_rel) went.v[went.n - 1].enc = was_encrypted(cat, from_source, from_rel);
         }
         sqlite3_reset(get);
         /* A star or an encrypt mark on the file itself moves with it. */
@@ -4504,7 +5078,8 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         sqlite3_finalize(q);
     }
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
-    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;");
+    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
+                 " DELETE FROM temp.root_shifts;");
     /* A root's folder is where it was last; a root that is not there is
      * looked for by its files, and pointed at the one place holding them.
      * So is a root kept as it was typed from the current folder (by 0.13.0

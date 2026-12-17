@@ -4317,24 +4317,105 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own)
     return dropped;
 }
 
-/* A root's own skip lines that name a path (bd_leave_out writes them)
- * follow the folder they are in when it moved inside the root. */
-static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+/* Where file rel of root src went: 1 with *to_src and *to (malloc'd) when
+ * exactly one pair moved it. */
+static int file_went(const mv_pairs *l, int64_t src, const char *rel, int64_t *to_src, char **to)
+{
+    const mv_pair *hit = NULL;
+    for (size_t i = 0; i < l->n; i++) {
+        const mv_pair *p = &l->v[i];
+        if (p->fs != src || strcmp(p->fr, rel) != 0) continue;
+        if (hit) return 0;
+        hit = p;
+    }
+    if (!hit || !(*to = bd_strdup(hit->tr))) return 0;
+    *to_src = hit->ts;
+    return 1;
+}
+
+/* Files a root's own skip list left out, still in the catalog (marked
+ * deleted, left_out) with their contents, found new in this scan
+ * somewhere else in the same root: they were renamed or moved (U202).
+ * Contents found once on each side only. */
+static void pairs_left_out(bd_catalog *cat, mv_pairs *out)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM sources WHERE active=1", -1, &q, NULL) != SQLITE_OK) return;
-    int64_t ids[512];
-    int nid = 0;
-    while (nid < 512 && sqlite3_step(q) == SQLITE_ROW) ids[nid++] = sqlite3_column_int64(q, 0);
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT o.source_id, o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
+                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
+                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
+                           " WHERE o.deleted=1 AND o.left_out=1 AND o.is_dir=0 AND ov.size>0 AND n.deleted=0 AND n.is_dir=0"
+                           " AND n.source_id=o.source_id AND NOT EXISTS(SELECT 1 FROM temp.mv_pair p WHERE p.to_id=n.id)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    while (sqlite3_step(q) == SQLITE_ROW)
+        if (sqlite3_column_int(q, 4) == 1 && sqlite3_column_int(q, 5) == 1)
+            pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
+                      (const char *)sqlite3_column_text(q, 3));
     sqlite3_finalize(q);
+}
+
+/* 1 when something is at rel in the folder root (a folder, for dir_only). */
+static int on_disk(const char *root, const char *rel, int dir_only)
+{
+    char *p = bd_path_join(root, rel);
+    bd_stat_t st;
+    int there = p && bd_stat(p, &st) == 0 && (!dir_only || st.is_dir);
+    free(p);
+    return there;
+}
+
+/* A root's own skip lines that name a path (bd_leave_out writes them)
+ * follow what they name when it was renamed or moved inside the root: the
+ * folder it is in, worked out from the files moved out of it, or the
+ * left-out file or folder itself, by the contents the catalog still has
+ * of it (U202). A line whose path is still there on disk stays. A line
+ * whose path was there at the last scan and is not now, and that could
+ * not be followed, is named: what it left out may be backed up again
+ * under its new name. */
+static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.id, s.path, EXISTS(SELECT 1 FROM temp.scan_new w JOIN nodes n ON n.id=w.node_id"
+                                    " WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0) FROM sources s WHERE s.active=1"
+                                    " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=s.id)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    int64_t ids[512];
+    char *roots[512];
+    int news[512];
+    int nid = 0;
+    while (nid < 512 && sqlite3_step(q) == SQLITE_ROW) {
+        ids[nid] = sqlite3_column_int64(q, 0);
+        roots[nid] = bd_strdup(sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
+        news[nid] = sqlite3_column_int(q, 2);
+        if (roots[nid]) nid++;
+    }
+    sqlite3_finalize(q);
+    /* The pairs the moved files give, and the left-out files moved. */
+    mv_pairs pairs = {NULL, 0, 0};
+    for (size_t i = 0; i < moved->n; i++)
+        pairs_add(&pairs, moved->v[i].fs, moved->v[i].fr, moved->v[i].ts, moved->v[i].tr);
+    pairs_left_out(cat, &pairs);
     for (int k = 0; k < nid; k++) {
         int64_t src = ids[k];
+        const char *root = roots[k];
+        char there_key[48];
+        snprintf(there_key, sizeof(there_key), "skip_there.%lld", (long long)src);
         char *list = bd_source_skip_get(cat, src);
-        if (!list || !*list) { free(list); continue; }
+        char *was_there = malloc(SKIP_MAX);
+        if (was_there && !bd_setting_get(cat, there_key, was_there, SKIP_MAX)) was_there[0] = '\0';
+        if (!list || !*list || !was_there) {
+            if (list && !*list && was_there && *was_there) bd_setting_del(cat, there_key);
+            free(list);
+            free(was_there);
+            continue;
+        }
         size_t cap = strlen(list) * 2 + 64, used = 0;
         char *out = malloc(cap);
+        text_buf there_now = {0};
         int changed = 0;
-        if (!out) { free(list); continue; }
+        if (!out) { free(list); free(was_there); continue; }
         out[0] = '\0';
         for (const char *p = list; *p;) {
             const char *end = p;
@@ -4356,13 +4437,29 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
                     if (bl > 1 && body[bl - 1] == '/') { dir_only = 1; body[--bl] = '\0'; }
                     char *path = body + strspn(body, "/");
                     if ((anchored || strchr(path, '/')) && *path && !strpbrk(path, "*?")) {
-                        /* The deepest folder above (or at) the path that is no
-                         * longer there and whose files all went to one place. */
-                        char *g = bd_strdup(path);
+                        int there = on_disk(root, path, dir_only);
+                        if (there) {
+                            /* Still there: it stays, and is looked for again next time. */
+                            char *was = bd_sprintf("%.*s", (int)(b - a), a);
+                            text_line(&there_now, was);
+                            free(was);
+                        }
+                        /* The file or folder itself, moved; or the deepest
+                         * folder above it that is no longer there and whose
+                         * files all went to one place. */
+                        char *g = there ? NULL : bd_strdup(path);
+                        int64_t to_src = src;
+                        char *to = NULL;
+                        if (g && file_went(&pairs, src, g, &to_src, &to)) {
+                            if (to_src == src && *to) line = bd_sprintf("%s/%s%s%s", q, to, dir_only ? "/" : "", q);
+                            free(to);
+                            free(g);
+                            g = NULL;
+                        }
                         while (g && *g && nothing_at(cat, src, g)) {
-                            int64_t to_src = src;
-                            char *to = NULL;
-                            if (folder_went(pairs, src, g, &to_src, &to)) {
+                            to_src = src;
+                            to = NULL;
+                            if (folder_went(&pairs, src, g, &to_src, &to)) {
                                 const char *rest = path + strlen(g); /* "" or "/..." */
                                 if (to_src == src && *to)
                                     line = bd_sprintf("%s/%s%s%s%s", q, to, rest, dir_only ? "/" : "", q);
@@ -4376,6 +4473,21 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
                             *slash = '\0';
                         }
                         free(g);
+                        if (!there && !line && news[k]) {
+                            /* Gone since the last scan, and files are new: if
+                             * they are it under another name, they are backed
+                             * up now. Said once. */
+                            char *was = bd_sprintf("%.*s", (int)(b - a), a);
+                            if (was && skip_has_line(was_there, was, strlen(was))) {
+                                char *name = mark_name(cat, src, path);
+                                bd_logf(log, log_ctx, "%s is left out, but it is no longer there: if it was renamed or moved, "
+                                                      "it is backed up again where it is now; leave it out there too",
+                                        name ? name : path);
+                                free(name);
+                                stats->marks_lost++;
+                            }
+                            free(was);
+                        }
                     }
                 }
             }
@@ -4384,6 +4496,9 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
                 char *was = bd_sprintf("%.*s", (int)(b - a), a);
                 if (was) bd_logf(log, log_ctx, "left out still, where it is now: %s (was %s)", line, was);
                 free(was);
+                char *key = quoted ? bd_sprintf("%.*s", (int)strlen(line) - 2, line + 1) : bd_strdup(line);
+                text_line(&there_now, key);
+                free(key);
             } else {
                 free(line);
                 line = bd_sprintf("%.*s", (int)(end - line_start), line_start);
@@ -4413,9 +4528,19 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
             stats->skipped += dropped;
             stats->marks_moved += changed;
         }
+        /* What its lines named that was there, for the next scan. */
+        const char *now = there_now.s && !there_now.failed ? there_now.s : "";
+        if (!there_now.failed && strcmp(now, was_there) != 0) {
+            if (*now) bd_setting_set(cat, there_key, now);
+            else bd_setting_del(cat, there_key);
+        }
+        free(there_now.s);
         free(out);
         free(list);
+        free(was_there);
     }
+    pairs_free(&pairs);
+    for (int k = 0; k < nid; k++) free(roots[k]);
 }
 
 /* Stars and folders set to be encrypted that match nothing now: said at

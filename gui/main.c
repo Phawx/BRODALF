@@ -3937,6 +3937,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
     {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
     {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
+    {"%p is left out, but it is no longer there: if it was renamed or moved, it is backed up again where it is now; leave it "
+     "out there too",
+     N_(L"%ls is left out, but it is no longer there. If it was renamed or moved, it is backed up again where it is now: leave "
+        L"it out there too."), 0},
     /* A root pointed one folder up or down (U197). */
     {"backup root %p is now the folder above the one it was, %p: its stars, folders set to be encrypted and left-out files "
      "go with its files",

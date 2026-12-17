@@ -317,6 +317,66 @@ expect(None, "u197copydown: scan", "scan", cat, out="is now a folder inside the 
        no_out="moved into a folder set to be encrypted")
 expect(0, "u197copydown: skip list", "skip", cat, "--root", "R", out=["../top.pw", "../vm/"])
 
+# ---- U202: a left-out file or folder renamed itself, or a folder above it
+# that holds only left-out files: still left out.
+rnd = __import__("random").Random(202)
+
+
+def noise(n):
+    return "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz ") for _ in range(n))
+
+
+base, src, cat, drive = setup("u202", {"Projects/vm/disk.img": noise(3000), "Projects/vm/disk.vmx": noise(500),
+                                       "Projects/diary.txt": noise(400), "Projects/code/main.c": noise(300),
+                                       "Big/movie.mkv": noise(2000), "Big/readme.txt": noise(100),
+                                       "Media/clip.mkv": noise(1500), "keep.txt": noise(200)})
+expect(None, "u202: back up", "backup", cat, drive)
+for line in ("/Projects/vm/", "/Projects/diary.txt", "/Big/movie.mkv", "/Media/clip.mkv"):
+    expect(0, "u202: leave out " + line, "skip", cat, "--root", "R", "--add", line)
+expect(0, "u202: scan after leaving out", "scan", cat)
+os.rename(os.path.join(src, "Projects", "vm"), os.path.join(src, "Projects", "vm-old"))
+os.rename(os.path.join(src, "Projects", "diary.txt"), os.path.join(src, "Projects", "diary-2026.txt"))
+os.rename(os.path.join(src, "Big", "movie.mkv"), os.path.join(src, "Big", "film.mkv"))
+os.rename(os.path.join(src, "Media"), os.path.join(src, "Media-2026"))
+expect(0, "u202: scan after the renames", "scan", cat,
+       out=["left out still, where it is now: /Projects/vm-old/ (was /Projects/vm/)",
+            "left out still, where it is now: /Projects/diary-2026.txt (was /Projects/diary.txt)",
+            "left out still, where it is now: /Big/film.mkv (was /Big/movie.mkv)",
+            "left out still, where it is now: /Media-2026/clip.mkv (was /Media/clip.mkv)"])
+expect(0, "u202: skip list", "skip", cat, "--root", "R",
+       out=["/Projects/vm-old/", "/Projects/diary-2026.txt", "/Big/film.mkv", "/Media-2026/clip.mkv"])
+expect(None, "u202: preview copies nothing", "preview", cat, drive, out="to copy: 0 files")
+expect(None, "u202: backup", "backup", cat, drive)
+got = [c for c in on_drive(drive, "R") if "vm-old" in c or "diary-2026" in c or "film" in c or "Media-2026" in c]
+if got:
+    bad("u202: renamed left-out files were copied: %r" % got)
+# A copy of a left-out file made beside it, the original still there: the
+# line stays where it is (the copy is the user's new file).
+shutil.copytree(os.path.join(src, "Projects", "vm-old"), os.path.join(src, "vm-copy"))
+expect(0, "u202: scan after copying", "scan", cat, no_out="left out still")
+expect(0, "u202: skip list after copying", "skip", cat, "--root", "R", out="/Projects/vm-old/", no_out="vm-copy")
+# A line written before the first scan (nothing of it in the database):
+# renamed, it cannot be followed, but the scan says so, once.
+base, src, cat, drive = setup("u202b", {"keep.txt": "keep"})
+write(os.path.join(src, "secret", "a.pw"), "a password")
+write(os.path.join(src, "notes.pw"), "notes")
+expect(0, "u202b: leave out secret", "skip", cat, "--root", "R", "--add", "/secret/")
+expect(0, "u202b: leave out notes.pw", "skip", cat, "--root", "R", "--add", "/notes.pw")
+expect(0, "u202b: scan", "scan", cat)
+os.rename(os.path.join(src, "secret"), os.path.join(src, "secret-old"))
+os.rename(os.path.join(src, "notes.pw"), os.path.join(src, "notes-old.pw"))
+expect(2, "u202b: scan after the renames", "scan", cat,
+       out=["R/secret is left out, but it is no longer there: if it was renamed or moved, it is backed up again",
+            "R/notes.pw is left out, but it is no longer there"])
+expect(0, "u202b: scan again is quiet", "scan", cat, no_out="no longer there")
+# Gone with nothing new: nothing to say.
+base, src, cat, drive = setup("u202c", {"keep.txt": "keep"})
+write(os.path.join(src, "tmp", "big.bin"), "big")
+expect(0, "u202c: leave out tmp", "skip", cat, "--root", "R", "--add", "/tmp/")
+expect(0, "u202c: scan", "scan", cat)
+shutil.rmtree(os.path.join(src, "tmp"))
+expect(0, "u202c: scan after deleting it", "scan", cat, no_out="no longer there")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

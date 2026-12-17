@@ -489,6 +489,22 @@ if want("U80"):
             if not re.search(re.escape(op) + r"(?![a-z-])", o + e):
                 bad("U80: help %s does not show %s" % (cmd, op))
 
+# ---- U125: a backup to several drives in turn names the drive that is full -------------------------
+if want("U125"):
+    db, base = fresh("u125", files=1)
+    for i in range(5):
+        with open(os.path.join(base, "src", "f%d" % i), "wb") as f:
+            f.write(os.urandom(400000))
+    expect(0, "U125: scan", "scan", db)
+    a, b = folder(base, "a"), folder(base, "b")
+    disks(a, b)
+    expect(0, "U125: reserve", "option", db, "reserve_mb", "1")
+    expect(0, "U125: Alpha", "drive", db, a, "Alpha")
+    expect(0, "U125: Bravo", "drive", db, b, "Bravo")
+    expect(None, "U125: back up to both, Bravo fills", "backup", db, "Alpha", "Bravo",
+           env={"BRODALF_TEST_SPACE": "%s=2600000" % b}, any_='"Bravo" is full', no_any="the drive is full;")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

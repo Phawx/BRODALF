@@ -1128,6 +1128,9 @@ typedef struct { int64_t start_ms, last_ms; const char *phase; } progress_state;
  * ("\"Blue WD\"", or "3 drives" when all at once); "" none (critique
  * 0.21.0, 11). */
 static char g_progress_drive[300];
+/* The drive of a backup to several in turn, to name in the lines about it
+ * (U125); "" otherwise. */
+static char g_log_drive[256];
 
 /* One code point from s; *len its bytes. */
 static unsigned u8_next(const char *s, int *len)
@@ -1308,6 +1311,17 @@ static void log_line(void *ctx, const char *msg)
         ends_with(msg, " left alone because something else was already there") ||
         (!strncmp(msg, "something else is already at ", 29) && ends_with(msg, "; left alone")))
         return;
+    /* In a backup to several drives in turn, the drive the line is about
+     * is named, as with all at once (full pass 0.23.0, U125). */
+    char named[1200];
+    static const char nothing_line[] = "nothing fits on the drive: ";
+    if (g_log_drive[0] && !strcmp(msg, "the drive is full; files that do not fit wait for another drive")) {
+        snprintf(named, sizeof(named), "\"%s\" is full; files that do not fit wait for another drive", g_log_drive);
+        msg = named;
+    } else if (g_log_drive[0] && !strncmp(msg, nothing_line, sizeof(nothing_line) - 1)) {
+        snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", g_log_drive, msg + sizeof(nothing_line) - 1);
+        msg = named;
+    }
     clear_progress();
     fprintf(msg_out(), "  %s\n", db_words(msg));
 }
@@ -7906,8 +7920,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     if (g_json) J_ARR(NULL);
     for (int i = 0; i < n; i++) {
         snprintf(g_progress_drive, sizeof(g_progress_drive), "\"%s\" (%d of %d)", label_of(cat, ids[i]), i + 1, n);
+        if (n > 1) snprintf(g_log_drive, sizeof(g_log_drive), "%s", label_of(cat, ids[i]));
         bd_status s = backup_one(cat, ids[i], &sh, &bs[i]);
         g_progress_drive[0] = '\0';
+        g_log_drive[0] = '\0';
         if (s == BD_ERR_CANCELLED) {
             shadow_done(cat, &sh);
             bd_catalog_copy_to_media(cat, ids[i]);

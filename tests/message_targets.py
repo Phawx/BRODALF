@@ -64,6 +64,10 @@ def is_label(x):
 
 
 for line, text in lits:
+    # The German and Spanish names of the menus that READ ME.txt and the
+    # recovery sheet give beside the English ones (g_drive_words, full pass
+    # 0.23.0, U45) are not this English window's.
+    text = re.sub(r'\(in German .*?\)|BRODALF in German names them .*', '', text)
     for seg in text.split('\\n'):
         # Buttons and menu items: words that end in "..." where they are named.
         for m in re.finditer(r'(?<![\w.])([A-Z][\w\'’ ,-]*?\.\.\.)(?!\.)', seg):

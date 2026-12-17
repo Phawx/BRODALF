@@ -7441,6 +7441,18 @@ static void show_detail(void);
 static node_ref *files_selected(void);
 static int g_files_active; /* what is selected is a row of the file list, not the tree's folder */
 
+/* The backup roots no longer backed up, as the tree was last built: their
+ * files say so in the file list (U148). */
+static int64_t g_stopped_roots[64];
+static int g_n_stopped_roots;
+
+static int root_stopped(int64_t source_id)
+{
+    for (int i = 0; i < g_n_stopped_roots; i++)
+        if (g_stopped_roots[i] == source_id) return 1;
+    return 0;
+}
+
 static void rebuild_tree(void)
 {
     load_marks();
@@ -7466,6 +7478,10 @@ static void rebuild_tree(void)
     source_list l = {0};
     bd_list_sources(g_cat, collect_source, &l);
     g_root_letters = 0;
+    g_n_stopped_roots = 0;
+    for (int i = 0; i < l.n; i++)
+        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots))
+            g_stopped_roots[g_n_stopped_roots++] = l.items[i].source_id;
     for (int i = 0; i < l.n; i++) {
         const char *p = l.paths[i];
         if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
@@ -7522,7 +7538,11 @@ static void rebuild_tree(void)
             add_where(text, COUNT_OF(text), r);
             r->tip = _wcsdup(text);
         }
-        HTREEITEM h = insert_item(TVI_ROOT, r && r->name ? r->name : L"", r, 1);
+        /* Its state in the label too: the State column may be cut off (U148). */
+        wchar_t label[600];
+        swprintf(label, COUNT_OF(label), L"%ls%ls", r && r->name ? r->name : L"",
+                 r && r->inactive ? T(L" (no longer backed up)") : L"");
+        HTREEITEM h = insert_item(TVI_ROOT, label, r, 1);
         if (first_build) keys_add(&expanded, r ? r->source_id : 0, 0);
         (void)h;
         free(wp);
@@ -9197,6 +9217,14 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
+    /* A root that was stopped, or a file or folder in one (U148). */
+    if (r->root ? r->inactive : root_stopped(r->source_id))
+        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
+               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
+                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
+                           L"changes.")
+                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
+                           L"changes made since are not backed up."));
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
@@ -15501,7 +15529,7 @@ static void source_places_free(source_places *l)
     memset(l, 0, sizeof(*l));
 }
 
-enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_FOUND };
+enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_NO_WAIT, PLACE_FOUND };
 /* PLACE_FOUND + i: the i-th folder that holds the files (new_places). */
 
 /* A backup root on the network: a \\server\share path, or a drive letter
@@ -15543,7 +15571,7 @@ static int disk_unplugged(const wchar_t *path, wchar_t *disk, size_t cap)
  * was changed, 2 if the user would rather restore it from the drives (only
  * offered when it cannot be found or is almost empty), 3 if the user said
  * its files really were deleted (the next scan marks them), 4 if it now
- * waits for its disk. Nothing is scanned here; the caller saves and scans. */
+ * waits for its disk, or no longer does. Nothing is scanned here; the caller saves and scans. */
 static int relocate_source(const source_place *sp)
 {
     wchar_t guess_btn[PLACES_SHOWN][MAX_PATH * 4 + 256], head[512], body[MAX_PATH * 4 + 800], disk[8], share[MAX_PATH * 2 + 16];
@@ -15582,6 +15610,14 @@ static int relocate_source(const source_place *sp)
         swprintf(body, MAX_PATH * 4 + 800, T(L"%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is "
                                             L"somewhere else, for example under another user name or on another drive letter, choose "
                                             L"where it is now: its files keep their copies and history."), sp->path);
+    /* It waits already: said, and the wait can be ended here (U151). */
+    int waits = sp->waiting && (unplugged || network);
+    if (waits) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
+                 network ? T(L"It already waits until its network share can be reached: scans skip it without a word until then.")
+                         : T(L"It already waits for its disk to be plugged in: scans skip it without a word until then."));
+    }
     if (places.n > 1 || places.total > places.n) {
         size_t len = wcslen(body);
         swprintf(body + len, COUNT_OF(body) - len,
@@ -15597,7 +15633,10 @@ static int relocate_source(const source_place *sp)
     for (;;) {
         TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
         int n = 0;
-        if (unplugged) {
+        if (waits) {
+            b[n].nButtonID = PLACE_NO_WAIT;
+            b[n++].pszButtonText = T(L"Stop waiting\nBRODALF asks about this backup root again whenever a scan cannot find it.");
+        } else if (unplugged) {
             b[n].nButtonID = PLACE_WAIT;
             b[n++].pszButtonText = T(L"Skip it until the disk is plugged in\nBRODALF stops asking about this backup root. Once the disk "
                                      L"is back, the next scan backs it up as usual.");
@@ -15646,6 +15685,13 @@ static int relocate_source(const source_place *sp)
 
         wchar_t *chosen = NULL;
         if (pressed == PLACE_RESTORE) return 2;
+        if (pressed == PLACE_NO_WAIT) {
+            if (bd_source_wait_for_disk(g_cat, sp->id, 0) != BD_OK) return 0;
+            wchar_t line[600];
+            swprintf(line, 600, T(L"Backup root \"%ls\" no longer waits for its disk"), sp->name);
+            log_append(line);
+            return 4;
+        }
         if (pressed == PLACE_WAIT) {
             if (bd_source_wait_for_disk(g_cat, sp->id, 1) != BD_OK) return 0;
             wchar_t line[600];
@@ -26481,6 +26527,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
     if (r->root && r->waiting) { *tone = TONE_WARN; return T(L"Disk not plugged in"); }
     if (r->root && r->missing) { *tone = TONE_BAD; return T(L"Cannot be found"); }
     if (r->root && r->inactive) return T(L"No longer backed up");
+    if (!r->root && root_stopped(r->source_id) && r->state != BD_STATE_DELETED) return T(L"No longer backed up");
     if (!r->is_dir) {
         if (r->state == BD_STATE_BAD) { *tone = TONE_BAD; return T(L"Copy damaged"); }
         if (r->online_only == 2 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Changed in the cloud"); }

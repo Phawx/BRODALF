@@ -91,7 +91,8 @@ cat = os.path.join(WORK, "h.brodalf")
 expect(0, "19: new says what it will back up", "new", cat, os.path.join(src, "docs"), os.path.join(src, "pics"),
        out="will back up", no_out="backing up")
 expect(0, "19: the scan counts the roots' folders", "scan", cat, out="in 3 folders:")
-expect(0, "19: goal in 1 place", "target", cat, "2", "1", out="in 1 place", no_out="different")
+# Since 0.23.0 (U179) the places are always the copies: a smaller second number is refused.
+expect(1, "19: goal in 1 place is refused", "target", cat, "2", "1", err="always in 2 places")
 expect(0, "19: goal in 2 places", "target", cat, "2", "2", out="in 2 different places")
 da, db = os.path.join(WORK, "dA"), os.path.join(WORK, "dB")
 os.makedirs(da)

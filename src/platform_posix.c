@@ -898,8 +898,27 @@ char *bd_program_path(void)
 #endif
 }
 
+int bd_on_ram_disk(const char *path)
+{
+    if (!path || !*path) return -1;
+#ifdef __linux__
+    struct statfs sf;
+    char *p = dup_native(path);
+    int rc = p ? statfs(p, &sf) : -1;
+    free(p);
+    if (rc != 0) return -1;
+    return (unsigned long)sf.f_type == 0x01021994UL || (unsigned long)sf.f_type == 0x858458f6UL;
+#else
+    bd_stat_t st;
+    return bd_stat(path, &st) == 0 ? 0 : -1;
+#endif
+}
+
+int (*bd_test_disk_space)(const char *path, int64_t *total_bytes, int64_t *free_bytes) = NULL;
+
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
 {
+    if (bd_test_disk_space && bd_test_disk_space(path, total_bytes, free_bytes) == 0) return 0;
     struct statvfs sv;
     char *p = dup_native(path);
     int rc = p ? statvfs(p, &sv) : -1;

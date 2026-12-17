@@ -337,6 +337,13 @@ int bd_temp_dir(char *out, size_t out_len);
 char *bd_program_path(void);
 
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes);
+/* 1 if path is on a RAM disk (Linux tmpfs or ramfs, a Windows RAM disk),
+ * whose contents are gone when the computer restarts; 0 if not, -1 if it
+ * cannot be told (NULL, or not there). */
+int bd_on_ram_disk(const char *path);
+/* Tests only: stands in for bd_disk_space when set and it gives 0 (a small
+ * disk made up for a folder); -1 to read the real one. */
+extern int (*bd_test_disk_space)(const char *path, int64_t *total_bytes, int64_t *free_bytes);
 /* The allocation unit of the file system holding path: the least room a
  * file takes there (a cluster). 0 if it cannot be told. */
 int64_t bd_fs_cluster_bytes(const char *path);

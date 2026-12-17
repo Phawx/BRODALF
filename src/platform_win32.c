@@ -2154,8 +2154,23 @@ char *bd_program_path(void)
     return s;
 }
 
+int bd_on_ram_disk(const char *path)
+{
+    if (!path || !*path) return -1;
+    wchar_t *w = unprefix_unc(to_wide(path));
+    if (!w) return -1;
+    wchar_t vol[MAX_PATH + 1];
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 1);
+    free(w);
+    if (!ok) return -1;
+    return GetDriveTypeW(vol) == DRIVE_RAMDISK;
+}
+
+int (*bd_test_disk_space)(const char *path, int64_t *total_bytes, int64_t *free_bytes) = NULL;
+
 int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
 {
+    if (bd_test_disk_space && bd_test_disk_space(path, total_bytes, free_bytes) == 0) return 0;
     wchar_t *w = unprefix_unc(to_wide(path));
     if (!w) return -1;
     ULARGE_INTEGER avail, total, freeb;

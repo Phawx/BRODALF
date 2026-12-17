@@ -35,14 +35,16 @@ ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, 
 os.makedirs(ENV["TMPDIR"])
 os.makedirs(ENV["HOME"])
 HW = {}  # folder -> (model, serial, bytes, volume serial, disk now), for brodalf-cli-hw
+SPACE = {}  # folder -> size in bytes: a small disk of its own (BRODALF_TEST_SPACE)
 
 
 def run(*args, env=None, hw=None, stdin=None):
     if hw is None:
-        hw = bool(HW)  # a block that says what its disks are runs the hooked build throughout
+        hw = True  # the hooked build throughout: a folder not listed says nothing about its disk
     e = dict(ENV)
     if hw:
         e["BRODALF_TEST_HW"] = ";".join("%s=%s" % (k, "|".join(str(x) for x in v)) for k, v in HW.items())
+        e["BRODALF_TEST_SPACE"] = ";".join("%s=%d" % (k, v) for k, v in SPACE.items())
     if env:
         e.update(env)
     p = subprocess.run([CLI_HW if hw else CLI] + list(args), cwd=WORK, env=e,
@@ -123,6 +125,32 @@ def json_out(*args, hw=None):
 
 
 
+MB = 1024 * 1024
+
+
+def blob(path, size):
+    """A file of size bytes that does not compress."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(os.urandom(size))
+
+
+def held(folder):
+    """Bytes the files under folder take, as the space hook counts them."""
+    total = 0
+    for dirpath, dirs, files in os.walk(folder):
+        for n in dirs + files:
+            st = os.lstat(os.path.join(dirpath, n))
+            total += st.st_blocks * 512
+    return total + os.lstat(folder).st_blocks * 512
+
+
+def kept_free(db, drive_name):
+    """What a backup keeps free on the drive (preview's reserve_bytes)."""
+    j = json_out("preview", db, drive_name)
+    return j.get("reserve_bytes", 0) if j else 0
+
+
 def roots(name, *names, files=3):
     """A database over several roots (each a folder of its own under base): (db, base, {name: folder})."""
     base = os.path.join(WORK, name)
@@ -187,6 +215,197 @@ if want("U32"):
     if not got or any(c != "1" for c, _ in got) or any("Bee" in l for _, l in got):
         bad("U32: with Bee broken, the count should be 1 and Bee not listed, got %r" % got)
     HW.clear()
+
+# ---- U106: a drive with room for the one short file gets it, not more copies of the others ---------
+if want("U106"):
+    base = os.path.join(WORK, "u106")
+    src = os.path.join(base, "R")
+    blob(os.path.join(src, "a_small.jpg"), 1 * MB)
+    blob(os.path.join(src, "b_mid.cr3"), 3 * MB)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U106: new", "new", db, src)
+    expect(0, "U106: scan", "scan", db)
+    expect(0, "U106: keep 1 MB free", "option", db, "reserve_mb", "1")
+    x, y, z = folder(base, "X"), folder(base, "Y"), folder(base, "Z")
+    for p, n in ((x, "X"), (y, "Y")):
+        expect(0, "U106: set up " + n, "drive", db, p, n)
+        expect(None, "U106: back up to " + n, "backup", db, n)
+    # Y is full: room for a and b, not for c.
+    SPACE[y] = held(y) + kept_free(db, "Y") + 2 * MB
+    blob(os.path.join(src, "c_big.cr3"), 4 * MB)
+    expect(0, "U106: scan c", "scan", db)
+    expect(None, "U106: back up c to X", "backup", db, "X")
+    SPACE[z] = 1 << 40
+    expect(0, "U106: set up Z", "drive", db, z, "Z")
+    # Z has room for c_big alone (4.5 MB past what is kept free), not for a and b before it.
+    SPACE[z] = held(z) + kept_free(db, "Z") + 4 * MB + MB // 2
+    j = json_out("need", db)
+    h = (j or {}).get("plug_in") or {}
+    if h.get("drive") != "Z" or h.get("files") != 1 or not h.get("fits"):
+        bad("U106: need should name Z, with room for the 1 short file: %r" % j)
+    expect(None, "U106: back up to Z", "backup", db, "Z")
+    if not os.path.exists(os.path.join(z, "BRODALF")) or not any("c_big.cr3" in f for _, _, fs in os.walk(z) for f in fs):
+        bad("U106: c_big was not copied to Z")
+    expect(0, "U106: nothing short after it", "need", db)
+    SPACE.clear()
+
+
+# ---- U110: what the named drive leaves short, and drives the goal still asks for -------------------
+if want("U110"):
+    base = os.path.join(WORK, "u110")
+    src = os.path.join(base, "R")
+    blob(os.path.join(src, "small.jpg"), 1 * MB)
+    blob(os.path.join(src, "huge.raw"), 6 * MB)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U110: new", "new", db, src)
+    expect(0, "U110: scan", "scan", db)
+    expect(0, "U110: keep 1 MB free", "option", db, "reserve_mb", "1")
+    expect(0, "U110: goal of one copy", "target", db, "1")
+    a = folder(base, "A")
+    SPACE[a] = 1 << 40
+    expect(0, "U110: set up A", "drive", db, a, "A")
+    SPACE[a] = held(a) + kept_free(db, "A") + 3 * MB
+    o, _ = expect(2, "U110: need names A and says one file has no drive with room", "need", db,
+                  out=['"A"', "1 file no drive of yours has the room for"])
+    expect(0, "U110: goal of three copies is taken, with a note", "target", db, "3",
+           any_="only 1 of your drives counts")
+    expect(2, "U110: need says two more drives are needed", "need", db, out="set up 2 drives more")
+    j = json_out("need", db)
+    if not j or j.get("drives_more_needed") != 2 or j.get("files_no_room") != 1:
+        bad("U110: need --json: %r" % j)
+    SPACE.clear()
+
+
+# ---- U179: the goal's places are always its copies ---------------------------------------------------
+if want("U179"):
+    db, base, r = roots("u179", "Docs")
+    expect(1, "U179: target 2 1 is refused", "target", db, "2", "1", err="always in 2 places")
+    expect(0, "U179: target 2 2 is taken", "target", db, "2", "2", out="in 2 different places")
+    expect(0, "U179: target 3 alone is taken", "target", db, "3", out="3 copies of every file, in 3 different places")
+
+
+# ---- U11: files of a root that waits for its disk send no one to a drive ---------------------------
+if want("U11"):
+    base = os.path.join(WORK, "u11")
+    r = {"Docs": os.path.join(base, "Docs"), "Family": os.path.join(base, "share", "Family")}
+    for k, v in r.items():
+        for i in range(3):
+            write(os.path.join(v, "f%d.txt" % i), ("%s %d " % (k, i)) * 100)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U11: new", "new", db, r["Docs"], r["Family"])
+    d = folder(base, "drive")
+    expect(0, "U11: scan", "scan", db)
+    expect(0, "U11: goal of one copy", "target", db, "1")
+    expect(0, "U11: set up the drive", "drive", db, d, "Blue")
+    expect(None, "U11: back up Docs and Family", "backup", db, "Blue")
+    expect(0, "U11: Family waits for its disk", "wait", db, "Family", "on")
+    for i in range(3):
+        write(os.path.join(r["Family"], "new%d.txt" % i), "new file %d " % i * 50)
+    expect(0, "U11: scan the new files", "scan", db)
+    share = os.path.join(base, "share")
+    moved = share + ".away"
+    os.rename(share, moved)  # the share is unmounted
+    o, _ = expect(0, "U11: need names no drive for them", "need", db, out="wait for it", no_out="backup <database>")
+    if 'brodalf-cli backup' in o:
+        bad("U11: need prints a backup for files that wait for their disk\n" + o)
+    os.rename(moved, share)
+
+# ---- U06: need never names a drive on a RAM disk; drives and status say what it is ------------------
+if want("U06"):
+    shm = "/dev/shm"
+    import ctypes  # noqa: F401  (statfs is read by the program itself)
+    if os.path.isdir(shm) and os.access(shm, os.W_OK) and subprocess.run(["stat", "-f", "-c", "%T", shm], capture_output=True,
+                                                                         text=True).stdout.strip() in ("tmpfs", "ramfs"):
+        db, base, r = roots("u06", "Docs")
+        expect(0, "U06: scan", "scan", db)
+        ram = os.path.join(shm, "brodalf-u06-%d" % os.getpid())
+        os.makedirs(ram)
+        try:
+            expect(0, "U06: a RAM disk drive", "drive", db, ram, "Ram")
+            j = json_out("need", db)
+            if j and (j.get("plug_in") or {}).get("drive") == "Ram":
+                bad("U06: need names the RAM disk drive: %r" % j)
+            expect(None, "U06: drives says it is a RAM disk", "drives", db, out="on a RAM disk")
+            expect(None, "U06: status says it is a RAM disk", "status", db, "Ram", out="on a RAM disk")
+        finally:
+            shutil.rmtree(ram, ignore_errors=True)
+
+
+# ---- U07: a drive with room past what is kept free, but too little for any file, gets nothing ------
+if want("U07"):
+    base = os.path.join(WORK, "u07")
+    src = os.path.join(base, "R")
+    blob(os.path.join(src, "a.raw"), 2 * MB)
+    blob(os.path.join(src, "b.raw"), 3 * MB)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U07: new", "new", db, src)
+    expect(0, "U07: scan", "scan", db)
+    expect(0, "U07: keep 1 MB free", "option", db, "reserve_mb", "1")
+    expect(0, "U07: goal of one copy", "target", db, "1")
+    t = folder(base, "T")
+    SPACE[t] = 1 << 40
+    expect(0, "U07: set up T", "drive", db, t, "T")
+    SPACE[t] = held(t) + kept_free(db, "T") + MB // 2  # half a megabyte past what is kept free
+    j = json_out("preview", db, "T")
+    if not j or not j.get("nothing_fits") or not j.get("no_file_fits") or j.get("files_wont_fit") != 2:
+        bad("U07: preview --json should say no file fits: %r" % j)
+    expect(None, "U07: preview says no file fits", "preview", db, "T", out="too little for any of the files")
+    j = json_out("need", db)
+    if j and (j.get("plug_in") or {}).get("drive") == "T":
+        bad("U07: need names T, where no file fits: %r" % j)
+    expect(None, "U07: pending says nothing is copied", "pending", db, "T", out='The next backup to "T" copies nothing',
+           no_out=["a.raw", "  nothing"])
+    SPACE.clear()
+
+
+# ---- U61: preview and the backup count what does not fit alike; pending names the drive -----------
+if want("U61"):
+    import re
+    base = os.path.join(WORK, "u61")
+    src = os.path.join(base, "R")
+    blob(os.path.join(src, "a.raw"), 1 * MB)
+    blob(os.path.join(src, "b.raw"), 3 * MB)
+    blob(os.path.join(src, "c.raw"), 4 * MB)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U61: new", "new", db, src)
+    expect(0, "U61: scan", "scan", db)
+    expect(0, "U61: keep 1 MB free", "option", db, "reserve_mb", "1")
+    d = folder(base, "D")
+    SPACE[d] = 1 << 40
+    expect(0, "U61: set up D", "drive", db, d, "Dee")
+    SPACE[d] = held(d) + kept_free(db, "Dee") + 4 * MB + MB // 2  # a and b fit, c does not
+    o, _ = expect(None, "U61: preview counts the file that will not fit", "preview", db, "Dee",
+                  out="1 file (4 MB) will not fit")
+    expect(None, "U61: pending names the drive and the file that waits", "pending", db, d,
+           out=['The next backup to "Dee" copies:', "of those, 1 file (4 MB) will not fit"])
+    o, e = expect(None, "U61: backup says the same", "backup", db, "Dee", any_="1 file (4 MB) did not fit")
+    SPACE.clear()
+
+
+# ---- U50: need and preview read one free space for a plugged-in drive, and show the setting --------
+if want("U50"):
+    base = os.path.join(WORK, "u50")
+    src = os.path.join(base, "R")
+    blob(os.path.join(src, "a.raw"), 2 * MB)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U50: new", "new", db, src)
+    expect(0, "U50: scan", "scan", db)
+    expect(0, "U50: keep 3 MB free", "option", db, "reserve_mb", "3")
+    expect(0, "U50: goal of one copy", "target", db, "1")
+    d = folder(base, "D")
+    SPACE[d] = 1 << 40
+    expect(0, "U50: set up D", "drive", db, d, "Dee")
+    SPACE[d] = held(d) + 200 * MB  # changed since BRODALF last looked
+    jp = json_out("preview", db, "Dee")
+    jn = json_out("need", db)
+    pf = (jp or {}).get("free_bytes")
+    nf = ((jn or {}).get("plug_in") or {}).get("free_bytes")
+    if pf is None or pf != nf:
+        bad("U50: preview free %r, need free %r" % (pf, nf))
+    if (jp or {}).get("reserve_setting_bytes") != 3 * MB:
+        bad("U50: preview's reserve_setting_bytes is %r, expected the 3 MB setting" % (jp or {}).get("reserve_setting_bytes"))
+    expect(None, "U50: preview shows the setting", "preview", db, "Dee", out="3 MB (reserve_mb)")
+    SPACE.clear()
 
 
 if failures:

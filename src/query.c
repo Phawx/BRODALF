@@ -576,6 +576,9 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.same_disk_as = sqlite3_column_type(q, 42) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 42);
         info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
         info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 47);
+        /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
+         * told while its folder is there. */
+        info.ram_disk = bd_on_ram_disk(info.last_root) == 1;
         info.same_disk_roots = sqlite3_column_type(q, 48) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 48);
         info.same_disk_all_roots = info.same_disk_roots[0] && sqlite3_column_int(q, 49);
         const char *test = (const char *)sqlite3_column_text(q, 43);

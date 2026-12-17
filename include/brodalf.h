@@ -1214,6 +1214,18 @@ typedef struct {
     /* 1: the free space is no more than reserve_bytes, so nothing fits on
      * the drive at all (a drive smaller than what is kept free on it). */
     int nothing_fits;
+    /* 1: there is room past reserve_bytes (room_bytes), but less than any
+     * file to copy takes there, so a backup copies nothing either; treat it
+     * as nothing_fits, with its own words (critique 0.23.0, U07). */
+    int no_file_fits;
+    int64_t room_bytes;
+    /* Of reserve_bytes, the reserve_mb setting; the rest is room for
+     * BRODALF's own files there (critique 0.23.0, U50). */
+    int64_t reserve_setting;
+    /* The files that will not fit, and their full size, as the backup
+     * counts what did not fit (bd_backup_fit; critique 0.23.0, U61). */
+    int64_t files_wont_fit;
+    int64_t bytes_wont_fit;
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.
@@ -1935,6 +1947,10 @@ typedef struct {
      * its copies count. "" and 0 otherwise. */
     const char *same_disk_roots;
     int same_disk_all_roots;
+    /* On a RAM disk (Linux tmpfs, a Windows RAM disk), as its folder is
+     * now: nothing on it outlasts a restart, so it is never suggested to
+     * back up to. */
+    int ram_disk;
     /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
      * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
     int drive_test;
@@ -2396,9 +2412,18 @@ typedef struct {
     int connected;
     int64_t files;         /* at-risk files a backup here would bring closer to the target */
     int64_t bytes;
-    int64_t free_bytes;    /* as last read, -1 if never */
+    int64_t free_bytes;    /* now when plugged in, else as last read; -1 if never */
     int64_t space_ms;      /* when */
-    int fits;              /* all of bytes fits in that free space */
+    /* All of the files fit, past what is kept free, taken in the order a
+     * backup to it copies them and each as stored there (bd_backup_fit):
+     * the backup it is named for leaves none of them short for want of
+     * room. */
+    int fits;
+    int64_t files_fit;       /* of files, how many a backup there copies (all of them when free_bytes is -1) */
+    int64_t reserve_bytes;   /* kept free on it as the backup keeps it: the setting and BRODALF's own files there */
+    int64_t reserve_setting; /* of that, the reserve_mb setting */
+    int64_t room_bytes;      /* free_bytes past reserve_bytes (0 if none); -1 unknown */
+    int ram_disk;            /* on a RAM disk: never listed */
 } bd_risk_help;
 
 typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);
@@ -2406,8 +2431,35 @@ typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);
 /* Which drive to plug in next: for every drive, how many at-risk files a
  * backup to it would help (it has no copy yet and adds a copy the file needs
  * or a place it is missing). Most helpful first; drives that would not help
- * are left out. */
+ * are left out, and so are drives with room for none of those files, drives
+ * on a RAM disk and the files of roots a backup leaves out
+ * (bd_risk_roots_away). */
 bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx);
+
+/* The files short of the goal that drives cannot help as things are, for
+ * need (critique 0.23.0, U110): files_no_drive no drive of yours could give
+ * a copy that counts (each already has its copy on every drive that would
+ * count), files_no_room one could, but none has the room for the file
+ * (bytes_no_room their size); drives_that_count the drives, one for each
+ * physical disk, whose copies count for every root, and drives_more how
+ * many more such drives the goal (copies_wanted) asks for. Files of roots a
+ * backup leaves out are not counted (bd_risk_roots_away). */
+typedef struct {
+    int64_t files_no_drive;
+    int64_t files_no_room;
+    int64_t bytes_no_room;
+    int64_t drives_that_count;
+    int copies_wanted;
+    int64_t drives_more;
+} bd_risk_unhelped_info;
+bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out);
+
+/* The backup roots a backup leaves out (bd_list_roots_left_out) that hold
+ * files short of the goal: each with how many and their size. No drive can
+ * help those until the root is back (critique 0.23.0, U11). *files, when
+ * given, gets them all together. */
+typedef int (*bd_risk_away_fn)(void *ctx, const bd_root_left_out *root, int64_t files, int64_t bytes);
+bd_status bd_risk_roots_away(bd_catalog *cat, bd_risk_away_fn fn, void *ctx, int64_t *files);
 
 /* The one drive to suggest for what is short of the target, using the free
  * space each drive had when last seen: the most helpful drive with room for

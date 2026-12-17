@@ -601,6 +601,9 @@ extern const char *bd_test_app_dir;
  * other database backed up to the same drive, which puts a new one there at
  * its next backup. */
 int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id);
+/* The backup roots a backup leaves out (waiting for their disk, not found,
+ * held back), into temp.pv_out: how many, or -1. */
+int64_t bd_roots_left_out_fill(bd_catalog *cat);
 
 /* Media root directory for this catalog: <root>/BRODALF/<uuid>. */
 char *bd_media_catalog_dir(const bd_catalog *cat, const char *root);

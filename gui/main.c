@@ -16439,7 +16439,17 @@ static int id_missing_candidates(const char *root8, const char *vlabel, int64_t 
         }
     }
     free(dl.items);
-    return n;
+    /* Only drives whose copies are on the disk: a few of each one's
+     * recorded copies are looked for at their place (encrypted and hidden
+     * names make their own), and a drive none of whose copies are there is
+     * not offered (critique 0.23.0, U173). */
+    int kept = 0;
+    for (int i = 0; i < n; i++) {
+        int64_t looked = 0, there = bd_media_copies_present(g_cat, ids[i], root8, 8, &looked);
+        if (looked > 0 && there == 0) continue;
+        ids[kept++] = ids[i];
+    }
+    return kept;
 }
 
 /* Drive id is the disk at root8 with its copies: its ID file is written
@@ -16728,7 +16738,14 @@ static int same_volume_ok(const char *root8)
 static int same_disk_drive_ok(const char *root8)
 {
     char other[256];
-    if (!bd_media_same_disk(g_cat, root8, other, sizeof(other))) return 1;
+    int64_t sid = bd_media_same_disk(g_cat, root8, other, sizeof(other));
+    if (!sid) return 1;
+    /* Not the drive the disk may be, wiped: that is asked next, and a disk
+     * is not on the same disk as itself (critique 0.23.0, U09). */
+    int64_t maybe[4];
+    int nm = bd_media_maybe_erased(g_cat, root8, NULL, maybe, 4);
+    for (int i = 0; i < nm; i++)
+        if (maybe[i] == sid) return 1;
     wchar_t *w = widen(root8), *o = widen(other), msg[1800];
     swprintf(msg, 1800,
              T(L"Set up %ls on the same disk as your drive %ls?\n\nOne disk failure would lose both, so copies on the two count as one: "

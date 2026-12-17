@@ -742,11 +742,21 @@ static void fit_dialog_text(HWND dlg)
             LONG k = st & SS_TYPEMASK;
             if (k != SS_LEFT && k != SS_CENTER && k != SS_RIGHT) continue;
             if (st & SS_NOPREFIX) flags |= DT_NOPREFIX;
+            /* A static breaks a line a few pixels sooner than DrawText
+             * measures (text_height): a German line was cut (U92). */
+            RECT m = {0, 0, 4, 0};
+            MapDialogRect(dlg, &m);
+            pad = m.right;
         } else if (_wcsicmp(cls, L"Button") == 0) {
             LONG k = st & BS_TYPEMASK;
-            if (!(st & BS_MULTILINE) || (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON))
-                continue;
+            if (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON) continue;
             pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE);
+            if (!(st & BS_MULTILINE)) {
+                /* One line in English, longer in German or Spanish: it
+                 * wraps rather than lose its end (U92). */
+                if (GetWindowTextW(c[i].h, text, 2048) <= 0 || fit_text_w(c[i].h, text) + pad <= c[i].r.right - c[i].r.left) continue;
+                SetWindowLongW(c[i].h, GWL_STYLE, st | BS_MULTILINE);
+            }
         } else
             continue;
         if (GetWindowTextW(c[i].h, text, 2048) <= 0) continue;
@@ -838,6 +848,33 @@ static void fit_button_row(HWND dlg, const int *ids, int nids)
         }
     }
     fit_write(dlg, c, n, max(0, dx), 0);
+}
+
+/* A button at the right end of a row, with a label left of it: as wide as
+ * the longest of texts needs (its own text when n is 0), growing to the
+ * left, at most half the row; the label gives up that width, and
+ * fit_dialog_text, run after, lets it wrap (U92). */
+static void fit_right_button(HWND dlg, int btn, int label, const wchar_t *const *texts, int n)
+{
+    HWND b = GetDlgItem(dlg, btn), l = GetDlgItem(dlg, label);
+    if (!b || !l) return;
+    RECT br, lr, pr = {0, 0, 10, 4};
+    MapDialogRect(dlg, &pr); /* room beside the text, as the buttons have; the gap to the label */
+    GetWindowRect(b, &br);
+    GetWindowRect(l, &lr);
+    MapWindowPoints(NULL, dlg, (POINT *)&br, 2);
+    MapWindowPoints(NULL, dlg, (POINT *)&lr, 2);
+    wchar_t own[512];
+    int need = 0;
+    if (n == 0 && GetWindowTextW(b, own, 512) > 0) need = fit_text_w(b, own) + pr.right;
+    for (int i = 0; i < n; i++)
+        if (texts[i] && fit_text_w(b, texts[i]) + pr.right > need) need = fit_text_w(b, texts[i]) + pr.right;
+    int most = (br.right - lr.left) / 2;
+    if (need > most) need = most;
+    if (need <= br.right - br.left) return;
+    int left = br.right - need;
+    SetWindowPos(b, NULL, left, br.top, need, br.bottom - br.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (lr.right > left - pr.bottom) SetWindowPos(l, NULL, 0, 0, left - pr.bottom - lr.left, lr.bottom - lr.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 /* A file dialog's filter from pairs of a name (translated) and a pattern. */
@@ -11258,6 +11295,22 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
          * drive helps (UX review 0.20.0, 15). */
         if (g_risk_readonly) EnableWindow(GetDlgItem(dlg, IDC_RISK_GOAL), FALSE);
         risk_fill(dlg);
+        {
+            /* Each text the button can have, so it never changes size as
+             * the selection moves (U92). */
+            static wchar_t texts[64 + 3][200];
+            const wchar_t *tp[64 + 3];
+            int n = 0;
+            tp[n++] = T(L"Set up another drive...");
+            tp[n++] = T(L"Plug it in to back up");
+            tp[n++] = T(L"Back up to it");
+            for (int i = 0; i < g_risk_media_n && i < 64; i++) {
+                swprintf(texts[i], 200, T(L"Back up to %ls"), g_risk_label[i]);
+                tp[n++] = texts[i];
+            }
+            fit_right_button(dlg, IDC_RISK_BACKUP, IDC_RISK_HELP_TEXT, tp, n);
+            fit_right_button(dlg, IDC_RISK_GOAL, IDC_RISK_GOAL_TEXT, NULL, 0);
+        }
         fit_dialog_text(dlg);
         return TRUE;
     }
@@ -11936,6 +11989,12 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             MoveWindow(ob, a.left, a.top, wo, a.bottom - a.top, TRUE);
             MoveWindow(rb, a.left + wo + (b.left - a.right), b.top, wr, b.bottom - b.top, TRUE);
         }
+        {
+            /* "Back up this version" and the others as wide as their words
+             * in German and Spanish too (U92). */
+            static const int row[] = {IDC_TABLE_OPEN, IDC_TABLE_RESTORE};
+            fit_button_row(dlg, row, 2);
+        }
         return TRUE;
     }
     case WM_COMMAND:
@@ -12411,6 +12470,11 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         EnableWindow(GetDlgItem(dlg, IDC_LABEL_HIDE), g_label_encrypt_default); /* hiding names needs encryption */
         SendDlgItemMessageW(dlg, IDC_LABEL_EDIT, EM_SETSEL, 0, -1);
         fit_dialog_text(dlg);
+        {
+            /* "Configurar unidad" whole (U92). */
+            static const int row[] = {IDOK, IDCANCEL};
+            fit_button_row(dlg, row, 2);
+        }
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_LABEL_ENCRYPT) {
@@ -18425,6 +18489,12 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const wchar_t *cols[] = {L"", N_(L"File"), N_(L"Last seen"), N_(L"Size"), N_(L"On drives")};
         static const int widths[] = {40, 300, 110, 70, 180};
         lv_columns(GetDlgItem(dlg, IDC_DEL_LIST), cols, widths, 5);
+        {
+            /* "Nuevo" and "Neu" whole (U92). */
+            HWND dl = GetDlgItem(dlg, IDC_DEL_LIST);
+            int nw = ListView_GetStringWidth(dl, T(L"New")) + S(16);
+            if (nw > ListView_GetColumnWidth(dl, 0)) ListView_SetColumnWidth(dl, 0, nw);
+        }
         /* Room in the row for the longer of the two texts of Mark (UX review 13). */
         const wchar_t *all = T(L"Mark all new as seen"), *sel = T(L"Mark as seen");
         SetDlgItemTextW(dlg, IDC_DEL_ACK, wcslen(all) >= wcslen(sel) ? all : sel);
@@ -24225,6 +24295,7 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             SetFocus(GetDlgItem(dlg, IDC_PLACE_LABEL));
             SendDlgItemMessageW(dlg, IDC_PLACE_LABEL, EM_SETSEL, 0, -1);
         }
+        fit_dialog_text(dlg); /* the German words over the description were cut (U92) */
         return FALSE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_PLACE_ENCRYPT) {

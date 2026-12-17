@@ -74,6 +74,94 @@ has(mm, "rcWork", "WM_GETMINMAXINFO", "U82 (never more than the screen)")
 has(body("page_buttons_state"), "lv_sel_in_sight(CTL(ID_ENC_LIST))", "page_buttons_state", "U230")
 has(lp, "ListView_EnsureVisible(el, sel, FALSE);", "layout_pages", "U230")
 
+# U92: German and Spanish text whole in the dialogs' buttons, tick boxes
+# and labels. Each text of brodalf.rc, and the button texts set while the
+# dialog runs, is measured in English, German and Spanish (the .po files)
+# against its control, in dialog units: in a stand-in font (Liberation
+# Sans, Arial's widths) whose own average character width gives the unit,
+# as Windows does with the dialog's font. What does not fit must be one the
+# dialog grows to its text when it opens (fit_button_row, fit_right_button,
+# fit_dialog_text).
+has(body("fit_dialog_text"), "SetWindowLongW(c[i].h, GWL_STYLE, st | BS_MULTILINE);", "fit_dialog_text", "U92 (one-line tick boxes)")
+has(body("place_proc"), "fit_dialog_text(dlg);", "place_proc", "U92")
+has(body("deleted_proc"), 'ListView_GetStringWidth(dl, T(L"New"))', "deleted_proc", "U92 (the New column)")
+
+
+def po_table(text):
+    d = {}
+    for e in text.split("\n\n"):
+        m = re.search(r'^msgid ((?:".*"\n?)+)', e, re.M)
+        s = re.search(r'^msgstr(?:\[0\])? ((?:".*"\n?)+)', e, re.M)
+        if m and s:
+            mid = "".join(re.findall(r'"(.*)"', m.group(1))).replace('\\"', '"')
+            d[mid] = "".join(re.findall(r'"(.*)"', s.group(1))).replace('\\"', '"')
+    return d
+
+
+try:
+    from PIL import ImageFont
+    font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 12)
+except Exception as e:  # no stand-in font here: the rest is checked
+    font = None
+    print("U92: dialog widths not measured (%s)" % e)
+
+if font:
+    langs = {"de": po_table(read("gui", "lang", "de.po")), "es": po_table(read("gui", "lang", "es.po"))}
+
+    def width(t):
+        return font.getlength(t.replace("&", ""))
+
+    unit = (width("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") / 26 + 1) / 2 / 4
+    procs = dict(re.findall(r"MAKEINTRESOURCEW\((IDD_\w+)\), \w+, (\w+_proc)\)", main))
+
+    def fitted(dialog):
+        """The controls the dialog sizes to its text when it opens."""
+        b = body(procs[dialog]) if dialog in procs else ""
+        ids = set(re.findall(r"fit_right_button\(dlg, (\w+),", b))
+        for arr in re.findall(r"static const int row\[\] = \{([^}]*)\};\s*fit_button_row\(dlg, row", b):
+            ids.update(x.strip() for x in arr.split(","))
+        return ids, "fit_dialog_text(dlg)" in b
+
+    def check(dialog, cid, kind, text, w, h, multi):
+        ids, texts = fitted(dialog)
+        for lang in ("en", "de", "es"):
+            t = text if lang == "en" else langs[lang].get(text, text)
+            if kind == "button":
+                if width(t) / unit + 10 > w and cid not in ids:
+                    bad("U92: %s %s cut in %s: %r in %d units" % (dialog, cid, lang, t, w))
+            elif kind == "check":
+                lines = max(1, h // 9) if multi else 1
+                if width(t) / unit + 14 > w * lines and not texts:
+                    bad("U92: %s %s cut in %s: %r" % (dialog, cid, lang, t))
+            else:
+                lines = -(-int(width(t) / unit) // max(1, w - 3))
+                if lines * 8 > h + 1 and not texts:
+                    bad("U92: %s %s cut in %s: %r needs %d lines" % (dialog, cid, lang, t, lines))
+
+    for dm in re.finditer(r"^(IDD_\w+) DIALOGEX.*?\nBEGIN\n(.*?)\nEND", rc, re.S | re.M):
+        dialog = dm.group(1)
+        for line in dm.group(2).split("\n"):
+            m = re.match(r'\s*(PUSHBUTTON|DEFPUSHBUTTON|AUTOCHECKBOX|LTEXT)\s+"((?:[^"]|"")+)",\s*(-?\w+),\s*\d+,\s*\d+,\s*(\d+),\s*(\d+)(.*)', line)
+            if m:
+                kind = {"LTEXT": "text", "AUTOCHECKBOX": "check"}.get(m.group(1), "button")
+                check(dialog, m.group(3), kind, m.group(2).replace('""', '"'), int(m.group(4)), int(m.group(5)), "BS_MULTILINE" in m.group(6))
+                continue
+            m = re.match(r'\s*CONTROL\s+"((?:[^"]|"")+)",\s*(-?\w+),\s*"Button",\s*([^,]*),\s*\d+,\s*\d+,\s*(\d+),\s*(\d+)', line)
+            if m and "CHECKBOX" in m.group(3):
+                check(dialog, m.group(2), "check", m.group(1).replace('""', '"'), int(m.group(4)), int(m.group(5)), "BS_MULTILINE" in m.group(3))
+    # Button texts set while a dialog runs, with a drive named as in the report.
+    for dialog, cid, text, w in (("IDD_TABLE", "IDC_TABLE_OPEN", "Back up this version", 124),
+                                 ("IDD_TABLE", "IDC_TABLE_RESTORE", "Restore the good copy...", 160),
+                                 ("IDD_TABLE", "IDC_TABLE_RESTORE", "Restore the drive's copy...", 160),
+                                 ("IDD_RISK", "IDC_RISK_BACKUP", "Back up to %ls", 116),
+                                 ("IDD_RISK", "IDC_RISK_BACKUP", "Plug it in to back up", 116),
+                                 ("IDD_RISK", "IDC_RISK_BACKUP", "Set up another drive...", 116)):
+        ids, _ = fitted(dialog)
+        for lang in ("en", "de", "es"):
+            t = text if lang == "en" else langs[lang].get(text, text)
+            if width(t.replace("%ls", "Blau Seagate")) / unit + 10 > w and cid not in ids:
+                bad("U92: %s %s cut in %s: %r" % (dialog, cid, lang, t))
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

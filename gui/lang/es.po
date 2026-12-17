@@ -1765,7 +1765,7 @@ msgstr "Eso no es un lugar adicional para archivos destacados."
 msgid ""
 "Describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it is and where it is."
 msgstr ""
-"Describe este lugar con unas palabras, como «Carpeta de Dropbox del portátil», para saber más tarde qué es y dónde está."
+"Describe este lugar con unas palabras, como \"Carpeta de Dropbox del portátil\", para saber más tarde qué es y dónde está."
 
 #: gui/main.c:4208
 msgid "The limit cannot be negative."
@@ -2882,8 +2882,10 @@ msgstr[1] " %lld archivos no son nuevos: cada uno es igual que un archivo que ya
 
 #: gui/main.c:5356
 #, c-format
-msgid " %lld of the deleted files were never backed up."
-msgstr " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
+msgid " %lld of the deleted files was never backed up."
+msgid_plural " %lld of the deleted files were never backed up."
+msgstr[0] " %lld de los archivos eliminados nunca tuvo copia de seguridad."
+msgstr[1] " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
 
 #: gui/main.c:5357
 #, c-format
@@ -4371,7 +4373,7 @@ msgstr " · ubicación: %ls"
 msgid ""
 "Nothing to show yet. Add backup root... picks a folder to back up; its folders and files are then listed here, with the drives that hold their copies."
 msgstr ""
-"Aún no hay nada que mostrar. «Añadir carpeta de origen...» elige una carpeta para la copia de seguridad; después sus carpetas y archivos aparecen aquí, con las unidades que tienen sus copias."
+"Aún no hay nada que mostrar. \"Añadir carpeta de origen...\" elige una carpeta para la copia de seguridad; después sus carpetas y archivos aparecen aquí, con las unidades que tienen sus copias."
 
 #: gui/main.c:9125
 msgid ""
@@ -4693,9 +4695,9 @@ msgstr "Copias de la base de datos"
 
 #: gui/main.c:9403
 #, c-format
-msgid "%lld, %ls (one more at each backup; none is ever removed)"
+msgid "%lld (%ls; one more at each backup, none is ever removed)"
 msgstr ""
-"%lld, %ls (una más en cada copia de seguridad; nunca se elimina ninguna)"
+"%lld (%ls; una más en cada copia de seguridad, nunca se elimina ninguna)"
 
 #: gui/main.c:9407
 #, c-format
@@ -5087,7 +5089,7 @@ msgstr "Volumen"
 #: gui/main.c:9648
 #, c-format
 msgid "\"%ls\" (%ls, serial %ls)"
-msgstr "«%ls» (%ls, número de serie %ls)"
+msgstr "\"%ls\" (%ls, número de serie %ls)"
 
 #: gui/main.c:9659
 msgid "Sectors"
@@ -5763,7 +5765,7 @@ msgstr "Ningún archivo tiene aún una versión anterior en tus unidades."
 msgid ""
 "Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one. These files' older versions take the most space, most first (the top 200; \"Space they use\" is on all your drives together). To stop backing one up, pick it and choose Leave it out."
 msgstr ""
-"Cada cambio en un archivo añade una copia completa de él a tus unidades, y BRODALF nunca quita ninguna. Las versiones anteriores de estos archivos son las que más espacio ocupan, de mayor a menor (los 200 primeros; «Espacio que ocupan» suma todas tus unidades). Para dejar de copiar uno, elígelo y pulsa Excluir..."
+"Cada cambio en un archivo añade una copia completa de él a tus unidades, y BRODALF nunca quita ninguna. Las versiones anteriores de estos archivos son las que más espacio ocupan, de mayor a menor (los 200 primeros; \"Espacio que ocupan\" suma todas tus unidades). Para dejar de copiar uno, elígelo y pulsa Excluir..."
 
 #: gui/main.c:10907
 msgid ""
@@ -8786,7 +8788,7 @@ msgstr "Unidad de copia de seguridad"
 msgid ""
 "Another drive or extra place is already called \"%ls\". Give this one another name."
 msgstr ""
-"Otra unidad o lugar adicional ya se llama «%ls». Ponle otro nombre a esta."
+"Otra unidad o lugar adicional ya se llama \"%ls\". Ponle otro nombre a esta."
 
 #: gui/main.c:16840
 #, c-format
@@ -8911,8 +8913,10 @@ msgstr[1] ""
 "Se eliminaron de sus carpetas después de hacerles copia de seguridad. Vuelven tal como se vieron por última vez."
 
 #: gui/main.c:16994
-msgid "Restore them too"
-msgstr "Restaurarlos también"
+msgid "Restore it too"
+msgid_plural "Restore them too"
+msgstr[0] "Restaurarlo también"
+msgstr[1] "Restaurarlos también"
 
 #: gui/main.c:16994
 msgid "Only the files there now"
@@ -9200,10 +9204,10 @@ msgstr ""
 "Las carpetas de dentro conservan su estructura; no se sobrescribe nada de lo que haya allí."
 
 #: gui/main.c:17498
-msgid "Where should the deleted file go?"
-msgid_plural "Where should the deleted files go?"
-msgstr[0] "¿Adónde debe ir el archivo eliminado?"
-msgstr[1] "¿Adónde deben ir los archivos eliminados?"
+msgid "Where should the %lld deleted file go?"
+msgid_plural "Where should the %lld deleted files go?"
+msgstr[0] "¿Adónde debe ir el %lld archivo eliminado?"
+msgstr[1] "¿Adónde deben ir los %lld archivos eliminados?"
 
 #: gui/main.c:17574
 #, c-format
@@ -9940,7 +9944,7 @@ msgstr ""
 msgid ""
 "Another drive or extra place is already called \"%ls\", so %ls keeps its old name."
 msgstr ""
-"Otra unidad o lugar adicional ya se llama «%ls», así que %ls conserva su nombre anterior."
+"Otra unidad o lugar adicional ya se llama \"%ls\", así que %ls conserva su nombre anterior."
 
 #: gui/main.c:18829
 msgid "this place"
@@ -10161,13 +10165,13 @@ msgstr "BRODALF pregunta qué base de datos usar al iniciarse."
 msgid ""
 "BRODALF %ls\n"
 "\n"
-"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. It does nothing until you press a button.\n"
+"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. Apart from a scan when a database opens, it does nothing until you press a button.\n"
 "\n"
 "https://github.com/Phawx/BRODALF"
 msgstr ""
 "BRODALF %ls\n"
 "\n"
-"Lleva el control de qué se ha copiado de tus carpetas de origen, en qué unidad, y de si cada copia sigue en buen estado. No hace nada hasta que pulsas un botón.\n"
+"Lleva el control de qué se ha copiado de tus carpetas de origen, en qué unidad, y de si cada copia sigue en buen estado. Aparte de un análisis al abrir una base de datos, no hace nada hasta que pulsas un botón.\n"
 "\n"
 "https://github.com/Phawx/BRODALF"
 
@@ -10438,14 +10442,14 @@ msgstr "No hay archivos ni carpetas que coincidan."
 #: gui/main.c:19976
 #, c-format
 msgid "Nothing matches \"%ls\". Esc goes back to the folders."
-msgstr "Nada coincide con «%ls». Esc vuelve a las carpetas."
+msgstr "Nada coincide con \"%ls\". Esc vuelve a las carpetas."
 
 #: gui/main.c:19978
 #, c-format
 msgid ""
 "The first %d files and folders that match \"%ls\". Type more of the name to find fewer."
 msgstr ""
-"Los primeros %d archivos y carpetas que coinciden con «%ls». Escribe más del nombre para encontrar menos."
+"Los primeros %d archivos y carpetas que coinciden con \"%ls\". Escribe más del nombre para encontrar menos."
 
 #: gui/main.c:19980
 #, c-format
@@ -10454,9 +10458,9 @@ msgid ""
 msgid_plural ""
 "%d files and folders match \"%ls\". Select one to see where its copies are."
 msgstr[0] ""
-"%d archivo o carpeta coincide con «%ls». Selecciónalo para ver dónde están sus copias."
+"%d archivo o carpeta coincide con \"%ls\". Selecciónalo para ver dónde están sus copias."
 msgstr[1] ""
-"%d archivos y carpetas coinciden con «%ls». Selecciona uno para ver dónde están sus copias."
+"%d archivos y carpetas coinciden con \"%ls\". Selecciona uno para ver dónde están sus copias."
 
 #: gui/main.c:20070
 msgid "Searching..."
@@ -10854,14 +10858,20 @@ msgstr ""
 #: gui/main.c:21030
 #, c-format
 msgid ""
+"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet"
+msgid_plural ""
 "%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"
-msgstr ""
+msgstr[0] ""
+"%lld de tus %lld archivos (%ls) aún no tiene las %d copias en %d lugares que quieres"
+msgstr[1] ""
 "%lld de tus %lld archivos (%ls) aún no tienen las %d copias en %d lugares que quieres"
 
 #: gui/main.c:21032
 #, c-format
-msgid ", and %lld of them have no copy anywhere"
-msgstr ", y %lld de ellos no tienen ninguna copia"
+msgid ", and %lld of them has no copy anywhere"
+msgid_plural ", and %lld of them have no copy anywhere"
+msgstr[0] ", y %lld de ellos no tiene ninguna copia"
+msgstr[1] ", y %lld de ellos no tienen ninguna copia"
 
 #: gui/main.c:21036
 #, c-format
@@ -11270,7 +11280,7 @@ msgstr "Sin establecer"
 #: gui/main.c:21993
 msgid "Each kind of encryption needs one: Set a passphrase... above."
 msgstr ""
-"Cada tipo de cifrado necesita una: «Establecer una frase de contraseña...» arriba."
+"Cada tipo de cifrado necesita una: \"Establecer una frase de contraseña...\" arriba."
 
 #: gui/main.c:21995
 msgid "Set, entered for now"
@@ -11284,7 +11294,7 @@ msgstr "Establecida"
 msgid ""
 "BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it. The key your encrypted drives use is kept in this database, locked by the passphrase: you only need to remember the passphrase."
 msgstr ""
-"BRODALF puede cifrar y leer copias cifradas hasta que pulses «No guardar la frase de contraseña en memoria» o lo cierres. La clave que usan tus unidades cifradas se guarda en esta base de datos, bloqueada por la frase de contraseña: solo tienes que recordar la frase de contraseña."
+"BRODALF puede cifrar y leer copias cifradas hasta que pulses \"No guardar la frase de contraseña en memoria\" o lo cierres. La clave que usan tus unidades cifradas se guarda en esta base de datos, bloqueada por la frase de contraseña: solo tienes que recordar la frase de contraseña."
 
 #: gui/main.c:21999
 msgid ""
@@ -11308,7 +11318,7 @@ msgstr "Creada"
 msgid ""
 "It is on the recovery sheet, and opens your encrypted backups if the passphrase is ever forgotten. This encrypted database keeps it too, so Save the recovery sheet to print... can put the same key on a new sheet."
 msgstr ""
-"Está en la hoja de recuperación y abre tus copias de seguridad cifradas si alguna vez olvidas la frase de contraseña. Esta base de datos cifrada también la guarda, así que «Guardar la hoja de recuperación para imprimir...» puede poner la misma clave en una hoja nueva."
+"Está en la hoja de recuperación y abre tus copias de seguridad cifradas si alguna vez olvidas la frase de contraseña. Esta base de datos cifrada también la guarda, así que \"Guardar la hoja de recuperación para imprimir...\" puede poner la misma clave en una hoja nueva."
 
 #: gui/main.c:22007
 msgid ""
@@ -11320,7 +11330,7 @@ msgstr ""
 msgid ""
 "Without one, a forgotten passphrase means encrypted copies can never be read. Make a new recovery key... puts one on a recovery sheet to print."
 msgstr ""
-"Sin ella, si olvidas la frase de contraseña, las copias cifradas no se podrán leer nunca. «Crear una clave de recuperación nueva...» pone una en una hoja de recuperación para imprimir."
+"Sin ella, si olvidas la frase de contraseña, las copias cifradas no se podrán leer nunca. \"Crear una clave de recuperación nueva...\" pone una en una hoja de recuperación para imprimir."
 
 #: gui/main.c:22013
 msgid "This database file"
@@ -11336,13 +11346,13 @@ msgstr ""
 msgid ""
 "The list of your files and where their copies are. Tick Encrypt the database file above to encrypt it."
 msgstr ""
-"La lista de tus archivos y de dónde están sus copias. Marca «Cifrar el archivo de base de datos» arriba para cifrarlo."
+"La lista de tus archivos y de dónde están sus copias. Marca \"Cifrar el archivo de base de datos\" arriba para cifrarlo."
 
 #: gui/main.c:22016
 msgid ""
 "The list of your files and where their copies are. Set a passphrase first, then tick Encrypt the database file above to encrypt it."
 msgstr ""
-"La lista de tus archivos y de dónde están sus copias. Primero establece una frase de contraseña y luego marca «Cifrar el archivo de base de datos» arriba para cifrarlo."
+"La lista de tus archivos y de dónde están sus copias. Primero establece una frase de contraseña y luego marca \"Cifrar el archivo de base de datos\" arriba para cifrarlo."
 
 #: gui/main.c:22026
 msgid " (extra place)"
@@ -11378,7 +11388,7 @@ msgstr "Aún no hay unidades"
 msgid ""
 "Set up an encrypted drive... above sets up a drive with every copy on it encrypted."
 msgstr ""
-"«Configurar una unidad cifrada...» arriba configura una unidad con todas sus copias cifradas."
+"\"Configurar una unidad cifrada...\" arriba configura una unidad con todas sus copias cifradas."
 
 #: gui/main.c:22047
 msgid ""
@@ -11787,9 +11797,9 @@ msgstr "Copia de seguridad"
 #: gui/main.c:22754
 #, c-format
 msgid ""
-"Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Nothing is copied until you back up to it."
+"Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the database and of BRODALF); your starred files go there at the first backup to it."
 msgstr ""
-"Tus archivos destacados reciben una segunda copia, secundaria, en %ls. No es una de tus unidades de copia de seguridad: sus copias nunca cuentan para las copias deseadas. BRODALF solo copia archivos ahí, dentro de una carpeta BRODALF; la propia aplicación de esa carpeta se encarga de sincronizar, y BRODALF no se comunica con ningún servicio en la nube. No se copia nada hasta que hagas copia de seguridad ahí."
+"Tus archivos destacados reciben una segunda copia, secundaria, en %ls. No es una de tus unidades de copia de seguridad: sus copias nunca cuentan para las copias deseadas. BRODALF solo copia archivos ahí, dentro de una carpeta BRODALF; la propia aplicación de esa carpeta se encarga de sincronizar, y BRODALF no se comunica con ningún servicio en la nube. Al configurarla, BRODALF deja ahí sus propios archivos de inmediato (una copia de la base de datos y de BRODALF); tus archivos destacados llegan con la primera copia de seguridad ahí."
 
 #: gui/main.c:22765
 msgid ""
@@ -11801,7 +11811,7 @@ msgstr ""
 msgid ""
 "Each backup to it also puts a copy of the database and a copy of BRODALF there; they count against the size limit too. The database copy names every file in all your backup roots, not only the starred ones: tick Encrypt every copy there to keep it encrypted."
 msgstr ""
-"Cada copia de seguridad en él pone allí también una copia de la base de datos y una copia de BRODALF; también cuentan para el límite de tamaño. La copia de la base de datos nombra todos los archivos de todas tus carpetas de origen, no solo los destacados: marca «Cifrar todas las copias que haya allí» para que esté cifrada."
+"Cada copia de seguridad en él pone allí también una copia de la base de datos y una copia de BRODALF; también cuentan para el límite de tamaño. La copia de la base de datos nombra todos los archivos de todas tus carpetas de origen, no solo los destacados: marca \"Cifrar todas las copias que haya allí\" para que esté cifrada."
 
 #: gui/main.c:22782
 msgid "Enter the passphrase to encrypt the copies in the extra place."
@@ -11813,7 +11823,7 @@ msgstr ""
 msgid ""
 "Another drive or extra place is already called \"%ls\". Add the place again with another description."
 msgstr ""
-"Otra unidad o lugar adicional ya se llama «%ls». Vuelve a añadir el lugar con otra descripción."
+"Otra unidad o lugar adicional ya se llama \"%ls\". Vuelve a añadir el lugar con otra descripción."
 
 #: gui/main.c:22800
 msgid "Could not add the extra place."
@@ -13172,7 +13182,7 @@ msgstr "Impuestos 2025.pdf"
 msgid ""
 "Its copy is on a drive that is not plugged in: in grey under Copies on."
 msgstr ""
-"Su copia está en una unidad que no está conectada: en gris en «Copias en»."
+"Su copia está en una unidad que no está conectada: en gris en \"Copias en\"."
 
 #: gui/main.c:26911
 msgid "Thesis.docx"
@@ -14080,7 +14090,7 @@ msgstr "Una unidad conectada propone comprobar sus copias:"
 
 #: gui/brodalf.rc:45
 msgid "Check copies not checked lately reads:"
-msgstr "«Comprobar las copias no comprobadas últimamente» lee:"
+msgstr "\"Comprobar las copias no comprobadas últimamente\" lee:"
 
 #: gui/brodalf.rc:47
 msgid "Ask again about drives"

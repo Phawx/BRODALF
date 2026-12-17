@@ -888,7 +888,7 @@ static void test_new_pc_empty_folders(void)
     char *moved = bd_strdup(at("newpc/Documents-old-pc"));
     CHECK(bd_rename_noreplace(at("newpc/Documents"), moved) == 0);
     write_file(at("newpc/Documents/desktop.ini"), "[.ShellClassInfo]");
-    log_count lc = {"Another folder with the same name", 0};
+    log_count lc = {"or it is another folder with the same name", 0};
     REQUIRE_OK(bd_scan(cat, &ss, count_log, &lc), cat);
     CHECK(ss.files_deleted == 0); /* 0.11.0: 28 */
     CHECK(ss.roots_missing == 1 && ss.roots_emptied == 1);
@@ -1018,7 +1018,7 @@ static void test_same_path_other_files(void)
     CHECK(bd_rename_noreplace(at("same/Documents"), mine) == 0);
     make_files("same/Documents/other", 25, "theirs");
     write_file(at("same/Documents/f000.txt"), "someone else's f000");
-    log_count lc = {"Another folder with the same name", 0};
+    log_count lc = {"or it is another folder with the same name", 0};
     REQUIRE_OK(bd_scan(cat, &ss, count_log, &lc), cat);
     CHECK(ss.files_deleted == 0); /* 0.12.0: 19 */
     CHECK(ss.roots_missing == 1 && ss.roots_emptied == 1);

@@ -174,7 +174,7 @@ if free * 2 <= 1048576:
                   out=["1 file (", "did not fit", "so it waits for another drive"], no_out="they wait")
     o, _ = expect(None, "11: drives, no files fit", "drives", cat,
                   out=["no files fit on it:", "less than the", "kept free for the database",
-                       "set up a bigger drive or free some space on it"],
+                       "use a bigger drive, or, if your database is small, keep less free"],
                   no_out="room for about")
     # Kept free: a little less than is free. Almost full, before no file fits.
     free = free_mb(da)

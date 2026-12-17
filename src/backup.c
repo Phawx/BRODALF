@@ -3917,6 +3917,10 @@ static const char *dest_error_text(int e, char *buf, size_t cap)
     case EFBIG: return "the file is too big for that disk's file system";
     case ENAMETOOLONG: return "the path there is too long";
     case EIO: return "the disk gave an error";
+    /* A drive unplugged as it was written to (full pass 0.23.0, U52). */
+    case ENOENT:
+    case ENODEV:
+    case ENXIO: return "the folder it goes in is not there: the drive may have been unplugged";
     case 0: return "the system did not say why";
     default: snprintf(buf, cap, "the system gave error %d", e); return buf;
     }

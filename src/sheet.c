@@ -276,7 +276,9 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     put_html(f, bd_version());
     fputs(" or newer, from https://github.com/Phawx/BRODALF/releases</li>"
           "<li>Plug in one of the drives below. The one backed up to most recently is best.</li>"
-          "<li>On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> It copies the "
+          "<li>On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> (in German "
+          "<b>Datei &gt; Datenbank von einem Sicherungslaufwerk zur&uuml;ckholen...</b>, in Spanish <b>Archivo &gt; Recuperar "
+          "la base de datos de una unidad de copia de seguridad...</b>). It copies the "
           "database from the drive, then finds your files on every drive you plug in. On any computer, the command "
           "line does the same: <b>brodalf-cli recover &lt;the drive's folder&gt; &lt;new database file&gt;</b>, then "
           "<b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; --drive &lt;the drive's folder&gt;</b>.</li>",

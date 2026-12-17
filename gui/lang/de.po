@@ -959,7 +959,7 @@ msgstr "Testdateien eines früheren Laufwerkstests wurden entfernt: %ls."
 #: gui/main.c:3906
 #, c-format
 msgid "Writing %ls of test data (test files: %ls) to %ls"
-msgstr "%ls Testdaten (Testdateien: %ls) werden auf %ls geschrieben"
+msgstr "%ls Testdaten (Anzahl der Testdateien: %ls) werden auf %ls geschrieben"
 
 #: gui/main.c:3907
 #, c-format
@@ -979,12 +979,12 @@ msgstr ""
 msgid ""
 "Test data written: %ls (test files: %ls). Unplug the drive, plug it in again and read it back."
 msgstr ""
-"Testdaten geschrieben: %ls (Testdateien: %ls). Ziehen Sie das Laufwerk ab, stecken Sie es wieder an und lesen Sie die Testdaten zurück."
+"Testdaten geschrieben: %ls (Anzahl der Testdateien: %ls). Ziehen Sie das Laufwerk ab, stecken Sie es wieder an und lesen Sie die Testdaten zurück."
 
 #: gui/main.c:3912
 #, c-format
 msgid "Reading back %ls of test data (test files: %ls)"
-msgstr "%ls Testdaten werden zurückgelesen (Testdateien: %ls)"
+msgstr "%ls Testdaten werden zurückgelesen (Anzahl der Testdateien: %ls)"
 
 #: gui/main.c:3914
 #, c-format
@@ -2904,8 +2904,10 @@ msgstr[1] " %lld Dateien sind nicht neu: Jede gleicht einer schon gesicherten Da
 
 #: gui/main.c:5356
 #, c-format
-msgid " %lld of the deleted files were never backed up."
-msgstr " %lld der gelöschten Dateien wurden nie gesichert."
+msgid " %lld of the deleted files was never backed up."
+msgid_plural " %lld of the deleted files were never backed up."
+msgstr[0] " %lld der gelöschten Dateien wurde nie gesichert."
+msgstr[1] " %lld der gelöschten Dateien wurden nie gesichert."
 
 #: gui/main.c:5357
 #, c-format
@@ -4725,8 +4727,8 @@ msgstr "Kopien der Datenbank"
 
 #: gui/main.c:9403
 #, c-format
-msgid "%lld, %ls (one more at each backup; none is ever removed)"
-msgstr "%lld, %ls (eine mehr bei jeder Sicherung; keine wird je entfernt)"
+msgid "%lld (%ls; one more at each backup, none is ever removed)"
+msgstr "%lld (%ls; eine mehr bei jeder Sicherung, keine wird je entfernt)"
 
 #: gui/main.c:9407
 #, c-format
@@ -5584,7 +5586,7 @@ msgstr ""
 #, c-format
 msgid "All %ls files have at least %d copies in %d different places."
 msgstr ""
-"Alle %ls Dateien haben mindestens %d Kopien an %d verschiedenen Orten."
+"Alle %ls Dateien haben mindestens %d Kopien an %d getrennten Orten."
 
 #: gui/main.c:10517
 #, c-format
@@ -5593,9 +5595,9 @@ msgid ""
 msgid_plural ""
 "%ls of %ls files (%ls) have fewer than %d copies in %d different places."
 msgstr[0] ""
-"%ls von %ls Dateien (%ls) hat weniger als %d Kopien an %d verschiedenen Orten."
+"%ls von %ls Dateien (%ls) hat weniger als %d Kopien an %d getrennten Orten."
 msgstr[1] ""
-"%ls von %ls Dateien (%ls) haben weniger als %d Kopien an %d verschiedenen Orten."
+"%ls von %ls Dateien (%ls) haben weniger als %d Kopien an %d getrennten Orten."
 
 #: gui/main.c:10522
 #, c-format
@@ -8943,8 +8945,10 @@ msgstr[1] ""
 "Sie wurden aus ihren Ordnern gelöscht, nachdem sie gesichert worden waren. Sie kommen so zurück, wie sie zuletzt gesehen wurden."
 
 #: gui/main.c:16994
-msgid "Restore them too"
-msgstr "Auch diese wiederherstellen"
+msgid "Restore it too"
+msgid_plural "Restore them too"
+msgstr[0] "Auch diese wiederherstellen"
+msgstr[1] "Auch diese wiederherstellen"
 
 #: gui/main.c:16994
 msgid "Only the files there now"
@@ -9232,10 +9236,10 @@ msgstr ""
 "Ordner darin behalten ihre Struktur; dort wird nichts überschrieben."
 
 #: gui/main.c:17498
-msgid "Where should the deleted file go?"
-msgid_plural "Where should the deleted files go?"
-msgstr[0] "Wohin soll die gelöschte Datei?"
-msgstr[1] "Wohin sollen die gelöschten Dateien?"
+msgid "Where should the %lld deleted file go?"
+msgid_plural "Where should the %lld deleted files go?"
+msgstr[0] "Wohin soll die %lld gelöschte Datei?"
+msgstr[1] "Wohin sollen die %lld gelöschten Dateien?"
 
 #: gui/main.c:17574
 #, c-format
@@ -9664,7 +9668,7 @@ msgstr "&Beschädigte Dateien (von der Schadensprüfung gefunden)..."
 
 #: gui/main.c:18426
 msgid "Files that were in &use at the last scan..."
-msgstr "B&eim letzten Scan verwendete Dateien..."
+msgstr "B&eim letzten Scan von anderen Programmen geöffnete Dateien..."
 
 #: gui/main.c:18427
 msgid "Files t&he last restore left alone..."
@@ -10195,13 +10199,13 @@ msgstr "BRODALF fragt beim Start, welche Datenbank verwendet werden soll."
 msgid ""
 "BRODALF %ls\n"
 "\n"
-"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. It does nothing until you press a button.\n"
+"Keeps track of what has been backed up from your backup roots, and to which drive, and whether each copy is still good. Apart from a scan when a database opens, it does nothing until you press a button.\n"
 "\n"
 "https://github.com/Phawx/BRODALF"
 msgstr ""
 "BRODALF %ls\n"
 "\n"
-"Behält im Blick, was aus Ihren Quellordnern gesichert wurde, auf welches Laufwerk und ob jede Kopie noch gut ist. Es tut nichts, solange Sie keine Schaltfläche drücken.\n"
+"Behält im Blick, was aus Ihren Quellordnern gesichert wurde, auf welches Laufwerk und ob jede Kopie noch gut ist. Abgesehen von einem Scan beim Öffnen einer Datenbank tut es nichts, solange Sie keine Schaltfläche drücken.\n"
 "\n"
 "https://github.com/Phawx/BRODALF"
 
@@ -10888,14 +10892,20 @@ msgstr ""
 #: gui/main.c:21030
 #, c-format
 msgid ""
+"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet"
+msgid_plural ""
 "%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"
-msgstr ""
+msgstr[0] ""
+"%lld Ihrer %lld Dateien (%ls) hat noch nicht die gewünschten %d Kopien an %d Orten"
+msgstr[1] ""
 "%lld Ihrer %lld Dateien (%ls) haben noch nicht die gewünschten %d Kopien an %d Orten"
 
 #: gui/main.c:21032
 #, c-format
-msgid ", and %lld of them have no copy anywhere"
-msgstr ", und %lld davon haben nirgends eine Kopie"
+msgid ", and %lld of them has no copy anywhere"
+msgid_plural ", and %lld of them have no copy anywhere"
+msgstr[0] ", und %lld davon hat nirgends eine Kopie"
+msgstr[1] ", und %lld davon haben nirgends eine Kopie"
 
 #: gui/main.c:21036
 #, c-format
@@ -11824,9 +11834,9 @@ msgstr "Sicherung"
 #: gui/main.c:22754
 #, c-format
 msgid ""
-"Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Nothing is copied until you back up to it."
+"Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the database and of BRODALF); your starred files go there at the first backup to it."
 msgstr ""
-"Ihre Dateien mit Stern erhalten eine zweite, nachrangige Kopie in %ls. Dies ist keines Ihrer Sicherungslaufwerke: Die Kopien dort zählen nie zu den gewünschten vollständigen Kopien. BRODALF kopiert nur Dateien hinein, in einen BRODALF-Ordner; das Synchronisieren übernimmt die App dieses Ordners, und BRODALF kommuniziert mit keinem Cloud-Dienst. Kopiert wird erst, wenn Sie dorthin sichern."
+"Ihre Dateien mit Stern erhalten eine zweite, nachrangige Kopie in %ls. Dies ist keines Ihrer Sicherungslaufwerke: Die Kopien dort zählen nie zu den gewünschten vollständigen Kopien. BRODALF kopiert nur Dateien hinein, in einen BRODALF-Ordner; das Synchronisieren übernimmt die App dieses Ordners, und BRODALF kommuniziert mit keinem Cloud-Dienst. Beim Einrichten legt BRODALF sofort seine eigenen Dateien dort ab (eine Kopie der Datenbank und von BRODALF); Ihre Dateien mit Stern kommen bei der ersten Sicherung dorthin."
 
 #: gui/main.c:22765
 msgid ""
@@ -12092,7 +12102,7 @@ msgstr "Defekt, jetzt angeschlossen"
 
 #: gui/main.c:23454
 msgid "Lost, now plugged in"
-msgstr "Verloren, jetzt angeschlossen"
+msgstr "Verloren, wieder da"
 
 #: gui/main.c:23455
 msgid "Broken: not counted"
@@ -12134,7 +12144,7 @@ msgstr "Laufwerkstest nicht bestanden"
 
 #: gui/main.c:23488
 msgid "Test data to read back"
-msgstr "Testdaten noch zurückzulesen"
+msgstr "Test: noch zurücklesen"
 
 #: gui/main.c:23493
 msgid "Test not finished"

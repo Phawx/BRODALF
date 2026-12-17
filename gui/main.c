@@ -4354,6 +4354,21 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "folder can be in only one backup root. Stop backing up %p first, or choose another folder",
      N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A "
         L"folder can be in only one backup root. Stop backing up %ls first, or choose another folder.")},
+    {"%p is inside %p, a backup root that is stopped: a folder can be in only one backup root. To back it up, back "
+     "that root up again (root-resume), or choose another folder",
+     N_(L"%ls is inside %ls, a backup root that is no longer backed up. A folder can be in only one backup root. To back "
+        L"it up, start backing up that root again, or choose another folder."), 0},
+    {"%p is inside %p, a backup root that is stopped, though by another path (a link or a mapped drive): a folder can "
+     "be in only one backup root. To back it up, back that root up again (root-resume), or choose another folder",
+     N_(L"%ls is inside %ls, a backup root that is no longer backed up, though by another path (a link or a mapped "
+        L"drive). A folder can be in only one backup root. To back it up, start backing up that root again, or choose "
+        L"another folder."), 0},
+    {"%p holds %p, a backup root that is stopped: a folder can be in only one backup root",
+     N_(L"%ls holds %ls, a backup root that is no longer backed up. A folder can be in only one backup root."), 0},
+    {"%p holds %p, a backup root that is stopped, though by another path (a link or a mapped drive): a folder can be in "
+     "only one backup root",
+     N_(L"%ls holds %ls, a backup root that is no longer backed up, though by another path (a link or a mapped drive). "
+        L"A folder can be in only one backup root."), 0},
     {"%p is the backup root %p itself, so it cannot be a backup drive: its copies would be lost with the files they "
      "back up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up",
      N_(L"%ls is the backup root %ls itself, so it cannot be a backup drive: its copies would be lost with the files "
@@ -15916,14 +15931,24 @@ typedef struct {
     wchar_t text[MAX_PATH * 4 + 200];
 } inside_ctx;
 
+static int stopped_cb(void *ctx, const bd_source_info *info)
+{
+    int64_t *r = ctx;
+    if (info->source_id != r[0]) return 0;
+    r[1] = !info->active;
+    return 1;
+}
+
 static int inside_cb(void *ctx, int64_t id, const char *path)
 {
     inside_ctx *c = ctx;
-    (void)id;
     if (c->n < 4) {
+        /* A root inside it that is stopped is taken in too (U119). */
+        int64_t r[2] = {id, 0};
+        bd_list_sources(g_cat, stopped_cb, r);
         wchar_t *w = widen(path);
         size_t len = wcslen(c->text);
-        swprintf(c->text + len, COUNT_OF(c->text) - len, L"\n%ls", w ? w : L"");
+        swprintf(c->text + len, COUNT_OF(c->text) - len, L"\n%ls%ls", w ? w : L"", r[1] ? T(L" (no longer backed up)") : L"");
         free(w);
     }
     c->n++;

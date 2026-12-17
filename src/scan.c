@@ -179,8 +179,10 @@ static int keys_inside(const root_keys *in, const root_keys *out)
  * would have its files scanned and backed up twice, under two names. That
  * holds however the folder is reached: by another spelling, through a
  * link, or by a mapped drive letter and its network path. Roots that are
- * stopped (active 0) are not scanned and do not count, and with nesting 0
- * (for a stopped root) only another root that is this folder does. *same
+ * stopped (active 0) are not scanned and do not count with nesting 1;
+ * with nesting 2 (a folder added or moved, U119) they do, as it could not
+ * be resumed after; with nesting 0 (for a stopped root) only another root
+ * that is this folder counts. *same
  * gets the id of a root that is this very folder (any root, stopped or
  * not), or 0. BD_OK, or BD_ERR_EXISTS with a message naming the root in
  * the way. */
@@ -212,6 +214,15 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
                         "%s holds %s, which is already a backup root%s: a folder can be in only one backup root."
                         " Stop backing up %s first, or choose another folder",
                         path, other, how, other);
+        } else if (nesting == 2 && keys_inside(&k, &o)) {
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        "%s is inside %s, a backup root that is stopped%s: a folder can be in only one backup root. To "
+                        "back it up, back that root up again (root-resume), or choose another folder",
+                        path, other, how);
+        } else if (nesting == 2 && keys_inside(&o, &k)) {
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        "%s holds %s, a backup root that is stopped%s: a folder can be in only one backup root",
+                        path, other, how);
         }
         keys_free(&o);
     }
@@ -307,7 +318,16 @@ bd_status bd_source_add(bd_catalog *cat, const char *folder, int64_t *out_id)
     return bd_source_add_ex(cat, folder, out_id, NULL);
 }
 
+static bd_status source_add(bd_catalog *cat, const char *folder, int64_t *out_id, int *is_new, int nesting);
+
 bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_id, int *is_new)
+{
+    return source_add(cat, folder, out_id, is_new, 2);
+}
+
+/* nesting: as bd_root_check's; 1 when the roots inside it are being taken
+ * in (bd_source_add_holding has just stopped them). */
+static bd_status source_add(bd_catalog *cat, const char *folder, int64_t *out_id, int *is_new, int nesting)
 {
     if (is_new) *is_new = 0;
     bd_stat_t st;
@@ -340,7 +360,7 @@ bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_id,
     sqlite3_finalize(q);
 
     int64_t same = 0;
-    bd_status overlap = bd_root_check(cat, path, 0, 1, &same);
+    bd_status overlap = bd_root_check(cat, path, 0, nesting, &same);
     if (overlap == BD_OK && same) {
         if (out_id) *out_id = same;
         free(path);
@@ -439,7 +459,7 @@ static char *last_names(const char *path, int n)
     return out;
 }
 
-/* The backup roots that are backed up (active) inside path, a full path
+/* The backup roots inside path, backed up or stopped (U119), a full path
  * as root_path gives it, with each one's place in it. *by_link (may be
  * NULL) gets 1 when one is inside it only another way (a link or a mapped
  * drive): its place cannot be told. */
@@ -451,7 +471,7 @@ static bd_status roots_inside(bd_catalog *cat, const char *path, inner_root **ou
     root_keys k;
     if (!keys_of(path, &k)) return BD_ERR_NOMEM;
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id, path FROM sources WHERE active<>0 ORDER BY id", -1, &q, NULL) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, path FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK) {
         keys_free(&k);
         return bd_fail_db(cat, "source lookup");
     }
@@ -712,7 +732,7 @@ bd_status bd_source_add_holding(bd_catalog *cat, const char *folder, int64_t *ou
         if (exec_ids(cat, "UPDATE sources SET active=0 WHERE id=?", in[i].id, 0) != 0) s = bd_fail_db(cat, "add source");
     int64_t id = 0;
     int is_new = 0;
-    if (s == BD_OK) s = bd_source_add_ex(cat, folder, &id, &is_new);
+    if (s == BD_OK) s = source_add(cat, folder, &id, &is_new, 1);
     if (s == BD_OK && !is_new) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", folder);
     for (int i = 0; s == BD_OK && i < n; i++) s = take_in(cat, id, &in[i]);
     inner_free(in, n);

@@ -50,7 +50,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     /* No other root may be this folder, however it is reached, and a root
      * that is backed up may not end up inside another or holding one. */
     int64_t same = 0;
-    if (s == BD_OK) s = bd_root_check(cat, path, source_id, active, &same);
+    if (s == BD_OK) s = bd_root_check(cat, path, source_id, active ? 2 : 0, &same);
     if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
 
     if (s == BD_OK) {

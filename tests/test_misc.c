@@ -805,11 +805,18 @@ static void test_nested_roots(void)
     CHECK(id == c);
     bd_test_fold_case = 0;
 
-    /* A stopped root does not count, but cannot start again while a root
-     * inside it is backed up. */
+    /* A stopped root counts too (U119): a folder inside it is not added,
+     * as the stopped root could not start again after. */
     REQUIRE_OK(bd_source_set_active(cat, a, 0), cat);
     int64_t b = 0;
-    REQUIRE_OK(bd_source_add(cat, at("src/A/B"), &b), cat);
+    CHECK(bd_source_add(cat, at("src/A/B"), &b) == BD_ERR_EXISTS);
+    CHECK(strstr(bd_catalog_error(cat), at("src/A")) != NULL && strstr(bd_catalog_error(cat), "stopped") != NULL);
+    /* One added that way before: the stopped root cannot start again while
+     * the root inside it is backed up. */
+    char sql[1400];
+    snprintf(sql, sizeof(sql), "INSERT INTO sources(path, name, added_ms) VALUES('%s', 'B', 0)", at("src/A/B"));
+    CHECK(sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK);
+    b = sqlite3_last_insert_rowid(cat->db);
     CHECK(b != a);
     CHECK(bd_source_set_active(cat, a, 1) == BD_ERR_EXISTS);
     CHECK(strstr(bd_catalog_error(cat), at("src/A/B")) != NULL);

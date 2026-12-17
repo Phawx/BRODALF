@@ -320,6 +320,20 @@ os.rename(disk, disk + " away")
 expect(0, "u205: unplugged waits", "scan", cat, out="waits for")
 os.rename(disk + " away", disk)
 
+# U119: a folder inside a stopped root, or holding one, is not added, and no
+# root is moved there; the stopped root is named.
+base, src, cat, drive = setup("u119", {"Fotos/a.jpg": "a", "b.txt": "b"})
+other = os.path.join(base, "Other")
+write(os.path.join(other, "c.txt"), "c")
+expect(0, "u119: add Other", "add", cat, other)
+expect(0, "u119: stop R", "root-stop", cat, "R")
+expect(1, "u119: add inside a stopped root", "add", cat, os.path.join(src, "Fotos"), err=["a backup root that is stopped", src])
+os.makedirs(os.path.join(src, "Neu"))
+expect(1, "u119: root-move into a stopped root", "root-move", cat, "Other", os.path.join(src, "Neu"),
+       err="a backup root that is stopped")
+expect(1, "u119: add holding a stopped root", "add", cat, base, err=["a backup root that is stopped", "--take-in"])
+expect(0, "u119: R can be resumed", "root-resume", cat, "R")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

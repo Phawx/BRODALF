@@ -307,7 +307,7 @@ endif()
 # ---- Older versions and the space they use ------------------------------------
 run(0 "old versions" old-versions "${cat}")
 has("old versions" "src/a.txt: 1 older version use")
-has("old versions" "skip ${cat} --root ROOT --add")
+has("old versions" "skip ${cat} --root src --add /a.txt")
 run(0 "old versions as JSON" old-versions "${cat}" --json)
 has("old versions as JSON" "\"old_versions\":1")
 

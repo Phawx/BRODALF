@@ -430,7 +430,7 @@ if want("U67"):
     db, base = fresh("u67", files=1)
     src = os.path.join(base, "src")
     for i in range(1500):
-        write(os.path.join(src, "mail-%04d.eml" % i), "x" * 2000)
+        write(os.path.join(src, "mail-%04d.eml" % i), "x" * 65536)
     write(os.path.join(src, "\u6587\u4ef6\u540d\u5b57\u5f88\u957f\u7684\u4e00\u4e2a\u6587\u4ef6-%s.txt" % ("\u6c49" * 30)), "y" * 100)
     expect(0, "U67: scan", "scan", db)
     d = folder(base, "d")

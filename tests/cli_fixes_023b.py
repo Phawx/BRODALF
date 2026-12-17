@@ -408,6 +408,37 @@ if want("U50"):
     SPACE.clear()
 
 
+# ---- U19: a file with holes is weighed by its data on plain drives that keep holes -----------------
+if want("U19"):
+    base = os.path.join(WORK, "u19")
+    src = os.path.join(base, "R")
+    os.makedirs(src)
+    vm = os.path.join(src, "vm.img")
+    with open(vm, "wb") as f:  # 40 MB long, 2 MB of data: the rest is a hole
+        f.write(os.urandom(2 * MB))
+        f.truncate(40 * MB)
+    db = os.path.join(base, "c.brodalf")
+    PW = {"BRODALF_PASSPHRASE": "u19 test passphrase", "BRODALF_NEW_PASSPHRASE": "u19 test passphrase"}
+    expect(0, "U19: new", "new", db, src)
+    expect(0, "U19: scan", "scan", db)
+    expect(0, "U19: keep 1 MB free", "option", db, "reserve_mb", "1")
+    expect(0, "U19: goal of one copy", "target", db, "1")
+    expect(0, "U19: passphrase", "passphrase", db, env=PW)
+    pl, en = folder(base, "P"), folder(base, "E")
+    SPACE[pl] = SPACE[en] = 20 * MB  # each drive smaller than the file's length, bigger than its data
+    expect(0, "U19: plain drive", "drive", db, pl, "Plain")
+    expect(0, "U19: encrypted drive", "drive", db, en, "Sealed", "--encrypt", env=PW)
+    j = json_out("need", db)
+    h = (j or {}).get("plug_in") or {}
+    if h.get("drive") != "Plain" or not h.get("fits"):
+        bad("U19: need should name Plain, with room for the file: %r" % j)
+    o, e = expect(None, "U19: the encrypted drive cannot take it", "backup", db, "Sealed", env=PW,
+                  no_any=["bigger than every backup drive", "brodalf skip"])
+    expect(None, "U19: the plain drive takes it", "backup", db, "Plain", no_any="bigger than every backup drive")
+    expect(0, "U19: nothing short after it", "need", db)
+    SPACE.clear()
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

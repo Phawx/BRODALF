@@ -2449,7 +2449,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     continue;
                 }
                 if (fit == DRIVE_FULL) {
-                    if (biggest > 0 && room > biggest) {
+                    /* Weighed at the least it takes on any drive: its data
+                     * alone, holes left out, for a plain copy of a file with
+                     * holes (critique 0.23.0, U19). */
+                    int64_t least = !it->encrypt && it->data_bytes >= 0 && it->data_bytes < room ? it->data_bytes : room;
+                    if (biggest > 0 && least > biggest) {
                         /* No drive you have could take it. */
                         if (stats[k].files_bigger_than_drives < 20)
                             bd_logf(log, log_ctx, "%s is bigger than every backup drive you have: leave it out, or back it up to a bigger drive", it->rel);

@@ -5292,10 +5292,12 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     }
     if (bs->files_bigger_than_drives) {
         human_bytes(bs->bytes_bigger_than_drives, size, sizeof(size));
-        printf("of those, %lld file%s (%s) %s bigger than every backup drive you have: leave %s out (brodalf skip), or back %s up to a bigger drive\n",
+        /* The command spelled out (critique 0.23.0, U19). */
+        printf("of those, %lld file%s (%s) %s bigger than every backup drive you have: %s for a bigger drive\n"
+               "(to leave %s out of backups instead: brodalf-cli skip %s --add PATTERN)\n",
                (long long)bs->files_bigger_than_drives, bs->files_bigger_than_drives == 1 ? "" : "s", size,
-               bs->files_bigger_than_drives == 1 ? "is" : "are", bs->files_bigger_than_drives == 1 ? "it" : "them",
-               bs->files_bigger_than_drives == 1 ? "it" : "them");
+               bs->files_bigger_than_drives == 1 ? "is" : "are", bs->files_bigger_than_drives == 1 ? "it waits" : "they wait",
+               bs->files_bigger_than_drives == 1 ? "it" : "them", CATT("<database>"));
     }
     if (bs->files_need_passphrase)
         printf("%lld file%s in folders set to be encrypted wait%s for the passphrase: back up again with it to copy %s\n",

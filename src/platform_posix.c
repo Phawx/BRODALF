@@ -28,13 +28,13 @@
 #include <sys/random.h>
 #endif
 
+/* A path as the system takes it. Here a backslash is a character like any
+ * other, which a file's name may hold ("a\b.txt" is one file): taken for
+ * a folder separator it read the wrong file, and wrote copies and restores
+ * outside their folders (full pass 0.23.0, U165). */
 static char *dup_native(const char *path)
 {
-    char *p = strdup(path);
-    if (!p) return NULL;
-    for (char *s = p; *s; s++)
-        if (*s == '\\') *s = '/';
-    return p;
+    return strdup(path);
 }
 
 /* Why the last call failed, never 0. */

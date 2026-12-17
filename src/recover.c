@@ -758,8 +758,12 @@ int bd_stored_path_safe_as(const char *rel, int windows)
 {
     if (!rel || !*rel || rel[0] == '/') return 0; /* empty, or absolute */
     const char *part = rel;
+    /* A backslash ends a part too, on every system: a database made
+     * elsewhere, or damaged, may hold "..\x", which Windows, and any copy
+     * restored there, reads as a step out (U165). On Windows it is refused
+     * outright, below. */
     for (const char *p = rel;; p++) {
-        if (*p == '/' || *p == '\0') {
+        if (*p == '/' || *p == '\0' || (!windows && *p == '\\')) {
             size_t n = (size_t)(p - part);
             if (n == 0) return 0; /* an empty part: "a//b", or a slash at the end */
             if ((n == 1 && part[0] == '.') || (n == 2 && part[0] == '.' && part[1] == '.')) return 0;

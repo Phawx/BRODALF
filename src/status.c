@@ -314,6 +314,15 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
     bd_stat_t pst;
     int there = bd_stat_ex(path, &pst);
     if (there == 0 && pst.is_dir) return bd_fail(cat, BD_ERR_INVALID, "%s is a folder: give the file list a file name", path);
+    /* On a drive that needs a check (bd_needs_check) nothing there is
+     * written over: on FAT and exFAT a file there may share its space on
+     * the disk with another name, which writing over it would spoil. */
+    int check = bd_needs_check(path) == 1;
+    if (check && there != 1)
+        return bd_fail(cat, BD_ERR_IO,
+                       "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name "
+                       "or place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
+                       path);
     /* A file there is written over only when the person said so (U04). */
     if (there == 0 && !replace)
         return bd_fail(cat, BD_ERR_EXISTS, "%s is already there: give another file name (nothing was written)", path);
@@ -339,17 +348,6 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t 
                            " ORDER BY s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files");
-    /* On a drive that needs a check (bd_needs_check) nothing there is
-     * written over: on FAT and exFAT a file there may share its space on
-     * the disk with another name, which writing over it would spoil. */
-    int check = bd_needs_check(path) == 1;
-    if (check && there != 1) {
-        sqlite3_finalize(q);
-        return bd_fail(cat, BD_ERR_IO,
-                       "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name "
-                       "or place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
-                       path);
-    }
     /* Written whole to a file of its own beside path, then renamed over
      * it: a disk that fills part way, or a power cut, leaves a file that
      * was there as it was (U04). */

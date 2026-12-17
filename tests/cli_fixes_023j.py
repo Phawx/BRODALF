@@ -6,6 +6,8 @@ Run as  cli_fixes_023j.py <brodalf-cli> <empty work folder> <fail_io.so> [Uxx ..
 (POSIX only; tests/fail_io.c makes chosen writes fail as on a full disk;
 the U numbers run only those blocks).
 """
+import csv
+import io
 import json
 import os
 import pty
@@ -110,8 +112,8 @@ if want("U04"):
     os.symlink(db, link)
     expect(1, "U04: export over a link to the database", "export", db, link, err="the database or one of its own files")
     os.link(db, os.path.join(b, "hard.csv"))
-    expect(1, "U04: export over a hard link to the database", "export", db, os.path.join(b, "hard.csv"),
-           err="the database or one of its own files")
+    # (U102: a database with a hard link is not opened at all.)
+    expect(1, "U04: export over a hard link to the database", "export", db, os.path.join(b, "hard.csv"))
     os.remove(os.path.join(b, "hard.csv"))
     other = os.path.join(b, "other.brodalf")
     expect(1, "U04: export to a name ending in .brodalf", "export", db, other, err="another name")
@@ -249,6 +251,62 @@ if want("U102"):
         bad("U102: a database with a hard link was changed")
     os.remove(hard)
     expect(0, "U102: opens once the second name is gone", "status", db)
+
+
+def files_under(top):
+    found = set()
+    for d, _, fs in os.walk(top):
+        for f in fs:
+            found.add(os.path.join(d, f))
+    return found
+
+
+# ---- U165: a backslash in a name is a character, not a folder separator -----------------
+if want("U165"):
+    b = base_of("u165")
+    root = os.path.join(b, "l1", "l2", "Docs")
+    write(os.path.join(root, "a", "b.txt"), "with a slash\n")
+    write(os.path.join(root, "a\\b.txt"), "with a backslash, longer\n")
+    write(os.path.join(root, "..\\..\\esc.txt"), "")
+    write(os.path.join(b, "l1", "esc.txt"), "OUTSIDE THE ROOT, NEVER READ\n")
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "U165: new", "new", db, root)
+    expect(0, "U165: scan", "scan", db, out="3 new")
+    listed = os.path.join(b, "list.csv")
+    expect(0, "U165: export", "export", db, listed)
+    text = read(listed, "rb").decode("utf-8-sig")
+    rows = {r[1]: r for r in csv.reader(io.StringIO(text))}
+    for name, size in (("a/b.txt", 13), ("a\\b.txt", 25), ("..\\..\\esc.txt", 0)):
+        if name not in rows or rows[name][2] != str(size):
+            bad("U165: %s not recorded with its own size %d:\n%s" % (name, size, text))
+    d = os.path.join(b, "drive")
+    os.makedirs(d)
+    expect(0, "U165: drive", "drive", db, d, "Dee")
+    before = files_under(b)
+    expect(2, "U165: backup", "backup", db, "Dee", any_="could lead outside its folder", no_any="appeared")
+    ids = [x for x in os.listdir(os.path.join(d, "BRODALF")) if os.path.isdir(os.path.join(d, "BRODALF", x))]
+    own = os.path.join(d, "BRODALF", ids[0]) if len(ids) == 1 else None
+    for f in files_under(b) - before:
+        if not own or not f.startswith(own + os.sep):
+            if not f.startswith(db):
+                bad("U165: the backup wrote %s, outside the database's folder on the drive" % f)
+    if own:
+        if read(os.path.join(own, "Docs", "a\\b.txt")) != "with a backslash, longer\n":
+            bad("U165: the copy of a\\b.txt does not hold its contents")
+        if read(os.path.join(own, "Docs", "a", "b.txt")) != "with a slash\n":
+            bad("U165: the copy of a/b.txt does not hold its contents")
+    expect(2, "U165: the next backup", "backup", db, "Dee", no_any="appeared")
+    r = os.path.join(b, "restored")
+    os.makedirs(r)
+    before = files_under(b)
+    expect(2, "U165: restore", "restore", db, r, any_="could lead outside")
+    for f in files_under(b) - before:
+        if not f.startswith(r + os.sep) and not f.startswith(db):
+            bad("U165: the restore wrote %s, outside the folder chosen" % f)
+    if read(os.path.join(r, "a\\b.txt")) != "with a backslash, longer\n" or read(os.path.join(r, "a", "b.txt")) != "with a slash\n":
+        bad("U165: restored files do not hold their own contents")
+    if read(os.path.join(b, "l1", "esc.txt")) != "OUTSIDE THE ROOT, NEVER READ\n":
+        bad("U165: the file above the root was changed")
 
 
 print("%d failure(s)" % len(failures) if failures else "all passed")

@@ -417,6 +417,27 @@ if want("U228"):
     if shm:
         shutil.rmtree(os.path.dirname(r), ignore_errors=True)
 
+# U75: a deleted file back with an older version's contents is not "back as
+# it was".
+if want("U75"):
+    b = base_of("u75")
+    r = os.path.join(b, "R")
+    fill(r, 3)
+    db = os.path.join(b, "c.brodalf")
+    a = os.path.join(r, "a.txt")
+    expect(0, "u75: new", "new", db, r)
+    for v in ("v1", "v2", "v3"):
+        write(a, v)
+        expect(0, "u75: scan " + v, "scan", db)
+    os.remove(a)
+    expect(0, "u75: scan the deletion", "scan", db, out="1 file was deleted")
+    write(a, "v2")
+    expect(0, "u75: back with v2", "scan", db, out="back with the contents of an older version", no_out="back as it was")
+    os.remove(a)
+    expect(0, "u75: deleted again", "scan", db)
+    write(a, "v2")
+    expect(0, "u75: back as it was", "scan", db, out="1 deleted file is back as it was", no_out="older version")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

@@ -3700,6 +3700,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
+    {"deleted, and back with the contents of an older version: %p",
+     N_(L"Deleted, and back with the contents of an older version, not its last ones: %ls")},
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
@@ -5439,9 +5441,14 @@ static DWORD WINAPI worker(LPVOID arg)
                      j->bitrot ? T(L"Check files for damage") : T(L"Scan"), count_str(st.files_seen, c1), count_str(st.files_new, c2),
                      count_str(st.files_changed, c3), count_str(st.files_moved, c4), count_str(st.files_deleted, c5), size);
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
-        if (st.files_back)
-            say(j, TN(st.files_back, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
-                (long long)st.files_back);
+        if (st.files_back - st.files_back_older)
+            say(j, TN(st.files_back - st.files_back_older, L" %lld deleted file is back as it was.", L" %lld deleted files are back as they were."),
+                (long long)(st.files_back - st.files_back_older));
+        /* Back with contents it once had, but not its last ones (U75). */
+        if (st.files_back_older)
+            say(j, TN(st.files_back_older, L" %lld deleted file is back with the contents of an older version.",
+                      L" %lld deleted files are back with the contents of older versions."),
+                (long long)st.files_back_older);
         if (st.files_same)
             say(j, TN(st.files_same, L" %lld file is not new: it is the same as a file already backed up. It gets a copy of its own at "
                                      L"the next backup.",

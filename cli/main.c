@@ -6107,6 +6107,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("files_changed", st.files_changed);
         j_int("files_moved", st.files_moved);
         j_int("files_back", st.files_back);
+        j_int("files_back_older", st.files_back_older);
         j_int("files_same", st.files_same);
         j_int("files_deleted", st.files_deleted);
         j_int("files_left_out", st.files_left_out);
@@ -6154,9 +6155,16 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    PL(st.errors));
         }
         /* Not new: the same checksum is no new file (critique 0.22.0, 30). */
-        if (st.files_back)
-            printf("%lld deleted file%s back as %s\n", (long long)st.files_back, st.files_back == 1 ? " is" : "s are",
-                   st.files_back == 1 ? "it was" : "they were");
+        int64_t back_same = st.files_back - st.files_back_older;
+        if (back_same)
+            printf("%lld deleted file%s back as %s\n", (long long)back_same, back_same == 1 ? " is" : "s are",
+                   back_same == 1 ? "it was" : "they were");
+        /* Back with contents it once had, but not its last ones (U75). */
+        if (st.files_back_older)
+            printf("%lld deleted file%s back with the contents of an older version, not %s last ones (the log says\n"
+                   "which)\n",
+                   (long long)st.files_back_older, st.files_back_older == 1 ? " is" : "s are",
+                   st.files_back_older == 1 ? "its" : "their");
         if (st.files_same)
             printf(st.files_same == 1 ? "%lld file is not new: it is the same as a file already backed up, and gets a copy of its own\n"
                                         "at the next backup\n"

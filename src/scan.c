@@ -1702,7 +1702,14 @@ static void apply_hash(scan_ctx *c, hash_job *j)
 
     /* Deleted, and back with contents it once had (put back from a
      * drive, say): the same checksum is no new file (answer 97). */
-    if (j->was_deleted && !j->is_new && !created) c->stats->files_back++;
+    if (j->was_deleted && !j->is_new && !created) {
+        c->stats->files_back++;
+        if (version_id != j->old_version) {
+            /* Contents it once had, but not the last ones (U75). */
+            c->stats->files_back_older++;
+            bd_logf(c->log, c->log_ctx, "deleted, and back with the contents of an older version: %s", j->rel);
+        }
+    }
     else if (j->is_new || j->was_deleted) c->stats->files_new++;
     else if (version_id != j->old_version) c->stats->files_changed++;
 done:

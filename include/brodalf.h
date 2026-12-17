@@ -562,6 +562,9 @@ typedef struct {
      * BRODALF has (put back from a drive, say): not in files_new, as the
      * same checksum is no new file (critique 0.22.0, 30). */
     int64_t files_back;
+    /* Of files_back, those back with the contents of an older version, not
+     * the ones they had when they were deleted (U75). */
+    int64_t files_back_older;
     /* Files new to the catalog whose contents BRODALF already has a good
      * copy of, as another file (a copy restored with Keep both, say): not
      * in files_new either. Each still gets a copy of its own under its own

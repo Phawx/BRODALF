@@ -159,6 +159,42 @@ if want("U224") or want("U65"):
     plain = folder(folder(base, "usb"), "Brodalf")
     expect(0, "U224: a folder of one's own named Brodalf", "drive", db, plain, "Own")
 
+# ---- U158: need for a drive plugged in with a damaged or missing ID file -------------------------
+if want("U158"):
+    db, base = fresh("u158")
+    k = folder(base, "kestrel")
+    disks(os.path.join(base, "src"), k)
+    expect(0, "U158: set up Kestrel", "drive", db, k, "Kestrel")
+    expect(0, "U158: back up", "backup", db, k)
+    write(os.path.join(base, "src", "new.txt"), "a new file " * 50)
+    expect(0, "U158: scan", "scan", db)
+    idf = id_file(base, k)
+    good = open(idf, "rb").read()
+    for case in ("garbage", "empty", "deleted", "folder"):
+        os.remove(idf)
+        if case == "garbage":
+            write(idf, "not a drive ID file")
+        elif case == "empty":
+            write(idf, "")
+        elif case == "folder":
+            os.makedirs(idf)
+        expect(None, "U158 (%s): need" % case, "need", db,
+               out=["it is plugged in, but cannot be used", "--same \"Kestrel\""], no_out="once it is plugged in")
+        j = json_out("need", db)
+        if j and "--same" not in (j.get("plug_in_problem") or ""):
+            bad("U158 (%s): need --json does not say what is wrong: %s" % (case, j))
+        if os.path.isdir(idf):
+            os.rmdir(idf)
+        elif os.path.exists(idf):
+            os.remove(idf)
+        with open(idf, "wb") as f:
+            f.write(good)
+    # Unplugged, need still says to plug it in.
+    shutil.move(k, k + "-away")
+    expect(None, "U158: unplugged", "need", db, out="once it is plugged in", no_out="cannot be used")
+    shutil.move(k + "-away", k)
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

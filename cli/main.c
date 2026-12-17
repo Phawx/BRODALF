@@ -3053,6 +3053,24 @@ static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
     return 1;
 }
 
+/* The drive need suggests is not connected, but the folder it was last
+ * seen at holds this database's BRODALF folder with no drive ID file that
+ * reads: plugged in, not usable until that is put right (fix check 0.24.0,
+ * U158). The words that say how, or NULL. */
+static const char *plugged_unusable(bd_catalog *cat, const bd_risk_help *h)
+{
+    if (h->connected || !h->label) return NULL;
+    seen_at a;
+    memset(&a, 0, sizeof(a));
+    a.label = h->label;
+    bd_list_media(cat, seen_at_cb, &a);
+    if (a.n != 1 || !a.seen[0] || !path_exists(a.seen)) return NULL;
+    int kind = g_target_kind;
+    int yes = unidentified_at(cat, a.seen, h->label);
+    g_target_kind = kind;
+    return yes ? g_target_what : NULL;
+}
+
 /* Connected as the drive asked for: what to say of it. */
 static void connected_target(bd_catalog *cat, int64_t id, const char *root)
 {
@@ -11044,6 +11062,10 @@ static int run(int argc, char **argv)
         memset(&un, 0, sizeof(un));
         if (rs.files_at_risk) bd_risk_unhelped(cat, &un);
         int have = helpable > 0 && bd_suggest_drive(cat, &h) == BD_OK;
+        const char *unusable = have ? plugged_unusable(cat, &h) : NULL;
+        const char *plug_note = !have || h.connected ? ""
+                                : unusable ? "  (it is plugged in, but cannot be used until its drive ID file is put right: see below)"
+                                           : "  (once it is plugged in)";
         /* Many files changed at once: a backup stops for them, so need
          * says so before its backup command (U228). */
         int64_t m_held = 0, m_changed = 0, m_deleted = 0;
@@ -11064,6 +11086,7 @@ static int run(int argc, char **argv)
             j_int("drives_that_count", un.drives_that_count);
             j_int("drives_more_needed", un.drives_more);
             if (have) risk_help_json("plug_in", &h);
+            if (unusable) j_str("plug_in_problem", unusable);
             J_END();
         } else {
             char size[32];
@@ -11085,9 +11108,10 @@ static int run(int argc, char **argv)
                        "with the passphrase (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts):\n",
                        rs.files_at_risk == 1 ? "it is in a folder" : "they are in folders",
                        rs.files_at_risk == 1 ? "nothing" : "none of them");
-                if (have)
-                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, h.connected ? "" : "  (once it is plugged in)");
-                else
+                if (have) {
+                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, plug_note);
+                    if (unusable) printf("%s: %s\n", h.label, unusable);
+                } else
                     puts(CATT("  brodalf-cli backup <database> <drive name>"));
                 puts(CATT("which files: brodalf-cli at-risk <database>"));
             } else if (helpable > 0) {
@@ -11108,7 +11132,8 @@ static int run(int argc, char **argv)
                     printf("plug in next, and back up to it:\n");
                     print_risk_help(NULL, &h);
                     printf(CATF("  brodalf-cli backup <database> \"%s\"%s%s\n"), h.label, mass ? " --accept-changes" : "",
-                           h.connected ? "" : "  (once it is plugged in)");
+                           plug_note);
+                    if (unusable) printf("%s: %s\n", h.label, unusable);
                     /* What that backup leaves short, and why (U110). */
                     int64_t left = helpable - (h.files_fit < h.files ? h.files_fit : h.files);
                     if (left > 0)

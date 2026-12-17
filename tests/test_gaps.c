@@ -813,7 +813,7 @@ static void test_damaged_catalog_copy(void)
     bd_set_mtime(f, (bd_now_ms() - 2 * 3600 * 1000) * 1000000);
     fclose(f);
     REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
-    CHECK(cs.leftovers == 1); /* 0.11.0: nothing said */
+    CHECK(cs.leftovers == 2); /* 0.11.0: nothing said; 0.23.0 (U08): the young one counted too */
     int64_t removed = 0;
     REQUIRE_OK(bd_media_remove_leftovers(cat, drive, &removed), cat);
     CHECK(removed == 1 && !exists(tmp) && exists(fresh));

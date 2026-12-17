@@ -30,6 +30,7 @@
 #include <winioctl.h>
 #include <cfgmgr32.h>
 #include <stdarg.h>
+#include <errno.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -3479,7 +3480,7 @@ static int64_t g_gone_new; /* files gone from the backup roots since the user la
  * opened. Its warning offers the step that makes sure of what it did,
  * and starts nothing; it goes when closed, when its step is taken, or with
  * the database. */
-enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST };
+enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST, CUT_DB_COPY };
 static struct {
     int active, kind, count;
     int64_t media_id; /* the drive (by its ID, or by a name only one drive has); 0 not known */
@@ -3771,6 +3772,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"real one, point the backup root back there.")},
     {"scan of %p stopped: the %n files it read are kept; nothing was marked deleted",
      N_(L"The scan of %ls was stopped. The %ls files it read are kept, and nothing was marked deleted.")},
+    {"scan of %p stopped: the %n files it read through are kept, and the next scan reads the other %n it found; nothing was "
+     "marked deleted",
+     N_(L"The scan of %ls was stopped. The %ls files it read through are kept, and the next scan reads the other %ls it found. "
+        L"Nothing was marked deleted.")},
     {"backup root %p is not where it was, and %n folders hold its files, so none was picked: say where it is now. One is %p "
      "(%n of %n checked)",
      N_(L"Backup root %ls is not where it was, and %ls folders hold its files, so BRODALF picked none: say where it is now. One "
@@ -3778,6 +3783,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the files of backup root %p are in %p (%n of %n checked): if that is where it is now, point the root there",
      N_(L"The files of backup root %ls are in %ls (%ls of the %ls BRODALF checked). If that is where it is now, point the backup "
         L"root there.")},
+    {"the folder of backup root \"%s\", %p, is not there now (its disk unplugged?), so the files in it were not backed up: plug "
+     "its disk in, then back up again",
+     N_(L"The folder of backup root %ls, %ls, is not there now (was its disk unplugged?), so its files were not backed up. Plug its "
+        L"disk in, then back up again.")},
+    {"removed %n half-written files of copies that stopped from \"%s\" (%n bytes), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from %ls (%ls bytes), to make room.")},
+    {"removed %n half-written files of copies that stopped from the drive (%n bytes), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from the drive (%ls bytes), to make room.")},
     {"source file missing, scan again: %p", N_(L"Gone from its folder while backing up; scan again: %ls")},
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
     {"the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %p",
@@ -4074,6 +4087,25 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "wait for the command to finish, and try again.",
      N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
         L"wait for the command to finish, and try again.")},
+    /* Why a write failed, named (critique 0.23.0, U37, U38, U207). */
+    {"cannot write the recovered database at %p: %e. The database copies on the drive are not damaged: recover to a place with "
+     "room that can be written",
+     N_(L"Could not write the recovered database at %ls: %ls. The database copies on the drive are not damaged: recover to a place "
+        L"with room that can be written.")},
+    {"cannot create lock file %p: %e", N_(L"Could not create the lock file %ls: %ls.")},
+    {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
+    {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
+    {"cannot flush %p to disk: %e", N_(L"Could not write %ls to the disk to the end: %ls.")},
+    {"cannot save the database at %p: a save needs about %s free there, and only %s is",
+     N_(L"Could not save the database at %ls: a save needs about %ls free there, and only %ls is.")},
+    {"cannot save the database at %p: %e", N_(L"Could not save the database at %ls: %ls.")},
+    {"cannot save %p: %e", N_(L"Could not save %ls: %ls.")},
+    {"%s: the temp folder %p is full: its disk has no room for the database's working copy. Free up room on that disk",
+     N_(L"%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk.")},
+    {"%s: the temp folder %p, which holds the database's working copy, cannot be written: %e",
+     N_(L"%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls.")},
+    {"The temp folder %p has no room for the database's working copy, so it is kept in memory while it is open.",
+     N_(L"The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open.")},
     {"cannot create lock file %p", N_(L"Could not create the lock file %ls.")},
     {"cannot create working copy %p", N_(L"Could not create the working copy %ls.")},
     {"out of memory", N_(L"There is not enough memory.")},
@@ -4449,6 +4481,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* The most general lines, after every line they could be taken for. */
     {"cannot open %p", N_(L"Could not open %ls.")},
     {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
+    {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
@@ -5229,6 +5262,7 @@ static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
     memset(bs, 0, sizeof(bs));
+    memset(j->many_copied, 0, sizeof(j->many_copied));
     int parallel = bd_option_get(g_cat, "parallel_copies") > 0, done = 0;
     bd_status s = BD_OK, first_err = BD_OK;
     wchar_t label[300], line[700];
@@ -5298,8 +5332,17 @@ static bd_status run_backup_many(job *j)
                  bs[i].files_no_room ? T(L", some did not fit") : L"");
         post_text(WM_APP_LOG, line);
         if (bs[i].catalog_copy_failed) {
-            swprintf(line, 700, T(L"%ls: the database could not be copied to it, so no copy of it there knows what this backup copied. "
-                                  L"Back up to it again to put one there."), name);
+            /* The drive's doing, named: the database on the PC is fine
+             * (critique 0.23.0, U62, U160). */
+            if (bs[i].catalog_copy_errno == ENOSPC)
+                swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
+                                      L"on this PC is fine. Free some space on it, then back up to it again."), name);
+            else if (bs[i].catalog_copy_errno)
+                swprintf(line, 700, T(L"%ls cannot be written (it is read-only, or gives no permission), so the database could not be copied to "
+                                      L"it. The database on this PC is fine. Make it writable, then back up to it again."), name);
+            else
+                swprintf(line, 700, T(L"%ls: the database could not be copied to it, so no copy of it there knows what this backup copied. "
+                                      L"Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
         if (bs[i].newest_list_failed) {
@@ -5595,6 +5638,11 @@ static DWORD WINAPI worker(LPVOID arg)
                     (long long)bs.copies_repaired);
             if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
             if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
+            if (bs.files_changed_copying)
+                /* Critique 0.23.0, U70: not in the log alone. */
+                say(j, TN(bs.files_changed_copying, L" %lld file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.",
+                          L" %lld files changed while they were copied, so their copies were not kept: back up again to copy them as they are now."),
+                    (long long)bs.files_changed_copying);
             if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
             if (bs.files_efs_plain)
                 say(j, TN(bs.files_efs_plain, L" %lld file encrypted by Windows was copied without encryption, so anyone with this drive "
@@ -5668,6 +5716,12 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.catalog_damaged)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
+            else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
+                say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
+                         L"database on this PC is fine. Free some space on the drive, then back up to it again."));
+            else if (bs.catalog_copy_failed && bs.catalog_copy_errno)
+                say(j, T(L" The drive cannot be written (it is read-only, or gives no permission), so the database could not be copied "
+                         L"to it. The database on this PC is fine. Make it writable, then back up to it again."));
             else if (bs.catalog_copy_failed)
                 say(j, T(L" The database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                          L"back up to it again to put one there."));
@@ -6053,6 +6107,17 @@ static DWORD WINAPI worker(LPVOID arg)
     if (s == BD_ERR_CANCELLED && j->kind == JOB_TEST) {
         swprintf(j->summary, SUMMARY_LEN, L"%ls", j->test_step == 1 ? T(L"Stopped. The test data written so far was removed again.")
                                                                    : T(L"Stopped. The test data stays on the drive, to be read back later."));
+    } else if (s == BD_ERR_CANCELLED && j->kind == JOB_BACKUP) {
+        /* How far it got (critique 0.23.0, U83). */
+        int64_t copied = j->copied;
+        if (j->n_many) {
+            copied = 0;
+            for (int i = 0; i < j->n_many && i < 16; i++) copied += j->many_copied[i];
+        }
+        swprintf(j->summary, SUMMARY_LEN,
+                 TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
+                    L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
+                 (long long)copied);
     } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
     } else if (s != BD_OK && j->id_damaged) {
@@ -9512,10 +9577,24 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_time_ms(ms.catalog_written_ms, when, 64);
         wadd(t, T(L"%ls    Database copy on it: version %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
     }
-    if (ms.catalog_failed_ms) {
+    /* What its last backup could not write there (critique 0.23.0, U62,
+     * U160, U206). */
+    if (ms.write_refused && ms.write_refused != ENOSPC) {
+        format_time_ms(ms.write_refused_ms, when, 64);
+        wadd(t, ms.write_refused == EROFS ? T(L"%ls    It was read-only at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n")
+                                          : T(L"%ls    It gave no permission to write at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n"),
+             indent, when);
+    } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
+        format_time_ms(ms.catalog_failed_ms, when, 64);
+        wadd(t, T(L"%ls    It was full at its last backup (%ls), so the database could not be copied to it. Free some space on it, then back up to it\r\n"),
+             indent, when);
+    } else if (ms.catalog_failed_ms) {
         format_time_ms(ms.catalog_failed_ms, when, 64);
         wadd(t, T(L"%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"), indent, when);
     }
+    if (ms.list_missing_rev && !ms.catalog_failed_ms)
+        wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
+             indent, (long long)ms.list_missing_rev);
 }
 
 /* What the copies of the database and BRODALF's other own files take on a
@@ -9717,10 +9796,26 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Version %lld of the database, written %ls"), (long long)ms.catalog_revision, when);
             } else
                 kv_row(lv, KV_FACT, T(L"Database copy"), L"%ls", T(L"None known: the next backup to it puts one there"));
-            if (ms.catalog_failed_ms) {
+            if (ms.write_refused && ms.write_refused != ENOSPC) {
+                /* Critique 0.23.0, U160. */
+                format_time_ms(ms.write_refused_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Last backup"),
+                       ms.write_refused == EROFS ? T(L"%ls: it was read-only, so nothing could be written to it. Make it writable, then back up to it")
+                                                 : T(L"%ls: it gave no permission to write, so nothing could be written to it. Make it writable, then back up to it"),
+                       when);
+            } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
+                /* Critique 0.23.0, U62. */
+                format_time_ms(ms.catalog_failed_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Database copy failed"),
+                       T(L"%ls: the drive was full. The database on this PC is fine. Free some space on it, then back up to it"), when);
+            } else if (ms.catalog_failed_ms) {
                 format_time_ms(ms.catalog_failed_ms, when, 64);
                 kv_row(lv, KV_FACT, T(L"Database copy failed"), T(L"%ls: back up to it again to put one there"), when);
             }
+            if (ms.list_missing_rev && !ms.catalog_failed_ms)
+                /* Critique 0.23.0, U206. */
+                kv_row(lv, KV_FACT, T(L"List of newest copies"),
+                       T(L"Misses version %lld of the database: back up to it again to write one"), (long long)ms.list_missing_rev);
         }
     }
 
@@ -14030,6 +14125,15 @@ static void offer_leftovers(job *j)
         swprintf(line, 300, TN(removed, L"Removed %lld half-written file from the drive.", L"Removed %lld half-written files from the drive."),
                  (long long)removed);
         log_append(line);
+        /* Those written to in the last minutes stay (critique 0.23.0, U08). */
+        int64_t left = 0;
+        if (removed < j->leftovers && bd_media_leftovers(g_cat, j->media_id, &left, NULL) == BD_OK && left > 0) {
+            swprintf(line, 300,
+                     TN(left, L"%lld more was written to in the last minutes, so it stays for now: a copy may still be writing it.",
+                        L"%lld more were written to in the last minutes, so they stay for now: a copy may still be writing them."),
+                     (long long)left);
+            log_append(line);
+        }
     }
 }
 
@@ -25472,6 +25576,10 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         if (d) swprintf(title, tcap, T(L"The drive test of %ls was cut short"), d);
         else swprintf(title, tcap, L"%ls", T(L"A drive test was cut short"));
         break;
+    case CUT_DB_COPY:
+        if (d) swprintf(title, tcap, T(L"Putting a copy of the database on %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Putting a copy of the database on a drive was cut short"));
+        break;
     default:
         swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
         break;
@@ -25519,6 +25627,12 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         } else if (g_cut.media_id) {
             plug = T(L" Plug it in to do that.");
         }
+        break;
+    case CUT_DB_COPY:
+        /* Critique 0.23.0, U36, U206. */
+        swprintf(text + k, xcap - k, L"%ls",
+                 T(L" The copy of the database on it, and its list of newest copies, may be missing or behind what was done since the "
+                   L"last one: back up to it again to put one there."));
         break;
     case CUT_TEST:
         swprintf(text + k, xcap - k, L"%ls", T(L" Its test did not finish: test it again."));
@@ -25593,9 +25707,15 @@ static void cut_check(void)
         wchar_t *w = core_line(note), line[1400];
         swprintf(g_open_note, 900, L"%ls", w ? w : L"");
         free(w);
-        swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
-                               L"database opened: %ls"),
-                 g_open_note);
+        /* A temp folder with no room: the database is in memory, nothing
+         * was cut short (critique 0.23.0, U207). */
+        if (!strncmp(note, "The temp folder ", 16)) {
+            swprintf(line, 1400, L"%ls", g_open_note);
+            g_open_note[0] = 0; /* no banner: nothing was cut short */
+        } else
+            swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
+                                   L"database opened: %ls"),
+                     g_open_note);
         log_append(line);
     }
     bd_job_cut c;
@@ -25606,7 +25726,7 @@ static void cut_check(void)
     c.detail[sizeof(c.detail) - 1] = 0;
     static const struct { const char *name; int kind; } kinds[] = {
         {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
-        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}};
+        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}, {"database copy", CUT_DB_COPY}};
     g_cut.kind = CUT_OTHER;
     for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
         if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;
@@ -25667,6 +25787,18 @@ static void cut_check(void)
         char *u = narrow(line);
         bd_applog("a job was cut short: %s (%s, started %lld)", u ? u : "", c.kind, (long long)c.started_ms);
         free(u);
+    }
+    /* The half-written files the restore left where it wrote: BRODALF's
+     * own, removed (critique 0.23.0, U156). */
+    if (g_cut.kind == CUT_RESTORE && c.detail[0] && !bd_catalog_read_only(g_cat)) {
+        int64_t n = 0, bytes = 0;
+        if (bd_restore_leftovers(g_cat, c.detail, 1, &n, &bytes) == BD_OK && n > 0) {
+            swprintf(line, 2000,
+                     TN(n, L"Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own).",
+                        L"Removed %lld half-written files the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."),
+                     (long long)n, g_cut.where);
+            log_append(line);
+        }
     }
     bd_catalog_job_cut_seen(g_cat);
 }
@@ -29588,6 +29720,9 @@ static int recover_copy(const char *path)
          * the command line takes it): the next older one. Anything else
          * (the passphrase not given, the file in use) stops here. */
         if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
+        /* The destination would not take it: an older copy fares no
+         * better (critique 0.23.0, U210). */
+        if (s == BD_ERR_IO && bd_recover_write_failed()) break;
         bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
     }
     free(d8);

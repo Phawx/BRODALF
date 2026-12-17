@@ -80,6 +80,12 @@ bd_status bd_catalog_open_with(const char *path, const char *passphrase, bd_cata
  * the disk did not confirm it lasts: open it, and save it (mark it
  * changed) to write it again. */
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path);
+/* After a bd_catalog_recover that failed: the errno of the write at the
+ * destination that failed (ENOSPC: no room there), or 0 when the failure
+ * was not the destination's. Its bd_open_error names the destination. A
+ * failed write there is no reason to try an older copy (critique 0.23.0,
+ * U210). */
+int bd_recover_write_failed(void);
 
 /* After opening a recovered catalog: look for paths in it that a restore
  * will not write (empty parts, ".", "..", absolute paths, and on Windows
@@ -184,6 +190,22 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 void bd_catalog_close(bd_catalog *cat);
 
 const char *bd_catalog_error(const bd_catalog *cat);
+/* The last failure came from a disk that is full or read-only, or that
+ * refused the write (no permission, write-protected): the errno (ENOSPC,
+ * EROFS, EACCES, ...), and bd_catalog_error names the place and the
+ * cause. 0 for any other failure. Not a fault in BRODALF. */
+int bd_catalog_failed_on_disk(const bd_catalog *cat);
+/* The same for the last bd_catalog_create or bd_catalog_open that failed. */
+int bd_open_failed_on_disk(void);
+/* Opened from a folder that cannot be written (a read-only disk, or no
+ * permission): it reads as usual, but no lock is taken and nothing can be
+ * saved (a save fails, saying why). */
+int bd_catalog_read_only(const bd_catalog *cat);
+/* Before a long job: can the database be saved where it is? BD_OK, or a
+ * failure (bd_catalog_failed_on_disk set) that names the cause: the
+ * folder or the file cannot be written, or its disk has less room than a
+ * save needs. */
+bd_status bd_catalog_can_save(bd_catalog *cat);
 /* Why the last bd_catalog_create or bd_catalog_open failed. */
 const char *bd_open_error(void);
 /* After a bd_catalog_open, bd_catalog_open_with or bd_catalog_open_with_recovery
@@ -1122,6 +1144,18 @@ typedef struct {
      * copied, a problem to show as a failed file is. */
     int64_t catalog_revision;
     int catalog_copy_failed;
+    /* Of files_failed: files that changed while they were copied (their
+     * copy did not match what was read), so their copies were not kept;
+     * a scan and a backup copy them as they are then (critique 0.23.0,
+     * U70). */
+    int64_t files_changed_copying;
+    /* With catalog_copy_failed: why, when it was the drive's: ENOSPC (no
+     * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
+     * The database on the PC is as it was (critique 0.23.0, U62). */
+    int catalog_copy_errno;
+    /* The drive took no file and no copy of the database: it is read-only
+     * or gives no permission to write (EROFS, EACCES, EPERM); 0 else (U160). */
+    int drive_read_only;
     /* Good copies on the drive, of this backup and earlier ones, whose full
      * path there is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
@@ -1375,6 +1409,20 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id);
  * the copy of the database there but could not write the list of newest
  * copies beside it. */
 int bd_media_list_failed(bd_catalog *cat, int64_t media_id);
+/* The revision of the database copy last put on the drive without its
+ * list of newest copies beside it (the list could not be written), kept
+ * with the drive until a backup writes one; 0 when none is missing. */
+int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id);
+/* The copies on the drive recorded as written at or after since_ms (ms
+ * since 1970): after a backup cut short, 0 says none of what it copied
+ * was recorded. -1 if it cannot be told. */
+int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t since_ms);
+
+/* What the last backup to a drive found when it wrote there: e is the
+ * errno of a write the drive refused (ENOSPC, EROFS, EACCES, EPERM), kept
+ * with the drive (bd_media_status.write_refused); 0, a write worked, clears
+ * it (critique 0.23.0, U62, U160). */
+bd_status bd_media_note_write(bd_catalog *cat, int64_t media_id, int e);
 
 /* The newest copy of the database on a connected drive, next to the open
  * database. Read from the names and file times of the copies there; a copy
@@ -1617,6 +1665,13 @@ typedef struct {
 
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
+/* The half-written files a restore cut short left in folder (the folder
+ * of a cut restore, bd_job_cut.detail): BRODALF's own temp files, named
+ * <file>.brodalf-tmp after a file this database knows. Counted, or removed
+ * with remove; *n and *bytes: how many and their size. A folder that is
+ * not there: none. */
+bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, int64_t *n, int64_t *bytes);
+
 
 /* Restore one version of a file (from the file's details) into
  * dest_folder, under the file's own name. Never overwrites, as above. */
@@ -2152,6 +2207,15 @@ typedef struct {
     int64_t catalog_written_ms;
     int64_t catalog_failed_ms;
     int64_t catalog_failed_revision;
+    /* The revision since which the list of newest copies on it is missing
+     * or behind (its write failed, or was cut short); 0 when the list there
+     * is the newest (critique 0.23.0, U206). */
+    int64_t list_missing_rev;
+    /* Why the last backup to it could write nothing, or not the database's
+     * copy: ENOSPC (full), EROFS (read-only), EACCES or EPERM (no
+     * permission); 0 when a write there worked since. And when (U62, U160). */
+    int write_refused;
+    int64_t write_refused_ms;
     /* Of copies_bad: the copies marked missing when the drive was set up
      * again as wiped (bd_media_erased), and not checked since; the next
      * backup puts those files on it again. */
@@ -2391,6 +2455,11 @@ typedef struct {
     int64_t free_bytes;    /* as last read, -1 if never */
     int64_t space_ms;      /* when */
     int fits;              /* all of bytes fits in that free space */
+    /* The last backup to it found it read-only, or with no permission to
+     * write (EROFS, EACCES, EPERM), and when; 0 when a write worked since.
+     * bd_suggest_drive passes over it (critique 0.23.0, U160). */
+    int write_refused;
+    int64_t write_refused_ms;
 } bd_risk_help;
 
 typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);

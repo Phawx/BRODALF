@@ -1076,6 +1076,8 @@ static void log_line(void *ctx, const char *msg)
     /* A drive that went away during a backup: the command says it once at
      * the end, with how far the backup got (UX review 0.19.0, 20). */
     if (!strcmp(msg, "the drive stopped answering or was unplugged: the backup stops")) return;
+    /* The same for a check or read-back: said once, by check_gone (U78). */
+    if (!strcmp(msg, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
     if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) {
         if (g_n_gone < 16) {
             size_t len = strlen(msg) - strlen("\" stopped answering or was unplugged: nothing more is copied to it") - 1;
@@ -1141,6 +1143,17 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
 {
     clear_progress();
     if (!why) why = cat ? bd_catalog_error(cat) : bd_open_error();
+    /* A disk that is full or read-only, or refused the write: said with
+     * its cause, as no fault in BRODALF, so no error report (critique
+     * 0.23.0, U37, U38, U207). */
+    int disk = cat ? bd_catalog_failed_on_disk(cat) : bd_open_failed_on_disk();
+    if (disk) {
+        fail_kind("refused");
+        fprintf(stderr, "brodalf: %s: %s\n", what, why);
+        bd_applog("%s: %s", what, why);
+        if (cat) close_cat(cat);
+        return 1;
+    }
     fail_kind("failed");
     fprintf(stderr, "brodalf: %s: %s\n", what, why);
     char *line = malloc(strlen(what) + strlen(why) + 3);
@@ -1204,6 +1217,28 @@ static int die_save(bd_catalog *cat, const char *what)
     if (g_saved == BD_ERR_NOT_CONFIRMED) return die_not_confirmed(cat, NULL);
     return die(cat, what);
 }
+
+/* A backup whose save failed: its copies are on the drives, and the next
+ * backup finds them there and records them (critique 0.23.0, U37). */
+#define BACKUP_NOT_SAVED                                                                                            \
+    "the copies this backup made are on the drives, but the database could not be saved to record them. Once it can " \
+    "be, back up again: the backup finds them there and records them without copying them again. Why it could not "   \
+    "be saved"
+
+/* A one-step change is saved before it is said to be done, so a save
+ * that fails leaves nothing said done that is not (critique 0.23.0,
+ * U209). 0: saved (or saved, and not confirmed by the disk: the save at
+ * the end tries again); else the exit code, the catalog closed. */
+static int save_first(bd_catalog *cat)
+{
+    if (save_catalog(cat) == BD_OK || g_saved == BD_ERR_NOT_CONFIRMED) return 0;
+    return die(cat, "nothing was changed, as the database could not be saved");
+}
+#define SAVE_FIRST()                    \
+    do {                                \
+        int sf_rc_ = save_first(cat);   \
+        if (sf_rc_) return sf_rc_;      \
+    } while (0)
 
 /* A change of keys whose save failed: the catalog goes back to the keys
  * the file still has (snap, taken just before the change, then freed), so
@@ -1971,6 +2006,32 @@ static int count_root(void *ctx, int64_t source_id, const char *path)
     return 0;
 }
 
+/* What add_roots says, kept until the database is saved, so nothing is
+ * said added that a failed save did not keep (critique 0.23.0, U209). */
+static char *g_added_said;
+
+static void add_said(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char line[5000];
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    size_t had = g_added_said ? strlen(g_added_said) : 0;
+    char *more = realloc(g_added_said, had + strlen(line) + 1);
+    if (!more) return;
+    memcpy(more + had, line, strlen(line) + 1);
+    g_added_said = more;
+}
+
+/* Says what add_roots kept to say (once the database is saved). */
+static void say_added(void)
+{
+    if (g_added_said) fputs(g_added_said, msg_out());
+    free(g_added_said);
+    g_added_said = NULL;
+}
+
 static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
 {
     for (int i = 0; i < n; i++) {
@@ -1985,7 +2046,7 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
             s = bd_source_add_holding(cat, folders[i], &id);
             is_new = s == BD_OK;
             if (s == BD_OK && !g_json)
-                fprintf(msg_out(), "%d backup root%s inside it %s part of it now; nothing is copied again\n", inside,
+                add_said("%d backup root%s inside it %s part of it now; nothing is copied again\n", inside,
                         inside == 1 ? "" : "s", inside == 1 ? "is" : "are");
         } else {
             s = bd_source_add_ex(cat, folders[i], &id, &is_new);
@@ -2009,11 +2070,11 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
         if (!r.found)
-            fprintf(msg_out(), "will back up %s\n", folders[i]);
+            add_said("will back up %s\n", folders[i]);
         else if (is_new)
-            fprintf(msg_out(), "will back up %s\n", r.path);
+            add_said("will back up %s\n", r.path);
         else
-            fprintf(msg_out(), "%s is already backed up, as the backup root %s (%s)\n", folders[i], r.name, r.path);
+            add_said("%s is already backed up, as the backup root %s (%s)\n", folders[i], r.name, r.path);
     }
     return 0;
 }
@@ -2968,6 +3029,26 @@ static int stopped(bd_catalog *cat, const char *what)
     return 3;
 }
 
+/* A backup stopped (Ctrl+C): how far it got on each drive, before the
+ * line that says it stopped (critique 0.23.0, U83). */
+static void say_backup_stopped(bd_catalog *cat, const int64_t *ids, int n, const bd_backup_stats *bs,
+                               const bd_backup_preview_info *pv)
+{
+    clear_progress();
+    for (int i = 0; i < n; i++) {
+        int64_t to_copy = pv[i].files_to_copy, done = bs[i].files_copied;
+        if (to_copy < done) to_copy = done;
+        int64_t left = to_copy - done - bs[i].files_already_there;
+        if (left < 0) left = 0;
+        if (n > 1)
+            fprintf(msg_out(), "\"%s\": %lld of %lld file%s copied before the stop, %lld not copied yet\n", label_of(cat, ids[i]),
+                    (long long)done, (long long)to_copy, to_copy == 1 ? "" : "s", (long long)left);
+        else
+            fprintf(msg_out(), "%lld of %lld file%s copied before the stop, %lld not copied yet\n", (long long)done, (long long)to_copy,
+                    to_copy == 1 ? "" : "s", (long long)left);
+    }
+}
+
 /* A drive was unplugged or stopped answering during a job: what the job
  * finished is kept and nothing on the drive was taken for missing. Not a
  * fault in BRODALF, so no error report. */
@@ -2977,6 +3058,26 @@ static int drive_gone(bd_catalog *cat)
     fail_kind("drive_gone");
     fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
     bd_applog("%s", bd_catalog_error(cat));
+    set_cat(NULL);
+    if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+    forget_cut(cat);
+    close_cat(cat);
+    return 4;
+}
+
+/* A check or read-back cut by its drive going away: one line, naming the
+ * command to run again (critique 0.23.0, U78). */
+static int check_gone(bd_catalog *cat, int verify)
+{
+    clear_progress();
+    fail_kind("drive_gone");
+    char line[400];
+    snprintf(line, sizeof(line),
+             "the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
+             "plug it in again and run brodalf-cli %s again",
+             verify ? "read-back" : "check", verify ? "verify" : "check");
+    fprintf(stderr, "brodalf: %s\n", line);
+    bd_applog("%s", line);
     set_cat(NULL);
     if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
     forget_cut(cat);
@@ -3201,6 +3302,7 @@ static void tell_opened(bd_catalog *cat)
     else if (strcmp(k, "compress") == 0) snprintf(what, sizeof(what), "Turning compression on for %s", drive);
     else if (strcmp(k, "uncompress") == 0) snprintf(what, sizeof(what), "Turning compression off for %s", drive);
     else if (strcmp(k, "drive test") == 0) snprintf(what, sizeof(what), "The drive test of %s", drive);
+    else if (strcmp(k, "database copy") == 0) snprintf(what, sizeof(what), "Putting a copy of the database on %s", drive);
     else snprintf(what, sizeof(what), "A job (%s)", k);
     if (jc.count > 1)
         snprintf(others, sizeof(others), " %d other job%s %s cut short too.", jc.count - 1, jc.count == 2 ? "" : "s",
@@ -3213,10 +3315,23 @@ static void tell_opened(bd_catalog *cat)
     char dn[300];
     if (jc.media_label[0]) snprintf(dn, sizeof(dn), "\"%s\"", jc.media_label);
     else snprintf(dn, sizeof(dn), "<drive>");
-    if (strcmp(k, "backup") == 0)
+    /* A backup cut short before its first save recorded none of its
+     * copies: verify has nothing to read, the next backup finds them
+     * (critique 0.23.0, U39). */
+    int64_t kept = strcmp(k, "backup") == 0 && jc.media_id ? bd_media_copies_written_since(cat, jc.media_id, jc.started_ms) : -1;
+    if (strcmp(k, "backup") == 0 && kept == 0)
+        snprintf(line, sizeof(line),
+                 CATF("  None of what it copied was recorded. Back up to it again: the backup finds the copies already there,\n"
+                      "  and records them without copying them again:  brodalf-cli backup <database> %s"), dn);
+    else if (strcmp(k, "backup") == 0)
         snprintf(line, sizeof(line),
                  CATF("  A drive can lose what it was sent last when the power goes: read it back with  "
                  "brodalf-cli verify <database> %s --unread"), dn);
+    else if (strcmp(k, "database copy") == 0)
+        snprintf(line, sizeof(line),
+                 CATF("  The copy of the database there (and its list of newest copies) may be missing or behind, without\n"
+                      "  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup <database> %s"),
+                 dn);
     else if (strcmp(k, "compress") == 0 || strcmp(k, "uncompress") == 0)
         snprintf(line, sizeof(line),
                  CATF("  Run it again to finish (brodalf-cli compress <database> %s %s), then read every copy back: "
@@ -3233,6 +3348,30 @@ static void tell_opened(bd_catalog *cat)
     else
         snprintf(line, sizeof(line), "  Run it again.");
     say_line(line);
+    /* The half-written files it left where it wrote: BRODALF's own,
+     * removed, or named while another BRODALF holds the database (it may be
+     * writing them now) (critique 0.23.0, U156). */
+    if (strcmp(k, "restore") == 0 && jc.detail[0]) {
+        int ro = bd_catalog_read_only(cat);
+        int64_t n = 0, bytes = 0;
+        if (bd_restore_leftovers(cat, jc.detail, !ro, &n, &bytes) == BD_OK && n > 0) {
+            char size[32];
+            human_bytes(bytes, size, sizeof(size));
+            if (ro && n == 1)
+                snprintf(line, sizeof(line), "  It left a half-written file (%s) in %s, ending in .brodalf-tmp: BRODALF's own, not one of your files.",
+                         size, jc.detail);
+            else if (ro)
+                snprintf(line, sizeof(line), "  It left %lld half-written files (%s) in %s, ending in .brodalf-tmp: BRODALF's own, not your files.",
+                         (long long)n, size, jc.detail);
+            else if (n == 1)
+                snprintf(line, sizeof(line), "  The half-written file it left in %s (%s, ending in .brodalf-tmp, BRODALF's own) was removed.",
+                         jc.detail, size);
+            else
+                snprintf(line, sizeof(line), "  The %lld half-written files it left in %s (%s, ending in .brodalf-tmp, BRODALF's own) were removed.",
+                         (long long)n, jc.detail, size);
+            say_line(line);
+        }
+    }
 }
 
 /* The catalog would not open because the file is damaged or cut short:
@@ -3490,7 +3629,17 @@ static void risk_help_json(const char *key, const bd_risk_help *h)
     j_int("bytes", h->bytes);
     j_int("free_bytes", h->free_bytes);
     j_bool("fits", h->fits);
+    j_bool("read_only_at_last_backup", h->write_refused != 0);
     J_END();
+}
+
+/* A drive that would help but was read-only at its last backup, for need
+ * to name when it suggests no other (critique 0.23.0, U160). */
+static int refused_help_cb(void *ctx, const bd_risk_help *h)
+{
+    if (!h->write_refused) return 0;
+    snprintf(ctx, 256, "%s", h->label ? h->label : "");
+    return 1;
 }
 
 static int print_risk_help(void *ctx, const bd_risk_help *h)
@@ -3515,6 +3664,19 @@ static int print_risk_help(void *ctx, const bd_risk_help *h)
                      room_s, keep_s);
         else
             snprintf(part, sizeof(part), ", not enough room for all of it, so the rest needs another or a bigger drive");
+    }
+    if (h->write_refused) {
+        /* Not a place with room: the last backup could write nothing there
+         * (critique 0.23.0, U160). */
+        char when[32] = "";
+        format_day(h->write_refused_ms, when, sizeof(when));
+        when[10] = '\0';
+        printf("  %s%s%s%s: would help %lld %s (%s), but it was %s at its last backup (%s): make it writable, then back "
+               "up to it%s\n",
+               h->label, h->location[0] ? " (kept in " : "", h->location, h->location[0] ? ")" : "", (long long)h->files,
+               h->files == 1 ? "file" : "files", size, h->write_refused == EROFS ? "read-only" : "not writable", when,
+               h->connected ? "  [connected]" : "");
+        return 0;
     }
     printf("  %s%s%s%s: would help %lld %s (%s), %s free%s%s%s\n", h->label, h->location[0] ? " (kept in " : "", h->location,
            h->location[0] ? ")" : "", (long long)h->files, h->files == 1 ? "file" : "files", size, free_s,
@@ -3743,6 +3905,23 @@ static int print_drive(void *ctx, const bd_media_info *m)
         when[10] = '\0';
         printf("  read back: the copy read back longest ago was read back %s%s\n", when,
                m->check_due && m->copies_unread == 0 ? "  (a check is due)" : "");
+    }
+    /* What its last backup could not write there (critique 0.23.0, U62,
+     * U160, U206), as status says it. */
+    bd_media_status ws;
+    if (cat && bd_media_status_get(cat, m->media_id, &ws) == BD_OK) {
+        char when[32] = "";
+        format_day(ws.write_refused_ms, when, sizeof(when));
+        when[10] = '\0';
+        if (ws.write_refused == ENOSPC && ws.catalog_failed_ms)
+            printf("  problem:   full at its last backup (%s): the database could not be copied to it; free some space on it\n",
+                   when);
+        else if (ws.write_refused && ws.write_refused != ENOSPC)
+            printf("  problem:   %s at its last backup (%s): nothing could be written to it; make it writable\n",
+                   ws.write_refused == EROFS ? "read-only" : "no permission to write", when);
+        if (ws.list_missing_rev && !ws.catalog_failed_ms)
+            printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
+                   (long long)ws.list_missing_rev);
     }
     const bd_drive_hw *h = m->hw;
     if (h) {
@@ -4186,6 +4365,12 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_revision", st.catalog_revision);
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
+        j_int("list_missing_revision", st.list_missing_rev);
+        j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
+                                    : st.write_refused == EROFS ? "read_only"
+                                    : st.write_refused          ? "no_permission"
+                                                                : "");
+        j_int("last_write_refused_ms", st.write_refused_ms);
         j_int("uncounted", m->uncounted);
         j_str("drive_test", drive_test_name(m->drive_test));
         own_json(sc->cat, m->media_id);
@@ -4214,6 +4399,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         if (!st.last_backup_end_ms) printf(", did not finish (BRODALF closed during it)");
         else if (strcmp(st.last_backup_status, "stopped") == 0) printf(", stopped partway");
         else if (strcmp(st.last_backup_status, "partial") == 0) printf(", some files failed");
+        /* A drive that went away during the backup (critique 0.23.0, U78). */
+        else if (strcmp(st.last_backup_status, "failed") == 0) printf(", the drive went away during it");
         printf(": %lld copied\n", (long long)st.last_backup_files);
     } else {
         puts("  last backup:   never");
@@ -4246,10 +4433,26 @@ static int print_status(void *ctx, const bd_media_info *m)
         puts("  database copy: none known");
     }
     print_own(sc->cat, m, 15);
-    if (st.catalog_failed_ms) {
+    if (st.write_refused == EROFS || st.write_refused == EACCES || st.write_refused == EPERM) {
+        /* Kept with the drive until a write there works (critique 0.23.0, U160). */
+        print_when(st.write_refused == EROFS ? "  problems:      it was read-only at its last backup ("
+                                             : "  problems:      it gave no permission to write at its last backup (",
+                   st.write_refused_ms);
+        printf("): nothing could be written to it.\n"
+               "                 Make it writable (a write-protect switch, or the disk's settings), then back up to it\n");
+    } else if (st.write_refused == ENOSPC && st.catalog_failed_ms) {
+        print_when("  problems:      it was full at its last backup (", st.write_refused_ms);
+        printf("): the database could not be copied to it, so no copy there\n"
+               "                 knows what that backup copied. Free some space on it, then back up to it\n");
+    } else if (st.catalog_failed_ms) {
         print_when("  problems:      the database could not be copied to it ", st.catalog_failed_ms);
         printf(", so no copy there knows what that backup copied\n");
     }
+    if (st.list_missing_rev && !st.catalog_failed_ms)
+        /* Critique 0.23.0, U206: what someone with the drive alone reads. */
+        printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
+               "                 copy (revision %lld), so the list there is an older one: back up to it again to write one\n",
+               (long long)st.list_missing_rev);
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
@@ -4715,6 +4918,13 @@ static int newest_first(const void *a, const void *b)
     return 0;
 }
 
+static int count_source_cb(void *ctx, const bd_source_info *s)
+{
+    (void)s;
+    (*(int *)ctx)++;
+    return 0;
+}
+
 static int missing_root_cb(void *ctx, const bd_source_info *s)
 {
     if (!s->missing) return 0;
@@ -4740,7 +4950,21 @@ static int cmd_recover(int argc, char **argv)
     /* Every hint from here names the new database, not the drive or copy
      * it is recovered from (critique 0.21.0, 7). */
     g_cat_path = dest;
-    if (path_exists(dest)) return refuse(NULL, "there is already a file there: give a new name for the recovered database");
+    /* A database there may be the one an earlier recover made before it
+     * was stopped: its ID is then that of the copies, said below once they
+     * are found (critique 0.23.0, U221). */
+    char dest_id[64] = "";
+    int dest_db = 0;
+    if (path_exists(dest)) {
+        bd_catalog *was = NULL;
+        if (bd_catalog_file_needs_passphrase(dest)) dest_db = 1;
+        else if (bd_catalog_open(dest, &was) == BD_OK) {
+            dest_db = 1;
+            snprintf(dest_id, sizeof(dest_id), "%s", bd_catalog_uuid(was) ? bd_catalog_uuid(was) : "");
+            bd_catalog_close(was);
+        }
+        if (!dest_db) return refuse(NULL, "there is already a file there: give a new name for the recovered database");
+    }
     /* The whole last save of a catalog there, cut short before it got its
      * name: the recovered catalog's first save would write over it. */
     char cut[4200], why[9000];
@@ -4797,6 +5021,23 @@ static int cmd_recover(int argc, char **argv)
         if (g_json) J_END();
         return die(NULL, "cannot list the database copies");
     }
+    if (dest_db) {
+        if (g_json) J_END();
+        free(f.tries);
+        char m[1400];
+        if (dest_id[0] && !is_file && !strcmp(dest_id, f.id))
+            snprintf(m, sizeof(m), "%s is already there, and it is this database (the same database ID): one an earlier recover made. "
+                                   "Use it as it is; a scan finishes what that recover did not:  brodalf-cli scan \"%s\"",
+                     dest, dest);
+        else if (!dest_id[0])
+            snprintf(m, sizeof(m), "there is already a database there. If an earlier recover made it, use it as it is (a scan "
+                                   "finishes what that recover did not:  brodalf-cli scan \"%s\"); else give a new name for the "
+                                   "recovered database", dest);
+        else
+            snprintf(m, sizeof(m), "there is already a database there, another than the copies hold: give a new name for the "
+                                   "recovered database");
+        return refuse(NULL, m);
+    }
     /* Newest first, across every drive; when one does not open, the half-made
      * catalog is removed and the next older one is tried. */
     qsort(f.tries, (size_t)f.ntries, sizeof(copy_try), newest_first);
@@ -4816,6 +5057,15 @@ static int cmd_recover(int argc, char **argv)
             fprintf(msg_out(), "trying an older copy: revision %lld (%s)\n", (long long)t->revision, t->path);
         again = 0;
         s = bd_catalog_recover(t->path, dest);
+        if (s == BD_ERR_IO && bd_recover_write_failed()) {
+            /* The destination would not take it: an older copy fares no
+             * better, and the copies are fine (critique 0.23.0, U210). */
+            if (g_json) J_END();
+            free(f.tries);
+            int we = bd_recover_write_failed();
+            if (we == ENOSPC || we == EROFS || we == EACCES || we == EPERM) return refuse(NULL, bd_open_error());
+            return die(NULL, bd_open_error());
+        }
         if (s == BD_ERR_EXISTS) {
             /* A file, or a save cut short, turned up there meanwhile: not
              * this command's, left alone. */
@@ -4942,7 +5192,30 @@ static int cmd_recover(int argc, char **argv)
      * as it was, nothing in it marked deleted. */
     bd_scan_stats st;
     memset(&st, 0, sizeof(st));
-    bd_scan(cat, &st, log_line, NULL);
+    /* Ctrl+C stops the scan, not the recovery: the database made is kept
+     * and named (critique 0.23.0, U221). */
+    set_cat(cat);
+    signal(SIGINT, on_interrupt);
+#ifndef _WIN32
+    signal(SIGTERM, on_interrupt);
+    signal(SIGHUP, on_interrupt);
+#else
+    g_catalog_open = 1;
+#endif
+    if (bd_scan(cat, &st, log_line, NULL) == BD_ERR_CANCELLED) {
+        free(f.tries);
+        if (g_json) {
+            j_str("catalog", dest);
+            j_str("from", from_path);
+            j_int("revision", from_rev);
+            J_END();
+        }
+        clear_progress();
+        fprintf(msg_out(), "recovered the database to %s from %s; its scan was stopped, so a scan finishes it:\n"
+                           "  brodalf-cli scan \"%s\"\n",
+                dest, from_path, dest);
+        return stopped(cat, "the scan of the recovered database");
+    }
     /* A newer copy on a drive not given, or drives not looked at. */
     const char *given[64];
     int ngiven = 0;
@@ -5124,6 +5397,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("bytes_copied", bs->bytes_copied);
         j_int("files_already_there", bs->files_already_there);
         j_int("files_failed", bs->files_failed);
+        j_int("files_changed_while_copied", bs->files_changed_copying);
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
         j_int("files_over_limit", bs->files_over_limit);
@@ -5141,6 +5415,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("roots_left_out", bs->roots_left_out);
         j_int("catalog_revision", bs->catalog_revision);
         j_bool("catalog_copy_failed", bs->catalog_copy_failed);
+        j_str("catalog_copy_why", bs->catalog_copy_errno == ENOSPC  ? "full"
+                                  : bs->catalog_copy_errno == EROFS ? "read_only"
+                                  : bs->catalog_copy_errno          ? "no_permission"
+                                                                    : "");
+        j_bool("drive_read_only", bs->drive_read_only != 0);
         j_bool("newest_list_failed", bs->newest_list_failed);
         j_bool("catalog_damaged", bs->catalog_damaged);
         j_int("long_paths", bs->long_paths);
@@ -5191,6 +5470,13 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
                bs->files_efs_plain == 1 ? "it" : "them", bs->files_efs_plain == 1 ? "its" : "their",
                bs->files_efs_plain == 1 ? "" : "s");
     report_in_use(cat, bs->files_in_use);
+    if (bs->files_changed_copying)
+        /* Said with the count, not in the log alone (critique 0.23.0, U70). */
+        printf("of those that failed, %s while %s copied, so %s copy was not kept: scan again, then back up, to copy %s as "
+               "%s now\n",
+               count_of(bs->files_changed_copying, "file changed", "files changed"),
+               bs->files_changed_copying == 1 ? "it was" : "they were", bs->files_changed_copying == 1 ? "its" : "their",
+               bs->files_changed_copying == 1 ? "it" : "them", bs->files_changed_copying == 1 ? "it is" : "they are");
     if (bs->files_online_only)
         printf("%s (not on this PC) %s not copied, so as not to download %s\n",
                count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
@@ -5235,6 +5521,18 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     if (bs->catalog_damaged)
         printf("the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
                "they were. Recover it from a drive: brodalf-cli recover <drive> <new database>\n");
+    else if (bs->catalog_copy_failed && bs->catalog_copy_errno == ENOSPC)
+        /* The drive's doing, said as such: the database on the PC is fine
+         * (critique 0.23.0, U62). */
+        printf("the database could not be copied to %s%s%s: it is full. The database on this PC is fine; the copy there misses "
+               "this backup until there is room: free some space on it (or set up a bigger drive), then back up to it again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "");
+    else if (bs->catalog_copy_failed && bs->catalog_copy_errno)
+        printf("the database could not be copied to %s%s%s: %s. The database on this PC is fine; the copy there misses this "
+               "backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then "
+               "back up to it again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "",
+               bs->catalog_copy_errno == EROFS ? "it is read-only" : "there is no permission to write there");
     else if (bs->catalog_copy_failed)
         printf("the database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                "back up to it again to put one there\n");
@@ -5567,6 +5865,7 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->bytes_copied += first->bytes_copied;
     bs->files_already_there += first->files_already_there;
     bs->files_failed += first->files_failed - first->files_in_use;
+    bs->files_changed_copying += first->files_changed_copying;
     bs->files_no_room = first->files_no_room;
     bs->bytes_no_room = first->bytes_no_room;
     bs->files_over_limit = first->files_over_limit;
@@ -6292,12 +6591,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_CANCELLED) {
             /* What it copied is on the drive: so is the catalog that knows it. */
             bd_catalog_copy_to_media(cat, ids[0]);
+            say_backup_stopped(cat, ids, 1, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) return backup_gone(cat, ids[0], &bs[0], pv[0].files_to_copy);
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return backup_refused(cat, ids, n);
         if (s != BD_OK) return die(cat, "backup failed");
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+        if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
         print_backup_result(cat, named ? label_of(cat, ids[0]) : NULL, &bs[0]);
         if (backup_problems(&bs[0])) *problems = 1;
         return -1;
@@ -6311,12 +6611,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         shadow_done(cat, &sh);
         if (s == BD_ERR_CANCELLED) {
             for (int i = 0; i < n; i++) bd_catalog_copy_to_media(cat, ids[i]);
+            say_backup_stopped(cat, ids, n, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) {
             /* The backup went on to the others: what each got, once saved.
              * Exit 2 when one of them was backed up, 4 when all went away. */
-            if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+            if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
             int stayed = 0;
             for (int i = 0; i < n; i++) stayed += !went_away(label_of(cat, ids[i]));
             if (!g_n_gone) stayed = 0; /* which one is not known: as if all went */
@@ -6325,7 +6626,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (!went_away(label_of(cat, ids[i])) && (stayed || !g_json)) print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
             for (int i = 0; i < n; i++)
                 if (went_away(label_of(cat, ids[i]))) {
-                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, stayed);
+                    /* "went on" only when it went with files still to copy
+                     * (critique 0.23.0, U78). */
+                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy,
+                                  stayed && bs[i].files_copied < pv[i].files_to_copy);
                     if (g_json && stayed) {
                         J_OBJ(NULL);
                         j_str("drive", label_of(cat, ids[i]));
@@ -6349,7 +6653,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         }
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return backup_refused(cat, ids, n);
         if (s != BD_OK) return die(cat, "backup failed");
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+        if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
         if (g_json) J_ARR(NULL);
         for (int i = 0; i < n; i++) {
             print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
@@ -6368,11 +6672,14 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             shadow_done(cat, &sh);
             bd_catalog_copy_to_media(cat, ids[i]);
             if (g_json) J_END_ARR();
+            /* The drives after it were not started. */
+            for (int k = i + 1; k < n; k++) memset(&bs[k], 0, sizeof(bs[k]));
+            say_backup_stopped(cat, ids, n, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) {
             /* That drive only: the next ones are still backed up. */
-            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, n > 1);
+            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, i < n - 1);
             gone++;
             if (g_json) {
                 J_OBJ(NULL);
@@ -6400,7 +6707,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (save_catalog(cat) != BD_OK) {
             shadow_done(cat, &sh);
             if (g_json) J_END_ARR();
-            return die_save(cat, "cannot save database after the backup");
+            return die_save(cat, BACKUP_NOT_SAVED);
         }
         print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
         if (backup_problems(&bs[i])) *problems = 1;
@@ -6571,6 +6878,25 @@ static int run(int argc, char **argv)
 
     if (strcmp(cmd, "new") == 0) {
         bd_status cs = bd_catalog_create(path, &cat);
+        if (cs == BD_ERR_EXISTS && npos > 0) {
+            /* A new cut short after its first save leaves a database with
+             * no folder in it: said, with the step that finishes it
+             * (critique 0.23.0, U222). */
+            bd_catalog *was = NULL;
+            int roots = -1;
+            if (!bd_catalog_file_needs_passphrase(path) && bd_catalog_open(path, &was) == BD_OK) {
+                roots = 0;
+                bd_list_sources(was, count_source_cb, &roots);
+                bd_catalog_close(was);
+            }
+            if (roots == 0) {
+                char m[1600];
+                snprintf(m, sizeof(m), "%s is already there, with no folder to back up in it (a new database cut short?). "
+                                       "Add the folders to it:  brodalf-cli add \"%s\" <folder>...",
+                         path, path);
+                return refuse(NULL, m);
+            }
+        }
         if (cs != BD_OK) return fail(NULL, cs, "cannot create database");
         tell_catalog_needs_check(path);
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
@@ -6581,7 +6907,24 @@ static int run(int argc, char **argv)
             if (bd_catalog_remove_empty(path) == BD_OK) fprintf(stderr, "No database was made.\n");
             return rc;
         }
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+        if (save_catalog(cat) != BD_OK && g_saved != BD_ERR_NOT_CONFIRMED) {
+            /* The folders are not in it: an empty database, gone again,
+             * so the same command can make it (critique 0.23.0, U209). */
+            free(g_added_said);
+            g_added_said = NULL;
+            char why[1200];
+            snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
+            int disk = bd_catalog_failed_on_disk(cat);
+            close_cat(cat);
+            cat = NULL;
+            int gone = bd_catalog_remove_empty(path) == BD_OK;
+            clear_progress();
+            fail_kind(disk ? "refused" : "failed");
+            fprintf(stderr, "brodalf: cannot save the database with the folders to back up: %s\n%s", why,
+                    gone ? "No database was made.\n" : "");
+            return 1;
+        }
+        say_added();
         /* On a backup drive the database is lost with the drive: said, as
          * the window app asks (critique 0.23.0, U12). */
         char *on_drive = bd_backup_drive_holding(path);
@@ -6705,6 +7048,14 @@ static int run(int argc, char **argv)
 #endif
     progress_state ps = {0, 0, NULL};
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
+    /* A long job whose result could not be saved would be lost: the room
+     * and the right to save are looked at first (critique 0.23.0, U37).
+     * A restore from a database that cannot be written still runs. */
+    if (strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 ||
+        strcmp(cmd, "verify") == 0 || (strcmp(cmd, "restore") == 0 && !bd_catalog_read_only(cat))) {
+        if (bd_catalog_can_save(cat) != BD_OK)
+            return die(cat, "nothing was started, as the database could not be saved after it");
+    }
     if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0 || strcmp(cmd, "versions") == 0 ||
         strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
         strcmp(cmd, "encrypt-folder") == 0 || strcmp(cmd, "plain-folder") == 0)
@@ -6717,7 +7068,9 @@ static int run(int argc, char **argv)
     if (strcmp(cmd, "add") == 0) {
         if (!npos) { usage(); close_cat(cat); return 1; }
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
-        if (rc) return rc;
+        if (rc) { free(g_added_said); g_added_said = NULL; return rc; }
+        if (save_first(cat)) { free(g_added_said); g_added_said = NULL; return 1; }
+        say_added();
         if (g_json) { J_OBJ(NULL); j_int("added", npos); J_END(); }
         save = 1;
     } else if (strcmp(cmd, "roots") == 0 || strcmp(cmd, "sources") == 0) {
@@ -6735,6 +7088,7 @@ static int run(int argc, char **argv)
         int active = strcmp(cmd, "root-resume") == 0;
         bd_status as = bd_source_set_active(cat, id, active);
         if (as != BD_OK) return fail(cat, as, "cannot change the root");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("backed_up", active); J_END(); }
         else if (active) printf("%s is backed up again\n", pos[0]);
         else printf("%s is no longer scanned or backed up; its copies stay on the drives and still restore\n", pos[0]);
@@ -6750,6 +7104,7 @@ static int run(int argc, char **argv)
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
         const char *now = r.found ? r.path : pos[1];
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", now); J_END(); }
         else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], now);
         save = 1;
@@ -6764,6 +7119,7 @@ static int run(int argc, char **argv)
         int on = strcmp(pos[1], "on") == 0;
         bd_status ws = bd_source_wait_for_disk(cat, id, on);
         if (ws != BD_OK) return fail(cat, ws, "cannot change the root");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("wait_for_disk", on); J_END(); }
         else if (on)
             printf(CATF("%s waits for its disk or share: while it cannot be found, scans skip it without a word and backups\n"
@@ -6834,6 +7190,7 @@ static int run(int argc, char **argv)
         bd_status s = forget ? bd_deleted_forget(cat, node, &forgotten) : bd_deleted_ack(cat, node);
         if (s == BD_ERR_INVALID) return refuse(cat, "that file is not deleted");
         if (s != BD_OK) return die(cat, forget ? "cannot forget the deleted files" : "cannot mark the deleted files");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : 1); J_END(); }
         else if (forget)
             printf("stopped tracking %lld deleted file%s; %s on the drives (but not restorable with BRODALF from an\n"
@@ -7254,6 +7611,7 @@ static int run(int argc, char **argv)
                 return 1;
             }
             if (bd_option_set(cat, pos[0], (int)v) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            SAVE_FIRST();
             save = 1;
         }
         static const char *const help[] = {
@@ -7404,6 +7762,14 @@ static int run(int argc, char **argv)
         } else if (remove) {
             printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
                    (long long)removed);
+            /* Those written to in the last minutes stay: a copy may still
+             * be writing them (critique 0.23.0, U08). */
+            int64_t left = 0;
+            if (removed < n && bd_media_leftovers(cat, media_id, &left, NULL) == BD_OK && left > 0)
+                printf(left == 1 ? "%lld more was written to in the last minutes, so it stays for now: a copy may still be writing it.\n"
+                                 : "%lld more were written to in the last minutes, so they stay for now: a copy may still be writing "
+                                   "them.\n",
+                       (long long)left);
         } else {
             /* On a drive that needs a check (said as it was connected),
              * they stay until it is checked. */
@@ -7435,6 +7801,7 @@ static int run(int argc, char **argv)
         bd_status s = rename ? bd_media_rename(cat, id, pos[1]) : bd_media_set_location(cat, id, npos > 1 ? pos[1] : NULL);
         if (s == BD_ERR_EXISTS || s == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change the drive");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_bool("changed", 1); J_END(); }
         else if (rename) printf("renamed \"%s\" to \"%s\"\n", was_name, pos[1]);
         else if (npos > 1) printf("\"%s\" is kept in: %s\n", was_name, pos[1]);
@@ -7817,8 +8184,22 @@ static int run(int argc, char **argv)
         }
         int on = strcmp(pos[0], "on") == 0;
         if (!bd_catalog_file_encrypted(cat) == !on) {
-            if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); j_bool("changed", 0); J_END(); }
-            else printf("%s; nothing to do\n", on ? "the database file is encrypted already" : "the database file is not encrypted");
+            /* What turning it on said still holds, and a run cut off after
+             * its save never said it: said again (critique 0.23.0, U155). */
+            if (g_json) {
+                J_OBJ(NULL);
+                j_bool("encrypted", on);
+                j_bool("changed", 0);
+                if (on && bd_catalog_is_unlocked(cat)) report_earlier_copies(cat, 0);
+                J_END();
+            } else {
+                printf("%s; nothing to do\n", on ? "the database file is encrypted already" : "the database file is not encrypted");
+                if (on)
+                    printf("Every command needs the passphrase to open the database. A script or scheduled task, with no\n"
+                           "terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain\n"
+                           "drives.\n");
+                if (on && bd_catalog_is_unlocked(cat)) report_earlier_copies(cat, 0);
+            }
             close_cat(cat);
             return 0;
         }
@@ -7957,6 +8338,9 @@ static int run(int argc, char **argv)
                 char m[600];
                 snprintf(m, sizeof(m), CATF("no test data waits on this drive: drive-test <database> \"%s\" write starts a test"),
                          label);
+                /* That answers a test cut short before it wrote any: its
+                 * notice goes (critique 0.23.0, U222). */
+                forget_cut(cat);
                 return refuse(cat, m);
             }
             bd_status s = bd_drive_test_read(cat, id, &st, log_line, NULL);
@@ -7975,6 +8359,8 @@ static int run(int argc, char **argv)
                  * saved again here if that save failed), nothing is said
                  * of the drive. */
                 if (save_catalog_changes(cat) != BD_OK) return die_save(cat, "cannot save database, so the test is not forgotten yet");
+                /* Its "cut short" notice goes with it (critique 0.23.0, U222). */
+                forget_cut(cat);
                 if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "gone"); J_END(); }
                 else printf(CATF("The test data is gone from \"%s\", so there is nothing to read back; the test is forgotten.\n"
                             "Test it again: brodalf-cli drive-test <database> \"%s\" write\n"),
@@ -8072,6 +8458,9 @@ static int run(int argc, char **argv)
                            ti.files_on_drive == 1 ? "it" : "them");
             }
             if (ti.failed) problems = 1;
+            /* Where the test stands is what a "cut short" notice sends
+             * here for: said, it goes (critique 0.23.0, U222). */
+            forget_cut(cat);
         }
         if (*step) save = 1;
     } else if (strcmp(cmd, "compress") == 0) {
@@ -8176,7 +8565,7 @@ static int run(int argc, char **argv)
                              : bd_media_check(cat, media_id, &cs, log_line, NULL);
             }
             if (s == BD_ERR_CANCELLED) return stopped(cat, verify ? "read-back" : "check");
-            if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_DRIVE_GONE) return check_gone(cat, verify);
             if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so what the check found was not kept");
             if (g_json) {
@@ -8311,6 +8700,7 @@ static int run(int argc, char **argv)
         if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
         if (s == BD_ERR_NOT_FOUND || s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change it");
+        SAVE_FIRST();
         if (g_json) {
             J_OBJ(NULL);
             j_str("root", pos[0]);
@@ -8417,6 +8807,7 @@ static int run(int argc, char **argv)
         bd_status s = bd_place_add(cat, pos[0], pos[1], limit, (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id);
         if (s == BD_ERR_INVALID || s == BD_ERR_EXISTS) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot set up the place");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_int("limit_bytes", limit); J_END(); }
         else {
             printf("set up %s as an extra place, \"%s\"%s\n", pos[0], pos[1], encrypt ? ", encrypted" : "");
@@ -8437,6 +8828,7 @@ static int run(int argc, char **argv)
         int64_t limit = strcmp(pos[1], "none") == 0 ? 0 : parse_size(pos[1]);
         if (limit < 0) return refuse(cat, "give a size like 2GB, or none");
         if (bd_place_set_limit(cat, id, limit) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("place", pos[0]); j_int("limit_bytes", limit); J_END(); }
         else if (limit) {
             char size[32];
@@ -8809,7 +9201,13 @@ static int run(int argc, char **argv)
                      * explain (critique 0.21.0, 35). */
                     media_count mc = {0, 0};
                     bd_list_media(cat, media_count_cb, &mc);
-                    if (!mc.drives)
+                    char ro[256] = "";
+                    bd_list_risk_help(cat, refused_help_cb, ro);
+                    if (ro[0])
+                        printf(CATF("\"%s\" would help, but it was read-only at its last backup: make it writable (a write-protect "
+                                    "switch, or the disk's settings), then back up to it:\n  brodalf-cli backup <database> \"%s\"\n"),
+                               ro, ro);
+                    else if (!mc.drives)
                         puts(CATT("you have no backup drive yet: set one up, on another disk than your files\n"
                                   "  brodalf-cli drive <database> <drive folder> <name>"));
                     else
@@ -8885,6 +9283,7 @@ static int run(int argc, char **argv)
         }
         if (st != BD_OK) { free(list); return die(cat, "cannot change the skip list"); }
         if (add || file || reset) {
+            if (save_first(cat)) { free(list); return 1; }
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;
@@ -8904,6 +9303,16 @@ static int run(int argc, char **argv)
     /* Lines BRODALF now leaves out by default, added to the saved list as
      * the catalog opened: said when that is saved. */
     int added = save ? bd_skip_list_new_defaults(cat) : 0;
+    /* A database that cannot be written (on a read-only disk): what a
+     * reading command or a restore learned is not kept, and said so
+     * (critique 0.23.0, U38). */
+    if (save && bd_catalog_read_only(cat) && bd_catalog_unsaved(cat) &&
+        (save == SAVE_CHANGES || strcmp(cmd, "restore") == 0)) {
+        fprintf(stderr, "note: the database's folder cannot be written (a read-only disk, or no permission), so what this "
+                        "command saw was not saved in it\n");
+        save = 0;
+        added = 0;
+    }
     if (save && (save == SAVE_CHANGES ? save_catalog_changes(cat) : save_catalog(cat)) != BD_OK)
         return die_save(cat, "cannot save database");
     if (added > 0)

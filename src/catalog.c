@@ -96,7 +96,9 @@ static const char *SCHEMA_SQL =
     "  lost_why TEXT,"                   /* "lost" or "broken" */
     "  secondary INTEGER NOT NULL DEFAULT 0," /* an extra place for starred files (Dropbox folder, share): not one of the N copies */
     "  limit_bytes INTEGER,"             /* an extra place: at most this much of starred files; NULL no limit */
-    "  hide_names INTEGER NOT NULL DEFAULT 0);" /* encrypted drive whose file and folder names are hidden (names.c) */
+    "  hide_names INTEGER NOT NULL DEFAULT 0," /* encrypted drive whose file and folder names are hidden (names.c) */
+    "  write_refused INTEGER,"           /* the errno with which the last backup to it was refused (full, read-only); NULL: none */
+    "  write_refused_ms INTEGER);"
     "CREATE TABLE IF NOT EXISTS media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  read_ms INTEGER NOT NULL,"
@@ -201,7 +203,7 @@ static const char *SCHEMA_SQL =
     "  failed_ms INTEGER,"
     "  failed_revision INTEGER,"
     "  own_db_copies INTEGER, own_db_bytes INTEGER, own_db_newest INTEGER, own_db_plain INTEGER,"
-    "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER);"
+    "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER, list_missing_rev INTEGER);"
     /* Drives whose ID turned up where it should not: on two disks at once
      * (why 1) or on a disk with another serial number (why 2), as when a
      * drive is cloned. Their copies do not count until a check of every
@@ -449,7 +451,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
 }
 
 static char g_open_error[1024];
-static int g_open_damaged;
+static int g_open_damaged, g_open_errno;
 
 /* SQLite found the database damaged inside, or not a database at all. */
 static int db_damaged(bd_catalog *cat)
@@ -468,6 +470,7 @@ static bd_status fail_open(bd_catalog *cat, bd_status s, int owns_lock)
     if (cat->err[0]) snprintf(g_open_error, sizeof(g_open_error), "%s", cat->err);
     else snprintf(g_open_error, sizeof(g_open_error), "%s: %s", cat->path, bd_status_name(s));
     g_open_damaged = cat->damaged || (s == BD_ERR_DB && db_damaged(cat));
+    g_open_errno = cat->fail_errno;
     catalog_free(cat, owns_lock);
     return s;
 }
@@ -482,14 +485,29 @@ int bd_open_damaged(void)
     return g_open_damaged;
 }
 
+int bd_open_failed_on_disk(void)
+{
+    return g_open_errno;
+}
+
+int bd_catalog_read_only(const bd_catalog *cat)
+{
+    return cat && cat->read_only;
+}
+
 const char *bd_catalog_open_note(const bd_catalog *cat)
 {
     return cat ? cat->open_note : NULL;
 }
 
-static bd_status take_lock(bd_catalog *cat)
+/* may_read_only: opening, where a folder that cannot be written opens
+ * the catalog read-only (critique 0.23.0, U38): no lock is needed, as no
+ * BRODALF can save it there either. */
+static bd_status take_lock(bd_catalog *cat, int may_read_only)
 {
+    errno = 0;
     int rc = bd_catalog_lock_take(cat->path, cat->lock_path, &cat->lock);
+    int e = errno;
 #ifdef _WIN32
     if (rc == 1)
         return bd_fail(cat, BD_ERR_LOCKED,
@@ -511,7 +529,12 @@ static bd_status take_lock(bd_catalog *cat)
                        "%s is in use by BRODALF on another computer. If BRODALF is not running there, delete %s and try again.",
                        cat->path, cat->lock_path);
 #endif
-    if (rc != 0) return bd_fail(cat, BD_ERR_IO, "cannot create lock file %s", cat->lock_path);
+    if (rc != 0 && may_read_only && (e == EROFS || e == EACCES || e == EPERM)) {
+        cat->read_only = e;
+        cat->lock = NULL;
+        return BD_OK;
+    }
+    if (rc != 0) return bd_fail_io(cat, BD_ERR_IO, e, "cannot create lock file %s", cat->lock_path);
     return BD_OK;
 }
 
@@ -709,6 +732,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          " ALTER TABLE media_catalog ADD COLUMN own_db_newest INTEGER; ALTER TABLE media_catalog ADD COLUMN own_db_plain INTEGER;"
          " ALTER TABLE media_catalog ADD COLUMN own_db_old_key INTEGER; ALTER TABLE media_catalog ADD COLUMN own_other_bytes INTEGER;"
          " ALTER TABLE media_catalog ADD COLUMN own_ms INTEGER"},
+        /* Before 0.24.0 a list of newest copies that could not be written
+         * was forgotten once the database closed (critique 0.23.0, U206),
+         * and a drive that refused every write (read-only, full) was not
+         * kept as such (U62, U160). */
+        {"SELECT list_missing_rev FROM media_catalog LIMIT 0", "ALTER TABLE media_catalog ADD COLUMN list_missing_rev INTEGER"},
+        {"SELECT write_refused FROM media LIMIT 0",
+         "ALTER TABLE media ADD COLUMN write_refused INTEGER; ALTER TABLE media ADD COLUMN write_refused_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -866,6 +896,39 @@ static void image_free(bd_image *m)
     m->len = m->cap = 0;
 }
 
+static char g_temp_note[1400];
+
+/* Opening keeps the database in memory, as the temp folder cannot take
+ * its working copy: said once it is open (bd_catalog_open_note). */
+static void temp_note(bd_catalog *cat)
+{
+    char tmp[1024] = "";
+    if (bd_temp_dir(tmp, sizeof(tmp)) != 0) snprintf(tmp, sizeof(tmp), "(not known)");
+    snprintf(g_temp_note, sizeof(g_temp_note),
+             "The temp folder %s has no room for the database's working copy, so it is kept in memory while it is open.",
+             tmp);
+    if (!cat->open_note) cat->open_note = g_temp_note;
+}
+
+/* Room in the temp folder for the working copy of the catalog file being
+ * read from in, and the snapshot a save makes beside it: about 8 times
+ * the packed file each (as a database packs), and 64 MB to grow. 0: not
+ * that much (temp_note said so); 1: room, or it cannot be told. */
+static int temp_has_room(bd_catalog *cat, FILE *in)
+{
+    char tmp[1024];
+    int64_t total = 0, free_bytes = -1;
+    if (bd_temp_dir(tmp, sizeof(tmp)) != 0 || bd_disk_space(tmp, &total, &free_bytes) != 0 || free_bytes < 0) return 1;
+    long here = ftell(in);
+    if (here < 0 || fseek(in, 0, SEEK_END) != 0) return 1;
+    long size = ftell(in);
+    if (fseek(in, here, SEEK_SET) != 0) return 1;
+    int64_t need = (int64_t)(size > 0 ? size : 0) * 16 + ((int64_t)64 << 20);
+    if (free_bytes >= need) return 1;
+    temp_note(cat);
+    return 0;
+}
+
 /* Unpack the catalog's database to the working copy at out_path, or, with
  * out_path NULL, into mem; name is the file read, for messages. What fails
  * because of what is in the file (it cannot be read, or does not unpack
@@ -874,7 +937,7 @@ static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *name,
 {
     FILE *out = NULL;
     if (out_path && !(out = bd_fopen(out_path, "wb")))
-        return bd_fail(cat, BD_ERR_IO, "cannot create working copy %s", out_path);
+        return bd_fail_io(cat, BD_ERR_IO, errno, "cannot create working copy %s", out_path);
     ZSTD_DCtx *dctx = ZSTD_createDCtx();
     size_t in_cap = ZSTD_DStreamInSize(), out_cap = ZSTD_DStreamOutSize();
     void *ibuf = malloc(in_cap), *obuf = malloc(out_cap);
@@ -917,7 +980,7 @@ static bd_status decompress_to(bd_catalog *cat, bd_source *in, const char *name,
             } else if (!out) {
                 /* Only read through: what it unpacks to is not kept. */
             } else if (fwrite(obuf, 1, ob.pos, out) != ob.pos) {
-                status = bd_fail(cat, BD_ERR_IO, "cannot write working copy %s", out_path);
+                status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write working copy %s", out_path);
                 goto done;
             }
         }
@@ -931,7 +994,7 @@ done:
     free(ibuf);
     free(obuf);
     if (out && fclose(out) != 0 && status == BD_OK)
-        status = bd_fail(cat, BD_ERR_IO, "cannot write working copy %s", out_path);
+        status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write working copy %s", out_path);
     if (status != BD_OK && mem) image_free(mem);
     return status;
 }
@@ -949,7 +1012,7 @@ done:
 /* Pack the snapshot file at in_path, or, with in_path NULL, the image of
  * an in-memory database. */
 static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigned char *image, sqlite3_int64 image_len,
-                             bd_sink *out)
+                             bd_sink *out, const char *out_name)
 {
     FILE *in = NULL;
     if (in_path && !(in = bd_fopen(in_path, "rb"))) return bd_fail(cat, BD_ERR_IO, "cannot read snapshot %s", in_path);
@@ -987,7 +1050,10 @@ static bd_status compress_to(bd_catalog *cat, const char *in_path, const unsigne
                 status = bd_fail(cat, BD_ERR_IO, "compression failed: %s", ZSTD_getErrorName(remaining));
                 goto done;
             }
-            if (bd_sink_write(out, obuf, ob.pos) != 0) { status = bd_fail(cat, BD_ERR_IO, "cannot write catalog"); goto done; }
+            if (bd_sink_write(out, obuf, ob.pos) != 0) {
+                status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", out_name);
+                goto done;
+            }
             finished = last ? (remaining == 0) : (ib.pos == ib.size);
         } while (!finished);
         if (last) break;
@@ -1184,7 +1250,21 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
         sqlite3_bind_text(st, 1, snapshot, -1, SQLITE_STATIC);
         int rc = sqlite3_step(st);
         sqlite3_finalize(st);
-        if (rc != SQLITE_DONE) { status = bd_fail_db(cat, "cannot snapshot catalog"); goto done; }
+        if (rc != SQLITE_DONE) status = bd_fail_db(cat, "cannot snapshot catalog");
+        /* No room for the snapshot in the temp folder: from memory instead,
+         * so what the job did is not lost (critique 0.23.0, U207). */
+        if (rc != SQLITE_DONE && cat->fail_errno) {
+            bd_remove(snapshot);
+            if (bd_catalog_keep_in_memory(cat) == BD_OK) {
+                temp_note(cat);
+                free(snapshot);
+                snapshot = NULL;
+                status = memory_snapshot(cat, &image, &image_len);
+            } else {
+                status = BD_ERR_DB;
+            }
+        }
+        if (status != BD_OK) goto done;
     }
 
     if (check && bd_stat_ex(saving, &dst) != 1 && set_aside_kept(dest, saving) != 0) {
@@ -1194,8 +1274,12 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
                          "(File Explorer: right-click it, Properties, Tools, Check), then save again", saving);
         goto done;
     }
+    if (cat->read_only && cat->path && strcmp(dest, cat->path) == 0) {
+        status = bd_fail_io(cat, BD_ERR_IO, cat->read_only, "cannot save %s", dest);
+        goto done;
+    }
     out = check ? bd_fopen_new(saving) : bd_fopen(saving, "wb");
-    if (!out) { status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving); goto done; }
+    if (!out) { status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", saving); goto done; }
     saving_ours = 1;
     unsigned char header[16];
     memcpy(header, BD_MAGIC, 8);
@@ -1204,7 +1288,7 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     if (fwrite(header, 1, sizeof(header), out) != sizeof(header) ||
         (encrypt && fwrite(block, 1, sizeof(block), out) != sizeof(block)) ||
         (with_recovery && fwrite(recovery, 1, sizeof(recovery), out) != sizeof(recovery))) {
-        status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving);
+        status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", saving);
         goto done;
     }
     sink.file = out;
@@ -1212,14 +1296,14 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
         status = bd_fail(cat, BD_ERR_IO, "cannot encrypt %s: out of memory, or the system gave no random numbers", dest);
         goto done;
     }
-    status = compress_to(cat, snapshot, image, image_len, &sink);
+    status = compress_to(cat, snapshot, image, image_len, &sink, saving);
     if (sink.sealer) {
-        if (bd_seal_end(sink.sealer) != 0 && status == BD_OK) status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving);
+        if (bd_seal_end(sink.sealer) != 0 && status == BD_OK) status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", saving);
         sink.sealer = NULL;
     }
     if (status != BD_OK) goto done;
-    if (bd_fsync(out) != 0) { status = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", saving); goto done; }
-    if (fclose(out) != 0) { out = NULL; status = bd_fail(cat, BD_ERR_IO, "cannot write %s", saving); goto done; }
+    if (bd_fsync(out) != 0) { status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot flush %s to disk", saving); goto done; }
+    if (fclose(out) != 0) { out = NULL; status = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", saving); goto done; }
     out = NULL;
     int rc;
     if (!check || dest_ours) {
@@ -1247,6 +1331,45 @@ done:
     return status;
 }
 
+bd_status bd_catalog_can_save(bd_catalog *cat)
+{
+    if (!cat || !cat->db || !cat->path) return BD_ERR_INVALID;
+    if (cat->read_only)
+        return bd_fail_io(cat, BD_ERR_IO, cat->read_only, "cannot save the database at %s", cat->path);
+    /* The file itself may refuse to be replaced (read-only, locked
+     * against changes): opened for writing, and closed unchanged. */
+    bd_stat_t st;
+    int64_t size = 0;
+    if (bd_stat(cat->path, &st) == 0) {
+        size = st.size;
+        FILE *f = bd_fopen(cat->path, "r+b");
+        if (!f) return bd_fail_io(cat, BD_ERR_IO, errno, "cannot save the database at %s", cat->path);
+        fclose(f);
+    }
+    /* A save writes the whole database beside the file before it takes
+     * its place: room for one more, and 1 MB to grow. */
+    char *dir = bd_sprintf("%s", cat->path);
+    if (!dir) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    char *slash = strrchr(dir, '/');
+#ifdef _WIN32
+    char *back = strrchr(dir, '\\');
+    if (back && (!slash || back > slash)) slash = back;
+#endif
+    if (slash) slash[1] = '\0';
+    else snprintf(dir, strlen(dir) + 1, ".");
+    int64_t total = 0, free_bytes = -1;
+    int known = bd_disk_space(dir, &total, &free_bytes) == 0 && free_bytes >= 0;
+    free(dir);
+    if (known && free_bytes < size + ((int64_t)1 << 20)) {
+        char a[32], b[32];
+        bd_size_text(size + ((int64_t)1 << 20), a, sizeof(a));
+        bd_size_text(free_bytes, b, sizeof(b));
+        return bd_fail_io(cat, BD_ERR_IO, ENOSPC, "cannot save the database at %s: a save needs about %s free there, and only %s is",
+                          cat->path, a, b);
+    }
+    return BD_OK;
+}
+
 int bd_catalog_saved_as(bd_catalog *cat, int encrypt)
 {
     return cat && cat->db && !bd_catalog_unsaved(cat) && bd_catalog_file_needs_passphrase(cat->path) == (encrypt != 0);
@@ -1259,18 +1382,19 @@ bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
     /* Over nothing on a volume that needs a check (bd_needs_check). */
     FILE *out = bd_needs_check(dest) == 1 ? bd_fopen_new(dest) : bd_fopen(dest, "wb");
     if (!out) {
+        int e = errno;
         fclose(in);
-        return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+        return bd_fail_io(cat, BD_ERR_IO, e, "cannot write %s", dest);
     }
     size_t cap = (size_t)1 << 20;
     unsigned char *buf = malloc(cap);
     bd_status s = buf ? BD_OK : bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     size_t n;
     while (s == BD_OK && (n = fread(buf, 1, cap, in)) > 0)
-        if (fwrite(buf, 1, n, out) != n) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+        if (fwrite(buf, 1, n, out) != n) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", dest);
     if (s == BD_OK && ferror(in)) s = bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
-    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", dest);
-    if (fclose(out) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot flush %s to disk", dest);
+    if (fclose(out) != 0 && s == BD_OK) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", dest);
     fclose(in);
     free(buf);
     if (s != BD_OK) bd_remove(dest);
@@ -1403,7 +1527,7 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
     }
     bd_catalog *cat = catalog_alloc(path);
     if (!cat) return BD_ERR_NOMEM;
-    bd_status s = take_lock(cat);
+    bd_status s = take_lock(cat, 0);
     if (s != BD_OK) return fail_open(cat, s, 0);
     bd_remove(cat->work_path);
     s = open_db(cat, NULL, 0, 0);
@@ -1593,8 +1717,21 @@ static bd_status open_file(bd_catalog *cat, const char *name, FILE *in, const ch
         bd_wipe(key, sizeof(key));
     }
     bd_image image = {NULL, 0, 0};
+    /* A temp folder with no room for the working copy (and the snapshot a
+     * save makes beside it): the database is kept in memory instead, so
+     * every command still runs (critique 0.23.0, U207). */
+    if (!in_memory && !bd_test_work_on_disk && !temp_has_room(cat, in)) in_memory = 1;
     if (in_memory) bd_no_crash_dumps_of_memory();
     s = decompress_to(cat, &src, name, in_memory ? NULL : cat->work_path, in_memory ? &image : NULL);
+    if (s != BD_OK && !in_memory && !(flags & 1u) && cat->fail_errno && !bd_test_work_on_disk &&
+        fseek(in, (long)sizeof(header), SEEK_SET) == 0) {
+        /* It filled or refused the temp folder after all: in memory. */
+        remove_work_files(cat);
+        in_memory = 1;
+        temp_note(cat);
+        bd_no_crash_dumps_of_memory();
+        s = decompress_to(cat, &src, name, NULL, &image);
+    }
     bd_open_end(src.opener);
     fclose(in);
     if (s == BD_OK) s = open_db(cat, image.buf, image.len, image.cap);
@@ -1672,7 +1809,7 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
         }
     }
     if (!in && !saving) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 0);
-    bd_status s = take_lock(cat);
+    bd_status s = take_lock(cat, 1);
     if (s != BD_OK) {
         if (in) fclose(in);
         free(saving);
@@ -1918,10 +2055,33 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
     return bd_fail(cat, BD_ERR_FORMAT, "the database is damaged inside (SQLite's check found: %s)", first);
 }
 
+/* The errno of the write at the destination that failed in the last
+ * bd_catalog_recover; 0 when it was not the destination's write. */
+static int g_recover_write_errno;
+
+int bd_recover_write_failed(void)
+{
+    return g_recover_write_errno;
+}
+
+/* The destination of a recovery would not take the copy: said of the
+ * destination, with the system's reason, and of the copies, which are
+ * fine (critique 0.23.0, U210). */
+static void recover_write_failed(const char *dest_path, int e)
+{
+    char why[160];
+    g_recover_write_errno = e ? e : EIO;
+    snprintf(g_open_error, sizeof(g_open_error),
+             "cannot write the recovered database at %s: %s. The database copies on the drive are not damaged: recover to "
+             "a place with room that can be written",
+             dest_path, bd_io_words(g_recover_write_errno, why, sizeof(why)));
+}
+
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
 {
     g_open_error[0] = '\0';
     g_open_damaged = 0;
+    g_recover_write_errno = 0;
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);
@@ -1981,18 +2141,21 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
     }
     bd_status s = BD_OK;
     if (!out) {
+        int e = errno;
         snprintf(g_open_error, sizeof(g_open_error), "cannot write %s", dest_path);
         s = nomem ? BD_ERR_NOMEM : BD_ERR_IO;
+        if (!nomem) recover_write_failed(dest_path, e);
     } else {
+        int write_err = 0;
         unsigned char buf[65536];
         size_t n = sizeof(header);
         memcpy(buf, header, n);
         do {
-            if (fwrite(buf, 1, n, out) != n) { s = BD_ERR_IO; break; }
+            if (fwrite(buf, 1, n, out) != n) { s = BD_ERR_IO; write_err = errno ? errno : EIO; break; }
         } while ((n = fread(buf, 1, sizeof(buf), in)) > 0);
         if (s == BD_OK && ferror(in)) s = BD_ERR_IO;
-        if (s == BD_OK && bd_fsync(out) != 0) s = BD_ERR_IO;
-        if (fclose(out) != 0 && s == BD_OK) s = BD_ERR_IO;
+        if (s == BD_OK && bd_fsync(out) != 0) { s = BD_ERR_IO; write_err = errno ? errno : EIO; }
+        if (fclose(out) != 0 && s == BD_OK) { s = BD_ERR_IO; write_err = errno ? errno : EIO; }
         int rc = s == BD_OK ? bd_rename_noreplace(tmp, dest_path) : 0;
         if (rc == -2) {
             /* It has its name, but the disk did not confirm that lasts. */
@@ -2002,10 +2165,12 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
                      dest_path);
         } else if (rc != 0) {
             s = BD_ERR_IO;
+            write_err = errno ? errno : EIO;
         }
         if (s != BD_OK && s != BD_ERR_NOT_CONFIRMED) {
             bd_remove(tmp);
-            snprintf(g_open_error, sizeof(g_open_error), "cannot copy %s to %s", backup_path, dest_path);
+            if (write_err) recover_write_failed(dest_path, write_err);
+            else snprintf(g_open_error, sizeof(g_open_error), "cannot copy %s to %s", backup_path, dest_path);
         }
     }
     fclose(in);

@@ -97,6 +97,14 @@ struct bd_catalog {
      * needs a check (bd_needs_check) only such a one is replaced or
      * removed. */
     int job_ours;
+    /* The last failure came from a disk that is full, read-only or refused
+     * the write (the errno; 0: some other failure), for
+     * bd_catalog_failed_on_disk. */
+    int fail_errno;
+    /* Opened from a folder that cannot be written (read-only, or no
+     * permission): no lock taken, and nothing is ever saved
+     * (bd_catalog_read_only). The errno the lock met, else 0. */
+    int read_only;
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -108,6 +116,15 @@ int bd_commit_bookkeeping(bd_catalog *cat, int64_t total);
 /* Record an error message on the catalog and return status. */
 bd_status bd_fail(bd_catalog *cat, bd_status status, const char *fmt, ...);
 bd_status bd_fail_db(bd_catalog *cat, const char *what);
+/* As bd_fail, with ": <why>" after the message, in plain words from the
+ * errno e (a full or read-only disk, no permission), and e kept for
+ * bd_catalog_failed_on_disk when it is one of those. */
+bd_status bd_fail_io(bd_catalog *cat, bd_status status, int e, const char *fmt, ...);
+/* Plain words for an errno met writing: "the disk is full", "the disk is
+ * read-only", ... (buf for an errno with no words of its own). */
+const char *bd_io_words(int e, char *buf, size_t cap);
+/* 1 if e is a disk that is full or read-only, or a write refused. */
+int bd_io_on_disk(int e);
 /* The name of the SQLite layer that writes a working copy's log in large
  * pieces (walbuf.c), or NULL for SQLite's own. */
 const char *bd_walbuf_vfs(void);
@@ -286,6 +303,11 @@ int bd_needs_check(const char *path);
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
 int bd_remove_left(const char *path);
+/* Remove the half-written files of copies that stopped from a drive's
+ * folder, young ones too (bd_media_remove_leftovers without its checks):
+ * for a backup that finds the drive short of room, with none of its own
+ * copies waiting there (critique 0.23.0, U08). */
+void bd_media_leftovers_clear(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
 /* A temp file of Brodalf's own for path, made new: the first of
  * path.brodalf-tmp, path.1.brodalf-tmp, ... not already there (what is
  * there is left as it is). *tmp_out gets its name; NULL when none could be

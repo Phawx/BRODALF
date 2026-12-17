@@ -132,7 +132,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     /* The database's copy on it, as last put there; on a drive plugged in
      * now, what the copies there say when that is newer. */
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(revision,0), COALESCE(written_ms,0), COALESCE(failed_ms,0),"
-                                    " COALESCE(failed_revision,0) FROM media_catalog WHERE media_id=?",
+                                    " COALESCE(failed_revision,0), COALESCE(list_missing_rev,0) FROM media_catalog WHERE media_id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
         if (sqlite3_step(q) == SQLITE_ROW) {
@@ -140,6 +140,16 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
             out->catalog_written_ms = sqlite3_column_int64(q, 1);
             out->catalog_failed_ms = sqlite3_column_int64(q, 2);
             out->catalog_failed_revision = sqlite3_column_int64(q, 3);
+            out->list_missing_rev = sqlite3_column_int64(q, 4);
+        }
+        sqlite3_finalize(q);
+    }
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(write_refused,0), COALESCE(write_refused_ms,0) FROM media WHERE id=?", -1, &q,
+                           NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            out->write_refused = sqlite3_column_int(q, 0);
+            out->write_refused_ms = sqlite3_column_int64(q, 1);
         }
         sqlite3_finalize(q);
     }

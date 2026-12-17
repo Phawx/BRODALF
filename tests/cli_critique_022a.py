@@ -152,8 +152,11 @@ if "f1.txt" in o or "f2.txt" in o:
     bad("5: copies on Blue WD were marked missing\n" + o)
 expect(1, "5: another name", "drive", cat, blue, "Red", err=['already is the drive "Blue WD"', "drive-rename"],
        no_err="--wiped")
-# A folder with no drive ID, under a name taken: --wiped is still offered.
-expect(1, "5: a new folder under a taken name", "drive", cat, green, "Blue WD", err="--wiped")
+# A folder with no drive ID, under a name taken while that drive is plugged
+# in: no --wiped, which would give a plugged-in drive's ID to this one
+# (critique 0.23.0, U01); where it is plugged in is said.
+expect(1, "5: a new folder under a taken name", "drive", cat, green, "Blue WD", err="plugged in at",
+       no_err="--wiped")
 expect(0, "set up Green", "drive", cat, green, "Green")
 expect(1, "5: --wiped of another drive on a set-up folder", "drive", cat, green, "--wiped", "Blue WD", "--yes",
        err='already is the drive "Green"', no_err="Set up the disk")

@@ -3665,7 +3665,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * could be mistaken for (a longer line ending the same way) is the more
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
-       CL_LONG_PATHS, CL_LONG_PATHS_ON };
+       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
     {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},
@@ -3901,6 +3901,32 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "copy them by hand, but BRODALF restores them as usual",
      NULL, CL_LONG_PATHS},
     {"\"%s\" is not at %p, where it was last, but at %p", N_(L"%ls is not at %ls, where it was last, but at %ls.")},
+    /* Drive identity (critique 0.23.0, family A). */
+    {"%n copies marked missing are there again as they were, so they count again", NULL, CL_REVIVED},
+    {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
+     N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
+    {"\"%s\" is on a different disk than last time (another size), and the disk says no serial number to tell it by",
+     N_(L"%ls is on a different disk than last time (another size), and the disk says no serial number to tell it by.")},
+    {"\"%s\" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by",
+     N_(L"%ls is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by.")},
+    {"the disk at %p still holds the copies of \"%s\" (%n of the %n looked for are there), so it was not wiped; nothing was changed. Set it up again as that drive with its copies still on it instead",
+     N_(L"The disk at %ls still holds the copies of \"%ls\" (%ls of the %ls looked for are there), so it was not wiped. Nothing was changed. Set it up again as that drive, with its copies still on it, instead.")},
+    {"none of the %n copies of \"%s\" looked for are on the disk at %p, so it is not that drive; nothing was changed",
+     N_(L"None of the %ls copies of \"%ls\" looked for are on the disk at %ls, so it is not that drive. Nothing was changed.")},
+    {"%p is the backup drive \"%s\", so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls is the backup drive \"%ls\", so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p is the extra place \"%s\", so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls is the extra place \"%ls\", so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p holds the backup drive \"%s\" (%p), so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls holds the backup drive \"%ls\" (%ls), so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p holds the extra place \"%s\" (%p), so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls holds the extra place \"%ls\" (%ls), so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p is inside the backup drive \"%s\" (%p), so it cannot be a backup root: the files and their copies would be on one disk; nothing was changed",
+     N_(L"%ls is inside the backup drive \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
+    {"%p is inside the extra place \"%s\" (%p), so it cannot be a backup root: the files and their copies would be on one disk; nothing was changed",
+     N_(L"%ls is inside the extra place \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
+    {"%p is inside %p, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
+     N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
@@ -4140,6 +4166,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"run BRODALF as administrator once to read this drive's SMART details",
      N_(L"Run BRODALF as administrator once to read this drive's SMART details.")},
     {"this USB enclosure does not pass SMART health data through", N_(L"This USB enclosure does not pass SMART health data through.")},
+    {"a virtual disk file stored on disk %n, which cannot be opened",
+     N_(L"A virtual disk file stored on disk %ls, which cannot be opened.")},
+    {"a virtual disk file; the disk named is the one that holds it",
+     N_(L"A virtual disk file: the disk named is the one that holds it.")},
     {"only a backup drive can be tested, not an extra place", N_(L"Only a backup drive can be tested, not an extra place.")},
     {"the disk did not confirm the catalog's save, so the test data of the earlier test stays on the drive "
      "and no new test started: %s",
@@ -4456,6 +4486,9 @@ static const wchar_t *core_plural(int which, long long n)
                      L"may not open or copy it by hand, but BRODALF restores it as usual.",
                   L"%ls copies on %ls have a full path there of more than 259 characters. File Explorer and some other programs "
                   L"may not open or copy them by hand, but BRODALF restores them as usual.");
+    case CL_REVIVED:
+        return TN(n, L"%ls copy marked missing is there again as it was, so it counts again.",
+                  L"%ls copies marked missing are there again as they were, so they count again.");
     }
     return L"%ls";
 }

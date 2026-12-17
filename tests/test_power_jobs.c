@@ -480,6 +480,9 @@ static void test_erased_saved_first(void)
     bd_catalog_close(cat);
 
     REQUIRE_OK(bd_catalog_open(at("er/c.brodalf"), &cat), NULL);
+    /* The disk wiped: its ID file reads at no other place (critique
+     * 0.23.0, U01). */
+    CHECK(bd_rename_noreplace(at("er/drive"), at("er/was")) == 0);
     REQUIRE_OK(bd_media_erased(cat, drive, at("er/wiped")), cat);
     /* A cut now: the catalog file as it is. */
     CHECK(copy_file(at("er/c.brodalf"), at("er/cut.brodalf")));
@@ -569,7 +572,12 @@ static void test_damaged_id_file(void)
     CHECK(!there(idf));
     CHECK(bd_media_id_damaged(cat, at("id/drive")) == -1);
     CHECK(bd_media_id_set_aside(cat, at("id/drive"), NULL) == BD_ERR_NOT_FOUND);
-    REQUIRE_OK(bd_media_erased(cat, drive, at("id/drive")), cat);
+    /* Not as wiped while its copies are still there (critique 0.23.0,
+     * U225): as the drive it was, with its copies. */
+    CHECK(bd_media_erased(cat, drive, at("id/drive")) == BD_ERR_EXISTS);
+    CHECK(strstr(bd_catalog_error(cat), "still holds the copies") != NULL);
+    CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state='ok'") == 1);
+    REQUIRE_OK(bd_media_id_rewrite(cat, drive, at("id/drive")), cat);
     CHECK(bd_media_id_damaged(cat, at("id/drive")) == 0);
     CHECK(bd_media_id_set_aside(cat, at("id/drive"), NULL) == BD_ERR_INVALID);
     REQUIRE_OK(bd_media_connect(cat, at("id/drive"), &other, quiet, NULL), cat);

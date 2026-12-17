@@ -387,6 +387,13 @@ int64_t bd_source_at(bd_catalog *cat, const char *folder);
  * a folder for a drive; an extra place may be inside a backup root (a
  * Dropbox folder in the home folder). */
 bd_status bd_drive_root_check(bd_catalog *cat, const char *folder);
+/* Before a folder becomes a backup root (bd_source_add, bd_source_relocate):
+ * BD_ERR_EXISTS, saying which, when it is a known backup drive's or extra
+ * place's folder, holds one, or is inside one (critique 0.23.0, U12). */
+bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
+/* Before a folder becomes a drive or extra place: BD_ERR_EXISTS when it is
+ * inside BRODALF's own folder on a drive (critique 0.23.0, U224). */
+bd_status bd_drive_nest_check(bd_catalog *cat, const char *folder);
 /* The same; *is_new gets 1 when a new root was added, 0 when the folder
  * was a root already. */
 bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_source_id, int *is_new);
@@ -803,6 +810,21 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
  * that holds the drive's ID file (connect it with bd_media_connect), or
  * NULL; says where in log. Changes nothing. */
 char *bd_media_find_elsewhere(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+/* Where the drive's ID file reads now, other than at except_root (NULL for
+ * none): at its last place, the same folder on another drive letter or
+ * mounted for this user, or on any drive letter (Windows) or mounted disk
+ * (/media, /run/media, /mnt, /Volumes). That disk is the drive. malloc'd;
+ * NULL when nowhere (critique 0.23.0, U01, U02, U105). */
+char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_root);
+/* root holds no folder for this database in its BRODALF folder, but one
+ * named after its id with more after it (BRODALF/<id>.old, say): this
+ * database's folder renamed. 1 and its name, or 0 (critique 0.23.0, U161). */
+int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_t cap);
+/* Of up to sample copies the catalog records on the drive (the oldest and
+ * the newest), how many are files at their place in the BRODALF folder at
+ * root: a look at whether the disk there holds the drive's copies, never a
+ * read of them. *looked: how many were looked for (0: none recorded). */
+int64_t bd_media_copies_present(bd_catalog *cat, int64_t media_id, const char *root, int sample, int64_t *looked);
 void bd_media_disconnect(bd_catalog *cat, int64_t media_id);
 
 /* Where a drive is kept, or what is written on it ("Box A", "top shelf").
@@ -1437,11 +1459,12 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
  * drives it may be, wiped or reformatted, most likely first (up to max in
  * ids; returns how many). First the one bd_media_match_disk gives, then,
  * as a disk's hardware often says too little (many USB adapters and card
- * readers report no serial number), drives not plugged in and not seen for
- * BD_AWAY_DAYS days, not marked lost or broken, with the same name or
- * about the same size. Left out: a drive whose serial number tells it
- * apart from this disk, and one whose last place still holds its ID file
- * (it is there, only not plugged in as far as this session knows).
+ * readers report no serial number), drives not plugged in and not marked
+ * lost or broken: one last seen at this very folder, or with the same name
+ * and about the same size, whatever the time away; and one not seen for
+ * BD_AWAY_DAYS days with the same name or about the same size. Left out: a
+ * drive whose serial number tells it apart from this disk, and one whose ID
+ * file reads at another place (bd_media_find_any: it is plugged in there).
  * Changes nothing: bd_media_erased is the yes. */
 #define BD_AWAY_DAYS 30
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max);
@@ -1806,6 +1829,11 @@ typedef struct {
      * Not kept in the database: warned of when the drive is set up or
      * plugged in. */
     int cache_no_flush;
+    /* The physical disk as it is plugged in now (Windows: its disk number
+     * and size; Linux: its parent block device), to tell two volumes of one
+     * disk that says no serial number from two disks while both are
+     * plugged in. Changes when it is plugged in again; not kept. "" unknown. */
+    char disk_now[96];
 } bd_drive_hw;
 
 typedef struct {
@@ -1820,7 +1848,7 @@ typedef struct {
     int64_t free_bytes;      /* as last read: when plugged in, and before and after each backup */
     int64_t space_ms;        /* when the space was last read; 0 if never */
     int64_t last_seen_ms;
-    int64_t copies;          /* copies BRODALF has recorded on it */
+    int64_t copies;          /* copies BRODALF has recorded on it, not those known missing */
     int encrypted;
     const char *location;    /* where it is kept, e.g. "Box A"; "" if not set */
     const bd_drive_hw *hw;   /* last hardware reading, NULL if none */
@@ -1858,6 +1886,10 @@ typedef struct {
      * backup to it adds no copy that counts for files that one holds. */
     const char *same_disk_as;
     int64_t same_disk_id;
+    /* 1 when that is told only by a volume serial number the two share
+     * (no disk serial number, and never seen plugged in together): one
+     * disk, or a disk and a sector-by-sector copy of it. */
+    int same_disk_volume_only;
     /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
      * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
     int drive_test;

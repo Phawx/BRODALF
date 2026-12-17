@@ -245,6 +245,104 @@ int bd_root_overlaps(bd_catalog *cat, const char *path, int64_t except_id)
     return in;
 }
 
+bd_status bd_root_drive_check(bd_catalog *cat, const char *path)
+{
+    root_keys k;
+    if (!keys_of(path, &k)) return BD_ERR_NOMEM;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND retired_ms IS NULL AND last_root IS NOT NULL"
+                           " ORDER BY id",
+                           -1, &q, NULL) != SQLITE_OK) {
+        keys_free(&k);
+        return bd_fail_db(cat, "drive lookup");
+    }
+    bd_status s = BD_OK;
+    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+        const char *label = (const char *)sqlite3_column_text(q, 0), *other = (const char *)sqlite3_column_text(q, 1);
+        int place = sqlite3_column_int(q, 2);
+        root_keys o;
+        if (!other || !keys_of(other, &o)) continue;
+        if (keys_same(&k, &o))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        place ? "%s is the extra place \"%s\", so it cannot be a backup root: its copies would be backed up as "
+                                "files; nothing was changed"
+                              : "%s is the backup drive \"%s\", so it cannot be a backup root: its copies would be backed up as "
+                                "files; nothing was changed",
+                        path, label);
+        else if (keys_inside(&o, &k))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        place ? "%s holds the extra place \"%s\" (%s), so it cannot be a backup root: its copies would be backed "
+                                "up as files; nothing was changed"
+                              : "%s holds the backup drive \"%s\" (%s), so it cannot be a backup root: its copies would be backed "
+                                "up as files; nothing was changed",
+                        path, label, other);
+        else if (keys_inside(&k, &o))
+            s = bd_fail(cat, BD_ERR_EXISTS,
+                        place ? "%s is inside the extra place \"%s\" (%s), so it cannot be a backup root: the files and their "
+                                "copies would be on one disk; nothing was changed"
+                              : "%s is inside the backup drive \"%s\" (%s), so it cannot be a backup root: the files and their "
+                                "copies would be on one disk; nothing was changed",
+                        path, label, other);
+        keys_free(&o);
+    }
+    sqlite3_finalize(q);
+    keys_free(&k);
+    return s;
+}
+
+/* 1 if dir is a folder that holds a folder named like a database's id (36
+ * characters, dashes where a UUID has them): BRODALF's own folder. */
+static int catalog_folder_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    if (strchr(rel, '/') || strchr(rel, '\\') || !st->is_dir) return 0;
+    if (strlen(rel) >= 36 && rel[8] == '-' && rel[13] == '-' && rel[18] == '-' && rel[23] == '-') {
+        *(int *)ctx = 1;
+        return 1;
+    }
+    return 0;
+}
+
+static int holds_catalog_folder(const char *dir)
+{
+    int yes = 0;
+    bd_walk(dir, catalog_folder_cb, NULL, &yes);
+    return yes;
+}
+
+static int is_brodalf_name(const char *s, size_t n)
+{
+    static const char want[] = "BRODALF";
+    if (n != 7) return 0;
+    for (size_t i = 0; i < 7; i++)
+        if (toupper((unsigned char)s[i]) != want[i]) return 0;
+    return 1;
+}
+
+bd_status bd_drive_nest_check(bd_catalog *cat, const char *folder)
+{
+    char *full = bd_full_path(folder);
+    if (!full) return BD_ERR_NOMEM;
+    /* Inside BRODALF's own folder on a drive: in another drive's copies. */
+    bd_status s = BD_OK;
+    size_t n = strlen(full);
+    for (size_t i = 0; i < n && s == BD_OK; i++) {
+        if (full[i] != '/' && full[i] != '\\') continue;
+        size_t e = i + 1;
+        while (e < n && full[e] != '/' && full[e] != '\\') e++;
+        if (e < n && is_brodalf_name(full + i + 1, e - i - 1)) {
+            char *top = bd_sprintf("%.*s", (int)e, full);
+            if (top && holds_catalog_folder(top))
+                s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, BRODALF's own folder on a backup drive, so it cannot be a "
+                            "drive: its copies would be mixed with that drive's; nothing was set up", folder, top);
+            free(top);
+        }
+        i = e - 1;
+    }
+    free(full);
+    return s;
+}
+
 int64_t bd_source_at(bd_catalog *cat, const char *folder)
 {
     char *full = bd_full_path(folder);
@@ -328,6 +426,13 @@ bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_id,
     size_t len = strlen(path);
     while (len > 1 && (path[len - 1] == '/' || path[len - 1] == '\\') && !(len == 3 && path[1] == ':')) path[--len] = '\0';
 
+    /* Not a backup drive's folder, nor one holding or inside one: its
+     * copies would be scanned as files (critique 0.23.0, U12). */
+    bd_status on_drive = bd_root_drive_check(cat, path);
+    if (on_drive != BD_OK) {
+        free(path);
+        return on_drive;
+    }
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT id FROM sources WHERE path=?", -1, &q, NULL) != SQLITE_OK) { free(path); return bd_fail_db(cat, "source lookup"); }
     sqlite3_bind_text(q, 1, path, -1, SQLITE_STATIC);

@@ -204,6 +204,10 @@ typedef struct {
         bd_copy_folds *f;
     } *folds;
     size_t nfolds;
+    /* Copies marked missing found there again: said once, with a count
+     * (critique 0.23.0, U225). The first one's name, for when it is one. */
+    int64_t revived;
+    char *revived_one;
 } backup_sql;
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -234,6 +238,8 @@ static void sql_end(backup_sql *sq)
     free(sq->folds);
     sq->folds = NULL;
     sq->nfolds = 0;
+    free(sq->revived_one);
+    sq->revived_one = NULL;
 }
 
 /* Is this path on the drive one a catalog row already gives to a copy?
@@ -1009,8 +1015,9 @@ static int revive_copy(bd_catalog *cat, bd_store *store, int64_t copy_id, int64_
 }
 
 /* A copy marked missing that is there again (found) counts again. 1 done. */
-static int revive_row(bd_catalog *cat, const found_copy *c, bd_log_fn log, void *log_ctx)
+static int revive_row(backup_sql *sq, const found_copy *c)
 {
+    bd_catalog *cat = sq->cat;
     sqlite3_stmt *u;
     int64_t now = bd_now_ms();
     int done = 0, back = 0;
@@ -1027,7 +1034,7 @@ static int revive_row(bd_catalog *cat, const found_copy *c, bd_log_fn log, void 
         back = done && sqlite3_changes(cat->db) > 0;
         sqlite3_finalize(u);
     }
-    if (back) bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", c->shown);
+    if (back && !sq->revived++) sq->revived_one = bd_strdup(c->shown);
     return done;
 }
 
@@ -1102,7 +1109,7 @@ static void found_settle(backup_sql *sq, bd_store *store, found_list *found, bd_
             if (c->counts) stats->files_failed++;
             bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", c->shown);
         } else {
-            int ok = c->copy_id ? revive_row(sq->cat, c, log, log_ctx)
+            int ok = c->copy_id ? revive_row(sq, c)
                                 : record_copy(sq, c->version_id, store->media_id, c->rel, &c->st, c->sealed, c->read_back) == 0;
             if (c->counts) {
                 if (ok) stats->files_already_there++;
@@ -2212,7 +2219,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -2505,6 +2512,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     }
     sqlite3_finalize(q);
     sqlite3_finalize(have);
+    if (sql.revived == 1)
+        bd_logf(log, log_ctx, "the copy is there again as it was, so it counts again: %s", sql.revived_one ? sql.revived_one : "");
+    else if (sql.revived > 1)
+        bd_logf(log, log_ctx, "%lld copies marked missing are there again as they were, so they count again",
+                (long long)sql.revived);
     sql_end(&sql);
 
     for (int k = 0; k < n && !cancelled; k++)

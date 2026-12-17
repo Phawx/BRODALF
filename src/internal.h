@@ -237,9 +237,12 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * would lose together: its physical disk when the disk's serial number
  * can be read; else the volume it is on, by the volume's serial number (two
  * folders on one volume, the case where the disk says nothing about itself,
- * UX review 5). NULL when neither can be told. */
+ * UX review 5). Between the two, a disk that says no serial number but was
+ * seen plugged in with another drive (disk_tag): one tag for one disk, two
+ * for two disks that share a volume serial (critique 0.23.0, U104, U223).
+ * NULL when none can be told. */
 #define BD_SQL_VOL_KEY(h)                                                                                     \
-    "COALESCE(" BD_SQL_HW_KEY(h) ", CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4"              \
+    "COALESCE(" BD_SQL_HW_KEY(h) ", " h ".disk_tag, CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4" \
     " AND trim(" h ".volume_serial,'0- ')<>'' THEN 'v:'||upper(trim(" h ".volume_serial)) END)"
 #define BD_SQL_DISK(mid) \
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"

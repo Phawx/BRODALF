@@ -380,11 +380,12 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " (SELECT CASE WHEN t.seed IS NOT NULL THEN 'written' ELSE t.result END FROM media_test t"                    \
     "   WHERE t.media_id=m.id),"                                                                                 \
     " " UNREAD ", " OLDEST_READ ","                                                                              \
-    " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1)"                                 \
+    " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                                \
+    " " BD_SQL_DISK("m.id") " LIKE 'v:%'"                                                                        \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
-    MEDIA_SQL("(SELECT COUNT(*) FROM copies c WHERE c.media_id=m.id)",                                           \
+    MEDIA_SQL("(SELECT COUNT(*) FROM copies c WHERE c.media_id=m.id AND c.state<>'missing')",                    \
               "(SELECT MIN(COALESCE(c.last_full_check_ms, c.written_ms)) FROM copies c"                          \
               "   WHERE c.media_id=m.id AND c.state='ok')",                                                      \
               "(SELECT COALESCE(SUM(v.size),0) FROM copies c JOIN versions v ON v.id=c.version_id"                \
@@ -438,6 +439,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.uncounted = sqlite3_column_int(q, 41);
         info.same_disk_as = sqlite3_column_type(q, 42) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 42);
         info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
+        info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 47);
         const char *test = (const char *)sqlite3_column_text(q, 43);
         info.drive_test = !test ? BD_DRIVE_TEST_NONE
                           : !strcmp(test, "written") ? BD_DRIVE_TEST_WAITING

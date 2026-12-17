@@ -764,6 +764,8 @@ extern const char *bd_test_online_only;
  * another program holds them open, unless a copy stands in for them
  * (bd_substitute_add). */
 extern const char *bd_test_in_use;
+/* Tests: files whose path ends so cannot be read by the scan. */
+extern const char *bd_test_unreadable;
 /* Tests: files whose path ends with this are taken for files Windows
  * encrypts (EFS); with bd_test_efs_unreadable set, reading such a file
  * (a scan's or a backup's) fails, as it does for a Windows user other than

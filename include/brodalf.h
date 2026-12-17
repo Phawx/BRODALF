@@ -1111,6 +1111,10 @@ typedef struct {
      * folder could not be found, or the last scan held them back. The same
      * number for every drive of a bd_backup_many. */
     int64_t roots_left_out;
+    /* Files the last scan could not read (in use, or no permission), in
+     * the roots backed up: never read, so never backed up; the same for
+     * every drive (critique 0.23.0, U25). */
+    int64_t files_unread;
     /* Files in folders set to be encrypted that were not copied because the
      * passphrase was not entered: they wait for it. Everything else was
      * backed up. */
@@ -1230,6 +1234,7 @@ typedef struct {
      * test: ..."), so nothing on it is copied whatever the counts say
      * (critique 0.23.0, U114). */
     const char *refused_why;
+    int refused_lost;          /* of those, it is marked lost or broken */
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.
@@ -1352,6 +1357,11 @@ typedef struct {
 } bd_pending_info;
 typedef int (*bd_pending_fn)(void *ctx, const bd_pending_info *info);
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total);
+/* Files of the roots a backup takes that the scan could not read (in use,
+ * or no permission): known by name only, so never backed up (critique
+ * 0.23.0, U25). Lists them to fn (size 0, copies 0) when given; -1 on a
+ * database error. */
+int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx);
 
 /* The files counted in held_changed: the drive holds an older version
  * than the file's contents now and no drive holds those yet, or the file is gone from its folder and

@@ -1345,6 +1345,7 @@ int bd_test_no_change_time = 0;
 const char *bd_test_efs = NULL;
 int bd_test_efs_unreadable = 0;
 const char *bd_test_in_use = NULL;
+const char *bd_test_unreadable = NULL;
 
 char *bd_test_efs_read_path(const char *path, int efs)
 {
@@ -2387,6 +2388,8 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         j.path = bd_sprintf("%s.held-open", j.full);
         j.test_in_use = 1;
     }
+    if (!j.path && bd_test_unreadable && bd_rel_ends_with(rel, bd_test_unreadable))
+        j.path = bd_sprintf("%s.cannot-be-read", j.full); /* not there: reading it fails */
     if (!j.path) j.path = bd_test_efs_read_path(j.full, efs);
     if (!j.path) j.path = j.full;
     j.efs = efs;

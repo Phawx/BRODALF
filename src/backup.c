@@ -2142,6 +2142,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return bd_fail_db(cat, "list the backup roots left out");
     }
     for (int i = 0; i < n; i++) stats[i].roots_left_out = left_out;
+    int64_t unread = bd_files_unread(cat, NULL, NULL);
+    for (int i = 0; i < n; i++) stats[i].files_unread = unread > 0 ? unread : 0;
 
     /* Folders set to be encrypted need the key even on a plain drive.
      * Without it, their files wait for it and everything else is backed
@@ -2743,7 +2745,10 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         sqlite3_bind_int64(q, 1, media_id);
         if (sqlite3_step(q) == SQLITE_ROW) {
             int test = sqlite3_column_int(q, 1);
-            if (sqlite3_column_int(q, 0)) out->refused_why = "is marked lost or broken";
+            if (sqlite3_column_int(q, 0)) {
+                out->refused_why = "is marked lost or broken";
+                out->refused_lost = 1;
+            }
             else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";
             else if (test == 2) out->refused_why = "holds test data that waits to be read back (drive-test)";
         }
@@ -3055,6 +3060,32 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     "   WHERE ov.node_id=n.id AND oc.media_id=?1) AS is_new,"                                           \
     " " BD_SQL_MARKED("stars", "n") " AS st, " BD_SQL_MARKED("encrypt_paths", "n") " AS en"             \
     " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
+
+int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, n.source_id, s.name, n.rel_path FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           " WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL AND s.active<>0"
+                           " ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    int64_t count = 0;
+    int stop = 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        count++;
+        if (!fn || stop) continue;
+        bd_pending_info info;
+        memset(&info, 0, sizeof(info));
+        info.node_id = sqlite3_column_int64(q, 0);
+        info.source_id = sqlite3_column_int64(q, 1);
+        info.source_name = (const char *)sqlite3_column_text(q, 2);
+        info.rel_path = (const char *)sqlite3_column_text(q, 3);
+        if (fn(ctx, &info)) stop = 1;
+    }
+    sqlite3_finalize(q);
+    return count;
+}
 
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total)
 {

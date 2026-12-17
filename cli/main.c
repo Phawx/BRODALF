@@ -340,7 +340,8 @@ static const char g_usage_text[] =
          "     encrypted drives, without it), backup roots left out, a drive named\n"
          "     that is not plugged in or went away while others were backed up, a\n"
          "     drive left out because many files changed (the others were backed up), or the\n"
-         "     database could not be copied to the drive (backup); copies missing or\n"
+         "     database could not be copied to the drive, or files the scan could not read\n"
+         "     (backup); copies missing or\n"
          "     damaged (check, verify); files that could not be read, files damaged on\n"
          "     this PC, backup roots not found, cloud files changed on another device,\n"
          "     or links not followed (scan); files not restored, or restored only as\n"
@@ -5193,6 +5194,17 @@ static int print_pending(void *ctx, const bd_pending_info *p)
     return 0;
 }
 
+static int unread_shown;
+
+static int print_unread(void *ctx, const bd_pending_info *p)
+{
+    int *n = ctx;
+    if (*n >= 20) return 1;
+    printf("  %s/%s\n", p->source_name, p->rel_path);
+    ++*n;
+    return 0;
+}
+
 /* The oldest of the roots' last scans, which the backup copies from. */
 static int64_t g_last_scan_ms;
 /* 1: backup --scan scanned just now. */
@@ -5223,6 +5235,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("bytes_bigger_than_drives", bs->bytes_bigger_than_drives);
         j_int("files_need_passphrase", bs->files_need_passphrase);
         j_int("roots_left_out", bs->roots_left_out);
+        j_int("files_unread", bs->files_unread);
         j_int("catalog_revision", bs->catalog_revision);
         j_bool("catalog_copy_failed", bs->catalog_copy_failed);
         j_bool("newest_list_failed", bs->newest_list_failed);
@@ -5243,7 +5256,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
              !bs->files_already_there) {
         char when[32];
         format_day(g_last_scan_ms, when, sizeof(when));
-        if (g_scanned_now) printf("%s: nothing new to back up: it holds every file as the scan just now found it\n", pre);
+        if (g_scanned_now && bs->files_unread)
+            printf("%s: nothing new to back up that the scan could read\n", pre);
+        else if (g_scanned_now) printf("%s: nothing new to back up: it holds every file as the scan just now found it\n", pre);
         else
             printf(CATF("%s: nothing new since the scan of %s; to include later changes, run\n"
                         "  brodalf-cli scan <database>\n"
@@ -5254,6 +5269,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     else
         printf("%s: %lld copied (%s), %lld already there, %lld failed\n", pre, (long long)bs->files_copied, size,
                (long long)bs->files_already_there, (long long)bs->files_failed);
+    if (bs->files_unread)
+        /* Never read, so never backed up (critique 0.23.0, U25). */
+        printf("%s never backed up: the scan could not read %s (in use, or no permission); at-risk lists %s\n",
+               count_of(bs->files_unread, "file is", "files are"), bs->files_unread == 1 ? "it" : "them",
+               bs->files_unread == 1 ? "it" : "them");
     if (bs->copies_alongside)
         printf("%lld went alongside an older copy (under .versions), so nothing was overwritten\n",
                (long long)bs->copies_alongside);
@@ -5336,7 +5356,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
 static int backup_problems(const bd_backup_stats *bs)
 {
     return bs->files_failed > 0 || bs->files_no_room > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed ||
-           bs->newest_list_failed;
+           bs->newest_list_failed || bs->files_unread > 0;
 }
 
 /* Roots left out that are a problem to look at: not those set to wait for
@@ -6251,7 +6271,9 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     {
         int kept = 0, refused = 0;
         for (int i = 0; i < n; i++) {
-            if (pv[i].refused_why) {
+            /* A lost or broken one keeps its own refusal, with how to
+             * say it turned up again. */
+            if (pv[i].refused_why && !pv[i].refused_lost) {
                 fprintf(stderr, "brodalf: \"%s\" %s, so nothing is backed up to it\n", label_of(cat, ids[i]), pv[i].refused_why);
                 refused++;
                 continue;
@@ -8637,6 +8659,7 @@ static int run(int argc, char **argv)
             if (g_json) {
                 J_END_ARR();
                 j_int("total", total);
+                j_int("files_unread", pv.refused_why ? 0 : bd_files_unread(cat, NULL, NULL));
                 if (media_id) {
                     j_int("files_wont_fit", pv.files_wont_fit);
                     j_int("files_over_limit", pv.files_over_limit);
@@ -8664,6 +8687,19 @@ static int run(int argc, char **argv)
         if (!g_json) {
             if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
+        }
+        /* Files the scan could not read: never backed up, to any drive
+         * (critique 0.23.0, U25). */
+        int64_t unread = pv.refused_why ? 0 : bd_files_unread(cat, NULL, NULL);
+        if (unread > 0) {
+            problems = 1;
+            if (!g_json) {
+                printf("also %s the scan could not read (in use, or no permission), so %s never backed up:\n",
+                       count_of(unread, "file", "files"), unread == 1 ? "it is" : "they are");
+                unread_shown = 0;
+                bd_files_unread(cat, print_unread, &unread_shown);
+                if (unread > unread_shown) printf("  ... and %lld more\n", (long long)(unread - unread_shown));
+            }
         }
     } else if (strcmp(cmd, "tree") == 0) {
         if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }

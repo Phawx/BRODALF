@@ -486,6 +486,26 @@ if want("U115"):
            out="in backup roots you stopped", no_out="not on it:     3 files")
 
 
+# ---- U25: a file the scan cannot read is counted as never backed up, exit 2 ---------------------------
+if want("U25"):
+    db, base, r = roots("u25", "Docs")
+    write(os.path.join(r["Docs"], "locked.lock"), "cannot be read " * 20)
+    U = {"BRODALF_TEST_UNREADABLE": ".lock"}
+    expect(0, "U25: goal of one copy", "target", db, "1")
+    expect(None, "U25: scan", "scan", db, env=U)
+    d = folder(base, "D")
+    expect(0, "U25: set up D", "drive", db, d, "Dee")
+    expect(2, "U25: backup says the file was never backed up", "backup", db, "Dee", env=U,
+           out=["1 file is never backed up: the scan could not read it"])
+    expect(2, "U25: backup --scan does not say it holds every file", "backup", db, "Dee", "--scan", env=U,
+           no_out="holds every file", out="never backed up")
+    expect(2, "U25: pending counts it", "pending", db, "Dee", out=["could not read", "Docs/locked.lock"])
+    j = json_out("pending", db)
+    if not j or j.get("files_unread") != 1:
+        bad("U25: pending --json: %r" % j)
+    expect(2, "U25: at-risk lists it", "at-risk", db, out="locked.lock")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

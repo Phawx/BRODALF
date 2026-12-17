@@ -132,6 +132,9 @@ __attribute__((constructor)) static void set_hw_hook(void)
     bd_test_hw_read = listed_hw;
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
     if (mounts && *mounts) bd_test_mounts = mounts;
+    /* BRODALF_TEST_UNREADABLE=.ext: the scan cannot read files ending so. */
+    const char *unreadable = getenv("BRODALF_TEST_UNREADABLE");
+    if (unreadable && *unreadable) bd_test_unreadable = unreadable;
     const char *free_bytes = getenv("BRODALF_TEST_FREE");
     if (free_bytes && *free_bytes) {
         bd_test_free_bytes = strtoll(free_bytes, NULL, 10);

@@ -5945,7 +5945,7 @@ static int missing_root_cb(void *ctx, const bd_source_info *s)
 static const char **g_pos;
 
 static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const char *const *given, int ngiven, const char *dest,
-                         int older);
+                         int older, const char *from_path);
 
 /* A copy of another line of the database (a copy of it used apart, such as
  * the database as it was before it was recovered from an older copy), at
@@ -6370,7 +6370,7 @@ retry:
             j_bool("mass_change", mass);
         }
         j_int("unsafe_paths", unsafe);
-        recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back);
+        recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back, from_path);
         J_END();
     } else {
         printf("recovered the database to %s from %s\n", dest, from_path);
@@ -6380,7 +6380,7 @@ retry:
                (long long)st.files_seen, PL(st.files_seen), (long long)st.files_new, (long long)st.files_changed,
                (long long)st.files_moved, (long long)st.files_deleted);
         mass_warning(cat);
-        recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back);
+        recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back, from_path);
     }
     int missing = 0;
     bd_list_sources(cat, missing_root_cb, &missing);
@@ -7016,7 +7016,7 @@ static int newer_copy_cb(void *ctx, const bd_catalog_copy_info *c)
     return 0;
 }
 
-typedef struct { char names[1200]; int n; bd_catalog *cat; } unplugged_names;
+typedef struct { char names[1200]; int n; bd_catalog *cat; const char *from_label; } unplugged_names;
 
 static int unplugged_cb(void *ctx, const bd_media_info *m)
 {
@@ -7027,6 +7027,9 @@ static int unplugged_cb(void *ctx, const bd_media_info *m)
     if (strcmp(m->kind, "drive") != 0 || m->lost_ms ||
         (m->last_root && m->last_root[0] && path_exists(m->last_root) && has_drive_id(u->cat, m->last_root)))
         return 0;
+    /* The drive recovered from, its folder renamed: plugged in, and named
+     * apart (fix check 0.24.0, U226). */
+    if (u->from_label && m->label && !strcmp(u->from_label, m->label)) return 0;
     size_t len = strlen(u->names);
     if (u->n < 8) snprintf(u->names + len, sizeof(u->names) - len, "%s\"%s\"", u->n ? ", " : "", m->label);
     else if (u->n == 8) snprintf(u->names + len, sizeof(u->names) - len, ", ...");
@@ -7059,8 +7062,55 @@ static void say_check_hint(bd_catalog *cat, const char *dest, int newest)
     bd_list_media(cat, check_hint_cb, (void *)dest);
 }
 
+/* The folder the copy recovered from is in, renamed by hand from the
+ * database's id ("old-backup", "<id>.old"): BRODALF finds a drive by
+ * BRODALF/<id> only, so until it is named so again the drive counts as
+ * not plugged in. Said, and the drive's label into label (fix check
+ * 0.24.0, U226). 1 if so. */
+static int say_renamed_folder(bd_catalog *cat, const char *from_path, char *label, size_t cap)
+{
+    label[0] = '\0';
+    char id[37];
+    if (!from_path || bd_catalog_copy_folder_info(from_path, id, label, cap) != BD_OK) return 0;
+    const char *uuid = bd_catalog_uuid(cat);
+    size_t n = folder_len(from_path);
+    if (n < 1) return 0;
+    size_t start = n;
+    while (start > 0 && from_path[start - 1] != '/' && from_path[start - 1] != '\\') start--;
+    size_t nl = n - start;
+    int same = nl == strlen(uuid);
+    for (size_t k = 0; same && k < nl; k++)
+        if (tolower((unsigned char)from_path[start + k]) != tolower((unsigned char)uuid[k])) same = 0;
+    if (same) {
+        label[0] = '\0';
+        return 0;
+    }
+    char folder[4096], proper[4200];
+    snprintf(folder, sizeof(folder), "%.*s", (int)n, from_path);
+    snprintf(proper, sizeof(proper), "%.*s%s", (int)start, from_path, uuid);
+    int taken = path_exists(proper);
+    if (g_json) {
+        J_OBJ("renamed_folder");
+        j_str("folder", folder);
+        j_str("drive", label);
+        j_str("name_it", proper);
+        j_bool("name_taken", taken);
+        J_END();
+    } else if (taken) {
+        fprintf(msg_out(), "The copy came from a folder renamed from this database's ID:\n  %s\n"
+                           "Drive \"%s\" is found by its folder named for the ID, which is there too:\n  %s\n",
+                folder, label, proper);
+    } else {
+        fprintf(msg_out(), "The copy came from a folder renamed from this database's ID:\n  %s\n"
+                           "BRODALF finds drive \"%s\" only by a folder named for the ID, so until it is named so again\n"
+                           "the drive counts as not plugged in. Rename the folder to\n  %s\n",
+                folder, label, proper);
+    }
+    return 1;
+}
+
 static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const char *const *given, int ngiven, const char *dest,
-                         int older)
+                         int older, const char *from_path)
 {
     plug_roots r;
     memset(&r, 0, sizeof(r));
@@ -7129,9 +7179,12 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
         say_check_hint(cat, dest, 0);
         return 1;
     }
+    char from_label[256];
+    say_renamed_folder(cat, from_path, from_label, sizeof(from_label));
     unplugged_names u;
     memset(&u, 0, sizeof(u));
     u.cat = cat;
+    u.from_label = from_label[0] ? from_label : NULL;
     bd_list_media(cat, unplugged_cb, &u);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"

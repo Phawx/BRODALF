@@ -31893,6 +31893,38 @@ static void ask_leave_old_out(const wchar_t *old, const wchar_t *dest)
     free(o8);
 }
 
+/* The copy opened came from a folder renamed by hand from the database's
+ * id ("old-backup", "<id>.old"): BRODALF finds a drive only by a folder
+ * named for the id, so until it is named so again the drive counts as not
+ * plugged in. Logged, with the name to give it (fix check 0.24.0, U226). */
+static void renamed_folder_note(const char *copy_path)
+{
+    char id[37], label[256];
+    if (!g_cat || !copy_path || bd_catalog_copy_folder_info(copy_path, id, label, sizeof(label)) != BD_OK) return;
+    const char *uuid = bd_catalog_uuid(g_cat);
+    const char *end = copy_path + strlen(copy_path);
+    while (end > copy_path && end[-1] != '/' && end[-1] != '\\') end--;
+    if (end <= copy_path) return;
+    const char *fold_end = end - 1, *start = fold_end;
+    while (start > copy_path && start[-1] != '/' && start[-1] != '\\') start--;
+    size_t nl = (size_t)(fold_end - start);
+    if (nl == strlen(uuid) && _strnicmp(start, uuid, nl) == 0) return;
+    char folder[MAX_PATH * 2], proper[MAX_PATH * 2 + 40];
+    snprintf(folder, sizeof(folder), "%.*s", (int)(fold_end - copy_path), copy_path);
+    snprintf(proper, sizeof(proper), "%.*s%s", (int)(start - copy_path), copy_path, uuid);
+    wchar_t *wf = widen(folder), *wl = widen(label), *wp = widen(proper);
+    wchar_t line[MAX_PATH * 6 + 600];
+    swprintf(line, COUNT_OF(line),
+             T(L"The copy opened came from a folder renamed from this database's ID, %ls. BRODALF finds drive \"%ls\" only by a "
+               L"folder named for the ID, so until it is named so again the drive counts as not plugged in: rename the folder "
+               L"to %ls."),
+             wf ? wf : L"", wl ? wl : L"", wp ? wp : L"");
+    log_append(line);
+    free(wf);
+    free(wl);
+    free(wp);
+}
+
 /* Copy the database copy at path (on a drive) to this PC and open it. When
  * it will not open, the next older copy is tried, beside it or on any other
  * drive plugged in, and so on; the one that opened is named. Nothing on a
@@ -32101,6 +32133,7 @@ try_from:
          * found damaged count as good again (U33). */
         log_append(T(L"Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as "
                      L"good again. Check every copy on each drive to find them again."));
+        renamed_folder_note(rp.paths[used]);
         if (switched || other_lines) {
             wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
             copy_where(rp.paths[used], where, COUNT_OF(where));

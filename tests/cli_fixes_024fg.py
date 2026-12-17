@@ -415,6 +415,38 @@ if want("U129"):
         bad("U129: restore --json is not JSON\n" + o)
 
 
+# ---- U226: a folder of copies renamed by hand ------------------------------
+if want("U226"):
+    base, src, cat, (red,) = setup("u226", {"a.txt": "alpha"})
+    expect(0, "U226: back up", "backup", cat, red)
+    (dbid,) = [n for n in os.listdir(os.path.join(red, "BRODALF")) if len(n) == 36]
+    folder = os.path.join(red, "BRODALF", dbid)
+    rename_note = "Rename the folder to\n  %s" % folder
+    for i, name in enumerate(("old-backup", dbid + ".old")):
+        os.rename(folder, os.path.join(red, "BRODALF", name))
+        lose(cat)
+        expect(0, "U226: recover --id from %s" % name, "recover", red, cat, "--id", dbid,
+               any_=["database %s:" % dbid, rename_note], no_any=["not plugged in: \"Red\"", "database %s:" % name])
+        o, _ = expect(0, "U226: recover --json from %s" % name, "recover", red, cat + ".j", "--id", dbid, "--json")
+        try:
+            rj = json.loads(o).get("renamed_folder") or {}
+            if rj.get("drive") != "Red" or rj.get("name_it") != folder:
+                bad("U226: JSON renamed_folder from %s\n%s" % (name, o))
+        except ValueError:
+            bad("U226: recover --json is not JSON\n" + o)
+        lose(cat + ".j")
+        if name == "old-backup":
+            lose(cat)
+            expect(0, "U226: recover without --id from old-backup", "recover", red, cat,
+                   any_="database %s:" % dbid, no_any="database old-backup")
+        os.rename(os.path.join(red, "BRODALF", name), folder)
+    # Its drive ID file gone too: the list of newest copies still names the id.
+    os.rename(folder, os.path.join(red, "BRODALF", "kept"))
+    os.remove(os.path.join(red, "BRODALF", "kept", "BRODALF.media"))
+    lose(cat)
+    expect(0, "U226: recover --id with no drive ID file", "recover", red, cat, "--id", dbid, any_="database %s:" % dbid)
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

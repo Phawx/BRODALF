@@ -138,6 +138,12 @@ int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t writte
  * there. */
 bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t *saved_ms);
 
+/* The drive ID file (BRODALF.media) beside the database copy at copy_path:
+ * the database id it is for (catalog_id holds 37) and the drive's label.
+ * BD_ERR_NOT_FOUND when there is none (an extra place) or it cannot be
+ * read. */
+bd_status bd_catalog_copy_folder_info(const char *copy_path, char *catalog_id, char *label, size_t label_cap);
+
 /* Read the whole catalog copy at path (one on a drive) through, as opening
  * it would, without keeping it: BD_OK if it reads, BD_ERR_FORMAT if it is
  * damaged or not a catalog, BD_ERR_PASSPHRASE if it is encrypted and cat

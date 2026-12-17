@@ -230,7 +230,9 @@ except (ValueError, KeyError, TypeError):
 
 # 35: drive commands given a folder name the drive.
 expect(0, "35: drive-lost by folder", "drive-lost", pcat, dA, "lost", "--yes", out='"Beta" is marked lost', no_out=dA + '"')
-expect(0, "35: drive-found by folder", "drive-found", pcat, dA, out=['"Beta" counts again', 'brodalf-cli check %s "Beta"' % pcat])
+# Beta is on the files' disk here: back, but said not to count (critique
+# 0.23.0, U13).
+expect(0, "35: drive-found by folder", "drive-found", pcat, dA, out=['"Beta" is no longer marked lost', 'brodalf-cli check %s "Beta"' % pcat])
 
 # 37: a drive's name where its folder is wanted.
 expect(0, "37: a drive by its name", "check", pcat, "Beta", out="read back")

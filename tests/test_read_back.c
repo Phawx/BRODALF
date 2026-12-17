@@ -505,6 +505,33 @@ static void test_drive_test(void)
     REQUIRE_OK(bd_drive_test_remove(cat, drive, &removed), cat);
     CHECK(removed == 4);
 
+    /* A drive that takes no test data at all, as one that is read-only:
+     * nothing tested, nothing waits, an earlier result stays (critique
+     * 0.23.0, U15). Here the first test file's name is taken by a folder,
+     * and then the test data's folder by a file. */
+    {
+        char tdir[1200], first[1300];
+        snprintf(tdir, sizeof(tdir), "%s/BRODALF/%s-drive-test", at("t/drive"), bd_catalog_uuid(cat));
+        snprintf(first, sizeof(first), "%s/test-00001.bin", tdir);
+        CHECK(bd_mkdirs(first) == 0);
+        CHECK(bd_drive_test_write(cat, drive, &st, quiet, NULL) == BD_ERR_IO);
+        CHECK(strstr(bd_catalog_error(cat), "read-only") != NULL && !st.write_failed);
+        REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
+        CHECK(ti.state == BD_DRIVE_TEST_FAILED && ti.unreadable && ti.written_ms == 0);
+        CHECK(media_of(cat, drive).test == BD_DRIVE_TEST_FAILED);
+        bd_rmdir_empty(first);
+        char aside[1300];
+        snprintf(aside, sizeof(aside), "%s.aside", tdir);
+        CHECK(bd_rename_noreplace(tdir, aside) == 0); /* it holds a file of the person's from above */
+        write_file(tdir, "a file where the folder goes");
+        CHECK(bd_drive_test_write(cat, drive, &st, quiet, NULL) == BD_ERR_IO);
+        CHECK(strstr(bd_catalog_error(cat), "read-only") != NULL);
+        REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
+        CHECK(ti.state == BD_DRIVE_TEST_FAILED && ti.written_ms == 0);
+        CHECK(bd_remove(tdir) == 0);
+        CHECK(bd_rename_noreplace(aside, tdir) == 0);
+    }
+
     /* No room to test. */
     bd_test_free_bytes = 100;
     CHECK(bd_drive_test_write(cat, drive, &st, quiet, NULL) == BD_ERR_INVALID);

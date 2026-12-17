@@ -6,7 +6,9 @@
  * (the last, the disk as plugged in now, as a parent block device or a
  * Windows disk number). A path in or under the longest folder listed reads
  * that entry; any other path says nothing about itself, as on a system
- * with no udev. brodalf-cli itself has no such hook. */
+ * with no udev. BRODALF_TEST_FREE, when set, is the free space every
+ * drive test sees (bytes, all of it tested), written in files of 64 KB.
+ * brodalf-cli itself has no such hook. */
 #include "internal.h"
 
 #include <stdlib.h>
@@ -65,4 +67,9 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
 __attribute__((constructor)) static void set_hw_hook(void)
 {
     bd_test_hw_read = listed_hw;
+    const char *free_bytes = getenv("BRODALF_TEST_FREE");
+    if (free_bytes && *free_bytes) {
+        bd_test_free_bytes = strtoll(free_bytes, NULL, 10);
+        bd_test_drive_test_file_bytes = 65536;
+    }
 }

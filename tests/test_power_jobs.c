@@ -196,7 +196,15 @@ static void test_drive_test_cut(void)
     REQUIRE_OK(bd_drive_test_write(cat, drive, &st, snap_log, &w), cat);
     CHECK(w.taken && w.files_then == 0);
     int64_t written = -1;
-    CHECK(saved_test_state(at("dt/at-write.brodalf"), drive, &written) == BD_DRIVE_TEST_WAITING && written == 0);
+    /* Nothing written yet, so nothing waits to be read back and backups
+     * are not held up by it (critique 0.23.0, U15); the seed is there. */
+    CHECK(saved_test_state(at("dt/at-write.brodalf"), drive, &written) == BD_DRIVE_TEST_NONE && written == 0);
+    {
+        bd_catalog *c;
+        REQUIRE_OK(bd_catalog_open(at("dt/at-write.brodalf"), &c), NULL);
+        CHECK(count_rows(c, "SELECT COUNT(*) FROM media_test WHERE seed IS NOT NULL") == 1);
+        bd_catalog_close(c);
+    }
     /* ...and with what it wrote once it is written, without the caller's save. */
     CHECK(copy_file(at("dt/c.brodalf"), at("dt/after-write.brodalf")));
     CHECK(saved_test_state(at("dt/after-write.brodalf"), drive, &written) == BD_DRIVE_TEST_WAITING &&

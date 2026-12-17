@@ -348,6 +348,46 @@ if want("U225"):
                   any_="4 copies marked missing are there again", no_any="the copy is there again")
     HW.clear()
 
+# ---- U13: drive-found on a drive that failed its drive test --------------------------------------
+if want("U13"):
+    db, base = fresh("u13")
+    s = folder(base, "stick")
+    disks(os.path.join(base, "src"), s)
+    T = {"BRODALF_TEST_FREE": "262144"}
+    expect(0, "U13: set up Stick", "drive", db, s, "Stick")
+    expect(0, "U13: test write", "drive-test", db, "Stick", "write", "--yes", env=T)
+    tdir = [os.path.join(s, "BRODALF", n) for n in os.listdir(os.path.join(s, "BRODALF")) if n.endswith("-drive-test")][0]
+    tf = sorted(os.listdir(tdir))[0]
+    with open(os.path.join(tdir, tf), "r+b") as f:
+        f.write(b"\0" * 4096)
+    expect(None, "U13: test read fails", "drive-test", db, "Stick", "read", env=T)
+    expect(0, "U13: lost", "drive-lost", db, "Stick", "lost", "--yes")
+    expect(0, "U13: found", "drive-found", db, "Stick", out=["drive test", "drive-test"],
+           no_out=["counts again", "check every copy"])
+    HW.clear()
+
+# ---- U14: no drive test on the files' disk ---------------------------------------------------------
+if want("U14"):
+    db, base = fresh("u14")
+    d = folder(base, "here")
+    expect(0, "U14: a drive on the files' disk is offered no test", "drive", db, d, "Here", no_any="drive-test")
+    # Run with the hooked build and a small free space, so that a regression
+    # writes 256 KB, not the test machine's whole free space.
+    expect(1, "U14: drive-test write refused there", "drive-test", db, "Here", "write", "--yes",
+           any_=["same disk as your files", "--anyway"], hw=True, env={"BRODALF_TEST_FREE": "262144"})
+    if any(n.endswith("-drive-test") for n in os.listdir(os.path.join(d, "BRODALF"))):
+        bad("U14: test data was written on the files' disk")
+    # A drive on a disk of its own with room is offered one; with no room past the reserve, none.
+    s = folder(base, "stick")
+    disks(os.path.join(base, "src"), s)
+    expect(0, "U14: a stick with room is offered a test", "drive", db, s, "Stick", env={"BRODALF_TEST_FREE": "262144"},
+           out="drive-test")
+    t = folder(base, "tiny")
+    disks(t)
+    expect(0, "U14: a stick with no room past the reserve is offered none", "drive", db, t, "Tiny",
+           env={"BRODALF_TEST_FREE": "0"}, no_any="drive-test")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

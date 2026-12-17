@@ -216,11 +216,12 @@ static const char g_usage_text[] =
          "                                             half-written files that copies which stopped partway (as at a\n"
          "                                             power cut) left on the drive: BRODALF's own, ending in\n"
          "                                             .brodalf-tmp. --remove removes them, and nothing else\n"
-         "  drive-test     <database> <drive> write [--yes]\n"
+         "  drive-test     <database> <drive> write [--yes] [--anyway]\n"
          "                                             test whether the drive holds what it says: fill its free space\n"
          "                                             (less what BRODALF keeps free) with test data, BRODALF's own\n"
          "                                             files in their own folder. Then unplug it, plug it in again and\n"
-         "                                             run read. Nothing is backed up to it until then\n"
+         "                                             run read. Nothing is backed up to it until then. Not on the\n"
+         "                                             disk of your files or a RAM disk unless --anyway\n"
          "  drive-test     <database> <drive> read     read the test data back, then remove it. A drive that fails holds\n"
          "                                             less than it says: its copies stop counting and nothing is backed\n"
          "                                             up to it\n"
@@ -483,7 +484,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help"};
+                                       "--scan", "--help", "--anyway"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -506,7 +507,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"drive-lost", "--yes --id"},
     {"drive-found", "--id"},
     {"leftovers", "--remove --yes --id"},
-    {"drive-test", "--yes --id"},
+    {"drive-test", "--yes --id --anyway"},
     {"preview", "--id"},
     {"changed", "--id"},
     {"backup", "--plugged --parallel --shadow-copy --accept-changes --scan --id"},
@@ -2122,7 +2123,13 @@ static void format_day(int64_t ms, char *out, size_t cap)
     if (!tm || !strftime(out, cap, "%Y-%m-%d %H:%M", tm)) snprintf(out, cap, "?");
 }
 
-typedef struct { int64_t id; char label[256]; int64_t last_seen_ms, total_bytes, copies; int encrypted, secondary, lost, found, hide; } wiped_ctx;
+typedef struct {
+    int64_t id;
+    char label[256];
+    int64_t last_seen_ms, total_bytes, copies;
+    int encrypted, secondary, lost, found, hide, uncounted;
+    char last_root[1024];
+} wiped_ctx;
 
 static int wiped_cb(void *ctx, const bd_media_info *m)
 {
@@ -2136,8 +2143,29 @@ static int wiped_cb(void *ctx, const bd_media_info *m)
     w->hide = m->hide_names;
     w->secondary = m->secondary;
     w->lost = m->lost_ms > 0;
+    w->uncounted = m->uncounted;
+    snprintf(w->last_root, sizeof(w->last_root), "%s", m->last_root ? m->last_root : "");
     w->found = 1;
     return 1;
+}
+
+/* Why a drive test on the drive is no use, or puts the files' disk at risk
+ * (critique 0.23.0, U14): it is on the same disk as the files (the test
+ * would fill their disk), or on a RAM disk (nothing in it outlasts a
+ * restart, and memory is not what the test looks for). NULL when a test
+ * makes sense. */
+static const char *drive_test_pointless(bd_catalog *cat, int64_t id)
+{
+    wiped_ctx w;
+    memset(&w, 0, sizeof(w));
+    w.id = id;
+    bd_list_media(cat, wiped_cb, &w);
+    if (w.uncounted == 1)
+        return "it is on the same disk as your files: the test would fill that disk's free space, and a drive there does not "
+               "count anyway";
+    if (w.last_root[0] && on_ram_disk(w.last_root))
+        return "it is on a RAM disk, whose memory is not what the test looks for, and nothing on it outlasts a restart";
+    return NULL;
 }
 
 /* Before the disk at root is set up as a new drive: the known drives it
@@ -6812,8 +6840,12 @@ static int run(int argc, char **argv)
         else {
             printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
             tell_nothing_fits(cat, id);
-            printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
-                   "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
+            /* Offered only where a test makes sense and has room (critique
+             * 0.23.0, U14). */
+            int64_t room = 0;
+            if (!drive_test_pointless(cat, id) && bd_drive_test_room(cat, id, &room) == BD_OK && room > 0)
+                printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
+                       "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
         }
         save = 1;
     drive_done:;
@@ -7107,11 +7139,29 @@ static int run(int argc, char **argv)
              * check it with as it can be pasted (UX review 0.19.0, 35). */
             char when[32];
             format_day(ms.last_check_ms, when, sizeof(when));
-            printf(CATF("\"%s\" counts again, its copies as they were when it went. %s%s%s\n"
-                        "To be sure they are still good, check every copy on it:\n"
-                        "  brodalf-cli check <database> \"%s\"\n"),
-                   was.label, ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
-                   ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+            /* Back, but still not counted for another reason: said, with
+             * what makes it count (critique 0.23.0, U13). */
+            wiped_ctx now;
+            memset(&now, 0, sizeof(now));
+            now.id = id;
+            bd_list_media(cat, wiped_cb, &now);
+            if (now.uncounted == 4) {
+                printf(CATF("\"%s\" is no longer marked lost, but it failed its drive test, so its copies still do not count and\n"
+                            "nothing is backed up to it. Test it again; once it passes, they count:\n"
+                            "  brodalf-cli drive-test <database> \"%s\" write\n"),
+                       was.label, was.label);
+            } else {
+                printf(CATF("\"%s\" %s, its copies as they were when it went. %s%s%s\n"
+                            "To be sure they are still good, check every copy on it:\n"
+                            "  brodalf-cli check <database> \"%s\"\n"),
+                       was.label, now.uncounted ? "is no longer marked lost" : "counts again",
+                       ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
+                       ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+                if (now.uncounted == 1)
+                    printf("Its copies still do not count: it is on the same disk as your files (drives says why).\n");
+                else if (now.uncounted == 2)
+                    printf("Its copies still do not count: its health data says its disk is failing (drives says why).\n");
+            }
         }
         save = 1;
     } else if (strcmp(cmd, "passphrase") == 0) {
@@ -7398,6 +7448,15 @@ static int run(int argc, char **argv)
             return refuse(cat, strcmp(step, "write") == 0 ? "the drive was not tested: " BD_WHY_NEEDS_CHECK
                                                          : "no test data was removed: " BD_WHY_NEEDS_CHECK);
         if (strcmp(step, "write") == 0) {
+            /* Not on the files' disk or a RAM disk unless asked for in so
+             * many words (critique 0.23.0, U14). */
+            const char *pointless = drive_test_pointless(cat, id);
+            if (pointless && !has_flag(argc, argv, "--anyway")) {
+                fprintf(stderr, "brodalf: \"%s\" was not tested: %s. Add --anyway to test it all the same\n", label, pointless);
+                fail_kind("refused");
+                close_cat(cat);
+                return 1;
+            }
             /* No room to test is said before yes is asked for (critique
              * 0.21.0, 32). */
             int64_t room = 0;

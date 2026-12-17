@@ -377,7 +377,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " " OLDEST_UNREAD ","                                                                                        \
     " COALESCE((SELECT u.why FROM temp.uncounted u WHERE u.media_id=m.id),0),"                                    \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
-    " (SELECT CASE WHEN t.seed IS NOT NULL THEN 'written' ELSE t.result END FROM media_test t"                    \
+    " (SELECT CASE WHEN t.seed IS NOT NULL AND COALESCE(t.written_bytes,0)>0 THEN 'written' ELSE t.result END"    \
+    "   FROM media_test t"                                                                                         \
     "   WHERE t.media_id=m.id),"                                                                                 \
     " " UNREAD ", " OLDEST_READ ","                                                                              \
     " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                                \

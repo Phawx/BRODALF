@@ -403,8 +403,13 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     unsigned char *buf = malloc(CHUNK);
     if (!buf || bd_mkdirs(dir) != 0) {
         free(buf);
+        /* Nothing written: nothing waits, and saved so (critique 0.23.0,
+         * U15). */
         forget_waiting(cat, media_id);
-        s = buf ? bd_fail(cat, BD_ERR_IO, "cannot make a folder for the test data on the drive") : BD_ERR_NOMEM;
+        bd_catalog_save(cat);
+        s = buf ? bd_fail(cat, BD_ERR_IO, "cannot make a folder for the test data on the drive: it may be read-only or "
+                                          "write-protected; nothing was tested")
+                : BD_ERR_NOMEM;
         bd_rmdir_empty(dir);
         free(dir);
         free(root);
@@ -482,6 +487,18 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         bd_status saved = bd_catalog_save(cat);
         if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
         s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was written");
+    } else if (stats->write_failed && stats->bytes_written == 0) {
+        /* Refused from the first file on: a drive that takes nothing, as
+         * one that is read-only or write-protected, says nothing of its
+         * size. Nothing waits and nothing failed, and saved so (critique
+         * 0.23.0, U15). */
+        stats->write_failed = 0;
+        forget_waiting(cat, media_id);
+        remove_test_files(dir, NULL, NULL);
+        bd_status saved = bd_catalog_save(cat);
+        if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
+        s = bd_fail(cat, BD_ERR_IO, "the drive took none of the test data: it may be read-only or write-protected; nothing "
+                                    "was tested");
     } else if (stats->write_failed) {
         bd_logf(log, log_ctx, "the drive refused the test data after %s: it failed the test",
                 size_text(stats->bytes_written, sz, sizeof(sz)));
@@ -735,7 +752,8 @@ bd_status bd_drive_test_get(bd_catalog *cat, int64_t media_id, bd_drive_test_inf
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT result, COALESCE(tested_ms,0), COALESCE(tested_bytes,0), COALESCE(good_bytes,0),"
-                           " COALESCE(bad_bytes,0), first_bad, COALESCE(why,''), seed IS NOT NULL, COALESCE(written_ms,0),"
+                           " COALESCE(bad_bytes,0), first_bad, COALESCE(why,''), seed IS NOT NULL AND COALESCE(written_bytes,0)>0,"
+                           " COALESCE(written_ms,0),"
                            " COALESCE(written_bytes,0), COALESCE(free_bytes,0) FROM media_test WHERE media_id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "read the drive test");

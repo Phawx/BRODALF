@@ -2017,7 +2017,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         if (sqlite3_prepare_v2(cat->db,
                                "SELECT label, encrypted, secondary, COALESCE(limit_bytes,0), retired_ms IS NOT NULL,"
                                " (SELECT COALESCE(SUM(stored_size),0) FROM copies WHERE media_id=media.id AND state='ok'),"
-                               " (SELECT CASE WHEN result='failed' THEN 'failed' WHEN seed IS NOT NULL THEN 'written' END"
+                               " (SELECT CASE WHEN result='failed' THEN 'failed' WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0"
+                               "  THEN 'written' END"
                                "   FROM media_test WHERE media_id=media.id)"
                                " FROM media WHERE id=?",
                                -1, &q, NULL) == SQLITE_OK) {
@@ -2031,7 +2032,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (sqlite3_column_int(q, 4)) known = -1;
                 /* A drive test (drivetest.c): a drive that failed holds less
                  * than it says, and test data that waits to be read back
-                 * fills the drive. */
+                 * fills the drive. A test cut short before its first file
+                 * was recorded as written holds nothing to wait for
+                 * (critique 0.23.0, U15). */
                 const char *test = (const char *)sqlite3_column_text(q, 6);
                 if (known > 0 && test && !strcmp(test, "failed")) known = -2;
                 if (known > 0 && test && !strcmp(test, "written")) known = -3;

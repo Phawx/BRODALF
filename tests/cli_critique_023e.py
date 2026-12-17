@@ -280,6 +280,11 @@ expect(1, "U133: a mistyped path", "encrypt-folder", c133, os.path.basename(src1
 expect(0, "U133: the right path", "encrypt-folder", c133, os.path.basename(src133), "docs",
        env={"BRODALF_NEW_PASSPHRASE": PASS}, out="encrypted on every drive")
 
+# ---- U95: a few KB to encrypt take "under a second", said once -----------------
+expect(0, "U95: plain again", "plain-folder", c133, os.path.basename(src133), "docs", env=P)
+expect(0, "U95: encrypt a few KB", "encrypt-folder", c133, os.path.basename(src133), "docs", env=P,
+       any_="under a second of extra work", no_any="up to under a second")
+
 # ---- U124: with BRODALF_PASSPHRASE nothing waits for the passphrase -------------
 src124, c124, _ = new_db("u124")
 expect(0, "U124: encrypt a folder", "encrypt-folder", c124, os.path.basename(src124), "docs", env=P)

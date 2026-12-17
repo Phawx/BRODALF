@@ -16195,7 +16195,9 @@ static void add_disk(void)
     int n = 0;
     GetWindowsDirectoryW(sys, MAX_PATH);
     drive_list dl = g_cat ? load_drives() : (drive_list){0};
-    AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"Choose a drive to back up to:"));
+    /* From the Encryption tab: headed as what it sets up (full pass 0.23.0, U86). */
+    AppendMenuW(m, MF_STRING | MF_GRAYED, 0,
+                g_label_encrypt_default ? T(L"Choose the drive to set up as encrypted:") : T(L"Choose a drive to back up to:"));
     DWORD mask = GetLogicalDrives();
     for (int i = 0; i < 26; i++) {
         if (!(mask & (1u << i))) continue;
@@ -20417,13 +20419,18 @@ static void encrypt_cost_text(int64_t bytes, wchar_t *out, size_t cap)
     double crypt_s = (double)bytes / (double)bps, write_s = (double)bytes / drive;
     format_bytes(bps, speed, 64);
     format_bytes(bytes, size, 64);
-    /* "about under a second" reads badly: round a sub-second cost up. */
     format_duration(crypt_s < 1 ? 1 : crypt_s, work, 64);
     if (bytes <= 0)
         swprintf(out, cap, T(L"This PC encrypts about %ls a second. Encrypting runs while each copy is written, so on a USB hard drive a "
                            L"backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same "
                            L"speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore."),
                  speed);
+    else if (crypt_s < 1)
+        /* Not "about 1 second" for a few hundred KB (full pass 0.23.0, U95). */
+        swprintf(out, cap, T(L"This PC encrypts about %ls a second, so the %ls you picked take under a second of extra work, done while "
+                           L"each copy is written: a backup takes about as long as before. Checking and restoring them decrypt at "
+                           L"about the same speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore."),
+                 speed, size);
     else if (crypt_s <= write_s)
         swprintf(out, cap, T(L"This PC encrypts about %ls a second, so the %ls you picked take about %ls of extra work, done while each "
                            L"copy is written. On a USB hard drive a backup takes about as long as before; on a fast SSD it can take up "
@@ -22522,7 +22529,7 @@ static int find_mark_cb(void *ctx, const bd_mark_info *m)
 
 /* Encrypt a file or folder on every drive and extra place it goes to, or
  * stop, after saying what that means for time. */
-static void set_encrypt(int64_t source_id, const char *rel, int on)
+static void set_encrypt(int64_t source_id, const char *rel, int on, int is_file)
 {
     wchar_t *w = where_text(source_id, rel);
     if (!on) {
@@ -22568,13 +22575,20 @@ static void set_encrypt(int64_t source_id, const char *rel, int on)
     encrypt_cost_text(fm.bytes, cost, 1600);
     format_bytes(fm.bytes, size, 64);
     wtext q = {NULL, 0, 0};
-    wadd(&q, TN(fm.files, L"Encrypt %ls?\n\nIts %lld file (%ls), and any added to it later, are then encrypted on every drive and extra place "
-                          L"they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is "
-                          L"the file's name with .bdenc after it.\n\n",
-                L"Encrypt %ls?\n\nIts %lld files (%ls), and any added to it later, are then encrypted on every drive and extra place "
-                L"they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is "
-                L"the file's name with .bdenc after it.\n\n"),
-         w ? w : L"", (long long)fm.files, size);
+    if (is_file)
+        /* One file: none are added to it later (full pass 0.23.0, U95). */
+        wadd(&q, T(L"Encrypt %ls (%ls)?\n\nIts copies are then encrypted on every drive and extra place it is copied to, also drives "
+                   L"that are not encrypted. Everything else stays as it is. Its name stays readable: a copy is the file's name with "
+                   L".bdenc after it.\n\n"),
+             w ? w : L"", size);
+    else
+        wadd(&q, TN(fm.files, L"Encrypt %ls?\n\nIts %lld file (%ls), and any added to it later, are then encrypted on every drive and extra place "
+                              L"they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is "
+                              L"the file's name with .bdenc after it.\n\n",
+                    L"Encrypt %ls?\n\nIts %lld files (%ls), and any added to it later, are then encrypted on every drive and extra place "
+                    L"they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is "
+                    L"the file's name with .bdenc after it.\n\n"),
+             w ? w : L"", (long long)fm.files, size);
     wadd(&q, T(L"What it means for time: %ls\n\n"), cost);
     wadd(&q, T(L"Copies already on your drives stay as they are, since BRODALF never overwrites or deletes anything there: new copies "
              L"and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered."));
@@ -22612,7 +22626,7 @@ static void toggle_encrypt_selected(void)
     }
     int64_t sid = r->source_id;
     char *keep = xstrdup(rel);
-    if (keep) set_encrypt(sid, keep, en == 0);
+    if (keep) set_encrypt(sid, keep, en == 0, !r->is_dir);
     free(keep);
 }
 
@@ -22629,7 +22643,7 @@ static void encrypt_picked_folder(void)
     else if (bd_encrypt_marked(g_cat, sid, rel))
         MessageBoxW(g_main, T(L"It is already encrypted, or a folder above it is."), APP_NAME, MB_ICONINFORMATION);
     else
-        set_encrypt(sid, rel, 1);
+        set_encrypt(sid, rel, 1, 0);
     free(rel);
     free(folder);
 }
@@ -23305,7 +23319,7 @@ static void page_command(int id, int code)
         int64_t sid = g_enc_rows[r].source_id;
         char *rel = xstrdup(g_enc_rows[r].rel);
         if (rel) {
-            if (id == ID_ENC_REMOVE) set_encrypt(sid, rel, 0);
+            if (id == ID_ENC_REMOVE) set_encrypt(sid, rel, 0, 0);
             else show_in_db(sid, rel);
         }
         free(rel);

@@ -9671,6 +9671,44 @@ static void split_extra_places(const wchar_t *names, const drive_list *dl, wchar
     *places = p.p ? p.p : _wcsdup(L"");
 }
 
+/* Whether a name is one of names (", " between them). */
+static int name_listed(const wchar_t *names, const char *label)
+{
+    wchar_t *w = widen(label);
+    size_t len = w ? wcslen(w) : 0;
+    int found = 0;
+    for (const wchar_t *at = names ? names : L""; len && *at && !found;) {
+        const wchar_t *end = wcsstr(at, L", ");
+        size_t n = end ? (size_t)(end - at) : wcslen(at);
+        found = n == len && wcsncmp(at, w, len) == 0;
+        at += n;
+        if (end) at += 2;
+    }
+    free(w);
+    return found;
+}
+
+/* The drives among names that are on one disk with another among them,
+ * "A and B", "; " between pairs: their copies count as one place
+ * (full pass 0.23.0, U98). malloc'd; NULL when none. */
+static wchar_t *same_disk_pairs(const wchar_t *names, const drive_list *dl)
+{
+    wtext t = {NULL, 0, 0};
+    for (int i = 0; i < dl->n; i++) {
+        const drive_snap *d = &dl->items[i];
+        if (d->secondary || d->same_disk_id <= 0 || !name_listed(names, d->label)) continue;
+        for (int k = 0; k < dl->n; k++) {
+            const drive_snap *o = &dl->items[k];
+            if (o->id != d->same_disk_id || o->secondary || !name_listed(names, o->label)) continue;
+            wchar_t *a = widen(o->label), *b = widen(d->label);
+            wadd(&t, T(L"%ls%ls and %ls"), t.p ? L"; " : L"", a ? a : L"", b ? b : L"");
+            free(a);
+            free(b);
+        }
+    }
+    return t.p;
+}
+
 static void show_detail(void)
 {
     SendMessageW(g_list, LVM_DELETEALLITEMS, 0, 0);
@@ -9751,6 +9789,11 @@ static void show_detail(void)
         int drives_on = 0, drives_now = 0;
         split_extra_places(r->copies_on, &dl, &on_d, &on_p, &drives_on);
         split_extra_places(r->copies_plugged, &dl, &now_d, &now_p, &drives_now);
+        wchar_t *pairs = same_disk_pairs(r->copies_on, &dl);
+        if (pairs)
+            kv_row(g_detail, KV_FACT, T(L"Same disk"), T(L"%ls: each pair is two parts of one disk, so their copies count as one place"),
+                   pairs);
+        free(pairs);
         if (drives_on)
             kv_row(g_detail, KV_FACT, T(L"Plugged in"), L"%ls", now_d && *now_d ? now_d : T(L"None of them"));
         if (on_p && *on_p)
@@ -14482,6 +14525,8 @@ static int damaged_id_ui(const char *root8)
         return -1;
     }
     wchar_t *a = widen(aside), line[1600];
+    for (wchar_t *c = a; c && *c; c++) /* as Explorer writes it (U98) */
+        if (*c == L'/') *c = L'\\';
     swprintf(line, 1600, T(L"The damaged drive ID file on %ls was moved aside, and kept, as %ls."), w ? w : L"", a ? a : L"");
     log_append(line);
     free(a);
@@ -17219,6 +17264,8 @@ static void cmd_backup(void)
 /* Set up a drive: the plugged-in drives to choose from, with their label,
  * size and free space, then any folder (UX review 13). Windows' own drive
  * is left out, and so are CD drives and network drives. */
+static int local_btn_role(int id);
+
 static void add_disk(void)
 {
     HMENU m = CreatePopupMenu();
@@ -17295,7 +17342,7 @@ static void add_disk(void)
     RECT r;
     HWND f = GetFocus();
     int at_button = f && IsChild(g_main, f) &&
-                    (f == g_next_btn || GetDlgCtrlID(f) == ID_LOCAL_ADD || GetDlgCtrlID(f) == ID_ENC_DRIVE);
+                    (f == g_next_btn || local_btn_role(GetDlgCtrlID(f)) == ID_LOCAL_ADD || GetDlgCtrlID(f) == ID_ENC_DRIVE);
     if (at_button && GetWindowRect(f, &r)) {
         p.x = r.left;
         p.y = r.bottom;
@@ -19944,15 +19991,16 @@ static void lost_impact_text(int64_t id, wtext *t)
         free(names.p);
         return;
     }
-    wadd(t, TN(li.old_versions, L"It also holds %lld older version", L"It also holds %lld older versions"), (long long)li.old_versions);
-    wadd(t, TN(li.deleted, L" and %lld deleted file.", L" and %lld deleted files."), (long long)li.deleted);
+    wchar_t c1[COUNT_CAP], c2[COUNT_CAP]; /* with the thousands separator (U98) */
+    wadd(t, TN(li.old_versions, L"It also holds %ls older version", L"It also holds %ls older versions"), count_str(li.old_versions, c1));
+    wadd(t, TN(li.deleted, L" and %ls deleted file.", L" and %ls deleted files."), count_str(li.deleted, c2));
     wadd(t, L" %ls", T(L"A backup copies only the current versions of files still in their folders, so these are never backed up "
                        L"again: without it, each has one copy fewer."));
     int64_t shrt = li.old_versions_short + li.deleted_short, none = li.old_versions_none + li.deleted_none;
     if (shrt)
-        wadd(t, TN(shrt, L" %lld of them is then short of the %d copies you want", L" %lld of them are then short of the %d copies you want"),
-             (long long)shrt, li.copies_wanted);
-    if (shrt && none) wadd(t, TN(none, L", and %lld has no copy left.", L", and %lld have no copy left."), (long long)none);
+        wadd(t, TN(shrt, L" %ls of them is then short of the %d copies you want", L" %ls of them are then short of the %d copies you want"),
+             count_str(shrt, c1), li.copies_wanted);
+    if (shrt && none) wadd(t, TN(none, L", and %ls has no copy left.", L", and %ls have no copy left."), count_str(none, c2));
     else if (shrt) wadd(t, L".");
     wadd(t, L" ");
     if (in.n) wadd(t, T(L"What is left of them is on: %ls."), names.p ? names.p : L"");
@@ -20054,12 +20102,15 @@ static void mark_lost_ui(const drive_snap *d)
         if (fa - fz > again) again = fa - fz;
         /* Not numbered: the bars above are numbered by the drives that
          * hold most, so a number here could name another bar (U175). */
-        wadd(&t, T(L"A full copy goes from %lld of %lld files to %lld of %lld.\n"), (long long)fa, (long long)ft, (long long)fz,
-             (long long)ft);
+        /* With the thousands separator, as the bars write them (U98). */
+        wchar_t c1[COUNT_CAP], c2[COUNT_CAP], c3[COUNT_CAP];
+        wadd(&t, T(L"A full copy goes from %ls of %ls files to %ls of %ls.\n"), count_str(fa, c1), count_str(ft, c2), count_str(fz, c3),
+             c2);
     }
+    wchar_t again_s[COUNT_CAP];
     if (changed)
-        wadd(&t, TN(again, L"%lld file will need to be backed up again, to another drive.\n",
-                    L"%lld files will need to be backed up again, to another drive.\n"), (long long)again);
+        wadd(&t, TN(again, L"%ls file will need to be backed up again, to another drive.\n",
+                    L"%ls files will need to be backed up again, to another drive.\n"), count_str(again, again_s));
     else if (!holds_none)
         wadd(&t, L"%ls\n", T(L"No full copy changes: every file it held has enough good copies elsewhere."));
     lost_impact_text(d->id, &t);
@@ -20128,7 +20179,11 @@ static void mark_found_ui(const drive_snap *d)
         swprintf(line, 800, T(L"%ls is back: its copies count again. BRODALF offers to check every copy on it when it is plugged in, "
                             L"to be sure they are still good."), name);
     /* Saved before it is said (save_decision); what follows only once it is. */
-    if (!save_decision(line) || d->secondary) return;
+    if (!save_decision(line)) return;
+    /* Said, not only logged (full pass 0.23.0, U98); a drive plugged in
+     * gets the offer to check it, which says so. */
+    if (d->secondary || !d->connected) MessageBoxW(g_main, line, APP_NAME, MB_ICONINFORMATION);
+    if (d->secondary) return;
     if (d->connected) {
         /* Every copy was checked since it was marked lost: no second
          * check is offered (critique 0.23.0, U149). */
@@ -20138,6 +20193,7 @@ static void mark_found_ui(const drive_snap *d)
             strcmp(ms.last_check_kind, "check") == 0) {
             swprintf(line, 800, T(L"Every copy on %ls was checked since it was marked lost: those found good count again."), name);
             log_append(line);
+            MessageBoxW(g_main, line, APP_NAME, MB_ICONINFORMATION);
         } else
             offer_found_check(d->id);
     }
@@ -22676,7 +22732,22 @@ typedef struct {
     wchar_t copies[96], copies2[96], space[128];
     wchar_t health[64], health2[128], checked[96], checked2[96];
     wchar_t tip[900];
+    int main_btn; /* the tab's main button for it (U98): LOCAL_MAIN_... */
 } local_view;
+
+/* The Local backups tab's main button follows the selected drive: Back up
+ * to it, but Check every copy for a drive that is up to date, and Set up a
+ * drive... for one that failed its drive test; the button it stands in
+ * for then says Back up to it (full pass 0.23.0, U98). */
+enum { LOCAL_MAIN_BACKUP, LOCAL_MAIN_CHECK, LOCAL_MAIN_SETUP };
+static int g_local_main;
+
+static int local_btn_role(int id)
+{
+    int other = g_local_main == LOCAL_MAIN_CHECK ? ID_LOCAL_CHECK : g_local_main == LOCAL_MAIN_SETUP ? ID_LOCAL_ADD : 0;
+    if (!other) return id;
+    return id == ID_LOCAL_BACKUP ? other : id == other ? ID_LOCAL_BACKUP : id;
+}
 
 static local_view g_local_view[256];
 static int g_local_groups[3];
@@ -22779,6 +22850,9 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     swprintf(v->chip, 120, L"%ls", c.chip);
     v->chip_tone = c.tone;
     v->warn_icon = c.no_room || c.same_disk || c.uncounted || c.roots_unread || c.test_wait;
+    if (!d->lost_ms && (d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED)) v->main_btn = LOCAL_MAIN_SETUP;
+    else if (!d->lost_ms && d->connected && g && g->has_pv && g->pv.files_to_copy == 0 && (c.tone == TONE_SAFE || c.roots_unread))
+        v->main_btn = LOCAL_MAIN_CHECK;
     swprintf(v->tip, 900, L"%ls", c.tip);
 
     wchar_t a[96], b[96];
@@ -23759,8 +23833,13 @@ static void page_buttons_state(void)
 
     int lr = lv_selected(ID_LOCAL_LIST);
     const media_row *m = lr >= 0 && lr < g_local_n ? &g_local_rows[lr] : NULL;
-    EnableWindow(CTL(ID_LOCAL_BACKUP), m && m->connected && !m->lost);
-    EnableWindow(CTL(ID_LOCAL_CHECK), m && m->connected);
+    g_local_main = m ? g_local_view[lr].main_btn : LOCAL_MAIN_BACKUP;
+    set_text_if(ID_LOCAL_BACKUP, g_local_main == LOCAL_MAIN_CHECK ? T(L"Check every copy")
+                                 : g_local_main == LOCAL_MAIN_SETUP ? T(L"Set up a drive...") : T(L"Back up to it"), &changed);
+    set_text_if(ID_LOCAL_CHECK, g_local_main == LOCAL_MAIN_CHECK ? T(L"Back up to it") : T(L"Check every copy"), &changed);
+    set_text_if(ID_LOCAL_ADD, g_local_main == LOCAL_MAIN_SETUP ? T(L"Back up to it") : T(L"Set up a drive..."), &changed);
+    EnableWindow(CTL(local_btn_role(ID_LOCAL_BACKUP)), m && m->connected && !m->lost);
+    EnableWindow(CTL(local_btn_role(ID_LOCAL_CHECK)), m && m->connected);
 
     EnableWindow(CTL(ID_STAR_ADD), r && st == 0);
     int sr = lv_selected(ID_STAR_LIST), has_star = sr >= 0 && sr < g_star_nrows;
@@ -24726,6 +24805,7 @@ static void local_more(void)
 static void page_command(int id, int code)
 {
     int r = -1;
+    id = local_btn_role(id); /* the Local backups tab's swapped buttons (U98) */
     switch (id) {
     case ID_DB_ADD: cmd_add_folder(); break;
     case ID_DB_STAR: toggle_star_selected(); break;

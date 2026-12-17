@@ -109,6 +109,25 @@ has(body("job_log"), 'alone_tail[] = " left alone because something else was alr
 has(body("job_log"), "!strcmp(message + ml - al, alone_tail)) return;", "job_log", "U88")
 has(main, 'L" %lld files left alone because another file was already there: nothing was overwritten."', "the restore's summary", "U88")
 
+# U98: a moved-aside ID file's path with backslashes; the Local backups
+# tab's main button follows the drive; Mark lost's counts with separators;
+# Found it said; same-disk pairs under "Copies on"; a root's disk marked in
+# Set up a drive (U190, kept).
+has(main, "for (wchar_t *c = a; c && *c; c++) /* as Explorer writes it (U98) */", "the moved-aside ID file's log line", "U98")
+has(body("local_btn_role"), "g_local_main == LOCAL_MAIN_CHECK ? ID_LOCAL_CHECK", "local_btn_role", "U98")
+has(body("local_view_fill"), "v->main_btn = LOCAL_MAIN_SETUP;", "local_view_fill", "U98")
+has(body("local_view_fill"), "v->main_btn = LOCAL_MAIN_CHECK;", "local_view_fill", "U98")
+has(body("page_command"), "id = local_btn_role(id);", "page_command", "U98")
+has(main, 'set_text_if(ID_LOCAL_CHECK, g_local_main == LOCAL_MAIN_CHECK ? T(L"Back up to it") : T(L"Check every copy"), &changed);',
+    "the Local backups buttons", "U98")
+has(main, 'T(L"A full copy goes from %ls of %ls files to %ls of %ls.\\n"), count_str(fa, c1)', "mark_lost_ui", "U98")
+lacks(main, "A full copy goes from %lld of %lld files", "mark_lost_ui", "U98")
+has(body("lost_impact_text"), "count_str(li.old_versions, c1)", "lost_impact_text", "U98")
+has(body("mark_found_ui"), "if (d->secondary || !d->connected) MessageBoxW(g_main, line, APP_NAME, MB_ICONINFORMATION);", "mark_found_ui", "U98")
+has(body("same_disk_pairs"), "o->id != d->same_disk_id", "same_disk_pairs", "U98")
+has(body("show_detail"), "same_disk_pairs(r->copies_on, &dl);", "show_detail", "U98")
+has(body("add_disk"), 'T(L"  -  holds your files")', "add_disk", "U98")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

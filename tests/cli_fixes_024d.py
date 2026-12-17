@@ -211,6 +211,28 @@ if want("U37") and FAIL:
             no_report("U37: %s, %s" % (args[0], errno_), before)
     expect(0, "U37: nothing was changed", "drives", cat, out="Red", no_out="Rot")
 
+# ---- U121: a root at a mount point, left as an empty folder by an unplug ------
+if want("U121"):
+    base, src, cat, (red,) = setup("u121", {"f%d.txt" % i: "f%d" % i for i in range(8)})
+    other = os.path.join(base, "S")
+    write(os.path.join(other, "s.txt"), "s")
+    expect(0, "U121: add a second root", "add", cat, other)
+    expect(0, "U121: scan", "scan", cat)
+    for n in os.listdir(src):  # the disk mounted at R is unplugged: R is left, empty
+        os.remove(os.path.join(src, n))
+    o, e = expect(2, "U121: backup with R empty", "backup", cat, red,
+                  any_=['the folder of backup root "R"', "is empty now", "plug its disk in"],
+                  no_any=["source file missing"])
+    if (o + e).count("is empty now") != 1:
+        bad("U121: the empty root is said more than once\n" + o + e)
+    if not glob.glob(os.path.join(red, "**", "s.txt"), recursive=True):
+        bad("U121: the other root's file was not backed up")
+    # A root that still holds something keeps its line for each missing file.
+    base, src, cat, (red,) = setup("u121b", {"a.txt": "a", "b.txt": "b", "c.txt": "c"})
+    os.remove(os.path.join(src, "a.txt"))
+    expect(None, "U121: one file gone from a root that is there", "backup", cat, red,
+           any_="source file missing, scan again", no_any="is empty now")
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

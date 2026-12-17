@@ -4011,6 +4011,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the files of backup root %p are in %p (%n of %n checked): if that is where it is now, point the root there",
      N_(L"The files of backup root %ls are in %ls (%ls of the %ls BRODALF checked). If that is where it is now, point the backup "
         L"root there.")},
+    {"the folder of backup root \"%s\", %p, is empty now (its disk unplugged?), so the files in it were not backed up: plug "
+     "its disk in, then back up again",
+     N_(L"The folder of backup root %ls, %ls, is empty now (was its disk unplugged?), so its files were not backed up. Plug its "
+        L"disk in, then back up again.")},
     {"the folder of backup root \"%s\", %p, is not there now (its disk unplugged?), so the files in it were not backed up: plug "
      "its disk in, then back up again",
      N_(L"The folder of backup root %ls, %ls, is not there now (was its disk unplugged?), so its files were not backed up. Plug its "

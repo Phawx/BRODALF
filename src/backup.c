@@ -681,16 +681,40 @@ enum { PREP_OK, PREP_MISSING, PREP_ONLINE, PREP_FAILED, PREP_IN_USE };
  * 0.23.0, U121). */
 typedef struct { char *paths[16]; int n; } roots_gone;
 
+/* bd_walk: anything at all in the folder. */
+static int any_entry_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    (void)rel;
+    (void)st;
+    *(int *)ctx = 1;
+    return 1;
+}
+
 static int root_gone(roots_gone *rg, const backup_item *it, bd_log_fn log, void *log_ctx)
 {
     for (int i = 0; i < rg->n; i++)
         if (strcmp(rg->paths[i], it->source_path) == 0) return 1;
     bd_stat_t st;
-    if (bd_stat(it->source_path, &st) == 0 && st.is_dir) return 0;
+    int there = bd_stat(it->source_path, &st) == 0 && st.is_dir, empty = 0;
+    /* A root that is a disk's mount point stays as an empty folder once
+     * the disk is unplugged (/media/USER/STICK): with a file of it missing,
+     * an empty folder is its disk gone too, as the scan takes it (fix check
+     * 0.24.0, U121). */
+    if (there) {
+        int any = 0;
+        bd_walk(it->source_path, any_entry_cb, NULL, &any);
+        if (any) return 0;
+        empty = 1;
+    }
     if (rg->n < 16) rg->paths[rg->n++] = bd_strdup(it->source_path);
-    bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is not there now (its disk unplugged?), so the files in it were "
-                          "not backed up: plug its disk in, then back up again",
-            it->source_name ? it->source_name : "", it->source_path);
+    if (empty)
+        bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is empty now (its disk unplugged?), so the files in it were "
+                              "not backed up: plug its disk in, then back up again",
+                it->source_name ? it->source_name : "", it->source_path);
+    else
+        bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is not there now (its disk unplugged?), so the files in it were "
+                              "not backed up: plug its disk in, then back up again",
+                it->source_name ? it->source_name : "", it->source_path);
     return 1;
 }
 

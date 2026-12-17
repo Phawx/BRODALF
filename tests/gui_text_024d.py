@@ -86,6 +86,11 @@ for po in ("de", "es"):
     if 'msgid ""\n"This drive holds everything the scan %ls could read: the next backup to it copies nothing."\nmsgstr ""\n"' not in text:
         bad("U214: gui/lang/%s.po does not translate the Next backup tab's line" % po)
 
+# U121: the engine's line for a root left as an empty folder is in the
+# window's language (the logic is the engine's: cli_fixes_024d.py U121).
+has(main, '{"the folder of backup root \\"%s\\", %p, is empty now (its disk unplugged?), so the files in it were not backed up: plug "',
+    "core lines", "U121")
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

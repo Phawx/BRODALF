@@ -6,7 +6,8 @@
  * several are separated by ':'. FAIL_OPEN_SKIP=N lets the first N such
  * openings happen. Reading is never refused. INT_AT_OPEN=<path's part>
  * sends the process SIGINT (as Ctrl+C) once, as a file whose path has that
- * part is opened in any way. CHANGE_AT_OPEN=<path's part> changes the
+ * part is opened in any way. GONE_AT_OPEN with GONE_DIR moves a folder
+ * away at the first open of a matching path. CHANGE_AT_OPEN=<path's part> changes the
  * first byte of such a file, once, as it is first opened for reading, and
  * keeps its size and times: as a program writing it while it is copied.
  * Everything else is as usual. */
@@ -93,6 +94,20 @@ static void maybe_change(const char *path, int flags)
     close(fd);
 }
 
+/* GONE_AT_OPEN=<path's part> with GONE_DIR=<folder>: the first open of a
+ * matching path moves the folder away (to <folder>-away), as a disk
+ * unplugged part way through. */
+static void maybe_gone(const char *path)
+{
+    static int done;
+    const char *want = getenv("GONE_AT_OPEN"), *dir = getenv("GONE_DIR");
+    if (done || !want || !dir || !strstr(path, want)) return;
+    done = 1;
+    char to[4096];
+    snprintf(to, sizeof(to), "%s-away", dir);
+    rename(dir, to);
+}
+
 static int writes(int flags)
 {
     return (flags & O_ACCMODE) != O_RDONLY || (flags & (O_CREAT | O_TRUNC));
@@ -112,6 +127,7 @@ static int writes(int flags)
         }                                                                       \
         maybe_interrupt(path);                                                  \
         maybe_change(path, flags);                                              \
+        maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
         return real(path, flags, mode);                                         \
     }
@@ -132,6 +148,7 @@ OPEN_LIKE(open64)
         }                                                                       \
         maybe_interrupt(path);                                                  \
         maybe_change(path, flags);                                              \
+        maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
         return real(dir, path, flags, mode);                                    \
     }
@@ -144,6 +161,7 @@ OPENAT_LIKE(openat64)
         static FILE *(*real)(const char *, const char *);                       \
         if (!real) real = (FILE * (*)(const char *, const char *)) dlsym(RTLD_NEXT, #name); \
         maybe_interrupt(path);                                                  \
+        maybe_gone(path);                                                       \
         if (mode && !strchr(mode, 'w') && !strchr(mode, 'a') && !strchr(mode, '+')) maybe_change(path, O_RDONLY); \
         if (mode && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')) && refused(path)) return NULL; \
         return real(path, mode);                                                \

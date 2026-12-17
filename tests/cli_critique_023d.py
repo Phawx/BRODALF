@@ -359,6 +359,31 @@ if want("U77"):
         elif int(m.group(1)) + int(m2.group(1)) != 60:
             bad("U77: the stopped scan kept %s files, but the next scan found %s new of 60" % (m.group(1), m2.group(1)))
 
+# ---- U79: a drive that fills during a backup is said full once -------------------------
+if want("U79"):
+    src79, c79, (d79,) = new_db("u79", drives=("Owl",), n=30)
+    for i in range(30):
+        write(os.path.join(src79, "docs", "f%d.txt" % i), "changed %d " % i * 300)
+    expect(0, "U79: scan", "scan", c79)
+    o, e = expect(2, "U79: backup, the drive fills", "backup", c79, "Owl", env=failing("*brodalf-tmp", skip=3),
+                  any_="did not fit", no_any="error report")
+    n = (o + e).count("cannot copy")
+    if n > 3:
+        bad("U79: %d lines of cannot copy for a full drive\n%s%s" % (n, o, e))
+
+# ---- U121: a backup root's disk gone during a backup is said once ---------------------
+if want("U121"):
+    src121, c121, (d121,) = new_db("u121", drives=("Elk",), n=25)
+    for i in range(25):
+        write(os.path.join(src121, "docs", "f%d.txt" % i), "changed %d " % i * 30)
+    expect(0, "U121: scan", "scan", c121)
+    o, e = expect(2, "U121: backup with the root's folder gone", "backup", c121, "Elk",
+                  env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": "src-u121/docs/f", "GONE_DIR": src121},
+                  any_="plug its disk in", no_any="error report")
+    if (o + e).count("source file missing") or "cannot read" in o + e or (o + e).count("plug its disk in") != 1:
+        bad("U121: want one line naming the root, not one per file\n%s%s" % (o, e))
+    os.rename(src121 + "-away", src121)
+
 # ---- end ---------------------------------------------------------------------------
 if failures:
     print("%d failure(s)" % len(failures))

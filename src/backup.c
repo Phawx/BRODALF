@@ -674,14 +674,38 @@ enum { PREP_OK, PREP_MISSING, PREP_ONLINE, PREP_FAILED, PREP_IN_USE };
 
 /* Look at the file in its folder; read it again if it changed since the
  * scan (it->version_* then describe it as it is now). */
-static int item_prepare(bd_catalog *cat, backup_item *it, int *rehashed, bd_log_fn log, void *log_ctx)
+/* Backup roots whose folder was found gone during the backup (its disk
+ * unplugged): said once, not one line for each of its files (critique
+ * 0.23.0, U121). */
+typedef struct { char *paths[16]; int n; } roots_gone;
+
+static int root_gone(roots_gone *rg, const backup_item *it, bd_log_fn log, void *log_ctx)
+{
+    for (int i = 0; i < rg->n; i++)
+        if (strcmp(rg->paths[i], it->source_path) == 0) return 1;
+    bd_stat_t st;
+    if (bd_stat(it->source_path, &st) == 0 && st.is_dir) return 0;
+    if (rg->n < 16) rg->paths[rg->n++] = bd_strdup(it->source_path);
+    bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is not there now (its disk unplugged?), so the files in it were "
+                          "not backed up: plug its disk in, then back up again",
+            it->source_name ? it->source_name : "", it->source_path);
+    return 1;
+}
+
+static void roots_gone_free(roots_gone *rg)
+{
+    for (int i = 0; i < rg->n; i++) free(rg->paths[i]);
+    rg->n = 0;
+}
+
+static int item_prepare(bd_catalog *cat, backup_item *it, int *rehashed, roots_gone *rg, bd_log_fn log, void *log_ctx)
 {
     *rehashed = 0;
     it->orig = bd_path_join(it->source_path, it->rel);
     if (!it->orig) return PREP_FAILED;
     bd_stat_t sst;
     if (bd_stat(it->orig, &sst) != 0 || !sst.is_file) {
-        bd_logf(log, log_ctx, "source file missing, scan again: %s", it->orig);
+        if (!root_gone(rg, it, log, log_ctx)) bd_logf(log, log_ctx, "source file missing, scan again: %s", it->orig);
         return PREP_MISSING;
     }
     /* Reading a cloud file that is not on this PC would download it. */
@@ -1158,11 +1182,15 @@ static const char *dest_error_text(int e, char *buf, size_t cap);
  * reason when the drive filled up during a backup). "" when nothing says. */
 static const char *copy_fail_why(bd_store *store, int e, char *buf, size_t cap)
 {
+    if (disk_full(e)) store->disk_full = 1;
     if (store->err[0]) return store->err;
+    if (!e && store->disk_full) return dest_error_text(ENOSPC, buf, cap);
     int64_t total = 0, free_bytes = -1;
     if (disk_full(e) || (store->ops->space && store->ops->space(store, &total, &free_bytes) == 0 && free_bytes >= 0 &&
-                         free_bytes < 1024 * 1024))
+                         free_bytes < 1024 * 1024)) {
+        store->disk_full = 1;
         return dest_error_text(ENOSPC, buf, cap);
+    }
     return e ? dest_error_text(e, buf, cap) : "";
 }
 
@@ -1460,7 +1488,8 @@ static void forget_copy_changed(bd_catalog *cat, const char *path)
  * is the version being backed up. 1 if it waits to be synced, 0 dropped,
  * 2 dropped because the job was stopped. */
 static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, int64_t bytes, const char *hash,
-                        bd_backup_stats *stats, int *in_use_noted, bd_catalog *cat, bd_log_fn log, void *log_ctx)
+                        bd_backup_stats *stats, int *in_use_noted, roots_gone *rg, bd_catalog *cat, bd_log_fn log,
+                        void *log_ctx)
 {
     const backup_item *it = p->it;
     /* After the last write. The copy's own time on the drive is recorded
@@ -1485,7 +1514,7 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
             }
         } else if (it->efs) {
             bd_logf(log, log_ctx, BD_WHY_EFS_UNREADABLE, p->orig);
-        } else {
+        } else if (!root_gone(rg, it, log, log_ctx)) {
             bd_logf(log, log_ctx, "cannot read %s", p->orig);
         }
     } else if (failed || !closed) {
@@ -2321,6 +2350,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     backup_item items[BATCH];
     int64_t last_id = 0, items_done = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
     int cancelled = 0, gone = 0, left = n;
+    roots_gone gone_roots = {{0}, 0};
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
     int64_t biggest = bd_biggest_drive(cat); /* a file over it fits no drive you have */
     /* A drive that goes is left out; the others get everything. */
@@ -2376,6 +2406,13 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* Which drives still need it. */
             int want[MAX_DESTS], nw = 0;
             for (int k = 0; k < n; k++) {
+                /* A drive a copy found full takes no more: the rest do not
+                 * fit, said once, not a failed copy each (critique 0.23.0,
+                 * U79). */
+                if (dests[k].store && dests[k].store->disk_full && dests[k].space_free != 0) {
+                    dests[k].space_free = 0;
+                    dests[k].no_room = 0;
+                }
                 want[k] = (!dests[k].secondary || it->starred) && !dests[k].gone;
                 if (want[k] && n > 1) {
                     sqlite3_reset(have);
@@ -2395,7 +2432,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (want[k]) fits_one = dest_fit(&dests[k], copy_need(it, sealed), copy_room(&dests[k], it, sealed)) == FITS;
             }
             int prep = PREP_OK, rehashed = 0;
-            if (fits_one) prep = item_prepare(cat, it, &rehashed, log, log_ctx);
+            if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             if (prep != PREP_OK) {
                 for (int k = 0; k < n; k++) {
                     if (!want[k]) continue;
@@ -2529,7 +2566,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             for (int j = 0; j < nr; j++) {
                 backup_dest *d = &dests[which[j]];
                 int64_t failed_before = d->stats->files_failed;
-                int r = dest_written(d->store, ps[j], rc, failed[j], sizes[j], hash, d->stats, &in_use_noted, cat, log, log_ctx);
+                int r = dest_written(d->store, ps[j], rc, failed[j], sizes[j], hash, d->stats, &in_use_noted, &gone_roots, cat,
+                                         log, log_ctx);
                 if (r == 2) cancelled = 1;
                 if (r == 0 && dest_gone(cat, d, failed_before, n, log, log_ctx)) gone = 1;
                 if (r != 1) continue;
@@ -2698,9 +2736,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                             : bd_fail(cat, BD_ERR_DRIVE_GONE,
                                       "the drive stopped answering or was unplugged during the backup. The copies finished"
                                       " before are kept and nothing on it was marked missing; plug it in again and back up again");
+        roots_gone_free(&gone_roots);
         free(dests);
         return r;
     }
+    roots_gone_free(&gone_roots);
     free(dests);
     if (cancelled) return bd_fail_cancelled(cat);
     return BD_OK;

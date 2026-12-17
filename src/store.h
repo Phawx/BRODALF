@@ -50,6 +50,9 @@ struct bd_store {
     int hide_names;          /* paths given to ops are already hidden */
     uint8_t names_key[32];
     char err[512];
+    /* A copy met a full disk here (critique 0.23.0, U79): the backup sends
+     * it no more files. */
+    int disk_full;
     void *impl;
 };
 

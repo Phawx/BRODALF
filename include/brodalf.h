@@ -2070,9 +2070,12 @@ typedef struct {
      * plugged in. */
     int cache_no_flush;
     /* The physical disk as it is plugged in now (Windows: its disk number
-     * and size; Linux: its parent block device), to tell two volumes of one
+     * and size; Linux: its parent block device, the one under LVM, LUKS or
+     * RAID too, then '@' and the volume's own), to tell two volumes of one
      * disk that says no serial number from two disks while both are
-     * plugged in. Changes when it is plugged in again; not kept. "" unknown. */
+     * plugged in. Changes when it is plugged in again; not kept. "" unknown.
+     * Read also when the disk says nothing else about itself (the reading
+     * then returns -1). */
     char disk_now[96];
 } bd_drive_hw;
 

@@ -282,6 +282,12 @@ extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
 /* What bd_drive_hw_read reads up to the disk's size (vendor, model, serial,
  * bus, size, the volume): no health, temperature or SMART. Same return. */
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
+#ifdef __linux__
+/* bd_drive_hw_read for a folder on block device maj:min, from the sysfs at
+ * sys and the list of file system UUIDs at uuids (by_name: a made-up list
+ * whose links are matched by the device's kernel name). For tests. */
+int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, int by_name, bd_drive_hw *hw);
+#endif
 /* A text that names the volume holding root as it is now, so that another
  * volume mounted at the same place since (another disk at the same drive
  * letter) has another: 0, or -1 if it cannot be told. For tests,

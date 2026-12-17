@@ -511,6 +511,25 @@ if want("U74"):
            err=["no copy of database nope", dbid])
 
 
+if want("U76"):
+    # Restoring into a root: the own-place command with one root too,
+    # restore-version into the root's top warns, and restore-plan gives the
+    # same warning as restore.
+    base, src, cat, (red,) = setup("u76", {"Docs/sub/b2.txt": "b2"})
+    expect(0, "U76: back up", "backup", cat, red)
+    into = os.path.join(src, "Docs", "sub")
+    expect(None, "U76: restore --path into the root", "restore", cat, into, "--path", "Docs/sub", "--drive", "Red",
+           err=["is in the backup root", "to put it back at its own place instead", '--path "Docs/sub"'])
+    expect(None, "U76: restore-plan, same place", "restore-plan", cat, "--path", "Docs/sub", "--dest", into,
+           err="is in the backup root")
+    expect(None, "U76: restore-version into the root's top", "restore-version", cat, "R", "Docs/sub/b2.txt", "1", src,
+           err="is in the backup root")
+    expect(None, "U76: restore-version into its own folder", "restore-version", cat, "R", "Docs/sub/b2.txt", "1", into,
+           no_err="is in the backup root")
+    expect(None, "U76: restore-plan into a drive's BRODALF folder", "restore-plan", cat, "--dest",
+           os.path.join(red, "BRODALF", "x"), err="BRODALF folder")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

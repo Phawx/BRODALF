@@ -9088,20 +9088,36 @@ static int run(int argc, char **argv)
                 if (same_folder(dest, own)) odd = 0;
             }
         }
+        /* One version into the top of its root, when the file is not
+         * there: a new file there like in any other folder of it (U76). */
+        if (odd == 0 && one && (strchr(pos[1], '/') || strchr(pos[1], '\\'))) {
+            root_by_id r = {0};
+            r.id = source_id;
+            bd_list_sources(cat, root_by_id_cb, &r);
+            if (r.found && same_folder(dest, r.path)) {
+                odd = 1;
+                what = strdup(r.path);
+            }
+        }
         if (odd == 1) {
             fprintf(stderr, "warning: %s is in the backup root %s: what is restored there is backed up again as new files\n",
                     dest, what ? what : "");
-            /* --path ROOT/PATH into a root: a folder of the root's name
-             * there; its own place is restored with --root (critique
-             * 0.21.0, 13). */
-            if (dest_in_root && rel && *rel) {
+            /* Into a root: its own place is restored with --root (critique
+             * 0.21.0, 13), with one root too (U76). */
+            if (!one) {
                 root_by_id r = {0};
                 r.id = source_id;
                 bd_list_sources(cat, root_by_id_cb, &r);
-                if (r.found)
-                    fprintf(stderr, CATF("to put it back at its own place instead:\n"
-                                         "  brodalf-cli restore <database> \"%s\" --root \"%s\" --path \"%s\"\n"),
-                            r.path, r.name, rel);
+                if (r.found && !same_folder(dest, r.path)) {
+                    if (rel && *rel)
+                        fprintf(stderr, CATF("to put it back at its own place instead:\n"
+                                             "  brodalf-cli restore <database> \"%s\" --root \"%s\" --path \"%s\"\n"),
+                                r.path, r.name, rel);
+                    else
+                        fprintf(stderr, CATF("to put it back at its own place instead:\n"
+                                             "  brodalf-cli restore <database> \"%s\" --root \"%s\"\n"),
+                                r.path, r.name);
+                }
             }
         }
         if (odd == 2) {
@@ -9201,6 +9217,19 @@ static int run(int argc, char **argv)
         const char *rel = opt(argc, argv, "--path");
         int rp = restore_path(cat, &source_id, &rel, &ro, "planned");
         if (rp) return rp;
+        /* The warnings restore gives for the same place (U76). */
+        if (opt(argc, argv, "--dest")) {
+            char *what = NULL;
+            const char *pd = opt(argc, argv, "--dest");
+            int odd = bd_restore_dest_check(cat, source_id, pd, &what);
+            if (odd == 1)
+                fprintf(stderr, "warning: %s is in the backup root %s: what is restored there is backed up again as new files\n",
+                        pd, what ? what : "");
+            else if (odd == 2)
+                fprintf(stderr, "warning: %s is in a backup drive's BRODALF folder, among the copies: restore refuses it"
+                                " without --yes; restore somewhere else\n", pd);
+            free(what);
+        }
         if (g_json) { J_OBJ(NULL); J_ARR("drives"); }
         else puts("plug these in, in this order:");
         bd_restore_counts counts;

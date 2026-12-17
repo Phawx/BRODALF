@@ -6468,6 +6468,14 @@ static void show_read_back(int on)
 /* The buttons work only with a database open and no job running. */
 static int figures_ready(void);
 
+/* The header's one button: none while a job of its own runs, nor while a
+ * job is stopping, so nothing new is started from it until the stop ends
+ * (critique 0.23.0, U83). */
+static int next_btn_live(void)
+{
+    return g_next_kind != NEXT_NONE && !(g_busy && (g_stopping || g_running_kind != JOB_REFRESH));
+}
+
 static void set_busy(int busy)
 {
     HWND f = focus_now();
@@ -6497,7 +6505,7 @@ static void set_busy(int busy)
     }
     /* While a job runs the header says what it does, with no button. */
     if (g_next_btn) {
-        ShowWindow(g_next_btn, (busy && !refresh) || g_next_kind == NEXT_NONE ? SW_HIDE : SW_SHOWNA);
+        ShowWindow(g_next_btn, next_btn_live() ? SW_SHOWNA : SW_HIDE);
         header_layout();
     }
     update_menus();
@@ -6633,6 +6641,10 @@ static void stop_job(void)
     g_queue = keep;
     if (focus_now() == g_stop) g_refocus = 1;
     EnableWindow(g_stop, FALSE);
+    if (g_next_btn && !next_btn_live() && IsWindowVisible(g_next_btn)) {
+        ShowWindow(g_next_btn, SW_HIDE);
+        header_layout();
+    }
     keep_focus(g_tabs);
     update_menus();
     status_state(T(L"Stopping..."));
@@ -24175,6 +24187,8 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 
 /* Add a folder as an extra place for starred files: a second, secondary
  * backup that never counts toward the full copies. */
+static void warn_limit_below_used(int64_t id, const wchar_t *label);
+
 static void cmd_add_place(void)
 {
     /* A title short enough to be read whole (critique 0.22.0, 30); the
@@ -24274,6 +24288,7 @@ static void cmd_add_place(void)
     free(folder);
     update_drives_label();
     if (!ok) return;
+    warn_limit_below_used(id, g_place_label);
     int64_t files = 0, bytes = 0;
     bd_starred_totals(g_cat, &files, &bytes);
     if (files > 0) {
@@ -24285,6 +24300,23 @@ static void cmd_add_place(void)
     } else
         MessageBoxW(g_main, T(L"Nothing is starred yet. Star files or folders on the Files tab (Star it, or right-click), "
                             L"then back up to the extra place."), APP_NAME, MB_ICONINFORMATION);
+}
+
+/* A limit below what the place already holds: said, as place-limit
+ * says it, not taken silently (critique 0.23.0, U65). */
+static void warn_limit_below_used(int64_t id, const wchar_t *label)
+{
+    bd_place_status ps;
+    if (bd_place_status_get(g_cat, id, &ps) != BD_OK || ps.limit_bytes <= 0 || ps.used_bytes <= ps.limit_bytes) return;
+    wchar_t used[64], own[64], lim[64], msg[900];
+    format_bytes(ps.used_bytes, used, 64);
+    format_bytes(ps.own_bytes, own, 64);
+    format_bytes(ps.limit_bytes, lim, 64);
+    swprintf(msg, 900, T(L"%ls already holds %ls (%ls of it BRODALF's own files), more than the limit of %ls. Nothing more goes there, "
+                         L"and no new copy of the database, until you raise the limit or make room there."),
+             label, used, own, lim);
+    log_append(msg);
+    MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
 }
 
 static void cmd_place_limit(int64_t id)
@@ -24309,6 +24341,7 @@ static void cmd_place_limit(int64_t id)
         if (g_place_limit > 0) swprintf(line, 400, T(L"%ls may now take at most %ls in all, BRODALF's own files there included."), g_place_label, size);
         else swprintf(line, 400, T(L"%ls now takes every starred file (no limit)."), g_place_label);
         log_append(line);
+        warn_limit_below_used(id, g_place_label);
     }
 }
 
@@ -25776,7 +25809,7 @@ static void header_refresh(void)
     keep_units(g_verdict_sub);
     if (g_next_btn) {
         SetWindowTextW(g_next_btn, btn);
-        ShowWindow(g_next_btn, g_next_kind != NEXT_NONE && !(g_busy && g_running_kind != JOB_REFRESH) ? SW_SHOWNA : SW_HIDE);
+        ShowWindow(g_next_btn, next_btn_live() ? SW_SHOWNA : SW_HIDE);
     }
     if (g_header) InvalidateRect(g_header, NULL, FALSE);
 }
@@ -27980,6 +28013,7 @@ static void jp_action(int k)
 /* The header's button: the one thing to do next. */
 static void header_next(void)
 {
+    if (!next_btn_live()) return; /* a job is stopping (U83) */
     switch (g_next_kind) {
     case NEXT_ADD_ROOT: cmd_add_folder(); break;
     case NEXT_ADD_DRIVE: add_disk(); break;

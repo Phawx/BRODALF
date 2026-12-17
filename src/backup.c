@@ -2547,7 +2547,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 }
                 if (want[k]) { nw++; stats[k].files_considered++; }
             }
-            if (!nw) continue;
+            if (!nw) {
+                bd_progress_skip(cat, it->version_size);
+                continue;
+            }
             /* Where it cannot fit anywhere it is wanted (the drive full, the
              * file too big for it), it is not even read. */
             int fits_one = 0;
@@ -2560,9 +2563,12 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (dests[k].gone) gone = 1;
                 fits_one = fit == FITS;
             }
+            /* Not read at all: not part of what the bar waits for (U83). */
+            if (!fits_one) bd_progress_skip(cat, it->version_size);
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             if (prep != PREP_OK) {
+                bd_progress_skip(cat, it->version_size);
                 for (int k = 0; k < n; k++) {
                     if (!want[k]) continue;
                     if (prep == PREP_ONLINE) stats[k].files_online_only++;

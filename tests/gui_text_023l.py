@@ -67,6 +67,19 @@ has(main, "bs.newest_list_failed + bs.files_unread;", "the backup's problems", "
 has(body("card_state"), "g_figs->not_read > 0", "card_state", "U25")
 has(main, "} else if (f->risk.files_at_risk == 0 && f->not_read > 0) {", "the verdict", "U25")
 
+# U65: a limit below what the extra place already holds is said, when it is
+# set and when the place is added.
+has(body("warn_limit_below_used"), "ps.used_bytes <= ps.limit_bytes", "warn_limit_below_used", "U65")
+has(body("cmd_place_limit"), "warn_limit_below_used(id, g_place_label);", "cmd_place_limit", "U65")
+has(body("cmd_add_place"), "warn_limit_below_used(id, g_place_label);", "cmd_add_place", "U65")
+
+# U83: the header's button is gone while a job stops, and does nothing then
+# (the bar's total is the engine's: test_flow_drives test_percent_counts_what_fits).
+has(body("next_btn_live"), "g_busy && (g_stopping ||", "next_btn_live", "U83")
+if main.count("ShowWindow(g_next_btn, next_btn_live() ? SW_SHOWNA : SW_HIDE);") != 2:
+    bad("U83: the header's button is not shown by next_btn_live in set_busy and the header")
+has(body("header_next"), "if (!next_btn_live()) return;", "header_next", "U83")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

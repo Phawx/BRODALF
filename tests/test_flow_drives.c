@@ -1151,6 +1151,44 @@ static void test_one_copy_name_and_seen(void)
     bd_catalog_close(cat);
 }
 
+/* The backup's bar counts only what is copied: a file that does not fit is
+ * taken out of the total, so the bar ends full (critique 0.23.0, U83). */
+typedef struct { int64_t done, total; int ended; } last_progress;
+
+static void keep_progress(void *ctx, const bd_progress *p)
+{
+    last_progress *l = ctx;
+    if (strcmp(p->phase, "backup") != 0) return;
+    l->done = p->bytes_done;
+    l->total = p->bytes_total;
+    if (p->done) l->ended = 1;
+}
+
+static void test_percent_counts_what_fits(void)
+{
+    make_files("u83-src/Docs", 10, "u83");
+    bd_mkdirs(at("u83/A"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("u83/db.brodalf"), &cat), NULL);
+    int64_t src, a;
+    REQUIRE_OK(bd_source_add(cat, at("u83-src/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("u83/A"), "A", 0, &a), cat);
+    bd_test_free_bytes = 4 * 4096; /* four of the ten fit */
+    bd_test_cluster_bytes = 4096;
+    last_progress lp = {0, 0, 0};
+    bd_catalog_set_progress(cat, keep_progress, &lp);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    bd_test_free_bytes = -1;
+    bd_test_cluster_bytes = 0;
+    CHECK(bs.files_copied == 4 && bs.files_no_room == 6);
+    CHECK(lp.ended && lp.total > 0 && lp.done == lp.total); /* 0.23.0: 40% at the end */
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -1176,6 +1214,7 @@ int main(void)
     test_drive_found_elsewhere();
     test_drive_names_not_shared();
     test_one_copy_name_and_seen();
+    test_percent_counts_what_fits();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

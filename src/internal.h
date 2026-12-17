@@ -716,6 +716,9 @@ void bd_report(bd_catalog *cat, int64_t files_done, const char *current, int for
 /* bd_report for a file of this size that is about to be read: its own bar. */
 void bd_report_file(bd_catalog *cat, int64_t files_done, const char *current, int64_t size);
 void bd_progress_end(bd_catalog *cat);
+/* A file the job will not read after all (it does not fit, say): out of
+ * the bytes to do, so the bar ends full (critique 0.23.0, U83). */
+void bd_progress_skip(bd_catalog *cat, int64_t bytes);
 /* From the thread running the job, right after copies were recorded: a
  * progress call with recorded set (see bd_progress). */
 void bd_report_recorded(bd_catalog *cat);

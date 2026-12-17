@@ -109,6 +109,19 @@ for m in ("Starred, but gone", "None: what you starred is gone",
           " %lld star matches nothing now, so its files did not come here: see Starred files and extra places."):
     translated(m, "U164")
 
+# U148: a stopped root's files are counted in fig_source_cb, and the
+# header's verdict says they are not in its counts; a stopped root's
+# Backups row comes before its State row.
+has(body("fig_source_cb"), "f->stopped_files += s->files_total;", "fig_source_cb", "U148")
+has(body("header_refresh"), "if (f && f->has_risk && f->stopped_files > 0) {", "the header's verdict", "U148")
+d = main.find('T(L"Backups"), L"%ls",')
+st = main.find('kv_row(g_detail, KV_FACT, T(L"State")', d - 3000)
+if d < 0 or st < 0 or st < d:
+    bad("U148: the Backups row of a stopped root is not above its State row")
+for m in ("%ls%ls file in %ls is no longer backed up (its backup root is stopped), so it is not counted here.",
+          "%ls%ls file in %d stopped backup roots is no longer backed up, so it is not counted here."):
+    translated(m, "U148")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

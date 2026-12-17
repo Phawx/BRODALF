@@ -3801,6 +3801,15 @@ static bd_root_out_why left_why(int64_t source_id)
 static int status_left_out(void *ctx, const bd_source_info *s)
 {
     (void)ctx;
+    if (!s->active) {
+        /* A stopped root's files leave the counts: say so (U148). */
+        if (s->files_total > 0)
+            printf("backup root %s (%s) is stopped: its %s no longer backed up and not in the counts above;\n"
+                   "  brodalf-cli root-resume %s %s backs it up again\n",
+                   s->name, s->path, count_of(s->files_total, "file is", "files are"),
+                   sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(s->name));
+        return 0;
+    }
     bd_root_out_why why = s->active ? left_why(s->source_id) : 0;
     if (!why || why == BD_ROOT_WAITING || why == BD_ROOT_NOT_SCANNED) return 0;
     const char *db = sh_word(g_cat_path ? g_cat_path : "<database>");
@@ -11120,6 +11129,8 @@ static int run(int argc, char **argv)
             printf("%lld of %s (%s) %s fewer than %s in %s\n", (long long)rs.files_at_risk,
                    count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                    count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
+            /* g_left is empty here: only the stopped roots (U148). */
+            bd_list_sources(cat, status_left_out, NULL);
             if (rs.roots_not_scanned)
                 printf("%s not finished a scan yet, so %s files are not all counted: scan to finish\n",
                        count_of(rs.roots_not_scanned, "backup root has", "backup roots have"),

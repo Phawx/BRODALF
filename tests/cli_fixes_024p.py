@@ -257,6 +257,32 @@ if want("U183"):
     expect(1, "U183: a name long gone from the list", "versions", cat, "R", "work/n02.txt")
 
 
+if want("U148"):
+    # A stopped root's files leave the counts: status says so, by name and
+    # count, with the command that backs it up again.
+    base = os.path.join(WORK, "u148")
+    main, alt = os.path.join(base, "Main"), os.path.join(base, "Alt")
+    for i in range(3):
+        write(os.path.join(main, "m%d.txt" % i), "main %d" % i)
+    for i in range(40):
+        write(os.path.join(alt, "a%02d.txt" % i), "alt %d" % i)
+    red = os.path.join(base, "Red")
+    os.makedirs(red)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, "U148: new", "new", cat, main)
+    expect(0, "U148: add", "add", cat, alt)
+    expect(0, "U148: drive", "drive", cat, red, "Red")
+    expect(0, "U148: backup", "backup", cat, red, "--scan")
+    expect(0, "U148: status before", "status", cat, no_out="is stopped")
+    expect(0, "U148: stop", "root-stop", cat, "Alt")
+    expect(0, "U148: status names the stopped root", "status", cat,
+           out=["backup root Alt (%s) is stopped: its 40 files are no longer backed up and not in the counts" % alt,
+                "root-resume %s Alt" % cat])
+    expect(None, "U148: need names it too", "need", cat, out=["backup root Alt", "is stopped: its 40 files"])
+    expect(0, "U148: resume", "root-resume", cat, "Alt")
+    expect(0, "U148: status after resume", "status", cat, no_out="is stopped")
+
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

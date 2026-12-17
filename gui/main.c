@@ -8921,6 +8921,11 @@ typedef struct figures {
     int64_t away_id;
     int away_disk_there; /* away_why BD_ROOT_NOT_FOUND for a root set to wait: its disk is there (U205) */
     wchar_t away_name[200], away_path[400];
+    /* Backup roots that were stopped (no longer backed up): their files are
+     * not in the counts, so the header says so (U148); the first one's name. */
+    int n_stopped;
+    int64_t stopped_files;
+    wchar_t stopped_name[200];
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
     int64_t sealed_keyless; /* keyless: copies sealed one by one (encrypted folders) or on encrypted extra places */
@@ -8976,7 +8981,17 @@ static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int6
 static int fig_source_cb(void *ctx, const bd_source_info *s)
 {
     figures *f = ctx;
-    if (!s->active) return 0;
+    if (!s->active) {
+        if (s->files_total > 0) {
+            if (f->n_stopped++ == 0) {
+                wchar_t *w = widen(s->name ? s->name : "");
+                swprintf(f->stopped_name, 200, L"%ls", w ? w : L"");
+                free(w);
+            }
+            f->stopped_files += s->files_total;
+        }
+        return 0;
+    }
     f->n_roots++;
     if (s->last_scan_ms > f->last_scan_ms) f->last_scan_ms = s->last_scan_ms;
     int back = 0;
@@ -9963,6 +9978,15 @@ static void show_detail(void)
         } else
             kv_row(g_detail, KV_HEAD, full, NULL);
     }
+    /* A root that was stopped, or a file or folder in one (U148): above
+     * its State, which would otherwise lead with "Backed up". */
+    if (r->root ? r->inactive : root_stopped(r->source_id))
+        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
+               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
+                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
+                           L"changes.")
+                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
+                           L"changes made since are not backed up."));
     if (!r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER && r->copies_on && *r->copies_on)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."));
     else if (r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER)
@@ -9978,14 +10002,6 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
-    /* A root that was stopped, or a file or folder in one (U148). */
-    if (r->root ? r->inactive : root_stopped(r->source_id))
-        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
-               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
-                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
-                           L"changes.")
-                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
-                           L"changes made since are not backed up."));
     if (root_stopped_ms(r->source_id)) {
         wchar_t since[128];
         format_time_ms(root_stopped_ms(r->source_id), since, COUNT_OF(since));
@@ -26602,6 +26618,23 @@ static void header_refresh(void)
                      TN(n_enc, L"An encrypted drive has no recovery key yet: File > Save a recovery sheet to print... makes one.",
                         L"Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
+    }
+    if (f && f->has_risk && f->stopped_files > 0) {
+        /* A stopped root's files are left out of the counts above: say so,
+         * rather than let them leave without a word (U148). */
+        wchar_t sc[COUNT_CAP];
+        size_t len = wcslen(g_verdict_sub);
+        count_str(f->stopped_files, sc);
+        if (f->n_stopped == 1)
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->stopped_files, L"%ls%ls file in %ls is no longer backed up (its backup root is stopped), so it is not counted here.",
+                        L"%ls%ls files in %ls are no longer backed up (their backup root is stopped), so they are not counted here."),
+                     len ? L" " : L"", sc, f->stopped_name);
+        else
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->stopped_files, L"%ls%ls file in %d stopped backup roots is no longer backed up, so it is not counted here.",
+                        L"%ls%ls files in %d stopped backup roots are no longer backed up, so they are not counted here."),
+                     len ? L" " : L"", sc, f->n_stopped);
     }
     keep_units(g_verdict_sub);
     if (g_next_btn) {

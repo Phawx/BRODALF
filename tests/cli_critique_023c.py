@@ -331,7 +331,13 @@ expect(1, "u119: add inside a stopped root", "add", cat, os.path.join(src, "Foto
 os.makedirs(os.path.join(src, "Neu"))
 expect(1, "u119: root-move into a stopped root", "root-move", cat, "Other", os.path.join(src, "Neu"),
        err="a backup root that is stopped")
-expect(1, "u119: add holding a stopped root", "add", cat, base, err=["a backup root that is stopped", "--take-in"])
+# A folder holding a stopped root (and no backup drive: a folder holding a
+# drive is refused for that first).
+holder = os.path.join(base, "H")
+write(os.path.join(holder, "In", "d.txt"), "d")
+expect(0, "u119: add In", "add", cat, os.path.join(holder, "In"))
+expect(0, "u119: stop In", "root-stop", cat, "In")
+expect(1, "u119: add holding a stopped root", "add", cat, holder, err=["a backup root that is stopped", "--take-in"])
 expect(0, "u119: R can be resumed", "root-resume", cat, "R")
 
 # U220: a root's folder moved, with a link left in its place.

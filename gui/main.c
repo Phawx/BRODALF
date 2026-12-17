@@ -298,8 +298,16 @@ enum {
     WM_APP_SETS,              /* lParam: malloc'd sets_msg, the full copies read during a backup */
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
     WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
-    WM_APP_GOAL               /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_GOAL,              /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_ROOM               /* the window is lower than its tabs' lists need: made as high as g_layout_need_h (U82) */
 };
+
+/* The client height the window needs for every list on the tabs to keep
+ * three rows with everything above them folded, as layout last worked it
+ * out in a window that low; 0 not known yet. Longer button texts (German,
+ * Spanish) put the buttons on more rows, so it is more than the 730 pixels
+ * English needs (fix check 0.24.0, U82). */
+static int g_layout_need_h, g_layout_need_w;
 
 /* ---- Languages -----------------------------------------------------------
  *
@@ -28980,7 +28988,23 @@ static void layout(void)
         int give = pass >= 2 && log_h > S(56) ? log_h - S(56) : 0;
         int target = g_hd_compact ? S(260) : want;
         if (target < tabs_need) target = tabs_need;
-        if (body_h + give >= target) break;
+        if (pass == 4) {
+            /* All folded: how high the window must be for the lists, so
+             * it is never let lower, and is made that high now if it is
+             * lower (U82). */
+            int need_client = rc.bottom + target - (body_h + give);
+            g_layout_need_w = w;
+            if (need_client != g_layout_need_h) {
+                g_layout_need_h = need_client;
+                if (need_client > rc.bottom && !IsZoomed(g_main) && !IsIconic(g_main)) PostMessageW(g_main, WM_APP_ROOM, 0, 0);
+            }
+        }
+        if (body_h + give >= target) {
+            /* Worked out at another width, it no longer holds: the buttons
+             * wrap differently (U82). */
+            if (pass < 4 && w != g_layout_need_w) g_layout_need_h = 0;
+            break;
+        }
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
@@ -30155,6 +30179,20 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_KICK:
         start_next_job();
         return 0;
+    case WM_APP_ROOM: {
+        /* Made as high as the tabs' lists need, within the screen (U82). */
+        RECT wr, cr;
+        if (IsZoomed(hwnd) || IsIconic(hwnd) || !GetWindowRect(hwnd, &wr) || !GetClientRect(hwnd, &cr)) return 0;
+        int want = g_layout_need_h + (wr.bottom - wr.top) - (cr.bottom - cr.top);
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) && want > mi.rcWork.bottom - mi.rcWork.top)
+            want = mi.rcWork.bottom - mi.rcWork.top;
+        if (want > wr.bottom - wr.top)
+            SetWindowPos(hwnd, NULL, 0, 0, wr.right - wr.left, want, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
     case WM_CONTEXTMENU:
         if ((HWND)wp == g_detail) {
             /* Copy the value on the row under the pointer (or the selected one). */
@@ -30239,6 +30277,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * each, with its texts folded to a line and the header folded
          * (U82); never more than the screen has. */
         mm->ptMinTrackSize.y = S(730);
+        /* Higher where the tabs' buttons take more rows, as in German and
+         * Spanish (fix check 0.24.0, U82). */
+        RECT wr, cr;
+        if (g_layout_need_h > 0 && !IsIconic(hwnd) && GetWindowRect(hwnd, &wr) && GetClientRect(hwnd, &cr)) {
+            int need = g_layout_need_h + (wr.bottom - wr.top) - (cr.bottom - cr.top);
+            if (need > mm->ptMinTrackSize.y) mm->ptMinTrackSize.y = need;
+        }
         MONITORINFO mi;
         memset(&mi, 0, sizeof(mi));
         mi.cbSize = sizeof(mi);

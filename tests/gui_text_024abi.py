@@ -105,6 +105,70 @@ for msg in ("No room: %lld (%ls)", "No room", "Nothing was copied: no starred fi
 translated(" No starred file fits on this extra place after the room BRODALF's own files take there: %lld file (%ls) waits "
            "until there is room. Make room there.", "U176", plural=True)
 
+# U82: at the least window size the Starred files, Encryption and Restore
+# tabs keep three rows in each list. English fits in 730 pixels
+# (gui_layout_023k); German and Spanish put the Encryption tab's buttons on
+# more rows, which took a list's row. The window's least height is now what
+# layout works out the lists need, all folded (g_layout_need_h), and a
+# window lower than that is made that high.
+lay = body("layout")
+has(lay, "int need_client = rc.bottom + target - (body_h + give);", "layout", "U82")
+has(lay, "if (pass == 4) {", "layout", "U82 (worked out all folded)")
+has(lay, "PostMessageW(g_main, WM_APP_ROOM, 0, 0);", "layout", "U82")
+m = re.search(r"case WM_GETMINMAXINFO: \{.*?return 0;", main, re.S)
+mm = m.group(0) if m else ""
+has(mm, "int need = g_layout_need_h + (wr.bottom - wr.top) - (cr.bottom - cr.top);", "WM_GETMINMAXINFO", "U82")
+has(mm, "if (need > mm->ptMinTrackSize.y) mm->ptMinTrackSize.y = need;", "WM_GETMINMAXINFO", "U82")
+if mm.find("g_layout_need_h") > mm.find("rcWork") >= 0:
+    bad("U82: the least height for the lists is applied after the screen's height caps it")
+m = re.search(r"case WM_APP_ROOM: \{.*?return 0;\n    \}", main, re.S)
+room = m.group(0) if m else ""
+has(room, "SetWindowPos(hwnd, NULL, 0, 0, wr.right - wr.left, want, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);", "WM_APP_ROOM", "U82")
+has(room, "mi.rcWork.bottom - mi.rcWork.top", "WM_APP_ROOM", "U82 (never more than the screen)")
+
+# Measured as gui_layout_023k does, in a stand-in font (Liberation Sans
+# 12 px, Arial's widths), at the widths a tab's buttons get in a 600-pixel
+# window: German and Spanish do take more rows than English, which is what
+# the least height above makes room for (shown, not failed).
+try:
+    from PIL import ImageFont
+    font = ImageFont.truetype("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", 12)
+except Exception as e:  # no stand-in font here: the rest is checked
+    font = None
+    print("U82: button rows not measured (%s)" % e)
+if font:
+    texts = {}
+    for m in re.finditer(r'page_(?:button|check|primary)\(TAB_\w+, T\(L"((?:[^"\\]|\\.)*)"\), (ID_\w+)\);', main):
+        texts.setdefault(m.group(2), []).append(m.group(1).replace('\\"', '"'))
+    for m in re.finditer(r'set_text_if\((ID_\w+), [^;]*?\? T\(L"((?:[^"\\]|\\.)*)"\) : T\(L"((?:[^"\\]|\\.)*)"\)', main):
+        texts.setdefault(m.group(1), []).extend([m.group(2), m.group(3)])
+
+    def tr(t, code):
+        e = PO[code].get(t) if code != "en" else None
+        return e.msgstr.get(0) if e and e.msgstr.get(0) else t
+
+    def rows(ids, code, w):
+        cx, n = 0, 1
+        for i in ids:
+            bw = max(64, max(font.getlength(tr(t, code)) for t in texts.get(i, ["x"])) + 24)
+            if cx > 0 and cx + bw > w:
+                cx, n = 0, n + 1
+            cx += bw + 6
+        return n
+
+    more = []
+    for name in ("g_star_btns", "g_place_btns", "g_enc_btns", "g_enc_btns2", "g_rest_btns", "g_rest_btns2"):
+        m = re.search(r"static const int %s\[\] = \{([^}]*)\};" % name, main)
+        ids = [x.strip() for x in m.group(1).split(",")] if m else []
+        if not ids or any(i not in texts for i in ids):
+            bad("U82: the buttons of %s are not all found" % name)
+            continue
+        for code in ("de", "es"):
+            if rows(ids, code, 544) > rows(ids, "en", 544):
+                more.append("%s %s: %d rows, %d in English" % (code, name, rows(ids, code, 544), rows(ids, "en", 544)))
+    if more:
+        print("U82: buttons on more rows than in English, which the least height makes room for: " + "; ".join(more))
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

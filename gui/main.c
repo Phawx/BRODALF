@@ -10139,6 +10139,29 @@ static void drive_form(HWND lv, const drive_snap *d)
     free(vendor); free(model); free(bus); free(serial); free(fw); free(vname); free(vser); free(fs); free(health); free(note);
 }
 
+/* Can the drive (or extra place) take this new name? If not, say why in a
+ * box over the dialog and answer 1. The old name, or the same one, is fine. */
+static int drive_name_refused(HWND dlg, const drive_snap *d, const wchar_t *typed)
+{
+    char *name = narrow(typed);
+    int refused = 0;
+    if (name && *name && strcmp(name, d->label) != 0) {
+        if (d->secondary && !good_description(typed)) {
+            MessageBoxW(dlg, T(L"Describe the extra place in at least two words, saying what it is and where it lives, like "
+                               L"\"Dropbox folder on the laptop\"."), APP_NAME, MB_ICONINFORMATION);
+            refused = 1;
+        } else if (bd_media_named(g_cat, name, d->id)) {
+            wchar_t msg[900];
+            swprintf(msg, 900, T(L"Another drive or extra place is already called \"%ls\". Give %ls another name."), typed,
+                     d->secondary ? T(L"this place") : T(L"this drive"));
+            MessageBoxW(dlg, msg, APP_NAME, MB_ICONINFORMATION);
+            refused = 1;
+        }
+    }
+    free(name);
+    return refused;
+}
+
 static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CTLCOLORSTATIC && !g_hc && g_drive_note_warn && GetDlgCtrlID((HWND)lp) == IDC_DRIVE_NOTE) {
@@ -10234,6 +10257,13 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
                 return TRUE;
             }
+            /* A name that cannot be taken is said here, with the dialog
+             * still open and what was typed kept (U147). */
+            if (drive_name_refused(dlg, g_edit_drive, g_edit_name)) {
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                SendDlgItemMessageW(dlg, IDC_DRIVE_NAME, EM_SETSEL, 0, -1);
+                return TRUE;
+            }
             EndDialog(dlg, IDOK);
             return TRUE;
         }
@@ -10241,6 +10271,11 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == IDC_DRIVE_LOST || LOWORD(wp) == IDC_DRIVE_CHECK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
+            if (drive_name_refused(dlg, g_edit_drive, g_edit_name)) { /* U147 */
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                SendDlgItemMessageW(dlg, IDC_DRIVE_NAME, EM_SETSEL, 0, -1);
+                return TRUE;
+            }
             EndDialog(dlg, LOWORD(wp));
             return TRUE;
         }

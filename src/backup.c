@@ -1159,6 +1159,34 @@ static const char *copy_fail_why(bd_store *store, int e, char *buf, size_t cap)
     return e ? dest_error_text(e, buf, cap) : "";
 }
 
+/* 1 when the usual place of a copy cannot take a file: a folder is there,
+ * or a folder it is in is a file on the drive. The file or folder was the
+ * other kind when its earlier copies were made (U03): what is on the drive
+ * stays as it is, and the copy goes alongside, under .versions. */
+static int kind_blocked(bd_store *store, const char *rel)
+{
+    char *local = store->ops->local_path ? store->ops->local_path(store, rel) : NULL;
+    char *top = store->ops->local_path ? store->ops->local_path(store, "") : NULL;
+    int blocked = 0;
+    if (local && top) {
+        bd_stat_t st;
+        if (bd_stat(local, &st) == 0 && st.is_dir) blocked = 1;
+        size_t tl = strlen(top);
+        for (char *e = local + strlen(local); !blocked && e > local + tl;) {
+            while (e > local + tl && *e != '/' && *e != '\\') e--;
+            if (e <= local + tl) break;
+            char keep = *e;
+            *e = '\0';
+            if (bd_stat(local, &st) == 0 && st.is_file && !st.is_link) blocked = 1;
+            *e = keep;
+            e--;
+        }
+    }
+    free(local);
+    free(top);
+    return blocked;
+}
+
 static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, backup_item *it, pending_copy *p,
                         const temp_waiting *waiting, bd_copy_marks *marks, found_list *found, bd_backup_stats *stats,
                         bd_log_fn log, void *log_ctx)
@@ -1213,6 +1241,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         revive_copy(cat, store, row_copy, row_version, main_disk, row_size, row_sealed, row_hash, main_rel, 0, found);
 
     int use_main = 0;
+    int blocked = !row_copy && kind_blocked(store, main_disk);
     if (there == 1 && row_copy && row_version != it->version_id && row_missing) {
         /* The usual place is empty and the older version's copy recorded
          * there is known to be gone (the drive was wiped and set up again,
@@ -1285,7 +1314,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
                     aside ? ": " : "", aside ? store->err : "");
         }
         free(aside);
-    } else if (!row_copy && !tracked_by_case(sq, media_id, it, main_disk)) {
+    } else if (!row_copy && !blocked && !tracked_by_case(sq, media_id, it, main_disk)) {
         /* A file the catalog does not know, probably written by a backup
          * whose catalog was never saved. If it is exactly this version, it
          * is adopted instead of copying; if it is an earlier version of
@@ -1314,6 +1343,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             bd_logf(log, log_ctx, "a file this catalog does not know is at %s (left by a backup cut short, or not BRODALF's);"
                                   " it is left alone", main_rel);
     }
+    if (blocked) use_main = 0; /* alongside, as for an older version's copy there */
     if (use_main) {
         p->dest_rel = main_disk;
         free(main_rel);

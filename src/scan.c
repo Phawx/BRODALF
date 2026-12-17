@@ -2023,7 +2023,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     sqlite3_bind_int64(c->find_node, 1, c->source_id);
     sqlite3_bind_text(c->find_node, 2, rel, -1, SQLITE_TRANSIENT);
     int64_t node_id = 0, old_size = -1, old_mtime = -1, old_version = 0, old_ctime = 0;
-    int was_deleted = 0, had_ctime = 0;
+    int was_deleted = 0, had_ctime = 0, old_is_dir = -1;
     char old_hash[BD_HASH_HEX_LEN + 1] = "";
     traits_row traits = {0, 0, 0, -1};
     /* Found where it was and as it was: nothing in its row changes. */
@@ -2038,6 +2038,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
                     !sqlite3_column_int(c->find_node, 4) && !sqlite3_column_int(c->find_node, 13) &&
                     (!st->btime_ns || st->btime_ns == old_btime);
         node_id = sqlite3_column_int64(c->find_node, 0);
+        old_is_dir = sqlite3_column_int(c->find_node, 12);
         old_size = sqlite3_column_int64(c->find_node, 1);
         old_mtime = sqlite3_column_int64(c->find_node, 2);
         old_version = sqlite3_column_int64(c->find_node, 3);
@@ -2077,6 +2078,17 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_reset(c->find_case);
     }
     if (parent < 0) parent = lookup_parent(c, rel);
+
+    /* A file that is a folder now (U03): the file stays in the catalog as it
+     * was, with its versions and copies, and is marked deleted like any file
+     * gone from its folder; what is in the folder is found under it. */
+    if (st->is_dir && old_is_dir == 0 && old_version) {
+        c->stats->dirs_seen++;
+        if (!was_deleted)
+            bd_logf(c->log, c->log_ctx, "a file is a folder now: %s; the file is kept as a deleted file, with its copies", rel);
+        free(key);
+        return 0;
+    }
 
     if (st->is_dir) c->stats->dirs_seen++;
     else c->stats->files_seen++;

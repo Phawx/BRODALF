@@ -1017,11 +1017,31 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
     if (sqlite3_prepare_v2(cat->db,
                            "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
                            " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
-                           " SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND id IN (SELECT id FROM t)",
+                           " SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted<>0 AND id IN (SELECT id FROM t)",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, node_id);
         if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
+    }
+    /* A file that is a folder now (U03) holds the folder's files: only the
+     * file is forgotten, with its versions, and its row is the folder's. */
+    static const char *const keep_folder[] = {
+        "DELETE FROM versions WHERE node_id IN (SELECT n.id FROM nodes n WHERE n.deleted<>0 AND n.is_dir=0 AND (?1=0 OR n.id=?1)"
+        " AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=n.id AND c.deleted=0))",
+        "UPDATE nodes SET is_dir=1, deleted=0, deleted_ack=0, current_version_id=NULL, size=0, mtime_ns=0"
+        " WHERE deleted<>0 AND is_dir=0 AND (?1=0 OR id=?1) AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=nodes.id AND c.deleted=0)",
+    };
+    for (size_t k = 0; k < sizeof(keep_folder) / sizeof(keep_folder[0]); k++) {
+        int krc = SQLITE_ERROR;
+        if (sqlite3_prepare_v2(cat->db, keep_folder[k], -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            krc = sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+        if (krc != SQLITE_DONE) {
+            sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+            return bd_fail_db(cat, "forget deleted files");
+        }
     }
     if (sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)", -1, &q, NULL) != SQLITE_OK) {
         sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);

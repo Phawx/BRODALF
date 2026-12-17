@@ -219,6 +219,30 @@ expect(0, "u203: encrypted-folders", "encrypted-folders", cat, out="0 with no en
 os.rename(os.path.join(src, "P", "salary.txt"), os.path.join(src, "loose", "salary.txt"))
 expect(0, "u203: scan after moving out", "scan", cat, out="moved out of a folder set to be encrypted: R/loose/salary.txt")
 
+# U03: a file that turns into a folder, and a folder that turns into a file.
+base, src, cat, drive = setup("u03", {"Other/thing": "the old file " * 20, "dir/in.txt": "in a folder " * 20})
+expect(None, "u03: back up", "backup", cat, drive)
+os.remove(os.path.join(src, "Other", "thing"))
+write(os.path.join(src, "Other", "thing", "in.txt"), "inside the new folder " * 20)
+shutil.rmtree(os.path.join(src, "dir"))
+write(os.path.join(src, "dir"), "a file now " * 20)
+expect(0, "u03: scan", "scan", cat, out="a file is a folder now: Other/thing")
+expect(0, "u03: deleted lists the old file", "deleted", cat, out=["R/Other/thing ", "R/dir/in.txt"])
+expect(0, "u03: backup copies both new kinds", "backup", cat, drive, out=", 0 failed",
+       no_out=["a file appeared", "cannot copy"])
+dest = os.path.join(base, "dest")
+os.makedirs(dest)
+expect(0, "u03: restore --deleted", "restore", cat, dest, "--deleted")
+if not os.path.isfile(os.path.join(dest, "R", "Other", "thing")) and not os.path.isfile(os.path.join(dest, "Other", "thing")):
+    found = [os.path.join(d, f) for d, _, fs in os.walk(dest) for f in fs]
+    bad("u03: the old file was not restored: %r" % found)
+expect(0, "u03: backup again has nothing new", "backup", cat, drive, out="nothing new", no_out="a file appeared")
+expect(0, "u03: scan again", "scan", cat, no_out="a file is a folder now")
+# Forgetting the old file keeps the folder and what is in it.
+expect(0, "u03: forget the old file", "deleted-forget", cat, "R/Other/thing")
+expect(0, "u03: versions of the folder's file", "versions", cat, "R/Other/thing/in.txt", out="v1   current")
+expect(0, "u03: scan after forgetting", "scan", cat, out="0 new", no_out="a file is a folder now")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

@@ -3700,28 +3700,30 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
+    {"a file is a folder now: %p; the file is kept as a deleted file, with its copies",
+     N_(L"A file is a folder now: %ls. The file is kept as a deleted file, with its copies."), 0},
     /* Settings that follow a renamed or moved folder (0.23.0 full pass, U154, U202, U203). */
-    {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls")},
-    {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls")},
-    {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)")},
+    {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
+    {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
+    {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
     {"%p is starred, but it is a link now, to %p: add that folder as a backup root and it is starred there too",
-     N_(L"%ls is starred, but it is a link now, to %ls. Add that folder as a backup root and it is starred there too.")},
+     N_(L"%ls is starred, but it is a link now, to %ls. Add that folder as a backup root and it is starred there too."), 0},
     {"%p is set to be encrypted, but it is a link now, to %p: add that folder as a backup root and it is encrypted there too",
-     N_(L"%ls is set to be encrypted, but it is a link now, to %ls. Add that folder as a backup root and it is encrypted there too.")},
+     N_(L"%ls is set to be encrypted, but it is a link now, to %ls. Add that folder as a backup root and it is encrypted there too."), 0},
     {"%p is starred, but nothing is there now: if it was renamed or moved, star it where it is now, or its files no longer go "
      "to the extra places",
      N_(L"%ls is starred, but nothing is there now. If it was renamed or moved, star it where it is now, or its files no longer "
-        L"go to the extra places.")},
+        L"go to the extra places."), 0},
     {"%p is set to be encrypted, but nothing is there now: if it was renamed or moved, set it again where it is now, or new "
      "copies of its files are not encrypted",
      N_(L"%ls is set to be encrypted, but nothing is there now. If it was renamed or moved, set it again where it is now, or new "
-        L"copies of its files are not encrypted.")},
+        L"copies of its files are not encrypted."), 0},
     {"moved into a folder set to be encrypted: %p; the next backup to each drive that has only a plain copy of it adds an "
      "encrypted one",
      N_(L"Moved into a folder set to be encrypted: %ls. The next backup to each drive that has only a plain copy of it adds an "
-        L"encrypted one.")},
+        L"encrypted one."), 0},
     {"moved out of a folder set to be encrypted: %p; its new copies are plain",
-     N_(L"Moved out of a folder set to be encrypted: %ls. Its new copies are plain.")},
+     N_(L"Moved out of a folder set to be encrypted: %ls. Its new copies are plain."), 0},
     {"skipped link: %p", N_(L"Skipped a link: %ls")},
     {"online-only, skipped: %p", N_(L"Online only (not on this PC), so it was skipped: %ls")},
     {"online-only (not on this PC), not copied: %p", N_(L"Online only (not on this PC), so it was not copied: %ls")},

@@ -12535,6 +12535,8 @@ static int disk_holds_files(const char *path)
     return any;
 }
 
+static int volume_holds_root(const char *root8);
+
 /* Setting up the whole drive at root: test it first? 1 test it, 0 back up
  * without, -1 cancel. Not asked for a network drive. */
 static int ask_drive_test_first(const char *root)
@@ -12550,7 +12552,14 @@ static int ask_drive_test_first(const char *root)
     swprintf(vroot, 8, L"%lc:\\", w[0]);
     free(w);
     ULARGE_INTEGER avail, total, all_free;
-    if (GetDriveTypeW(vroot) == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
+    UINT type = GetDriveTypeW(vroot);
+    if (type == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
+    /* Not offered where it is risky or pointless (critique 0.23.0, U14): on
+     * a RAM disk, on the disk that holds your files (the test would fill
+     * its free space, and a drive there does not count), or on a drive
+     * with no room past the space kept free for the database. */
+    int64_t reserve = (int64_t)bd_option_get(g_cat, "reserve_mb") * 1024 * 1024;
+    if (type == DRIVE_RAMDISK || (int64_t)avail.QuadPart <= reserve || volume_holds_root(root)) return 0;
     format_bytes((int64_t)avail.QuadPart, freeb, 64);
     /* The risk is said where it is read (UX review 12). Backing up is the
      * default: the test takes hours, and is worth it mostly for cheap
@@ -13780,6 +13789,13 @@ static void offer_new_disk(const wchar_t *root)
     if (GetWindowsDirectoryW(windir, MAX_PATH) && towupper(windir[0]) == towupper(root[0])) return; /* the system disk */
     if (disk_serial(root, serial, 16) && disk_ignored(serial)) return;
     char *root8 = narrow(root);
+    /* The disk that holds your files, plugged back in, is not offered as a
+     * backup drive: copies there would not count (critique 0.23.0, U190;
+     * owner's answer 57 offers each new removable disk but this one). */
+    if (root8 && !has_db_folder(root8) && volume_holds_root(root8)) {
+        free(root8);
+        return;
+    }
     if (root8 && has_db_folder(root8)) {
         /* This database's folder is on it, but no drive ID file: not
          * wiped, so asked which drive it is (offer_id_missing), with Cancel. */
@@ -16211,6 +16227,9 @@ static void add_disk(void)
     drive_list dl = g_cat ? load_drives() : (drive_list){0};
     AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"Choose a drive to back up to:"));
     DWORD mask = GetLogicalDrives();
+    /* Disks that hold your files last, marked so: a drive there does not
+     * count (critique 0.23.0, U190). */
+    for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < 26; i++) {
         if (!(mask & (1u << i))) continue;
         wchar_t root[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
@@ -16227,17 +16246,36 @@ static void add_disk(void)
         wchar_t sz[64], fr[64], text[600];
         format_bytes((int64_t)total.QuadPart, sz, 64);
         format_bytes((int64_t)freeb.QuadPart, fr, 64);
+        char root8[4] = {(char)('A' + i), ':', '\\', 0};
+        int files = volume_holds_root(root8);
+        if (files != pass) continue;
         swprintf(text, 600, T(L"%ls (%lc:)  -  %ls free of %ls"), label[0] ? label : (type == DRIVE_REMOVABLE ? T(L"Removable drive") : T(L"Local disk")),
                  root[0], fr, sz);
+        /* The drive on it named first, then any extra place on it
+         * (critique 0.23.0, U192). */
+        const drive_snap *drv = NULL, *place = NULL;
         for (int k = 0; k < dl.n; k++) {
             const drive_snap *d = &dl.items[k];
-            if (d->connected && towupper((wchar_t)(unsigned char)d->root[0]) == root[0] && d->root[1] == ':') {
-                wchar_t *w = widen(d->label);
-                size_t len = wcslen(text);
-                swprintf(text + len, 600 - len, T(L"  -  already set up as %ls"), w ? w : L"");
+            if (!d->connected || towupper((wchar_t)(unsigned char)d->root[0]) != root[0] || d->root[1] != ':') continue;
+            if (d->secondary) {
+                if (!place) place = d;
+            } else if (!drv) drv = d;
+        }
+        if (drv || place) {
+            wchar_t *w = widen(drv ? drv->label : place->label);
+            size_t len = wcslen(text);
+            swprintf(text + len, 600 - len, T(L"  -  already set up as %ls"), w ? w : L"");
+            free(w);
+            if (drv && place) {
+                w = widen(place->label);
+                len = wcslen(text);
+                swprintf(text + len, 600 - len, T(L", and extra place %ls"), w ? w : L"");
                 free(w);
-                break;
             }
+        }
+        if (files) {
+            size_t len = wcslen(text);
+            swprintf(text + len, 600 - len, L"%ls", T(L"  -  holds your files"));
         }
         wcscpy(roots[n], root);
         AppendMenuW(m, MF_STRING, (UINT_PTR)(ID_MENU_DRIVE_BASE + n), text);
@@ -16705,6 +16743,17 @@ static int same_volume_cb(void *ctx, const bd_source_info *info)
     swprintf(f->name, 600, L"%ls", w ? w : L"");
     free(w);
     return 0;
+}
+
+/* Does the volume at root8 hold a backup root? */
+static int volume_holds_root(const char *root8)
+{
+    same_volume_find f;
+    memset(&f, 0, sizeof(f));
+    f.serial = volume_serial_of(root8);
+    if (!f.serial) return 0;
+    bd_list_sources(g_cat, same_volume_cb, &f);
+    return f.name[0] != 0;
 }
 
 /* Before a new drive is set up (UX review 5): one on the same volume as
@@ -22856,6 +22905,24 @@ static void cmd_add_place(void)
         free(folder);
         return;
     }
+    /* On the same physical disk as a drive or place already set up: asked,
+     * as for a drive (critique 0.23.0, U192). */
+    char other[256] = "";
+    if (label && bd_media_same_disk(g_cat, folder, other, sizeof(other))) {
+        wchar_t *wo = widen(other), q[1400];
+        swprintf(q, 1400,
+                 T(L"Add the extra place on the same disk as your drive %ls?\n\nOne disk failure would lose both, so the starred files' copies "
+                   L"there would be no safer than those on %ls. A folder on another disk, or one a sync app copies elsewhere, keeps "
+                   L"them safer."),
+                 wo ? wo : L"", wo ? wo : L"");
+        int yes = ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Add it anyway"), T(L"Not now")) == IDYES;
+        free(wo);
+        if (!yes) {
+            free(label);
+            free(folder);
+            return;
+        }
+    }
     bd_status s = label ? bd_place_add(g_cat, folder, label, g_place_limit, flags, &id) : BD_ERR_NOMEM;
     free(label);
     int ok = save_or_say(s, T(L"Could not add the extra place."));
@@ -22865,6 +22932,12 @@ static void cmd_add_place(void)
                  g_place_label, wf ? wf : L"");
         free(wf);
         log_append(line);
+        if (other[0]) {
+            wchar_t *wo = widen(other);
+            swprintf(line, 1400, T(L"The extra place %ls was added on the same disk as the drive %ls."), g_place_label, wo ? wo : L"");
+            free(wo);
+            log_append(line);
+        }
     }
     free(folder);
     update_drives_label();
@@ -26064,6 +26137,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
                                           L"Scan finished, but %d backup roots cannot be found"), g_figs->n_missing);
         g_jp_act[0] = JA_REPORTS;
         SetWindowTextW(g_jp_btn[0], T(L"Show what went wrong"));
+    } else if (j->kind == JOB_TEST && j->set_up_full) {
+        /* Set up, but nothing fits on it, so nothing was tested: a
+         * warning, not "Drive test finished" with a green tick (critique
+         * 0.23.0, U14). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"The drive was not tested: nothing fits on it"));
     } else if (j->kind == JOB_TEST && j->test.data_gone) {
         /* No failure, but not a test done either: the summary says so. */
         g_jp_state = JP_PROBLEM;

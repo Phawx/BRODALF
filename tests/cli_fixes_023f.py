@@ -489,6 +489,28 @@ if want("U139"):
         bad("U139: the file there was changed")
 
 
+if want("U74"):
+    # recover names the copy (not the new file), no "revision 0" for a copy
+    # whose name does not say it, one copy in the singular, and an unknown
+    # --id lists the databases there.
+    base, src, cat, (red,) = setup("u74", {"a.txt": "alpha"})
+    expect(0, "U74: back up", "backup", cat, red)
+    (copy,) = sorted(glob.glob(os.path.join(red, "BRODALF", "*", "catalog-r*.brodalf")))[-1:]
+    dbid = os.path.basename(os.path.dirname(copy))
+    rec = os.path.join(base, "rec")
+    os.makedirs(rec)
+    shutil.copy(copy, os.path.join(rec, "r3.brodalf"))
+    with open(os.path.join(rec, "r3.brodalf"), "r+b") as f:
+        f.seek(os.path.getsize(copy) // 2)
+        f.write(b"\xff" * 64)
+    new = os.path.join(rec, "new.brodalf")
+    o, e = expect(None, "U74: recover a damaged copy", "recover", os.path.join(rec, "r3.brodalf"), new,
+                  err=["the copy " + os.path.join(rec, "r3.brodalf"), "the database copy does not open: it may be damaged"],
+                  no_err=["revision 0", "new.brodalf", "they may all be"])
+    expect(None, "U74: an unknown --id", "recover", red, os.path.join(base, "new2.brodalf"), "--id", "nope",
+           err=["no copy of database nope", dbid])
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

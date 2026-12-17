@@ -4823,6 +4823,7 @@ typedef struct {
     int head;      /* the newest copy in its folder */
     int bad;       /* did not open in this run: damaged */
     const char *drive; /* the drive folder given it was found on */
+    int rev_unknown; /* a file given by hand, whose name does not say its revision (U74) */
 } copy_try;
 typedef struct {
     int n, catalogs;
@@ -4905,6 +4906,53 @@ static int copies_cb(void *ctx, const bd_catalog_copy_info *c)
         *cut = '\0';
         bd_find_catalog_revisions(folder, revision_cb, f);
     }
+    return 0;
+}
+
+/* How a copy is named when it does not open: by its revision where its
+ * name says it, and by its path. */
+static const char *copy_said(const copy_try *t, char *buf, size_t cap)
+{
+    if (t->rev_unknown) snprintf(buf, cap, "the copy %s", t->path);
+    else snprintf(buf, cap, "revision %lld (%s)", (long long)t->revision, t->path);
+    return buf;
+}
+
+/* What went wrong opening the new database made from copy t, said of the
+ * copy: the new file is gone by then, and its name means nothing (U74). */
+static const char *open_error_of(const copy_try *t, const char *dest, const char *err, char *buf, size_t cap)
+{
+    size_t dl = strlen(dest), n = 0;
+    buf[0] = 0;
+    for (const char *p = err; *p && n + 1 < cap;) {
+        if (dl && strncmp(p, dest, dl) == 0) {
+            n += (size_t)snprintf(buf + n, cap - n, "%s", t->path);
+            if (n >= cap) { n = cap - 1; break; }
+            p += dl;
+        } else {
+            buf[n++] = *p++;
+        }
+    }
+    buf[n < cap ? n : cap - 1] = 0;
+    return buf;
+}
+
+/* The databases the drives hold copies of, when --id names none of them
+ * (U74): each id once, with its newest revision and save day. */
+typedef struct { char text[2000]; size_t len; char ids[16][64]; int n; } ids_found;
+
+static int ids_found_cb(void *ctx, const bd_catalog_copy_info *c)
+{
+    ids_found *f = ctx;
+    for (int i = 0; i < f->n; i++)
+        if (strcmp(f->ids[i], c->catalog_id) == 0) return 0;
+    if (f->n == 16 || f->len >= sizeof(f->text)) return 0;
+    snprintf(f->ids[f->n++], 64, "%s", c->catalog_id);
+    char when[32];
+    format_day(c->saved_ms, when, sizeof(when));
+    int k = snprintf(f->text + f->len, sizeof(f->text) - f->len, "%s%s (revision %lld, saved %s)", f->len ? "; " : "",
+                     c->catalog_id, (long long)c->revision, when);
+    if (k > 0) f->len = f->len + (size_t)k < sizeof(f->text) ? f->len + (size_t)k : sizeof(f->text);
     return 0;
 }
 
@@ -4994,9 +5042,11 @@ static int cmd_recover(int argc, char **argv)
          * until it is open, then from the database itself (critique
          * 0.21.0, 18). */
         int64_t rev = 0, saved = 0;
-        if (bd_catalog_copy_file_info(from, &rev, &saved) != BD_OK || rev < 0) rev = 0;
+        int unknown = 0;
+        if (bd_catalog_copy_file_info(from, &rev, &saved) != BD_OK || rev < 0) rev = 0, unknown = 1;
         bd_catalog_copy_info one = {"", from, rev, saved};
         add_try(&f, &one);
+        if (f.ntries) f.tries[0].rev_unknown = unknown;
         f.n = 1;
     } else {
         if (g_json) J_ARR("found");
@@ -5010,6 +5060,16 @@ static int cmd_recover(int argc, char **argv)
         if (f.n == 0) {
             if (g_json) J_END();
             free(f.tries);
+            /* --id names none of the databases there: say which are (U74). */
+            ids_found other;
+            memset(&other, 0, sizeof(other));
+            for (int i = -1; f.want && i < npos - 1; i++) bd_find_catalog_copies(i < 0 ? from : pos[i], ids_found_cb, &other);
+            if (other.n) {
+                char m[2400];
+                snprintf(m, sizeof(m), "no copy of database %s was found there; %s copies of: %s", f.want,
+                         npos > 1 ? "these drives hold" : "it holds", other.text);
+                return refuse(NULL, m);
+            }
             return refuse(NULL, "no database copy was found there: a backup drive keeps them as "
                                 "BRODALF/<database ID>/catalog-r<revision>.brodalf");
         }
@@ -5085,7 +5145,9 @@ retry:
         }
         /* It opened, but may be damaged inside: SQLite's own check first. */
         if (s == BD_OK && bd_catalog_check_sound(cat) != BD_OK) {
-            fprintf(stderr, "brodalf: revision %lld (%s) is damaged: %s\n", (long long)t->revision, t->path, bd_catalog_error(cat));
+            char said[4200], why[4600];
+            fprintf(stderr, "brodalf: %s is damaged: %s\n", copy_said(t, said, sizeof(said)),
+                    open_error_of(t, dest, bd_catalog_error(cat), why, sizeof(why)));
             close_cat(cat);
             cat = NULL;
             remove_made(dest);
@@ -5101,11 +5163,13 @@ retry:
         cat = NULL;
         /* Said of the copy, not of the file being made from it, which is
          * not there any more. */
+        char said[4200], why[4600];
         if (s == BD_ERR_PASSPHRASE)
-            fprintf(stderr, "brodalf: revision %lld (%s) does not open with that %s\n", (long long)t->revision, t->path,
+            fprintf(stderr, "brodalf: %s does not open with that %s\n", copy_said(t, said, sizeof(said)),
                     g_recovery ? "recovery key" : "passphrase");
         else
-            fprintf(stderr, "brodalf: revision %lld (%s) does not open: %s\n", (long long)t->revision, t->path, bd_open_error());
+            fprintf(stderr, "brodalf: %s does not open: %s\n", copy_said(t, said, sizeof(said)),
+                    open_error_of(t, dest, bd_open_error(), why, sizeof(why)));
         if (s != BD_ERR_PASSPHRASE) f.tries[i].bad = 1;
         if (made) remove_made(dest);
         /* The same secret again and again: it is wrong, not the copies. */
@@ -5183,7 +5247,8 @@ retry:
                                              " --recovery-key unlocks with the recovery key instead"
                                            : "the passphrase does not open the database copies. A copy keeps the passphrase the"
                                              " database had when it was made, so it may open with an earlier one");
-        return refuse(NULL, "none of the database copies opens: they may all be damaged. Nothing was made");
+        return refuse(NULL, f.ntries == 1 ? "the database copy does not open: it may be damaged. Nothing was made"
+                                          : "none of the database copies opens: they may all be damaged. Nothing was made");
     }
     if (g_recovery && bd_catalog_has_passphrase(cat)) said_recovery_key();
     char from_path[4096];

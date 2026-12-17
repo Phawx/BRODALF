@@ -262,6 +262,12 @@ void bd_encrypt_cost_text(int64_t bytes, char *out, size_t cap)
                            "USB hard drive a backup takes about as long as before. Checking and restoring an encrypted "
                            "copy decrypt it at about the same speed. Encrypted copies take about 0.1%% more space and "
                            "need the passphrase to restore.", speed);
+    } else if (crypt_s < 1) {
+        /* Not "up to under a second longer" (full pass 0.23.0, U95). */
+        snprintf(out, cap, "This PC encrypts about %s a second, so the %s you picked take under a second of extra work, "
+                           "done while each copy is written: a backup takes about as long as before. Checking and "
+                           "restoring them decrypt at about the same speed. Encrypted copies take about 0.1%% more "
+                           "space and need the passphrase to restore.", speed, size);
     } else if (crypt_s <= write_s) {
         snprintf(out, cap, "This PC encrypts about %s a second, so the %s you picked take %s of extra work, done while "
                            "each copy is written. On a USB hard drive a backup takes about as long as before; on a fast "

@@ -527,6 +527,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes"},
+    {"sheet", "--yes"},
     {"passphrase", "--drive"},
 };
 
@@ -1799,6 +1800,13 @@ static int ensure_unlocked(bd_catalog *cat)
     return 0;
 }
 
+/* Unlocked with what was given (BRODALF_PASSPHRASE, or --recovery-key),
+ * asking nothing when nothing was. 0, or -1 when it does not unlock. */
+static int unlock_if_given(bd_catalog *cat)
+{
+    return (g_recovery || env_set("BRODALF_PASSPHRASE")) ? ensure_unlocked(cat) : 0;
+}
+
 /* ---- Looking things up ---------------------------------------------------- */
 
 /* The name of the root the last source_id_by_name found, for what is said
@@ -2748,6 +2756,119 @@ static int copy_db_to_drives(bd_catalog *cat, const char *with, int *copied)
     return failed;
 }
 
+/* The drives and places not plugged in now, and not marked lost or broken,
+ * by name into out ("\"Red\", \"Vault\""): their copies of the database
+ * keep the keys they had until their next backup (full pass 0.23.0, U109).
+ * How many. */
+typedef struct { char *out; size_t cap; int n; } not_plugged_ctx;
+
+static int not_plugged_cb(void *ctx, const bd_media_info *m)
+{
+    not_plugged_ctx *u = ctx;
+    if (m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    size_t len = strlen(u->out);
+    if (u->n < 10) snprintf(u->out + len, u->cap - len, "%s\"%s\"", u->n ? ", " : "", m->label);
+    else if (u->n == 10) snprintf(u->out + len, u->cap - len, " and more (drives lists them)");
+    u->n++;
+    return 0;
+}
+
+static int plain_drive_cb(void *ctx, const bd_media_info *m)
+{
+    not_plugged_ctx *u = ctx;
+    if (m->encrypted || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    size_t len = strlen(u->out);
+    if (u->n < 10)
+        snprintf(u->out + len, u->cap - len, "%s\"%s\"%s", u->n ? ", " : "", m->label, m->secondary ? " (extra place)" : "");
+    else if (u->n == 10) snprintf(u->out + len, u->cap - len, " and more (drives lists them)");
+    u->n++;
+    return 0;
+}
+
+/* The drives and places that are not encrypted, by name, as above. */
+static int plain_drive_names(bd_catalog *cat, char *out, size_t cap)
+{
+    not_plugged_ctx u = {out, cap, 0};
+    out[0] = '\0';
+    bd_list_media(cat, plain_drive_cb, &u);
+    return u.n;
+}
+
+static int not_plugged_names(bd_catalog *cat, char *out, size_t cap)
+{
+    not_plugged_ctx u = {out, cap, 0};
+    out[0] = '\0';
+    bd_list_media(cat, not_plugged_cb, &u);
+    return u.n;
+}
+
+/* star, encrypt-folder and the like given a path the database does not
+ * have: a typo is likelier than a file the scan has not seen yet. */
+static int refuse_no_such_path(bd_catalog *cat, const char *rel, const char *root)
+{
+    char m[1500];
+    const char *base = strrchr(rel, '/');
+    snprintf(m, sizeof(m),
+             "there is no \"%s\" in %s in the database: check the spelling (search %s \"%s\" finds it by name),\n"
+             "or if it is new, scan first",
+             rel, root, CATT("<database>"), base ? base + 1 : rel);
+    return refuse(cat, m);
+}
+
+/* Where a sheet with a recovery key on it would give the key away: inside
+ * a backup root, where the next backup copies it to the drives for good,
+ * or on a backup drive or extra place, where whoever has the drive reads
+ * it (full pass 0.23.0, U35). 1 a root, 2 a drive, with the question in q;
+ * 0 neither. */
+typedef struct { const char *dir; char label[256]; } drive_holding_ctx;
+
+static int drive_holding_cb(void *ctx, const bd_media_info *m)
+{
+    drive_holding_ctx *d = ctx;
+    if (strcmp(m->kind, "drive") != 0 || m->lost_ms || !m->last_root || !m->last_root[0]) return 0;
+    int how = bd_folders_overlap(d->dir, m->last_root);
+    if (how != 1 && how != 2) return 0;
+    snprintf(d->label, sizeof(d->label), "%s", m->label);
+    return 1;
+}
+
+static int sheet_gives_key_away(bd_catalog *cat, const char *sheet, char *q, size_t cap)
+{
+    char *holder = bd_root_holding(cat, sheet);
+    if (holder) {
+        snprintf(q, cap, "%s is inside the backup root %s. The next backup would copy the sheet, recovery key and all, to your "
+                         "drives, and a drive that is not encrypted keeps it as a plain file for good. Save it there anyway?",
+                 sheet, holder);
+        free(holder);
+        return 1;
+    }
+    char dir[4096];
+    snprintf(dir, sizeof(dir), "%s", sheet);
+    char *slash = NULL;
+    for (char *p = dir; *p; p++)
+        if (*p == '/' || *p == '\\') slash = p;
+    if (slash) slash[slash == dir ? 1 : 0] = '\0';
+    else snprintf(dir, sizeof(dir), ".");
+    drive_holding_ctx d = {dir, ""};
+    bd_list_media(cat, drive_holding_cb, &d);
+    if (!d.label[0]) return 0;
+    snprintf(q, cap, "%s is on the backup drive \"%s\": anyone who has the drive could read the recovery key on the sheet and "
+                     "open your encrypted backups. Save it there anyway?", sheet, d.label);
+    return 2;
+}
+
+/* A recovery key just made, said: a first key has no old one to keep (UX
+ * review 0.20.0, 3). */
+static void say_new_recovery_key(const char *key, int first_key)
+{
+    if (first_key)
+        printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC.\n", key);
+    else
+        printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
+               "with this key; copies saved on your drives before now still open with the old one, so keep the old "
+               "sheet until every drive has had a backup since.\n", key);
+}
+
 /* What a drive marked lost or broken takes from the older versions and
  * deleted files it held, which no backup copies again; "" when none. */
 typedef struct { char *out; size_t cap; int n; } impact_names;
@@ -3448,8 +3569,8 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
                (long long)o.db_plain, o.db_plain == 1 ? "is" : "are", m->secondary ? "this folder" : "this drive",
                o.db_plain == 1 ? "it" : "them", o.db_plain == 1 ? "it" : "them");
     if (o.db_old_key)
-        printf("  %-*s%lld of them open%s with the passphrase you had before the last change\n", w, "", (long long)o.db_old_key,
-               o.db_old_key == 1 ? "s" : "");
+        printf("  %-*s%lld of them still unlock%s your encrypted copies with an earlier passphrase\n", w, "",
+               (long long)o.db_old_key, o.db_old_key == 1 ? "s" : "");
     /* Files stop going to a drive once its free space is down to what is
      * kept for the database; from then on each new copy of the database
      * takes from that. Said before that, and with what it means: no file
@@ -3523,9 +3644,9 @@ static void report_earlier_copies(bd_catalog *cat, int old_key)
     }
     if (!e.copies && !e.unknown) return;
     if (old_key)
-        fprintf(msg_out(), "Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
-                           "passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file "
-                           "name in your backup roots and the drives that hold them.%s\n",
+        fprintf(msg_out(), "Earlier copies of the database on your drives and extra places still unlock your encrypted copies "
+                           "with an earlier passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each "
+                           "lists every file name in your backup roots and the drives that hold them.%s\n",
                 e.copies ? " They are:" : "");
     else
         fprintf(msg_out(), "Earlier copies of the database on your drives and extra places stay as they were, not encrypted: "
@@ -4103,6 +4224,8 @@ static int print_status(void *ctx, const bd_media_info *m)
          * "partial" is a check that found copies damaged or missing. */
         const char *found = strcmp(st.last_check_status, "done") == 0      ? "nothing wrong found"
                             : strcmp(st.last_check_status, "partial") == 0 ? "found damaged or missing copies"
+                            : strcmp(st.last_check_status, "locked") == 0
+                                ? "nothing wrong in what it read, but encrypted copies were not checked (passphrase needed)"
                             : strcmp(st.last_check_status, "stopped") == 0 ? "stopped partway"
                                                                             : "did not finish";
         printf(" (%s: %s)\n", strcmp(st.last_check_kind, "read back") == 0 ? "the copies not read back lately" : "every copy",
@@ -4769,13 +4892,19 @@ static int cmd_recover(int argc, char **argv)
     memset(secret, 0, sizeof(secret));
     if (!cat) {
         if (g_json) J_END();
-        free(f.tries);
         if (s == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
+        /* The recovery key is offered only when the newest copy has one: a
+         * copy from before the key was made opens only with a passphrase
+         * (full pass 0.23.0, U109). */
+        int key_too = !g_recovery && f.ntries > 0 && bd_catalog_file_has_recovery_key(f.tries[0].path);
+        free(f.tries);
         if (s == BD_ERR_PASSPHRASE)
             return refuse(NULL, g_recovery ? "the recovery key does not open the database copies"
-                                           : "the passphrase does not open the database copies. A copy keeps the passphrase the"
+                                : key_too  ? "the passphrase does not open the database copies. A copy keeps the passphrase the"
                                              " database had when it was made, so it may open with an earlier one;"
-                                             " --recovery-key unlocks with the recovery key instead");
+                                             " --recovery-key unlocks with the recovery key instead"
+                                           : "the passphrase does not open the database copies. A copy keeps the passphrase the"
+                                             " database had when it was made, so it may open with an earlier one");
         return refuse(NULL, "none of the database copies opens: they may all be damaged. Nothing was made");
     }
     if (g_recovery && bd_catalog_has_passphrase(cat)) said_recovery_key();
@@ -7199,6 +7328,10 @@ static int run(int argc, char **argv)
             print_sets(sets, n < 16 ? n : 16);
         }
     } else if (strcmp(cmd, "at-risk") == 0) {
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
@@ -7467,7 +7600,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0, kept = 0, first_key = 0;
+        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -7483,10 +7616,17 @@ static int run(int argc, char **argv)
                 return 1;
             }
             /* The key there now may be written down or printed: replaced
-             * only when the user says so (UX review D). */
+             * only when the user says so (UX review D). One that was never
+             * shown, because the run that made it was cut off after its
+             * save, nobody has: it is replaced without asking (full pass
+             * 0.23.0, U152). */
             int had_key = bd_catalog_has_recovery_key(cat);
+            unshown = had_key && bd_catalog_recovery_key_unshown(cat);
             first_key = !had_key;
-            if (had_key &&
+            if (unshown)
+                fprintf(msg_out(), "note: the recovery key made last time may never have been shown: the command that made it "
+                                   "was cut off. A new one is made now, without asking.\n");
+            if (had_key && !unshown &&
                 !confirm_typed(argc, argv,
                                "this database has a recovery key already. A new one replaces it: new copies of the database "
                                "open only with the new key, while copies saved on your drives before now still open with the "
@@ -7500,25 +7640,31 @@ static int run(int argc, char **argv)
             /* Inside a backup root the next backup would copy the sheet, key
              * and all, to the drives, where nothing is ever deleted. Asked
              * before the key is made, so a no leaves the old key working. */
-            char *holder = sheet ? bd_root_holding(cat, sheet) : NULL;
-            if (holder) {
-                char q[1400];
-                snprintf(q, sizeof(q), "%s is inside the backup root %s. The next backup would copy the sheet, recovery key and "
-                                       "all, to your drives, and a drive that is not encrypted keeps it as a plain file for good. "
-                                       "Save it there anyway?", sheet, holder);
-                free(holder);
-                if (!confirm_typed(argc, argv, q)) {
-                    fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file outside your backup roots\n");
-                    close_cat(cat);
-                    return 1;
-                }
+            char q[1400];
+            int away = sheet ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
+            if (away && !confirm_typed(argc, argv, q)) {
+                fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file %s\n",
+                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                close_cat(cat);
+                return 1;
+            }
+            /* The drives plugged in get a copy with the key below, so a
+             * recovery from them takes it (UX review 0.20.0, 3). Found
+             * before the sheet is written, which says which drives get the
+             * key (full pass 0.23.0, U108). */
+            if (!opt(argc, argv, "--drive")) {
+                int64_t plugged[64];
+                connect_plugged(cat, plugged, 64);
             }
             /* With --sheet the sheet is written first, and the key replaces
              * the old one only once it is on it: a sheet that cannot be
-             * written changes nothing. */
+             * written changes nothing. The sheet keeps a name of its own
+             * until the database keeping its key is saved, so a run cut
+             * short before leaves no sheet whose key opens nothing (U200). */
             bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
             if (!snap) return die(cat, "cannot read the database's keys, so no recovery key was made (an earlier one still works)");
-            if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK) {
+            char *staged = NULL;
+            if (sheet && bd_catalog_new_recovery_sheet_staged(cat, sheet, key, &staged) != BD_OK) {
                 bd_catalog_keys_free(snap);
                 return die(cat, "cannot write the recovery sheet, so no recovery key was made (an earlier one still works)");
             }
@@ -7526,11 +7672,17 @@ static int run(int argc, char **argv)
                 bd_catalog_keys_free(snap);
                 return die(cat, "cannot make a recovery key");
             }
+            /* Saved as not shown yet, until it is (U152). */
+            bd_catalog_set_recovery_key_shown(cat, 0);
             /* The key is said only once the catalog keeping it is saved: a
              * key said and then not kept would open nothing. */
             if (save_catalog(cat) == BD_ERR_NOT_CONFIRMED) {
                 /* The catalog file holds the new key: it is said, and its
                  * sheet stays. */
+                if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK)
+                    fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+                free(staged);
+                bd_catalog_set_recovery_key_shown(cat, 1);
                 if (g_json) {
                     J_OBJ(NULL);
                     j_str("recovery_key", key);
@@ -7552,7 +7704,8 @@ static int run(int argc, char **argv)
             if (g_saved != BD_OK) {
                 memset(key, 0, sizeof(key));
                 /* The sheet just written holds that key: it opens nothing. */
-                if (sheet) remove_made(sheet);
+                bd_recovery_sheet_drop(staged);
+                free(staged);
                 return die_keys_not_saved(cat, snap,
                                           sheet ? "cannot save database, so no recovery key was made and nothing changed (an earlier "
                                                   "one still works); the sheet just written, whose key opens nothing, was removed"
@@ -7560,23 +7713,55 @@ static int run(int argc, char **argv)
                                                   "one still works)");
             }
             bd_catalog_keys_free(snap);
-            /* The drives plugged in get a copy with the key now, so a
-             * recovery from them takes it (UX review 0.20.0, 3). */
-            if (!opt(argc, argv, "--drive")) {
-                int64_t plugged[64];
-                connect_plugged(cat, plugged, 64);
+            /* Kept: the sheet takes its name, and the key is said before
+             * anything else is done (the copies to the drives), so a run cut
+             * short after this has shown it (U152). Then it is saved as
+             * shown. */
+            if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK) {
+                fprintf(stderr, "brodalf: %s: note the key below\n", bd_catalog_error(cat));
+                problems = 1;
             }
+            free(staged);
+            if (!g_json) {
+                say_new_recovery_key(key, first_key);
+                fflush(stdout);
+            }
+            bd_catalog_set_recovery_key_shown(cat, 1);
+            save_catalog(cat);
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
         } else if (sheet) {
+            /* A file there may be the only sheet with the recovery key that
+             * works now: never written over (full pass 0.23.0, U05). */
+            if (path_exists(sheet)) {
+                fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
+                                "give the sheet a file name that is not there yet (no sheet was written)\n", sheet);
+                close_cat(cat);
+                return 1;
+            }
             /* An encrypted catalog keeps its recovery key: the sheet gets
              * the same key again, and nothing changes. */
             kept = bd_catalog_has_kept_recovery_key(cat) && bd_catalog_is_unlocked(cat) &&
                    bd_catalog_kept_recovery_key(cat, key) == BD_OK;
+            /* With the key on it, asked as recovery-key --sheet asks (U35). */
+            char q[1400];
+            int away = kept ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
+            if (away && !confirm_typed(argc, argv, q)) {
+                memset(key, 0, sizeof(key));
+                fprintf(stderr, "brodalf: no sheet was written; give it a file %s\n",
+                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                close_cat(cat);
+                return 1;
+            }
             if (bd_write_recovery_sheet(cat, sheet, kept ? key : NULL) != BD_OK) {
                 memset(key, 0, sizeof(key));
                 return die(cat, "cannot write the recovery sheet");
+            }
+            /* A key never shown is on a sheet now (U152). */
+            if (kept && bd_catalog_recovery_key_unshown(cat)) {
+                bd_catalog_set_recovery_key_shown(cat, 1);
+                save = 1;
             }
         }
         if (g_json) {
@@ -7590,16 +7775,14 @@ static int run(int argc, char **argv)
             if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
             J_END();
         } else {
-            /* A first key has no old one to keep (UX review 0.20.0, 3). */
-            if (make && first_key)
-                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC.\n", key);
-            else if (make)
-                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
-                       "with this key; copies saved on your drives before now still open with the old one, so keep the old "
-                       "sheet until every drive has had a backup since.\n", key);
-            if (make && !copied && !failed)
-                fprintf(msg_out(), "note: your drives get this key at their next backup; until then their copies of the database "
-                                   "open only with %s.\n", first_key ? "your passphrase" : "your passphrase or the old key");
+            /* The drives and places not plugged in, by name (U109). */
+            if (make) {
+                char names[1200];
+                if (not_plugged_names(cat, names, sizeof(names)))
+                    fprintf(msg_out(), "note: not plugged in now: %s. They get this key at their next backup; until then their "
+                                       "copies of the database open only with %s.\n",
+                            names, first_key ? "your passphrase" : "your passphrase or the old key");
+            }
             if (sheet && make)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
@@ -7612,7 +7795,10 @@ static int run(int argc, char **argv)
                  * (UX review 0.19.0, 6): a key is put on a sheet only when
                  * it is made, or when the encrypted catalog keeps it. */
                 printf("wrote the recovery sheet to %s.\nThis sheet has NO recovery key on it. ", sheet);
-                if (bd_catalog_has_recovery_key(cat))
+                if (bd_catalog_recovery_key_unshown(cat))
+                    printf("The database's recovery key was never shown: the command that made it was cut off. Make a new one:  "
+                           "brodalf-cli recovery-key %s --sheet <new file>\n", path);
+                else if (bd_catalog_has_recovery_key(cat))
                     printf("The database's recovery key is only on the sheet printed when the key was made: keep that one.\n"
                            "To get a sheet with a key on it, make a new key:  brodalf-cli recovery-key %s --sheet <new file>\n",
                            path);
@@ -7668,6 +7854,13 @@ static int run(int argc, char **argv)
                        "terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain\n"
                        "drives.\n");
             if (on) report_earlier_copies(cat, 0);
+            /* Turned off: where the copies are readable from now on (full
+             * pass 0.23.0, U69). */
+            char names[1200];
+            if (!on && plain_drive_names(cat, names, sizeof(names)))
+                printf("From now on the copies of the database put on the drives and extra places that are not encrypted are\n"
+                       "not encrypted either: anyone who has one can read every file name in your backup roots. They are: %s.\n",
+                       names);
         }
         save = 1;
     } else if (strcmp(cmd, "drive-test") == 0) {
@@ -7963,6 +8156,14 @@ static int run(int argc, char **argv)
                 return 1;
             }
             int days = d ? (int)dv : bd_option_get(cat, "verify_days");
+            /* Encrypted copies on a plain drive are read back too when the
+             * passphrase or recovery key can be had: given, or asked for on
+             * a terminal (full pass 0.23.0, U100). */
+            if (bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat) && bd_media_sealed_copies(cat, media_id) > 0 &&
+                (g_recovery || env_set("BRODALF_PASSPHRASE") || isatty(fileno(stdin))) && ensure_unlocked(cat) != 0) {
+                close_cat(cat);
+                return 1;
+            }
             bd_check_stats cs;
             bd_status s = unread   ? bd_media_verify_unread(cat, media_id, &cs, log_line, NULL)
                           : verify ? bd_media_verify(cat, media_id, days, &cs, log_line, NULL)
@@ -7988,6 +8189,7 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("long_paths", cs.long_paths);
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
+                j_int("not_checked", cs.skipped);
                 J_END();
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
@@ -7996,6 +8198,9 @@ static int run(int argc, char **argv)
                 if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
                 printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
                        count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                if (cs.skipped)
+                    printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
+                           "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
                 if (cs.missing || cs.bad)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
                            cs.missing + cs.bad == 1 ? "that copy" : "those copies", cs.missing + cs.bad == 1 ? "s" : "",
@@ -8017,8 +8222,11 @@ static int run(int argc, char **argv)
                                (long long)cs.leftovers, size, pos[0]);
                 }
             }
-            if (cs.missing || cs.bad) problems = 1;
+            if (cs.missing || cs.bad || cs.skipped) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
+            /* As restore: with BRODALF_PASSPHRASE the files that need it
+             * are not counted as waiting for it (U124). */
+            if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
             bd_backup_preview_info pv;
             if (bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot preview the backup");
             print_preview(cat, g_json ? NULL : label_of(cat, media_id), &pv);
@@ -8077,6 +8285,19 @@ static int run(int argc, char **argv)
                 return rc;
             }
         }
+        /* A path that is not there is said before a passphrase is asked
+         * for: one set up for nothing is not kept (full pass 0.23.0, U133). */
+        if (!star && on && !bd_catalog_has_passphrase(cat) && rel[0]) {
+            char clean[4096];
+            snprintf(clean, sizeof(clean), "%s", rel);
+            for (char *c = clean; *c; c++)
+                if (*c == '\\') *c = '/';
+            size_t cn = strlen(clean);
+            while (cn > 0 && clean[cn - 1] == '/') clean[--cn] = '\0';
+            const char *cr = clean + strspn(clean, "/");
+            int64_t node = 0;
+            if (*cr && bd_find_node(cat, source_id, cr, &node) != BD_OK) return refuse_no_such_path(cat, rel, pos[0]);
+        }
         if (!star && on && !bd_catalog_has_passphrase(cat)) {
             fprintf(msg_out(), "encrypted copies are locked with a passphrase: set one now\n");
             char pass[512];
@@ -8087,16 +8308,7 @@ static int run(int argc, char **argv)
             suggest_recovery_key(cat);
         }
         bd_status s = star ? bd_star_set(cat, source_id, rel, on) : bd_encrypt_path_set(cat, source_id, rel, on);
-        if (s == BD_ERR_NOT_FOUND && rel[0]) {
-            /* A typo is likelier than a file the scan has not seen yet. */
-            char m[1500];
-            const char *base = strrchr(rel, '/');
-            snprintf(m, sizeof(m),
-                     "there is no \"%s\" in %s in the database: check the spelling (search %s \"%s\" finds it by name),\n"
-                     "or if it is new, scan first",
-                     rel, pos[0], CATT("<database>"), base ? base + 1 : rel);
-            return refuse(cat, m);
-        }
+        if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
         if (s == BD_ERR_NOT_FOUND || s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change it");
         if (g_json) {
@@ -8298,7 +8510,7 @@ static int run(int argc, char **argv)
         /* BRODALF_PASSPHRASE or --recovery-key unlocks from the start; on a
          * terminal the passphrase is asked for before the restore starts,
          * when files need it (UX review 0.19.0, 35a). */
-        if ((g_recovery || env_set("BRODALF_PASSPHRASE")) && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
@@ -8469,6 +8681,10 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
         if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;
@@ -8531,6 +8747,10 @@ static int run(int argc, char **argv)
         }
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         /* Which drives are plugged in, as backup finds them, so one that is
          * is not told to be plugged in (UX review 0.20.0, 10). */
         int64_t plugged[64];

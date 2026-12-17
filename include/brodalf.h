@@ -268,6 +268,23 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
  * any, still works. out gets the key, to show. Put a copy of the database
  * on the drives afterwards (bd_catalog_copy_to_media), so they get it. */
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
+/* The same, with the sheet left under a name of its own beside path
+ * (*staged, to free) until bd_recovery_sheet_place puts it at path, once
+ * the database keeping its key is saved: a run cut short before then
+ * leaves no sheet at path whose key opens nothing (full pass 0.23.0,
+ * U200). bd_recovery_sheet_drop removes a staged sheet that is not to be
+ * placed. */
+bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
+                                               char **staged);
+bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path);
+void bd_recovery_sheet_drop(const char *staged);
+/* A recovery key made and kept but not shown yet: set (shown 0) in the
+ * save that keeps it, cleared (shown 1) once it is on the screen or on its
+ * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the
+ * database has now was never shown, as when the run that made it was cut
+ * off between the save and showing it: nobody has it (U152). */
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown);
+int bd_catalog_recovery_key_unshown(bd_catalog *cat);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* While the database file itself is encrypted (bd_catalog_set_file_encrypted),
  * the recovery key is kept in it too, sealed with the encryption key, so a
@@ -873,6 +890,10 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id);
  * BD_ERR_DRIVE_GONE, keeps the copies it found good, and marks nothing
  * missing or damaged. */
 bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx);
+/* How many copies on the drive are encrypted (sealed one by one on a
+ * plain drive, or every copy on an encrypted drive): a check reads them
+ * only with the passphrase. */
+int64_t bd_media_sealed_copies(bd_catalog *cat, int64_t media_id);
 /* Good copies on the drive whose full path at root (NULL: where it is
  * plugged in, or was last), BRODALF\<database id>\ included, has more
  * than BD_LONG_PATH characters as Windows counts them. BRODALF writes and
@@ -1401,7 +1422,8 @@ typedef struct {
     int64_t db_bytes;         /* what they take in all */
     int64_t db_newest_bytes;  /* the newest one */
     int64_t db_plain;         /* of those, not encrypted: anyone who finds the drive can open them, every file name in them */
-    int64_t db_old_key;       /* encrypted, but they open with the passphrase the database had before its last change */
+    int64_t db_old_key;       /* from before the passphrase's last change, encrypted or not: each holds the encryption key,
+                                 which an earlier passphrase unlocks */
     int64_t other_bytes;      /* BRODALF's other files there: the lists beside the copies, the program, READ ME.txt */
     int64_t measured_ms;      /* when it was counted; 0 never */
     int live;                 /* 1: counted just now on the plugged-in drive */
@@ -2121,7 +2143,8 @@ typedef struct {
     int64_t last_backup_failed;
     int64_t last_check_ms;      /* when the last check of its copies finished; 0: never */
     char last_check_kind[16];   /* "check" or "read back" */
-    char last_check_status[16];
+    char last_check_status[16]; /* as last_backup_status, and "locked": nothing found wrong, but encrypted
+                                   copies were not read for want of the passphrase */
     /* The newest copy of the database put on it: its revision and when
      * (0: none known; a drive plugged in now is looked at). When the last
      * try to put one there failed: when, and the revision it was to be. */

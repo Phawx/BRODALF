@@ -2853,7 +2853,15 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     if (s == BD_OK && cancelled) s = bd_fail_cancelled(cat);
     bd_report(cat, stats->copies, NULL, 1);
     bd_progress_end(cat);
-    bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->bad || stats->missing ? "partial" : "done",
+    /* "locked": nothing found wrong, but encrypted copies were left
+     * unread for want of the passphrase, so not "done" (full pass 0.23.0,
+     * U100). */
+    bd_job_finish(cat, job,
+                  s == BD_ERR_CANCELLED       ? "stopped"
+                  : s != BD_OK                ? "failed"
+                  : stats->bad || stats->missing ? "partial"
+                  : stats->skipped           ? "locked"
+                                              : "done",
                   stats->copies, stats->bad + stats->missing, 0);
 done:
     sqlite3_finalize(q);
@@ -2871,6 +2879,21 @@ int bd_media_encrypted(bd_catalog *cat, int64_t media_id)
     if (sqlite3_step(q) == SQLITE_ROW) enc = sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
     return enc;
+}
+
+int64_t bd_media_sealed_copies(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*) FROM copies c JOIN media m ON m.id=c.media_id WHERE c.media_id=?"
+                           " AND (c.encrypted=1 OR m.encrypted=1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
 }
 
 /* The catalog's copy on an encrypted drive is always encrypted. */
@@ -3193,7 +3216,15 @@ static int64_t passphrase_since(bd_catalog *cat)
     return bd_setting_get(cat, "passphrase_rev", v, sizeof(v)) ? atoll(v) : 0;
 }
 
-typedef struct { bd_media_own *o; int64_t since; } own_ctx;
+/* The revision from which copies of the database hold the key at all; 0
+ * when not known (a passphrase set before 0.24.0): every copy may. */
+static int64_t passphrase_first(bd_catalog *cat)
+{
+    char v[32];
+    return bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) ? atoll(v) : 0;
+}
+
+typedef struct { bd_media_own *o; int64_t since, first; } own_ctx;
 
 static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 {
@@ -3212,7 +3243,10 @@ static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
         fclose(in);
     }
     if (sealed == 0) c->o->db_plain++;
-    else if (sealed == 1 && c->since > 0 && info->revision < c->since) c->o->db_old_key++;
+    /* A copy from before the last change holds the key wrapped by an
+     * earlier passphrase, sealed or not: one that is not encrypted gives
+     * it as readily (full pass 0.23.0, U34). */
+    if (sealed >= 0 && c->since > 0 && info->revision < c->since && info->revision >= c->first) c->o->db_old_key++;
     return 0;
 }
 
@@ -3240,7 +3274,7 @@ static void own_count(bd_catalog *cat, const char *root, bd_media_own *o)
     memset(o, 0, sizeof(*o));
     char *dir = bd_media_catalog_dir(cat, root);
     char *top = bd_path_join(root, BD_MEDIA_DIR);
-    own_ctx c = {o, passphrase_since(cat)};
+    own_ctx c = {o, passphrase_since(cat), passphrase_first(cat)};
     if (dir) {
         bd_find_catalog_revisions(dir, own_copy_cb, &c);
         bd_walk(dir, own_other_cb, own_walk_quiet, &o->other_bytes);
@@ -3302,10 +3336,11 @@ bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out)
         out->db_old_key = sqlite3_column_int64(q, 4);
         out->other_bytes = sqlite3_column_int64(q, 5);
         out->measured_ms = sqlite3_column_int64(q, 6);
-        /* The passphrase changed since: every encrypted copy there opens
-         * with the one before. */
+        /* The passphrase changed since: every copy there holds the key
+         * wrapped by an earlier one, encrypted or not (U34); those from
+         * before the first passphrase are not told apart here. */
         int64_t since = passphrase_since(cat), rev = sqlite3_column_int64(q, 7);
-        if (since > 0 && rev < since) out->db_old_key = out->db_copies - out->db_plain;
+        if (since > 0 && rev < since && rev >= passphrase_first(cat)) out->db_old_key = out->db_copies;
     }
     sqlite3_finalize(q);
     return BD_OK;

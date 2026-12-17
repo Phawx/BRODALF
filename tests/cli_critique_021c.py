@@ -6,7 +6,7 @@ critique:
   (places, preview, backup), never as up to date or "the drive is full".
 - 3: turning on the database file's encryption lists the earlier plain
   copies on the drives and extra places; a passphrase change lists the
-  copies that still open with the earlier passphrase. Nothing is removed.
+  copies that still unlock the encrypted copies with an earlier passphrase. Nothing is removed.
 - 4: a backup to an extra place gives no "use a drive on another disk"
   warning, and over-limit files are a note, not failures or no room.
 - 5: setting up an extra place says the database and the program go there
@@ -165,13 +165,13 @@ n_a = db_copies(da)
 o, e = expect(0, "3: passphrase change", "passphrase", cat, "--drive", da,
               env={"BRODALF_PASSPHRASE": PASS, "BRODALF_NEW_PASSPHRASE": "another good one"})
 both = o + e
-for want in ("still open with the earlier passphrase", "Red: 1 copy", "Removing them is up to you"):
+for want in ("unlock your encrypted copies with an earlier passphrase", "Red: 1 copy", "Removing them is up to you"):
     if want not in both:
         bad("3: passphrase change lacks %r\n%s" % (want, both))
 if db_copies(da) < n_a:
     bad("3: a database copy went missing from A")
 expect(0, "3: drives says so", "drives", cat, env={"BRODALF_PASSPHRASE": "another good one"},
-       out=["opens with the passphrase you had before the last change", "are not encrypted"])
+       out=["unlocks your encrypted copies with an earlier passphrase", "are not encrypted"])
 
 if failures:
     print("%d failure(s)" % len(failures))

@@ -386,6 +386,14 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023a.py
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023a)
+            # Family E of the 0.23.0 full pass: encryption and the recovery
+            # key, with runs cut short at a rename (tests/kill_at_rename.c).
+            add_library(kill_at_rename SHARED tests/kill_at_rename.c)
+            target_link_libraries(kill_at_rename PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME cli_critique_023e
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023e.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023e
+                             $<TARGET_FILE:kill_at_rename>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

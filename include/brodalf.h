@@ -138,6 +138,12 @@ int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t writte
  * there. */
 bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t *saved_ms);
 
+/* The drive ID file (BRODALF.media) beside the database copy at copy_path:
+ * the database id it is for (catalog_id holds 37) and the drive's label.
+ * BD_ERR_NOT_FOUND when there is none (an extra place) or it cannot be
+ * read. */
+bd_status bd_catalog_copy_folder_info(const char *copy_path, char *catalog_id, char *label, size_t label_cap);
+
 /* Read the whole catalog copy at path (one on a drive) through, as opening
  * it would, without keeping it: BD_OK if it reads, BD_ERR_FORMAT if it is
  * damaged or not a catalog, BD_ERR_PASSPHRASE if it is encrypted and cat
@@ -1723,6 +1729,11 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
  * highest-numbered of two or more earlier versions whose order is not known,
  * as in a database kept by a BRODALF before 0.23.0. */
 int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
+/* The drive not plugged in (nor marked lost or broken) that got a newer
+ * copy of the database than any drive plugged in: while which version was
+ * current last is not known, its copies may tell, once it is plugged in
+ * (U40). 1 with its name in label. */
+int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len);
 
 /* The drives marked lost or broken, not plugged in now, that hold a good
  * copy of a file: of node node_id, or (node_id 0) of any file under
@@ -1757,6 +1768,10 @@ typedef struct {
                                    were never backed up (U71) */
     int64_t files_not_confirmed; /* of files_failed: back where they go, but the disk did not confirm that they
                                     last; the next run of the same restore compares them (U84) */
+    int64_t files_older_damaged; /* of files_older_version: the newest was backed up, but no copy of it is good
+                                    (U71) */
+    int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
+                                   change, whose contents are on a drive too (U111); the log names each one */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:
@@ -1893,6 +1908,10 @@ typedef struct {
                                  modified time are the same since */
     int64_t files_retired;    /* of files_no_copy: good copies only on drives marked lost or broken (and not plugged
                                  in); bd_list_retired_holding names them */
+    int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest (but
+                                   files_retired) were never backed up (U71) */
+    int64_t files_link;       /* of files, left alone: on the way to where they go a folder is a link or junction, or
+                                 a file is where a folder must go (bd_restore_stats.files_link) (U112, U129) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);
@@ -2036,6 +2055,10 @@ typedef struct {
      * has none. Its copies leave the holes out where the drive keeps them
      * (not on FAT32 or exFAT). */
     int64_t data_bytes;
+    /* BD_STATE_DELETED, but left out by a skip rule and still in its
+     * folder (a folder: every deleted file in it is): on this PC, no
+     * longer backed up (fix check 0.24.0, U142). */
+    int left_out;
 } bd_node_info;
 
 typedef struct {
@@ -2260,8 +2283,9 @@ typedef struct {
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */
 bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_deleted_fn fn, void *ctx, int64_t *count);
-/* Mark a deleted file as seen; node_id 0 marks every deleted file. They stay
- * in the catalog. A file that comes back stops being deleted. */
+/* Mark a deleted file as seen, or every deleted file under a folder (the
+ * folder deleted too, or still there); node_id 0 marks every deleted file.
+ * They stay in the catalog. A file that comes back stops being deleted. */
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id);
 /* Forget a deleted file (or a deleted folder and everything in it): the
  * catalog stops tracking it and its copies. The copies stay on the drives;
@@ -2519,6 +2543,9 @@ typedef struct {
      * good copy of an older version than the one where names, as where
      * is written; "" if none (U73). bd_restore_version restores it. */
     const char *older_where;
+    /* BD_STATE_DELETED files: left out by a skip rule, still in its folder
+     * (bd_node_info.left_out). */
+    int left_out;
 } bd_search_info;
 
 typedef int (*bd_search_fn)(void *ctx, const bd_search_info *info);

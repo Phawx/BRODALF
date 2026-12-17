@@ -473,6 +473,12 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024d --fail=$<TARGET_FILE:fail_io>
                              --kill=$<TARGET_FILE:kill_at_rename>)
+            # Families F and G of the 0.24.0 fix check: restore and recover,
+            # the mass-change guard and deleted files.
+            add_test(NAME cli_fixes_024fg
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024fg.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024fg
+                             --fixture=$<TARGET_FILE:cli_fixture> --hw=$<TARGET_FILE:brodalf-cli-hw>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -498,6 +504,10 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of group D of the 0.24.0 fix check.
             add_test(NAME gui_text_024d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024d.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's words, and their German and Spanish
+            # translations, that families F and G of the 0.24.0 fix check fixed.
+            add_test(NAME gui_text_024fg
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024fg.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's screens that family K of the 0.23.0 pass
             # (round 2) fixed: lists at the smallest size, sized buttons.
             add_test(NAME gui_layout_023k

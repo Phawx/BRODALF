@@ -742,11 +742,21 @@ static void fit_dialog_text(HWND dlg)
             LONG k = st & SS_TYPEMASK;
             if (k != SS_LEFT && k != SS_CENTER && k != SS_RIGHT) continue;
             if (st & SS_NOPREFIX) flags |= DT_NOPREFIX;
+            /* A static breaks a line a few pixels sooner than DrawText
+             * measures (text_height): a German line was cut (U92). */
+            RECT m = {0, 0, 4, 0};
+            MapDialogRect(dlg, &m);
+            pad = m.right;
         } else if (_wcsicmp(cls, L"Button") == 0) {
             LONG k = st & BS_TYPEMASK;
-            if (!(st & BS_MULTILINE) || (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON))
-                continue;
+            if (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON) continue;
             pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE);
+            if (!(st & BS_MULTILINE)) {
+                /* One line in English, longer in German or Spanish: it
+                 * wraps rather than lose its end (U92). */
+                if (GetWindowTextW(c[i].h, text, 2048) <= 0 || fit_text_w(c[i].h, text) + pad <= c[i].r.right - c[i].r.left) continue;
+                SetWindowLongW(c[i].h, GWL_STYLE, st | BS_MULTILINE);
+            }
         } else
             continue;
         if (GetWindowTextW(c[i].h, text, 2048) <= 0) continue;
@@ -838,6 +848,33 @@ static void fit_button_row(HWND dlg, const int *ids, int nids)
         }
     }
     fit_write(dlg, c, n, max(0, dx), 0);
+}
+
+/* A button at the right end of a row, with a label left of it: as wide as
+ * the longest of texts needs (its own text when n is 0), growing to the
+ * left, at most half the row; the label gives up that width, and
+ * fit_dialog_text, run after, lets it wrap (U92). */
+static void fit_right_button(HWND dlg, int btn, int label, const wchar_t *const *texts, int n)
+{
+    HWND b = GetDlgItem(dlg, btn), l = GetDlgItem(dlg, label);
+    if (!b || !l) return;
+    RECT br, lr, pr = {0, 0, 10, 4};
+    MapDialogRect(dlg, &pr); /* room beside the text, as the buttons have; the gap to the label */
+    GetWindowRect(b, &br);
+    GetWindowRect(l, &lr);
+    MapWindowPoints(NULL, dlg, (POINT *)&br, 2);
+    MapWindowPoints(NULL, dlg, (POINT *)&lr, 2);
+    wchar_t own[512];
+    int need = 0;
+    if (n == 0 && GetWindowTextW(b, own, 512) > 0) need = fit_text_w(b, own) + pr.right;
+    for (int i = 0; i < n; i++)
+        if (texts[i] && fit_text_w(b, texts[i]) + pr.right > need) need = fit_text_w(b, texts[i]) + pr.right;
+    int most = (br.right - lr.left) / 2;
+    if (need > most) need = most;
+    if (need <= br.right - br.left) return;
+    int left = br.right - need;
+    SetWindowPos(b, NULL, left, br.top, need, br.bottom - br.top, SWP_NOZORDER | SWP_NOACTIVATE);
+    if (lr.right > left - pr.bottom) SetWindowPos(l, NULL, 0, 0, left - pr.bottom - lr.left, lr.bottom - lr.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 /* A file dialog's filter from pairs of a name (translated) and a pattern. */
@@ -1398,6 +1435,7 @@ static void layout_pages(void);
 static void create_pages(HWND hwnd);
 static void local_metrics(void);
 static void draw_page_button(const DRAWITEMSTRUCT *di);
+static void draw_fold_label(const DRAWITEMSTRUCT *di);
 static int next_text_lines(void);
 static int font_h(HFONT f);
 static void lv_select(HWND lv, int row);
@@ -8848,6 +8886,7 @@ typedef struct figures {
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
+    wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
     int64_t not_read; /* files the scan could not read: never backed up (critique 0.23.0, U25) */
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
@@ -8931,6 +8970,9 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
             f->missing_id[f->n_missing] = s->source_id;
             f->missing_gone[f->n_missing] = s->files_gone;
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
+            free(w);
+            w = widen(s->path ? s->path : "");
+            swprintf(f->missing_path[f->n_missing], 600, L"%ls", w ? w : L"");
             free(w);
         }
         f->n_missing++;
@@ -9238,6 +9280,10 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
 static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 {
     if (d->lost_ms || strcmp(d->kind, "drive") != 0) return NULL;
+    /* An extra place never counts, wherever it is: not for the disk it
+     * shares (full pass 0.23.0, U64). */
+    if (d->secondary)
+        return T(L"Its copies are secondary: an extra place never counts toward your full copies, whatever disk it is on.");
     if (d->uncounted == 1 && d->same_disk_all_roots)
         return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
     if (d->uncounted == 1) {
@@ -10293,7 +10339,11 @@ static void drive_form(HWND lv, const drive_snap *d)
         kv_row(lv, KV_FACT, T(L"State"),
                d->secondary ? (broken ? T(L"Marked broken on %ls") : T(L"Marked gone %ls")) : broken ? T(L"Marked broken %ls") : T(L"Marked lost %ls"),
                lost);
-    } else if (d->connected) kv_row(lv, KV_FACT, T(L"State"), T(L"Plugged in now at %ls"), root ? root : L"");
+    } else if (d->connected)
+        /* An extra place is a folder: found, not plugged in (full pass 0.23.0, U64). */
+        kv_row(lv, KV_FACT, T(L"State"), d->secondary ? T(L"Found at %ls") : T(L"Plugged in now at %ls"), root ? root : L"");
+    else if (d->secondary && root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls at %ls"), when, root);
+    else if (d->secondary) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls."), when);
     else if (root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls at %ls"), when, root);
     else kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls"), when);
     kv_row(lv, KV_FACT, T(L"Encryption"), L"%ls", d->hide_names ? T(L"Encrypted, names hidden") : d->encrypted ? T(L"Encrypted") : T(L"Not encrypted"));
@@ -10872,6 +10922,58 @@ static int needs_check_known(int64_t id)
 
 /* What the header, the warnings and the status bar show: the drives as
  * they are now, and the figures read at the end of the last job. */
+/* A disk that holds backup roots was plugged in: a root the last scan
+ * could not find whose folder is there again stops showing "cannot be
+ * found" now, not at the next read of the figures, which waits for any
+ * job running (full pass 0.23.0, U191). Only the figures held here are
+ * changed: the catalog may belong to a job. */
+static int is_folder(const wchar_t *p);
+
+static void roots_back_now(void)
+{
+    figures *f = g_cat ? g_figs : NULL;
+    if (!f) return;
+    int dropped = 0;
+    /* The verdict: the root its files wait for is there again, to be scanned. */
+    if ((f->away_why == BD_ROOT_NOT_FOUND || f->away_why == BD_ROOT_WAITING) && f->away_path[0] && is_folder(f->away_path)) {
+        f->away_why = BD_ROOT_NOT_SCANNED;
+        dropped++;
+    }
+    /* More missing than are listed: left to the next read. */
+    for (int i = 0; f->n_missing <= 4 && i < f->n_missing;) {
+        if (f->missing_gone[i] > 0 || !f->missing_path[i][0] || !is_folder(f->missing_path[i])) {
+            i++;
+            continue;
+        }
+        wchar_t key[80];
+        swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
+        for (int k = 0; k < g_nwarn; k++)
+            if (wcscmp(g_warns[k].key, key) == 0) {
+                memmove(&g_warns[k], &g_warns[k + 1], sizeof(warn_item) * (size_t)(g_nwarn - k - 1));
+                g_nwarn--;
+                break;
+            }
+        int rest = f->n_missing - i - 1;
+        memmove(&f->missing_id[i], &f->missing_id[i + 1], sizeof(f->missing_id[0]) * (size_t)rest);
+        memmove(&f->missing_gone[i], &f->missing_gone[i + 1], sizeof(f->missing_gone[0]) * (size_t)rest);
+        memmove(f->missing_name[i], f->missing_name[i + 1], sizeof(f->missing_name[0]) * (size_t)rest);
+        memmove(f->missing_path[i], f->missing_path[i + 1], sizeof(f->missing_path[0]) * (size_t)rest);
+        f->n_missing--;
+        dropped++;
+    }
+    if (!dropped) return;
+    g_figs_gen++;
+    if (!g_busy) {
+        update_drives_label();
+        return;
+    }
+    /* A job runs: the warnings as they are, less those roots. */
+    header_refresh();
+    status_bar_refresh();
+    if (g_warnbar) InvalidateRect(g_warnbar, NULL, FALSE);
+    layout();
+}
+
 static void update_drives_label(void)
 {
     if (g_busy) return; /* the catalog belongs to the running job */
@@ -11526,6 +11628,22 @@ static INT_PTR CALLBACK risk_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
          * drive helps (UX review 0.20.0, 15). */
         if (g_risk_readonly) EnableWindow(GetDlgItem(dlg, IDC_RISK_GOAL), FALSE);
         risk_fill(dlg);
+        {
+            /* Each text the button can have, so it never changes size as
+             * the selection moves (U92). */
+            static wchar_t texts[64 + 3][200];
+            const wchar_t *tp[64 + 3];
+            int n = 0;
+            tp[n++] = T(L"Set up another drive...");
+            tp[n++] = T(L"Plug it in to back up");
+            tp[n++] = T(L"Back up to it");
+            for (int i = 0; i < g_risk_media_n && i < 64; i++) {
+                swprintf(texts[i], 200, T(L"Back up to %ls"), g_risk_label[i]);
+                tp[n++] = texts[i];
+            }
+            fit_right_button(dlg, IDC_RISK_BACKUP, IDC_RISK_HELP_TEXT, tp, n);
+            fit_right_button(dlg, IDC_RISK_GOAL, IDC_RISK_GOAL_TEXT, NULL, 0);
+        }
         fit_dialog_text(dlg);
         return TRUE;
     }
@@ -11912,7 +12030,7 @@ static int table_leave_out(HWND dlg, HWND lv, int item, int row)
     return 1;
 }
 
-typedef struct { HWND lv; int rows, cap; } damaged_rows;
+typedef struct { HWND lv; int rows, cap; drive_list dl; } damaged_rows;
 
 static int table_damaged_cb(void *ctx, const bd_damaged_info *d)
 {
@@ -11924,21 +12042,34 @@ static int table_damaged_cb(void *ctx, const bd_damaged_info *d)
         g_table_nodes = n;
         t->cap = cap;
     }
-    wchar_t *src = widen(d->source_name), *rel = widen(d->rel_path), size[64], file[1200], good[300] = L"";
+    wchar_t *src = widen(d->source_name), *rel = widen(d->rel_path), size[64], file[1200], good[300] = L"", places[300] = L"";
     format_bytes(d->size, size, 64);
     root_path(src, rel, file, 1200);
     {
+        /* The drives first, then the extra places apart: a place keeps a
+         * secondary copy, not one of the full copies (full pass 0.23.0, U64). */
         copy_list cl = {NULL, 0, 0};
+        int n_places = 0;
         bd_list_copies(g_cat, d->node_id, copy_snap_cb, &cl);
         for (int i = 0; i < cl.n; i++) {
             const copy_snap *c = &cl.items[i];
             if (c->c.version_id != d->version_id || !c->c.media_id || c->c.media_lost || strcmp(c->state, "ok") != 0) continue;
-            wchar_t *w = widen(c->label);
-            size_t len = wcslen(good);
-            if (w && *w && !wcsstr(good, w) && len < 250) swprintf(good + len, 300 - len, L"%ls%ls", len ? L", " : L"", w);
+            const drive_snap *m = find_drive(&t->dl, c->c.media_id);
+            int place = m && m->secondary;
+            wchar_t *w = widen(c->label), *into = place ? places : good;
+            size_t len = wcslen(into);
+            if (w && *w && !wcsstr(into, w) && len < 250) {
+                swprintf(into + len, 300 - len, L"%ls%ls", len ? L", " : L"", w);
+                n_places += place;
+            }
             free(w);
         }
         free(cl.items);
+        if (places[0]) {
+            size_t len = wcslen(good);
+            if (len) wcscat(good, L"; "), len += 2;
+            swprintf(good + len, 300 - len, TN(n_places, L"extra place: %ls", L"extra places: %ls"), places);
+        }
         if (!good[0]) wcscpy(good, T(L"none"));
     }
     const wchar_t *cells[] = {file, size, good};
@@ -11955,11 +12086,13 @@ static void table_damaged(HWND lv)
     static const wchar_t *cols[] = {N_(L"File"), N_(L"Size"), N_(L"Good copy on")};
     static const int w[] = {440, 80, 140};
     lv_columns(lv, cols, w, 3);
-    damaged_rows t = {lv, 0, 0};
+    damaged_rows t = {lv, 0, 0, {NULL, 0, 0}};
     free(g_table_nodes);
     g_table_nodes = NULL;
     g_table_cnodes = 0;
+    t.dl = load_drives();
     bd_list_damaged(g_cat, table_damaged_cb, &t);
+    free(t.dl.items);
     g_table_cnodes = t.cap;
     g_table_n = t.rows;
     /* What the last check for damage found, and when (critique 0.21.0,
@@ -12203,6 +12336,12 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             if (wr < b.right - b.left) wr = b.right - b.left;
             MoveWindow(ob, a.left, a.top, wo, a.bottom - a.top, TRUE);
             MoveWindow(rb, a.left + wo + (b.left - a.right), b.top, wr, b.bottom - b.top, TRUE);
+        }
+        {
+            /* "Back up this version" and the others as wide as their words
+             * in German and Spanish too (U92). */
+            static const int row[] = {IDC_TABLE_OPEN, IDC_TABLE_RESTORE};
+            fit_button_row(dlg, row, 2);
         }
         return TRUE;
     }
@@ -12679,6 +12818,11 @@ static INT_PTR CALLBACK label_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         EnableWindow(GetDlgItem(dlg, IDC_LABEL_HIDE), g_label_encrypt_default); /* hiding names needs encryption */
         SendDlgItemMessageW(dlg, IDC_LABEL_EDIT, EM_SETSEL, 0, -1);
         fit_dialog_text(dlg);
+        {
+            /* "Configurar unidad" whole (U92). */
+            static const int row[] = {IDOK, IDCANCEL};
+            fit_button_row(dlg, row, 2);
+        }
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_LABEL_ENCRYPT) {
@@ -16852,6 +16996,92 @@ static int relocate_source(const source_place *sp)
     }
 }
 
+/* While one dialog asks about several backup roots on a disk that is not
+ * plugged in: the disk was plugged in (U191). */
+typedef struct { const source_place *const *g; int n, back; } roots_wait;
+
+static HRESULT CALLBACK roots_wait_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    roots_wait *w = (roots_wait *)ref;
+    (void)lp;
+    if (msg == TDN_TIMER && wp >= 1000 && !w->back) {
+        for (int k = 0; k < w->n; k++)
+            if (is_folder(w->g[k]->path)) {
+                w->back = 1;
+                PostMessageW(h, TDM_CLICK_BUTTON, IDCANCEL, 0);
+                break;
+            }
+        return S_FALSE;
+    }
+    return S_OK;
+}
+
+/* Several backup roots on one disk that is not plugged in: asked about in
+ * one dialog, not one after another (full pass 0.23.0, U191). 4 if they
+ * wait for the disk now, 5 if it was plugged in while asked, 6 to ask
+ * about each one, 0 to leave them. */
+static int relocate_disk_roots(const source_place *const *g, int n, const wchar_t *disk)
+{
+    wchar_t head[300], body[4000], line[600];
+    swprintf(head, COUNT_OF(head), TN(n, L"Plug in the disk with %d backup root", L"Plug in the disk with %d backup roots"), n);
+    swprintf(body, COUNT_OF(body),
+             TN(n, L"This backup root is on %ls, and no disk is plugged in as %ls now. Plug that disk in and scan again. Nothing in "
+                   L"it is marked deleted.",
+                L"These backup roots are on %ls, and no disk is plugged in as %ls now. Plug that disk in and scan again. Nothing "
+                L"in them is marked deleted."),
+             disk, disk);
+    for (int k = 0; k < n; k++) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n    %ls: %ls", g[k]->name, g[k]->path);
+    }
+    TASKDIALOG_BUTTON b[3] = {
+        {PLACE_WAIT, TN(n, L"Skip it until the disk is plugged in\nBRODALF stops asking about this backup root. Once the disk is "
+                          L"back, the next scan backs it up as usual.",
+                       L"Skip them until the disk is plugged in\nBRODALF stops asking about these backup roots. Once the disk is "
+                       L"back, the next scan backs them up as usual.")},
+        {PLACE_PICK, T(L"Ask about each one\nTo choose where one of them is now, or to restore it from your backup drives.")},
+        {PLACE_LATER, TN(n, L"Leave it for now\nIts files are not marked deleted. Its warning stays above the tabs, and BRODALF asks "
+                           L"again when the database is next opened.",
+                        L"Leave them for now\nTheir files are not marked deleted. Their warnings stay above the tabs, and BRODALF "
+                        L"asks again when the database is next opened.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = body;
+    tc.cButtons = 3;
+    tc.pButtons = b;
+    roots_wait rw = {g, n, 0};
+    tc.pfCallback = roots_wait_cb;
+    tc.lpCallbackData = (LONG_PTR)&rw;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
+    if (rw.back) {
+        for (int k = 0; k < n; k++)
+            if (is_folder(g[k]->path)) {
+                swprintf(line, 600, T(L"Backup root \"%ls\" is there again: it is scanned now"), g[k]->name);
+                log_append(line);
+            }
+        return 5;
+    }
+    if (pressed == PLACE_PICK) return 6;
+    if (pressed != PLACE_WAIT) return 0;
+    int done = 0;
+    for (int k = 0; k < n; k++) {
+        if (bd_source_wait_for_disk(g_cat, g[k]->id, 1) != BD_OK) continue;
+        swprintf(line, 600, T(L"Backup root \"%ls\" waits for its disk to be plugged in"), g[k]->name);
+        log_append(line);
+        done = 1;
+    }
+    return done ? 4 : 0;
+}
+
 static void places_changed(void)
 {
     ui_save(); /* says so when it is done if it could not be saved */
@@ -16891,6 +17121,33 @@ static void ask_missing_roots(void)
          * though it waits: the wait is for its disk, not other files). */
         if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
         if (root_asked(sp->id)) continue;
+        /* The other roots on the same disk, which is not plugged in: asked
+         * about together (U191). */
+        const source_place *grp[16];
+        wchar_t disk[8], d2[8], share[MAX_PATH * 2 + 16];
+        int ng = 0;
+        if (!sp->waiting && !network_place(sp->path, share, COUNT_OF(share)) && disk_unplugged(sp->path, disk, COUNT_OF(disk))) {
+            grp[ng++] = sp;
+            for (int j = i + 1; j < l.n && ng < (int)COUNT_OF(grp); j++) {
+                const source_place *o = &l.items[j];
+                if (!o->active || !o->missing || o->waiting || is_folder(o->path)) continue;
+                if (network_place(o->path, share, COUNT_OF(share)) || !disk_unplugged(o->path, d2, COUNT_OF(d2)) || wcscmp(d2, disk) != 0) continue;
+                if (!root_asked(o->id)) grp[ng++] = o;
+            }
+        }
+        if (ng > 1) {
+            int r = relocate_disk_roots(grp, ng, disk);
+            if (r == 5) changed = 1;
+            else if (r == 4) saved = 1;
+            for (int k = 0; r == 6 && k < ng; k++) {
+                if (is_folder(grp[k]->path)) { changed = 1; continue; } /* back meanwhile */
+                int rk = relocate_source(grp[k]);
+                if (rk == 1 || rk == 3 || rk == 5) changed = 1;
+                else if (rk == 2) restore_selection(1, grp[k]->id);
+                else if (rk == 4) saved = 1;
+            }
+            continue;
+        }
         int r = relocate_source(sp);
         if (r == 1 || r == 3 || r == 5) changed = 1; /* 5: back, and the roots on its disk are not asked about (U191) */
         else if (r == 2) restore_selection(1, sp->id);
@@ -18774,6 +19031,12 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         static const wchar_t *cols[] = {L"", N_(L"File"), N_(L"Last seen"), N_(L"Size"), N_(L"On drives")};
         static const int widths[] = {40, 300, 110, 70, 180};
         lv_columns(GetDlgItem(dlg, IDC_DEL_LIST), cols, widths, 5);
+        {
+            /* "Nuevo" and "Neu" whole (U92). */
+            HWND dl = GetDlgItem(dlg, IDC_DEL_LIST);
+            int nw = ListView_GetStringWidth(dl, T(L"New")) + S(16);
+            if (nw > ListView_GetColumnWidth(dl, 0)) ListView_SetColumnWidth(dl, 0, nw);
+        }
         /* Room in the row for the longer of the two texts of Mark (UX review 13). */
         const wchar_t *all = T(L"Mark all new as seen"), *sel = T(L"Mark as seen");
         SetDlgItemTextW(dlg, IDC_DEL_ACK, wcslen(all) >= wcslen(sel) ? all : sel);
@@ -21865,6 +22128,10 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             draw_page_button(di);
             return TRUE;
         }
+        if (di->CtlType == ODT_STATIC) {
+            draw_fold_label(di);
+            return TRUE;
+        }
         break;
     }
     case WM_ERASEBKGND:
@@ -21981,6 +22248,14 @@ static void page_label(int page, int id, const wchar_t *text)
     page_ctl(page, WC_STATICW, text, SS_LEFT | SS_NOPREFIX, 0, id);
 }
 
+/* A long text over a tab's lists: drawn by BRODALF (draw_fold_label), so
+ * in a low window it can fold to fewer lines, its last ending in "...",
+ * with all of it in its tooltip, and the lists keep their rows (U82). */
+static void page_fold_label(int page, int id, const wchar_t *text)
+{
+    page_ctl(page, WC_STATICW, text, SS_OWNERDRAW | SS_NOTIFY, 0, id);
+}
+
 static void lv_clear_columns(HWND lv)
 {
     while (ListView_DeleteColumn(lv, 0)) {}
@@ -21991,6 +22266,18 @@ static void lv_clear_columns(HWND lv)
 static int lv_selected(int id)
 {
     return lv_index(CTL(id), (int)SendMessageW(CTL(id), LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED));
+}
+
+/* Whether a list's selected row shows: the list is tall enough and the
+ * row is not scrolled away under its header or below its bottom. */
+static int lv_sel_in_sight(HWND lv)
+{
+    int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED);
+    RECT cr, ir, hr = {0, 0, 0, 0};
+    if (pos < 0 || !IsWindowVisible(GetParent(lv)) || !GetClientRect(lv, &cr) || !ListView_GetItemRect(lv, pos, &ir, LVIR_BOUNDS)) return pos >= 0;
+    HWND hd = ListView_GetHeader(lv);
+    if (hd && IsWindowVisible(hd)) GetClientRect(hd, &hr);
+    return ir.bottom > hr.bottom && ir.top < cr.bottom;
 }
 
 /* Select the row whose data is at row (lv_index). */
@@ -22132,6 +22419,46 @@ static int text_height(HWND h, int w)
     return r.bottom + S(2);
 }
 
+/* A text of page_fold_label: wrapped as text_height measures it; when
+ * the text needs more lines than it has, the last ends in "...". Its
+ * colours are the page's (WM_CTLCOLORSTATIC). */
+static void draw_fold_label(const DRAWITEMSTRUCT *di)
+{
+    HWND h = di->hwndItem;
+    HDC dc = di->hDC;
+    HBRUSH br = (HBRUSH)SendMessageW(GetParent(h), WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
+    FillRect(dc, &di->rcItem, br ? br : GetSysColorBrush(COLOR_WINDOW));
+    wchar_t text[4096];
+    int n = GetWindowTextW(h, text, 4096);
+    RECT r = di->rcItem;
+    if (r.right - r.left > S(8)) r.right -= S(6);
+    HGDIOBJ old = SelectObject(dc, font_of(h));
+    SetBkMode(dc, TRANSPARENT);
+    DrawTextW(dc, text, n, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL | DT_END_ELLIPSIS);
+    SelectObject(dc, old);
+}
+
+/* How tall a page_fold_label is at width w when it may take at most
+ * max_h: all of it if it fits, else whole lines, one at least. */
+static int fold_height(HWND h, int w, int max_h)
+{
+    int full = text_height(h, w), lh = font_h(font_of(h));
+    if (full <= max_h || lh <= 0) return full;
+    int lines = (max_h - S(2)) / lh;
+    if (lines < 1) lines = 1;
+    int fh = lines * lh + S(2);
+    return fh < full ? fh : full;
+}
+
+/* Put a page_fold_label at (x, y), w wide and hh high; folded (shorter
+ * than its text needs), its tooltip shows all of it. */
+static int fold_mv(HWND h, int x, int y, int w, int hh)
+{
+    SetWindowLongPtrW(h, GWLP_USERDATA, hh < text_height(h, w));
+    InvalidateRect(h, NULL, TRUE);
+    return mv(h, x, y, w, hh);
+}
+
 /* The height of one line of the window's text. */
 static int line_height(void)
 {
@@ -22165,6 +22492,21 @@ static int flow(const int *ids, int n, int x, int y, int w)
     }
     if (dw) EndDeferWindowPos(dw);
     return n ? cy + bh - y : 0;
+}
+
+/* How tall flow() makes those buttons at width w, without moving them. */
+static int flow_height(const int *ids, int n, int w)
+{
+    int cx = 0, rows = n ? 1 : 0, bh = S(26), gap = S(6);
+    for (int i = 0; i < n; i++) {
+        int bw = button_width(CTL(ids[i]));
+        if (cx > 0 && cx + bw > w) {
+            cx = 0;
+            rows++;
+        }
+        cx += bw + gap;
+    }
+    return rows ? rows * bh + (rows - 1) * gap : 0;
 }
 
 /* The right of the Files tab: the details form over the list of
@@ -22291,45 +22633,89 @@ static void layout_pages(void)
     mv(CTL(ID_LOCAL_TEXT), pad, y, iw, h - y - pad);
     local_fit_cols();
 
-    /* Starred files and extra places */
-    y = pad + mv(CTL(ID_STAR_TEXT), pad, pad, iw, text_height(CTL(ID_STAR_TEXT), iw)) + gap;
-    y += flow(g_star_btns, COUNT_OF(g_star_btns), pad, y, iw) + gap;
-    part = (h - y - pad) * 38 / 100;
-    y += mv(CTL(ID_STAR_LIST), pad, y, iw, part) + gap;
-    y += mv(CTL(ID_PLACE_LABEL), pad, y, iw, text_height(CTL(ID_PLACE_LABEL), iw)) + S(2);
-    y += flow(g_place_btns, COUNT_OF(g_place_btns), pad, y, iw) + gap;
-    mv(CTL(ID_PLACE_LIST), pad, y, iw, h - y - pad);
-
-    /* Encryption */
-    y = pad + mv(CTL(ID_ENC_INTRO), pad, pad, iw, text_height(CTL(ID_ENC_INTRO), iw)) + gap;
-    y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
+    /* Starred files and extra places: each list keeps three rows; in a
+     * low window the text over them folds first, then the words over the
+     * extra places (U82). */
     {
-        /* The table as tall as its rows, within reason; the folders get the rest. */
-        int room = h - y - pad;
-        part = enc_state_need();
-        if (part > room * 60 / 100) part = room * 60 / 100;
-        if (part < room * 30 / 100) part = room * 30 / 100;
+        HWND st = CTL(ID_STAR_TEXT), pl = CTL(ID_PLACE_LABEL);
+        int three = list_three_rows(CTL(ID_STAR_LIST)), three2 = list_three_rows(CTL(ID_PLACE_LIST));
+        int sb = flow_height(g_star_btns, COUNT_OF(g_star_btns), iw), pb = flow_height(g_place_btns, COUNT_OF(g_place_btns), iw);
+        int room = h - (pad + gap + sb + gap + three + gap + S(2) + pb + gap + three2 + pad);
+        int ph = fold_height(pl, iw, room - fold_height(st, iw, 0));
+        int sh = fold_height(st, iw, room - ph);
+        y = pad + fold_mv(st, pad, pad, iw, sh) + gap;
+        y += flow(g_star_btns, COUNT_OF(g_star_btns), pad, y, iw) + gap;
+        int lists = h - y - pad - (gap + ph + S(2) + pb + gap);
+        part = lists * 38 / 100;
+        if (part > lists - three2) part = lists - three2;
+        if (part < three) part = three;
+        y += mv(CTL(ID_STAR_LIST), pad, y, iw, part) + gap;
+        y += fold_mv(pl, pad, y, iw, ph) + S(2);
+        y += flow(g_place_btns, COUNT_OF(g_place_btns), pad, y, iw) + gap;
+        mv(CTL(ID_PLACE_LIST), pad, y, iw, h - y - pad);
     }
-    y += mv(CTL(ID_ENC_STATE), pad, y, iw, part) + gap;
-    lv_fit_all(CTL(ID_ENC_STATE), 2);
-    y += mv(CTL(ID_ENC_LABEL), pad, y, iw, text_height(CTL(ID_ENC_LABEL), iw)) + S(2);
-    y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
-    mv(CTL(ID_ENC_LIST), pad, y, iw, h - y - pad);
+
+    /* Encryption: the table and the folders keep three rows each; in a
+     * low window the text at the top folds first, then the words over the
+     * folders (U82, U230). */
+    {
+        HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
+        int three = list_three_rows(el), need = enc_state_need(), state = list_three_rows(sl);
+        if (state > need) state = need;
+        int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
+        int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
+        int lh = fold_height(lb, iw, room - fold_height(in, iw, 0));
+        int ih = fold_height(in, iw, room - lh);
+        y = pad + fold_mv(in, pad, pad, iw, ih) + gap;
+        y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
+        /* The table as tall as its rows, within reason; the folders get the rest. */
+        int left = h - y - pad - (gap + lh + S(2) + eb2 + gap);
+        part = need;
+        if (part > left * 60 / 100) part = left * 60 / 100;
+        if (part < left * 30 / 100) part = left * 30 / 100;
+        if (part > left - three) part = left - three;
+        if (part < state) part = state;
+        y += mv(sl, pad, y, iw, part) + gap;
+        lv_fit_all(sl, 2);
+        y += fold_mv(lb, pad, y, iw, lh) + S(2);
+        y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
+        mv(el, pad, y, iw, h - y - pad);
+        /* The folder that Stop encrypting it... names is in sight (U230). */
+        int sel = ListView_GetNextItem(el, -1, LVNI_SELECTED);
+        if (sel >= 0) ListView_EnsureVisible(el, sel, FALSE);
+        static int hid;
+        if (!lv_sel_in_sight(el)) {
+            hid = 1;
+            EnableWindow(CTL(ID_ENC_REMOVE), FALSE);
+            EnableWindow(CTL(ID_ENC_SHOW), FALSE);
+        } else if (hid) {
+            hid = 0;
+            page_buttons_state();
+        }
+    }
 
     /* Restore: the plan and the list share what the label and the
      * buttons between them leave, so in a low window nothing lies over
      * anything (critique 0.21.0, 20). */
-    y = pad + mv(CTL(ID_REST_TEXT), pad, pad, iw, text_height(CTL(ID_REST_TEXT), iw)) + gap;
-    y += flow(g_rest_btns, COUNT_OF(g_rest_btns), pad, y, iw) + gap;
+    /* The list keeps three rows and the plan two lines; in a low window
+     * the text at the top folds first (U82). */
     {
-        int lab_h = text_height(CTL(ID_REST_LABEL), iw), b2_h = flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw);
-        int left = h - y - pad - gap - lab_h - S(2) - b2_h - gap, min_plan = font_h(g_font) * 2 + S(8);
+        HWND rt = CTL(ID_REST_TEXT), rl = CTL(ID_REST_LABEL);
+        int three = list_three_rows(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
+        int rb = flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw), b2_h = flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw);
+        int room = h - (pad + gap + rb + gap + min_plan + gap + S(2) + b2_h + gap + three + pad);
+        int lab_h = fold_height(rl, iw, room - fold_height(rt, iw, 0));
+        int th = fold_height(rt, iw, room - lab_h);
+        y = pad + fold_mv(rt, pad, pad, iw, th) + gap;
+        y += flow(g_rest_btns, COUNT_OF(g_rest_btns), pad, y, iw) + gap;
+        int left = h - y - pad - gap - lab_h - S(2) - b2_h - gap;
         if (left < 0) left = 0;
         part = left * 40 / 100;
+        if (part > left - three) part = left - three;
         if (part < min_plan) part = left < min_plan ? left : min_plan;
+        y += mv(CTL(ID_REST_PLAN), pad, y, iw, part) + gap;
+        y += fold_mv(rl, pad, y, iw, lab_h) + S(2);
     }
-    y += mv(CTL(ID_REST_PLAN), pad, y, iw, part) + gap;
-    y += mv(CTL(ID_REST_LABEL), pad, y, iw, text_height(CTL(ID_REST_LABEL), iw)) + S(2);
     y += flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw) + gap;
     mv(CTL(ID_REST_LIST), pad, y, iw, h - y - pad);
 
@@ -22338,6 +22724,27 @@ static void layout_pages(void)
      * shows pieces of the buttons where they were. */
     for (int i = 0; i < N_TABS; i++)
         if (g_page[i]) RedrawWindow(g_page[i], NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+/* The least height a page w wide needs for the lists on Starred files,
+ * Encryption and Restore to keep three rows each, their long texts folded
+ * to a line (as layout_pages lays them out). */
+static int pages_min_height(int w)
+{
+    if (!g_page[0]) return 0;
+    int pad = S(8), gap = S(6), iw = w - pad * 2, need = 0, n;
+    int line = font_h(g_font) + S(2);
+    n = pad + line + gap + flow_height(g_star_btns, COUNT_OF(g_star_btns), iw) + gap + list_three_rows(CTL(ID_STAR_LIST)) + gap + line + S(2) +
+        flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
+    if (n > need) need = n;
+    int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
+    n = pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line + S(2) +
+        flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
+    if (n > need) need = n;
+    n = pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + font_h(g_font) * 2 + S(8) + gap + line + S(2) +
+        flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw) + gap + list_three_rows(CTL(ID_REST_LIST)) + pad;
+    if (n > need) need = n;
+    return need;
 }
 
 /* The pages and their controls. The tree, search box, details and
@@ -22397,7 +22804,7 @@ static void create_pages(HWND hwnd)
     }
     page_text(TAB_LOCAL, ID_LOCAL_TEXT);
 
-    page_label(TAB_STARRED, ID_STAR_TEXT,
+    page_fold_label(TAB_STARRED, ID_STAR_TEXT,
                T(L"Starred files are backed up to your drives like every file, and also to the extra places below: a second, "
                L"secondary backup of the files that matter most, such as your Dropbox, OneDrive or Google Drive folder on this PC, "
                L"a network share or a folder on another disk. BRODALF only copies files into the folder; that folder's own app does "
@@ -22410,7 +22817,7 @@ static void create_pages(HWND hwnd)
         static const int widths[] = {300, 160, 70, 80, 120, 260};
         page_list(TAB_STARRED, ID_STAR_LIST, cols, widths, 6);
     }
-    page_label(TAB_STARRED, ID_PLACE_LABEL, T(L"Extra places"));
+    page_fold_label(TAB_STARRED, ID_PLACE_LABEL, T(L"Extra places"));
     page_button(TAB_STARRED, T(L"Add an extra place..."), ID_PLACE_ADD);
     page_button(TAB_STARRED, T(L"Back up starred files to it"), ID_PLACE_BACKUP);
     page_button(TAB_STARRED, T(L"Change its size limit..."), ID_PLACE_LIMIT);
@@ -22430,14 +22837,14 @@ static void create_pages(HWND hwnd)
     page_button(TAB_ENCRYPT, T(L"Save the recovery sheet to print..."), ID_ENC_SHEET);
     page_button(TAB_ENCRYPT, T(L"Set up an encrypted drive..."), ID_ENC_DRIVE);
     page_check(TAB_ENCRYPT, T(L"Encrypt the database file"), ID_ENC_CATALOG);
-    page_label(TAB_ENCRYPT, ID_ENC_INTRO, L"");
+    page_fold_label(TAB_ENCRYPT, ID_ENC_INTRO, L"");
     {
         static const wchar_t *cols[] = {N_(L"What"), N_(L"State"), N_(L"What it means")};
         static const int widths[] = {260, 160, 640};
         page_list(TAB_ENCRYPT, ID_ENC_STATE, cols, widths, 3);
         ListView_SetExtendedListViewStyle(CTL(ID_ENC_STATE), LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     }
-    page_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
+    page_fold_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
     page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Files"), ID_ENC_ADD);
     page_button(TAB_ENCRYPT, T(L"Choose a folder to encrypt..."), ID_ENC_PICK);
     page_button(TAB_ENCRYPT, T(L"Stop encrypting it..."), ID_ENC_REMOVE);
@@ -22449,7 +22856,7 @@ static void create_pages(HWND hwnd)
     }
 
     /* page_buttons_state adds what to do when nothing is selected. */
-    page_label(TAB_RESTORE, ID_REST_TEXT,
+    page_fold_label(TAB_RESTORE, ID_REST_TEXT,
                T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already "
                  L"where one would go is left alone and listed below, so you can compare the two."));
     page_primary(TAB_RESTORE, T(L"Restore what is selected in Files..."), ID_REST_SEL);
@@ -22457,7 +22864,7 @@ static void create_pages(HWND hwnd)
     page_button(TAB_RESTORE, T(L"Restore deleted files..."), ID_REST_DELETED);
     page_button(TAB_RESTORE, T(L"Continue the restore that waits for drives"), ID_REST_CONTINUE);
     page_text(TAB_RESTORE, ID_REST_PLAN);
-    page_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
+    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
     page_button(TAB_RESTORE, T(L"Open in Explorer"), ID_REST_OPEN);
     page_button(TAB_RESTORE, T(L"Show them in a window..."), ID_REST_TABLE);
     {
@@ -24079,7 +24486,8 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_ENC_CATALOG), has);
     SendMessageW(CTL(ID_ENC_CATALOG), BM_SETCHECK, bd_catalog_file_encrypted(g_cat) ? BST_CHECKED : BST_UNCHECKED, 0);
     EnableWindow(CTL(ID_ENC_ADD), r && en == 0);
-    int er = lv_selected(ID_ENC_LIST), has_enc = er >= 0 && er < g_enc_nrows;
+    /* Only for a folder in sight: Stop encrypting it... names it (U230). */
+    int er = lv_selected(ID_ENC_LIST), has_enc = er >= 0 && er < g_enc_nrows && lv_sel_in_sight(CTL(ID_ENC_LIST));
     EnableWindow(CTL(ID_ENC_REMOVE), has_enc);
     EnableWindow(CTL(ID_ENC_SHOW), has_enc);
 
@@ -24465,6 +24873,7 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             SetFocus(GetDlgItem(dlg, IDC_PLACE_LABEL));
             SendDlgItemMessageW(dlg, IDC_PLACE_LABEL, EM_SETSEL, 0, -1);
         }
+        fit_dialog_text(dlg); /* the German words over the description were cut (U92) */
         return FALSE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_PLACE_ENCRYPT) {
@@ -28479,6 +28888,14 @@ static void layout(void)
         }
     }
     int log_h = g_log_open ? S(g_log_h ? g_log_h : 110) : 0, want = S(340), hh = 0, wh = 0, body_h = 0;
+    /* What the tabs need for their lists to keep three rows (U82): the tab
+     * control's own height over a page's. */
+    int tabs_need = 0;
+    if (g_tabs) {
+        RECT tr = {0, 0, hw, S(400)};
+        TabCtrl_AdjustRect(g_tabs, FALSE, &tr);
+        tabs_need = pages_min_height(tr.right - tr.left) + S(400) - (tr.bottom - tr.top);
+    }
     g_hd_small = h < S(690);
     /* Then, still too low for the lists to show several rows, the warnings
      * fold into their line and the job panel takes less room (critique
@@ -28504,7 +28921,9 @@ static void layout(void)
         /* From the folded warnings on, what an open log can give up (below)
          * counts before the bars fold. */
         int give = pass >= 2 && log_h > S(56) ? log_h - S(56) : 0;
-        if (body_h + give >= (g_hd_compact ? S(260) : want)) break;
+        int target = g_hd_compact ? S(260) : want;
+        if (target < tabs_need) target = tabs_need;
+        if (body_h + give >= target) break;
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
@@ -28526,6 +28945,7 @@ static void layout(void)
     /* Then the log gives up some of its height: down to what the tabs
      * need, or, when the user dragged it, down to a little. */
     int need = g_log_h ? S(120) : want;
+    if (need < tabs_need) need = tabs_need;
     if (log_h && body_h < need) {
         int take = need - body_h;
         if (take > log_h - S(56)) take = log_h - S(56);
@@ -29338,6 +29758,9 @@ static void create_children(HWND hwnd)
         SendMessageW(g_tip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 30000);
         add_tip(g_stop);
         add_tip(g_readback);
+        /* A tab's long text, when a low window folds it (U82). */
+        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_REST_TEXT, ID_REST_LABEL};
+        for (int i = 0; i < (int)COUNT_OF(folds); i++) add_tip(CTL(folds[i]));
     }
 }
 
@@ -29755,7 +30178,15 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * the tabs still have a few rows (critique 0.22.0, 15). */
         MINMAXINFO *mm = (MINMAXINFO *)lp;
         mm->ptMinTrackSize.x = S(600);
-        mm->ptMinTrackSize.y = S(580);
+        /* As low as the Encryption tab's two lists still show three rows
+         * each, with its texts folded to a line and the header folded
+         * (U82); never more than the screen has. */
+        mm->ptMinTrackSize.y = S(730);
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) && mi.rcWork.bottom - mi.rcWork.top < mm->ptMinTrackSize.y)
+            mm->ptMinTrackSize.y = mi.rcWork.bottom - mi.rcWork.top < S(580) ? S(580) : mi.rcWork.bottom - mi.rcWork.top;
         return 0;
     }
     case WM_COMMAND:
@@ -29878,6 +30309,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     swprintf(g_tip_text, 4096, L"%ls", T(L"Stop the running job. What was done until then is kept."));
                 } else if (h == g_readback) {
                     swprintf(g_tip_text, 4096, L"%ls", g_readback_tip);
+                } else if (GetDlgCtrlID(h) >= ID_PAGE_FIRST && GetDlgCtrlID(h) < ID_PAGE_LAST && GetWindowLongPtrW(h, GWLP_USERDATA) == 1 &&
+                           (GetWindowLongW(h, GWL_STYLE) & SS_TYPEMASK) == SS_OWNERDRAW) {
+                    GetWindowTextW(h, g_tip_text, 4096); /* a folded text, whole */
                 }
                 di->lpszText = g_tip_text;
             }
@@ -30271,6 +30705,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
                     g_asked_letters &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask; /* plugged in again: asked again */
                 }
+                /* A root's folder there again: no longer "cannot be found" (U191). */
+                if (wp == DBT_DEVICEARRIVAL && (((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters)) roots_back_now();
                 job *dj = new_job(JOB_DRIVES);
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;

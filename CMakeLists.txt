@@ -460,6 +460,10 @@ if(BRODALF_BUILD_TESTS)
             # pass (round 2) fixed.
             add_test(NAME gui_text_023l
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_023l.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's screens that family K of the 0.23.0 pass
+            # (round 2) fixed: lists at the smallest size, sized buttons.
+            add_test(NAME gui_layout_023k
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_layout_023k.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

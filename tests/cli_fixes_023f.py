@@ -224,6 +224,28 @@ if want("U29"):
     expect(None, "U29: restore-version", "restore-version", cat, "R", "a.txt", "1", out, out=step)
     expect(0, "U29: restore with --drive", "restore", cat, out, "--root", "R", "--drive", red, out="1 restored")
 
+# ---- U30: a damaged copy of an older version: no rewrite promised, counted apart, can be accepted -----
+if want("U30"):
+    base, src, cat, (red,) = setup("u30", {"a.txt": "version one " * 40})
+    expect(0, "U30: back up v1", "backup", cat, red)
+    write(os.path.join(src, "a.txt"), "version two " * 40)
+    expect(0, "U30: scan v2", "scan", cat)
+    expect(0, "U30: back up v2", "backup", cat, red)
+    o, _ = expect(0, "U30: versions", "versions", cat, "R/a.txt", "--json")
+    v1 = [c for c in json.loads(o) if c["version"] == 1][0]
+    hits = glob.glob(os.path.join(red, "BRODALF", "*", v1["path_on_drive"]))
+    if not hits:
+        bad("U30: v1's copy not found on the drive")
+    else:
+        with open(hits[0], "r+b") as f:
+            f.write(b"XXXX")
+        o, e = expect(None, "U30: check", "check", cat, red, any_=["1 copy of older versions", "--accept-old"],
+                      no_any="the next backup to this drive writes it again")
+        expect(0, "U30: backup after", "backup", cat, red)
+        expect(None, "U30: status after the backup", "status", cat, out="  older:", no_out="  problems:      1 copy missing or damaged")
+        expect(0, "U30: accept", "check", cat, "Red", "--accept-old", out="no longer listed")
+        expect(None, "U30: status after accepting", "status", cat, no_out=["  older:", "missing or damaged"])
+
 
 if failures:
     print("%d failure(s)" % len(failures))

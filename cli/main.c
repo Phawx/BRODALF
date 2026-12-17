@@ -254,6 +254,8 @@ static const char g_usage_text[] =
          "  pending  <database> [drive] [--all]        what the next backup copies: to that drive, or every file short\n"
          "                                             of the copies you want (first 50; --all for all)\n"
          "  check    <database> <drive>                read every copy on the drive back and check it\n"
+         "  check    <database> <drive> --accept-old   stop listing its damaged or missing copies of older versions\n"
+         "                                             (no backup writes those again)\n"
          "  verify   <database> <drive> [--days N]     read back only copies not read back in N days\n"
          "  verify   <database> <drive> --unread       read back only copies never read back since they were written\n"
          "  compress <database> <drive> [on|off]       Windows' own file compression for BRODALF's folder on the drive:\n"
@@ -513,7 +515,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"changed", "--id"},
     {"backup", "--plugged --parallel --shadow-copy --accept-changes --scan --id"},
     {"pending", "--all --id"},
-    {"check", "--id"},
+    {"check", "--id --accept-old"},
     {"verify", "--days --unread --id"},
     {"compress", "--id"},
     {"at-risk", "--root --source --all"},
@@ -4339,8 +4341,16 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),
                m->label);
-    if (st.copies_bad > st.copies_wiped)
-        printf("  problems:      %s missing or damaged when last checked\n", count_of(st.copies_bad - st.copies_wiped, "copy", "copies"));
+    if (st.copies_bad > st.copies_wiped + st.copies_bad_old)
+        printf("  problems:      %s missing or damaged when last checked\n",
+               count_of(st.copies_bad - st.copies_wiped - st.copies_bad_old, "copy", "copies"));
+    /* Of older versions: no backup writes them again (U30). */
+    if (st.copies_bad_old)
+        printf(CATF("  older:         %s of older versions (or of deleted files) missing or damaged when last checked:\n"
+               "                 no backup writes them again; %lld of them %s a good copy on another drive. To stop\n"
+               "                 listing them: brodalf-cli check <database> \"%s\" --accept-old\n"),
+               count_of(st.copies_bad_old, "copy", "copies"), (long long)st.copies_bad_old_elsewhere,
+               st.copies_bad_old_elsewhere == 1 ? "has" : "have", m->label);
     if (st.copies_wiped)
         printf("  wiped:         %s went with the wipe; the next backup copies %s files to it again\n",
                count_of(st.copies_wiped, "old copy", "old copies"), st.copies_wiped == 1 ? "its" : "their");
@@ -8415,6 +8425,29 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;
+        /* Damaged copies of older versions accepted: nothing is read, and
+         * the drive need not be plugged in (U30). */
+        if (strcmp(cmd, "check") == 0 && has_flag(argc, argv, "--accept-old")) {
+            if (npos < 1) { usage(); close_cat(cat); return 1; }
+            int64_t id = media_id_by_label(cat, pos[0]);
+            if (!id) { close_cat(cat); return 1; }
+            int64_t n = 0;
+            if (bd_media_accept_old_bad(cat, id, &n) != BD_OK) return die(cat, "cannot accept them");
+            if (g_json) {
+                J_OBJ(NULL);
+                j_int("accepted", n);
+                J_END();
+            } else if (n) {
+                printf("%s of older versions (or of deleted files) on \"%s\" no longer listed as %s; %s stay%s as %s %s\n",
+                       count_of(n, "damaged or missing copy", "damaged or missing copies"), pos[0], n == 1 ? "a problem" : "problems",
+                       n == 1 ? "it" : "they", n == 1 ? "s" : "", n == 1 ? "it" : "they", n == 1 ? "is" : "are");
+            } else {
+                printf("\"%s\" has no damaged or missing copies of older versions to accept\n", pos[0]);
+            }
+            if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+            close_cat(cat);
+            return 0;
+        }
         if (strcmp(cmd, "backup") != 0) {
             if (npos < 1) { usage(); close_cat(cat); return 1; }
             bd_status cs = connect_target(cat, pos[0], &media_id);
@@ -8477,10 +8510,30 @@ static int run(int argc, char **argv)
                 if (cs.skipped)
                     printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
                            "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
-                if (cs.missing || cs.bad)
+                /* Only the files as they are now are backed up: a copy of an
+                 * older version is never written again (U30). */
+                bd_media_status ms;
+                memset(&ms, 0, sizeof(ms));
+                bd_media_status_get(cat, media_id, &ms);
+                int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
+                if (cur)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
-                           cs.missing + cs.bad == 1 ? "that copy" : "those copies", cs.missing + cs.bad == 1 ? "s" : "",
-                           cs.missing + cs.bad == 1 ? "it" : "them");
+                           old ? (cur == 1 ? "1 of them, of a file as it is now," : "those of files as they are now")
+                               : cur == 1 ? "that copy" : "those copies",
+                           cur == 1 ? "s" : "", cur == 1 ? "it" : "them");
+                if (old) {
+                    int64_t else_ = ms.copies_bad_old_elsewhere < old ? ms.copies_bad_old_elsewhere : old;
+                    char how[200];
+                    if (old == 1) snprintf(how, sizeof(how), else_ ? "its version has a good copy on another drive"
+                                                                   : "no other drive has a good copy of its version");
+                    else snprintf(how, sizeof(how), "%lld of their versions %s a good copy on another drive", (long long)else_,
+                                  else_ == 1 ? "has" : "have");
+                    printf(CATF("%s of older versions (or of deleted files) no longer count%s, and no backup writes %s again\n"
+                           "(only the files as they are now are backed up); %s. To stop listing %s as %s:\n"
+                           "  brodalf-cli check <database> \"%s\" --accept-old\n"),
+                           count_of(old, "copy", "copies"), old == 1 ? "s" : "", old == 1 ? "it" : "them", how,
+                           old == 1 ? "it" : "them", old == 1 ? "a problem" : "problems", label_of(cat, media_id));
+                }
                 if (!verify && cs.leftovers) {
                     char size[32];
                     human_bytes(cs.leftover_bytes, size, sizeof(size));

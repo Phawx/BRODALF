@@ -2188,7 +2188,20 @@ typedef struct {
     int64_t copies_wiped;
     int64_t wiped_ms;           /* when it was last set up again as wiped; 0 never. last_check_ms
                                    counts only checks since then */
+    /* Of copies_bad, not of copies_wiped: copies of older versions or of
+     * deleted files, which no backup writes again (only the files as they
+     * are now are backed up), and of those, the ones whose version has a
+     * good copy on another drive that counts. Copies the user accepted
+     * (bd_media_accept_old_bad) are in neither, nor in copies_bad. */
+    int64_t copies_bad_old;
+    int64_t copies_bad_old_elsewhere;
 } bd_media_status;
+
+/* The damaged or missing copies of older versions (or of deleted files) on
+ * the drive, which no backup writes again: no longer listed as a problem
+ * (bd_media_status.copies_bad). The copies stay as they are on the drive
+ * and in the database. *accepted: how many (may be NULL). */
+bd_status bd_media_accept_old_bad(bd_catalog *cat, int64_t media_id, int64_t *accepted);
 
 bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out);
 

@@ -3522,7 +3522,7 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD };
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
@@ -4827,6 +4827,52 @@ static int restore_from_cb(void *ctx, const bd_restore_step *st)
 }
 
 /* The progress title names the drive a check or a test is on. */
+/* Copies found damaged or missing that a backup writes again: those of
+ * files as they are now. A copy of an older version (or of a deleted
+ * file) is never written again (U30). */
+static int64_t bad_now(const bd_media_status *ms)
+{
+    int64_t n = ms->copies_bad - ms->copies_bad_old;
+    return n > 0 ? n : 0;
+}
+
+/* What happens to the copies a check found damaged or missing on a drive:
+ * the words after its summary (U30). */
+static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    if (found <= 0 || !g_cat) return out;
+    bd_media_status ms;
+    memset(&ms, 0, sizeof(ms));
+    bd_media_status_get(g_cat, media_id, &ms);
+    int64_t old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
+    if (old <= 0) {
+        swprintf(out, cap, L"%ls", T(L" The next backup to this drive writes them again."));
+        return out;
+    }
+    if (cur > 0)
+        swprintf(out, cap, TN(cur, L" The next backup to this drive writes %lld of them again, of a file as it is now.",
+                              L" The next backup to this drive writes %lld of them again, of files as they are now."),
+                 (long long)cur);
+    size_t len = wcslen(out);
+    int64_t else_ = ms.copies_bad_old_elsewhere < old ? ms.copies_bad_old_elsewhere : old;
+    swprintf(out + len, cap - len,
+             TN(old, L" %lld is of an older version (or of a deleted file): only files as they are now are backed up, so no backup "
+                     L"writes it again.",
+                L" %lld are of older versions (or of deleted files): only files as they are now are backed up, so no backup "
+                L"writes them again."),
+             (long long)old);
+    len = wcslen(out);
+    if (old == 1)
+        swprintf(out + len, cap - len, L" %ls", else_ ? T(L"Another drive has a good copy of its version.")
+                                                       : T(L"No other drive has a good copy of its version."));
+    else
+        swprintf(out + len, cap - len, TN(else_, L" %lld of their versions has a good copy on another drive.",
+                                          L" %lld of their versions have a good copy on another drive."),
+                 (long long)else_);
+    return out;
+}
+
 static void job_dest_drive(const wchar_t *fmt, int64_t id)
 {
     wchar_t name[600];
@@ -5692,6 +5738,7 @@ static DWORD WINAPI worker(LPVOID arg)
     }
     case JOB_VERIFY: {
         bd_check_stats cs;
+        wchar_t note[600];
         memset(&cs, 0, sizeof(cs));
         int days = bd_option_get(g_cat, "verify_days");
         job_dest_drive(T(L"Checking copies on %ls"), j->media_id);
@@ -5705,7 +5752,7 @@ static DWORD WINAPI worker(LPVOID arg)
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
                                            L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
                      name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
-                     cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
+                     rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
             wchar_t name[600];
@@ -5716,14 +5763,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
                                                L"Checked what was just written to %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
                          name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
-                         cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
+                         rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (cs.rehashed == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy on the drive was checked within the last %d days."), days);
         else
             swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
                                            L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
                      (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
-                     cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
+                     rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -5732,6 +5779,7 @@ static DWORD WINAPI worker(LPVOID arg)
     }
     case JOB_CHECK: {
         bd_check_stats cs;
+        wchar_t note[600];
         memset(&cs, 0, sizeof(cs));
         job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
@@ -5739,7 +5787,7 @@ static DWORD WINAPI worker(LPVOID arg)
         swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
                                      L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
                  (long long)cs.copies, (long long)cs.ok, (long long)cs.bad,
-                 (long long)cs.missing, cs.bad || cs.missing ? T(L" The next backup to this drive writes them again.") : L"");
+                 (long long)cs.missing, rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -9498,11 +9546,17 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              indent, when, job_end_words(ms.last_check_status, ms.last_check_ms));
     } else
         wadd(t, T(L"%ls    Its copies were never checked (Check drive...)\r\n"), indent);
-    if (ms.copies_bad)
-        wadd(t, TN(ms.copies_bad, L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
+    if (bad_now(&ms))
+        wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
                       L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
              indent,
-             (long long)ms.copies_bad);
+             (long long)bad_now(&ms));
+    if (ms.copies_bad_old)
+        wadd(t, TN(ms.copies_bad_old, L"%ls    %lld copy of an older version (or of a deleted file) was missing or damaged when last checked: "
+                                      L"no backup writes it again\r\n",
+                      L"%ls    %lld copies of older versions (or of deleted files) were missing or damaged when last checked: "
+                      L"no backup writes them again\r\n"),
+             indent, (long long)ms.copies_bad_old);
     if (ms.copies_never_read)
         wadd(t, TN(ms.copies_never_read, L"%ls    %lld copy was never checked since it was written (Check drive...)\r\n",
                       L"%ls    %lld copies were never checked since they were written (Check drive...)\r\n"),
@@ -9705,10 +9759,17 @@ static void drive_form(HWND lv, const drive_snap *d)
                        job_end_words(ms.last_check_status, ms.last_check_ms));
             } else
                 kv_row(lv, KV_FACT, T(L"Last check"), L"%ls", T(L"Never: Check drive... checks its copies"));
-            if (ms.copies_bad)
-                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(ms.copies_bad, L"%lld copy when last checked: the next backup to it writes it again",
+            if (bad_now(&ms))
+                kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last checked: the next backup to it writes it again",
                                                                   L"%lld copies when last checked: the next backup to it writes them again"),
-                       (long long)ms.copies_bad);
+                       (long long)bad_now(&ms));
+            if (ms.copies_bad_old)
+                kv_row(lv, KV_FACT, T(L"Older versions"),
+                       TN(ms.copies_bad_old, L"%lld copy damaged or missing when last checked: no backup writes it again (Check drive... "
+                                             L"offers to stop listing it)",
+                          L"%lld copies damaged or missing when last checked: no backup writes them again (Check drive... "
+                          L"offers to stop listing them)"),
+                       (long long)ms.copies_bad_old);
             if (ms.copies_never_read)
                 kv_row(lv, KV_FACT, T(L"Never checked"), TN(ms.copies_never_read, L"%lld copy, since it was written", L"%lld copies, since they were written"),
                        (long long)ms.copies_never_read);
@@ -10940,7 +11001,7 @@ static void table_drives(HWND lv)
             swprintf(probs, 160, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"marked broken: its copies no longer count")
                                                                            : T(L"marked lost: its copies no longer count"));
         } else {
-            if (ms.copies_bad) swprintf(probs, 160, T(L"%lld missing or damaged"), (long long)ms.copies_bad);
+            if (bad_now(&ms)) swprintf(probs, 160, T(L"%lld missing or damaged"), (long long)bad_now(&ms));
             if (ms.copies_never_read) {
                 size_t len = wcslen(probs);
                 swprintf(probs + len, 160 - len, T(L"%ls%lld never checked"), len ? L", " : L"", (long long)ms.copies_never_read);
@@ -11255,7 +11316,10 @@ static int repair_button_text(int64_t id, wchar_t *out, size_t cap)
     if (!id || !g_cat) return 0;
     drive_list dl = load_drive(id, 0);
     const drive_snap *d = find_drive(&dl, id);
-    if (d && d->connected && !d->lost_ms && !test_holds(d)) {
+    bd_media_status ms;
+    memset(&ms, 0, sizeof(ms));
+    /* Only copies of files as they are now are written again (U30). */
+    if (d && d->connected && !d->lost_ms && !test_holds(d) && bd_media_status_get(g_cat, id, &ms) == BD_OK && bad_now(&ms) > 0) {
         wchar_t *w = widen(d->label);
         swprintf(out, cap, T(L"Back up to %ls now to repair them"), w ? w : L"");
         free(w);
@@ -11577,13 +11641,53 @@ static int job_drive_gone(const job *j)
     return gone;
 }
 
+/* Damaged or missing copies of older versions on a drive: no backup
+ * writes them again, so they are listed as problems until accepted (U30). */
+static int64_t old_bad_on(int64_t media_id)
+{
+    bd_media_status ms;
+    memset(&ms, 0, sizeof(ms));
+    if (!g_cat || !media_id || bd_media_status_get(g_cat, media_id, &ms) != BD_OK) return 0;
+    return ms.copies_bad_old;
+}
+
+static void accept_old_ui(int64_t media_id)
+{
+    int64_t n = old_bad_on(media_id), accepted = 0;
+    if (n <= 0) return;
+    wchar_t name[600], msg[1600];
+    media_name(media_id, name, 600);
+    swprintf(msg, 1600,
+             TN(n, L"%lld copy on %ls of an older version (or of a deleted file) was damaged or missing when last checked. Only files as they "
+                   L"are now are backed up, so no backup writes it again.\n\nStop listing it as a problem? It stays as it is on the drive; "
+                   L"nothing is deleted.",
+                L"%lld copies on %ls of older versions (or of deleted files) were damaged or missing when last checked. Only files as they "
+                L"are now are backed up, so no backup writes them again.\n\nStop listing them as problems? They stay as they are on the "
+                L"drive; nothing is deleted."),
+             (long long)n, name);
+    if (ask_verbs(g_main, msg, MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2, T(L"Stop listing them"), T(L"Keep listing them")) != IDYES) return;
+    if (bd_media_accept_old_bad(g_cat, media_id, &accepted) != BD_OK) {
+        MessageBoxW(g_main, T(L"BRODALF could not save that in the database."), APP_NAME, MB_ICONWARNING);
+        return;
+    }
+    wchar_t line[900];
+    swprintf(line, 900, TN(accepted, L"%lld damaged or missing copy of an older version on %ls is no longer listed as a problem.",
+                           L"%lld damaged or missing copies of older versions on %ls are no longer listed as problems."),
+             (long long)accepted, name);
+    save_decision(line);
+    update_drives_label();
+    show_detail();
+}
+
 /* A job that had problems no question after it is about: say so, with a
  * way to see each one. */
 static void show_job_problems(const job *j, const wchar_t *headline)
 {
     wchar_t repair[200];
     int repairs = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && repair_button_text(j->media_id, repair, 200);
-    TASKDIALOG_BUTTON b[2] = {{650, T(L"Show what went wrong")}, {651, repair}};
+    int olds = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && old_bad_on(j->media_id) > 0;
+    TASKDIALOG_BUTTON b[3] = {{650, T(L"Show what went wrong")}, {651, repair}, {652, T(L"Stop listing the older ones")}};
+    if (!repairs) b[1] = b[2];
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -11595,13 +11699,17 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszMainInstruction = headline;
     tc.pszContent = j->summary;
-    tc.cButtons = repairs ? 2 : 1;
+    tc.cButtons = 1 + repairs + olds;
     tc.pButtons = b;
     tc.nDefaultButton = 650;
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 651) {
         drive_action(j->media_id, 0);
+        return;
+    }
+    if (pressed == 652) {
+        accept_old_ui(j->media_id);
         return;
     }
     if (pressed != 650) return;
@@ -21575,8 +21683,8 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     format_bytes(d->bytes_held, a, 96);
     swprintf(b, 96, TN(d->copies, L"%lld copy", L"%lld copies"), (long long)d->copies);
     swprintf(v->copies, 96, L"%ls \x00B7 %ls", b, a);
-    if (g && g->has_ms && g->ms.copies_bad > 0) {
-        swprintf(v->copies2, 96, T(L"%lld missing or damaged"), (long long)g->ms.copies_bad);
+    if (g && g->has_ms && bad_now(&g->ms) > 0) {
+        swprintf(v->copies2, 96, T(L"%lld missing or damaged"), (long long)bad_now(&g->ms));
         v->copies2_tone = TONE_BAD;
     }
 
@@ -23780,9 +23888,9 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         swprintf(c->chip, 120, L"%ls", T(L"Health warning"));
         return;
     }
-    if (g && g->has_ms && g->ms.copies_bad > 0) {
+    if (g && g->has_ms && bad_now(&g->ms) > 0) {
         c->tone = TONE_BAD;
-        swprintf(c->chip, 120, TN(g->ms.copies_bad, L"%lld bad copy", L"%lld bad copies"), (long long)g->ms.copies_bad);
+        swprintf(c->chip, 120, TN(bad_now(&g->ms), L"%lld bad copy", L"%lld bad copies"), (long long)bad_now(&g->ms));
         return;
     }
     if (!d->connected) {
@@ -26329,6 +26437,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
             g_jp_act[1] = JA_BACKUP;
             g_jp_arg[1] = j->media_id;
             SetWindowTextW(g_jp_btn[1], repair);
+        } else if ((j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && old_bad_on(j->media_id) > 0) {
+            /* Only older versions: nothing to repair, they can be accepted (U30). */
+            g_jp_act[1] = JA_ACCEPT_OLD;
+            g_jp_arg[1] = j->media_id;
+            SetWindowTextW(g_jp_btn[1], T(L"Stop listing the older ones"));
         }
     } else {
         g_jp_state = JP_OK;
@@ -26420,6 +26533,9 @@ static void jp_action(int k)
     case JA_CONFLICTS: cmd_table(TABLE_CONFLICTS); break;
     case JA_BACKUP:
         if (g_cat && g_jp_arg[k]) drive_action(g_jp_arg[k], 0);
+        break;
+    case JA_ACCEPT_OLD:
+        if (g_cat && g_jp_arg[k]) accept_old_ui(g_jp_arg[k]);
         break;
     case JA_BACKUP_AGAIN:
         if (g_cat && g_jp_arg[k]) {

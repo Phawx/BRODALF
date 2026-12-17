@@ -114,6 +114,31 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         if (out->copies_wiped > out->copies_bad) out->copies_wiped = out->copies_bad;
     }
 
+    /* Bad copies no backup writes again: of older versions or of deleted
+     * files (full pass 0.23.0, U30). Those the user accepted are left out
+     * of copies_bad too. */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COALESCE(SUM(a.copy_id IS NULL),0), COALESCE(SUM(a.copy_id IS NULL AND EXISTS("
+                           "   SELECT 1 FROM copies g WHERE g.version_id=c.version_id AND g.state='ok' AND g.media_id<>c.media_id"
+                           "   AND " BD_SQL_USABLE("g") " AND g.media_id NOT IN (SELECT id FROM media WHERE secondary=1))),0),"
+                           " COALESCE(SUM(a.copy_id IS NOT NULL),0)"
+                           " FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                           " LEFT JOIN copies_accepted a ON a.copy_id=c.id"
+                           " WHERE c.media_id=?1 AND c.state<>'ok' AND (v.id IS NOT n.current_version_id OR n.deleted=1)"
+                           " AND NOT (?2>0 AND c.state='missing' AND COALESCE(c.last_quick_check_ms,0)<=?2"
+                           "          AND COALESCE(c.last_full_check_ms,0)<=?2)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count the copies on the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, out->wiped_ms);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->copies_bad_old = sqlite3_column_int64(q, 0);
+        out->copies_bad_old_elsewhere = sqlite3_column_int64(q, 1);
+        out->copies_bad -= sqlite3_column_int64(q, 2);
+        if (out->copies_bad < 0) out->copies_bad = 0;
+    }
+    sqlite3_finalize(q);
+
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT finished_ms, kind, status FROM jobs WHERE media_id=?1 AND finished_ms IS NOT NULL"
                            " AND kind IN ('check','quick check','full check','read back') AND finished_ms>=?2"
@@ -153,6 +178,27 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         free(dc.path);
     }
     free(root);
+    return BD_OK;
+}
+
+bd_status bd_media_accept_old_bad(bd_catalog *cat, int64_t media_id, int64_t *accepted)
+{
+    if (accepted) *accepted = 0;
+    if (!cat || !cat->db) return BD_ERR_INVALID;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "INSERT OR IGNORE INTO copies_accepted(copy_id, accepted_ms)"
+                           " SELECT c.id, ?2 FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                           " WHERE c.media_id=?1 AND c.state<>'ok' AND (v.id IS NOT n.current_version_id OR n.deleted=1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "accept the damaged copies of older versions");
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, bd_now_ms());
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    if (rc != SQLITE_DONE) return bd_fail_db(cat, "accept the damaged copies of older versions");
+    if (accepted) *accepted = sqlite3_changes(cat->db);
+    bd_catalog_mark_changed(cat);
     return BD_OK;
 }
 

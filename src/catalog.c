@@ -240,6 +240,13 @@ static const char *SCHEMA_SQL =
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
     "  read_ms INTEGER NOT NULL, volume_serial TEXT, disk_tag TEXT);"
+    /* Damaged or missing copies of older versions (or of deleted files),
+     * which no backup writes again, that the user said to stop listing
+     * (bd_media_accept_old_bad). Earlier versions of BRODALF do not know
+     * this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS copies_accepted("
+    "  copy_id INTEGER PRIMARY KEY REFERENCES copies(id) ON DELETE CASCADE,"
+    "  accepted_ms INTEGER NOT NULL);"
     /* Files whose contents changed while a backup copied them, and how
      * often, across runs: twice is a file another program keeps writing
      * (backup.c). Earlier versions of BRODALF do not know this table and

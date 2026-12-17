@@ -3465,6 +3465,8 @@ typedef struct {
     int tone, connected, lost, secondary, encrypted;
     int no_room; /* plugged in, with files to back up, and nothing fits on it (critique 0.21.0, 2) */
     int same_disk; /* set up after another drive on its disk: its copies count with that one's (critique 0.22.0, 4) */
+    int uncounted; /* its copies, or some of them, do not count (bd_media_info.uncounted): never a green tick (U167) */
+    int roots_unread; /* "up to date" only for what the last scan could read: a backup root was not (U174) */
     int64_t total, freeb, held;
 } hd_card;
 
@@ -3581,6 +3583,7 @@ static int g_split_drag, g_split_y0, g_split_h0, g_log_cur;
 static HFONT g_font_semi, g_font_title;
 
 static void header_refresh(void);
+static void jp_refresh_actions(void);
 static void header_layout(void);
 static void warn_layout(void);
 static void warn_tooltips(void);
@@ -5126,9 +5129,11 @@ static int connected_drive_cb(void *ctx, const bd_media_info *m)
 }
 
 /* Backup drives plugged in and counted (not extra places, not marked lost). */
+/* Backup drives plugged in: [0] those that count, [1] those marked lost
+ * or broken (critique 0.23.0, U171). */
 static int count_plugged_cb(void *ctx, const bd_media_info *m)
 {
-    if (m->connected && !m->secondary && !m->lost_ms && strcmp(m->kind, "drive") == 0) ++*(int *)ctx;
+    if (m->connected && !m->secondary && strcmp(m->kind, "drive") == 0) ++((int *)ctx)[m->lost_ms ? 1 : 0];
     return 0;
 }
 
@@ -5225,9 +5230,15 @@ static void run_drives(job *j)
     for (int i = 0; i < after.n && j->n_new < 16; i++)
         if (!id_in(&before, after.ids[i])) j->new_ids[j->n_new++] = after.ids[i];
     (void)found;
-    int plugged = 0;
-    bd_list_media_light(g_cat, count_plugged_cb, &plugged);
-    if (!plugged && j->n_other)
+    int counts[2] = {0, 0}, plugged;
+    bd_list_media_light(g_cat, count_plugged_cb, counts);
+    plugged = counts[0];
+    if (!plugged && counts[1])
+        /* Plugged in, but marked lost or broken: not "No backup drive". */
+        swprintf(j->summary, SUMMARY_LEN, TN(counts[1], L"%d backup drive is plugged in, marked lost or broken.",
+                                             L"%d backup drives are plugged in, marked lost or broken."),
+                 counts[1]);
+    else if (!plugged && j->n_other)
         /* A new disk, asked about next: not "No backup drive" (critique 0.21.0, 27). */
         swprintf(j->summary, SUMMARY_LEN, TN(j->n_other, L"%d disk that is not a backup drive yet is plugged in.",
                                              L"%d disks that are not backup drives yet are plugged in."),
@@ -8562,6 +8573,12 @@ typedef struct figures {
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
+    /* Files short of the goal in backup roots a backup leaves out (a root
+     * waiting for its disk, say): no drive can help them until the root is
+     * back (bd_risk_roots_away); the first such root, its path and why. */
+    int64_t away_files;
+    int away_roots, away_why;
+    wchar_t away_name[200], away_path[400];
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
     int64_t sealed_keyless; /* keyless: copies sealed one by one (encrypted folders) or on encrypted extra places */
@@ -8597,13 +8614,39 @@ static int count_damaged_cb(void *ctx, const bd_damaged_info *d)
 
 /* On the worker thread: the backup roots, those the last scan could not
  * find, and when they were last scanned. */
+static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int64_t bytes)
+{
+    (void)bytes;
+    figures *f = ctx;
+    if (files <= 0) return 0;
+    if (f->away_roots++ == 0) {
+        wchar_t *w = widen(r->name ? r->name : ""), *p = widen(r->path ? r->path : "");
+        swprintf(f->away_name, 200, L"%ls", w ? w : L"");
+        swprintf(f->away_path, 400, L"%ls", p ? p : L"");
+        f->away_why = (int)r->why;
+        free(w);
+        free(p);
+    }
+    return 0;
+}
+
 static int fig_source_cb(void *ctx, const bd_source_info *s)
 {
     figures *f = ctx;
     if (!s->active) return 0;
     f->n_roots++;
     if (s->last_scan_ms > f->last_scan_ms) f->last_scan_ms = s->last_scan_ms;
-    if (s->missing && s->wait_for_disk && !s->files_gone) f->n_waiting++;
+    int back = 0;
+    if (s->missing && !s->files_gone && s->path) {
+        /* Its disk came back since the scan: no longer "cannot be found";
+         * the verdict says to scan it (critique 0.23.0, U191). */
+        wchar_t *p = widen(s->path);
+        DWORD a = p ? GetFileAttributesW(p) : INVALID_FILE_ATTRIBUTES;
+        back = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
+        free(p);
+    }
+    if (back) {
+    } else if (s->missing && s->wait_for_disk && !s->files_gone) f->n_waiting++;
     else if (s->missing) {
         if (f->n_missing < 4) {
             wchar_t *w = widen(s->name ? s->name : "");
@@ -8735,6 +8778,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
     }
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
+    if (f->has_risk && f->risk.files_at_risk > 0) bd_risk_roots_away(g_cat, fig_away_cb, f, &f->away_files);
     /* What fits, and what helps the files at risk: for the drive the
      * verdict names (critique 0.22.0, 3) and the Back up menu. Read only
      * when there are files at risk or not everything fits. */
@@ -8857,6 +8901,11 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
 {
     wchar_t when[64], a[64], b[64];
     if (strcmp(d->kind, "drive") != 0) return; /* a cloud account from an earlier version: the heading says so */
+    wchar_t cbuf[400];
+    /* Said whether or not the hardware was read: Wine and many USB bridges
+     * say nothing about the disk (critique 0.23.0, U167). */
+    const wchar_t *counts = count_note(d, cbuf, 400);
+    if (counts) wadd(t, L"%ls%ls\r\n", indent, counts);
     if (!d->has_hw) {
         wadd(t, T(L"%lsNo hardware details yet; they are read the next time the drive is plugged in.\r\n"), indent);
         return;
@@ -8893,9 +8942,6 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
     if (*note) wadd(t, L"%ls(%ls)\r\n", indent, note);
     const wchar_t *advice = replace_advice(d);
     if (advice) wadd(t, L"%ls%ls\r\n", indent, advice);
-    wchar_t cbuf[400];
-    const wchar_t *counts = count_note(d, cbuf, 400);
-    if (counts) wadd(t, L"%ls%ls\r\n", indent, counts);
     format_time_ms(d->hw_read_ms, when, 64);
     wadd(t, T(L"%lsRead from the drive %ls\r\n"), indent, when);
     if (d->total > 0) {
@@ -10500,7 +10546,11 @@ static void update_drives_label(void)
                         g_warn_changed = d->id;
                     }
                 }
-                if (pv->files_to_copy && pv->bytes_short > 0) {
+                /* What does not fit waits for another drive: a problem only
+                 * while files are short of the goal (answer 101; critique
+                 * 0.23.0, U137). */
+                int short_of_goal = !(g_figs && g_figs->has_risk && g_figs->risk.files_at_risk == 0);
+                if (pv->files_to_copy && pv->bytes_short > 0 && short_of_goal) {
                     wchar_t shortb[64];
                     format_bytes(pv->bytes_short, shortb, 64);
                     swprintf(key, 80, L"short:%lld", (long long)d->id);
@@ -11261,6 +11311,41 @@ static void table_count(int64_t n, int64_t bytes, wchar_t *out, size_t cap)
     swprintf(out, cap, L"%lld (%ls)", (long long)n, b);
 }
 
+/* Add one problem to a list of them, ", " between. */
+static void problem_add(wchar_t *out, size_t cap, const wchar_t *text)
+{
+    size_t len = wcslen(out);
+    if (len + 3 < cap) swprintf(out + len, cap - len, L"%ls%ls", len ? L", " : L"", text);
+}
+
+/* What keeps a drive's copies from counting, or backups off it, in the
+ * words status uses under "problems:" (critique 0.23.0, U168): a failed or
+ * waiting drive test, the disk of the files, failing health, an ID on two
+ * disks, a RAM disk, a refused write. ms may be NULL. */
+static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar_t *out, size_t cap)
+{
+    if (d->lost_ms || d->secondary) return;
+    if (d->uncounted == 4 || d->drive_test == BD_DRIVE_TEST_FAILED)
+        problem_add(out, cap, T(L"failed the drive test: its copies do not count and nothing is backed up to it"));
+    else if (d->drive_test == BD_DRIVE_TEST_WAITING)
+        problem_add(out, cap, T(L"its test data waits to be read back: nothing is backed up to it until then"));
+    if (d->uncounted == 1 && d->same_disk_all_roots)
+        problem_add(out, cap, T(L"on the same disk as your files: its copies do not count"));
+    else if (d->uncounted == 1) {
+        wchar_t buf[400], *roots = widen(d->same_disk_roots);
+        swprintf(buf, 400, T(L"on the same disk as your files in %ls: its copies of them do not count"), roots ? roots : L"");
+        free(roots);
+        problem_add(out, cap, buf);
+    }
+    if (d->uncounted == 2) problem_add(out, cap, T(L"its health data says the disk is failing: its copies do not count"));
+    if (d->uncounted == 3) problem_add(out, cap, T(L"its ID turned up on another disk too: its copies do not count until a check"));
+    if (d->ram_disk) problem_add(out, cap, T(L"on a RAM disk: nothing on it outlasts a restart"));
+    if (ms && (ms->write_refused == EROFS || ms->write_refused == EACCES || ms->write_refused == EPERM))
+        problem_add(out, cap, ms->write_refused == EROFS ? T(L"read-only at its last backup") : T(L"no permission to write at its last backup"));
+    else if (ms && ms->write_refused == ENOSPC && ms->catalog_failed_ms)
+        problem_add(out, cap, T(L"full at its last backup: the database could not be copied to it"));
+}
+
 static void table_drives(HWND lv)
 {
     /* Problems comes early, so a drive marked broken never reads as healthy. */
@@ -11279,7 +11364,7 @@ static void table_drives(HWND lv)
         memset(&ms, 0, sizeof(ms));
         int have = g && g->has_ms;
         if (have) ms = g->ms;
-        wchar_t name[600], cur[96] = L"", behind[96] = L"", notit[96] = L"", backup[128] = L"", check[128] = L"", probs[160] = L"";
+        wchar_t name[600], cur[96] = L"", behind[96] = L"", notit[96] = L"", backup[128] = L"", check[128] = L"", probs[700] = L"";
         if (have) {
             wcsncpy(backup, T(L"Never"), 127);
             backup[127] = 0;
@@ -11313,17 +11398,22 @@ static void table_drives(HWND lv)
             swprintf(check, 128, L"%ls, %ls", when, strcmp(ms.last_check_kind, "read back") == 0 ? T(L"copies not checked lately") : T(L"every copy"));
         }
         if (d->lost_ms) {
-            swprintf(probs, 160, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"marked broken: its copies no longer count")
+            swprintf(probs, 700, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"marked broken: its copies no longer count")
                                                                            : T(L"marked lost: its copies no longer count"));
         } else {
-            if (bad_now(&ms)) swprintf(probs, 160, T(L"%lld missing or damaged"), (long long)bad_now(&ms));
+            /* The reasons status gives under "problems:" (critique 0.23.0, U168). */
+            drive_problems(d, have ? &ms : NULL, probs, 700);
+            if (bad_now(&ms)) {
+                size_t len = wcslen(probs);
+                swprintf(probs + len, 700 - len, T(L"%ls%lld missing or damaged"), len ? L", " : L"", (long long)bad_now(&ms));
+            }
             if (ms.copies_never_read) {
                 size_t len = wcslen(probs);
-                swprintf(probs + len, 160 - len, T(L"%ls%lld never checked"), len ? L", " : L"", (long long)ms.copies_never_read);
+                swprintf(probs + len, 700 - len, T(L"%ls%lld never checked"), len ? L", " : L"", (long long)ms.copies_never_read);
             }
             if (d->check_due) {
                 size_t len = wcslen(probs);
-                swprintf(probs + len, 160 - len, T(L"%lsdue for a check"), len ? L", " : L"");
+                swprintf(probs + len, 700 - len, T(L"%lsdue for a check"), len ? L", " : L"");
             }
         }
         const wchar_t *cells[] = {name, d->connected ? T(L"Yes") : T(L"No"), probs, cur, behind, notit, backup, check};
@@ -19615,7 +19705,9 @@ static void mark_lost_ui(const drive_snap *d)
         if (fa == fz) continue;
         changed = 1;
         if (fa - fz > again) again = fa - fz;
-        wadd(&t, T(L"Full copy %d goes from %lld of %lld files to %lld of %lld.\n"), i + 1, (long long)fa, (long long)ft, (long long)fz,
+        /* Not numbered: the bars above are numbered by the drives that
+         * hold most, so a number here could name another bar (U175). */
+        wadd(&t, T(L"A full copy goes from %lld of %lld files to %lld of %lld.\n"), (long long)fa, (long long)ft, (long long)fz,
              (long long)ft);
     }
     if (changed)
@@ -22246,7 +22338,7 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     swprintf(v->where, 200, L"%ls", c.where[0] ? c.where : T(L"Where it is kept: not set"));
     swprintf(v->chip, 120, L"%ls", c.chip);
     v->chip_tone = c.tone;
-    v->warn_icon = c.no_room || c.same_disk;
+    v->warn_icon = c.no_room || c.same_disk || c.uncounted || c.roots_unread;
     swprintf(v->tip, 900, L"%ls", c.tip);
 
     wchar_t a[96], b[96];
@@ -24436,6 +24528,16 @@ static void test_stopped_mark(int64_t id, int stopped)
     if (stopped && g_ntest_stopped < 32) g_test_stopped[g_ntest_stopped++] = id;
 }
 
+/* Backup roots the last scan could not read, or that a backup leaves out
+ * with files short of the goal: a card's "up to date" covers only what was
+ * read (critique 0.23.0, U174). 0 none. */
+static int roots_unread_now(void)
+{
+    const figures *f = g_cat ? g_figs : NULL;
+    if (!f) return 0;
+    return f->n_missing + (f->has_risk ? (int)f->risk.roots_not_scanned : 0) + (f->away_files > 0 ? f->away_roots : 0);
+}
+
 static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
 {
     c->tone = TONE_NEUTRAL;
@@ -24488,11 +24590,20 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         swprintf(c->chip, 120, L"%ls", T(L"Test not finished"));
         return;
     }
-    if (replace_advice(d)) {
+    if (replace_advice(d) || d->uncounted == 2) {
         c->tone = TONE_BAD;
         swprintf(c->chip, 120, L"%ls", T(L"Health warning"));
         return;
     }
+    /* Copies that do not count are never "Up to date" in green (critique
+     * 0.23.0, U167, U216): count_note in the tooltip says why. */
+    if (d->uncounted == 3 || (d->uncounted == 1 && d->same_disk_all_roots)) {
+        c->tone = TONE_WARN;
+        c->uncounted = 1;
+        swprintf(c->chip, 120, L"%ls", d->uncounted == 1 ? T(L"Same disk as your files") : T(L"Copies do not count"));
+        return;
+    }
+    if (d->uncounted == 1) c->uncounted = 1;
     if (g && g->has_ms && bad_now(&g->ms) > 0) {
         c->tone = TONE_BAD;
         swprintf(c->chip, 120, TN(bad_now(&g->ms), L"%lld bad copy", L"%lld bad copies"), (long long)bad_now(&g->ms));
@@ -24523,6 +24634,15 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
         } else if (d->check_due) {
             c->tone = TONE_WARN;
             swprintf(c->chip, 120, L"%ls", T(L"Due for a check"));
+        } else if (c->uncounted) {
+            /* Some of its copies do not count: those of the roots on its disk. */
+            c->tone = TONE_WARN;
+            swprintf(c->chip, 120, L"%ls", T(L"Some copies do not count"));
+        } else if (roots_unread_now()) {
+            /* Up to date only with what the last scan could read (U174). */
+            c->tone = TONE_WARN;
+            c->roots_unread = 1;
+            swprintf(c->chip, 120, L"%ls", T(L"Up to date for what could be read"));
         } else {
             c->tone = TONE_SAFE;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date"));
@@ -24560,6 +24680,23 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
         tip_line(c->tip, 900, T(L"Last backup: %ls. Last check: %ls."), a, b);
     }
     tip_line(c->tip, 900, L"%ls", c->chip);
+    if (!d->secondary && !c->same_disk) {
+        /* Why its copies do not count, every reason (critique 0.23.0, U167, U216). */
+        wchar_t nb[400];
+        const wchar_t *note = count_note(d, nb, 400);
+        if (note) tip_line(c->tip, 900, L"%ls", note);
+    }
+    if (c->roots_unread) {
+        const figures *f = g_figs;
+        if (f && f->n_missing > 0)
+            tip_line(c->tip, 900, TN(f->n_missing, L"%d backup root could not be found at the last scan, so its new and changed files are not counted.",
+                                     L"%d backup roots could not be found at the last scan, so their new and changed files are not counted."),
+                     f->n_missing);
+        else if (f && f->away_files > 0)
+            tip_line(c->tip, 900, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
+        else
+            tip_line(c->tip, 900, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
+    }
     if (c->same_disk) {
         wchar_t *w = widen(d->same_disk);
         tip_line(c->tip, 900, T(L"It is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one. "
@@ -24604,12 +24741,17 @@ static void header_bar_pieces(int n)
         dv[at].unread += sd->files_unread;
     }
     int64_t live = n > 0 ? g_figs->sets[0].files_total : 0;
-    /* Whole copies first, then by drive (the oldest drive first): a
-     * sort that keeps the order of equals. */
+    /* Whole copies first, then the drive that holds most, then by drive
+     * (the oldest drive first): the first bar, the files with a copy at
+     * all, is then named for the drive that holds most of them, never for
+     * one that holds fewer (critique 0.23.0, U175). A sort that keeps the
+     * order of equals. */
     for (int a = 1; a < nd; a++)
         for (int b = a; b > 0; b--) {
             int whole_b = live > 0 && dv[b].files >= live, whole_a = live > 0 && dv[b - 1].files >= live;
-            if (whole_b > whole_a || (whole_b == whole_a && dv[b].media_id < dv[b - 1].media_id)) {
+            if (whole_b > whole_a ||
+                (whole_b == whole_a && (dv[b].files > dv[b - 1].files ||
+                                        (dv[b].files == dv[b - 1].files && dv[b].media_id < dv[b - 1].media_id)))) {
                 hd_seg t = dv[b];
                 dv[b] = dv[b - 1];
                 dv[b - 1] = t;
@@ -24646,8 +24788,9 @@ static void header_bar_pieces(int n)
         for (int k = 0; k < b->nseg; k++) un += b->seg[k].unread;
         if (un > b->files_done) un = b->files_done;
         int64_t rb = b->files_done - un;
-        if (rb != b->files_read_back)
-            b->bytes_read_back = b->files_done > 0 ? (int64_t)((double)b->bytes_done * (double)rb / (double)b->files_done) : 0;
+        /* Its size is not known from the pieces: not made up from a share
+         * of the set (U175). */
+        if (rb != b->files_read_back) b->bytes_read_back = -1;
         b->files_read_back = rb;
     }
 }
@@ -24693,6 +24836,19 @@ static void header_bars_refresh(void)
                      b->set, on);
         else if (b->nseg == 1)
             swprintf(b->tip, 600, T(L"Full copy %d: one copy of each file, all on one drive (%ls)."), b->set, on);
+        if (b->bytes_read_back < 0) {
+            /* Sizes only where they are the copies' own (U175). */
+            tip_line(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file.", L"Read back from the drive: %lld files."),
+                     (long long)b->files_read_back);
+            if (b->files_done > b->files_read_back)
+                tip_line(b->tip, 600,
+                         TN(b->files_done - b->files_read_back,
+                            L"Written, not read back yet (the hatched part of the bar): %lld file. Check drive... reads it back from the drive.",
+                            L"Written, not read back yet (the hatched part of the bar): %lld files. Check drive... reads them back from the "
+                            L"drive."),
+                         (long long)(b->files_done - b->files_read_back));
+            continue;
+        }
         format_bytes(b->bytes_read_back, a, 64);
         format_bytes(b->bytes_done - b->bytes_read_back, t, 64);
         tip_line(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
@@ -24731,15 +24887,16 @@ static void keep_units(wchar_t *s)
 
 static void header_refresh(void)
 {
+    jp_refresh_actions(); /* a drive's state changed: drop a repair it can no longer take (U138) */
     g_ncards = 0;
     g_last_backup_ms = 0;
     figures *f = g_cat ? g_figs : NULL;
-    int primaries = 0, plugged = 0, n_enc = 0, n_unread = 0, unread_rank = -1;
+    int primaries = 0, plugged = 0, lost_plugged = 0, n_enc = 0, n_unread = 0, unread_rank = -1;
     int64_t best_id = 0, best_files = 0, best_bytes = 0, unread_id = 0, full_id = 0;
     /* The drive the verdict names: first the one that brings the most
      * files at risk closer to the goal, then the one where most fits
      * (critique 0.22.0, 3); what fits of what it would copy. */
-    int64_t best_help = 0, best_fit = -1, best_fit_bytes = 0;
+    int64_t best_help = 0, best_fit = -1, best_fit_bytes = 0, best_key = 0;
     int best_all = 0;
     wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"", full_name[128] = L"";
     /* A drive where many files changed at once waits for review (U118):
@@ -24775,6 +24932,7 @@ static void header_refresh(void)
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
+                    if (d->connected && d->lost_ms) lost_plugged++;
                     if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.mass_change && !mass_id) {
                         mass_id = d->id;
                         mass_files = g->pv.held_changed;
@@ -24807,6 +24965,7 @@ static void header_refresh(void)
                             best_fit_bytes = fit_bytes;
                             best_files = g->pv.files_to_copy;
                             best_bytes = g->pv.bytes_to_copy;
+                            best_key = d->encrypted ? 0 : g->pv.files_need_passphrase;
                             best_id = d->id;
                             wchar_t *w = widen(d->label);
                             swprintf(best_name, 128, L"%ls", w ? w : L"");
@@ -24973,10 +25132,50 @@ static void header_refresh(void)
                             L"A backup to %ls copies %ls of %ls files (%ls); %ls do not fit."),
                          best_name, cn, of, size, rest);
             }
+            if (best_key > 0) {
+                /* What the backup asks for first (critique 0.23.0, U229). */
+                size_t len = wcslen(g_verdict_sub);
+                wchar_t kc[COUNT_CAP];
+                if (best_key >= best_files)
+                    swprintf(g_verdict_sub + len, 600 - len, L" %ls",
+                             TN(best_key, L"It needs the passphrase: the file is in a folder you chose to encrypt.",
+                                L"They need the passphrase: they are in folders you chose to encrypt."));
+                else
+                    swprintf(g_verdict_sub + len, 600 - len,
+                             TN(best_key, L" %ls of them needs the passphrase: it is in a folder you chose to encrypt.",
+                                L" %ls of them need the passphrase: they are in folders you chose to encrypt."),
+                             count_str(best_key, kc));
+            }
             swprintf(btn, 200, T(L"Back up to %ls"), best_name);
             g_next_kind = NEXT_BACKUP;
             g_next_id = best_id;
         } else {
+            if (f->away_files > 0 && f->away_files >= n) {
+                /* Every file short of the goal is in a root a backup leaves
+                 * out: the step is to bring the root back, not another
+                 * drive (critique 0.23.0, U214). */
+                if (f->away_why == BD_ROOT_WAITING)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which waits for its disk: no drive can take them until then. Plug in "
+                               L"the disk that holds it, then scan."),
+                             f->away_name, f->away_path);
+                else if (f->away_why == BD_ROOT_HELD)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which the last scan held back: most of its files were not in its "
+                               L"folder. Say where it is now, or scan again."),
+                             f->away_name, f->away_path);
+                else if (f->away_why == BD_ROOT_NOT_SCANNED)
+                    swprintf(g_verdict_sub, 600, T(L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
+                             f->away_path);
+                else
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in "
+                               L"the disk that holds it, then scan."),
+                             f->away_name, f->away_path);
+                swprintf(btn, 200, L"%ls", T(L"Scan now"));
+                g_next_kind = NEXT_SCAN;
+                goto verdict_sub_done;
+            }
             if (full_id && f->n_help_away == 0) {
                 /* The drive plugged in is too small: a bigger one is the
                  * step, not a backup that copies nothing (critique 0.21.0, 2). */
@@ -25007,7 +25206,9 @@ static void header_refresh(void)
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
-            if (plugged > 0 && f->n_help_away == 0) {
+            /* Whether or not a drive is plugged in (critique 0.23.0, U171):
+             * with no drive that would help, plugging one in is no step. */
+            if (f->n_help_away == 0) {
                 /* No drive the person has would help: plugging one in is no
                  * step, setting up another one is (UX review 0.20.0, 1). */
                 /* Each separate drive is a place of its own, so a file with
@@ -25025,7 +25226,12 @@ static void header_refresh(void)
                 g_next_kind = NEXT_ADD_DRIVE;
                 goto verdict_sub_done;
             }
-            if (plugged == 0)
+            if (plugged == 0 && lost_plugged > 0)
+                /* Only a drive marked lost or broken is plugged in (U171). */
+                swprintf(g_verdict_sub, 600, L"%ls",
+                         T(L"The drive plugged in is marked lost or broken, so its copies do not count. Plug in another of "
+                           L"your drives to back up."));
+            else if (plugged == 0)
                 swprintf(g_verdict_sub, 600, L"%ls",
                          TN(primaries, L"Your backup drive is not plugged in. Plug it in to back up.",
                             L"None of your backup drives are plugged in. Plug one in to back up."));
@@ -25035,6 +25241,14 @@ static void header_refresh(void)
             swprintf(btn, 200, L"%ls", T(L"Which drive to plug in..."));
             g_next_kind = NEXT_RISK;
         verdict_sub_done:;
+        }
+        if (f->away_files > 0 && f->away_files < n) {
+            /* Some of them wait for a root to be back (U214). */
+            size_t len = wcslen(g_verdict_sub);
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->away_files, L" %ls of them is in %ls, which a backup leaves out until it is back.",
+                        L" %ls of them are in %ls, which a backup leaves out until it is back."),
+                     count_str(f->away_files, cn), f->away_name);
         }
         if (none > 0 && none < n) {
             size_t len = wcslen(g_verdict_sub);
@@ -27024,6 +27238,24 @@ static void eject_drive_ui(int k)
                               L"you unplug it."),
                  name);
     MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+}
+
+/* The job panel's buttons that name a drive, as the drive stands now:
+ * a repair the drive can no longer take (it was marked lost or broken,
+ * unplugged, or its test holds it) is taken off (critique 0.23.0, U138). */
+static void jp_refresh_actions(void)
+{
+    if (!g_cat || g_busy || g_jp_state == JP_RUN) return;
+    int changed = 0;
+    for (int k = 0; k < 2; k++) {
+        if (g_jp_act[k] != JA_BACKUP) continue;
+        wchar_t repair[200];
+        if (repair_button_text(g_jp_arg[k], repair, 200)) continue;
+        g_jp_act[k] = JA_NONE;
+        SetWindowTextW(g_jp_btn[k], L"");
+        changed = 1;
+    }
+    if (changed) layout();
 }
 
 /* A job ended: how, in a card with what to do about it. */

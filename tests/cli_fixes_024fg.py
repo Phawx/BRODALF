@@ -274,6 +274,25 @@ if want("U40") and FIXTURE:
     if read(os.path.join(base, "o3", "a.txt")) != "ORIGINAL":
         bad("U40: Red at last restored %r" % read(os.path.join(base, "o3", "a.txt")))
 
+# ---- U29: a file only on a drive marked broken, the drive plugged in --------
+if want("U29"):
+    base, src, cat, (red,) = setup("u29", {"d/a.txt": "alpha", "d/b.txt": "beta", "gone.txt": "gone"})
+    expect(0, "U29: back up", "backup", cat, red)
+    expect(0, "U29: mark broken", "drive-lost", cat, "Red", "broken", "--yes")
+    os.remove(os.path.join(src, "gone.txt"))
+    expect(0, "U29: scan", "scan", cat)
+    step = 'only on Red, marked broken: give its folder with --drive if you have it, or mark it found:  brodalf-cli drive-found %s "Red"' % cat
+    out = os.path.join(base, "out")
+    expect(None, "U29: restore with Red there", "restore", cat, out,
+           out=["0 on drives that are not connected", "2 only on drives marked lost or broken", "2 files are " + step])
+    expect(None, "U29: tree folder", "tree", cat, out="d/  (0 of 2 available)  [offline: " + step, no_out="plug in Red")
+    expect(0, "U29: deleted", "deleted", cat, out="gone.txt (4 bytes), last seen", no_out="never backed up")
+    o, _ = expect(0, "U29: deleted names the step", "deleted", cat, out=step)
+    o, _ = expect(0, "U29: deleted --json", "deleted", cat, "--json")
+    if json.loads(o)[0].get("only_on_drives_marked_lost_or_broken") != ["Red"]:
+        bad("U29: deleted --json does not name Red\n" + o)
+    expect(0, "U29: deleted-ack", "deleted-ack", cat, "R", "gone.txt", no_out="never backed up")
+
 
 # ---- (new blocks above this line) ----
 if failures:

@@ -6435,6 +6435,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (s == BD_OK) collect_conflicts(j);
             rs.files_restored += one.files_restored;
             rs.files_offline += one.files_offline;
+            rs.files_retired += one.files_retired;
             rs.files_no_copy += one.files_no_copy;
             rs.files_no_good_copy += one.files_no_good_copy;
             rs.files_failed += one.files_failed;
@@ -6466,9 +6467,18 @@ static DWORD WINAPI worker(LPVOID arg)
         if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
         if (rs.files_already_there)
             say(j, TN(rs.files_already_there, L" %lld was already there.", L" %lld were already there."), (long long)rs.files_already_there);
-        if (rs.files_offline)
-            say(j, TN(rs.files_offline, L" %lld is on drives that are not plugged in.", L" %lld are on drives that are not plugged in."),
-                (long long)rs.files_offline);
+        if (rs.files_offline > rs.files_retired)
+            say(j, TN(rs.files_offline - rs.files_retired, L" %lld is on drives that are not plugged in.",
+                      L" %lld are on drives that are not plugged in."),
+                (long long)(rs.files_offline - rs.files_retired));
+        /* Only on drives marked lost or broken, plugged in or not: not "not
+         * plugged in" (U29). */
+        if (rs.files_retired)
+            say(j, TN(rs.files_retired, L" %lld is only on drives marked lost or broken: if one is back and working, open Drives..., "
+                                        L"choose it and press Found it.",
+                      L" %lld are only on drives marked lost or broken: if one is back and working, open Drives..., "
+                      L"choose it and press Found it."),
+                (long long)rs.files_retired);
         int64_t never = rs.files_no_copy - rs.files_no_good_copy;
         if (never > 0) say(j, TN(never, L" %lld was never backed up.", L" %lld were never backed up."), (long long)never);
         /* Backed up, but every copy is damaged or missing (U71). */

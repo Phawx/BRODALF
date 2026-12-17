@@ -3969,6 +3969,17 @@ static int retired_find(bd_catalog *cat, int64_t source_id, const char *rel, int
     return r->n;
 }
 
+/* The drive called label is one of those found. */
+static int retired_named(const retired_names *r, const char *label)
+{
+    char want[300];
+    snprintf(want, sizeof(want), "%s, marked ", label ? label : "");
+    size_t len = strlen(want);
+    for (const char *p = r->names; (p = strstr(p, want)) != NULL; p += len)
+        if (p == r->names || (p >= r->names + 2 && p[-2] == ';' && p[-1] == ' ')) return 1;
+    return 0;
+}
+
 /* "only on Red, marked broken: ..." with the step after it. */
 static void retired_words(const retired_names *r, char *out, size_t cap)
 {
@@ -4587,6 +4598,12 @@ static int print_node(void *ctx, const bd_node_info *n)
     retired_names rn;
     char rw[1400];
     if (n->state == BD_STATE_OFFLINE && !n->is_dir && retired_find(t->cat, 0, NULL, n->node_id, &rn) && !n->copies_on[0]) {
+        retired_words(&rn, rw, sizeof(rw));
+        printf(": %s", rw);
+    } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label && n->is_dir &&
+               retired_find(t->cat, n->source_id, n->rel_path, 0, &rn) && retired_named(&rn, n->offline_media_label)) {
+        /* The drive to plug in is one marked lost or broken: said so, with
+         * the step, as for its files (U29). */
         retired_words(&rn, rw, sizeof(rw));
         printf(": %s", rw);
     } else if (n->state == BD_STATE_OFFLINE && n->offline_media_label) {
@@ -5224,15 +5241,29 @@ static int print_status(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-/* What the deleted list showed: for its footer. */
-typedef struct { int starred; int64_t with_copy, no_copy, left_out; } deleted_seen;
+/* What the deleted list showed: for its footer. retired: only on drives
+ * marked lost or broken (U29). */
+typedef struct { int starred; int64_t with_copy, no_copy, left_out, retired; } deleted_seen;
+
+static int retired_json_cb(void *ctx, const char *label, const char *why)
+{
+    (void)ctx;
+    (void)why;
+    j_key(NULL);
+    j_text(label ? label : "");
+    return 0;
+}
 
 static int print_deleted(void *ctx, const bd_deleted_info *d)
 {
     deleted_seen *ds = ctx;
+    /* No drive that counts holds it: one marked lost or broken may (U29). */
+    retired_names rn;
+    int retired = !d->left_out && !d->drives[0] && !d->older_drives[0] && retired_find(g_list_cat, 0, NULL, d->node_id, &rn);
     if (ds && !d->acknowledged) ds->starred++;
     if (ds && d->left_out) ds->left_out++;
     else if (ds && (d->drives[0] || d->older_drives[0])) ds->with_copy++;
+    else if (ds && retired) ds->retired++;
     else if (ds) ds->no_copy++;
     if (g_json) {
         J_OBJ(NULL);
@@ -5246,6 +5277,11 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         j_bool("backed_up", d->backed_up);
         j_bool("seen", d->acknowledged);
         j_bool("left_out", d->left_out);
+        if (retired) {
+            J_ARR("only_on_drives_marked_lost_or_broken");
+            bd_list_retired_holding(g_list_cat, 0, NULL, d->node_id, retired_json_cb, NULL);
+            J_END_ARR();
+        }
         J_END();
         return 0;
     }
@@ -5265,7 +5301,11 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     if (!d->drives[0] && d->older_drives[0])
         printf("%s %s/%s (%s), last seen %s: an older version is on %s (its last contents were never backed up)\n",
                d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, d->older_drives);
-    else
+    else if (retired) {
+        char rw[1400];
+        retired_words(&rn, rw, sizeof(rw));
+        printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, rw);
+    } else
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when,
                d->drives[0] ? d->drives : "on no drive (it was never backed up)");
     return 0;
@@ -5274,7 +5314,8 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
 static int count_deleted_copies(void *ctx, const bd_deleted_info *d)
 {
     deleted_seen *ds = ctx;
-    if (d->drives[0] || d->older_drives[0]) ds->with_copy++;
+    retired_names rn;
+    if (d->drives[0] || d->older_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) ds->with_copy++;
     else ds->no_copy++;
     return 0;
 }
@@ -5304,7 +5345,8 @@ static int deleted_under_cb(void *ctx, const bd_deleted_info *d)
     if (!u->n) snprintf(u->first, sizeof(u->first), "%s", d->rel_path);
     snprintf(u->source, sizeof(u->source), "%s", d->source_name);
     u->ids[u->n++] = d->node_id;
-    if (d->drives[0] || d->older_drives[0]) u->with_copy++;
+    retired_names rn;
+    if (d->drives[0] || d->older_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) u->with_copy++;
     return 0;
 }
 
@@ -5633,10 +5675,13 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     }
     char restored[32];
     human_bytes(rs->bytes_restored, restored, sizeof(restored));
-    printf("restore: %lld restored (%s), %lld already there, %lld on drives that are not connected, "
-           "%lld never backed up, ",
+    printf("restore: %lld restored (%s), %lld already there, %lld on drives that are not connected, ",
            (long long)rs->files_restored, restored, (long long)rs->files_already_there,
-           (long long)rs->files_offline, (long long)(rs->files_no_copy - rs->files_no_good_copy));
+           (long long)(rs->files_offline - rs->files_retired));
+    /* Only on drives marked lost or broken, plugged in or not: not "on
+     * drives that are not connected" (U29). */
+    if (rs->files_retired) printf("%lld only on drives marked lost or broken, ", (long long)rs->files_retired);
+    printf("%lld never backed up, ", (long long)(rs->files_no_copy - rs->files_no_good_copy));
     /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
     if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
     printf("%lld failed\n", (long long)rs->files_failed);
@@ -5676,7 +5721,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     char rw[1400];
     if (rs->files_retired && retired_find(cat, g_rs_source, g_rs_rel, g_rs_node, &rn)) {
         retired_words(&rn, rw, sizeof(rw));
-        printf("%lld of them %s %s\n", (long long)rs->files_retired, rs->files_retired == 1 ? "is" : "are", rw);
+        printf("%lld file%s %s\n", (long long)rs->files_retired, rs->files_retired == 1 ? " is" : "s are", rw);
     }
     if (rs->files_offline > rs->files_retired)
         puts("run the same restore again with the other drives (restore-plan says which); what is there is kept");
@@ -8567,7 +8612,7 @@ static int run(int argc, char **argv)
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t count = 0;
-        deleted_seen ds = {0, 0, 0, 0};
+        deleted_seen ds = {0, 0, 0, 0, 0};
         /* The drives plugged in are found, so "connected" says so (full
          * pass 0.23.0, U98). */
         int64_t plugged[64];
@@ -8599,7 +8644,9 @@ static int run(int argc, char **argv)
                 /* A restore only for those it can bring back (U180). */
                 /* "it" for one (full pass 0.23.0, U81). */
                 const char *them = count == 1 ? "it" : "them";
-                if (ds.left_out == count)
+                /* Only on drives marked lost or broken: each line says what to
+                 * do; they were backed up (U29). */
+                if (ds.left_out == count || (!ds.with_copy && !ds.no_copy))
                     printf("keep %s listed with deleted-ack, or stop tracking %s with deleted-forget\n", them, them);
                 else if (!ds.no_copy)
                     printf("keep %s listed with deleted-ack, or stop tracking %s with deleted-forget;\n"
@@ -8618,6 +8665,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0) {
         int forget = strcmp(cmd, "deleted-forget") == 0, all = has_flag(argc, argv, "--all");
         int64_t node = 0;
+        g_list_cat = cat;
         /* --all with a file too would forget everything (U26). */
         if (all && npos > 0) return refuse(cat, "give --all or one file or folder, not both; nothing was changed");
         deleted_under du;
@@ -8714,7 +8762,7 @@ static int run(int argc, char **argv)
                    (long long)forgotten, forgotten == 1 ? "" : "s", forgotten == 1 ? "its copies stay" : "their copies stay");
         else {
             /* Only files with a copy stay "with the drives that hold them" (U180). */
-            deleted_seen ds = {0, 0, 0, 0};
+            deleted_seen ds = {0, 0, 0, 0, 0};
             if (all) bd_list_deleted(cat, 0, 0, count_deleted_copies, &ds, NULL);
             else {
                 ds.with_copy = du.with_copy;

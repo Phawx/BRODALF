@@ -3264,7 +3264,48 @@ typedef struct {
     int64_t pending_bytes;
     restore_there *there;      /* found already there, waiting for their group's flush */
     size_t nthere, capthere;
+    char *link_said;           /* the last link named by restore_link_in_way */
 } restore_run;
+
+/* The first folder on the way from root to path (below root, not path
+ * itself) that is a link or a junction to somewhere else, in a new string;
+ * NULL if none. A restore writes nothing through one, so nothing lands
+ * outside the folder chosen, or in a backup root (critique 0.23.0,
+ * U112). */
+static char *link_on_way(const char *root, const char *path)
+{
+    size_t rl = root ? strlen(root) : 0;
+    if (!rl || strncmp(root, path, rl) != 0) return NULL;
+    char *p = bd_strdup(path);
+    if (!p) return NULL;
+    for (size_t i = rl + 1; p[i]; i++) {
+        if (p[i] != '/' && p[i] != '\\') continue;
+        char c = p[i];
+        p[i] = '\0';
+        bd_stat_t st;
+        if (bd_stat_ex(p, &st) == 0 && st.is_link) return p;
+        p[i] = c;
+    }
+    free(p);
+    return NULL;
+}
+
+/* A file not restored for a link on its way (link_on_way): counted, and
+ * each link named once. 1 if there is one. */
+static int restore_link_in_way(restore_run *r, const char *dest, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    char *link = link_on_way(r->dest_root, dest);
+    if (!link) return 0;
+    stats->files_link++;
+    if (!r->link_said || strcmp(r->link_said, link) != 0) {
+        bd_logf(log, log_ctx, "%s is a link (or junction) to another folder: nothing is restored through it, so what goes in it is "
+                "left alone. Restore into another folder, or take the link away first", link);
+        free(r->link_said);
+        r->link_said = link;
+    } else
+        free(link);
+    return 1;
+}
 
 /* Is the file at dest (st) known to be the version restored: an earlier
  * run of this restore compared it by checksum or wrote it, and its size,
@@ -3798,6 +3839,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     char *beside = NULL;
     const char *target = dest;
     bd_stat_t dst;
+    if (r->dest_root && restore_link_in_way(r, dest, stats, log, log_ctx)) return 0;
     if (bd_stat(dest, &dst) == 0) {
         if (dst.is_file && dst.size == it->size) {
             /* Compared by an earlier run of this restore, or written by
@@ -4016,7 +4058,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     "SELECT c.path_on_media, c.media_id, (c.encrypted<>0 OR m.encrypted<>0) AS sealed, m.label, c.id"   \
     " FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"                                     \
     " JOIN media m ON m.id=c.media_id WHERE c.version_id=? AND c.state='ok'"                            \
-    " ORDER BY sealed, m.kind='drive' DESC, m.secondary, c.id"
+    " ORDER BY " BD_SQL_TEST_FAILED("m.id") ", sealed, m.kind='drive' DESC, m.secondary, c.id"
 
 /* restore_checked made by BRODALF 0.15.0 has no ctime_ns: add it (its
  * rows get NULL, so each file there is compared again once). 0 or -1. */
@@ -4104,6 +4146,8 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     bd_store_close(r->store);
     free(r->rows);
     free(r->dest_root);
+    free(r->link_said);
+    r->link_said = NULL;
     r->find = r->any = r->elsewhere = r->checked = NULL;
     r->rows = NULL;
     r->nrows = r->caprows = 0;
@@ -4242,7 +4286,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             char *dest = it->rel ? restore_dest(dest_root, flat, it->source_name, it->rel) : NULL;
             if (!dest) { stats->files_failed++; continue; }
             if (it->is_dir) {
-                bd_mkdirs(dest);
+                char *link = link_on_way(dest_root, dest);
+                if (!link) bd_mkdirs(dest);
+                free(link);
                 free(dest);
                 continue;
             }
@@ -4420,6 +4466,7 @@ typedef struct {
     int used_plain;  /* picked for its copies that need no passphrase */
     int order;       /* when it was first picked, from 1 */
     int64_t files, bytes, files_sealed;
+    int test_failed; /* failed the drive test: picked only for what no other holds (U113) */
 } plan_media;
 
 static int add_step_bytes(void *ctx, const bd_restore_step *st)
@@ -4514,7 +4561,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.kind, COALESCE(trim(m.location),''),"
-                           " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS on_now FROM media m"
+                           " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS on_now, " BD_SQL_TEST_FAILED("m.id")
+                           " FROM media m"
                            " WHERE m.retired_ms IS NULL OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
@@ -4537,6 +4585,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         m->kind = bd_strdup((const char *)sqlite3_column_text(mq, 2));
         m->location = bd_strdup((const char *)sqlite3_column_text(mq, 3));
         m->connected = sqlite3_column_int(mq, 4);
+        m->test_failed = sqlite3_column_int(mq, 5);
         m->used = m->used_plain = m->order = 0;
         m->files = m->bytes = m->files_sealed = 0;
     }
@@ -4649,8 +4698,9 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     int64_t *gain = calloc(nm ? nm : 1, sizeof(int64_t)), *gain_bytes = calloc(nm ? nm : 1, sizeof(int64_t));
     if (!gain || !gain_bytes) { free(gain); free(gain_bytes); s = BD_ERR_NOMEM; goto done; }
     int locked = !cat->have_key, picked = 0;
-    for (int pass = 0; pass < 4; pass++) {
-        int plugged_only = pass < 2, plain_only = !(pass & 1);
+    /* A drive that failed the drive test comes last (passes 4 to 7). */
+    for (int pass = 0; pass < 8; pass++) {
+        int healthy_only = pass < 4, plugged_only = (pass & 3) < 2, plain_only = !(pass & 1);
         if (plain_only && !locked) continue; /* every copy can be read */
         for (;;) {
             memset(gain, 0, nm * sizeof(int64_t));
@@ -4663,7 +4713,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             size_t best = nm;
             for (size_t m = 0; m < nm; m++) {
                 if (media[m].used || (plain_only && media[m].used_plain) || !gain[m] ||
-                    (plugged_only && !media[m].connected))
+                    (plugged_only && !media[m].connected) || (healthy_only && media[m].test_failed))
                     continue;
                 if (best == nm || gain[m] > gain[best]) best = m;
             }
@@ -4695,6 +4745,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         step.files = media[m].files;
         step.bytes = media[m].bytes;
         step.files_sealed = media[m].files_sealed;
+        step.test_failed = media[m].test_failed;
         if (fn && fn(ctx, &step) != 0) break;
     }
     free(gain);

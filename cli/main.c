@@ -3340,6 +3340,7 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
         j_int("files", st->files);
         j_int("bytes", st->bytes);
         j_int("files_need_passphrase", st->files_sealed);
+        j_bool("failed_drive_test", st->test_failed);
         J_END();
         return 0;
     }
@@ -3348,9 +3349,10 @@ static int print_plan_step(void *ctx, const bd_restore_step *st)
     if (st->files_sealed)
         snprintf(sealed, sizeof(sealed), "  [%lld of them %s the passphrase]", (long long)st->files_sealed,
                  st->files_sealed == 1 ? "needs" : "need");
-    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s\n", *n, st->label, st->location[0] ? " (kept in " : "", st->location,
+    printf("  %d. %s%s%s%s: %lld %s (%s)%s%s%s\n", *n, st->label, st->location[0] ? " (kept in " : "", st->location,
            st->location[0] ? ")" : "", (long long)st->files, st->files == 1 ? "file" : "files", size,
-           st->connected ? "  [connected]" : "", sealed);
+           st->connected ? "  [connected]" : "", sealed,
+           st->test_failed ? "  [failed the drive test: only for what no other drive holds]" : "");
     return 0;
 }
 
@@ -3439,6 +3441,41 @@ static void retired_words(const retired_names *r, char *out, size_t cap)
                  r->names, g_cat_path ? g_cat_path : "<database>");
 }
 
+/* A list of drives ("Name (kept in)" joined by "; ") with each drive that
+ * failed the drive test marked so (U113). */
+typedef struct { char names[16][256]; int n; } failed_test_names;
+
+static int failed_test_cb(void *ctx, const bd_media_info *m)
+{
+    failed_test_names *f = ctx;
+    if (m->drive_test == BD_DRIVE_TEST_FAILED && f->n < 16) snprintf(f->names[f->n++], 256, "%s", m->label);
+    return 0;
+}
+
+static void mark_failed_test(const char *where, char *out, size_t cap)
+{
+    snprintf(out, cap, "%s", where);
+    failed_test_names f;
+    f.n = 0;
+    if (g_list_cat) bd_list_media(g_list_cat, failed_test_cb, &f);
+    if (!f.n) return;
+    size_t len = 0;
+    out[0] = 0;
+    for (const char *p = where; *p;) {
+        const char *end = strstr(p, "; ");
+        size_t piece = end ? (size_t)(end - p) : strlen(p);
+        int failed = 0;
+        for (int i = 0; i < f.n && !failed; i++) {
+            size_t l = strlen(f.names[i]);
+            failed = piece >= l && strncmp(p, f.names[i], l) == 0 && (piece == l || strncmp(p + l, " (", 2) == 0);
+        }
+        len += (size_t)snprintf(out + len, len < cap ? cap - len : 0, "%.*s%s%s", (int)piece, p,
+                                failed ? " (failed the drive test)" : "", end ? "; " : "");
+        if (len >= cap) break;
+        p += piece + (end ? 2 : 0);
+    }
+}
+
 static int print_search(void *ctx, const bd_search_info *r)
 {
     (*(int *)ctx)++;
@@ -3457,8 +3494,10 @@ static int print_search(void *ctx, const bd_search_info *r)
     retired_names rn;
     char rw[1400] = "";
     if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
+    char marked[2048];
+    if (r->where[0]) mark_failed_test(r->where, marked, sizeof(marked));
     printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
-           r->where[0] ? r->where : rw[0] ? rw : "(no copies)");
+           r->where[0] ? marked : rw[0] ? rw : "(no copies)");
     /* Found by its old name (U183). */
     if (r->moved_from) printf("  (moved or renamed from %s)", r->moved_from);
     printf("\n");
@@ -3976,6 +4015,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
             j_bool("encrypted", c->encrypted);
             j_bool("drive_lost", c->media_lost);
             j_bool("read_back", c->read_back);
+            j_bool("failed_drive_test", c->test_failed);
             j_str("kept_in", c->media_location);
         }
         J_END();
@@ -3983,9 +4023,10 @@ static int print_copy(void *ctx, const bd_copy_info *c)
     }
     printf("v%-3d %s %12lld bytes  %.16s...", c->version_no, c->is_current ? "current" : "       ", (long long)c->size, c->hash);
     if (c->media_id)
-        printf("  on %s (%s%s%s%s%s%s%s) %s", c->media_label, c->copy_state, c->connected ? ", connected" : ", offline",
+        printf("  on %s (%s%s%s%s%s%s%s%s) %s", c->media_label, c->copy_state, c->connected ? ", connected" : ", offline",
                c->read_back || strcmp(c->copy_state, "ok") != 0 ? "" : ", not read back yet", c->encrypted ? ", encrypted" : "",
                c->media_lost ? (media_lost_why(c->media_id) ? ", drive marked broken" : ", drive marked lost") : "",
+               c->test_failed ? ", drive failed the drive test: does not count" : "",
                c->media_location[0] ? ", kept in " : "", c->media_location,
                c->path_on_media);
     else printf("  no copy");
@@ -4707,6 +4748,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_retired", rs->files_retired);
+        j_int("files_link", rs->files_link);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -4731,6 +4773,10 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s not be written where %s (each is named above, with why); no other drive"
                " would help\n", (long long)rs->files_cannot_write, rs->files_cannot_write == 1 ? " could" : "s could",
                rs->files_cannot_write == 1 ? "it goes" : "they go");
+    if (rs->files_link)
+        printf("%lld file%s left alone: a folder on the way to where %s is a link or junction to another folder"
+               " (named above); nothing is restored through one\n", (long long)rs->files_link, rs->files_link == 1 ? " was" : "s were",
+               rs->files_link == 1 ? "it goes" : "they go");
     if (rs->files_need_passphrase)
         printf("%lld file%s only on encrypted copies: run the same restore again with the passphrase (from a"
                " terminal, or with BRODALF_PASSPHRASE set) to restore %s too\n", (long long)rs->files_need_passphrase,
@@ -9042,7 +9088,7 @@ static int run(int argc, char **argv)
         /* A file that came back older than it is, or could not be written,
          * is a problem too: a script can tell (critique 0.21.0, 38). */
         if (rs.files_failed || rs.files_no_copy || rs.files_offline || rs.files_need_passphrase || rs.files_conflict ||
-            rs.files_older_version || rs.files_cannot_write)
+            rs.files_older_version || rs.files_cannot_write || rs.files_link)
             problems = 1;
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {

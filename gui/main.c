@@ -3860,6 +3860,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
+    {"%p is a link (or junction) to another folder: nothing is restored through it, so what goes in it is left alone. Restore into "
+     "another folder, or take the link away first",
+     N_(L"%ls is a link (or junction) to another folder: nothing is restored through it, so what goes in it is left alone. Restore into "
+        L"another folder, or take the link away first.")},
     {"%p: which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is the "
      "newest of them; if you wanted another, restore that version (restore-version)",
      N_(L"%ls: which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is "
@@ -6013,6 +6017,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_older_version += one.files_older_version;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
+            rs.files_link += one.files_link;
         }
         g_job_dest[0] = 0;
         format_bytes(rs.bytes_restored, size, 64);
@@ -6041,6 +6046,12 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(rs.files_cannot_write, L" %lld of them could not be written where it goes (the log says why).",
                       L" %lld of them could not be written where they go (the log says why)."),
                 (long long)rs.files_cannot_write);
+        if (rs.files_link)
+            say(j, TN(rs.files_link, L" %lld file left alone: a folder on the way to where it goes is a link or junction to another folder, "
+                                     L"and nothing is restored through one (the log names it).",
+                      L" %lld files left alone: a folder on the way to where they go is a link or junction to another folder, "
+                      L"and nothing is restored through one (the log names it)."),
+                (long long)rs.files_link);
         if (rs.files_beside) {
             wchar_t day[16];
             restore_day(day, 16);
@@ -6060,7 +6071,7 @@ static DWORD WINAPI worker(LPVOID arg)
         j->offline = rs.files_offline;
         if (rs.files_need_passphrase) say(j, T(L" %lld need the passphrase."), (long long)rs.files_need_passphrase);
         /* Files on drives that are not plugged in wait for them: not a problem. */
-        j->n_problems = j->n_tell = rs.files_failed + rs.files_no_copy + rs.files_need_passphrase;
+        j->n_problems = j->n_tell = rs.files_failed + rs.files_no_copy + rs.files_need_passphrase + rs.files_link;
         j->need_pass = rs.files_need_passphrase;
         j->rest_failed = rs.files_failed;
         j->rest_conflict = rs.files_conflict;

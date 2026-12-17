@@ -1644,12 +1644,6 @@ static void test_restore_groups(void)
  * over the first's copy, which would then be counted as the first file.
  * Two folder names that lead to one folder (a link here, as it cannot be
  * made with case on this file system) give the same collision. */
-static int note_conflict_rel(void *ctx, const bd_conflict_info *info)
-{
-    snprintf(ctx, 64, "%s", info->rel_path);
-    return 0;
-}
-
 static void test_case_collide(void)
 {
 #ifndef _WIN32
@@ -1686,21 +1680,17 @@ static void test_case_collide(void)
     REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
     CHECK(cs.copies == 1 && cs.ok == 1 && cs.bad == 0);
 
-    /* Restored where b is a: the first takes the name; the second finds a
-     * file there and is listed, never written over it or into its place. */
+    /* Restored where b is a link to a: nothing is restored through a link
+     * (critique 0.23.0, U112), so a's file is restored and b's is left
+     * alone, never written over a's or into its place. */
     REQUIRE_OK(bd_backup(cat, plain, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 2);
     CHECK(bd_mkdirs(at("cc/out/a")) == 0);
     CHECK(symlink("a", at("cc/out/b")) == 0);
     bd_restore_stats rs;
     REQUIRE_OK(bd_restore(cat, src, "", at("cc/out"), &rs, quiet, NULL), cat);
-    CHECK(rs.files_restored == 1 && rs.files_conflict == 1 && rs.files_failed == 0);
-    /* Which comes first is up to the restore: the one that took the name
-     * holds its own contents, and the other is the one listed. */
-    char listed[64] = "";
-    REQUIRE_OK(bd_list_restore_conflicts(cat, note_conflict_rel, listed), cat);
-    CHECK(strcmp(listed, "a/f.txt") == 0 || strcmp(listed, "b/f.txt") == 0);
-    CHECK(file_equals(at("cc/out/a/f.txt"), strcmp(listed, "b/f.txt") == 0 ? "the first file" : "the second, another"));
+    CHECK(rs.files_restored == 1 && rs.files_link == 1 && rs.files_conflict == 0 && rs.files_failed == 0);
+    CHECK(file_equals(at("cc/out/a/f.txt"), "the first file"));
     tmp_count oc = {0, 0};
     bd_walk(at("cc/out"), count_tmp, NULL, &oc);
     CHECK(oc.tmp == 0);

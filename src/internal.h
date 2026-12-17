@@ -297,6 +297,9 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * extra places included. */
 #define BD_SQL_USABLE(c) \
     "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" c ".media_id AND rm.retired_ms IS NOT NULL)"
+/* SQL: the drive with id m failed the drive test: it holds less than it
+ * says, so its copies are read last (critique 0.23.0, U113). */
+#define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
 #define BD_SQL_RESTORABLE(vid)                                                                         \

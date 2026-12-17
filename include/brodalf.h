@@ -1605,6 +1605,9 @@ typedef struct {
                                    for that disk's file system...); the log says why. No other drive is tried for them */
     int64_t files_retired;    /* of files_offline: good copies only on drives marked lost or broken (and not plugged
                                  in); bd_list_retired_holding names them */
+    int64_t files_link;       /* left alone: a folder on the way to where they go, inside the folder restored into, is
+                                 a link or junction to somewhere else; nothing is written through it. The log names
+                                 each link */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:
@@ -1699,6 +1702,7 @@ typedef struct {
     int64_t bytes;
     int64_t files_sealed;  /* of files, those that need the passphrase, which is not
                             * entered: no copy that needs none is planned for them */
+    int test_failed;       /* it failed the drive test: planned only for what no other drive holds */
 } bd_restore_step;
 
 typedef int (*bd_restore_step_fn)(void *ctx, const bd_restore_step *step);
@@ -1872,6 +1876,7 @@ typedef struct {
     int media_lost;          /* that drive was marked lost or broken: the copy no longer counts */
     int read_back;           /* the copy has been read back from the drive and its checksum found right
                                 since it was written; 0: not yet (bd_media_verify_unread reads those) */
+    int test_failed;         /* that drive failed the drive test: its copies do not count, and are read last */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings

@@ -295,6 +295,56 @@ if want("U40") and FIXTURE:
            any_=["which of its earlier versions was current last is not known", "restore-version"])
     expect(0, "U40: versions marks it", "versions", cat, "R/a.txt", out="what restore gives now")
 
+if want("U112"):
+    # A link inside the folder restored into: nothing is written through it.
+    base, src, cat, (red,) = setup("u112", {"research/a.txt": "a" * 50, "research/sub/b.txt": "b" * 50, "top.txt": "t"})
+    expect(0, "U112: back up", "backup", cat, red)
+    dest = os.path.join(base, "dest")
+    elsewhere = os.path.join(base, "elsewhere")
+    os.makedirs(dest)
+    os.makedirs(elsewhere)
+    os.symlink(elsewhere, os.path.join(dest, "research"))
+    expect(None, "U112: restore", "restore", cat, dest, "--drive", "Red",
+           any_=["is a link (or junction) to another folder", "2 files were left alone"])
+    if os.listdir(elsewhere):
+        bad("U112: written through the link: %r" % os.listdir(elsewhere))
+    if not os.path.exists(os.path.join(dest, "top.txt")):
+        bad("U112: top.txt not restored")
+    # A link into a backup root: nothing lands in the root.
+    os.remove(os.path.join(dest, "research"))
+    os.symlink(src, os.path.join(dest, "research"))
+    before = sorted(os.listdir(os.path.join(src, "research")))
+    expect(None, "U112: restore with a link into the root", "restore", cat, dest, "--drive", "Red", any_="is a link")
+    if sorted(os.listdir(os.path.join(src, "research"))) != before:
+        bad("U112: written into the backup root")
+
+if want("U113"):
+    # A drive that failed the drive test is read last and marked where named.
+    base, src, cat, (dog, alder) = setup("u113", {"p%d.jpg" % i: "pic %d " % i * 30 for i in range(3)}, drives=("Dogwood", "Alder"))
+    expect(0, "U113: back up to Dogwood", "backup", cat, dog)
+    expect(0, "U113: back up to Alder", "backup", cat, alder)
+    T = {"BRODALF_TEST_FREE": "262144"}
+    expect(None, "U113: test write", "drive-test", cat, "Dogwood", "write", "--yes", "--anyway", env=T)
+    tdirs = [os.path.join(dog, "BRODALF", n) for n in os.listdir(os.path.join(dog, "BRODALF")) if n.endswith("-drive-test")]
+    if not tdirs:
+        bad("U113: no test data written")
+    else:
+        tf = sorted(os.listdir(tdirs[0]))[0]
+        with open(os.path.join(tdirs[0], tf), "r+b") as f:
+            f.write(b"\0" * 4096)
+        expect(None, "U113: test read fails", "drive-test", cat, "Dogwood", "read", env=T, any_="fail")
+        o, _ = expect(0, "U113: restore-plan", "restore-plan", cat, "--drive", "Dogwood", "--drive", "Alder")
+        if "1. Alder" not in o or "1. Dogwood" in o:
+            bad("U113: restore-plan does not take Alder first\n" + o)
+        o, e = expect(None, "U113: restore", "restore", cat, os.path.join(base, "out"), "--drive", "Dogwood", "--drive", "Alder",
+                      any_="3 restored")
+        if 'from the copy on "Dogwood"' in o + e:
+            bad("U113: restore read from Dogwood\n" + o + e)
+        expect(0, "U113: search", "search", cat, "p1", "--drive", "Dogwood", "--drive", "Alder",
+               out="Dogwood (failed the drive test)")
+        expect(0, "U113: versions", "versions", cat, "R/p1.jpg", "--drive", "Dogwood", "--drive", "Alder",
+               out="drive failed the drive test")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

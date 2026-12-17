@@ -456,6 +456,22 @@ if want("U71"):
         bad("U71: JSON has no files_no_good_copy 1\n" + o)
 
 
+if want("U226"):
+    # A folder of copies copied or renamed by hand is still that database.
+    base, src, cat, (red,) = setup("u226", {"a.txt": "alpha"})
+    expect(0, "U226: back up", "backup", cat, red)
+    (folder,) = [d for d in glob.glob(os.path.join(red, "BRODALF", "*")) if os.path.isdir(d)
+                 and len(os.path.basename(d)) == 36]
+    dbid = os.path.basename(folder)
+    shutil.copytree(folder, folder + " - Copy")
+    lose(cat)
+    expect(0, "U226: recover with a hand copy beside", "recover", red, cat)
+    lose(cat)
+    shutil.rmtree(folder + " - Copy")
+    os.rename(folder, folder + ".old")
+    expect(0, "U226: recover --id from a renamed folder", "recover", red, cat, "--id", dbid)
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

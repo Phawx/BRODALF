@@ -276,6 +276,59 @@ if want("U08") and KILL:
         if not glob.glob(os.path.join(red, "**", "big.bin"), recursive=True):
             bad(tag + ": big.bin was not copied")
 
+# ---- U36, U206: a copy of the database to a drive cut short stays said --------
+def cut_copy(tag, at, drive, other):
+    """Back up to drive, killed at the rename named by at; then a changing
+    command (a backup to another drive, or star) saves, which forgets the
+    cut; the drive's problem must still be said until a backup to it."""
+    files = {"a.txt": "a\n" * 50, "b.txt": "b\n" * 50}
+    base, src, cat, (d, o) = setup(tag, files, drives=(drive, other))
+    expect(0, tag + ": back up", "backup", cat, d)
+    expect(0, tag + ": back up the other", "backup", cat, o)
+    write(os.path.join(src, "new.txt"), "new " * 500)
+    rc, out, err = run("backup", cat, drive, "--scan", env=kill_env(at))
+    if rc not in (-9, 137):
+        bad("%s: the backup was not killed at %s (exit %d)\n%s%s" % (tag, at, rc, out, err))
+    return base, src, cat, d, o
+
+
+if want("U36") and KILL:
+    base, src, cat, moth, wren = cut_copy("u36", "*/catalog-r", "Moth", "Wren")
+    failed = "the database could not be copied to it"
+    expect(0, "U36: status names the cut", "status", cat, "Moth", any_=["Putting a copy of the database on", failed])
+    expect(0, "U36: back up to another drive", "backup", cat, "Wren", "--scan")
+    expect(0, "U36: status Moth after it", "status", cat, "Moth", out=failed)
+    expect(0, "U36: drives after it", "drives", cat, out="the database could not be copied to it at its last backup")
+    o, e = expect(None, "U36: need after it", "need", cat, out=['"Moth": the database could not be copied to it',
+                                                               'brodalf-cli backup'], no_out='"Wren"')
+    o, e = expect(None, "U36: need --json", "--json", "need", cat)
+    try:
+        behind = json.loads(o).get("drives_copy_behind")
+    except ValueError:
+        behind = None
+    if behind != [{"drive": "Moth", "database_copy_failed": True, "list_missing_revision": 0}]:
+        bad("U36: need --json does not name Moth's copy: %s" % o)
+    expect(None, "U36: a reading command keeps it", "at-risk", cat)
+    expect(0, "U36: status Moth again", "status", cat, "Moth", out=failed)
+    expect(0, "U36: back up to Moth", "backup", cat, "Moth")
+    expect(0, "U36: status Moth once backed up", "status", cat, "Moth", no_out=[failed, "list of where"])
+    expect(None, "U36: need once backed up", "need", cat, no_out='"Moth"')
+
+if want("U206") and KILL:
+    base, src, cat, wasp, wren = cut_copy("u206", "*/newest-copies-r", "Wasp", "Wren")
+    lst = "list of where each file's newest copy is"
+    expect(0, "U206: status names the cut", "status", cat, "Wasp", any_=["Putting a copy of the database on", lst],
+           no_out="the database could not be copied to it")
+    expect(0, "U206: star (a changing command)", "star", cat, "R/a.txt")
+    expect(0, "U206: status Wasp after it", "status", cat, "Wasp", out=lst,
+           no_out="the database could not be copied to it")
+    expect(0, "U206: drives after it", "drives", cat, out="its list of newest copies misses revision")
+    expect(None, "U206: need after it", "need", cat, out=['"Wasp": its list of where each file\'s newest copy is misses'],
+           no_out='"Wren"')
+    expect(0, "U206: back up to Wasp", "backup", cat, "Wasp")
+    expect(0, "U206: status Wasp once backed up", "status", cat, "Wasp", no_out=[lst, "could not be copied"])
+    expect(None, "U206: need once backed up", "need", cat, no_out='"Wasp"')
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

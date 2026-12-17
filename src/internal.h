@@ -711,6 +711,8 @@ void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int6
  * saved (bd_jobs_saved), so a crash or a power cut between the job's end
  * and that save is told when the catalog next opens (jobcut.c). */
 void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last);
+/* A running job's detail, changed as it moves on (the marker rewritten). */
+void bd_jobs_running_detail(bd_catalog *cat, int64_t job_id, const char *detail);
 /* A save of the catalog: how many ended jobs wait for one as it starts
  * (bd_jobs_ended), and once it succeeded, those leave the marker
  * (bd_jobs_saved). */
@@ -720,6 +722,12 @@ void bd_jobs_saved(bd_catalog *cat, size_t ended);
  * marker as before (their removal not made to last). */
 void bd_jobs_close(bd_catalog *cat);
 void bd_jobs_read(bd_catalog *cat);
+/* After bd_jobs_read: a copy of the database to a drive that was cut
+ * short is kept with that drive (media_catalog), as a copy that failed or
+ * a list of newest copies that is missing, so it is not forgotten once the
+ * cut is told and a later command saves (critique 0.24.0, U36, U206). No
+ * change to save of its own: it goes with the next save. */
+void bd_media_note_cut_copies(bd_catalog *cat);
 void bd_jobs_free(bd_catalog *cat);
 
 /* Files in use (scan.c): remember a file that could not be read because

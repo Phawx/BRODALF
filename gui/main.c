@@ -27909,6 +27909,19 @@ static void cut_check(void)
             log_append(line);
         }
     }
+    /* What the cut left behind on a drive (a copy of the database or its
+     * list of newest copies that did not get there) is kept with that
+     * drive as the database opened: saved now, before the cut is
+     * forgotten, so it stays said until a backup to it puts one there
+     * (critique 0.24.0, U36, U206). */
+    if (!bd_catalog_read_only(g_cat) && bd_catalog_unsaved(g_cat)) {
+        bd_status ks = bd_catalog_save(g_cat);
+        if (ks != BD_OK) {
+            /* Not forgotten then: the next open says it again. */
+            bd_applog("the database could not be saved as it opened (%s): %s", bd_status_name(ks), bd_catalog_error(g_cat));
+            return;
+        }
+    }
     bd_catalog_job_cut_seen(g_cat);
 }
 

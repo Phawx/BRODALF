@@ -1975,6 +1975,7 @@ static bd_status open_with_secret_at(const char *path, const char *secret, int r
     /* With the lock held, no other BRODALF runs a job on it: a marker of
      * jobs running left beside it names jobs cut short. */
     bd_jobs_read(cat);
+    bd_media_note_cut_copies(cat);
     *out = cat;
     return BD_OK;
 }

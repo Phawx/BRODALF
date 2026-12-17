@@ -284,6 +284,22 @@ void bd_jobs_running_add(bd_catalog *cat, int64_t job_id, const char *kind, int6
     jobs_unlock(cat);
 }
 
+/* A running job's detail, changed as it moves on (the marker rewritten):
+ * a copy of the database whose copy is on the drive, and whose list of
+ * newest copies is not yet, says "list" (critique 0.24.0, U206). */
+void bd_jobs_running_detail(bd_catalog *cat, int64_t job_id, const char *detail)
+{
+    if (!cat) return;
+    jobs_lock(cat);
+    for (size_t i = 0; i < cat->n_jobs_running; i++) {
+        if (cat->jobs_running[i].id != job_id) continue;
+        snprintf(cat->jobs_running[i].job.detail, sizeof(cat->jobs_running[i].job.detail), "%s", detail ? detail : "");
+        write_marker(cat, 0);
+        break;
+    }
+    jobs_unlock(cat);
+}
+
 void bd_jobs_running_remove(bd_catalog *cat, int64_t job_id, int made_last)
 {
     if (!cat) return;

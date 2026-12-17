@@ -103,6 +103,16 @@ lacks(main, "(%n bytes), to make room", "core lines", "U08")
 has(body("drive_menu_cb"), "g->pv.nothing_fits", "drive_menu_cb", "U08")
 has(body("card_state"), "g->pv.files_to_copy > 0 && g->pv.nothing_fits", "card_state", "U08")
 
+# U36, U206: a copy of the database to a drive that a cut left behind is
+# kept with the drive as the database opens (cli_fixes_024d.py U36, U206);
+# the window saves that before it forgets the cut, so the drive's details
+# go on saying it until a backup to it.
+cc = body("cut_check")
+i, j = cc.find("bd_catalog_save(g_cat)"), cc.rfind("bd_catalog_job_cut_seen(g_cat);")
+if i < 0 or j < 0 or j < i:
+    bad("U36: cut_check forgets the cut before what it left on a drive is saved")
+has(cc, "if (!bd_catalog_read_only(g_cat) && bd_catalog_unsaved(g_cat)) {", "cut_check", "U36")
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

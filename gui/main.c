@@ -3863,6 +3863,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
+    {"%p is a file where a folder must go: nothing is restored into it, so what goes in it is left alone. Move the file aside and "
+     "restore again",
+     N_(L"%ls is a file where a folder must go: nothing is restored into it, so what goes in it is left alone. Move the file aside "
+        L"and restore again.")},
     {"%p is a link (or junction) to another folder: nothing is restored through it, so what goes in it is left alone. Restore into "
      "another folder, or take the link away first",
      N_(L"%ls is a link (or junction) to another folder: nothing is restored through it, so what goes in it is left alone. Restore into "
@@ -6057,10 +6061,10 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld of them could not be written where they go (the log says why)."),
                 (long long)rs.files_cannot_write);
         if (rs.files_link)
-            say(j, TN(rs.files_link, L" %lld file left alone: a folder on the way to where it goes is a link or junction to another folder, "
-                                     L"and nothing is restored through one (the log names it).",
-                      L" %lld files left alone: a folder on the way to where they go is a link or junction to another folder, "
-                      L"and nothing is restored through one (the log names it)."),
+            say(j, TN(rs.files_link, L" %lld file left alone: on the way to where it goes, a folder is a link or junction to another folder, "
+                                     L"or a file is where a folder must go (the log names it).",
+                      L" %lld files left alone: on the way to where they go, a folder is a link or junction to another folder, "
+                      L"or a file is where a folder must go (the log names it)."),
                 (long long)rs.files_link);
         if (rs.files_beside) {
             wchar_t day[16];
@@ -11271,8 +11275,8 @@ static void table_conflicts(HWND lv)
     lv_fit_all(lv, 1);
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT,
                     g_n_conflicts ? T(L"The last restore left these alone because another file was already where each would go: nothing "
-                                    L"was overwritten. Compare them, then pick one and press Restore it... to put it beside the one "
-                                    L"there, or in another folder.")
+                                    L"was overwritten. Compare them, then pick one and press Restore the file... to put it beside "
+                                    L"the one there, or in another folder.")
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
 }
 
@@ -17460,7 +17464,7 @@ static void restore_selection(int whole, int64_t source_id)
                  (long long)rc.files_checked);
         if (p.any_offline)
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press "
-                       L"Restore... again to continue with its files.\n"));
+                       L"Continue the restore that waits for drives on the Restore tab to go on with its files.\n"));
         int keep = 0;
         int c = confirm_restore(msg.p, from_drives, dest, back == 1, rc.files_in_the_way, &keep, 1);
         free(msg.p);

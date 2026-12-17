@@ -3274,8 +3274,9 @@ typedef struct {
  * NULL if none. A restore writes nothing through one, so nothing lands
  * outside the folder chosen, or in a backup root (critique 0.23.0,
  * U112). */
-static char *link_on_way(const char *root, const char *path)
+static char *link_on_way(const char *root, const char *path, int *is_file)
 {
+    if (is_file) *is_file = 0;
     size_t rl = root ? strlen(root) : 0;
     if (!rl || strncmp(root, path, rl) != 0) return NULL;
     char *p = bd_strdup(path);
@@ -3285,7 +3286,13 @@ static char *link_on_way(const char *root, const char *path)
         char c = p[i];
         p[i] = '\0';
         bd_stat_t st;
-        if (bd_stat_ex(p, &st) == 0 && st.is_link) return p;
+        int there = bd_stat_ex(p, &st) == 0;
+        if (there && st.is_link) return p;
+        /* A file where a folder must go (critique 0.23.0, U129). */
+        if (there && is_file && !st.is_dir) {
+            *is_file = 1;
+            return p;
+        }
         p[i] = c;
     }
     free(p);
@@ -3296,12 +3303,17 @@ static char *link_on_way(const char *root, const char *path)
  * each link named once. 1 if there is one. */
 static int restore_link_in_way(restore_run *r, const char *dest, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    char *link = link_on_way(r->dest_root, dest);
+    int is_file = 0;
+    char *link = link_on_way(r->dest_root, dest, &is_file);
     if (!link) return 0;
     stats->files_link++;
     if (!r->link_said || strcmp(r->link_said, link) != 0) {
-        bd_logf(log, log_ctx, "%s is a link (or junction) to another folder: nothing is restored through it, so what goes in it is "
-                "left alone. Restore into another folder, or take the link away first", link);
+        if (is_file)
+            bd_logf(log, log_ctx, "%s is a file where a folder must go: nothing is restored into it, so what goes in it is left "
+                    "alone. Move the file aside and restore again", link);
+        else
+            bd_logf(log, log_ctx, "%s is a link (or junction) to another folder: nothing is restored through it, so what goes in it is "
+                    "left alone. Restore into another folder, or take the link away first", link);
         free(r->link_said);
         r->link_said = link;
     } else
@@ -4288,7 +4300,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             char *dest = it->rel ? restore_dest(dest_root, flat, it->source_name, it->rel) : NULL;
             if (!dest) { stats->files_failed++; continue; }
             if (it->is_dir) {
-                char *link = link_on_way(dest_root, dest);
+                char *link = link_on_way(dest_root, dest, NULL);
                 if (!link) bd_mkdirs(dest);
                 free(link);
                 free(dest);
@@ -4420,7 +4432,7 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT source_name, rel_path, dest, want_size, want_mtime_ns, have_size, have_mtime_ns, version_id"
-                           " FROM temp.restore_conflicts ORDER BY id", -1, &q, NULL) != SQLITE_OK)
+                           " FROM temp.restore_conflicts ORDER BY dest, id", -1, &q, NULL) != SQLITE_OK) /* by path (U182) */
         return bd_fail_db(cat, "list restore conflicts");
     sqlite3_stmt *dq = NULL;
     if (sqlite3_prepare_v2(cat->db,

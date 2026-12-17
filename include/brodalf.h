@@ -1611,8 +1611,8 @@ typedef struct {
     int64_t files_retired;    /* of files_offline: good copies only on drives marked lost or broken (and not plugged
                                  in); bd_list_retired_holding names them */
     int64_t files_link;       /* left alone: a folder on the way to where they go, inside the folder restored into, is
-                                 a link or junction to somewhere else; nothing is written through it. The log names
-                                 each link */
+                                 a link or junction to somewhere else, or a file is where that folder must go;
+                                 nothing is written through it. The log names each one */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:

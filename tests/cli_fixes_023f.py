@@ -374,6 +374,29 @@ if want("U181"):
     if json.loads(o3).get("files") != 1:
         bad("U181: --path /docs/proj05/ plans %s files" % json.loads(o3).get("files"))
 
+if want("U129"):
+    # A file where a restored folder must go: named once, no error number.
+    base, src, cat, (red,) = setup("u129", {"Novel/scenes/s%02d.txt" % i: "scene %d" % i for i in range(5)})
+    expect(0, "U129: back up", "backup", cat, red)
+    dest = os.path.join(base, "dest")
+    write(os.path.join(dest, "Novel", "scenes"), "a file in the way")
+    o, e = expect(None, "U129: restore", "restore", cat, dest, "--drive", "Red",
+                  any_=["is a file where a folder must go", "5 files were left alone"], no_any="error 17")
+    if (o + e).count("is a file where a folder must go") != 1:
+        bad("U129: said more than once\n" + o + e)
+
+if want("U182"):
+    # Same size and time, different contents: said so, and listed by path.
+    base, src, cat, (red,) = setup("u182", {"b.txt": "bbbb", "a.txt": "aaaa"})
+    expect(0, "U182: back up", "backup", cat, red)
+    for n in ("b.txt", "a.txt"):
+        st = os.stat(os.path.join(src, n))
+        write(os.path.join(src, n), "XXXX", mtime=st.st_mtime)
+    o, e = expect(None, "U182: restore into its own folder", "restore", cat, src, "--drive", "Red",
+                  out="but different contents")
+    if o.find("a.txt: the same size") > o.find("b.txt: the same size"):
+        bad("U182: not listed by path\n" + o)
+
 
 if failures:
     print("%d failure(s)" % len(failures))

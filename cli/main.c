@@ -4506,6 +4506,10 @@ static int print_conflict(void *ctx, const bd_conflict_info *c)
     format_day(c->want_mtime_ns / 1000000, want, sizeof(want));
     format_day(c->have_mtime_ns / 1000000, have, sizeof(have));
     if (c->have_size < 0) printf("  %s: a folder is there\n", c->dest);
+    else if (c->have_size == c->want_size && strcmp(want, have) == 0)
+        /* Compared, as the restore always does (critique 0.23.0, U182). */
+        printf("  %s: the same size and time as the backup (%lld bytes from %s), but different contents\n", c->dest,
+               (long long)c->want_size, want);
     else
         printf("  %s: the backup has %lld bytes from %s, there is %lld bytes from %s\n", c->dest, (long long)c->want_size,
                want, (long long)c->have_size, have);
@@ -4774,9 +4778,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                " would help\n", (long long)rs->files_cannot_write, rs->files_cannot_write == 1 ? " could" : "s could",
                rs->files_cannot_write == 1 ? "it goes" : "they go");
     if (rs->files_link)
-        printf("%lld file%s left alone: a folder on the way to where %s is a link or junction to another folder"
-               " (named above); nothing is restored through one\n", (long long)rs->files_link, rs->files_link == 1 ? " was" : "s were",
-               rs->files_link == 1 ? "it goes" : "they go");
+        printf("%lld file%s left alone: on the way to where %s, a folder is a link or junction to another folder, or a"
+               " file is where a folder must go (named above); nothing is restored through it\n", (long long)rs->files_link,
+               rs->files_link == 1 ? " was" : "s were", rs->files_link == 1 ? "it goes" : "they go");
     if (rs->files_need_passphrase)
         printf("%lld file%s only on encrypted copies: run the same restore again with the passphrase (from a"
                " terminal, or with BRODALF_PASSPHRASE set) to restore %s too\n", (long long)rs->files_need_passphrase,

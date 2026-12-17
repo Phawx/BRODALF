@@ -3918,6 +3918,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"scanning %p", N_(L"Scanning %ls")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
+    {"a folder is already at %p, where the file must go; left alone",
+     N_(L"Left alone, because a folder is already at %ls, where the file must go")}, /* U129 */
     {"something else is already at %p; left alone", N_(L"Left alone, because something else is already at %ls")},
     {"backup root %p is not reachable; skipped (nothing marked deleted)", N_(L"Backup root %ls cannot be reached, so it was skipped. Nothing in it was marked deleted.")},
     {"%n backup root(s) could not be found; nothing in them was marked deleted", NULL, CL_ROOTS_MISSING},
@@ -4104,6 +4106,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p: restored the version from before; the newer one has no good copy to restore from",
      N_(L"%ls: restored an older version; the newer one has no good copy to restore from.")},
     {"%p: restored the version from before; the newer one was never backed up", N_(L"%ls: restored an older version; the newer one was never backed up.")},
+    {"%p: brought back as it was before %s, when a scan found it and many of the other changed files rewritten at once; "
+     "what it found then is kept (versions lists it)",
+     N_(L"%ls: brought back as it was before %ls, when a scan found it and many of the other changed files rewritten at once. "
+        L"What it found then is kept as an older version.")}, /* U111 */
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},

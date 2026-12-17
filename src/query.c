@@ -432,6 +432,38 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
     return s;
 }
 
+bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
+                                  void *ctx)
+{
+    if (!cat || !cat->db || !fn) return BD_ERR_INVALID;
+    char *prefix = bd_strdup(rel_prefix ? rel_prefix : "");
+    if (!prefix) return BD_ERR_NOMEM;
+    for (char *p = prefix; *p; p++) if (*p == '\\') *p = '/';
+    size_t plen = strlen(prefix);
+    while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.label, COALESCE(m.lost_why,'broken') FROM media m WHERE m.retired_ms IS NOT NULL"
+                           " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+                           " AND EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                           "   WHERE c.media_id=m.id AND c.state='ok' AND n.is_dir=0"
+                           "   AND (?3<>0 AND n.id=?3 OR ?3=0 AND (?1=0 OR n.source_id=?1)"
+                           "        AND (?2='' OR n.rel_path=?2 OR (n.rel_path>=?2||'/' AND n.rel_path<?2||'0'))))"
+                           " ORDER BY m.label COLLATE NOCASE",
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(prefix);
+        return bd_fail_db(cat, "list the drives marked lost or broken");
+    }
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 3, node_id);
+    while (sqlite3_step(q) == SQLITE_ROW)
+        if (fn(ctx, (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1))) break;
+    sqlite3_finalize(q);
+    free(prefix);
+    return BD_OK;
+}
+
 bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *ctx)
 {
     sqlite3_stmt *q;

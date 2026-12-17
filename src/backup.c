@@ -3090,7 +3090,9 @@ static int restore_mode(const bd_restore_opts *opts)
  * copy for each file that has none, so a restore with its drives away
  * took four times as long each time the files doubled. */
 #define ANY_COPY_SQL                                                                                    \
-    "SELECT 1 WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=?1 AND c.state='ok')"             \
+    "SELECT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok'"   \
+    " AND " BD_SQL_USABLE("c") ")"                                                                     \
+    " WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=?1 AND c.state='ok')"                     \
     " OR EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok')"
 
 /* The drives not plugged in, and not marked lost or broken, that hold a
@@ -3824,8 +3826,13 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         sqlite3_reset(r->any);
         sqlite3_bind_int64(r->any, 1, it->version_id);
         sqlite3_bind_int64(r->any, 2, it->node_id);
-        if (sqlite3_step(r->any) == SQLITE_ROW) stats->files_offline++;
-        else stats->files_no_copy++;
+        if (sqlite3_step(r->any) == SQLITE_ROW) {
+            stats->files_offline++;
+            /* Only on drives marked lost or broken (U29). */
+            if (!sqlite3_column_int(r->any, 0)) stats->files_retired++;
+        } else {
+            stats->files_no_copy++;
+        }
         sqlite3_reset(r->any);
         free(copies);
         free(beside);
@@ -4563,12 +4570,15 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         covered[nf] = 0;
         sqlite3_reset(cq);
         sqlite3_bind_int64(cq, 1, sqlite3_column_int64(fq, 4));
-        int any = 0;
+        int any = 0, retired = 0;
         while (sqlite3_step(cq) == SQLITE_ROW) {
             int64_t mid = sqlite3_column_int64(cq, 0);
             size_t mi = 0;
             while (mi < nm && media[mi].id != mid) mi++;
-            if (mi == nm) continue;
+            if (mi == nm) {
+                retired = 1; /* a drive marked lost or broken, not plugged in */
+                continue;
+            }
             if (np == capp) {
                 size_t nc = capp ? capp * 2 : 256;
                 size_t *a = realloc(pf, nc * sizeof(size_t));
@@ -4587,6 +4597,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             any = 1;
         }
         if (!any) counts->files_no_copy++;
+        if (!any && retired) counts->files_retired++;
         nf++;
     }
 

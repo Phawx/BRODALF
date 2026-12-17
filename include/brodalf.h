@@ -1572,6 +1572,15 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
  * nothing. */
 int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
+/* The drives marked lost or broken, not plugged in now, that hold a good
+ * copy of a file: of node node_id, or (node_id 0) of any file under
+ * rel_prefix ("" or NULL: all) in source_id (0: every root). fn gets each
+ * drive's name and why it was marked: "lost" or "broken". What a restore
+ * counts in files_retired waits on these (full pass 0.23.0, U29). */
+typedef int (*bd_retired_fn)(void *ctx, const char *label, const char *why);
+bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
+                                  void *ctx);
+
 typedef struct {
     int64_t files_restored;
     int64_t files_offline;    /* copies exist but no drive holding one is connected */
@@ -1587,6 +1596,8 @@ typedef struct {
                                  "name (restored 2026-11-27).ext" (bd_restore_opts.keep_both); the log names each one */
     int64_t files_cannot_write; /* of files_failed: could not be written where they go (no permission there, too big
                                    for that disk's file system...); the log says why. No other drive is tried for them */
+    int64_t files_retired;    /* of files_offline: good copies only on drives marked lost or broken (and not plugged
+                                 in); bd_list_retired_holding names them */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:
@@ -1701,6 +1712,8 @@ typedef struct {
                                  listed, or with keep_both restored beside it */
     int64_t files_checked;    /* already there: this restore compared it by checksum before, and its size and
                                  modified time are the same since */
+    int64_t files_retired;    /* of files_no_copy: good copies only on drives marked lost or broken (and not plugged
+                                 in); bd_list_retired_holding names them */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);

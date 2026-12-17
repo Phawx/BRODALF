@@ -209,6 +209,21 @@ if want("U31"):
     for cmd in (("versions", cat, "R/a.txt"), ("status", cat), ("drives", cat)):
         expect(None, "U31: " + cmd[0] + " after", *cmd, no_any="revision %d," % newest_rev)
 
+# ---- U29: a file only on a drive marked broken: one wording, the drive and the next step -----
+if want("U29"):
+    base, src, cat, (red,) = setup("u29", {"a.txt": "alpha " * 40})
+    expect(0, "U29: back up", "backup", cat, red)
+    expect(0, "U29: mark broken", "drive-lost", cat, "Red", "broken", "--yes")
+    step = 'only on Red, marked broken: give its folder with --drive if you have it, or mark it found:  brodalf-cli drive-found %s "Red"' % cat
+    out = os.path.join(base, "out")
+    expect(None, "U29: restore", "restore", cat, out, "--root", "R", out=step, no_out="run the same restore again")
+    expect(None, "U29: restore-plan", "restore-plan", cat, "--root", "R", out=[step, "0 with no copy anywhere"])
+    expect(None, "U29: search", "search", cat, "a.txt", out=step, no_out="(no copies)")
+    expect(None, "U29: versions", "versions", cat, "R/a.txt", out=[step, "drive marked broken"])
+    expect(None, "U29: tree", "tree", cat, out=step, no_out="plug in Red")
+    expect(None, "U29: restore-version", "restore-version", cat, "R", "a.txt", "1", out, out=step)
+    expect(0, "U29: restore with --drive", "restore", cat, out, "--root", "R", "--drive", red, out="1 restored")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

@@ -350,7 +350,7 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
     }
     int64_t old = 0;
     remove_test_files(dir, &old, NULL);
-    if (old) bd_logf(log, log_ctx, "removed %lld test files left from an earlier drive test", (long long)old);
+    if (old) bd_logf(log, log_ctx, "removed %lld test file%s left from an earlier drive test", (long long)old, old == 1 ? "" : "s");
 
     int64_t free_bytes = 0, plan = 0;
     s = test_plan(cat, root, 0, &free_bytes, &plan);
@@ -419,7 +419,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         return s;
     }
     char sz[32], sz2[32];
-    bd_logf(log, log_ctx, "writing %s of test data in %lld files to %s", size_text(plan, sz, sizeof(sz)), (long long)nfiles, dir);
+    bd_logf(log, log_ctx, "writing %s of test data in %lld file%s to %s", size_text(plan, sz, sizeof(sz)), (long long)nfiles,
+            nfiles == 1 ? "" : "s", dir);
     bd_progress_begin(cat, "test write", nfiles, plan);
     int64_t job = bd_job_start(cat, "drive test", media_id);
     int gone = 0, cancelled = 0;
@@ -523,8 +524,8 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
          * it says none, and a read back then asks for a new test. */
         bd_status saved = bd_catalog_save(cat);
         if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
-        bd_logf(log, log_ctx, "test data written: %s in %lld files; unplug the drive, plug it in again and read it back",
-                size_text(stats->bytes_written, sz, sizeof(sz)), (long long)stats->files);
+        bd_logf(log, log_ctx, "test data written: %s in %lld file%s; unplug the drive, plug it in again and read it back",
+                size_text(stats->bytes_written, sz, sizeof(sz)), (long long)stats->files, stats->files == 1 ? "" : "s");
     }
     bd_job_finish(cat, job,
                   s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK || stats->write_failed ? "failed" : "done", stats->files,
@@ -599,7 +600,8 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
     int64_t nfiles = (written + fb - 1) / fb, missing = 0;
     stats->bytes_planned = written;
     char sz[32], sz2[32], sz3[32];
-    bd_logf(log, log_ctx, "reading back %s of test data in %lld files", size_text(written, sz, sizeof(sz)), (long long)nfiles);
+    bd_logf(log, log_ctx, "reading back %s of test data in %lld file%s", size_text(written, sz, sizeof(sz)), (long long)nfiles,
+            nfiles == 1 ? "" : "s");
     bd_progress_begin(cat, "test read", nfiles, written);
     int64_t job = bd_job_start(cat, "drive test", media_id);
     int gone = 0, cancelled = 0;
@@ -700,7 +702,8 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
             int64_t removed = 0;
             remove_test_files(dir, &removed, &stats->files_left);
             if (stats->files_left)
-                bd_logf(log, log_ctx, "%lld test files could not be removed from the drive", (long long)stats->files_left);
+                bd_logf(log, log_ctx, "%lld test file%s could not be removed from the drive", (long long)stats->files_left,
+                        stats->files_left == 1 ? "" : "s");
         }
     }
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->passed ? "done" : "partial",
@@ -736,7 +739,8 @@ bd_status bd_drive_test_remove(bd_catalog *cat, int64_t media_id, int64_t *remov
     int64_t left = 0;
     remove_test_files(dir, removed, &left);
     free(dir);
-    if (left) return bd_fail(cat, BD_ERR_IO, "%lld test files could not be removed from the drive", (long long)left);
+    if (left) return bd_fail(cat, BD_ERR_IO, "%lld test file%s could not be removed from the drive", (long long)left,
+                               left == 1 ? "" : "s");
     return BD_OK;
 }
 

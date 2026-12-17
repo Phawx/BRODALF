@@ -538,6 +538,51 @@ if want("U145"):
     if "could not be found" in text:
         bad("U145: a root that waits is logged as not found\n" + text[-2000:])
 
+# ---- U98 and U81 (command line): small wording, plurals and columns ----------------------------------
+if want("U98") or want("U81"):
+    db, base = fresh("u98", files=1)
+    d = folder(base, "d")
+    disks(d)
+    expect(0, "U98: drive", "drive", db, d, "Stick")
+    o, e = expect(0, "U98: drive test of one file", "drive-test", db, "Stick", "write", "--yes", env={"BRODALF_TEST_FREE": "65536"},
+                  no_any="in 1 files")
+    m = folder(base, "m")
+    disks(m)
+    expect(0, "U98: drive Main", "drive", db, m, "Main")
+    expect(None, "U98: back up", "backup", db, "Main")
+    expect(1, "U98: verify --days past the option", "verify", db, "Main", "--days", "5000", err="3650")
+    expect(0, "U81: sets of one file", "sets", db, out="of 1 file,", no_out="of 1 files")
+    write(os.path.join(base, "src", "sub", "s.txt"), "s" * 50)
+    wide = "\u6587\u4ef6\u5939"
+    write(os.path.join(base, wide, "w.txt"), "w" * 50)
+    expect(0, "U98: add a root with wide letters", "add", db, os.path.join(base, wide))
+    expect(None, "U98: scan", "scan", db)
+    expect(1, "U98: versions of a folder", "versions", db, "src", "sub", err="is a folder")
+    o, e = expect(0, "U98: roots", "roots", db)
+    import unicodedata
+    def cols(t):
+        return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in t)
+    starts = set()
+    for l in o.splitlines():
+        if "file" in l:
+            starts.add(cols(l[:l.index(" file")]))
+    if len(starts) > 1:
+        bad("U98: roots columns do not line up\n" + o)
+    os.remove(os.path.join(base, "src", "f0.txt"))
+    expect(None, "U98: scan the delete", "scan", db)
+    j = json_out("deleted", db)
+    if not j or not all(x.get("connected") for x in j):
+        bad("U98: deleted --json says not connected for a plugged-in drive\n%r" % (j,))
+    expect(0, "U81: deleted lists one", "deleted", db, out="keep it listed", no_out="keep them")
+    expect(0, "U81: deleted-ack of one", "deleted-ack", db, "src", "f0.txt", out="it stays", no_out="they stay")
+    write(os.path.join(base, "src", "never.txt"), "n")
+    expect(None, "U98: scan new", "scan", db)
+    os.remove(os.path.join(base, "src", "never.txt"))
+    expect(None, "U98: scan its delete", "scan", db)
+    expect(0, "U98: forget a file never backed up", "deleted-forget", db, "src", "never.txt", "--yes", out="never backed up",
+           no_out="copies stay")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

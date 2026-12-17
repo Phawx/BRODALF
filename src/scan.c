@@ -3172,7 +3172,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         stats->roots_emptied++;
         note_missing(cat, source_id, 1, lost);
         bd_logf(log, log_ctx, "backup root %s is there, but %lld of the %lld files the catalog knows in it are not: left as it was "
-                              "(nothing marked deleted). Another folder with the same name?",
+                              "(nothing marked deleted). Its files were removed, or it is another folder with the same name",
                 root, (long long)lost, (long long)known);
         goto done;
     }

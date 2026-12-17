@@ -3800,9 +3800,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"backup root %p waits until its network share can be reached; skipped (nothing marked deleted)",
      N_(L"Backup root %ls waits until its network share can be reached, so it was skipped. Nothing in it was marked deleted.")},
     {"backup root %p is there, but %n of the %n files the catalog knows in it are not: left as it was (nothing marked deleted). "
-     "Another folder with the same name?",
+     "Its files were removed, or it is another folder with the same name",
      N_(L"Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was "
-        L"marked deleted. Is it another folder with the same name?")},
+        L"marked deleted. Its files were removed, or it is another folder with the same name.")},
     {"backup root %p is now at %p: found it there by its files (%n of %n checked, and the contents of the smallest ones)",
      N_(L"Backup root %ls is now at %ls: BRODALF found its files there (%ls of the %ls it checked, and the contents of the smallest "
         L"ones).")},
@@ -4037,13 +4037,18 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
+    {"removed %n test file left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
+    {"writing %s of test data in %n file to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
     {"the drive refused the test data after %s: it failed the test", N_(L"The drive refused the test data after %ls, so it failed the test."), 0},
     {"the drive was full after %s of the %s it had free: the test goes on with what fits",
      N_(L"The drive was full after %ls of the %ls it had free. The test goes on with what fits."), 0},
     {"test data written: %s in %n files; unplug the drive, plug it in again and read it back",
      N_(L"Test data written: %ls (test files: %ls). Unplug the drive, plug it in again and read it back."), 0},
+    {"test data written: %s in %n file; unplug the drive, plug it in again and read it back",
+     N_(L"Test data written: %ls (test files: %ls). Unplug the drive, plug it in again and read it back."), 0},
     {"reading back %s of test data in %n files", N_(L"Reading back %ls of test data (test files: %ls)"), 0},
+    {"reading back %s of test data in %n file", N_(L"Reading back %ls of test data (test files: %ls)"), 0},
     {"the drive passed the test: all %s of test data read back as written",
      N_(L"The drive passed the test: all %ls of test data read back as written."), 0},
     {"the drive failed the test: %s of the %s of test data read back wrong or not at all, the first %s into it; it holds less than it "
@@ -4051,6 +4056,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The drive failed the test: %ls of the %ls of test data read back wrong or not at all, the first %ls into it. It holds less "
         L"than it says, and its copies do not count."), 0},
     {"%n test files could not be removed from the drive", N_(L"Test files that could not be removed from the drive: %ls."), 0},
+    {"%n test file could not be removed from the drive", N_(L"Test files that could not be removed from the drive: %ls."), 0},
     /* The rest of the engine's lines (UX review 7): tools/lang.py check
      * fails when one the engine can write has no pattern here. */
     {"the drive did not confirm that %p was written; it is not counted as backed up",

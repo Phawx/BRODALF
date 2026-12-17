@@ -2702,6 +2702,21 @@ static int space_ms_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* Counting copies and nodes (U98). */
+static int count_copy_cb(void *ctx, const bd_copy_info *info)
+{
+    (void)info;
+    ++*(int64_t *)ctx;
+    return 0;
+}
+
+static int count_node_cb(void *ctx, const bd_node_info *info)
+{
+    (void)info;
+    ++*(int64_t *)ctx;
+    return 0;
+}
+
 static void print_when(const char *what, int64_t ms)
 {
     char when[32];
@@ -3823,7 +3838,11 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : s->files_gone > 0          ? "  [its folder holds other files]"
                                                    : "  [not found at the last scan]";
     if (!missing && s->wait_for_disk) tag = "  [waits for its disk when it is unplugged]";
-    printf("%-20s %8lld files %-10s scanned %-16s %s%s%s\n", s->name, (long long)s->files_total, size, when, s->path,
+    /* Padded by the columns its letters take, so wide letters line up too
+     * (full pass 0.23.0, U98). */
+    size_t name_cols = u8_letters(s->name);
+    printf("%s%*s %8lld file%s %-10s scanned %-16s %s%s%s\n", s->name, (int)(name_cols < 20 ? 20 - name_cols : 0), "",
+           (long long)s->files_total, s->files_total == 1 ? " " : "s", size, when, s->path,
            s->active ? "" : "  [stopped: not backed up]", tag);
     if (there)
         printf("%-20s its files are in %s (%lld of %lld checked): root-move points it there\n", "", there, (long long)found,
@@ -4992,8 +5011,8 @@ static void print_sets(const bd_set_progress *sets, int n)
         char bar[21];
         for (int k = 0; k < 20; k++) bar[k] = k < pct_read / 5 ? '#' : k < pct / 5 ? '+' : '.';
         bar[20] = '\0';
-        printf("backup %d: [%s] %3d%%  %lld of %lld files, %s of %s", p->set, bar, pct, (long long)p->files_done,
-               (long long)p->files_total, d, t);
+        printf("backup %d: [%s] %3d%%  %lld of %lld file%s, %s of %s", p->set, bar, pct, (long long)p->files_done,
+               (long long)p->files_total, PL(p->files_total), d, t);
         if (p->files_done > p->files_read_back) {
             printf("; %lld written, not read back yet", (long long)(p->files_done - p->files_read_back));
             unread = 1;
@@ -7478,7 +7497,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
                    (long long)st.roots_back, PL(st.roots_back), st.roots_back == 1 ? "has" : "have",
                    st.roots_back == 1 ? "its" : "their", st.roots_back == 1 ? "its" : "their");
         if (st.roots_emptied)
-            printf("%lld backup root%s a folder that does not hold %s files (another folder with the same name?)\n"
+            printf("%lld backup root%s a folder that does not hold %s files (emptied, or another folder with the same name)\n"
                    "and %s left as %s: say where %s with root-move, restore %s, or if %s files\n"
                    "really were deleted, scan again with --gone ROOT\n",
                    (long long)st.roots_emptied, st.roots_emptied == 1 ? " has" : "s have", st.roots_emptied == 1 ? "its" : "their",
@@ -8422,6 +8441,10 @@ static int run(int argc, char **argv)
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t count = 0;
         deleted_seen ds = {0, 0, 0, 0};
+        /* The drives plugged in are found, so "connected" says so (full
+         * pass 0.23.0, U98). */
+        int64_t plugged[64];
+        connect_plugged_as(cat, plugged, 64, 1);
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
         bd_status s = bd_list_deleted(cat, source_id, has_flag(argc, argv, "--new"), print_deleted, &ds, &count);
@@ -8447,11 +8470,13 @@ static int run(int argc, char **argv)
                            ds.left_out == 1 ? "one is" : ds.left_out == count ? "they are" : "some are",
                            ds.left_out == 1 ? "its" : "their", ds.left_out == 1 ? "it" : "them");
                 /* A restore only for those it can bring back (U180). */
+                /* "it" for one (full pass 0.23.0, U81). */
+                const char *them = count == 1 ? "it" : "them";
                 if (ds.left_out == count)
-                    puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget");
+                    printf("keep %s listed with deleted-ack, or stop tracking %s with deleted-forget\n", them, them);
                 else if (!ds.no_copy)
-                    puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget;\n"
-                         "restore them with restore --deleted");
+                    printf("keep %s listed with deleted-ack, or stop tracking %s with deleted-forget;\n"
+                           "restore %s with restore --deleted\n", them, them, them);
                 else if (!ds.with_copy)
                     printf("%s never backed up, so BRODALF cannot bring %s back: keep %s listed with deleted-ack,\n"
                            "or stop tracking %s with deleted-forget\n",
@@ -8552,6 +8577,10 @@ static int run(int argc, char **argv)
         }
         SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : marked); J_END(); }
+        else if (forget && !all && !du.with_copy)
+            /* Never backed up: no copies to stay anywhere (U98). */
+            printf("stopped tracking %lld deleted file%s; %s never backed up, so no drive holds %s\n", (long long)forgotten,
+                   forgotten == 1 ? "" : "s", forgotten == 1 ? "it was" : "they were", forgotten == 1 ? "it" : "them");
         else if (forget)
             printf("stopped tracking %lld deleted file%s; %s on the drives (but not restorable with BRODALF from an\n"
                    "encrypted drive)\n",
@@ -8564,7 +8593,9 @@ static int run(int argc, char **argv)
                 ds.with_copy = du.with_copy;
                 ds.no_copy = du.n - du.with_copy;
             }
-            if (!ds.no_copy) printf("marked as seen; they stay in the database with the drives that hold them\n");
+            if (!ds.no_copy)
+                printf("marked as seen; %s in the database with the drives that hold %s\n",
+                       ds.with_copy == 1 ? "it stays" : "they stay", ds.with_copy == 1 ? "it" : "them");
             else if (!ds.with_copy)
                 printf("marked as seen; %s in the database, though no drive holds %s (never backed up)\n",
                        ds.no_copy == 1 ? "it stays" : "they stay", ds.no_copy == 1 ? "it" : "them");
@@ -10024,8 +10055,9 @@ static int run(int argc, char **argv)
             const char *d = opt(argc, argv, "--days");
             if (unread && d) return refuse(cat, "give --days or --unread, not both");
             long long dv = 0;
-            if (d && (!parse_whole(d, &dv) || dv < 0 || dv > 36500)) {
-                fprintf(stderr, "brodalf: --days takes a whole number of days (0: every copy), not \"%s\"\n", d);
+            /* As far as the verify_days option goes (full pass 0.23.0, U98). */
+            if (d && (!parse_whole(d, &dv) || dv < 0 || dv > 3650)) {
+                fprintf(stderr, "brodalf: --days takes a whole number of days from 0 (every copy) to 3650, not \"%s\"\n", d);
                 close_cat(cat);
                 return 1;
             }
@@ -10533,6 +10565,16 @@ static int run(int argc, char **argv)
             free(now);
         }
         if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
+        /* A folder has no versions of its own: said, not a silent empty
+         * list (full pass 0.23.0, U98). */
+        int64_t copies_n = 0, children = 0;
+        bd_list_copies(cat, node_id, count_copy_cb, &copies_n);
+        if (!copies_n && bd_list_children(cat, source_id, node_id, count_node_cb, &children) == BD_OK && children) {
+            char *m = fmt_new("%s/%s is a folder: versions takes a file in it; nothing was listed", pos[0], pos[1]);
+            int rc = refuse(cat, m ? m : "that is a folder: versions takes a file");
+            free(m);
+            return rc;
+        }
         int order_unknown = 0;
         g_restore_vid = bd_restore_version_of(cat, node_id, &order_unknown);
         if (g_json) J_ARR(NULL);

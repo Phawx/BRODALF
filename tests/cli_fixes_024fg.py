@@ -392,6 +392,29 @@ if want("U113") and HW:
             bad("U113: deleted --json does not mark Dogwood\n" + o)
 
 
+# ---- U129: a folder where a file must go, a file where a folder must go -----
+if want("U129"):
+    base, src, cat, (red,) = setup("u129", {"a/x.txt": "x", "b.txt": "bee", "c.txt": "sea"})
+    expect(0, "U129: back up", "backup", cat, red)
+    dest = os.path.join(base, "dest")
+    write(os.path.join(dest, "a"), "a file where the folder a goes")
+    os.makedirs(os.path.join(dest, "b.txt", "inside"))
+    o, _ = expect(0, "U129: restore-plan --dest", "restore-plan", cat, "--dest", dest,
+                  out=["a file is where a folder must go", "1 of them has another file (or a folder) where it goes"])
+    o, _ = expect(None, "U129: restore", "restore", cat, dest,
+                  out=["b.txt: a folder is there", "1 file was left alone because"],
+                  any_="is a file where a folder must go", no_out="there is 0 bytes")
+    if read(os.path.join(dest, "c.txt")) != "sea":
+        bad("U129: c.txt was not restored")
+    o, _ = expect(None, "U129: restore --json", "restore", cat, dest, "--json")
+    try:
+        rows = [c for c in json.loads(o).get("conflicts", []) if c.get("path", "").endswith("b.txt")]
+        if not rows or rows[0].get("there_is_folder") is not True:
+            bad("U129: JSON does not say a folder is there\n" + o)
+    except ValueError:
+        bad("U129: restore --json is not JSON\n" + o)
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

@@ -3730,7 +3730,8 @@ static void note_conflict(bd_catalog *cat, int64_t version_id, const char *sourc
     sqlite3_bind_text(u, 3, dest, -1, SQLITE_STATIC);
     sqlite3_bind_int64(u, 4, want_size);
     sqlite3_bind_int64(u, 5, want_mtime);
-    sqlite3_bind_int64(u, 6, have ? have->size : -1);
+    /* -1: a folder is there, where the file must go (U129). */
+    sqlite3_bind_int64(u, 6, have && !have->is_dir ? have->size : -1);
     sqlite3_bind_int64(u, 7, have ? have->mtime_ns : 0);
     sqlite3_step(u);
     sqlite3_finalize(u);
@@ -4428,7 +4429,10 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         if (!beside) {
             stats->files_conflict++;
             note_conflict(cat, it->version_id, it->source_name, it->rel, dest, it->size, it->mtime, &dst);
-            bd_logf(log, log_ctx, "something else is already at %s; left alone", dest);
+            if (dst.is_dir)
+                bd_logf(log, log_ctx, "a folder is already at %s, where the file must go; left alone", dest);
+            else
+                bd_logf(log, log_ctx, "something else is already at %s; left alone", dest);
             return 0;
         }
         target = beside;

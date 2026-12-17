@@ -5429,7 +5429,8 @@ static int print_conflict(void *ctx, const bd_conflict_info *c)
         j_str("dest", c->dest);
         j_int("backup_bytes", c->want_size);
         j_int("backup_mtime_ns", c->want_mtime_ns);
-        j_int("there_bytes", c->have_size);
+        j_int("there_bytes", c->have_size < 0 ? 0 : c->have_size);
+        j_bool("there_is_folder", c->have_size < 0);
         j_int("there_mtime_ns", c->have_mtime_ns);
         j_bool("there_is_damaged", c->damaged);
         J_END();

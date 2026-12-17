@@ -3473,6 +3473,7 @@ typedef struct {
     int same_disk; /* set up after another drive on its disk: its copies count with that one's (critique 0.22.0, 4) */
     int uncounted; /* its copies, or some of them, do not count (bd_media_info.uncounted): never a green tick (U167) */
     int roots_unread; /* "up to date" only for what the last scan could read: a backup root was not (U174) */
+    int test_wait;    /* its test data waits to be read back: nothing is backed up to it (U167) */
     int64_t total, freeb, held;
 } hd_card;
 
@@ -22188,7 +22189,7 @@ static void fill_next(void)
             format_bytes(pv.bytes_to_copy, a, 64);
             if (o->held) {
                 if (pv.files_to_copy)
-                    wadd(&t, TN(pv.files_to_copy, L" %lld file waits for another drive.", L" %lld files wait for another drive."),
+                    wadd(&t, TN(pv.files_to_copy, L" A backup to it would copy %lld file.", L" A backup to it would copy %lld files."),
                          (long long)pv.files_to_copy);
             } else if (pv.files_to_copy > 0 && pv.nothing_fits) {
                 wchar_t why[400];
@@ -22466,7 +22467,7 @@ static void local_view_fill(local_view *v, const drive_snap *d)
     swprintf(v->where, 200, L"%ls", c.where[0] ? c.where : T(L"Where it is kept: not set"));
     swprintf(v->chip, 120, L"%ls", c.chip);
     v->chip_tone = c.tone;
-    v->warn_icon = c.no_room || c.same_disk || c.uncounted || c.roots_unread;
+    v->warn_icon = c.no_room || c.same_disk || c.uncounted || c.roots_unread || c.test_wait;
     swprintf(v->tip, 900, L"%ls", c.tip);
 
     wchar_t a[96], b[96];
@@ -24723,6 +24724,7 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
     }
     if (d->drive_test == BD_DRIVE_TEST_WAITING) {
         c->tone = TONE_WARN;
+        c->test_wait = 1;
         swprintf(c->chip, 120, L"%ls", T(L"Test data to read back"));
         return;
     }
@@ -25947,7 +25949,8 @@ static void paint_card(HDC dc, int i)
         if (ic) DrawIconEx(dc, x, iy, ic, isz, isz, 0, NULL, DI_NORMAL);
         if (c->lost) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_CROSS);
         else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_BAD, GLYPH_BANG);
-        else if (c->no_room || c->same_disk) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_WARN, GLYPH_BANG);
+        else if (c->no_room || c->same_disk || c->uncounted || c->roots_unread || c->test_wait)
+            draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_WARN, GLYPH_BANG);
         else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(8), iy + isz - S(7), S(10), TONE_SAFE, GLYPH_CHECK);
         if (c->encrypted) draw_state_icon(dc, x - S(2), iy - S(2), S(10), TONE_NEUTRAL, GLYPH_LOCK);
         int tx = x + isz + S(8), tr_ = r->right - S(8), room = tr_ - tx;
@@ -25965,7 +25968,8 @@ static void paint_card(HDC dc, int i)
     if (ic) DrawIconEx(dc, x, y + S(2), ic, isz, isz, 0, NULL, DI_NORMAL);
     if (c->lost) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_CROSS);
     else if (c->tone == TONE_BAD) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_BAD, GLYPH_BANG);
-    else if (c->no_room || c->same_disk) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_WARN, GLYPH_BANG);
+    else if (c->no_room || c->same_disk || c->uncounted || c->roots_unread || c->test_wait)
+        draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_WARN, GLYPH_BANG);
     else if (c->connected && !c->secondary) draw_state_icon(dc, x + isz - S(12), y + isz - S(10), S(14), TONE_SAFE, GLYPH_CHECK);
     if (c->encrypted) draw_state_icon(dc, x - S(3), y - S(1), S(14), TONE_NEUTRAL, GLYPH_LOCK);
     int tx = x + isz + S(10), tr_ = r->right - S(10);
@@ -27384,10 +27388,27 @@ static void eject_drive_ui(int k)
 /* The job panel's buttons that name a drive, as the drive stands now:
  * a repair the drive can no longer take (it was marked lost or broken,
  * unplugged, or its test holds it) is taken off (critique 0.23.0, U138). */
+static int64_t g_jp_lost_check; /* the panel says this drive's checked copies do not count, as it is marked lost (U149) */
+
 static void jp_refresh_actions(void)
 {
     if (!g_cat || g_busy || g_jp_state == JP_RUN) return;
     int changed = 0;
+    if (g_jp_lost_check && g_jp_state == JP_PROBLEM) {
+        /* Found it since: the check's end no longer says they do not
+         * count (critique 0.23.0, U149). */
+        drive_list dl = load_drive(g_jp_lost_check, 0);
+        const drive_snap *d = find_drive(&dl, g_jp_lost_check);
+        if (d && !d->lost_ms) {
+            wchar_t *cut = wcsstr(g_jp_line, T(L" Its copies still do not count: it is marked lost or broken. If it is back, choose Found it."));
+            if (cut) *cut = 0;
+            g_jp_state = JP_OK;
+            swprintf(g_jp_title, 600, L"%ls", T(g_job_done_title[JOB_CHECK]));
+            g_jp_lost_check = 0;
+            changed = 1;
+        }
+        free(dl.items);
+    }
     for (int k = 0; k < 2; k++) {
         if (g_jp_act[k] != JA_BACKUP) continue;
         wchar_t repair[200];
@@ -27403,6 +27424,7 @@ static void jp_refresh_actions(void)
 static void jp_result(const job *j, const wchar_t *headline, int stopped, int drive_gone)
 {
     KillTimer(g_jobpanel, JP_TIMER);
+    g_jp_lost_check = 0;
     g_jp_file[0] = 0;
     g_jp_act[0] = g_jp_act[1] = JA_NONE;
     SetWindowTextW(g_jp_btn[0], L"");
@@ -27490,6 +27512,7 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
                                              L"Nothing was backed up: backup roots were left out"));
     } else if (j->kind == JOB_CHECK && j->check_lost && !j->n_problems) {
         g_jp_state = JP_PROBLEM;
+        g_jp_lost_check = j->media_id;
         swprintf(g_jp_title, 600, L"%ls", T(L"Check done, but the drive is marked lost, so its copies do not count"));
     } else if (j->kind == JOB_BACKUP && j->many_left[0] && !j->n_problems) {
         g_jp_state = JP_PROBLEM;

@@ -22,7 +22,20 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.23.0** (2026-12-12) fixes what a critique of 0.22.0 found:
+Version **0.24.0** (2026-12-17) fixes what one full review pass of
+0.23.0 found (235 findings: 212 fixed, 21 partly, 2 not): a drive is
+told apart by its disk too, so a wiped disk, a clone or a drive at
+another folder is named before anything changes; a copy on the same
+disk as a file's root does not count for it; `need`, `preview` and the
+big button weigh drives in backup order and read free space at the
+time; stars, encrypted folders and skip rules move with their files;
+failed saves say why and cut-short jobs give counts per drive; a
+recovery sheet never replaces a file; restore never writes through a
+link, and `restore --changed` and `--before` undo a mass change; and
+the window says why a drive's copies do not count. None of it has been
+tried on a real Windows PC yet.
+
+0.23.0 (2026-12-12) fixes what a critique of 0.22.0 found:
 a file put back to earlier contents and then changed again is restored
 as it was at the last backup, not as a version already thrown away; the
 full-copy bars and the big button count drives by disk and say how much
@@ -1579,6 +1592,20 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.24.0 (2026-12-17): the fixes from one full review pass of 0.23.0
+  (four rounds, 235 findings in families A to J: 212 fixed, 21 partly,
+  U130 and U230 not fixed). Drive identity by disk tag
+  (media_hardware.disk_tag, bd_drive_root_check, bd_drive_nest_check);
+  same-disk copies uncounted per root (temp.same_disk, BD_SQL_COUNTS);
+  backup order starred, short of the goal, no counting copy, smaller
+  first; marks that move with their files (merge_moves, nodes.moved_from);
+  failed writes named (media.write_refused) and read-only databases;
+  restore that does not follow links, `restore --changed` and `--before`.
+  Tests: cli_fixes_023a, b, f, h, i, j, cli_critique_023c, d, e, g and
+  gui_text_023i, with the hooks tests/hw_hook.c, fail_io.c and
+  kill_at_rename.c. 0.23.0's command line was seen scanning, checking,
+  setting up a drive and backing up a database 0.24.0 made, and both
+  versions then restoring every file as it was.
 - v0.23.0 (2026-12-12): the fixes from the 0.22.0 critique that the
   owner said yes to (all 30; the three points the critique left to the
   owner stay as they are). Restore: versions.current_seq, kept by the
@@ -1937,6 +1964,13 @@ crash after more than five minutes, and the next scan carrying on; a
 drive plugged in while the window is open, not offered as a new disk;
 and a recovery sheet printed by 0.17.0, followed by hand to find the
 file list on a drive.
+
+Everything new in 0.24.0 (built by CI; much of the window app checked
+only by building it or under Wine, never on a real PC): a wiped, cloned
+and moved drive on real USB disks; a virtual disk file (VHD) as a drive;
+a restore into very deep folders; the window's new drive cards and
+Problems column with real same-disk, read-only and full drives; and the
+new texts read in German and Spanish by a speaker.
 
 Everything new in 0.23.0 (built by CI; the window app driven by its
 test run on a CI runner, never on a real PC): two partitions of one real

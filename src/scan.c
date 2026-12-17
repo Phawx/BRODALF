@@ -1530,6 +1530,12 @@ typedef struct {
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
+    /* Paths that changed kind in this scan, a file that is a folder now or
+     * a folder that is a file now (U03): what the catalog knew there is
+     * marked deleted, but it was not lost, so the emptied-root guard does
+     * not count it. */
+    char **kind_paths;
+    size_t kind_len, kind_cap;
     int db_error;
     int cancelled;
     int64_t inserted_files; /* files new to the catalog in this root */
@@ -2285,6 +2291,8 @@ static void scan_checkpoint(scan_ctx *c)
     c->last_save_ms = bd_now_ms();
 }
 
+static void note_kind_changed(scan_ctx *c, const char *rel);
+
 static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
 {
     scan_ctx *c = ctx;
@@ -2370,12 +2378,16 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         sqlite3_reset(c->find_case);
     }
     if (parent < 0) parent = lookup_parent(c, rel);
+    /* A folder that is a file now: the files the catalog knew in it are
+     * gone with it, not lost (U03). */
+    if (st->is_file && old_is_dir == 1 && !was_deleted) note_kind_changed(c, rel);
 
     /* A file that is a folder now (U03): the file stays in the catalog as it
      * was, with its versions and copies, and is marked deleted like any file
      * gone from its folder; what is in the folder is found under it. */
     if (st->is_dir && old_is_dir == 0 && old_version) {
         c->stats->dirs_seen++;
+        if (!was_deleted) note_kind_changed(c, rel);
         if (!was_deleted)
             bd_logf(c->log, c->log_ctx, "a file is a folder now: %s; the file is kept as a deleted file, with its copies", rel);
         free(key);
@@ -2582,6 +2594,29 @@ static void scan_error(void *ctx, const char *path, const char *message)
     c->failed_dirs[c->failed_len++] = copy;
 }
 
+static void note_kind_changed(scan_ctx *c, const char *rel)
+{
+    if (c->kind_len == c->kind_cap) {
+        size_t cap = c->kind_cap ? c->kind_cap * 2 : 8;
+        char **nd = realloc(c->kind_paths, cap * sizeof(char *));
+        if (!nd) return;
+        c->kind_paths = nd;
+        c->kind_cap = cap;
+    }
+    char *copy = bd_strdup(rel);
+    if (copy) c->kind_paths[c->kind_len++] = copy;
+}
+
+/* rel is a path that changed kind, or inside one (note_kind_changed). */
+static int under_kind_changed(const scan_ctx *c, const char *rel)
+{
+    for (size_t i = 0; i < c->kind_len; i++) {
+        size_t n = strlen(c->kind_paths[i]);
+        if (strncmp(rel, c->kind_paths[i], n) == 0 && (rel[n] == '/' || rel[n] == '\0')) return 1;
+    }
+    return 0;
+}
+
 static int under_failed_dir(scan_ctx *c, const char *rel)
 {
     for (size_t i = 0; i < c->failed_len; i++) {
@@ -2710,6 +2745,10 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
         g->id[g->n] = id;
         g->is_dir[g->n++] = (unsigned char)(is_dir ? GONE_DIR : left_out ? GONE_LEFT_OUT : 0);
         if (is_dir || left_out) continue;
+        /* A file that is a folder now, or was in a folder that is a file
+         * now (U03): marked deleted, but its path is there, so it says
+         * nothing about whether this folder is the root. */
+        if (rel && under_kind_changed(c, rel)) continue;
         (*files)++;
         sqlite3_reset(match);
         sqlite3_bind_int64(match, 1, id);
@@ -3330,6 +3369,8 @@ done:
     for (size_t i = 0; i < n; i++) sqlite3_finalize(*stmts[i].st);
     for (size_t i = 0; i < c.failed_len; i++) free(c.failed_dirs[i]);
     free(c.failed_dirs);
+    for (size_t i = 0; i < c.kind_len; i++) free(c.kind_paths[i]);
+    free(c.kind_paths);
     for (int i = 0; i < c.n_own_keys; i++) free(c.own_keys[i]);
     free(c.kept_key);
     forget_parent(&c);

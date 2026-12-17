@@ -208,6 +208,13 @@ char **bd_root_candidates(const char *path, const char *home, unsigned drives, i
         int own = toupper((unsigned char)path[0]) - 'A';
         for (int i = 2; i < 26; i++)
             if ((drives & (1u << i)) && i != own) list_add(&l, bd_sprintf("%c:%s", 'A' + i, path[2] ? path + 2 : "\\"), path, win);
+        /* Its drive is gone: a folder of the same name in this user's home
+         * folder, where a restore offers to put it (U140). */
+        size_t end = strlen(path), start;
+        while (end > 2 && is_sep(path[end - 1])) end--;
+        for (start = end; start > 2 && !is_sep(path[start - 1]); start--) {}
+        if (!(drives & (1u << own)) && home && hl > 0 && end > start)
+            list_add(&l, bd_sprintf("%.*s\\%.*s", (int)hl, home, (int)(end - start), path + start), path, win);
     }
     if (!l.v && !l.failed) {
         l.v = malloc(sizeof(*l.v));

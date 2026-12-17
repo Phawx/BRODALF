@@ -230,7 +230,7 @@ expect(0, "34: new", "new", bcat, big)
 expect(0, "34: scan", "scan", bcat)
 expect(0, "34: passphrase", "passphrase", bcat, env={"BRODALF_NEW_PASSPHRASE": PASS})
 expect(0, "34: encrypt-folder", "encrypt-folder", bcat, "big", "docs", env=P)
-o, _ = expect(0, "34: encrypted-folders", "encrypted-folders", bcat, env=P, out=["(2.7 MB)", "the 2.7 MB you picked"])
+o, _ = expect(0, "34: encrypted-folders", "encrypted-folders", bcat, env=P, out=["(2.7 MB)", "the 2.7 MB set to be encrypted in all"])
 expect(0, "34: place-limit takes 1024-based sizes", "place", bcat, place, "Cloud folder on this PC", "--limit", "1.5GB",
        env=P)
 expect(0, "34: places", "places", bcat, out="1.5 GB", env=P)

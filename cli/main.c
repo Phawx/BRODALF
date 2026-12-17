@@ -3029,6 +3029,26 @@ static int stopped(bd_catalog *cat, const char *what)
     return 3;
 }
 
+/* A backup stopped (Ctrl+C): how far it got on each drive, before the
+ * line that says it stopped (critique 0.23.0, U83). */
+static void say_backup_stopped(bd_catalog *cat, const int64_t *ids, int n, const bd_backup_stats *bs,
+                               const bd_backup_preview_info *pv)
+{
+    clear_progress();
+    for (int i = 0; i < n; i++) {
+        int64_t to_copy = pv[i].files_to_copy, done = bs[i].files_copied;
+        if (to_copy < done) to_copy = done;
+        int64_t left = to_copy - done - bs[i].files_already_there;
+        if (left < 0) left = 0;
+        if (n > 1)
+            fprintf(msg_out(), "\"%s\": %lld of %lld file%s copied before the stop, %lld not copied yet\n", label_of(cat, ids[i]),
+                    (long long)done, (long long)to_copy, to_copy == 1 ? "" : "s", (long long)left);
+        else
+            fprintf(msg_out(), "%lld of %lld file%s copied before the stop, %lld not copied yet\n", (long long)done, (long long)to_copy,
+                    to_copy == 1 ? "" : "s", (long long)left);
+    }
+}
+
 /* A drive was unplugged or stopped answering during a job: what the job
  * finished is kept and nothing on the drive was taken for missing. Not a
  * fault in BRODALF, so no error report. */
@@ -6571,6 +6591,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_CANCELLED) {
             /* What it copied is on the drive: so is the catalog that knows it. */
             bd_catalog_copy_to_media(cat, ids[0]);
+            say_backup_stopped(cat, ids, 1, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) return backup_gone(cat, ids[0], &bs[0], pv[0].files_to_copy);
@@ -6590,6 +6611,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         shadow_done(cat, &sh);
         if (s == BD_ERR_CANCELLED) {
             for (int i = 0; i < n; i++) bd_catalog_copy_to_media(cat, ids[i]);
+            say_backup_stopped(cat, ids, n, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) {
@@ -6650,6 +6672,9 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             shadow_done(cat, &sh);
             bd_catalog_copy_to_media(cat, ids[i]);
             if (g_json) J_END_ARR();
+            /* The drives after it were not started. */
+            for (int k = i + 1; k < n; k++) memset(&bs[k], 0, sizeof(bs[k]));
+            say_backup_stopped(cat, ids, n, bs, pv);
             return stopped(cat, "backup");
         }
         if (s == BD_ERR_DRIVE_GONE) {

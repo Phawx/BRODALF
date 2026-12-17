@@ -5262,6 +5262,7 @@ static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
     memset(bs, 0, sizeof(bs));
+    memset(j->many_copied, 0, sizeof(j->many_copied));
     int parallel = bd_option_get(g_cat, "parallel_copies") > 0, done = 0;
     bd_status s = BD_OK, first_err = BD_OK;
     wchar_t label[300], line[700];
@@ -6106,6 +6107,17 @@ static DWORD WINAPI worker(LPVOID arg)
     if (s == BD_ERR_CANCELLED && j->kind == JOB_TEST) {
         swprintf(j->summary, SUMMARY_LEN, L"%ls", j->test_step == 1 ? T(L"Stopped. The test data written so far was removed again.")
                                                                    : T(L"Stopped. The test data stays on the drive, to be read back later."));
+    } else if (s == BD_ERR_CANCELLED && j->kind == JOB_BACKUP) {
+        /* How far it got (critique 0.23.0, U83). */
+        int64_t copied = j->copied;
+        if (j->n_many) {
+            copied = 0;
+            for (int i = 0; i < j->n_many && i < 16; i++) copied += j->many_copied[i];
+        }
+        swprintf(j->summary, SUMMARY_LEN,
+                 TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
+                    L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
+                 (long long)copied);
     } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
     } else if (s != BD_OK && j->id_damaged) {

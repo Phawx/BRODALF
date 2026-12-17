@@ -11,6 +11,7 @@ BRODALF_TEST_FREE keeping their test data small. With U numbers, only those bloc
 import glob
 import json
 import os
+import re
 import shutil
 import signal
 import stat
@@ -347,7 +348,6 @@ if want("U70"):
 
 # ---- U77: a scan stopped says how many files it kept, as the next scan finds -----
 if want("U77"):
-    import re
     src77 = os.path.join(WORK, "src-u77")
     for i in range(60):
         write(os.path.join(src77, "f%02d.txt" % i), "file %d " % i * 40)
@@ -427,6 +427,18 @@ if want("U78"):
         bad("U78: verify cut by an unplug: want one line naming brodalf-cli verify\n%s%s" % (o, e))
     if os.path.isdir(d78 + "-away"):
         os.rename(d78 + "-away", d78)
+
+# ---- U83: a backup stopped with Ctrl+C says how far it got -------------------------------
+if want("U83"):
+    src83, c83, (d83,) = new_db("u83", drives=("Owl",), n=20)
+    for i in range(20):
+        write(os.path.join(src83, "docs", "f%d.txt" % i), "changed %d " % i * 30)
+    expect(0, "U83: scan", "scan", c83)
+    o, e = expect(3, "U83: backup stopped", "backup", c83, "Owl", env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "src-u83/docs/f5.txt"},
+                  any_="stopped")
+    m = re.search(r"(\d+) of 20 files copied before the stop, (\d+) not copied yet", o + e)
+    if not m or int(m.group(1)) + int(m.group(2)) != 20:
+        bad("U83: no counts, or counts that do not add up, after the stop\n%s%s" % (o, e))
 
 # ---- U156: a restore cut short leaves no half-written files to be backed up ------------
 if want("U156"):

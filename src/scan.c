@@ -341,29 +341,69 @@ static int is_brodalf_name(const char *s, size_t n)
     return 1;
 }
 
-bd_status bd_drive_nest_check(bd_catalog *cat, const char *folder)
+/* The BRODALF folder of a drive (one holding a database's folder) that the
+ * full path full is, or is inside: that folder's path, or NULL. *itself gets
+ * 1 when full is that folder itself, with or without a trailing separator
+ * or "." (critique 0.23.0, U224 and U65: a path that ends in BRODALF). */
+static char *brodalf_top(const char *full, int *itself)
 {
-    char *full = bd_full_path(folder);
-    if (!full) return BD_ERR_NOMEM;
-    /* Inside BRODALF's own folder on a drive: in another drive's copies. */
-    bd_status s = BD_OK;
     size_t n = strlen(full);
-    for (size_t i = 0; i < n && s == BD_OK; i++) {
+    for (size_t i = 0; i < n; i++) {
         if (full[i] != '/' && full[i] != '\\') continue;
         size_t e = i + 1;
         while (e < n && full[e] != '/' && full[e] != '\\') e++;
-        if (e < n && is_brodalf_name(full + i + 1, e - i - 1)) {
+        if (is_brodalf_name(full + i + 1, e - i - 1)) {
             char *top = bd_sprintf("%.*s", (int)e, full);
-            if (top && holds_catalog_folder(top))
-                s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, BRODALF's own folder on a backup drive, so it cannot be a "
-                            "drive: its copies would be mixed with that drive's; nothing was set up", folder, top);
+            if (top && holds_catalog_folder(top)) {
+                size_t r = e;
+                while (r < n && (full[r] == '/' || full[r] == '\\' ||
+                                 (full[r] == '.' && (r + 1 == n || full[r + 1] == '/' || full[r + 1] == '\\'))))
+                    r++;
+                *itself = r == n;
+                return top;
+            }
             free(top);
         }
         i = e - 1;
     }
+    return NULL;
+}
+
+static bd_status nest_check(bd_catalog *cat, const char *folder, int place)
+{
+    char *full = bd_full_path(folder);
+    if (!full) return BD_ERR_NOMEM;
+    /* BRODALF's own folder on a drive, or inside it: in another drive's
+     * copies. As typed, and with its links followed. */
+    int itself = 0;
+    char *top = brodalf_top(full, &itself);
+    if (!top) {
+        char *real = bd_real_path(full);
+        if (real && strcmp(real, full) != 0) top = brodalf_top(real, &itself);
+        free(real);
+    }
+    bd_status s = BD_OK;
+    if (top && itself)
+        s = bd_fail(cat, BD_ERR_EXISTS,
+                    place ? "%s is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed "
+                            "with that drive's; nothing was set up"
+                          : "%s is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed "
+                            "with that drive's; nothing was set up",
+                    folder);
+    else if (top && place)
+        s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside BRODALF's own folder on a backup drive, so it cannot be a place: its "
+                    "copies would be mixed with that drive's; nothing was set up", folder);
+    else if (top)
+        s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, BRODALF's own folder on a backup drive, so it cannot be a "
+                    "drive: its copies would be mixed with that drive's; nothing was set up", folder, top);
+    free(top);
     free(full);
     return s;
 }
+
+bd_status bd_drive_nest_check(bd_catalog *cat, const char *folder) { return nest_check(cat, folder, 0); }
+
+bd_status bd_place_nest_check(bd_catalog *cat, const char *folder) { return nest_check(cat, folder, 1); }
 
 int64_t bd_source_at(bd_catalog *cat, const char *folder)
 {

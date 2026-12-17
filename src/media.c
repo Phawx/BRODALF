@@ -790,6 +790,19 @@ bd_status bd_media_rename(bd_catalog *cat, int64_t media_id, const char *label)
     return set_text(cat, "UPDATE media SET label=? WHERE id=?", media_id, label);
 }
 
+/* root's BRODALF folder holds this database's folder under another name
+ * (bd_media_renamed_folder): its copies are most likely in it, so the disk
+ * is neither a new drive nor a wiped one (critique 0.23.0, U161). */
+static bd_status fail_renamed(bd_catalog *cat, const char *root)
+{
+    char name[512];
+    if (!bd_media_renamed_folder(cat, root, name, sizeof(name))) return BD_OK;
+    return bd_fail(cat, BD_ERR_EXISTS,
+                   "%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder BRODALF/%s: its "
+                   "copies are most likely in it. Rename it back to BRODALF/%s and try again; nothing was done",
+                   root, name, cat->uuid, cat->uuid);
+}
+
 bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, unsigned flags, int64_t *out_media_id)
 {
     int encrypted = (flags & BD_MEDIA_ENCRYPTED) != 0, secondary = (flags & BD_MEDIA_SECONDARY) != 0;
@@ -826,6 +839,12 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
     if (nested != BD_OK) {
         free(path);
         return nested;
+    }
+    /* Nor a drive of this database whose folder was renamed (U161). */
+    bd_status renamed = state == 1 ? fail_renamed(cat, root) : BD_OK;
+    if (renamed != BD_OK) {
+        free(path);
+        return renamed;
     }
     if (state != 1) {
         free(path);
@@ -993,6 +1012,9 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
 int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, int64_t *ids, int max)
 {
     if (max <= 0 || bd_root_locked(root)) return 0; /* locked, not wiped: nothing on it can be read */
+    /* This database's folder renamed: not wiped (critique 0.23.0, U161). */
+    char renamed[512];
+    if (bd_media_renamed_folder(cat, root, renamed, sizeof(renamed))) return 0;
     int n = 0;
     int64_t hw_id = 0;
     if (bd_media_match_disk(cat, root, &hw_id) == BD_OK && hw_id) {
@@ -1358,6 +1380,11 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         free(path);
         return fail_id_file(cat, root, state);
     }
+    /* Not when its copies are there under a renamed folder (U161). */
+    if (fail_renamed(cat, root) != BD_OK) {
+        free(path);
+        return BD_ERR_EXISTS;
+    }
     /* Not while its ID file reads anywhere else: that disk is the drive,
      * with its copies (critique 0.23.0, U01). */
     if (refuse_elsewhere(cat, media_id, mf.label, root) != BD_OK) {
@@ -1693,16 +1720,30 @@ static int mounts_add(char ***v, size_t *n, size_t *cap, const char *dir, int de
 }
 #endif
 
-typedef struct { const char *uuid; char name[512]; } renamed_ctx;
+typedef struct { const char *uuid, *top; char name[512]; } renamed_ctx;
 
+/* A folder in BRODALF that holds this database's copies under another name:
+ * one whose name holds the database's id anywhere ("<id>.old", "old-<id>",
+ * "<id> (1)"), in any case, or whose drive ID file names this database
+ * (critique 0.23.0, U161; fix check 0.24.0: not only at the name's start). */
 static int renamed_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
     renamed_ctx *r = ctx;
     if (strchr(rel, '/') || strchr(rel, '\\') || !st->is_dir) return 0;
-    size_t n = strlen(r->uuid);
-    if (strlen(rel) <= n) return 0;
-    for (size_t i = 0; i < n; i++)
-        if (tolower((unsigned char)rel[i]) != tolower((unsigned char)r->uuid[i])) return 0;
+    size_t n = strlen(r->uuid), len = strlen(rel);
+    int named = 0;
+    for (size_t at = 0; !named && at + n <= len; at++) {
+        size_t i = 0;
+        while (i < n && tolower((unsigned char)rel[at + i]) == tolower((unsigned char)r->uuid[i])) i++;
+        named = i == n;
+    }
+    if (!named) {
+        char *id = bd_sprintf("%s/%s/" BD_MEDIA_FILE, r->top, rel);
+        bd_media_file mf;
+        named = id && bd_media_file_read(id, &mf) == 0 && same_text_nocase(mf.catalog_uuid, r->uuid);
+        free(id);
+    }
+    if (!named) return BD_WALK_SKIP;
     snprintf(r->name, sizeof(r->name), "%s", rel);
     return 1;
 }
@@ -1719,6 +1760,7 @@ int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_
     bd_stat_t st;
     int have_own = own && bd_stat(own, &st) == 0 && st.is_dir;
     free(own);
+    r.top = top;
     if (!have_own) bd_walk(top, renamed_cb, NULL, &r);
     free(top);
     if (!r.name[0]) return 0;
@@ -1826,6 +1868,60 @@ static char *counting_state(bd_catalog *cat, int64_t media_id)
     return state;
 }
 
+/* Where the drive was last, and on what disk, as known before it was
+ * first plugged in in this session: kept to tell which of two folders
+ * holding its ID is the original (fix check 0.24.0, U178). */
+static void remember_before(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS seen_before(media_id INTEGER PRIMARY KEY, last_root TEXT, serial TEXT,"
+                     " disk_bytes INTEGER, volume_serial TEXT)") != 0 ||
+        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.seen_before(media_id, last_root, serial, disk_bytes, volume_serial)"
+                                    " SELECT m.id, m.last_root, h.serial, h.disk_bytes, h.volume_serial FROM media m"
+                                    " LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+/* 1 if the disk at root is the one the drive was on before this session:
+ * its serial number, or, for a disk that says none, its size and volume
+ * serial. 0 if not, -1 if that cannot be told. */
+static int disk_was(const char *root, const char *serial, int64_t bytes, const char *vol)
+{
+    bd_drive_hw hw;
+    if (hw_reader(root, &hw) != 0) return -1;
+    if (serial && serial_tells(serial) && serial_tells(hw.serial)) return same_serial(serial, hw.serial);
+    int b = bytes > 0 && hw.disk_bytes > 0, v = vol && *vol && hw.volume_serial[0];
+    if (!b && !v) return -1;
+    return (!b || bytes == hw.disk_bytes) && (!v || same_text_nocase(vol, hw.volume_serial));
+}
+
+/* Of two folders that hold the drive's ID at once, 1 if now (the one
+ * plugged in later) is where the drive was before: on the disk it was on,
+ * else at the folder it was last seen at. 0 keeps the first one found. */
+static int now_is_original(bd_catalog *cat, int64_t media_id, const char *first, const char *now)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT last_root, serial, disk_bytes, volume_serial FROM temp.seen_before WHERE media_id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        const char *last = (const char *)sqlite3_column_text(q, 0), *serial = (const char *)sqlite3_column_text(q, 1);
+        const char *vol = (const char *)sqlite3_column_text(q, 3);
+        int64_t bytes = sqlite3_column_type(q, 2) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 2);
+        int a = disk_was(first, serial, bytes, vol), b = disk_was(now, serial, bytes, vol);
+        if (a != b && a >= 0 && b >= 0) yes = b == 1;
+        else if (last && *last) yes = same_root(last, now) && !same_root(last, first);
+    }
+    sqlite3_finalize(q);
+    return yes;
+}
+
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
     int64_t before = cat->changes;
@@ -1867,11 +1963,14 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     /* Plugged in somewhere else too, with the same ID file there: two disks
      * at once, one most likely a clone of the other. */
     char *was = bd_connected_root(cat, id);
+    if (!was) remember_before(cat, id);
     if (was && !same_root(was, root) && holds_media_id(cat, was, mf.media_uuid)) {
         bd_logf(log, log_ctx, "\"%s\" is plugged in at %s and at %s at once: one of the two disks is most likely a copy of the "
                               "other. Its copies do not count until a check of every copy on it, with the other one unplugged",
                 mf.label, was, root);
-        note_suspect(cat, id, 1, root, was);
+        /* The one it was on before named first, not the one found first. */
+        if (now_is_original(cat, id, was, root)) note_suspect(cat, id, 1, was, root);
+        else note_suspect(cat, id, 1, root, was);
     }
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
@@ -2759,6 +2858,16 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     bd_store *store = bd_store_open(cat, media_id);
     if (!store) return BD_ERR_NOT_FOUND;
     int hide = bd_media_hides_names(cat, media_id, NULL);
+    /* An extra place is not called a drive in what the check says (U64). */
+    int place = 0;
+    {
+        sqlite3_stmt *p;
+        if (sqlite3_prepare_v2(cat->db, "SELECT secondary FROM media WHERE id=?", -1, &p, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(p, 1, media_id);
+            if (sqlite3_step(p) == SQLITE_ROW) place = sqlite3_column_int(p, 0) != 0;
+            sqlite3_finalize(p);
+        }
+    }
 
     sqlite3_stmt *q = NULL, *u = NULL;
     bd_status s = BD_OK;
@@ -2937,8 +3046,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
-            if (missing) { stats->missing++; bd_logf(log, log_ctx, "missing on drive: %s", shown); }
-            else { stats->bad++; bd_logf(log, log_ctx, "damaged on drive: %s", shown); }
+            if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
+            else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
             if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
                 break;

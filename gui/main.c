@@ -298,8 +298,16 @@ enum {
     WM_APP_SETS,              /* lParam: malloc'd sets_msg, the full copies read during a backup */
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
     WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
-    WM_APP_GOAL               /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_GOAL,              /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_ROOM               /* the window is lower than its tabs' lists need: made as high as g_layout_need_h (U82) */
 };
+
+/* The client height the window needs for every list on the tabs to keep
+ * three rows with everything above them folded, as layout last worked it
+ * out in a window that low; 0 not known yet. Longer button texts (German,
+ * Spanish) put the buttons on more rows, so it is more than the 730 pixels
+ * English needs (fix check 0.24.0, U82). */
+static int g_layout_need_h, g_layout_need_w;
 
 /* ---- Languages -----------------------------------------------------------
  *
@@ -2436,6 +2444,7 @@ typedef struct job {
     int set_up_full;
     int nothing_fit;    /* backup: nothing was copied, as nothing fits on the drive past the space kept free for the
                            database: ends with a warning, never a green tick (critique 0.21.0, 2) */
+    int nothing_fit_place; /* ... and the backup was to an extra place: no starred file fits there (fix check 0.24.0, U176) */
     int64_t nothing_key; /* backup: nothing was copied, and this many files wait for the passphrase (critique 0.23.0, U229) */
     int64_t nothing_out; /* backup: nothing was copied, and this many backup roots were left out (U214) */
     int not_counted;    /* backup: to a drive on the same disk as every backup root: its copies do not count (U216) */
@@ -3925,6 +3934,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%n backup root(s) could not be found; nothing in them was marked deleted", NULL, CL_ROOTS_MISSING},
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
+    {"missing on the extra place: %p", N_(L"Missing on the extra place: %ls")},
+    {"damaged on the extra place: %p", N_(L"Damaged on the extra place: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
     {"the copy of a file you stopped tracking is at %p; it is left alone, and the new file goes alongside",
      N_(L"The copy of a file you stopped tracking is at %ls. It is left alone, and the new file goes alongside it.")},
@@ -4097,6 +4108,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is full; files that do not fit wait for another drive", N_(L"%ls is full. Files that do not fit wait for another drive.")},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
+    {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
+     N_(L"No starred file fits on %ls: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls.")},
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
     {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
@@ -4186,6 +4199,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive is full; files that do not fit wait for another drive", N_(L"The drive is full. Files that do not fit wait for another drive.")},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
+    {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
+     N_(L"No starred file fits on the extra place: it has %ls free, and BRODALF's own files there (the next copy of the database) "
+        L"take %ls.")},
     {"the drive stopped answering or was unplugged: the backup stops", N_(L"The drive stopped answering or was unplugged, so the backup stops.")},
     {"the drive stopped answering or was unplugged: nothing on it was marked missing or damaged",
      N_(L"The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged.")},
@@ -4258,6 +4274,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is inside the extra place \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
     {"%p is inside %p, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
      N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
+    {"%p is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
+     N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
+    {"%p holds this database's BRODALF folder under another name, BRODALF/%s, and no folder BRODALF/%s: its copies are most likely "
+     "in it. Rename it back to BRODALF/%s and try again; nothing was done",
+     N_(L"%ls holds this database's BRODALF folder under another name, BRODALF\\%ls, and no folder BRODALF\\%ls: its copies are "
+        L"most likely in it. Rename it back to BRODALF\\%ls and try again. Nothing was done.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"removed %n test file left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
@@ -4317,6 +4339,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "nothing was set up",
      N_(L"%ls is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
         L"Nothing was set up."), 0},
+    {"%p is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
+     "nothing was set up",
+     N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
+        L"Nothing was set up."), 0},
+    {"the database was not copied to \"%s\": no starred file fits there",
+     N_(L"The database was not copied to %ls: no starred file fits there."), 0},
+    {"the database was not copied to the place: no starred file fits there",
+     N_(L"The database was not copied to the extra place: no starred file fits there."), 0},
     {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
      N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there."), 0},
     {"the database was not copied to the place: the copy would go past the %s limit you set there",
@@ -5696,6 +5726,18 @@ static void say_not_read(job *j, int64_t n)
         (long long)n);
 }
 
+/* "%lld already there, %lld failed", each count with its own singular or
+ * plural (U81). Kept until the next call. */
+static const wchar_t *backup_counts(long long there, long long failed)
+{
+    static wchar_t out[160];
+    wchar_t a[64], b[64];
+    swprintf(a, 64, TN(there, L"%lld already there", L"%lld already there"), there);
+    swprintf(b, 64, TN(failed, L"%lld failed", L"%lld failed"), failed);
+    swprintf(out, 160, L"%ls, %ls", a, b);
+    return out;
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -5764,10 +5806,8 @@ static bd_status run_backup_many(job *j)
         media_name(j->many[i], name, 600);
         format_bytes(bs[i].bytes_copied, size, 64);
         swprintf(line, 700,
-                 TN(bs[i].files_copied, L"%ls: %lld file copied (%ls), %lld already there, %lld failed%ls.",
-                    L"%ls: %lld files copied (%ls), %lld already there, %lld failed%ls."),
-                 name, (long long)bs[i].files_copied,
-                 size, (long long)bs[i].files_already_there, (long long)bs[i].files_failed,
+                 TN(bs[i].files_copied, L"%ls: %lld file copied (%ls), %ls%ls.", L"%ls: %lld files copied (%ls), %ls%ls."),
+                 name, (long long)bs[i].files_copied, size, backup_counts(bs[i].files_already_there, bs[i].files_failed),
                  bs[i].files_no_room ? T(L", some did not fit") : L"");
         post_text(WM_APP_LOG, line);
         if (bs[i].catalog_copy_failed) {
@@ -5815,12 +5855,14 @@ static bd_status run_backup_many(job *j)
     if (drives && j->many_places) swprintf(what, 160, T(L"%ls and %ls"), some_drives, some_places);
     else wcscpy(what, drives ? some_drives : some_places);
     format_bytes(bytes, size, 64);
+    wchar_t failed_count[64];
+    swprintf(failed_count, 64, TN(failed, L"%lld failed", L"%lld failed"), (long long)failed);
     swprintf(j->summary, SUMMARY_LEN,
-             TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %lld failed.",
-                L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %lld failed."),
+             TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls.",
+                L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %ls."),
              what,
              s == BD_ERR_CANCELLED ? T(L"stopped") : T(L"done"), parallel ? T(L"all at once") : T(L"one after another"), (long long)copied, size,
-             (long long)failed);
+             failed_count); /* U81 */
     /* Copies that did not fit count as problems only for files still
      * short of the goal: not when every file has its copies elsewhere. */
     j->short_after = no_room ? files_short_now() : -1;
@@ -5842,7 +5884,9 @@ static bd_status run_backup_many(job *j)
                   L"to put one there."),
             (long long)no_list);
     if (alongside)
-        say(j, T(L" %lld went alongside an older copy (under .versions): nothing there was overwritten."), (long long)alongside);
+        say(j, TN(alongside, L" %lld went alongside an older copy (under .versions): nothing there was overwritten.",
+                  L" %lld went alongside older copies (under .versions): nothing there was overwritten."),
+            (long long)alongside); /* U81 */
     if (repaired)
         say(j, TN(repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
                   L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
@@ -5900,6 +5944,20 @@ static int lost_ms_cb(void *ctx, const bd_media_info *m)
 {
     *(int64_t *)ctx = m->lost_ms;
     return 1;
+}
+
+/* "%lld good, %lld damaged, %lld missing", each count with its own
+ * singular or plural (in Spanish the words agree with each count; fix check
+ * 0.24.0, U81). Kept until the next call. */
+static const wchar_t *check_counts(long long ok, long long bad, long long missing)
+{
+    static wchar_t out[200];
+    wchar_t a[64], b[64], c[64];
+    swprintf(a, 64, TN(ok, L"%lld good", L"%lld good"), ok);
+    swprintf(b, 64, TN(bad, L"%lld damaged", L"%lld damaged"), bad);
+    swprintf(c, 64, TN(missing, L"%lld missing", L"%lld missing"), missing);
+    swprintf(out, 200, L"%ls, %ls, %ls", a, b, c);
+    return out;
 }
 
 static DWORD WINAPI worker(LPVOID arg)
@@ -6094,12 +6152,12 @@ static DWORD WINAPI worker(LPVOID arg)
             j->copied_to = id;
             format_bytes(bs.bytes_copied, size, 64);
             swprintf(j->summary, SUMMARY_LEN,
-                     TN(bs.files_copied, L"Backup done: %lld file copied (%ls), %lld already there, %lld failed.",
-                        L"Backup done: %lld files copied (%ls), %lld already there, %lld failed."),
-                     (long long)bs.files_copied, size, (long long)bs.files_already_there, (long long)bs.files_failed);
+                     TN(bs.files_copied, L"Backup done: %lld file copied (%ls), %ls.", L"Backup done: %lld files copied (%ls), %ls."),
+                     (long long)bs.files_copied, size, backup_counts(bs.files_already_there, bs.files_failed));
             say_not_counted(j, id);
             if (bs.copies_alongside)
-                say(j, T(L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten."),
+                say(j, TN(bs.copies_alongside, L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten.",
+                          L" %lld went alongside older copies (under .versions on the drive): nothing there was overwritten."), /* U81 */
                     (long long)bs.copies_alongside);
             if (bs.copies_repaired)
                 say(j, TN(bs.copies_repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
@@ -6137,7 +6195,18 @@ static DWORD WINAPI worker(LPVOID arg)
              * are short of the goal (critique 0.22.0, 6 and 13). */
             j->short_after = bs.files_no_room > 0 ? files_short_now() : -1;
             int met = j->short_after == 0;
-            if (full > 0 && bs.nothing_fits) {
+            if (full > 0 && bs.nothing_fits && place) {
+                /* An extra place keeps no drive's reserve, only room for
+                 * BRODALF's own next files there; and no database copy goes
+                 * there alone (fix check 0.24.0, U176). */
+                if (bs.files_copied == 0) j->nothing_fit = j->nothing_fit_place = 1;
+                format_bytes(full_bytes, size, 64);
+                say(j, TN(full, L" No starred file fits on this extra place after the room BRODALF's own files take there: %lld file "
+                                L"(%ls) waits until there is room. Make room there.",
+                          L" No starred file fits on this extra place after the room BRODALF's own files take there: %lld files "
+                          L"(%ls) wait until there is room. Make room there."),
+                    (long long)full, size);
+            } else if (full > 0 && bs.nothing_fits) {
                 if (bs.files_copied == 0) j->nothing_fit = 1;
                 format_bytes(full_bytes, size, 64);
                 if (met)
@@ -6239,9 +6308,9 @@ static DWORD WINAPI worker(LPVOID arg)
             /* After its ID file was written back: every copy on it was due. */
             wchar_t name[600];
             media_name(j->media_id, name, 600);
-            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
-                                           L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
-                     name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %ls.%ls",
+                                           L"Read back the copies on %ls: %lld copies, %ls.%ls"),
+                     name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                      rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
@@ -6250,16 +6319,16 @@ static DWORD WINAPI worker(LPVOID arg)
             if (cs.rehashed == 0 && s == BD_OK)
                 swprintf(j->summary, SUMMARY_LEN, T(L"Checked what was just written to %ls: every copy on it had been checked already."), name);
             else
-                swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
-                                               L"Checked what was just written to %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
-                         name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+                swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %ls.%ls",
+                                               L"Checked what was just written to %ls: %lld copies, %ls.%ls"),
+                         name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                          rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (cs.rehashed == 0 && s == BD_OK)
-            swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy on the drive was checked within the last %d days."), days);
+            swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
-            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
-                                           L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
-                     (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %ls.%ls",
+                                           L"Check done: %lld copies checked, %ls.%ls"),
+                     (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                      rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
@@ -6274,10 +6343,9 @@ static DWORD WINAPI worker(LPVOID arg)
         job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
         g_job_dest[0] = 0;
-        swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
-                                     L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
-                 (long long)cs.copies, (long long)cs.ok, (long long)cs.bad,
-                 (long long)cs.missing, rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
+        swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %ls.%ls",
+                                     L"Check done: %lld copies checked, %ls.%ls"),
+                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing), rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -6598,7 +6666,9 @@ static DWORD WINAPI worker(LPVOID arg)
                       L"missing (the log names them)."),
                 (long long)rs.files_older_damaged);
         j->offline = rs.files_offline;
-        if (rs.files_need_passphrase) say(j, T(L" %lld need the passphrase."), (long long)rs.files_need_passphrase);
+        if (rs.files_need_passphrase)
+            say(j, TN(rs.files_need_passphrase, L" %lld needs the passphrase.", L" %lld need the passphrase."),
+                (long long)rs.files_need_passphrase); /* U81 */
         /* Files on drives that are not plugged in wait for them: not a problem. */
         j->n_problems = j->n_tell = rs.files_failed + rs.files_no_copy + rs.files_need_passphrase + rs.files_link;
         j->need_pass = rs.files_need_passphrase;
@@ -10320,10 +10390,13 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         wadd(t, T(L"%ls    %lld in backup roots you stopped, not backed up any more (%ls)\r\n"), indent, (long long)ms.files_stopped, a);
     }
     if (ms.deleted_kept)
-        wadd(t, T(L"%ls    %lld deleted from their folders, still kept on it\r\n"), indent, (long long)ms.deleted_kept);
+        wadd(t, TN(ms.deleted_kept, L"%ls    %lld deleted from its folder, still kept on it\r\n",
+                   L"%ls    %lld deleted from their folders, still kept on it\r\n"),
+             indent, (long long)ms.deleted_kept); /* U81 */
     if (ms.old_versions) {
         format_bytes(ms.old_bytes, a, 64);
-        wadd(t, T(L"%ls    %lld older versions kept on it (%ls)\r\n"), indent, (long long)ms.old_versions, a);
+        wadd(t, TN(ms.old_versions, L"%ls    %lld older version kept on it (%ls)\r\n", L"%ls    %lld older versions kept on it (%ls)\r\n"),
+             indent, (long long)ms.old_versions, a); /* U81 */
     }
     if (ms.last_backup_ms) {
         format_time_ms(ms.last_backup_ms, when, 64);
@@ -10562,6 +10635,18 @@ static void drive_form(HWND lv, const drive_snap *d)
                               L"%lld stars match nothing now, so their files do not come here: renamed or moved? See "
                               L"Starred files and extra places."),
                            (long long)lost);
+                if (pst.no_room_files > 0) {
+                    /* Why they are not there (fix check 0.24.0, U176): the
+                     * Next backup tab's words. */
+                    wchar_t why[600];
+                    format_bytes(pst.no_room_bytes, a, 64);
+                    format_bytes(pst.free_bytes > 0 ? pst.free_bytes : 0, b, 64);
+                    swprintf(why, 600,
+                             TN(pst.no_room_files, L"\r\n%lld starred file (%ls) does not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there.",
+                                L"\r\n%lld starred files (%ls) do not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there."),
+                             (long long)pst.no_room_files, a, b);
+                    kv_row(lv, KV_FACT, T(L"No room"), L"%ls", why[0] == L'\r' && why[1] == L'\n' ? why + 2 : why);
+                }
                 int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
                 if (left > 0) {
                     format_bytes(left_b > 0 ? left_b : 0, a, 64);
@@ -11723,8 +11808,13 @@ static void risk_fill(HWND dlg)
     }
     if (st.deleted_kept || st.old_versions_kept) {
         size_t len = wcslen(text);
-        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the goal) and %lld older versions (%lld short)."),
-                 (long long)st.deleted_kept, (long long)st.deleted_short, (long long)st.old_versions_kept, (long long)st.old_versions_short);
+        /* Each count with its own singular or plural (U81). */
+        wchar_t del[200], old[200];
+        swprintf(del, 200, TN(st.deleted_kept, L"%lld deleted file (%lld short of the goal)", L"%lld deleted files (%lld short of the goal)"),
+                 (long long)st.deleted_kept, (long long)st.deleted_short);
+        swprintf(old, 200, TN(st.old_versions_kept, L"%lld older version (%lld short)", L"%lld older versions (%lld short)"),
+                 (long long)st.old_versions_kept, (long long)st.old_versions_short);
+        swprintf(text + len, 1024 - len, T(L" Also kept: %ls and %ls."), del, old);
     }
     if (g_risk_readonly && g_figs && g_figs->has_risk) {
         size_t len = wcslen(text);
@@ -12686,7 +12776,8 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
     out[0] = 0;
     if (j->status == BD_OK && j->kind == JOB_BACKUP && j->nothing_fit) {
         swprintf(out, cap, L"%ls.", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
-                                              : T(L"Nothing was backed up: nothing fits on the drive"));
+                                    : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
+                                                           : T(L"Nothing was backed up: nothing fits on the drive"));
         return;
     }
     if (j->status != BD_OK || j->n_problems <= 0) return;
@@ -14082,9 +14173,9 @@ static void offer_read_back(const job *j)
     if (n)
         swprintf(g_readback_tip, 2400,
                  TN(n, L"Checks the copies on %ls that were not checked since they were written: it reads each one and compares it with its "
-                       L"checksum, to be sure it was written right. It changes nothing on the drive, and starts only when you press it.",
+                       L"checksum, to be sure it was written right. It changes nothing there, and starts only when you press it.",
                     L"Checks the copies on %ls that were not checked since they were written: it reads each one and compares it with its "
-                    L"checksum, to be sure it was written right. It changes nothing on the drives, and starts only when you press it."),
+                    L"checksum, to be sure it was written right. It changes nothing there, and starts only when you press it."),
                  names.p ? names.p : L"");
     /* A read straight after the backup may come from what Windows still
      * holds in memory rather than from the drive itself. */
@@ -14142,19 +14233,19 @@ static void check_drive(int64_t id)
         /* None read back yet, not "some" (U91). */
         format_time_ms(o.info.oldest_unread_ms, since, 64);
         swprintf(content, 1400, T(L"None of the copies on %ls was checked since it was written (the oldest %ls).%ls Checking changes "
-                                L"nothing on the drive."), name,
+                                L"nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else if (o.info.oldest_unread_ms > 0) {
         format_time_ms(o.info.oldest_unread_ms, since, 64);
         swprintf(content, 1400, T(L"Some copies on %ls were never checked since they were written (the oldest %ls).%ls Checking changes "
-                                L"nothing on the drive."), name,
+                                L"nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else if (o.info.oldest_check_ms > 0) {
         format_time_ms(o.info.oldest_check_ms, since, 64);
-        swprintf(content, 1400, T(L"Some copies on %ls have not been checked since %ls.%ls Checking changes nothing on the drive."), name,
+        swprintf(content, 1400, T(L"Some copies on %ls have not been checked since %ls.%ls Checking changes nothing there."), name,
                  since, o.info.check_due ? T(L" That is longer than Settings asks for, so a check is due.") : L"");
     } else
-        swprintf(content, 1400, T(L"Checking reads the copies on %ls and compares each one with its checksum. It changes nothing on the drive."), name);
+        swprintf(content, 1400, T(L"Checking reads the copies on %ls and compares each one with its checksum. It changes nothing there."), name);
     int days = bd_option_get(g_cat, "verify_days");
     if (days > 0)
         swprintf(verify, 400, T(L"Check copies not checked lately\nReads the copies not checked in the last %d days, and new ones. "
@@ -14162,7 +14253,8 @@ static void check_drive(int64_t id)
     else
         swprintf(verify, 400, T(L"Check copies not checked lately\nSettings has this set to every copy, so it is the same as checking every copy."));
     TASKDIALOG_BUTTON b[2] = {
-        {611, T(L"Check every copy\nReads every copy and compares its size, time and checksum. Takes a while on a big drive.")},
+        /* The same words for a drive and an extra place (U64). */
+        {611, T(L"Check every copy\nReads every copy and compares its size, time and checksum. Takes a while when there are many.")},
         {612, verify},
     };
     TASKDIALOGCONFIG tc;
@@ -20691,6 +20783,13 @@ static void update_menus(void)
             EnableMenuItem(g_menu_view, views[i], MF_BYCOMMAND | (g_cat && (!g_busy || reads) ? MF_ENABLED : MF_GRAYED));
         }
         EnableMenuItem(g_menu_view, ID_M_FIND, MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED));
+        /* The tab items are greyed with the tabs when no database is open,
+         * and their keys (Ctrl+Tab, Ctrl+1...) do nothing then (fix check
+         * 0.24.0, U150). */
+        UINT tab_how = MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED);
+        for (int i = 0; i < N_TABS; i++) EnableMenuItem(g_menu_view, (UINT)(ID_M_TAB_FIRST + i), tab_how);
+        EnableMenuItem(g_menu_view, ID_M_NEXT_TAB, tab_how);
+        EnableMenuItem(g_menu_view, ID_M_PREV_TAB, tab_how);
     }
     DrawMenuBar(g_main);
 }
@@ -21941,10 +22040,15 @@ static void after_scan(job *j)
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
         /* What the recovered copy did not know, said where it stays in view. */
         g_recover_scan = 0;
+        /* Each count with its own singular or plural (U81). */
+        wchar_t n_new[64], n_changed[64], n_deleted[64];
+        swprintf(n_new, 64, TN(j->scan_new, L"%lld new file", L"%lld new files"), (long long)j->scan_new);
+        swprintf(n_changed, 64, TN(j->scan_changed, L"%lld changed file", L"%lld changed files"), (long long)j->scan_changed);
+        swprintf(n_deleted, 64, TN(j->scan_deleted, L"%lld deleted file", L"%lld deleted files"), (long long)j->scan_deleted);
         swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                 T(L"It came from %ls. Since that copy was saved, the scan found %lld new, %lld changed and %lld deleted files. "
+                 T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. "
                    L"Back up to bring your drives up to date."),
-                 g_recovered_from, (long long)j->scan_new, (long long)j->scan_changed, (long long)j->scan_deleted);
+                 g_recovered_from, n_new, n_changed, n_deleted);
         update_drives_label();
     }
     if (j->roots_missing) ask_missing_roots();
@@ -24323,7 +24427,7 @@ static void fill_starred(void)
             const drive_fig *g = fig_of(d->id); /* read after the last job */
             if (g && g->has_ps) ps = g->ps;
             else bd_place_status_get(g_cat, d->id, &ps); /* added just now */
-            wchar_t name[600], limit[64], there[96], waiting[96] = L"", over[96] = L"", used[64], a[64];
+            wchar_t name[600], limit[64], there[96], waiting[200] = L"", over[96] = L"", used[64], a[64];
             drive_name(d->label, d->location, name, 600);
             wchar_t *root = widen(d->root);
             if (ps.limit_bytes > 0) format_bytes(ps.limit_bytes, limit, 64);
@@ -24337,6 +24441,15 @@ static void fill_starred(void)
             if (ps.waiting_files > 0) {
                 format_bytes(ps.waiting_bytes, a, 64);
                 swprintf(waiting, 96, L"%lld (%ls)", (long long)ps.waiting_files, a);
+            }
+            /* Starred files its disk has no room for: said in the row, not
+             * left blank (fix check 0.24.0, U176). */
+            if (ps.no_room_files > 0) {
+                wchar_t nr[96];
+                format_bytes(ps.no_room_bytes, a, 64);
+                swprintf(nr, 96, T(L"No room: %lld (%ls)"), (long long)ps.no_room_files, a);
+                size_t wl = wcslen(waiting);
+                swprintf(waiting + wl, 200 - wl, L"%ls%ls", wl ? L"; " : L"", nr);
             }
             if (ps.over_limit_files) {
                 format_bytes(ps.over_limit_bytes, a, 64);
@@ -26243,7 +26356,10 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
     if (c->no_room && g && g->has_pv && g->pv.free_bytes >= 0) {
         format_bytes(g->pv.free_bytes, a, 96);
         format_bytes(g->pv.reserve_bytes, b, 96);
-        tip_line(c->tip, 900, T(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."),
+        tip_line(c->tip, 900, d->secondary ? T(L"No starred file fits on the extra place: it has %ls free, and BRODALF's own files there "
+                                               L"(the next copy of the database) take %ls.")
+                                           : T(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for "
+                                               L"its database copies."),
                  a, b);
     }
     tip_line(c->tip, 900, L"%ls", d->secondary ? T(L"Click to see it on Starred files and extra places. Right-click for what you can do with it.")
@@ -28941,7 +29057,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
          * "Backup finished" with a green tick (critique 0.21.0, 2). */
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
-                                                    : T(L"Nothing was backed up: nothing fits on the drive"));
+                                          : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
+                                                                 : T(L"Nothing was backed up: nothing fits on the drive"));
     } else if (j->kind == JOB_BACKUP && j->nothing_key && !j->n_problems) {
         /* The files that waited need the passphrase (critique 0.23.0, U229). */
         g_jp_state = JP_PROBLEM;
@@ -29301,7 +29418,23 @@ static void layout(void)
         int give = pass >= 2 && log_h > S(56) ? log_h - S(56) : 0;
         int target = g_hd_compact ? S(260) : want;
         if (target < tabs_need) target = tabs_need;
-        if (body_h + give >= target) break;
+        if (pass == 4) {
+            /* All folded: how high the window must be for the lists, so
+             * it is never let lower, and is made that high now if it is
+             * lower (U82). */
+            int need_client = rc.bottom + target - (body_h + give);
+            g_layout_need_w = w;
+            if (need_client != g_layout_need_h) {
+                g_layout_need_h = need_client;
+                if (need_client > rc.bottom && !IsZoomed(g_main) && !IsIconic(g_main)) PostMessageW(g_main, WM_APP_ROOM, 0, 0);
+            }
+        }
+        if (body_h + give >= target) {
+            /* Worked out at another width, it no longer holds: the buttons
+             * wrap differently (U82). */
+            if (pass < 4 && w != g_layout_need_w) g_layout_need_h = 0;
+            break;
+        }
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
@@ -30476,6 +30609,20 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_KICK:
         start_next_job();
         return 0;
+    case WM_APP_ROOM: {
+        /* Made as high as the tabs' lists need, within the screen (U82). */
+        RECT wr, cr;
+        if (IsZoomed(hwnd) || IsIconic(hwnd) || !GetWindowRect(hwnd, &wr) || !GetClientRect(hwnd, &cr)) return 0;
+        int want = g_layout_need_h + (wr.bottom - wr.top) - (cr.bottom - cr.top);
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) && want > mi.rcWork.bottom - mi.rcWork.top)
+            want = mi.rcWork.bottom - mi.rcWork.top;
+        if (want > wr.bottom - wr.top)
+            SetWindowPos(hwnd, NULL, 0, 0, wr.right - wr.left, want, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
     case WM_CONTEXTMENU:
         if ((HWND)wp == g_detail) {
             /* Copy the value on the row under the pointer (or the selected one). */
@@ -30560,6 +30707,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * each, with its texts folded to a line and the header folded
          * (U82); never more than the screen has. */
         mm->ptMinTrackSize.y = S(730);
+        /* Higher where the tabs' buttons take more rows, as in German and
+         * Spanish (fix check 0.24.0, U82). */
+        RECT wr, cr;
+        if (g_layout_need_h > 0 && !IsIconic(hwnd) && GetWindowRect(hwnd, &wr) && GetClientRect(hwnd, &cr)) {
+            int need = g_layout_need_h + (wr.bottom - wr.top) - (cr.bottom - cr.top);
+            if (need > mm->ptMinTrackSize.y) mm->ptMinTrackSize.y = need;
+        }
         MONITORINFO mi;
         memset(&mi, 0, sizeof(mi));
         mi.cbSize = sizeof(mi);
@@ -30590,7 +30744,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (!lp && (LOWORD(wp) == ID_M_NEXT_TAB || LOWORD(wp) == ID_M_PREV_TAB)) {
-            show_tab((g_tab + (LOWORD(wp) == ID_M_NEXT_TAB ? 1 : N_TABS - 1)) % N_TABS);
+            /* No database open: the tabs are greyed, and stay put (U150). */
+            if (g_cat) show_tab((g_tab + (LOWORD(wp) == ID_M_NEXT_TAB ? 1 : N_TABS - 1)) % N_TABS);
             return 0;
         }
         /* The log opens and closes while a job runs too. */
@@ -30627,7 +30782,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         /* View: a tab. Works while a job runs; the tab is filled when it ends. */
         if (!lp && LOWORD(wp) >= ID_M_TAB_FIRST && LOWORD(wp) < ID_M_TAB_FIRST + N_TABS) {
-            show_tab(LOWORD(wp) - ID_M_TAB_FIRST);
+            if (g_cat) show_tab(LOWORD(wp) - ID_M_TAB_FIRST); /* not with no database (U150) */
             return 0;
         }
         /* From a control only clicks, and choosing in the Next backup list. */

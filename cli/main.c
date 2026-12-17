@@ -659,6 +659,22 @@ static void usage(void)
     usage_because(NULL);
 }
 
+/* A word given where on or off goes: named, with the choices (fix check
+ * 0.24.0, U123), as drive-test names a wrong step. after says what comes
+ * before it, nothing_too that giving nothing there does something too. */
+static void on_off_because(const char *word, const char *after, const char *nothing_too)
+{
+    char why[600], low[8] = "";
+    const char *guess = NULL;
+    size_t n = strlen(word);
+    for (size_t i = 0; i < n && i + 1 < sizeof(low); i++) low[i] = (char)tolower((unsigned char)word[i]);
+    if (n <= 3 && strncmp(low, "on", 2) == 0) guess = "on";
+    else if (n <= 4 && strncmp(low, "of", 2) == 0) guess = "off";
+    snprintf(why, sizeof(why), "\"%s\" is not on or off%s%s%s: after %s comes on or off%s", word, guess ? " (did you mean " : "",
+             guess ? guess : "", guess ? "?)" : "", after, nothing_too ? nothing_too : "");
+    usage_because(why);
+}
+
 /* ---- JSON output --------------------------------------------------------- */
 
 /* With --json, what a command prints is kept until it ends: done, it is
@@ -885,6 +901,11 @@ static const char *sh_word(const char *w)
     if (!w) w = "";
     int plain = *w != 0, special = 0;
     for (const unsigned char *c = (const unsigned char *)w; *c; c++) {
+#ifdef _WIN32
+        /* A backslash needs no quotes in cmd or PowerShell, and a drive's
+         * root (E:\) is then printed as it is typed (U48). */
+        if (*c == '\\') continue;
+#endif
         if (!(isalnum(*c) || *c >= 0x80 || strchr("_-./:@+=,%", *c))) plain = 0;
         if (strchr("$`\"\\!", *c)) special = 1;
     }
@@ -908,6 +929,11 @@ static const char *sh_word(const char *w)
     (void)special;
     out[n++] = '"';
     for (const char *c = w; *c && n < cap; c++) out[n++] = *c;
+    /* A backslash before the closing quote would make Windows read the
+     * quote as part of the word ("D:\My Backups\" is broken in cmd and in
+     * PowerShell): a folder's trailing backslash gets a "." after it, which
+     * names the same folder (U48). */
+    if (n > 1 && out[n - 1] == '\\') out[n++] = '.';
     out[n++] = '"';
     out[n] = 0;
     return out;
@@ -3145,6 +3171,24 @@ static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
     return 1;
 }
 
+/* The drive need suggests is not connected, but the folder it was last
+ * seen at holds this database's BRODALF folder with no drive ID file that
+ * reads: plugged in, not usable until that is put right (fix check 0.24.0,
+ * U158). The words that say how, or NULL. */
+static const char *plugged_unusable(bd_catalog *cat, const bd_risk_help *h)
+{
+    if (h->connected || !h->label) return NULL;
+    seen_at a;
+    memset(&a, 0, sizeof(a));
+    a.label = h->label;
+    bd_list_media(cat, seen_at_cb, &a);
+    if (a.n != 1 || !a.seen[0] || !path_exists(a.seen)) return NULL;
+    int kind = g_target_kind;
+    int yes = unidentified_at(cat, a.seen, h->label);
+    g_target_kind = kind;
+    return yes ? g_target_what : NULL;
+}
+
 /* Connected as the drive asked for: what to say of it. */
 static void connected_target(bd_catalog *cat, int64_t id, const char *root)
 {
@@ -3178,6 +3222,15 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
              * (critique 0.23.0, U47). */
             if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) && unidentified_at(cat, a.seen, target)) {
                 g_target_locked = g_target_damaged = 0;
+                return BD_ERR_NOT_FOUND;
+            }
+            /* There with this database's folder renamed (fix check 0.24.0,
+             * U161): said as for the folder. */
+            char renamed[512];
+            if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) &&
+                bd_media_renamed_folder(cat, a.seen, renamed, sizeof(renamed))) {
+                g_target_locked = g_target_damaged = 0;
+                target_classify(cat, a.seen);
                 return BD_ERR_NOT_FOUND;
             }
         }
@@ -5382,7 +5435,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf("  wiped:         %s went with the wipe; the next backup copies %s files to it again\n",
                count_of(st.copies_wiped, "old copy", "old copies"), st.copies_wiped == 1 ? "its" : "their");
     if (st.copies_never_read)
-        printf("  not read back: %s written, not read back from the drive yet\n", count_of(st.copies_never_read, "copy", "copies"));
+        printf("  not read back: %s written, not read back from the %s yet\n", count_of(st.copies_never_read, "copy", "copies"),
+               m->secondary ? "extra place" : "drive"); /* U64 */
     if (m->drive_test == BD_DRIVE_TEST_WAITING)
         printf(CATF("  drive test:    test data waits on it: unplug it, plug it in again and run\n"
                     "                 drive-test <database> \"%s\" read (nothing is backed up to it until then)\n"), m->label);
@@ -5666,8 +5720,10 @@ static int print_damaged_restore(void *ctx, const bd_damaged_info *d)
     root_by_id r = {0};
     r.id = d->source_id;
     bd_list_sources(cat, root_by_id_cb, &r);
-    printf(CATF("  brodalf-cli restore <database> \"%s\" --root \"%s\" --path \"%s\"\n"), r.found ? r.path : "<root folder>",
-           d->source_name, d->rel_path);
+    /* The root folder quoted as every hint quotes a path: a drive's root
+     * (E:\) in double quotes would not run in cmd (U48). */
+    printf(CATF("  brodalf-cli restore <database> %s --root %s --path %s\n"), r.found ? sh_word(r.path) : "<root folder>",
+           sh_word(d->source_name), sh_word(d->rel_path));
     return 0;
 }
 
@@ -6785,6 +6841,8 @@ static int64_t g_last_scan_ms;
 /* 1: backup --scan scanned just now. */
 static int g_scanned_now;
 
+static int media_is_place(bd_catalog *cat, int64_t id);
+
 /* The JSON fields or the lines for one drive's backup. */
 static void print_backup_result(bd_catalog *cat, const char *label, int64_t media_id, const bd_backup_stats *bs)
 {
@@ -6898,7 +6956,12 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                count_of(bs->files_no_room, "file", "files"), size);
     } else if (bs->files_no_room) {
         human_bytes(bs->bytes_no_room, size, sizeof(size));
-        if (bs->nothing_fits)
+        if (bs->nothing_fits && media_is_place(cat, media_id))
+            printf("%s (%s) did not fit: none fits on this extra place after the room BRODALF's own files take\n"
+                   "there, so %s for another place\n",
+                   count_of(bs->files_no_room, "starred file", "starred files"), size,
+                   bs->files_no_room == 1 ? "it waits" : "they wait");
+        else if (bs->nothing_fits)
             printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
                    "so %s for another drive\n",
                    (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size,
@@ -8573,6 +8636,9 @@ static int run(int argc, char **argv)
         fprintf(msg_out(), "note: --shadow-copy works only on Windows; here it is left out, and files in use are read as they are\n");
 #endif
     g_recovery = has_flag(argc, argv, "--recovery-key");
+    /* Set before the database file is opened: an encrypted file is unlocked
+     * there, and passphrase does not tell the user to run passphrase (U48). */
+    g_setting_passphrase = strcmp(cmd, "passphrase") == 0;
 
     if (strcmp(cmd, "recover") == 0) return cmd_recover(argc, argv);
     /* What a command needs after the catalog is checked before the catalog
@@ -8593,7 +8659,7 @@ static int run(int argc, char **argv)
             }
         }
         if (strcmp(cmd, "encrypt-catalog") == 0 && strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0) {
-            usage_because("say on or off");
+            on_off_because(pos[0], "the database", NULL);
             return 1;
         }
         if (extra_words(cmd, pos, npos)) return 1;
@@ -8873,7 +8939,8 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
         if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
-            usage_because(npos < 2 ? "say on or off after the root's name" : "say on or off");
+            if (npos < 2) usage_because("say on or off after the root's name");
+            else on_off_because(pos[1], "the root's name", NULL);
             close_cat(cat);
             return 1;
         }
@@ -9131,18 +9198,25 @@ static int run(int argc, char **argv)
             char m[1400];
             if (a.lost) {
                 snprintf(m, sizeof(m), "%s already is %s \"%s\", which is marked lost or broken; nothing was changed. If it "
-                                       "turned up again:  brodalf-cli drive-found %s \"%s\"",
-                         pos[0], what, a.label, CATT("<database>"), a.label);
+                                       "turned up again:  brodalf-cli drive-found %s %s",
+                         pos[0], what, a.label, CATT("<database>"), sh_word(a.label));
                 return refuse(cat, m);
             }
             if (wanted && strcmp(wanted, a.label) != 0) {
                 if (same_label || wiped_label)
                     snprintf(m, sizeof(m), "%s already is %s \"%s\" (its drive ID file reads), not \"%s\"; nothing was changed",
                              pos[0], what, a.label, wanted);
+                /* The typed name is not put in a command for a shell as it
+                 * is: one a name cannot hold gets no command at all, and the
+                 * rest are quoted as every hint quotes (U120). */
+                else if (strpbrk(wanted, "\"`$"))
+                    snprintf(m, sizeof(m), "%s already is %s \"%s\"; nothing was changed. It cannot be renamed to what was "
+                                           "given: a name cannot hold \", ` or $ (in a command, a shell reads them)",
+                             pos[0], what, a.label);
                 else
                     snprintf(m, sizeof(m), "%s already is %s \"%s\"; nothing was changed. To give it another name:\n"
-                                           "  brodalf-cli drive-rename %s \"%s\" \"%s\"",
-                             pos[0], what, a.label, CATT("<database>"), a.label, wanted);
+                                           "  brodalf-cli drive-rename %s %s %s",
+                             pos[0], what, a.label, CATT("<database>"), sh_word(a.label), sh_word(wanted));
                 return refuse(cat, m);
             }
             /* --encrypt and --hide-names are not taken by a drive already
@@ -10105,7 +10179,8 @@ static int run(int argc, char **argv)
         memset(key, 0, sizeof(key));
     } else if (strcmp(cmd, "encrypt-catalog") == 0) {
         if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) {
-            usage_because("say on or off");
+            if (npos < 1) usage_because("say on or off");
+            else on_off_because(pos[0], "the database", NULL);
             close_cat(cat);
             return 1;
         }
@@ -10401,7 +10476,8 @@ static int run(int argc, char **argv)
         if (*step) save = 1;
     } else if (strcmp(cmd, "compress") == 0) {
         if (npos < 1 || (npos >= 2 && strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
-            usage();
+            if (npos < 1) usage();
+            else on_off_because(pos[1], "the drive", " (or nothing, to see whether it is on)");
             close_cat(cat);
             return 1;
         }
@@ -11407,6 +11483,10 @@ static int run(int argc, char **argv)
         memset(&un, 0, sizeof(un));
         if (rs.files_at_risk) bd_risk_unhelped(cat, &un);
         int have = helpable > 0 && bd_suggest_drive(cat, &h) == BD_OK;
+        const char *unusable = have ? plugged_unusable(cat, &h) : NULL;
+        const char *plug_note = !have || h.connected ? ""
+                                : unusable ? "  (it is plugged in, but cannot be used until its drive ID file is put right: see below)"
+                                           : "  (once it is plugged in)";
         /* Many files changed at once: a backup stops for them, so need
          * says so before its backup command (U228). */
         int64_t m_held = 0, m_changed = 0, m_deleted = 0;
@@ -11431,6 +11511,7 @@ static int run(int argc, char **argv)
             J_ARR("drives_copy_behind");
             bd_list_media(cat, copy_behind_cb, &cb);
             J_END_ARR();
+            if (unusable) j_str("plug_in_problem", unusable);
             J_END();
         } else {
             char size[32];
@@ -11454,9 +11535,10 @@ static int run(int argc, char **argv)
                        "with the passphrase (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts):\n",
                        rs.files_at_risk == 1 ? "it is in a folder" : "they are in folders",
                        rs.files_at_risk == 1 ? "nothing" : "none of them");
-                if (have)
-                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, h.connected ? "" : "  (once it is plugged in)");
-                else
+                if (have) {
+                    printf(CATF("  brodalf-cli backup <database> \"%s\"%s\n"), h.label, plug_note);
+                    if (unusable) printf("%s: %s\n", h.label, unusable);
+                } else
                     puts(CATT("  brodalf-cli backup <database> <drive name>"));
                 puts(CATT("which files: brodalf-cli at-risk <database>"));
             } else if (helpable > 0) {
@@ -11477,7 +11559,8 @@ static int run(int argc, char **argv)
                     printf("plug in next, and back up to it:\n");
                     print_risk_help(NULL, &h);
                     printf(CATF("  brodalf-cli backup <database> \"%s\"%s%s\n"), h.label, mass ? " --accept-changes" : "",
-                           h.connected ? "" : "  (once it is plugged in)");
+                           plug_note);
+                    if (unusable) printf("%s: %s\n", h.label, unusable);
                     /* What that backup leaves short, and why (U110). */
                     int64_t left = helpable - (h.files_fit < h.files ? h.files_fit : h.files);
                     if (left > 0)

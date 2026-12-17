@@ -298,6 +298,28 @@ except ValueError:
     bad("u204b: scan --json: %r" % o)
 expect(0, "u204b: backup is not stopped", "backup", cat, drive, no_err="many files changed")
 
+# U205: a root set to wait for its disk, renamed while the disk is there.
+base, src, cat, drive = setup("u205", {"a.txt": "a"})
+expect(0, "u205: wait on", "wait", cat, "R", "on")
+expect(0, "u205: back up", "backup", cat, drive)
+os.rename(src, os.path.join(base, "R renamed"))
+write(os.path.join(base, "R renamed", "new.txt"), "new")
+expect(2, "u205: scan after rename", "scan", cat, out="root-move", no_out="waits for", no_err="waits for")
+log = open(os.path.join(STATE, "brodalf.log")).read()
+if "the disk or share it is on is there" not in log:
+    bad("u205: the log does not say the disk is there")
+expect(None, "u205: backup", "backup", cat, drive, no_out="waits for its disk", no_err="waits for its disk")
+# Unplugged (the folder above gone too): still waits.
+expect(0, "u205: root-move", "root-move", cat, "R", os.path.join(base, "R renamed"))
+disk = os.path.join(base, "disk")
+write(os.path.join(disk, "T", "t.txt"), "t")
+expect(0, "u205: add T", "add", cat, os.path.join(disk, "T"))
+expect(0, "u205: T waits", "wait", cat, "T", "on")
+expect(0, "u205: scan T", "scan", cat)
+os.rename(disk, disk + " away")
+expect(0, "u205: unplugged waits", "scan", cat, out="waits for")
+os.rename(disk + " away", disk)
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

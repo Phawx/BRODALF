@@ -2523,6 +2523,41 @@ static int on_network(const char *root)
     return net;
 }
 
+static int any_entry(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    (void)rel;
+    (void)st;
+    *(int *)ctx = 1;
+    return 1;
+}
+
+/* A root set to wait for its disk is not there, but the disk or share it
+ * is on is (U205): the folder that held it is there and holds something
+ * (an unplugged drive's letter, or its empty mount point, is not). Its
+ * folder was renamed or moved, and waiting would wait for ever. */
+int bd_root_disk_there(const char *root)
+{
+    if (!root || !root[0]) return 0;
+    char *up = bd_strdup(root);
+    if (!up) return 0;
+    size_t n = strlen(up);
+    while (n > 1 && (up[n - 1] == '/' || up[n - 1] == '\\')) up[--n] = '\0';
+    char *sep = NULL;
+    for (char *p = up; *p; p++)
+        if (*p == '/' || *p == '\\') sep = p;
+    int there = 0;
+    if (sep) {
+        if (sep == up || sep[-1] == ':') sep[1] = '\0'; /* "/" or "E:\\" */
+        else *sep = '\0';
+        /* \\server alone is no share. */
+        int server = (up[0] == '\\' || up[0] == '/') && (up[1] == '\\' || up[1] == '/') && !strpbrk(up + 2, "/\\");
+        bd_stat_t st;
+        if (!server && bd_stat(up, &st) == 0 && st.is_dir) bd_walk(up, any_entry, NULL, &there);
+    }
+    free(up);
+    return there;
+}
+
 /* ---- Only the files in use --------------------------------------------------
  *
  * Once the files another program had open are copied out of a shadow copy
@@ -2694,7 +2729,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (only) return BD_OK; /* its files are not there to read: left as they were */
         stats->roots_missing++;
         note_missing(cat, source_id, 1, 0);
-        if (waiting) {
+        if (waiting && bd_root_disk_there(root)) {
+            bd_logf(log, log_ctx, "backup root %s cannot be found, though the disk or share it is on is there: if the "
+                                  "folder was renamed or moved, say where it is now with root-move; skipped (nothing marked "
+                                  "deleted)", root);
+        } else if (waiting) {
             stats->roots_waiting++;
             if (on_network(root))
                 bd_logf(log, log_ctx, "backup root %s waits until its network share can be reached; skipped (nothing marked deleted)", root);
@@ -4101,7 +4140,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
          * somewhere else is not it. */
         char wkey[48], wval[8];
         snprintf(wkey, sizeof(wkey), "wait_disk.%lld", (long long)list[i].id);
-        if (full && bd_setting_get(cat, wkey, wval, sizeof(wval))) continue;
+        if (full && bd_setting_get(cat, wkey, wval, sizeof(wval)) && !bd_root_disk_there(list[i].path)) continue;
         int64_t found = 0, checked = 0, sure_found = 0, sure_checked = 0;
         int places = 0;
         char *p = bd_source_find(cat, list[i].id, &found, &checked, &places);

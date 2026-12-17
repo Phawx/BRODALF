@@ -1736,6 +1736,8 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         int64_t gone_now = sqlite3_column_int64(q, 4), gone_kept = sqlite3_column_int64(q, 6);
         bd_stat_t st;
         int there = r.path && bd_stat(r.path, &st) == 0 && st.is_dir;
+        /* Its disk is there but not its folder: it does not wait (U205). */
+        if (waits && !there && bd_root_disk_there(r.path)) waits = 0;
         if (in_session && gone_now > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_now; }
         else if (in_session) r.why = there ? BD_ROOT_NOT_SCANNED : waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         else if (gone_kept > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_kept; }

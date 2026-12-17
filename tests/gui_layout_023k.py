@@ -74,6 +74,24 @@ has(mm, "rcWork", "WM_GETMINMAXINFO", "U82 (never more than the screen)")
 has(body("page_buttons_state"), "lv_sel_in_sight(CTL(ID_ENC_LIST))", "page_buttons_state", "U230")
 has(lp, "ListView_EnsureVisible(el, sel, FALSE);", "layout_pages", "U230")
 
+# U64: an extra place in its own words. Damaged files names the drives
+# first and the extra places apart; a place's details say found, not
+# plugged in, and say its copies never count, not the disk it shares.
+dc = body("table_damaged_cb")
+has(dc, "m && m->secondary", "table_damaged_cb", "U64 (places apart from drives)")
+has(dc, 'TN(n_places, L"extra place: %ls", L"extra places: %ls")', "table_damaged_cb", "U64")
+has(body("table_damaged"), "t.dl = load_drives();", "table_damaged", "U64")
+cn = body("count_note")
+i, j = cn.find("if (d->secondary)"), cn.find("same_disk_all_roots")
+if i < 0 or j < 0 or i > j:
+    bad("U64: count_note gives the same-disk reason for an extra place")
+has(cn, "never counts toward your full copies", "count_note", "U64")
+df = body("drive_form")
+has(df, 'd->secondary ? T(L"Found at %ls") : T(L"Plugged in now at %ls")', "drive_form", "U64")
+has(df, 'T(L"Not found now. Last found %ls at %ls")', "drive_form", "U64")
+if not re.search(r'if \(ms\.files_not_here && !place\)', df):
+    bad("U64: drive_form counts an extra place against every file")
+
 # U92: German and Spanish text whole in the dialogs' buttons, tick boxes
 # and labels. Each text of brodalf.rc, and the button texts set while the
 # dialog runs, is measured in English, German and Spanish (the .po files)

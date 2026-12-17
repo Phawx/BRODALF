@@ -9067,6 +9067,10 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
 static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 {
     if (d->lost_ms || strcmp(d->kind, "drive") != 0) return NULL;
+    /* An extra place never counts, wherever it is: not for the disk it
+     * shares (full pass 0.23.0, U64). */
+    if (d->secondary)
+        return T(L"Its copies are secondary: an extra place never counts toward your full copies, whatever disk it is on.");
     if (d->uncounted == 1 && d->same_disk_all_roots)
         return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
     if (d->uncounted == 1) {
@@ -10073,7 +10077,11 @@ static void drive_form(HWND lv, const drive_snap *d)
         kv_row(lv, KV_FACT, T(L"State"),
                d->secondary ? (broken ? T(L"Marked broken on %ls") : T(L"Marked gone %ls")) : broken ? T(L"Marked broken %ls") : T(L"Marked lost %ls"),
                lost);
-    } else if (d->connected) kv_row(lv, KV_FACT, T(L"State"), T(L"Plugged in now at %ls"), root ? root : L"");
+    } else if (d->connected)
+        /* An extra place is a folder: found, not plugged in (full pass 0.23.0, U64). */
+        kv_row(lv, KV_FACT, T(L"State"), d->secondary ? T(L"Found at %ls") : T(L"Plugged in now at %ls"), root ? root : L"");
+    else if (d->secondary && root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls at %ls"), when, root);
+    else if (d->secondary) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls."), when);
     else if (root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls at %ls"), when, root);
     else kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls"), when);
     kv_row(lv, KV_FACT, T(L"Encryption"), L"%ls", d->hide_names ? T(L"Encrypted, names hidden") : d->encrypted ? T(L"Encrypted") : T(L"Not encrypted"));
@@ -11697,7 +11705,7 @@ static int table_leave_out(HWND dlg, HWND lv, int item, int row)
     return 1;
 }
 
-typedef struct { HWND lv; int rows, cap; } damaged_rows;
+typedef struct { HWND lv; int rows, cap; drive_list dl; } damaged_rows;
 
 static int table_damaged_cb(void *ctx, const bd_damaged_info *d)
 {
@@ -11709,21 +11717,34 @@ static int table_damaged_cb(void *ctx, const bd_damaged_info *d)
         g_table_nodes = n;
         t->cap = cap;
     }
-    wchar_t *src = widen(d->source_name), *rel = widen(d->rel_path), size[64], file[1200], good[300] = L"";
+    wchar_t *src = widen(d->source_name), *rel = widen(d->rel_path), size[64], file[1200], good[300] = L"", places[300] = L"";
     format_bytes(d->size, size, 64);
     root_path(src, rel, file, 1200);
     {
+        /* The drives first, then the extra places apart: a place keeps a
+         * secondary copy, not one of the full copies (full pass 0.23.0, U64). */
         copy_list cl = {NULL, 0, 0};
+        int n_places = 0;
         bd_list_copies(g_cat, d->node_id, copy_snap_cb, &cl);
         for (int i = 0; i < cl.n; i++) {
             const copy_snap *c = &cl.items[i];
             if (c->c.version_id != d->version_id || !c->c.media_id || c->c.media_lost || strcmp(c->state, "ok") != 0) continue;
-            wchar_t *w = widen(c->label);
-            size_t len = wcslen(good);
-            if (w && *w && !wcsstr(good, w) && len < 250) swprintf(good + len, 300 - len, L"%ls%ls", len ? L", " : L"", w);
+            const drive_snap *m = find_drive(&t->dl, c->c.media_id);
+            int place = m && m->secondary;
+            wchar_t *w = widen(c->label), *into = place ? places : good;
+            size_t len = wcslen(into);
+            if (w && *w && !wcsstr(into, w) && len < 250) {
+                swprintf(into + len, 300 - len, L"%ls%ls", len ? L", " : L"", w);
+                n_places += place;
+            }
             free(w);
         }
         free(cl.items);
+        if (places[0]) {
+            size_t len = wcslen(good);
+            if (len) wcscat(good, L"; "), len += 2;
+            swprintf(good + len, 300 - len, TN(n_places, L"extra place: %ls", L"extra places: %ls"), places);
+        }
         if (!good[0]) wcscpy(good, T(L"none"));
     }
     const wchar_t *cells[] = {file, size, good};
@@ -11740,11 +11761,13 @@ static void table_damaged(HWND lv)
     static const wchar_t *cols[] = {N_(L"File"), N_(L"Size"), N_(L"Good copy on")};
     static const int w[] = {440, 80, 140};
     lv_columns(lv, cols, w, 3);
-    damaged_rows t = {lv, 0, 0};
+    damaged_rows t = {lv, 0, 0, {NULL, 0, 0}};
     free(g_table_nodes);
     g_table_nodes = NULL;
     g_table_cnodes = 0;
+    t.dl = load_drives();
     bd_list_damaged(g_cat, table_damaged_cb, &t);
+    free(t.dl.items);
     g_table_cnodes = t.cap;
     g_table_n = t.rows;
     /* What the last check for damage found, and when (critique 0.21.0,

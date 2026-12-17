@@ -5624,6 +5624,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_retired", rs->files_retired);
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
+        j_int("files_before_burst", rs->files_before_burst);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
         J_END_ARR();
@@ -5643,6 +5644,13 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
                " (each is named above)\n", (long long)rs->files_older_version, rs->files_older_version == 1 ? " came" : "s came",
                rs->files_older_version == 1 ? "its" : "their");
+    if (rs->files_before_burst)
+        /* Not their latest backed-up contents: those came from an earlier
+         * burst of the same change (U111). */
+        printf("%lld file%s as %s before an earlier burst of the same change, a scan that found many of the changed\n"
+               "files rewritten at once (each is named above); what that scan found is kept (versions lists it)\n",
+               (long long)rs->files_before_burst, rs->files_before_burst == 1 ? " goes back" : "s go back",
+               rs->files_before_burst == 1 ? "it was" : "they were");
     if (rs->files_beside)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",

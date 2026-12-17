@@ -1741,6 +1741,8 @@ typedef struct {
                                    were never backed up (U71) */
     int64_t files_not_confirmed; /* of files_failed: back where they go, but the disk did not confirm that they
                                     last; the next run of the same restore compares them (U84) */
+    int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
+                                   change, whose contents are on a drive too (U111); the log names each one */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:

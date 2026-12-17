@@ -3567,6 +3567,47 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
     "  WHERE av.node_id=n.id AND ac.state='ok'))"                                                           \
     " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
 
+/* An earlier burst of a mass change: a scan, in the week before the
+ * change, that rewrote at least this many of the files the change counts
+ * (U111). */
+#define BURST_MIN_FILES 10
+#define BURST_WINDOW_MS (7 * 86400000LL)
+
+/* For a restore of only the files a mass change counts (mode 3): the scans
+ * (versions.first_seen_ms) that look like an earlier, smaller burst of the
+ * same change, into temp.restore_burst. Ransomware that rewrites a few
+ * files first stays under the warning, and those contents are backed up
+ * without a word; when it rewrites more, the first burst's contents are no
+ * way back. Such a scan rewrote (a version other than the file's first) at
+ * least BURST_MIN_FILES of the changed or deleted files, in the week
+ * before the change was found. Empty for any other restore. */
+static int restore_bursts_fill(bd_catalog *cat, int mode)
+{
+    if (bd_exec(cat, "DELETE FROM temp.restore_burst") != 0) return -1;
+    if (mode != 3) return 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH ch AS (SELECT n.id, n.current_version_id AS cv, n.deleted<>0 AS del, n.gone_ms AS gone"
+                           "  FROM nodes n WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND ((n.deleted<>0 AND n.deleted_ack=0)"
+                           "  OR (n.deleted=0 AND NOT " CURRENT_BACKED_UP("n") "))),"
+                           " a AS (SELECT COALESCE((SELECT MIN(v.first_seen_ms) FROM ch JOIN versions v ON v.id=ch.cv"
+                           "  WHERE NOT ch.del), (SELECT MAX(gone) FROM ch), ?1) AS t)"
+                           " INSERT OR IGNORE INTO temp.restore_burst(ms)"
+                           " SELECT ov.first_seen_ms FROM ch JOIN versions ov ON ov.node_id=ch.id, a"
+                           " WHERE (ch.del OR ov.id IS NOT ch.cv) AND ov.held_ms IS NULL"
+                           " AND ov.first_seen_ms<a.t AND ov.first_seen_ms>=a.t-?2"
+                           " AND EXISTS(SELECT 1 FROM versions px WHERE px.node_id=ov.node_id AND px.first_seen_ms<ov.first_seen_ms)"
+                           " GROUP BY ov.first_seen_ms HAVING COUNT(*)>=?3",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, bd_now_ms());
+    sqlite3_bind_int64(q, 2, BURST_WINDOW_MS);
+    sqlite3_bind_int(q, 3, BURST_MIN_FILES);
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
 static int restore_mode(const bd_restore_opts *opts)
 {
     return !opts ? 0 : opts->changed_only ? 3 : opts->deleted_only ? 1 : opts->with_deleted ? 2 : 0;
@@ -3577,19 +3618,33 @@ static int64_t restore_before(const bd_restore_opts *opts)
     return opts && opts->before_ms > 0 ? opts->before_ms : 0;
 }
 
+/* SQL: version ov of node n is from an earlier burst of the change, or
+ * from after one: a version of n first seen at or before it (ov itself
+ * included) was found in such a burst (temp.restore_burst,
+ * restore_bursts_fill). */
+#define IN_EARLIER_BURST(ov)                                                                            \
+    "EXISTS(SELECT 1 FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms"               \
+    " WHERE bx.node_id=" ov ".node_id AND bx.held_ms IS NULL AND bx.first_seen_ms<=" ov ".first_seen_ms)"
+
 /* SQL: the version of node n a restore brings back (BD_SQL_RESTORE_VERSION,
  * which search shows the drives of too). With ?7 (before_ms), the one
  * current most recently of those first seen before then, one with a copy
  * to restore from first; with ?4=3 (changed_only), a changed file's latest
- * backed-up version other than its contents now, never one found in a
- * mass change (U27, U28, U111). */
+ * backed-up version other than its contents now (a deleted one's latest),
+ * never one found in a mass change (U27, U28, U111), nor one from an
+ * earlier, smaller burst of it or after it (U111: ransomware that rewrote
+ * a few files first, and those were backed up without a word, then more):
+ * the version from before that, while one can be restored from. */
 #define RESTORE_VERSION                                                                                 \
     "(CASE WHEN ?7>0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7" \
     "  AND " BD_SQL_RESTORABLE("ov.id") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1),"                  \
     "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7 ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1))" \
     " WHEN ?4=3 AND n.deleted=0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id"         \
     "  AND ov.id IS NOT n.current_version_id AND ov.held_ms IS NULL AND " BD_SQL_RESTORABLE("ov.id")          \
-    "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), n.current_version_id)"                              \
+    "  ORDER BY " IN_EARLIER_BURST("ov") ", " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), n.current_version_id)"   \
+    " WHEN ?4=3 AND EXISTS(SELECT 1 FROM temp.restore_burst) THEN COALESCE((SELECT ov.id FROM versions ov"   \
+    "  WHERE ov.node_id=n.id AND ov.held_ms IS NULL AND " BD_SQL_RESTORABLE("ov.id") " AND NOT "             \
+    IN_EARLIER_BURST("ov") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " BD_SQL_RESTORE_VERSION("n") ")" \
     " ELSE " BD_SQL_RESTORE_VERSION("n") " END)"
 
 /* Is there a good copy of the version (?1), or of any version of the file
@@ -4907,13 +4962,21 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     free(place);
     if (s != BD_OK) goto done;
     run.grouped = 1;
+    if (restore_bursts_fill(cat, mode) != 0) {
+        s = bd_fail_db(cat, "prepare restore");
+        goto done;
+    }
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
                            " n.btime_ns, CASE WHEN v.id<>n.current_version_id AND ?4<>3 AND ?7=0 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
                            " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=n.current_version_id),"
                            " strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
-                           "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime') FROM nodes n"
+                           "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime'),"
+                           /* The version given is from before an earlier burst of the change: when that was. */
+                           " (SELECT strftime('%Y-%m-%d %H:%M', MIN(bx.first_seen_ms)/1000, 'unixepoch', 'localtime')"
+                           "  FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms WHERE bx.node_id=n.id"
+                           "  AND bx.held_ms IS NULL AND bx.first_seen_ms>v.first_seen_ms) FROM nodes n"
                            " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT 256",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -4946,7 +5009,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     typedef struct {
         int64_t id, version_id, size, mtime, btime;
         int is_dir, older, newer_had_copies;
-        char *rel, *source_name, *hash, *when;
+        char *rel, *source_name, *hash, *when, *burst;
     } item;
     item items[BATCH];
     int64_t last_id = 0;
@@ -4973,6 +5036,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             it->older = sqlite3_column_int(q, 9);
             it->newer_had_copies = sqlite3_column_int(q, 10);
             it->when = sqlite3_column_type(q, 11) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 11));
+            it->burst = sqlite3_column_type(q, 12) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 12));
         }
         sqlite3_reset(q);
         if (n == 0) break;
@@ -5002,6 +5066,13 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             }
             bd_report_file(cat, files_seen++, it->rel, it->size);
             if (!it->version_id || !it->hash) { stats->files_no_copy++; free(dest); continue; }
+            if (it->burst) {
+                /* Not the latest backed-up contents: those are from an
+                 * earlier burst of the change (U111). */
+                stats->files_before_burst++;
+                bd_logf(log, log_ctx, "%s/%s: brought back as it was before %s, when a scan found it and many of the "
+                        "other changed files rewritten at once; what it found then is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
+            }
             restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
                                     it->id, it->older, it->newer_had_copies, it->when};
             /* A file named like a temp file may have the name that a file
@@ -5028,6 +5099,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             free(items[i].source_name);
             free(items[i].hash);
             free(items[i].when);
+            free(items[i].burst);
         }
         checked_flush(cat, &run);
     }
@@ -5247,6 +5319,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
 {
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
+    if (restore_bursts_fill(cat, mode) != 0) return bd_fail_db(cat, "plan the restore");
     bd_restore_counts local;
     if (!counts) counts = &local;
     memset(counts, 0, sizeof(*counts));

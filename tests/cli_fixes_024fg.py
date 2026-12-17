@@ -195,6 +195,45 @@ if want("U28"):
         bad("U28: restore --before: %d files; missing %r, wrong %r" %
             (len(got), sorted(set(want_) - set(got))[:5], [k for k, v in got.items() if want_.get(k) != v][:5]))
 
+# ---- U111: --changed gives no contents of an earlier, smaller burst -------
+if want("U111"):
+    b = base_of("u111")
+    r = os.path.join(b, "R")
+    fill(r, 70)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "U111: new", "new", db, r)
+    expect(0, "U111: scan", "scan", db)
+    drive(b, db, "Green")
+    drive(b, db, "Blue")
+    expect(0, "U111: back up", "backup", db, "--plugged")
+    # An ordinary edit of one file, backed up: the way back keeps it.
+    change(r, ["f050.txt"], "MY EDIT %s")
+    expect(0, "U111: back up an edit", "backup", db, "Green", "--scan")
+    # The first burst stays under the warning and goes to Green.
+    change(r, names(14), "FIRST BURST %s")
+    expect(0, "U111: scan the first burst", "scan", db, no_out="WARNING")
+    expect(0, "U111: Green takes the first burst", "backup", db, "Green")
+    # The second hits the first burst's files again, 30 more and the edited
+    # one, and deletes one of the first burst's files.
+    change(r, names(44) + ["f050.txt"], "SECOND BURST %s")
+    os.remove(os.path.join(r, "f013.txt"))
+    os.remove(os.path.join(r, "f012.txt"))
+    write(os.path.join(r, "f012.txt.locked"), "SECOND BURST f012")
+    o, _ = expect(0, "U111: scan warns", "scan", db, out=["WARNING", "--changed"], no_out="Green")
+    out = os.path.join(b, "out")
+    o, e = expect(None, "U111: restore --changed", "restore", db, out, "--changed",
+                  any_=["as they were before an earlier burst", "f000.txt: brought back as it was before"])
+    got = files_in(out)
+    want_ = {nm: "contents of %s" % nm for nm in names(44)}
+    want_["f050.txt"] = "MY EDIT f050.txt"
+    for k, v in sorted(want_.items()):
+        if got.get(k) != v:
+            bad("U111: restore --changed gave %s as %r, not %r\n%s%s" % (k, got.get(k), v, o, e))
+    if any("BURST" in t for t in got.values()):
+        bad("U111: some contents of a burst came back: %r" % sorted(k for k, t in got.items() if "BURST" in t))
+    if "f050.txt: brought back as it was before" in o + e:
+        bad("U111: the ordinary edit is named as from before a burst\n" + o + e)
+
 
 # ---- (new blocks above this line) ----
 if failures:

@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Families F and G of the 0.24.0 fix check (restore and recover; the
+mass-change guard and deleted files), the command line's side: each block
+names the finding (Uxx) it checks.
+
+Run as  cli_fixes_024fg.py <brodalf-cli> <empty work folder> [--fixture=<cli_fixture>] [--hw=<brodalf-cli-hw>] [Uxx ...]
+(POSIX only). With U numbers, only those blocks run; without the fixture
+tool or the -hw build, the blocks that need them are left out.
+"""
+import json
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import time
+
+CLI = os.path.abspath(sys.argv[1])
+WORK = os.path.abspath(sys.argv[2])
+OPTS = dict(a[2:].split("=", 1) for a in sys.argv[3:] if a.startswith("--") and "=" in a)
+FIXTURE = os.path.abspath(OPTS["fixture"]) if "fixture" in OPTS else None
+HW = os.path.abspath(OPTS["hw"]) if "hw" in OPTS else None
+ONLY = set(a.upper() for a in sys.argv[3:] if not a.startswith("--"))
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"), HOME=os.path.join(WORK, "home"))
+os.makedirs(ENV["TMPDIR"])
+os.makedirs(ENV["HOME"])
+
+
+def run(*args, env=None, cli=None):
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    p = subprocess.run([cli or CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True,
+                       text=True, timeout=180)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, cli=None, out=None, err=None, no_out=None, no_err=None, any_=None,
+           no_any=None):
+    rc, o, e = run(*args, env=env, cli=cli)
+    if code is not None and rc != code:
+        bad("%s: exit %d, expected %d\n%s%s" % (what, rc, code, o, e))
+    for want_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want_] if isinstance(want_, str) else (want_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s%s" % (what, name, w, o, e))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s%s" % (what, name, l, o, e))
+    return o, e
+
+
+def write(path, text, mtime=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def fill(folder, n, prefix="f", text="contents of %s"):
+    for i in range(n):
+        name = "%s%03d.txt" % (prefix, i)
+        write(os.path.join(folder, name), text % name)
+
+
+def change(folder, names_, text="ENCRYPTED %s"):
+    for name in names_:
+        write(os.path.join(folder, name), text % name)
+
+
+def names(n, prefix="f"):
+    return ["%s%03d.txt" % (prefix, i) for i in range(n)]
+
+
+def base_of(name):
+    b = os.path.join(WORK, name)
+    os.makedirs(b)
+    return b
+
+
+def drive(base, db, name, cli=None):
+    d = os.path.join(base, name)
+    os.makedirs(d)
+    expect(0, "%s: drive %s" % (base, name), "drive", db, d, name, cli=cli)
+    return d
+
+
+def files_in(folder):
+    out = {}
+    for d, _, fs in os.walk(folder):
+        for f in fs:
+            out[os.path.relpath(os.path.join(d, f), folder)] = read(os.path.join(d, f))
+    return out
+
+
+def lose(cat):
+    """The database is lost: the file and anything beside it."""
+    d = os.path.dirname(cat)
+    for n in os.listdir(d):
+        if n.startswith(os.path.basename(cat)):
+            p = os.path.join(d, n)
+            if os.path.isdir(p):
+                shutil.rmtree(p)
+            else:
+                os.remove(p)
+
+
+def setup(name, files, drives=("Red",), cli=None):
+    """A database with one root R holding files (path -> text), scanned, and drives."""
+    base = base_of(name)
+    src = os.path.join(base, "R")
+    os.makedirs(src, exist_ok=True)
+    for rel, text in files.items():
+        write(os.path.join(src, rel), text)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, name + ": new", "new", cat, src, cli=cli)
+    expect(0, name + ": scan", "scan", cat, cli=cli)
+    return base, src, cat, [drive(base, cat, d, cli=cli) for d in drives]
+
+
+def damage_copy(drive_dir, rel_name):
+    """Spoils the copy of the file named rel_name on a drive folder."""
+    for d, _, fs in os.walk(os.path.join(drive_dir, "BRODALF")):
+        for f in fs:
+            if f == rel_name:
+                p = os.path.join(d, f)
+                with open(p, "r+b") as fh:
+                    data = fh.read()
+                    fh.seek(0)
+                    fh.write(bytes([data[0] ^ 0xFF]) + data[1:] if data else b"x")
+                return p
+    bad("no copy of %s on %s" % (rel_name, drive_dir))
+    return None
+
+
+# ---- U28: --before brings back the files deleted in the change too --------
+if want("U28"):
+    b = base_of("u28")
+    r = os.path.join(b, "R")
+    fill(r, 60)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "U28: new", "new", db, r)
+    expect(0, "U28: scan", "scan", db)
+    g1 = drive(b, db, "G1")
+    drive(b, db, "G2")
+    expect(0, "U28: back up", "backup", db, "--plugged")
+    # A file deleted long before the change stays left out.
+    os.remove(os.path.join(r, "f059.txt"))
+    expect(0, "U28: scan an old deletion", "scan", db)
+    time.sleep(1.2)
+    # The change: 16 rewritten and 10 deleted, as ransomware that writes
+    # copies and deletes the originals.
+    change(r, names(16))
+    for nm in names(26)[16:]:
+        os.remove(os.path.join(r, nm))
+    expect(0, "U28: scan warns", "scan", db, out="WARNING")
+    o, _ = expect(0, "U28: G1 takes the change", "backup", db, "G1", "--accept-changes", out="--before")
+    line = [l for l in o.splitlines() if "--before" in l]
+    when = line[0].split('--before "')[1].rstrip('"') if line else ""
+    os.rename(g1, g1 + "-away")
+    want_ = {nm: "contents of %s" % nm for nm in names(59)}
+    expect(0, "U28: restore-plan --before counts the deleted ones", "restore-plan", db, "--before", when,
+           out="59 files")
+    out = os.path.join(b, "out")
+    expect(0, "U28: restore --before from G2", "restore", db, out, "--before", when, any_="59 restored")
+    got = files_in(out)
+    if got != want_:
+        bad("U28: restore --before: %d files; missing %r, wrong %r" %
+            (len(got), sorted(set(want_) - set(got))[:5], [k for k, v in got.items() if want_.get(k) != v][:5]))
+
+
+# ---- (new blocks above this line) ----
+if failures:
+    print("%d failure(s)" % len(failures))
+    sys.exit(1)
+print("all passed")

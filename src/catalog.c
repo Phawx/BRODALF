@@ -70,6 +70,7 @@ static const char *SCHEMA_SQL =
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
     "  moved_ms INTEGER,"               /* when moved_from was set (nodes_moved); NULL if not known */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
+    "  gone_ms INTEGER,"                /* when a scan found it deleted (nodes_gone); NULL if not deleted or not known */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
     "CREATE TABLE IF NOT EXISTS versions("
@@ -771,6 +772,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * included; a stop or move from before the upgrade has no date. */
         {"SELECT stopped_ms FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN stopped_ms INTEGER"},
         {"SELECT moved_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_ms INTEGER"},
+        /* Before 0.24.1 when a scan found a file deleted was not kept: a
+         * restore "as it was before" a mass change left out the files
+         * deleted in it (full pass 0.23.0, U28). The trigger below keeps
+         * it whoever marks the file deleted; one deleted before the
+         * upgrade has no date. */
+        {"SELECT gone_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -805,7 +812,10 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
                      "CREATE TRIGGER IF NOT EXISTS nodes_moved AFTER UPDATE OF moved_from ON nodes"
                      " WHEN NEW.moved_from IS NOT OLD.moved_from BEGIN UPDATE nodes SET moved_ms=CASE WHEN"
-                     " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
+                     " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
+                     "CREATE TRIGGER IF NOT EXISTS nodes_gone AFTER UPDATE OF deleted ON nodes"
+                     " WHEN (NEW.deleted<>0) IS NOT (OLD.deleted<>0) BEGIN UPDATE nodes SET gone_ms=CASE WHEN"
+                     " NEW.deleted<>0 THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */

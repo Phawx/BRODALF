@@ -3553,10 +3553,11 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
  * back, so it is no file the restore failed at (U180). */
 /* 3 (changed_only): only the files a mass change counts, changed (their
  * contents now never backed up) or deleted and not yet seen. ?7 (before_ms
- * > 0): every file there at that time (deleted since included), as it was
- * then; ?4 is not looked at. */
+ * > 0): every file there at that time (deleted since included: last seen
+ * then or after, or found deleted by a scan then or after, as in the scan
+ * that found a mass change, U28), as it was then; ?4 is not looked at. */
 #define RESTORE_WHERE                                                                                       \
-    " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7)"                                             \
+    " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7 OR n.gone_ms>=?7)"                                          \
     "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
     "  WHEN ?4=3 THEN n.is_dir=0 AND ((n.deleted<>0 AND n.deleted_ack=0) OR (n.deleted=0 AND NOT "         \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \

@@ -141,6 +141,16 @@ cs = body("cmd_sheet")
 if cs.find("wcscpy(start, path);") < cs.find("dir_in_root(docs, NULL, 0)"):
     bad("U35: cmd_sheet's start folder is set before it is moved out of the roots")
 
+# U188: a new passphrase set while an encrypted drive or extra place is set
+# up leaves the sheet until the drive or place is there, then asks, so the
+# sheet lists it.
+has(body("set_passphrase_ui"), "if (!changing && g_main && !g_pass_sheet_later) {", "set_passphrase_ui", "U188")
+has(main, "j->sheet_after = 1;", "an encrypted drive's setup", "U188")
+lacks(main, "j->sheet_after = had;", "an encrypted drive's setup", "U188")
+has(main, "if (flags & BD_MEDIA_ENCRYPTED) ask_sheet_again(g_place_label); /* U188 */", "an encrypted extra place", "U188")
+if main.count("g_pass_sheet_later = 1;") != 2 or main.count("g_pass_sheet_later = 0;") != 2:
+    bad("U188: g_pass_sheet_later is not set and cleared around both setups")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

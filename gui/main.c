@@ -13204,6 +13204,10 @@ static char *ask_unlock_secret(HWND owner, const wchar_t *text, int allow_recove
 }
 
 static int set_passphrase_ui(void);
+/* Set while an encrypted drive or extra place is being set up: a new
+ * passphrase does not ask about the sheet then; it is asked once the drive
+ * or place is there, so the sheet lists it (U188). */
+static int g_pass_sheet_later;
 static void cmd_sheet(int with_key);
 static void warn_old_secret(int recovery);
 static void encrypt_cost_text(int64_t bytes, wchar_t *out, size_t cap);
@@ -13595,7 +13599,7 @@ static int set_passphrase_ui(void)
     if (g_main && (changing || file_on))
         tell_earlier_copies((changing ? EARLIER_OLD_KEY : 0) | (file_on && !file_was_on ? EARLIER_PLAIN : 0));
     if (changing && g_main) warn_old_secret(0);
-    if (!changing && g_main) {
+    if (!changing && g_main && !g_pass_sheet_later) {
         /* Asked once, with what it means (UX review 0.19.0, 30). On Not now
          * the warning stays: in the header while encrypted copies have no
          * recovery key, and on the Encryption tab. */
@@ -18449,11 +18453,13 @@ static void add_disk_at_ex(char *root, int id_aside)
             }
             if (g_label_encrypt) {
                 int had = bd_catalog_has_passphrase(g_cat);
+                g_pass_sheet_later = 1;
                 int ok = had ? unlock_ui(T(L"Enter the passphrase to set up an encrypted drive.")) : set_passphrase_ui();
+                g_pass_sheet_later = 0;
                 if (!ok) { job_free(j); return; }
-                /* A new passphrase asked about the sheet already; otherwise
-                 * it is asked once the drive is set up, so the sheet lists it. */
-                j->sheet_after = had;
+                /* The sheet is asked about once the drive is set up, so it
+                 * lists it: a new passphrase too leaves it until then (U188). */
+                j->sheet_after = 1;
                 j->flags = BD_MEDIA_ENCRYPTED | (g_label_hide ? BD_MEDIA_HIDE_NAMES : 0);
             }
             /* A whole drive: test that it holds what it says first? Asked,
@@ -25077,8 +25083,12 @@ static void cmd_add_place(void)
     }
     unsigned flags = 0;
     if (g_place_encrypt) {
+        /* The sheet is asked about once the place is added, so it lists it
+         * (U188). */
+        g_pass_sheet_later = 1;
         int ok = bd_catalog_has_passphrase(g_cat) ? unlock_ui(T(L"Enter the passphrase to encrypt the copies in the extra place."))
                                                   : set_passphrase_ui();
+        g_pass_sheet_later = 0;
         if (!ok) { free(folder); return; }
         flags = BD_MEDIA_ENCRYPTED | (g_place_hide ? BD_MEDIA_HIDE_NAMES : 0);
     }
@@ -25131,6 +25141,7 @@ static void cmd_add_place(void)
     update_drives_label();
     if (!ok) return;
     warn_limit_below_used(id, g_place_label);
+    if (flags & BD_MEDIA_ENCRYPTED) ask_sheet_again(g_place_label); /* U188 */
     int64_t files = 0, bytes = 0;
     bd_starred_totals(g_cat, &files, &bytes);
     if (files > 0) {

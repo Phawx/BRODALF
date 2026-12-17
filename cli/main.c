@@ -473,18 +473,67 @@ static const char *help_name(const char *cmd)
 
 /* The lines of the help that are about cmd (its line and the indented
  * ones under it), to out. 0 if the help has none. */
+static const char *command_options(const char *cmd);
+
+/* What an option is for, for the help of a command whose own lines do not
+ * show it (full pass 0.23.0, U80). */
+static const struct { const char *opt, *what; } g_option_words[] = {
+    {"--id", "--id ID           which drive, where two have the same name (drives shows their IDs)"},
+    {"--yes", "--yes             go ahead without asking first"},
+    {"--source", "--source ROOT     the same as --root"},
+    {"--take-in", "--take-in         a folder that holds backup roots takes them in: they become part of it, and\n"
+                  "                      nothing is copied again"},
+    {"--changed", "--changed         only the files a mass change changed or deleted, as they were before it"},
+    {"--before", "--before WHEN     every file as it was at that time (like 2026-12-01 or \"2026-12-01 14:30\")"},
+};
+
+/* Whether text has the option as a word of its own. */
+static int has_option_word(const char *text, size_t len, const char *opt_)
+{
+    size_t n = strlen(opt_);
+    for (size_t i = 0; i + n <= len; i++)
+        if (!strncmp(text + i, opt_, n) && (i + n == len || !(isalnum((unsigned char)text[i + n]) || text[i + n] == '-')))
+            return 1;
+    return 0;
+}
+
 static int command_help(FILE *out, const char *cmd)
 {
     cmd = help_name(cmd);
     size_t n = strlen(cmd);
     int printing = 0, found = 0;
+    char shown[8192];
+    size_t shown_len = 0;
     for (const char *line = g_usage_text; *line;) {
         const char *end = strchr(line, '\n');
         size_t len = end ? (size_t)(end - line) : strlen(line);
         if (len > 2 + n && strncmp(line, "  ", 2) == 0 && strncmp(line + 2, cmd, n) == 0 && line[2 + n] == ' ') printing = found = 1;
         else if (printing && !(len > 20 && strspn(line, " ") >= 20)) printing = 0;
-        if (printing) fprintf(out, "%.*s\n", (int)len, line);
+        if (printing) {
+            fprintf(out, "%.*s\n", (int)len, line);
+            if (shown_len + len + 1 < sizeof(shown)) {
+                memcpy(shown + shown_len, line, len);
+                shown_len += len;
+                shown[shown_len++] = '\n';
+            }
+        }
         line = end ? end + 1 : line + len;
+    }
+    /* Every option it takes, also those its lines leave out. */
+    if (found) {
+        const char *opts = command_options(cmd);
+        int first = 1;
+        for (size_t i = 0; i < sizeof(g_option_words) / sizeof(g_option_words[0]); i++) {
+            const char *o = g_option_words[i].opt;
+            size_t on = strlen(o);
+            int takes = 0;
+            for (const char *p = opts; (p = strstr(p, o)) != NULL; p += on)
+                if ((p == opts || p[-1] == ' ') && (p[on] == ' ' || !p[on])) takes = 1;
+            if (!takes || has_option_word(shown, shown_len, o)) continue;
+            if (first) fprintf(out, "  also:\n");
+            first = 0;
+            fprintf(out, "    %s\n", g_option_words[i].what);
+        }
     }
     return found;
 }

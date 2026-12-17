@@ -478,6 +478,17 @@ if want("U68"):
     expect(0, "U68: preview, not plugged in", "preview", db, "Alpha 3G", any_=["not plugged in", "last seen"])
     expect(1, "U68: a typo is still refused", "preview", db, "Alpha 3", err="did you mean")
 
+# ---- U80: each command's help shows every option it takes ----------------------------------------
+if want("U80"):
+    import re
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cli", "main.c"), encoding="utf-8").read()
+    table = re.search(r"g_command_options\[\] = \{(.*?)\n\};", src, re.S).group(1)
+    for cmd, opts in re.findall(r'\{"([a-z-]+)", "([^"]*)"\}', table):
+        rc, o, e = run("help", cmd)
+        for op in opts.split():
+            if not re.search(re.escape(op) + r"(?![a-z-])", o + e):
+                bad("U80: help %s does not show %s" % (cmd, op))
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

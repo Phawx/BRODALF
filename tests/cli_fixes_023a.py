@@ -481,6 +481,55 @@ if want("U211"):
     expect(0, "U211: backup by the link alone", "backup", db, klink, no_any=["at once", "do not count"])
     HW.clear()
 
+# ---- U178: the clone note names both folders --------------------------------------------------------
+if want("U178"):
+    db, base = fresh("u178")
+    k, cp = folder(base, "kestrel"), os.path.join(base, "copied")
+    disks(os.path.join(base, "src"), k)
+    HW[cp] = ("Test disk", "SN999", 500000000000, "VS-0999", "blk:8:999")
+    expect(0, "U178: set up Kestrel", "drive", db, k, "Kestrel")
+    expect(0, "U178: back up", "backup", db, k)
+    shutil.copytree(k, cp)
+    o, e = expect(None, "U178: both given", "backup", db, k, cp, any_=["two places at once", k, cp])
+    o, e = expect(None, "U178: check of the first alone names both", "check", db, k, any_=[k, cp])
+    HW.clear()
+
+# ---- U103, U157: a drive setup cut short after its ID file was written -----------------------------------
+if want("U103") or want("U157"):
+    db, base = fresh("u103")
+    h, h2, g = folder(base, "heron"), folder(base, "heron2"), folder(base, "grebe")
+    disks(os.path.join(base, "src"), h, h2, g)
+    def cut_short(drive, name):
+        """drive set up as name, cut short right after its ID file was
+        written: the database as before, the drive holding only that file."""
+        shutil.copy(db, db + ".before")
+        expect(0, "set up " + name, "drive", db, drive, name)
+        idf = id_file(base, drive)
+        text = open(idf).read()
+        shutil.rmtree(os.path.join(drive, "BRODALF"))
+        write(idf, text)
+        os.replace(db + ".before", db)
+
+    cut_short(h, "Heron")
+    expect(0, "U103: drive finishes it", "drive", db, h, "Heron", out=["Heron", "cut short"], env={"BRODALF_TEST_FREE": "262144"})
+    expect(0, "U103: with the drive-test hint", "drive", db, h, "Heron", out="nothing to do")
+    expect(0, "U103: Heron is a drive", "drives", db, out="Heron")
+    # U157: the same cut, then the name given to another disk: the first one, plugged in, is named apart.
+    cut_short(g, "Grebe")
+    expect(0, "U157: another disk takes the name", "drive", db, h2, "Grebe")
+    expect(0, "U157: back up to the first", "backup", db, g, any_='as "Grebe (2)"')
+    o, _ = expect(0, "U157: two names", "drives", db, out=["Grebe (2)"])
+    expect(0, "U157: Grebe by name still works", "backup", db, "Grebe")
+    # A drive ID whose UUID differs only in letter case is the same drive.
+    idf = id_file(base, h)
+    text = open(idf).read()
+    import re
+    text = re.sub(r"media_uuid=(.*)", lambda m: "media_uuid=" + m.group(1).upper(), text)
+    os.remove(idf)
+    write(idf, text)
+    expect(0, "U157: an upper-case UUID is the same drive", "backup", db, h, no_any=["re-registered", "same disk"])
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

@@ -3839,6 +3839,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"compressed: %n files, %n changed, %n could not be", NULL, CL_COMPRESSED},
     {"uncompressed: %n files, %n changed, %n could not be", NULL, CL_UNCOMPRESSED},
     {"\"%s\" is on a different disk than last time (serial %s, was %s %s)", N_(L"%ls is on a different disk than last time (serial %ls; it was %ls %ls).")},
+    {"re-registered drive \"%s\" as \"%s\", as another drive is called \"%s\"",
+     N_(L"Registered the drive %ls again, as %ls: another drive is called %ls.")},
     {"re-registered drive \"%s\"", N_(L"Registered the drive %ls again")},
     {"cannot check %p: %e", N_(L"Could not check %ls: %ls")},
     {"the backup root name \"%s\" is not a safe folder name: its files will not be restored",

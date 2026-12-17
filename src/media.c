@@ -54,7 +54,10 @@ int bd_media_file_state(const char *path, bd_media_file *mf)
         if (b && (!end || b > end)) end = b;
         const char *start = end;
         while (start && start > path && start[-1] != '/' && start[-1] != '\\') start--;
-        if (start && end - start == 36 && strncmp(start, mf->catalog_uuid, 36) != 0) {
+        int differs = 0;
+        for (int i = 0; start && end - start == 36 && i < 36; i++)
+            if (tolower((unsigned char)start[i]) != tolower((unsigned char)mf->catalog_uuid[i])) differs = 1;
+        if (differs) {
             memset(mf, 0, sizeof(*mf));
             return -1;
         }
@@ -188,8 +191,13 @@ int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid)
 {
     sqlite3_stmt *q;
     int64_t id = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM media WHERE uuid=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    /* A UUID is one whatever the letter case it is written in (critique
+     * 0.23.0, U157). */
+    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM media WHERE uuid=? COLLATE NOCASE ORDER BY uuid=? DESC", -1, &q, NULL) !=
+        SQLITE_OK)
+        return 0;
     sqlite3_bind_text(q, 1, uuid, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 2, uuid, -1, SQLITE_STATIC);
     if (sqlite3_step(q) == SQLITE_ROW) id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return id;
@@ -666,7 +674,7 @@ char *bd_catalog_copy_drive_name(bd_catalog *cat, const char *copy_path)
     if (cat && cat->db && strcmp(mf.catalog_uuid, cat->uuid) == 0) {
         sqlite3_stmt *q;
         char *now = NULL;
-        if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE uuid=?", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE uuid=? COLLATE NOCASE", -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_text(q, 1, mf.media_uuid, -1, SQLITE_TRANSIENT);
             if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0) && sqlite3_column_text(q, 0)[0])
                 now = bd_strdup((const char *)sqlite3_column_text(q, 0));
@@ -1480,7 +1488,7 @@ static int holds_media_id(bd_catalog *cat, const char *root, const char *uuid)
     char *path = NULL;
     bd_media_file mf;
     int yes = bd_media_file_path(cat, root, &path) == BD_OK && bd_media_file_read(path, &mf) == 0 &&
-              strcmp(mf.catalog_uuid, cat->uuid) == 0 && strcmp(mf.media_uuid, uuid) == 0;
+              same_text_nocase(mf.catalog_uuid, cat->uuid) && same_text_nocase(mf.media_uuid, uuid);
     free(path);
     return yes;
 }
@@ -1722,18 +1730,27 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
         fail_id_file(cat, root, rc);
         return BD_ERR_NOT_FOUND;
     }
-    if (strcmp(mf.catalog_uuid, cat->uuid) != 0)
+    if (!same_text_nocase(mf.catalog_uuid, cat->uuid))
         return bd_fail(cat, BD_ERR_INVALID, "the drive ID on %s belongs to a different catalog", root);
 
     int64_t id = bd_media_id_for_uuid(cat, mf.media_uuid);
     if (!id) {
         /* The drive knows this catalog but the catalog lost the drive, for
-         * example after restoring an older catalog backup. Re-register it. */
-        id = bd_media_insert(cat, mf.media_uuid, "drive", mf.label[0] ? mf.label : "Recovered drive", mf.encrypted);
+         * example after restoring an older catalog backup. Re-register it,
+         * under a name no other drive has (critique 0.23.0, U157). */
+        char want[256], label[300];
+        snprintf(want, sizeof(want), "%s", mf.label);
+        if (!want[0]) snprintf(want, sizeof(want), "Recovered drive");
+        snprintf(label, sizeof(label), "%s", want);
+        for (int k = 2; k < 1000 && bd_media_named(cat, label, 0); k++) snprintf(label, sizeof(label), "%s (%d)", want, k);
+        id = bd_media_insert(cat, mf.media_uuid, "drive", label, mf.encrypted);
         if (!id) return bd_fail_db(cat, "re-register drive");
         if (mf.secondary) media_set_secondary(cat, id);
         if (mf.hide_names) media_set_hide_names(cat, id);
-        bd_logf(log, log_ctx, "re-registered drive \"%s\"", mf.label);
+        if (strcmp(label, want) != 0)
+            bd_logf(log, log_ctx, "re-registered drive \"%s\" as \"%s\", as another drive is called \"%s\"", want, label, want);
+        else
+            bd_logf(log, log_ctx, "re-registered drive \"%s\"", mf.label);
         before = -1;
     }
     char *state = before >= 0 ? counting_state(cat, id) : NULL;
@@ -1838,9 +1855,9 @@ static int media_there(bd_catalog *cat, int64_t media_id)
     int same = 0;
     bd_media_file mf;
     if (root && bd_media_file_path(cat, root, &path) == BD_OK && bd_media_file_read(path, &mf) == 0 &&
-        strcmp(mf.catalog_uuid, cat->uuid) == 0) {
+        same_text_nocase(mf.catalog_uuid, cat->uuid)) {
         sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media WHERE id=? AND uuid=?", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM media WHERE id=? AND uuid=? COLLATE NOCASE", -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, media_id);
             sqlite3_bind_text(q, 2, mf.media_uuid, -1, SQLITE_STATIC);
             same = sqlite3_step(q) == SQLITE_ROW;

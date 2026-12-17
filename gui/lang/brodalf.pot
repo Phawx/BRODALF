@@ -11840,7 +11840,7 @@ msgstr[1] ""
 #, c-format
 msgid ""
 "\r\n"
-"Of what it uses, %ls is BRODALF's own: copies of the database (one more at each backup, each naming every file in your backup roots), their lists and the program."
+"Of what it uses, %ls is BRODALF's own: copies of the database (one more at each backup that a starred file fits, each naming every file in your backup roots), their lists and the program."
 msgstr ""
 
 #: gui/main.c:23721

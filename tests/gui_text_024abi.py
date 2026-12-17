@@ -97,6 +97,10 @@ has(main, 'kv_row(lv, KV_FACT, T(L"No room"), L"%ls"', "the place's details", "U
 has(main, "if (full > 0 && bs.nothing_fits && place) {", "worker", "U176")
 has(main, "j->nothing_fit_place ? T(L\"Nothing was copied: no starred file fits on the extra place\")", "job_headline", "U176")
 has(main, "tip_line(c->tip, 900, d->secondary ? T(L\"No starred file fits on the extra place", "the card's tip", "U176")
+# The Next backup tab no longer says a place gets a database copy at every backup
+# (a place where no starred file fits gets none).
+has(main, "one more at each backup that a starred", "the Next backup tab", "U176")
+lacks(main, "(one more at each backup, each naming", "the Next backup tab", "U176")
 for msg in ("No room: %lld (%ls)", "No room", "Nothing was copied: no starred file fits on the extra place",
             "No starred file fits on %ls: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls.",
             "The database was not copied to %ls: no starred file fits there.",

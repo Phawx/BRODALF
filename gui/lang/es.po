@@ -13308,10 +13308,10 @@ msgstr[1] " %lld archivos (%ls) superarían ese límite y no se copian allí."
 #, c-format
 msgid ""
 "\r\n"
-"Of what it uses, %ls is BRODALF's own: copies of the database (one more at each backup, each naming every file in your backup roots), their lists and the program."
+"Of what it uses, %ls is BRODALF's own: copies of the database (one more at each backup that a starred file fits, each naming every file in your backup roots), their lists and the program."
 msgstr ""
 "\r\n"
-"De lo que ocupa, %ls es de BRODALF: copias de la base de datos (una más en cada copia de seguridad, cada una con todos los nombres de archivo de tus carpetas de origen), sus listas y el programa."
+"De lo que ocupa, %ls es de BRODALF: copias de la base de datos (una más en cada copia de seguridad en la que cabe un archivo destacado, cada una con todos los nombres de archivo de tus carpetas de origen), sus listas y el programa."
 
 #: gui/main.c:23721
 msgid ""

@@ -23714,8 +23714,8 @@ static void fill_next(void)
             if (ps.own_bytes > 0) {
                 /* What BRODALF itself puts there (critique 0.21.0, 5 and 14). */
                 format_bytes(ps.own_bytes, a, 64);
-                wadd(&t, T(L"\r\nOf what it uses, %ls is BRODALF's own: copies of the database (one more at each backup, each naming "
-                           L"every file in your backup roots), their lists and the program."),
+                wadd(&t, T(L"\r\nOf what it uses, %ls is BRODALF's own: copies of the database (one more at each backup that a starred "
+                           L"file fits, each naming every file in your backup roots), their lists and the program."),
                      a);
             }
             if (ps.starred_files == 0) wadd(&t, T(L"\r\nNothing is starred yet: star files or folders on the Files tab."));

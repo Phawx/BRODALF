@@ -1289,6 +1289,8 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
  * quarter or more, of at least 50). A scan runs it to warn before any
  * backup. */
 bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass);
+/* The same, with how many of held_changed are gone from their folder. */
+bd_status bd_mass_change_ex(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int64_t *held_deleted, int *mass);
 /* The mass-change check counts each backup root on its own as well as all
  * of them together, so a change to most of one root is seen however many
  * files the others hold.
@@ -1632,6 +1634,18 @@ typedef struct {
      * number after the day if that is taken too) instead of leaving it
      * out. Nothing is ever overwritten. */
     int keep_both;
+    /* Only the files a mass change counts (bd_list_changed_on_media with
+     * every drive): each changed one as its latest backed-up version other
+     * than its contents now (never contents found in a mass change not yet
+     * accepted), each deleted one not yet seen as when last seen. Not
+     * counted in files_older_version: that is what was asked for. */
+    int changed_only;
+    /* > 0: every file as it was at this time (ms since 1970): the version
+     * current most recently of those first seen before then (one with a
+     * copy to restore from first), files deleted since included, files
+     * first seen since left out. The other choices above are not looked
+     * at, but keep_both. Not counted in files_older_version either. */
+    int64_t before_ms;
 } bd_restore_opts;
 
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,

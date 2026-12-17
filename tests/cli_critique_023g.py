@@ -270,6 +270,109 @@ if want("U132"):
     expect(1, "u132: a folder with nothing deleted", "deleted-forget", db, "Novel", "chapters", "--yes",
            err="holds no deleted files")
 
+def files_in(folder):
+    out = {}
+    for d, _, fs in os.walk(folder):
+        for f in fs:
+            out[os.path.relpath(os.path.join(d, f), folder)] = read(os.path.join(d, f))
+    return out
+
+
+# U27: the printed command restores only the changed or deleted files.
+if want("U27"):
+    for kind in ("deleted", "changed"):
+        b = base_of("u27-" + kind)
+        r = os.path.join(b, "R")
+        fill(r, 60)
+        db = os.path.join(b, "c.brodalf")
+        expect(0, "u27: new", "new", db, r)
+        expect(0, "u27: scan", "scan", db)
+        drive(b, db, "Red")
+        expect(0, "u27: back up", "backup", db, "Red")
+        if kind == "deleted":
+            for nm in names(20):
+                os.remove(os.path.join(r, nm))
+        else:
+            change(r, names(20))
+        o, _ = expect(0, "u27: scan warns (%s)" % kind, "scan", db, out=["WARNING", "--changed"], no_out="--drive")
+        out = os.path.join(b, "out")
+        expect(0, "u27: restore --changed (%s)" % kind, "restore", db, out, "--changed")
+        got = files_in(out)
+        want_ = {nm: "contents of %s" % nm for nm in names(20)}
+        if got != want_:
+            bad("u27: %s: restore --changed brought back %d files, not the 20 changed: %r" % (kind, len(got), sorted(got)[:5]))
+
+# U111: the warning names no drive holding an earlier burst, and its command
+# brings back none of that burst's contents.
+if want("U111"):
+    b = base_of("u111")
+    r = os.path.join(b, "R")
+    fill(r, 70)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u111: new", "new", db, r)
+    expect(0, "u111: scan", "scan", db)
+    drive(b, db, "Green")
+    drive(b, db, "Blue")
+    expect(0, "u111: back up", "backup", db, "--plugged")
+    change(r, names(14), "FIRST BURST %s")
+    expect(0, "u111: scan the first burst", "scan", db, no_out="WARNING")
+    expect(0, "u111: Green takes the first burst", "backup", db, "Green")
+    change(r, names(44)[14:], "SECOND BURST %s")
+    o, _ = expect(0, "u111: scan warns", "scan", db, out=["WARNING", "--changed"], no_out="Green")
+    out = os.path.join(b, "out")
+    expect(None, "u111: restore --changed", "restore", db, out, "--changed")
+    got = files_in(out)
+    if sorted(got) != sorted(names(44)[14:]) or any("BURST" in t for t in got.values()):
+        bad("u111: restore --changed: %r" % {k: v for k, v in list(got.items())[:5]})
+
+# U28: after a change accepted on one drive, --before brings every file
+# back as it was before it, from the other drive.
+if want("U28"):
+    import time
+    b = base_of("u28")
+    r = os.path.join(b, "R")
+    fill(r, 60)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u28: new", "new", db, r)
+    expect(0, "u28: scan", "scan", db)
+    g1 = drive(b, db, "G1")
+    drive(b, db, "G2")
+    expect(0, "u28: back up", "backup", db, "--plugged")
+    time.sleep(1.2)
+    change(r, names(16))
+    expect(0, "u28: scan warns", "scan", db, out="WARNING")
+    o, _ = expect(0, "u28: G1 takes the change", "backup", db, "G1", "--accept-changes", out="--before")
+    line = [l for l in o.splitlines() if "--before" in l]
+    when = line[0].split('--before "')[1].rstrip('"') if line else ""
+    os.rename(g1, g1 + "-away")
+    out = os.path.join(b, "out")
+    expect(0, "u28: restore --before from G2", "restore", db, out, "--before", when)
+    got = files_in(out)
+    if got != {nm: "contents of %s" % nm for nm in names(60)}:
+        bad("u28: restore --before: %d files, wrong ones: %r" %
+            (len(got), [k for k, v in got.items() if v != "contents of %s" % k][:5]))
+    expect(1, "u28: not a time", "restore", db, out, "--before", "yesterday")
+    expect(1, "u28: one choice at a time", "restore", db, out, "--before", when, "--deleted")
+
+# U63: after a mass deletion the hint names deleted-ack, and after it no
+# drive stops.
+if want("U63"):
+    b = base_of("u63")
+    r = os.path.join(b, "R")
+    fill(r, 60)
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u63: new", "new", db, r)
+    expect(0, "u63: scan", "scan", db)
+    drive(b, db, "D1")
+    drive(b, db, "D2")
+    expect(0, "u63: back up", "backup", db, "--plugged")
+    for nm in names(30):
+        os.remove(os.path.join(r, nm))
+    expect(0, "u63: scan warns", "scan", db, out=["WARNING", "deleted-ack"])
+    expect(5, "u63: backup refused", "backup", db, "--plugged", err="deleted-ack")
+    expect(0, "u63: deleted-ack", "deleted-ack", db, "--all")
+    expect(0, "u63: no drive stops after it", "backup", db, "--plugged", no_any="many files changed")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

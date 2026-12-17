@@ -2759,16 +2759,23 @@ static int64_t mass_held_now(bd_catalog *cat, int64_t source_id)
 /* The same check over every drive at once, for a scan to warn while the
  * user can still look, before any backup. A change found before and not
  * accepted yet (bd_mass_change_hold) still counts. */
-bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass)
+bd_status bd_mass_change_ex(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int64_t *held_deleted, int *mass)
 {
     *files_held = *held_changed = 0;
+    if (held_deleted) *held_deleted = 0;
     *mass = 0;
     mass_count mc;
     if (mass_count_get(cat, 0, 0, &mc) != 0) return bd_fail_db(cat, "work out how many files changed");
     *files_held = mc.held;
     *held_changed = mc.changed;
+    if (held_deleted) *held_deleted = mc.deleted;
     *mass = mc.mass || mass_held_now(cat, 0) > 0;
     return BD_OK;
+}
+
+bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_changed, int *mass)
+{
+    return bd_mass_change_ex(cat, files_held, held_changed, NULL, mass);
 }
 
 bd_status bd_mass_change_hold(bd_catalog *cat)
@@ -3174,20 +3181,45 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
  * deleted from it, each as it was when last seen; 2 both. */
 /* A deleted file no drive ever held is left out: nothing can bring it
  * back, so it is no file the restore failed at (U180). */
+/* 3 (changed_only): only the files a mass change counts, changed (their
+ * contents now never backed up) or deleted and not yet seen. ?7 (before_ms
+ * > 0): every file there at that time (deleted since included), as it was
+ * then; ?4 is not looked at. */
 #define RESTORE_WHERE                                                                                       \
-    " (?4=2 OR (CASE WHEN ?4<>0 THEN n.deleted<>0 ELSE n.deleted=0 END))"                                   \
+    " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7)"                                             \
+    "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
+    "  WHEN ?4=3 THEN n.is_dir=0 AND ((n.deleted<>0 AND n.deleted_ack=0) OR (n.deleted=0 AND NOT "         \
+    CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
+    "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok')))"                     \
+    "  WHEN ?4=2 THEN 1 WHEN ?4<>0 THEN n.deleted<>0 ELSE n.deleted=0 END)"                                  \
     " AND (n.deleted=0 OR EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id"            \
     "  WHERE av.node_id=n.id AND ac.state='ok'))"                                                           \
     " AND (?1=0 OR n.source_id=?1) AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')"
 
 static int restore_mode(const bd_restore_opts *opts)
 {
-    return !opts ? 0 : opts->deleted_only ? 1 : opts->with_deleted ? 2 : 0;
+    return !opts ? 0 : opts->changed_only ? 3 : opts->deleted_only ? 1 : opts->with_deleted ? 2 : 0;
+}
+
+static int64_t restore_before(const bd_restore_opts *opts)
+{
+    return opts && opts->before_ms > 0 ? opts->before_ms : 0;
 }
 
 /* SQL: the version of node n a restore brings back (BD_SQL_RESTORE_VERSION,
- * which search shows the drives of too). */
-#define RESTORE_VERSION BD_SQL_RESTORE_VERSION("n")
+ * which search shows the drives of too). With ?7 (before_ms), the one
+ * current most recently of those first seen before then, one with a copy
+ * to restore from first; with ?4=3 (changed_only), a changed file's latest
+ * backed-up version other than its contents now, never one found in a
+ * mass change (U27, U28, U111). */
+#define RESTORE_VERSION                                                                                 \
+    "(CASE WHEN ?7>0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7" \
+    "  AND " BD_SQL_RESTORABLE("ov.id") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1),"                  \
+    "  (SELECT ov.id FROM versions ov WHERE ov.node_id=n.id AND ov.first_seen_ms<?7 ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1))" \
+    " WHEN ?4=3 AND n.deleted=0 THEN COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=n.id"         \
+    "  AND ov.id IS NOT n.current_version_id AND ov.held_ms IS NULL AND " BD_SQL_RESTORABLE("ov.id")          \
+    "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), n.current_version_id)"                              \
+    " ELSE " BD_SQL_RESTORE_VERSION("n") " END)"
 
 /* Is there a good copy of the version (?1), or of any version of the file
  * (?2), anywhere: then it is on drives not plugged in. Two lookups, each
@@ -4219,7 +4251,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
-                           " n.btime_ns, v.id<>n.current_version_id,"
+                           " n.btime_ns, v.id<>n.current_version_id AND ?4<>3 AND ?7=0,"
                            " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=n.current_version_id),"
                            " strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
                            "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime') FROM nodes n"
@@ -4241,6 +4273,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         sqlite3_bind_text(t, 2, prefix, -1, SQLITE_STATIC);
         sqlite3_bind_int64(t, 3, 0);
         sqlite3_bind_int(t, 4, mode);
+        sqlite3_bind_int64(t, 7, restore_before(opts));
         if (sqlite3_step(t) == SQLITE_ROW) {
             total_files = sqlite3_column_int64(t, 0);
             total_bytes = sqlite3_column_int64(t, 1);
@@ -4266,6 +4299,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 3, last_id);
         sqlite3_bind_int(q, 4, mode);
+        sqlite3_bind_int64(q, 7, restore_before(opts));
         while (n < BATCH && sqlite3_step(q) == SQLITE_ROW) {
             item *it = &items[n++];
             it->id = last_id = sqlite3_column_int64(q, 0);
@@ -4618,6 +4652,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     sqlite3_bind_text(fq, 2, prefix, -1, SQLITE_STATIC);
     sqlite3_bind_int64(fq, 3, 0);
     sqlite3_bind_int(fq, 4, mode);
+    sqlite3_bind_int64(fq, 7, restore_before(opts));
     while (sqlite3_step(fq) == SQLITE_ROW) {
         int64_t size = sqlite3_column_int64(fq, 3);
         if (dest_root && *dest_root) {

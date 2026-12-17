@@ -357,10 +357,12 @@ for i in range(20):
         f.write("changed %d" % i)
 expect(0, "B4: the scan warns", "scan", mcat,
        out="WARNING: 20 of the 60 files your drives hold have different contents now")
-o, _ = expect(0, "B4: the scan's commands", "scan", mcat, out='brodalf-cli changed %s "Mike"' % mcat)
-if "brodalf-cli restore %s <folder to restore to>" % mcat not in o:
+# Since 0.24.0 (U111) the scan's warning names no drive: the command lists
+# the change on every drive, and restore --changed puts back only it.
+o, _ = expect(0, "B4: the scan's commands", "scan", mcat, out='brodalf-cli changed %s\n' % mcat)
+if "brodalf-cli restore %s <folder to restore to> --changed" % mcat not in o:
     bad("B4: the scan's warning gives no restore command\n%s" % o)
-o, _ = expect(5, "B4: the backup still refuses", "backup", mcat, mdrive, out="restore them from this drive with")
+o, _ = expect(5, "B4: the backup still refuses", "backup", mcat, mdrive, out="put them back as they were before the change")
 if "look at the list first\n(changed" in o:
     bad("B4: the backup's warning is still broken mid-sentence\n%s" % o)
 

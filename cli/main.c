@@ -234,7 +234,8 @@ static const char g_usage_text[] =
          "\n"
          "Backup\n"
          "  preview  <database> <drive>                what a backup to the drive would do, doing none of it\n"
-         "  changed  <database> <drive>                files whose contents changed since their copy on the drive\n"
+         "  changed  <database> [drive]                files whose contents changed since their copy on the drive (no\n"
+         "                                             drive: on any drive), or that are gone from their folder\n"
          "  backup   <database> <drive>... | --plugged [--scan] [--parallel] [--shadow-copy] [--accept-changes]\n"
          "                                             copy everything the drive does not hold yet, as the last scan\n"
          "                                             found it (--scan: scan first, then back up); nothing on the drive\n"
@@ -482,13 +483,13 @@ static int command_help(FILE *out, const char *cmd)
 /* The options that take a value. */
 static const char *const with_value[] = {"--drive", "--root", "--source", "--path", "--dest", "--location", "--days",
                                          "--add", "--set", "--accept", "--sheet", "--id", "--gone", "--limit", "--wiped",
-                                         "--same"};
+                                         "--same", "--before"};
 #define N_WITH_VALUE (sizeof(with_value) / sizeof(with_value[0]))
 /* The options that take none. */
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help", "--anyway"};
+                                       "--scan", "--help", "--anyway", "--changed"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -525,9 +526,9 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"tree", "--drive"},
     {"search", "--drive"},
     {"versions", "--drive"},
-    {"restore", "--root --source --path --deleted --keep-both --drive --yes"},
+    {"restore", "--root --source --path --deleted --keep-both --drive --yes --changed --before"},
     {"restore-version", "--keep-both --drive --yes"},
-    {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive"},
+    {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive --changed --before"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes"},
     {"sheet", "--yes"},
@@ -1414,6 +1415,60 @@ static int parse_whole(const char *s, long long *out)
     if (end == s || *end || errno == ERANGE) return 0;
     *out = v;
     return 1;
+}
+
+/* A day, or a day and a time, in this PC's time zone: 2026-12-01,
+ * "2026-12-01 14:30" or "2026-12-01 14:30:15" (a T in place of the space
+ * works too). 0 if it is not one. */
+static int parse_local_time(const char *text, int64_t *ms)
+{
+    int y = 0, mo = 0, d = 0, h = 0, mi = 0, used = 0;
+    if (sscanf(text, "%4d-%2d-%2d%n", &y, &mo, &d, &used) != 3) return 0;
+    const char *rest = text + used;
+    int sec = 0;
+    if (*rest == ' ' || *rest == 'T') {
+        int more = 0;
+        if (sscanf(rest + 1, "%2d:%2d%n", &h, &mi, &more) != 2) return 0;
+        rest += 1 + more;
+        if (*rest == ':') {
+            if (sscanf(rest + 1, "%2d%n", &sec, &more) != 1) return 0;
+            rest += 1 + more;
+        }
+    }
+    if (*rest || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 59) return 0;
+    struct tm tm;
+    memset(&tm, 0, sizeof(tm));
+    tm.tm_year = y - 1900;
+    tm.tm_mon = mo - 1;
+    tm.tm_mday = d;
+    tm.tm_hour = h;
+    tm.tm_min = mi;
+    tm.tm_sec = sec;
+    tm.tm_isdst = -1;
+    time_t t = mktime(&tm);
+    if (t == (time_t)-1) return 0;
+    *ms = (int64_t)t * 1000;
+    return 1;
+}
+
+/* restore and restore-plan: --changed and --before (U27, U28). 0, or a
+ * refusal already said. */
+static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_opts *ro)
+{
+    ro->changed_only = has_flag(argc, argv, "--changed");
+    const char *before = opt(argc, argv, "--before");
+    if ((ro->changed_only != 0) + (before != NULL) + (ro->deleted_only != 0) > 1) {
+        refuse(cat, "give one of --changed, --before and --deleted; nothing was restored");
+        return 1;
+    }
+    if (before && !parse_local_time(before, &ro->before_ms)) {
+        char m[600];
+        snprintf(m, sizeof(m), "\"%s\" is not a time: give a day, or a day and a time, like 2026-12-01 or \"2026-12-01 14:30\"",
+                 before);
+        refuse(cat, m);
+        return 1;
+    }
+    return 0;
 }
 
 /* Read a line from the terminal without echo. */
@@ -4012,6 +4067,30 @@ static int g_mass_said;
 
 /* label: the drive's name, when there are several; cat: to list the
  * roots left out (NULL: not listed). */
+/* The first time a scan saw the new contents of a changed file. */
+static int earliest_change_cb(void *ctx, const bd_changed_info *c)
+{
+    int64_t *first = ctx;
+    if (!c->deleted && c->changed_ms > 0 && (!*first || c->changed_ms < *first)) *first = c->changed_ms;
+    return 0;
+}
+
+/* After a mass-change warning: how to put the files back as they were
+ * before it, only those (U27, U111), and, when most of them were deleted,
+ * how to say they were meant to go (U63). */
+static void mass_change_hint(int64_t changed, int64_t deleted)
+{
+    printf("and put them back as they were before the change (only those files, from the drives that\n"
+           "hold their earlier versions) with\n"
+           "  brodalf-cli restore %s <folder to restore to> --changed\n",
+           CATT("<database>"));
+    if (deleted * 2 > changed)
+        printf("Most of them are gone from their folder. If you deleted them yourself, see them with\n"
+               "  brodalf-cli deleted %s\n"
+               "and mark them as seen with deleted-ack: then no drive stops for them\n",
+               CATT("<database>"));
+}
+
 static void print_preview(bd_catalog *cat, const char *label, const bd_backup_preview_info *p)
 {
     if (g_json) {
@@ -4105,18 +4184,15 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
             printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
                    "their folder, and this drive holds too few of them to tell. That is what ransomware encrypting\n"
                    "your files looks like. If you did not expect it, do not back up. Look at them with\n"
-                   "  brodalf-cli changed %s <name of another drive>\n"
-                   "and restore them from your other drives with\n"
-                   "  brodalf-cli restore %s <folder to restore to> --drive <name of another drive>\n",
-                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), CATT("<database>"));
+                   "  brodalf-cli changed %s\n",
+                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"));
         else
             printf("WARNING: %lld of the %lld files this drive holds have different contents now or are gone from\n"
                    "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
                    "it, do not back up. Look at them with\n"
-                   "  brodalf-cli changed %s \"%s\"\n"
-                   "and restore them from this drive with\n"
-                   "  brodalf-cli restore %s <folder to restore to> --drive \"%s\"\n",
-                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name, CATT("<database>"), name);
+                   "  brodalf-cli changed %s \"%s\"\n",
+                   (long long)p->held_changed, (long long)p->files_held, CATT("<database>"), name);
+        mass_change_hint(p->held_changed, p->held_deleted);
     }
 }
 
@@ -4282,18 +4358,6 @@ static int print_status(void *ctx, const bd_media_info *m)
     else if (m->drive_test == BD_DRIVE_TEST_PASSED)
         puts("  drive test:    passed: it holds what it says");
     putchar('\n');
-    return 0;
-}
-
-/* The backup drive that holds the most copies, to name in a hint. */
-typedef struct { char label[512]; int64_t copies; } most_copies_ctx;
-
-static int most_copies_cb(void *ctx, const bd_media_info *m)
-{
-    most_copies_ctx *c = ctx;
-    if (m->secondary || m->lost_ms || m->copies <= c->copies) return 0;
-    c->copies = m->copies;
-    snprintf(c->label, sizeof(c->label), "%s", m->label);
     return 0;
 }
 
@@ -5998,9 +6062,9 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     bd_efs_files(cat, 0, &efs, &efs_plain);
     /* Many files changed at once: said now, while the user can look,
      * not only when a backup refuses. */
-    int64_t held = 0, held_changed = 0;
+    int64_t held = 0, held_changed = 0, held_deleted = 0;
     int mass = 0;
-    bd_mass_change(cat, &held, &held_changed, &mass);
+    bd_mass_change_ex(cat, &held, &held_changed, &held_deleted, &mass);
     if (g_json) {
         J_OBJ(json_key);
         j_int("files_seen", st.files_seen);
@@ -6120,18 +6184,14 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         report_in_use(cat, st.files_in_use);
         if (mass) {
             g_mass_said = 1;
-            most_copies_ctx mc;
-            memset(&mc, 0, sizeof(mc));
-            bd_list_media(cat, most_copies_cb, &mc);
-            char name[600] = "<drive name>";
-            if (mc.label[0]) snprintf(name, sizeof(name), "\"%s\"", mc.label);
+            /* No drive named: the one with the most copies may hold an
+             * earlier, smaller burst (U111). */
             printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
                    "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
                    "it, do not back up: look at them with\n"
-                   "  brodalf-cli changed %s %s\n"
-                   "and restore them from a drive with\n"
-                   "  brodalf-cli restore %s <folder to restore to> --drive %s\n",
-                   (long long)held_changed, (long long)held, CATT("<database>"), name, CATT("<database>"), name);
+                   "  brodalf-cli changed %s\n",
+                   (long long)held_changed, (long long)held, CATT("<database>"));
+            mass_change_hint(held_changed, held_deleted);
         }
         if (st.files_online_only)
             printf("%lld file%s online-only (in the cloud, not on this PC) and %s left alone\n",
@@ -6292,10 +6352,24 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     /* Many files changed at once is what ransomware looks like: nothing is
      * copied until the user says so. */
     if (has_flag(argc, argv, "--accept-changes")) {
-        /* The user expected it: the change is no longer held back. */
+        /* The user expected it: the change is no longer held back. Said
+         * once, with the way back should it turn out unwanted (U28). */
         for (int i = 0; i < n; i++)
             if (pv[i].mass_change) {
+                int64_t first = 0;
+                bd_list_changed_on_media(cat, 0, earliest_change_cb, &first);
                 if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
+                if (first > 0 && !g_json) {
+                    char when[32];
+                    time_t ft = (time_t)(first / 1000);
+                    struct tm *ftm = localtime(&ft);
+                    if (!ftm || !strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", ftm)) snprintf(when, sizeof(when), "?");
+                    fprintf(msg_out(), "backing up the files changed at once, as you said. Should you find you did not mean\n"
+                                       "the change, this brings back every file as it was before it, from the drives that hold\n"
+                                       "those versions:\n"
+                                       "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n",
+                            CATT("<database>"), when);
+                }
                 break;
             }
     } else {
@@ -6362,8 +6436,22 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                     warned = 1;
                 }
             if (g_json) { J_END_ARR(); J_END(); }
-            fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
-                            "backup again with --accept-changes to back them up\n");
+            int64_t chg = 0, del = 0;
+            for (int i = 0; i < n; i++)
+                if (pv[i].mass_change && pv[i].held_changed > chg) {
+                    chg = pv[i].held_changed;
+                    del = pv[i].held_deleted;
+                }
+            /* A deletion is never backed up: --accept-changes would clear
+             * one drive, and every other drive would stop again (U63). */
+            if (del * 2 > chg)
+                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Most of them are gone from their\n"
+                                "folder: if you deleted them yourself, mark them as seen with deleted-ack (deleted lists them),\n"
+                                "which holds for every drive; if you expected the rest of the change, run the backup again with\n"
+                                "--accept-changes\n");
+            else
+                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
+                                "backup again with --accept-changes to back them up\n");
             fail_kind("many_files_changed");
             /* What bd_mass_change_hold remembered. */
             save_catalog_changes(cat);
@@ -6645,7 +6733,7 @@ static int run(int argc, char **argv)
     {
         static const struct { const char *cmd; int min; } need[] = {
             {"root-stop", 1}, {"root-resume", 1}, {"root-move", 2}, {"search", 1}, {"drive-lost", 2},
-            {"drive-found", 1}, {"encrypt-catalog", 1}, {"drive-test", 1}, {"compress", 1}, {"changed", 1},
+            {"drive-found", 1}, {"encrypt-catalog", 1}, {"drive-test", 1}, {"compress", 1},
             {"verify", 1}, {"star", 1}, {"unstar", 1}, {"encrypt-folder", 1}, {"plain-folder", 1},
             {"place", 2}, {"place-limit", 2}, {"versions", 1}, {"export", 1}, {"drive", 1},
             {"drive-location", 1}, {"drive-rename", 2}, {"restore-version", 1}};
@@ -6949,7 +7037,7 @@ static int run(int argc, char **argv)
             }
             if (forget) {
                 /* Every forget is asked about, naming what goes (U26). */
-                char q[1600];
+                char q[4800];
                 if (du.n == 1)
                     snprintf(q, sizeof(q),
                              "Stop tracking the deleted file %s/%s? Its copies stay on the drives, but on an encrypted drive,\n"
@@ -8314,15 +8402,16 @@ static int run(int argc, char **argv)
             if (cs.failed) problems = 1;
         }
     } else if (strcmp(cmd, "changed") == 0) {
-        if (npos < 1) { usage(); close_cat(cat); return 1; }
-        int64_t id = media_id_by_label(cat, pos[0]);
-        if (!id) { close_cat(cat); return 1; }
+        /* No drive: against every drive, as a scan's warning counts them
+         * (U111: no drive to pick, so none holding an earlier burst). */
+        int64_t id = 0;
+        if (npos >= 1 && !(id = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         int n = 0;
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_changed_on_media(cat, id, print_changed, &n);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the changed files");
-        if (!g_json && !n) puts("every file this drive holds is as it is now");
+        if (!g_json && !n) puts(id ? "every file this drive holds is as it is now" : "every file your drives hold is as it is now");
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;
@@ -8702,6 +8791,7 @@ static int run(int argc, char **argv)
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
         ro.keep_both = has_flag(argc, argv, "--keep-both");
+        if (!one && restore_choices(cat, argc, argv, &ro)) return 1;
         const char *dest = one ? pos[3] : pos[0];
         char *dest_in_root = NULL;
         const char *rel = one ? NULL : opt(argc, argv, "--path");
@@ -8880,6 +8970,7 @@ static int run(int argc, char **argv)
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
         ro.keep_both = has_flag(argc, argv, "--keep-both");
+        if (restore_choices(cat, argc, argv, &ro)) return 1;
         const char *rel = opt(argc, argv, "--path");
         int rp = restore_path(cat, &source_id, &rel, &ro, "planned");
         if (rp) return rp;

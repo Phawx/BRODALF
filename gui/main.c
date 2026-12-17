@@ -16377,6 +16377,18 @@ static int ask_sheet_in_root(const char *root)
     return pressed == 4202 ? 1 : pressed == 4203 ? 2 : 0;
 }
 
+typedef struct {
+    const char *dir;
+    int is;
+} root_is_ctx;
+
+static int root_is_cb(void *ctx, const bd_source_info *s)
+{
+    root_is_ctx *r = ctx;
+    if (s->active && s->path && !r->is && bd_folders_overlap(r->dir, s->path) == 1) r->is = 1;
+    return 0;
+}
+
 /* 1 when a backup root holds folder dir (or is it): one of roots, or with
  * roots NULL one of the open database's (none when none is open). */
 static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
@@ -16392,6 +16404,13 @@ static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
         char *h = bd_root_holding(g_cat, d);
         in = h != NULL;
         free(h);
+        if (!in) {
+            /* bd_root_holding leaves out the root itself, and Documents may
+             * be one (U35). */
+            root_is_ctx r = {d, 0};
+            bd_list_sources(g_cat, root_is_cb, &r);
+            in = r.is;
+        }
     }
     free(d);
     return in;
@@ -16489,9 +16508,19 @@ static void cmd_sheet(int with_key)
      * which seldom is (UX review 0.19.0, 9). */
     if (docs[0] && (with_key || same_key) && synced_service(docs)) {
         wchar_t *dl = NULL;
-        if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, 0, NULL, &dl)) && dl && !synced_service(dl))
+        if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, 0, NULL, &dl)) && dl && !synced_service(dl) &&
+            !dir_in_root(dl, NULL, 0)) /* U35 */
             swprintf(docs, MAX_PATH, L"%ls", dl);
         if (dl) CoTaskMemFree(dl);
+    }
+    /* Every such folder in a backup root: the folder above the root, so
+     * the dialog never opens, nor opens again after "Choose another
+     * folder", where saving is warned about (U35). */
+    while ((with_key || same_key) && docs[0] && dir_in_root(docs, NULL, 0)) {
+        wchar_t *cut = wcsrchr(docs, L'\\');
+        if (!cut || cut <= docs + 1 || (cut == docs + 2 && docs[1] == L':' && !cut[1])) break;
+        if (cut == docs + 2 && docs[1] == L':') cut[1] = 0;
+        else *cut = 0;
     }
     if (docs[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"BRODALF recovery sheet.html"));
     else wcscpy(path, T(L"BRODALF recovery sheet.html"));

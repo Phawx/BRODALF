@@ -719,6 +719,11 @@ void bd_progress_end(bd_catalog *cat);
 /* A file the job will not read after all (it does not fit, say): out of
  * the bytes to do, so the bar ends full (critique 0.23.0, U83). */
 void bd_progress_skip(bd_catalog *cat, int64_t bytes);
+/* A piece of READ ME.txt or the recovery sheet in the language bd_set_words
+ * set: one, or with many, the form for the count n. bd_words_lang: its
+ * code, "en" when none was set. */
+const char *bd_words(const char *one, const char *many, long long n);
+const char *bd_words_lang(void);
 /* From the thread running the job, right after copies were recorded: a
  * progress call with recorded set (see bd_progress). */
 void bd_report_recorded(bd_catalog *cat);

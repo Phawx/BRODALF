@@ -128,6 +128,176 @@ has(body("same_disk_pairs"), "o->id != d->same_disk_id", "same_disk_pairs", "U98
 has(body("show_detail"), "same_disk_pairs(r->copies_on, &dl);", "show_detail", "U98")
 has(body("add_disk"), 'T(L"  -  holds your files")', "add_disk", "U98")
 
+# U45: READ ME.txt and the recovery sheet in the window's language. Every
+# piece the engine asks for (W(), bd_words, and the lists it passes to W)
+# is in gui/main.c's g_drive_words, word for word, and no other.
+
+def w45_tokens(text):
+    """(kind, value, pos): kind 's' a string literal (raw body), 'p' punctuation/ident char."""
+    i, n = 0, len(text)
+    out = []
+    while i < n:
+        c = text[i]
+        if text.startswith('//', i):
+            i = text.index('\n', i)
+        elif text.startswith('/*', i):
+            i = text.index('*/', i) + 2
+        elif c == '"':
+            j = i + 1
+            while text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            out.append(('s', text[i + 1:j], i))
+            i = j + 1
+        elif c == "'":
+            j = i + 1
+            while text[j] != "'":
+                j += 2 if text[j] == '\\' else 1
+            i = j + 1
+        elif c.isspace():
+            i += 1
+        elif c.isalnum() or c == '_':
+            j = i
+            while j < n and (text[j].isalnum() or text[j] == '_'):
+                j += 1
+            out.append(('i', text[i:j], i))
+            i = j
+        elif c == '#':
+            j = text.index('\n', i)
+            out.append(('#', text[i:j].strip(), i))
+            i = j
+        else:
+            out.append(('p', c, i))
+            i += 1
+    return out
+
+def w45_unescape_b(body):
+    b = bytearray()
+    i = 0
+    while i < len(body):
+        c = body[i]
+        if c != '\\':
+            b += c.encode('utf-8'); i += 1; continue
+        d = body[i + 1]
+        simple = {'n': 10, 't': 9, 'r': 13, '\\': 92, '"': 34, "'": 39}
+        if d in simple:
+            b.append(simple[d]); i += 2
+        elif d == 'x':
+            m = re.match(r'[0-9a-fA-F]+', body[i + 2:])
+            b.append(int(m.group(0), 16)); i += 2 + len(m.group(0))
+        else:
+            raise ValueError(body)
+    return bytes(b)
+
+def w45_groups(toks):
+    """Adjacent string literals joined, in order."""
+    out, cur = [], None
+    for k, v, _ in toks:
+        if k == 's':
+            cur = (cur or b'') + w45_unescape_b(v)
+        else:
+            if cur is not None:
+                out.append(cur.decode('utf-8')); cur = None
+    if cur is not None:
+        out.append(cur.decode('utf-8'))
+    return out
+
+def w45_balanced(toks, i):
+    """toks[i] is '(' : the tokens up to its ')'."""
+    depth = 0
+    for j in range(i, len(toks)):
+        if toks[j][0] == 'p' and toks[j][1] == '(':
+            depth += 1
+        elif toks[j][0] == 'p' and toks[j][1] == ')':
+            depth -= 1
+            if depth == 0:
+                return toks[i + 1:j]
+    raise ValueError
+
+def w45_init_of(toks, name):
+    """The tokens of the initializer of a variable name, to its ';'."""
+    for i, t in enumerate(toks):
+        if t[0] == 'i' and t[1] == name and i + 1 < len(toks) and toks[i + 1][1] in ('=', '['):
+            j = i
+            while toks[j][1] != '=':
+                j += 1
+            k = j
+            while toks[k][1] != ';':
+                k += 1
+            return toks[j + 1:k]
+    return []
+
+def w45_pieces(src_dir):
+    import os
+    sheet = open(os.path.join(src_dir, 'src', 'sheet.c'), encoding='utf-8').read()
+    newest = open(os.path.join(src_dir, 'src', 'newest.c'), encoding='utf-8').read()
+    out = []
+    t = w45_tokens(sheet)
+    for i, tk in enumerate(t):
+        if tk[0] == 'i' and tk[1] in ('W', 'bd_words') and i + 1 < len(t) and t[i + 1][1] == '(':
+            if t[i - 1][1] == 'define' or (t[i - 1][0] == 'i' and t[i - 1][1] in ('char',)):
+                continue
+            out += w45_groups(w45_balanced(t, i + 1))
+    for name in ('key_note', 'drive_cols', 'root_cols'):
+        out += w45_groups(w45_init_of(t, name))
+    out += w45_groups(w45_init_of(w45_tokens(newest), 'READ_ME'))
+    seen, res = set(), []
+    for p in out:
+        if p not in seen:
+            seen.add(p); res.append(p)
+    return res
+
+def w45_c_wide(s):
+    o = []
+    for ch in s:
+        if ch == '\\': o.append('\\\\')
+        elif ch == '"': o.append('\\"')
+        elif ch == '\n': o.append('\\n')
+        elif ord(ch) > 126: o.append('\\u%04x' % ord(ch))
+        else: o.append(ch)
+    return 'L"' + ''.join(o) + '"'
+
+
+
+def w45_table():
+    m = re.search(r"g_drive_words\[\] = \{(.*?)\n\};", main, re.S)
+    if not m:
+        return None
+    t = w45_tokens(m.group(1).replace('L"', '"'))
+    out, cur = [], None
+    for k, v, _ in t:
+        if k == 's':
+            cur = (cur or '') + v
+        elif cur is not None:
+            out.append(cur)
+            cur = None
+    def wide(body):
+        return re.sub(r'\\u([0-9a-fA-F]{4})', lambda x: chr(int(x.group(1), 16)), body)
+    res = []
+    for body in out:
+        b = wide(body).replace('\\\\', '\x00').replace('\\n', '\n').replace('\\"', '"').replace('\x00', '\\')
+        res.append(b)
+    return res
+
+
+engine_pieces = [p for p in w45_pieces(SRC) if p not in ("file", "files")]
+gui_pieces = w45_table()
+if gui_pieces is None:
+    bad("U45: gui/main.c has no g_drive_words")
+else:
+    for p in engine_pieces:
+        if p not in gui_pieces:
+            bad("U45: g_drive_words lacks the engine's %r" % p[:70])
+    for p in gui_pieces:
+        if p not in engine_pieces:
+            bad("U45: g_drive_words has %r, which the engine no longer asks for" % p[:70])
+if len(engine_pieces) < 50:
+    bad("U45: only %d pieces of READ ME.txt and the sheet go through bd_words" % len(engine_pieces))
+has(main, "bd_set_words(drive_words, code);", "WinMain", "U45")
+has(body("drive_words"), 'TN(n, L"file", L"files")', "drive_words", "U45")
+has(read("src", "sheet.c"), "fputs(bd_words_lang(), f);", "src/sheet.c", "U45")
+readme = read("README.md")
+has(readme, "the list of every file (CSV), whose column names\nand words scripts read", "README.md", "U45")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

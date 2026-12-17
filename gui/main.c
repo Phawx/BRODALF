@@ -906,6 +906,142 @@ static char *xstrdup(const char *s)
     return d;
 }
 
+/* READ ME.txt on each drive and the recovery sheet, in the window's
+ * language (full pass 0.23.0, U45): the engine asks for each piece of
+ * their English (bd_set_words), and these are all the pieces, as the
+ * engine words them (src/newest.c, src/sheet.c; tests/gui_text_023l.py
+ * checks that the two lists agree). */
+static const wchar_t *const g_drive_words[] = {
+    N_(L"never"),
+    N_(L"unknown"),
+    N_(L"encrypted"),
+    N_(L"marked broken"),
+    N_(L"marked lost"),
+    N_(L"not set"),
+    N_(L"on"),
+    N_(L"nothing yet"),
+    N_(L"BRODALF recovery sheet"),
+    N_(L"Database"),
+    N_(L"kept at"),
+    N_(L"Database ID"),
+    N_(L"Printed"),
+    N_(L"If the database file is lost"),
+    N_(L"Install BRODALF on any computer: BRODALF"),
+    N_(L"or newer, from"),
+    N_(L"Plug in one of the drives below. The one backed up to most recently is best."),
+    N_(L"On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> "
+       L"(in German <b>Datei &gt; Datenbank von einem Sicherungslaufwerk zur&uuml;ckholen...</b>, in Spanish "
+       L"<b>Archivo &gt; Recuperar la base de datos de una unidad de copia de seguridad...</b>). It copies "
+       L"the database from the drive, then finds your files on every drive you plug in. On any computer, the "
+       L"command line does the same: <b>brodalf-cli recover &lt;the drive's folder&gt; &lt;new database "
+       L"file&gt;</b>, then <b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; "
+       L"--drive &lt;the drive's folder&gt;</b>."),
+    N_(L"When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."),
+    N_(L"BRODALF looks for each backup root by its files. One it does not find you can restore with "
+       L"<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b>"),
+    N_(L"Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in"),
+    N_(L"on the drive, one folder per backup root. Those folders hold the first copy made of each file:"),
+    N_(L"Newer versions of a file that changed are in the <b>.versions</b> folder there, named like report.v3.docx."),
+    N_(L"A file that was moved or renamed keeps its old name on the drive."),
+    N_(L"Files deleted from this PC are still there, mixed in with the rest."),
+    N_(L"A copy ending in <b>.bdenc</b> is sealed: only BRODALF can open it, with the passphrase or the recovery key."),
+    N_(L"So copy the folders off as they are, then open the list next to them with the highest number that is "
+       L"not above that of the newest copy of the database there: <b>newest-copies-r&lt;number&gt;.txt</b> "
+       L"beside <b>catalog-r&lt;number&gt;.brodalf</b> (a backup writes a new list only when what it says "
+       L"changed). It names every file whose newest copy on that drive is somewhere else, and where that copy "
+       L"is: take that copy instead. <b>checksums-r&lt;number&gt;.txt</b>, the one with the highest number in "
+       L"the same way, has the checksum of every copy that is not sealed: <b>b3sum --check "
+       L"checksums-r&lt;number&gt;.txt</b>, run in that folder, checks them."),
+    N_(L"An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy "
+       L"of BRODALF itself in its <b>BRODALF</b> folder, named for its version: "
+       L"<b>brodalf-&lt;version&gt;.exe</b> and <b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from "
+       L"the drive, or copy it to any Windows PC, to recover the database and restore without installing "
+       L"anything."),
+    N_(L"Recovery key"),
+    N_(L"This key opens the database and every encrypted drive, like the passphrase. Anyone who has it can "
+       L"read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC."),
+    N_(L"The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
+       L"Making a new recovery key replaces it."),
+    N_(L"Making a new recovery key replaces this key."),
+    N_(L"To recover with this key, use a drive whose database copy has it: the list of drives below says "
+       L"which. Each drive gets one at its next backup. A copy written before this key opens with the "
+       L"passphrase or key the database had then."),
+    N_(L"This sheet has NO recovery key on it."),
+    N_(L"This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be read."),
+    N_(L"Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "
+       L"(Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with "
+       L"<b>--sheet</b>)."),
+    N_(L"Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a "
+       L"sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or "
+       L"<b>brodalf-cli recovery-key</b> with <b>--sheet</b>)."),
+    N_(L"It has no recovery key yet: make one (Encryption tab: Make a new recovery key..., or <b>brodalf-cli "
+       L"recovery-key</b> with <b>--sheet</b>), so that a forgotten passphrase is not the end of your "
+       L"backups."),
+    N_(L"Backup drives"),
+    N_(L"No backup drives yet."),
+    N_(L"Backup roots"),
+    N_(L"No backup roots yet."),
+    N_(L"Made by BRODALF"),
+    N_(L"its database copy gets this key as this sheet is made"),
+    N_(L"its database copy does not have this key yet: back up to it once"),
+    N_(L"its database copy has this key"),
+    N_(L"Drive"),
+    N_(L"Where it is kept"),
+    N_(L"Size"),
+    N_(L"Free"),
+    N_(L"What is on it"),
+    N_(L"Last backup"),
+    N_(L"Name on the drives"),
+    N_(L"Folder on this PC"),
+    N_(L"Files"),
+    N_(L"This drive holds backups made by BRODALF.\n"),
+    N_(L"To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\nopen "
+       L"your database and use the Restore tab. If the database itself is lost, choose\nFile > Recover the "
+       L"database from a backup drive... and pick this drive\n(on the command line: brodalf-cli recover <this "
+       L"drive> <new catalog file>).\nBRODALF in German names them the Wiederherstellung tab and Datei > "
+       L"Datenbank von einem\nSicherungslaufwerk zur\u00fcckholen...; in Spanish, the Restaurar tab and "
+       L"Archivo > Recuperar la\nbase de datos de una unidad de copia de seguridad...\n"),
+    N_(L"Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\nown "
+       L"names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\nEach "
+       L"folder holds the first copy made of each file; newer versions are in .versions folders.\nBeside the "
+       L"database copies in <database id>, the newest-copies-r<number>.txt with the highest\nnumber lists "
+       L"each file whose newest copy is somewhere else on this drive, and where.\n"),
+};
+
+typedef struct {
+    const wchar_t *tr; /* the translation, in the table of the language shown */
+    char *s;           /* it in UTF-8, kept while BRODALF runs */
+} drive_word;
+static drive_word g_drive_said[2 * sizeof(g_drive_words) / sizeof(g_drive_words[0]) + 4];
+static int g_n_drive_said;
+static SRWLOCK g_drive_said_lock = SRWLOCK_INIT;
+
+/* bd_words_fn: one piece in the language shown, or NULL for the English. */
+static const char *drive_words(const char *one, const char *many, long long n)
+{
+    wchar_t *w1 = widen(one), *w2 = many ? widen(many) : NULL;
+    const wchar_t *tr = NULL;
+    if (w1 && w2 && wcscmp(w1, L"file") == 0 && wcscmp(w2, L"files") == 0)
+        tr = TN(n, L"file", L"files"); /* the sheet's one count: after the number of files a drive holds */
+    else if (w1 && !w2)
+        tr = T(w1);
+    const char *out = NULL;
+    if (tr && tr != w1 && tr != w2 && wcscmp(tr, L"file") != 0 && wcscmp(tr, L"files") != 0) {
+        AcquireSRWLockExclusive(&g_drive_said_lock);
+        for (int i = 0; i < g_n_drive_said && !out; i++)
+            if (g_drive_said[i].tr == tr) out = g_drive_said[i].s;
+        if (!out && g_n_drive_said < (int)(sizeof(g_drive_said) / sizeof(g_drive_said[0])) &&
+            (g_drive_said[g_n_drive_said].s = narrow(tr)) != NULL) {
+            g_drive_said[g_n_drive_said].tr = tr;
+            out = g_drive_said[g_n_drive_said++].s;
+        }
+        ReleaseSRWLockExclusive(&g_drive_said_lock);
+    }
+    free(w1);
+    free(w2);
+    return out;
+}
+
 /* The locale for numbers and dates: the user's own when it is in the
  * language shown (English in Britain: en-GB), else that language's. */
 static const wchar_t *fmt_locale(void)
@@ -31693,6 +31829,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         return 1;
     }
     lang_load(); /* before any text is shown */
+    if (g_lang > 0) {
+        /* READ ME.txt and the recovery sheet in that language too (U45). */
+        char *code = narrow(g_langs[g_lang].code);
+        bd_set_words(drive_words, code);
+        free(code);
+    }
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES |
                                                  ICC_PROGRESS_CLASS | ICC_DATE_CLASSES | ICC_TAB_CLASSES};

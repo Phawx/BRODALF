@@ -653,35 +653,42 @@ static int copy_new_file(const char *from, const char *to)
     return bad ? -1 : 0;
 }
 
-#ifdef _WIN32
-#define NL "\r\n"
-#define SEP "\\"
-#else
-#define NL "\n"
-#define SEP "/"
-#endif
-
 /* What READ ME.txt in a drive's BRODALF folder says: for someone who has
- * only the drive, perhaps without BRODALF. */
-static const char READ_ME[] =
-    "This drive holds backups made by BRODALF." NL
-    NL
-    "To get files back with BRODALF: start the brodalf program in this folder (or a newer one)," NL
-    "open your database and use the Restore tab. If the database itself is lost, choose" NL
-    "File > Recover the database from a backup drive... and pick this drive" NL
-    "(on the command line: brodalf-cli recover <this drive> <new catalog file>)." NL
-    "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem" NL
-    "Sicherungslaufwerk zur\xC3\xBC" "ckholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la" NL
-    "base de datos de una unidad de copia de seguridad..." NL
-    NL
-    "Without BRODALF: your files are in <database id>" SEP "<backup root> in this folder, with their" NL
-    "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names." NL
-    "Each folder holds the first copy made of each file; newer versions are in .versions folders." NL
-    "Beside the database copies in <database id>, the newest-copies-r<number>.txt with the highest" NL
-    "number lists each file whose newest copy is somewhere else on this drive, and where." NL;
+ * only the drive, perhaps without BRODALF. In paragraphs, each put in the
+ * window app's language when it writes it (bd_words, full pass 0.23.0,
+ * U45); a line break is written as the system's, and a backslash in a path
+ * as its separator. */
+static const char *const READ_ME[] = {
+    "This drive holds backups made by BRODALF.\n",
+    "To get files back with BRODALF: start the brodalf program in this folder (or a newer one),\n"
+    "open your database and use the Restore tab. If the database itself is lost, choose\n"
+    "File > Recover the database from a backup drive... and pick this drive\n"
+    "(on the command line: brodalf-cli recover <this drive> <new catalog file>).\n"
+    "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem\n"
+    "Sicherungslaufwerk zur\xC3\xBC" "ckholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la\n"
+    "base de datos de una unidad de copia de seguridad...\n",
+    "Without BRODALF: your files are in <database id>\\<backup root> in this folder, with their\n"
+    "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names.\n"
+    "Each folder holds the first copy made of each file; newer versions are in .versions folders.\n"
+    "Beside the database copies in <database id>, the newest-copies-r<number>.txt with the highest\n"
+    "number lists each file whose newest copy is somewhere else on this drive, and where.\n",
+};
 
-#undef NL
-#undef SEP
+static int read_me_put(FILE *out, const char *s)
+{
+    for (; *s; s++) {
+#ifdef _WIN32
+        if (*s == '\n' && fputc('\r', out) == EOF) return -1;
+#else
+        if (*s == '\\') {
+            if (fputc('/', out) == EOF) return -1;
+            continue;
+        }
+#endif
+        if (fputc(*s, out) == EOF) return -1;
+    }
+    return 0;
+}
 
 /* READ ME.txt in top, when there is none: never written over. */
 static int read_me_to(const char *top)
@@ -694,7 +701,8 @@ static int read_me_to(const char *top)
         FILE *out = tmp ? bd_fopen(tmp, "wb") : NULL;
         bad = !out;
         if (out) {
-            if (fwrite(READ_ME, 1, sizeof(READ_ME) - 1, out) != sizeof(READ_ME) - 1) bad = 1;
+            for (size_t i = 0; i < sizeof(READ_ME) / sizeof(READ_ME[0]) && !bad; i++)
+                if ((i && read_me_put(out, "\n") != 0) || read_me_put(out, bd_words(READ_ME[i], NULL, 0)) != 0) bad = 1;
             if (fflush(out) != 0 || ferror(out) || bd_fsync(out) != 0) bad = 1;
             if (fclose(out) != 0) bad = 1;
         }

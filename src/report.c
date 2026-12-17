@@ -40,6 +40,33 @@ static char *g_log_path;
 static FILE *g_log;          /* the app log, kept open between lines */
 static bd_mutex *g_log_lock; /* a line is written whole, by one thread at a time */
 
+static bd_words_fn g_words_fn;
+static char g_words_lang[16] = "en";
+
+void bd_set_words(bd_words_fn fn, const char *lang)
+{
+    g_words_fn = fn;
+    /* A language code: letters and dashes only, as it goes into the sheet's HTML. */
+    size_t n = 0;
+    for (; fn && lang && lang[n] && n + 1 < sizeof(g_words_lang); n++) {
+        char c = lang[n];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-')) break;
+    }
+    if (fn && lang && n > 0 && !lang[n]) snprintf(g_words_lang, sizeof(g_words_lang), "%s", lang);
+    else snprintf(g_words_lang, sizeof(g_words_lang), "en");
+}
+
+const char *bd_words(const char *one, const char *many, long long n)
+{
+    const char *w = g_words_fn ? g_words_fn(one, many, n) : NULL;
+    return w ? w : many && n != 1 ? many : one;
+}
+
+const char *bd_words_lang(void)
+{
+    return g_words_lang;
+}
+
 const char *bd_version(void)
 {
     static char v[64];

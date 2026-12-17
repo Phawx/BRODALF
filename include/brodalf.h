@@ -2703,6 +2703,16 @@ bd_status bd_suggest_drive(bd_catalog *cat, bd_risk_help *out);
 /* "0.2.0" or "0.2.0 (abc1234)" when the build knows its commit. */
 const char *bd_version(void);
 
+/* The words of the READ ME.txt put on each drive and of the recovery sheet,
+ * in another language than English (full pass 0.23.0, U45): fn is given
+ * each piece of their English, one alone or one and many with the count n,
+ * and returns it in that language as UTF-8, kept while the program runs,
+ * or NULL to keep the English. lang: the sheet's language code ("de").
+ * Set once, before any job; a NULL fn (the default, and the command line)
+ * keeps both in English. */
+typedef const char *(*bd_words_fn)(const char *one, const char *many, long long n);
+void bd_set_words(bd_words_fn fn, const char *lang);
+
 /* Where the app log goes by default: %LOCALAPPDATA%\BRODALF\brodalf.log on
  * Windows, $XDG_STATE_HOME/brodalf/brodalf.log (or ~/.local/state/...)
  * elsewhere. The environment variable BRODALF_LOG overrides it. malloc'd. */

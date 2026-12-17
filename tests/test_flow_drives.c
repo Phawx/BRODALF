@@ -1213,6 +1213,59 @@ static void test_percent_counts_what_fits(void)
     bd_catalog_close(cat);
 }
 
+/* READ ME.txt and the recovery sheet in the window app's language: each
+ * piece of their English goes through bd_set_words (full pass 0.23.0, U45). */
+static const char *bracket_words(const char *one, const char *many, long long n)
+{
+    static char said[64][1024];
+    static int next;
+    const char *e = many && n != 1 ? many : one;
+    char *o = said[next++ % 64];
+    snprintf(o, 1024, "[%s]", e);
+    return o;
+}
+
+static void test_words_in_window_language(void)
+{
+    make_files("u45-src/Docs", 2, "u45");
+    bd_mkdirs(at("u45/A"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("u45/db.brodalf"), &cat), NULL);
+    int64_t src, a;
+    REQUIRE_OK(bd_source_add(cat, at("u45-src/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    bd_set_words(bracket_words, "de");
+    REQUIRE_OK(bd_media_init(cat, at("u45/A"), "A", 0, &a), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_write_recovery_sheet(cat, at("u45/sheet.html"), NULL), cat);
+    bd_set_words(NULL, NULL);
+    char *rm = slurp(at("u45/A/BRODALF/READ ME.txt")), *sh = slurp(at("u45/sheet.html"));
+    CHECK(rm && strncmp(rm, "[This drive holds backups made by BRODALF.", 42) == 0);
+    CHECK(rm && strstr(rm, "[Without BRODALF: your files are in <database id>"));
+    CHECK(sh && strncmp(sh, "<!DOCTYPE html>\n<html lang=\"de\"><head>", 38) == 0);
+    CHECK(sh && strstr(sh, "<h1>[BRODALF recovery sheet]</h1>"));
+    CHECK(sh && strstr(sh, "<th>[Where it is kept]</th>"));
+    CHECK(sh && strstr(sh, ": 2 [files] ("));
+    CHECK(sh && !strstr(sh, "If the database file is lost</h2>")); /* only as "[...]" */
+    free(rm);
+    free(sh);
+    /* A sheet in another language is still BRODALF's own: one left under
+     * its temporary name goes once the sheet is in place. */
+    write_file(at("u45/sheet.html.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">x");
+    write_file(at("u45/sheet.html.1.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><title>mine</title>");
+    bd_recovery_sheet_tidy(at("u45/sheet.html"));
+    CHECK(!exists(at("u45/sheet.html.brodalf-tmp")));
+    CHECK(exists(at("u45/sheet.html.1.brodalf-tmp"))); /* not a sheet: someone's own */
+    /* Back in English. */
+    REQUIRE_OK(bd_write_recovery_sheet(cat, at("u45/sheet2.html"), NULL), cat);
+    sh = slurp(at("u45/sheet2.html"));
+    CHECK(sh && strncmp(sh, "<!DOCTYPE html>\n<html lang=\"en\"><head>", 38) == 0 && strstr(sh, "<h1>BRODALF recovery sheet</h1>"));
+    free(sh);
+    bd_catalog_close(cat);
+}
+
 int main(void)
 {
     char tmp[512], id[37];
@@ -1239,6 +1292,7 @@ int main(void)
     test_drive_names_not_shared();
     test_one_copy_name_and_seen();
     test_percent_counts_what_fits();
+    test_words_in_window_language();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

@@ -396,11 +396,15 @@ language too, with paths and names as they are. These stay in English:
 error details from SQLite and the database itself; the app log's own notes
 on BRODALF starting, closing and restarting, on snapshots of files in use
 and on errors; the `(restored <day>)` added to the name of a file kept
-beside one in the way; the recovery sheet, the READ ME.txt on each drive
-and the list of every file (CSV), which name the English menus (in German
+beside one in the way; the list of every file (CSV), whose column names
+and words scripts read; the command line, with the recovery sheet and the
+READ ME.txt that it writes (they name the English menus, and in German
 **Datei** for File and **Wiederherstellung** for the Restore tab, in
-Spanish **Archivo** and **Restaurar**); the command line; and the
-installer. To add or correct a language, see `gui/lang/` and
+Spanish **Archivo** and **Restaurar**); and the installer. The recovery
+sheet that the window app prints, and the READ ME.txt it puts on a drive,
+are in the window's language as far as its translation goes; a READ ME.txt
+already on a drive is never written over, so it keeps the language it was
+first written in. To add or correct a language, see `gui/lang/` and
 `tools/lang.py`.
 
 ### Nothing else starts by itself

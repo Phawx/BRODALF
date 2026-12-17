@@ -2105,20 +2105,14 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         }
         if (known == 0) s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
         else if (known == -1)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID, "this drive is marked lost or broken, so nothing is backed up to it")
-                       : bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
+            s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" is marked lost or broken, so nothing is backed up to it", d->label);
         else if (known == -2)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
-                                 "this drive failed the drive test: it holds less than it says, so nothing is backed up to it")
-                       : bd_fail(cat, BD_ERR_INVALID,
-                                 "\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
-                                 d->label);
+            /* Named, also alone (critique 0.23.0, U114). */
+            s = bd_fail(cat, BD_ERR_INVALID, "\"%s\" failed the drive test: it holds less than it says, so nothing is backed up to it",
+                        d->label);
         else if (known == -3)
-            s = n == 1 ? bd_fail(cat, BD_ERR_INVALID,
-                                 "this drive's test data waits to be read back: read it back or remove it before backing up to it")
-                       : bd_fail(cat, BD_ERR_INVALID,
-                                 "the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
-                                 d->label);
+            s = bd_fail(cat, BD_ERR_INVALID,
+                        "the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it", d->label);
         else if (d->encrypted) need_key = 1;
     }
     if (s == BD_OK && need_key && !cat->have_key)
@@ -2738,6 +2732,23 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     int64_t left_out = roots_left_out(cat, source_id, "pv_out", NULL, NULL, NULL, NULL);
     if (left_out < 0) return bd_fail_db(cat, "list the backup roots left out");
     out->roots_left_out = left_out;
+    /* What the backup refuses it for, as bd_backup does (critique 0.23.0,
+     * U114). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT retired_ms IS NOT NULL,"
+                           " (SELECT CASE WHEN result='failed' THEN 1 WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0 THEN 2 ELSE 0 END"
+                           "   FROM media_test WHERE media_id=media.id)"
+                           " FROM media WHERE id=?",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            int test = sqlite3_column_int(q, 1);
+            if (sqlite3_column_int(q, 0)) out->refused_why = "is marked lost or broken";
+            else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";
+            else if (test == 2) out->refused_why = "holds test data that waits to be read back (drive-test)";
+        }
+        sqlite3_finalize(q);
+    }
     char *root = bd_connected_root(cat, media_id);
     int64_t max_file = bd_drive_file_limit(cat, media_id, root);
     int drive_sealed = bd_media_encrypted(cat, media_id);

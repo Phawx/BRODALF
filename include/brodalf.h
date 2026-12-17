@@ -1226,6 +1226,10 @@ typedef struct {
      * counts what did not fit (bd_backup_fit; critique 0.23.0, U61). */
     int64_t files_wont_fit;
     int64_t bytes_wont_fit;
+    /* Non-NULL: a backup to it is refused, and why ("failed the drive
+     * test: ..."), so nothing on it is copied whatever the counts say
+     * (critique 0.23.0, U114). */
+    const char *refused_why;
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.

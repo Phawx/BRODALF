@@ -439,6 +439,37 @@ if want("U19"):
     SPACE.clear()
 
 
+# ---- U114: a failed-test drive: preview and pending say nothing goes there; backup names it, exit 2 ---
+if want("U114"):
+    db, base, r = roots("u114", "Docs")
+    expect(0, "U114: scan", "scan", db)
+    expect(0, "U114: goal of one copy", "target", db, "1")
+    a, b = folder(base, "A"), folder(base, "B")
+    disks(r["Docs"], a, b)
+    expect(0, "U114: set up Dogwood", "drive", db, a, "Dogwood")
+    expect(0, "U114: set up Elm", "drive", db, b, "Elm")
+    T = {"BRODALF_TEST_FREE": "262144"}
+    expect(0, "U114: test write", "drive-test", db, "Dogwood", "write", "--yes", env=T)
+    tdir = [os.path.join(a, "BRODALF", n) for n in os.listdir(os.path.join(a, "BRODALF")) if n.endswith("-drive-test")][0]
+    with open(os.path.join(tdir, sorted(os.listdir(tdir))[0]), "r+b") as f:
+        f.write(b"\0" * 4096)
+    expect(None, "U114: test read fails", "drive-test", db, "Dogwood", "read", env=T)
+    j = json_out("preview", db, "Dogwood")
+    if not j or j.get("files_to_copy") != 0 or "drive test" not in (j.get("refused") or ""):
+        bad("U114: preview --json of the failed drive: %r" % j)
+    expect(None, "U114: preview says nothing goes there", "preview", db, "Dogwood", out="nothing is backed up to Dogwood",
+           no_out="to copy:")
+    expect(None, "U114: pending lists nothing", "pending", db, "Dogwood", out='The next backup to "Dogwood" copies nothing',
+           no_out="f0.txt")
+    expect(2, "U114: backup to it names it", "backup", db, "Dogwood", err='"Dogwood" failed the drive test')
+    expect(2, "U114: backup --plugged names it and backs up Elm", "backup", db, "--plugged", err='"Dogwood" failed the drive test',
+           no_err="this drive failed")
+    j = json_out("need", db)
+    if j and j.get("files_at_risk"):
+        bad("U114: Elm should have been backed up: %r" % j)
+    HW.clear()
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

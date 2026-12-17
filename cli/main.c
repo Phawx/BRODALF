@@ -4053,7 +4053,8 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
     if (g_json) {
         J_OBJ(NULL);
         if (label) j_str("drive", label);
-        j_int("files_to_copy", p->files_to_copy);
+        if (p->refused_why) j_str("refused", p->refused_why);
+        j_int("files_to_copy", p->refused_why ? 0 : p->files_to_copy);
         j_int("bytes_to_copy", p->bytes_to_copy);
         j_int("files_new", p->files_new);
         j_int("files_changed", p->files_changed);
@@ -4090,6 +4091,12 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         return;
     }
     char size[32], free_s[32];
+    if (p->refused_why) {
+        /* Not what a backup would copy: it copies nothing (critique 0.23.0, U114). */
+        if (label) printf("%s:\n", label);
+        printf("nothing is backed up to %s: it %s\n", label ? label : "this drive", p->refused_why);
+        return;
+    }
     human_bytes(p->bytes_to_copy, size, sizeof(size));
     if (label) printf("%s:\n", label);
     print_scan_age(p->last_scan_ms, p->files_to_copy == 0 && p->roots_left_out == 0, p->roots_left_out);
@@ -6230,6 +6237,31 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     bd_backup_preview_info pv[16];
     for (int i = 0; i < n; i++)
         if (bd_backup_preview(cat, ids[i], 0, &pv[i]) != BD_OK) return die(cat, "cannot work out what the backup copies");
+    /* A drive a backup refuses (failed drive test, test data waiting, lost
+     * or broken) is left out, named, and the others are backed up: exit 2,
+     * as for any drive left out (critique 0.23.0, U114). */
+    {
+        int kept = 0, refused = 0;
+        for (int i = 0; i < n; i++) {
+            if (pv[i].refused_why) {
+                fprintf(stderr, "brodalf: \"%s\" %s, so nothing is backed up to it\n", label_of(cat, ids[i]), pv[i].refused_why);
+                refused++;
+                continue;
+            }
+            ids[kept] = ids[i];
+            pv[kept++] = pv[i];
+        }
+        if (refused) {
+            *problems = 1;
+            if (!kept) {
+                fail_kind("refused");
+                set_cat(NULL);
+                close_cat(cat);
+                return 2;
+            }
+            n = kept;
+        }
+    }
     if (bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat)) {
         int encrypted = 0, waiting = 0;
         for (int i = 0; i < n; i++) {
@@ -8563,7 +8595,18 @@ static int run(int argc, char **argv)
         if (media_id && bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot list what to back up");
         const char *dl = media_id ? label_of(cat, media_id) : "";
         bd_status s = BD_OK;
-        if (media_id && pv.nothing_fits && pv.files_to_copy > 0) {
+        if (media_id && pv.refused_why) {
+            if (g_json) {
+                J_OBJ(NULL);
+                J_ARR("files");
+                J_END_ARR();
+                j_int("total", 0);
+                j_str("refused", pv.refused_why);
+                J_END();
+            } else {
+                printf("The next backup to \"%s\" copies nothing: it %s\n", dl, pv.refused_why);
+            }
+        } else if (media_id && pv.nothing_fits && pv.files_to_copy > 0) {
             if (g_json) {
                 J_OBJ(NULL);
                 J_ARR("files");
@@ -8611,7 +8654,7 @@ static int run(int argc, char **argv)
          * 0.19.0, 21). To one drive, it is only what a backup would do. */
         if (!media_id && total) problems = 1;
         if (!g_json) {
-            if (!total && !(media_id && pv.nothing_fits && pv.files_to_copy > 0)) puts("  nothing");
+            if (!total && !(media_id && ((pv.nothing_fits && pv.files_to_copy > 0) || pv.refused_why))) puts("  nothing");
             else if (!all && total > 50) printf("  ... and %lld more (--all lists them all)\n", (long long)(total - 50));
         }
     } else if (strcmp(cmd, "tree") == 0) {

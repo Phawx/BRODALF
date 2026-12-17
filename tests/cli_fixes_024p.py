@@ -204,6 +204,59 @@ if want("U164"):
     expect(0, "U164: places after a rename", "places", cat, no_out="not here")
 
 
+# ---- U183: a file keeps every earlier name, not only the last ---------------
+if want("U183"):
+    base = os.path.join(WORK, "u183")
+    src = os.path.join(base, "R")
+    write(os.path.join(src, "work", "b", "hist.txt"), "one")
+    write(os.path.join(src, "other.txt"), "other")
+    red = os.path.join(base, "Red")
+    os.makedirs(red)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, "U183: new", "new", cat, src)
+    expect(0, "U183: drive", "drive", cat, red, "Red")
+    expect(0, "U183: backup", "backup", cat, red, "--scan")
+    write(os.path.join(src, "work", "b", "hist.txt"), "version2")
+    expect(0, "U183: backup v2", "backup", cat, red, "--scan")
+    names = ["work/b/hist.txt", "work/b/sub/renamed.txt", "work/final.txt", "archive/2026/final-v.txt"]
+    for i in range(1, len(names)):
+        a_, b_ = os.path.join(src, names[i - 1]), os.path.join(src, names[i])
+        os.makedirs(os.path.dirname(b_), exist_ok=True)
+        os.rename(a_, b_)
+        expect(0, "U183: scan after move %d" % i, "scan", cat, out="moved or renamed")
+    now = "R/" + names[-1]
+    for old in names[:-1]:
+        expect(0, "U183: versions by " + old, "versions", cat, "R", old,
+               out=["was moved or renamed on", "it is %s now" % now, "v2"], no_any="not in the database")
+        stem = os.path.splitext(os.path.basename(old))[0]
+        if stem in names[-1]:
+            continue  # its name now matches too
+        expect(0, "U183: search " + stem, "search", cat, stem,
+               out=[now, "moved or renamed from R/" + old], no_out="nothing matches")
+    expect(1, "U183: restore-plan --path by the first name", "restore-plan", cat, "--path", "R/" + names[0],
+           err="it is %s now" % now)
+    expect(1, "U183: restore --path by the first name", "restore", cat, os.path.join(base, "out"), "--path",
+           "R/" + names[0], err="it is %s now" % now)
+    # Moved back to its first name: found there, and the others still lead to it.
+    os.rename(os.path.join(src, names[-1]), os.path.join(src, names[0]))
+    expect(0, "U183: scan after the move back", "scan", cat, out="moved or renamed")
+    expect(0, "U183: versions at its first name", "versions", cat, "R", names[0], no_any="was moved or renamed")
+    expect(0, "U183: versions by a middle name", "versions", cat, "R", names[2],
+           out="it is R/%s now" % names[0])
+    o, _ = expect(0, "U183: search final", "search", cat, "final", out="R/" + names[0])
+    # Not unbounded: 40 more renames keep the first name and the latest ones.
+    cur = os.path.join(src, names[0])
+    for i in range(40):
+        nxt = os.path.join(src, "work", "n%02d.txt" % i)
+        os.rename(cur, nxt)
+        cur = nxt
+        expect(0, "U183: scan after rename %d" % i, "scan", cat)
+    expect(0, "U183: versions by its first earlier name after many", "versions", cat, "R", names[1],
+           out="it is R/work/n39.txt now")
+    expect(0, "U183: versions by a recent name", "versions", cat, "R", "work/n30.txt", out="it is R/work/n39.txt now")
+    expect(1, "U183: a name long gone from the list", "versions", cat, "R", "work/n02.txt")
+
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

@@ -807,6 +807,33 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " WHEN NEW.moved_from IS NOT OLD.moved_from BEGIN UPDATE nodes SET moved_ms=CASE WHEN"
                      " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
+    /* Before 0.25.0 only the name a file had before its last move was kept
+     * (nodes.moved_from): a second move lost the first name, which the
+     * copies on the drives may still carry (U183). node_names keeps every
+     * earlier name, the first one and the 31 latest; the trigger adds each
+     * name moved_from is set to, whoever sets it, an older BRODALF
+     * included. At the upgrade the names known so far are taken in. */
+    if (sqlite3_prepare_v2(cat->db, "SELECT node_id FROM node_names LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
+        sqlite3_finalize(probe);
+    else if (bd_exec(cat, "CREATE TABLE node_names("
+                          "  node_id INTEGER NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,"
+                          "  path TEXT NOT NULL," /* "<source name>/<path>", as moved_from */
+                          "  moved_ms INTEGER,"   /* when it was moved away from that name; NULL if not known */
+                          "  PRIMARY KEY(node_id, path));"
+                          "CREATE INDEX node_names_path ON node_names(path);"
+                          "INSERT INTO node_names(node_id, path, moved_ms) SELECT id, moved_from, moved_ms FROM nodes"
+                          " WHERE moved_from IS NOT NULL;") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
+    if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS node_names_add AFTER UPDATE OF moved_from ON nodes"
+                     " WHEN NEW.moved_from IS NOT NULL AND NEW.moved_from IS NOT OLD.moved_from BEGIN"
+                     " INSERT OR REPLACE INTO node_names(node_id, path, moved_ms) VALUES(NEW.id, NEW.moved_from, " BD_SQL_NOW_MS ");"
+                     /* Back at a name it had before: that is its name now. */
+                     " DELETE FROM node_names WHERE node_id=NEW.id"
+                     "  AND path=(SELECT s.name||'/'||NEW.rel_path FROM sources s WHERE s.id=NEW.source_id);"
+                     " DELETE FROM node_names WHERE node_id=NEW.id"
+                     "  AND rowid NOT IN (SELECT rowid FROM node_names WHERE node_id=NEW.id ORDER BY rowid DESC LIMIT 31)"
+                     "  AND rowid<>(SELECT MIN(rowid) FROM node_names WHERE node_id=NEW.id); END;") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */
     if (bd_exec(cat, "UPDATE media SET lost_why='broken' WHERE retired_ms IS NOT NULL AND lost_why IS NULL") != 0)

@@ -4138,7 +4138,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
-    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL;
+    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL,
+                 *names = NULL;
     bd_status s = BD_OK;
     /* Contents found once on each side are the same file moved. Empty
      * files, and files with the same contents as others, are paired by
@@ -4158,7 +4159,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_prepare_v2(cat->db, "UPDATE nodes SET current_version_id=?, moved_from=? WHERE id=?", -1, &setb, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_dirs(node_id) VALUES(?)", -1, &dirs, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE node_names SET node_id=?1 WHERE node_id=?2", -1, &names, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "find moved files");
         goto done;
     }
@@ -4223,6 +4225,12 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_bind_int64(mv, 1, pairs[i].to);
         sqlite3_bind_int64(mv, 2, pairs[i].from);
         ok = ok && sqlite3_step(mv) == SQLITE_DONE;
+        /* The names it had before this one go with it; this one is added
+         * as moved_from is set (node_names_add) (U183). */
+        sqlite3_reset(names);
+        sqlite3_bind_int64(names, 1, pairs[i].to);
+        sqlite3_bind_int64(names, 2, pairs[i].from);
+        ok = ok && sqlite3_step(names) == SQLITE_DONE;
         sqlite3_reset(setb);
         sqlite3_bind_int64(setb, 1, cur);
         if (from_path) sqlite3_bind_text(setb, 2, from_path, -1, SQLITE_TRANSIENT);
@@ -4314,6 +4322,7 @@ done:
     sqlite3_finalize(dirs);
     sqlite3_finalize(drop);
     sqlite3_finalize(dmg);
+    sqlite3_finalize(names);
     return s;
 }
 

@@ -8830,6 +8830,8 @@ static int run(int argc, char **argv)
         }
         int64_t forgotten = 0, marked = 1;
         bd_status s = forget ? bd_deleted_forget(cat, node, &forgotten) : bd_deleted_ack(cat, node);
+        /* Each deleted file under it, a folder moved away too (U63). */
+        if (!forget && !all && s == BD_OK) marked = du.n;
         /* A folder still there: the deleted files under it, one by one. */
         if (s == BD_ERR_INVALID && du.n) {
             s = BD_OK;

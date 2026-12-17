@@ -2256,8 +2256,9 @@ typedef struct {
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */
 bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_deleted_fn fn, void *ctx, int64_t *count);
-/* Mark a deleted file as seen; node_id 0 marks every deleted file. They stay
- * in the catalog. A file that comes back stops being deleted. */
+/* Mark a deleted file as seen, or every deleted file under a folder (the
+ * folder deleted too, or still there); node_id 0 marks every deleted file.
+ * They stay in the catalog. A file that comes back stops being deleted. */
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id);
 /* Forget a deleted file (or a deleted folder and everything in it): the
  * catalog stops tracking it and its copies. The copies stay on the drives;

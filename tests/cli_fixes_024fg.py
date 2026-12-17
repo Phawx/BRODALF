@@ -447,6 +447,30 @@ if want("U226"):
     expect(0, "U226: recover --id with no drive ID file", "recover", red, cat, "--id", dbid, any_="database %s:" % dbid)
 
 
+# ---- U63: deleted-ack of a folder moved away marks the files under it --------
+if want("U63"):
+    base, src, cat, (red,) = setup("u63", {"photos/p1.txt": "p1", "photos/p2.txt": "p2", "photos/sub/s.txt": "s",
+                                          "docs/d1.txt": "d1", "docs/d2.txt": "d2"})
+    expect(0, "U63: back up", "backup", cat, red)
+    shutil.move(os.path.join(src, "photos"), os.path.join(base, "away"))
+    os.remove(os.path.join(src, "docs", "d1.txt"))
+    expect(0, "U63: scan", "scan", cat)
+    o, _ = expect(0, "U63: ack the folder moved away", "deleted-ack", cat, "R", "photos", "--json")
+    if json.loads(o).get("marked") != 3:
+        bad("U63: marked count\n" + o)
+    o, _ = expect(0, "U63: deleted --json", "deleted", cat, "--json")
+    seen = dict((d["path"], d.get("seen")) for d in json.loads(o))
+    for f in ("photos/p1.txt", "photos/p2.txt", "photos/sub/s.txt"):
+        if seen.get(f) is not True:
+            bad("U63: %s not marked as seen\n%s" % (f, o))
+    if seen.get("docs/d1.txt") is not False:
+        bad("U63: docs/d1.txt marked too\n" + o)
+    expect(0, "U63: only the one in docs is new", "deleted", cat, "--new", out="docs/d1.txt", no_out="photos/")
+    # A folder still there: the deleted file in it.
+    expect(0, "U63: ack a folder still there", "deleted-ack", cat, "R", "docs")
+    expect(0, "U63: none new now", "deleted", cat, "--new", out="no newly deleted files")
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

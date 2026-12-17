@@ -1296,7 +1296,13 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id)
 {
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND (?1=0 OR id=?1)", -1, &q, NULL) != SQLITE_OK)
+    /* A deleted folder (moved away): the deleted files under it too, as
+     * deleted-forget does, not only its own row (fix check 0.24.0, U63). */
+    if (sqlite3_prepare_v2(cat->db,
+                           "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE id=?1"
+                           " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                           " UPDATE nodes SET deleted_ack=1 WHERE deleted<>0 AND (?1=0 OR id IN (SELECT id FROM t))",
+                           -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "mark deleted files as seen");
     sqlite3_bind_int64(q, 1, node_id);
     int rc = sqlite3_step(q);

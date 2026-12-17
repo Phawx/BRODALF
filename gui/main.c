@@ -11283,6 +11283,15 @@ static void table_changed(HWND lv)
     else media_name(g_table_media, name, 600);
     format_bytes(t.bytes, size, 64);
     swprintf(g_table_empty, 400, T(L"Nothing changed since the copies on %ls were made."), name);
+    /* Not "nothing changed" when the drive holds only older versions whose
+     * newer ones are on other drives (critique 0.23.0, U23). */
+    bd_media_status ms;
+    memset(&ms, 0, sizeof(ms));
+    if (!g_table_everywhere && bd_media_status_get(g_cat, g_table_media, &ms) == BD_OK && ms.files_behind > 0)
+        swprintf(g_table_empty, 400,
+                 TN(ms.files_behind, L"No change that no drive holds yet. %ls holds only an older version of %lld file: back up to it to bring it up to date.",
+                    L"No change that no drive holds yet. %ls holds only an older version of %lld files: back up to it to bring them up to date."),
+                 name, (long long)ms.files_behind);
     int64_t changed = t.total - t.deleted;
     if (!t.total) text[0] = 0;
     else if (!t.deleted)

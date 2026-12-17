@@ -233,7 +233,8 @@ static const char g_usage_text[] =
          "\n"
          "Backup\n"
          "  preview  <database> <drive>                what a backup to the drive would do, doing none of it\n"
-         "  changed  <database> <drive>                files whose contents changed since their copy on the drive\n"
+         "  changed  <database> <drive>                files whose contents changed since their copy on the drive,\n"
+         "                                             in ways no drive holds yet\n"
          "  backup   <database> <drive>... | --plugged [--scan] [--parallel] [--shadow-copy] [--accept-changes]\n"
          "                                             copy everything the drive does not hold yet, as the last scan\n"
          "                                             found it (--scan: scan first, then back up); nothing on the drive\n"
@@ -8290,7 +8291,19 @@ static int run(int argc, char **argv)
         bd_status s = bd_list_changed_on_media(cat, id, print_changed, &n);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the changed files");
-        if (!g_json && !n) puts("every file this drive holds is as it is now");
+        /* Only changes no drive holds yet are listed: the empty list
+         * does not call the drive current when it holds older versions
+         * (critique 0.23.0, U23). */
+        bd_media_status ms;
+        memset(&ms, 0, sizeof(ms));
+        if (!g_json && !n) {
+            if (bd_media_status_get(cat, id, &ms) == BD_OK && ms.files_behind > 0)
+                printf("no change that no drive holds yet: the newer versions are on other drives. This drive holds\n"
+                       "only an older version of %s: back up to it to bring %s up to date\n",
+                       count_of(ms.files_behind, "file", "files"), ms.files_behind == 1 ? "it" : "them");
+            else
+                puts("every file this drive holds is as it is now");
+        }
     } else if (strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 || strcmp(cmd, "preview") == 0 ||
                strcmp(cmd, "verify") == 0) {
         int64_t media_id = 0;

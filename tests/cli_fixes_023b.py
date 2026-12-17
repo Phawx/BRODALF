@@ -506,6 +506,22 @@ if want("U25"):
     expect(2, "U25: at-risk lists it", "at-risk", db, out="locked.lock")
 
 
+# ---- U23: changed does not call a drive current when it holds only older versions -------------------
+if want("U23"):
+    db, base, r = roots("u23", "Docs")
+    expect(0, "U23: scan", "scan", db)
+    a, b = folder(base, "A"), folder(base, "B")
+    expect(0, "U23: set up A", "drive", db, a, "Ash")
+    expect(0, "U23: set up B", "drive", db, b, "Birch")
+    expect(None, "U23: back up A", "backup", db, "Ash")
+    expect(None, "U23: back up B", "backup", db, "Birch")
+    write(os.path.join(r["Docs"], "f0.txt"), "changed since " * 30)
+    expect(0, "U23: scan the change", "scan", db)
+    expect(None, "U23: back up A only", "backup", db, "Ash")
+    expect(None, "U23: changed B", "changed", db, "Birch", no_out="every file this drive holds is as it is now",
+           out="only an older version of 1 file")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

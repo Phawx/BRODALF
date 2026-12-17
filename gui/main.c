@@ -2218,6 +2218,8 @@ typedef struct job {
     int n_damaged_id;
     int id_damaged;     /* backup, drive test: the disk at root was not set up or used, as its drive ID file is damaged */
     int setup_failed;   /* backup, drive test: setting the drive up failed, so nothing was backed up or tested */
+    int sheet_after;    /* backup, drive test: an encrypted drive set up with no recovery key yet: the sheet is asked
+                           about once it is set up, so the sheet lists it (full pass 0.23.0, U188) */
     int64_t no_room_free, no_room_reserve; /* backup, drive test: the drive set up just now has no more free than
                                               the space kept free for the database (no_room_free >= 0), so nothing
                                               was copied or tested: said at once (UX review 0.20.0, 2) */
@@ -4358,7 +4360,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"stopped; what was done until then is kept", N_(L"Stopped. What was done until then is kept.")},
     /* The most general lines, after every line they could be taken for. */
     {"cannot open %p", N_(L"Could not open %ls.")},
-    {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls.")},
+    {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
     {"cannot write %p", N_(L"Could not write %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
@@ -8216,6 +8218,7 @@ typedef struct figures {
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
+    int64_t sealed_keyless; /* keyless: copies sealed one by one (encrypted folders) or on encrypted extra places */
     /* The Next backup tab's rows, for the drive it showed as the job
      * started (pend_media, 0 any drive), read when the catalog was as
      * changes says (bd_catalog_changes): the tab shows them while both
@@ -8400,6 +8403,15 @@ static figures *read_figures(int64_t next_media, int next_rows)
     f->has_target = bd_target_get(g_cat, &f->target) == BD_OK;
     f->keyless = bd_catalog_has_passphrase(g_cat) && !bd_catalog_has_recovery_key(g_cat);
     f->file_enc = f->keyless && bd_catalog_file_encrypted(g_cat);
+    /* Encrypted folders' copies on plain drives, and encrypted extra
+     * places, have only the passphrase too (full pass 0.23.0, U170); an
+     * encrypted backup drive is counted by the header itself. */
+    if (f->keyless)
+        for (int i = 0; i < f->dl.n; i++) {
+            const drive_snap *d = &f->dl.items[i];
+            if (strcmp(d->kind, "drive") == 0 && !d->lost_ms && !(d->encrypted && !d->secondary))
+                f->sealed_keyless += bd_media_sealed_copies(g_cat, d->id);
+        }
     bd_list_sources(g_cat, fig_source_cb, f);
     f->pend_media = next_media;
     f->has_pend = next_rows;
@@ -12026,18 +12038,29 @@ static int unlock_ui(const wchar_t *why)
 }
 
 /* After a new passphrase or recovery key: a copy of the database with it
- * on every drive plugged in now, so a recovery from one of them takes the
- * new one. The others get one at their next backup. How many got one;
- * *failed: how many could not take one (the log says why). */
-static int copy_db_to_plugged(int *failed)
+ * on every drive and extra place plugged in now, so a recovery from one of
+ * them takes the new one. The others get one at their next backup. How
+ * many got one (*places of them extra places); *failed: how many could not
+ * take one (the log says why). */
+static int connected_place_cb(void *ctx, const bd_media_info *m)
 {
-    id_list l = {{0}, 0};
+    id_list *l = ctx;
+    if (m->connected && m->secondary && strcmp(m->kind, "drive") == 0 && l->n < 64) l->ids[l->n++] = m->media_id;
+    return 0;
+}
+
+static int copy_db_to_plugged(int *failed, int *places)
+{
+    id_list l = {{0}, 0}, extra = {{0}, 0};
     int done = 0;
     *failed = 0;
+    *places = 0;
     bd_list_media(g_cat, connected_drive_cb, &l);
+    bd_list_media(g_cat, connected_place_cb, &extra);
     for (int i = 0; i < l.n; i++) {
         if (bd_catalog_copy_to_media(g_cat, l.ids[i]) == BD_OK) {
             done++;
+            if (id_in(&extra, l.ids[i])) ++*places;
             continue;
         }
         ++*failed;
@@ -12046,6 +12069,66 @@ static int copy_db_to_plugged(int *failed)
         free(e);
     }
     return done;
+}
+
+typedef struct { wtext t; int n; } away_names;
+
+/* Drives and extra places not plugged in now (not those marked lost). */
+static int away_names_cb(void *ctx, const bd_media_info *m)
+{
+    away_names *a = ctx;
+    if (m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    wchar_t name[600];
+    drive_name(m->label, m->location, name, 600);
+    wadd(&a->t, a->n ? L", %ls" : L"%ls", name);
+    a->n++;
+    return 0;
+}
+
+/* After a new passphrase (pass) or recovery key, saved: the database
+ * copies on the drives plugged in now take it, and the log says how many,
+ * and which drives and places get it only at their next backup, when any
+ * (full pass 0.23.0, U85, U172). had_key: a recovery key was there before. */
+static void db_copies_take_new(int pass, int had_key)
+{
+    int failed = 0, places = 0, done = copy_db_to_plugged(&failed, &places);
+    wchar_t msg[600];
+    if (pass && done - places > 0) {
+        swprintf(msg, 600, TN(done - places, L"%d drive plugged in now has a copy of the database that opens with the new passphrase.",
+                              L"%d drives plugged in now have a copy of the database that opens with the new passphrase."),
+                 done - places);
+        log_append(msg);
+    }
+    if (pass && places > 0) {
+        swprintf(msg, 600, TN(places, L"%d extra place plugged in now has a copy of the database that opens with the new passphrase.",
+                              L"%d extra places plugged in now have a copy of the database that opens with the new passphrase."),
+                 places);
+        log_append(msg);
+    }
+    if (failed) {
+        swprintf(msg, 600, TN(failed, L"A copy of the database could not be put on %d drive plugged in now; the log above says why.",
+                              L"A copy of the database could not be put on %d drives plugged in now; the log above says why."),
+                 failed);
+        log_append(msg);
+    }
+    away_names a = {{NULL, 0, 0}, 0};
+    bd_list_media(g_cat, away_names_cb, &a);
+    if (a.n) {
+        const wchar_t *fmt = pass ? T(L"Not plugged in now: %ls. Each gets a copy of the database with the new passphrase at its next "
+                                      L"backup; until then, its copy opens with the earlier passphrase.")
+                         : had_key ? T(L"Not plugged in now: %ls. Each gets the new recovery key at its next backup.")
+                                   : T(L"Not plugged in now: %ls. Each gets the recovery key at its next backup; until then, its "
+                                       L"copy of the database opens only with your passphrase.");
+        size_t n = wcslen(fmt) + (a.t.p ? wcslen(a.t.p) : 0) + 16;
+        wchar_t *line = malloc(n * sizeof(wchar_t));
+        if (line) {
+            swprintf(line, n, fmt, a.t.p ? a.t.p : L"");
+            line[n - 1] = 0;
+            log_append(line);
+            free(line);
+        }
+    }
+    free(a.t.p);
 }
 
 /* Set the first passphrase, or change it. 1 on success. */
@@ -12263,24 +12346,7 @@ static int set_passphrase_ui(void)
         return 1;
     }
     if (saved < 0) return 1;
-    if (changing) {
-        int failed = 0, done = copy_db_to_plugged(&failed);
-        wchar_t msg[600];
-        if (done) {
-            swprintf(msg, 600, TN(done, L"%d drive plugged in now has a copy of the database that opens with the new passphrase.",
-                                  L"%d drives plugged in now have a copy of the database that opens with the new passphrase."),
-                     done);
-            log_append(msg);
-        }
-        if (failed) {
-            swprintf(msg, 600, TN(failed, L"A copy of the database could not be put on %d drive plugged in now; the log above says why.",
-                                  L"A copy of the database could not be put on %d drives plugged in now; the log above says why."),
-                     failed);
-            log_append(msg);
-        }
-        log_append(T(L"The other drives get a copy with the new passphrase at their next backup. Until then, the database copy on "
-                   L"each of them opens with the earlier passphrase."));
-    }
+    if (changing) db_copies_take_new(1, 0);
     /* What the change does not reach: the database copies already on the
      * drives (critique 0.21.0, 3). */
     if (g_main && (changing || file_on))
@@ -14124,6 +14190,10 @@ static void after_damaged_id(const job *j)
 
 static void mark_found_ui(const drive_snap *d);
 
+/* Opened with the recovery key: a new passphrase is offered after the
+ * first drives job (full pass 0.23.0, U172). */
+static int g_offer_pass_after_drives;
+
 static void after_drives(job *j)
 {
     int64_t waiting[16], back[16];
@@ -14148,6 +14218,10 @@ static void after_drives(job *j)
     }
     advise_new_drives(j);
     update_drives_label();
+    if (g_offer_pass_after_drives && g_cat) {
+        g_offer_pass_after_drives = 0;
+        offer_new_passphrase(g_main);
+    }
     for (int i = 0; i < j->n_new; i++)
         if (offer_drive_database(j->new_ids[i])) return; /* recovered in its place: the rest was for the one closed */
     /* Every drive plugged in, not only the new ones: a clone plugged in
@@ -15196,9 +15270,7 @@ static void cmd_sheet(int with_key)
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
         int saved = keys_save_after(
-            snap, had_key ? T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup.")
-                          : T(L"Made a recovery key. Drives that are not plugged in get it at their next backup; until then "
-                              L"their copies open only with your passphrase."),
+            snap, had_key ? T(L"Made a new recovery key.") : T(L"Made a recovery key."),
             had_key ? T(L"If it cannot be saved, nothing is changed: the key on your last sheet still works, and the new sheet, whose "
                         L"key would open nothing, is removed.")
                     : T(L"If it cannot be saved, nothing is changed: no recovery key is made, and the new sheet, whose key would open "
@@ -15273,9 +15345,8 @@ static void cmd_sheet(int with_key)
             return;
         }
         /* The database copies on the drives plugged in now get the key too;
-         * the others at their next backup. */
-        int failed = 0;
-        copy_db_to_plugged(&failed);
+         * the others at their next backup, named. */
+        db_copies_take_new(0, had_key);
     }
     free(p8);
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
@@ -16748,8 +16819,9 @@ static void add_disk_at_ex(char *root, int id_aside)
                 int had = bd_catalog_has_passphrase(g_cat);
                 int ok = had ? unlock_ui(T(L"Enter the passphrase to set up an encrypted drive.")) : set_passphrase_ui();
                 if (!ok) { job_free(j); return; }
-                /* A new passphrase asked about the sheet already. */
-                if (had) ask_sheet_again(g_label_buf);
+                /* A new passphrase asked about the sheet already; otherwise
+                 * it is asked once the drive is set up, so the sheet lists it. */
+                j->sheet_after = had;
                 j->flags = BD_MEDIA_ENCRYPTED | (g_label_hide ? BD_MEDIA_HIDE_NAMES : 0);
             }
             /* A whole drive: test that it holds what it says first? Asked,
@@ -24017,6 +24089,24 @@ static void header_refresh(void)
                      T(L"The encrypted database file has no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
     }
+    if (f && f->keyless && n_enc == 0 && !f->file_enc && f->sealed_keyless > 0 && g_verdict_tone != TONE_NEUTRAL) {
+        /* Encrypted folders, or an encrypted extra place, and no recovery
+         * key: the same warning (full pass 0.23.0, U170). */
+        if (g_verdict_tone == TONE_SAFE) {
+            g_verdict_tone = TONE_WARN;
+            g_verdict_glyph = GLYPH_BANG;
+            swprintf(g_verdict, 400, L"%ls", T(L"Some copies are encrypted and there is no recovery key yet"));
+            swprintf(g_verdict_sub, 600, L"%ls",
+                     T(L"Every file has its copies, but if the passphrase is forgotten, the encrypted copies can never be read. "
+                       L"A recovery sheet holds a key that opens them."));
+            swprintf(btn, 200, L"%ls", T(L"Make the recovery sheet..."));
+            g_next_kind = NEXT_SHEET;
+        } else {
+            size_t len = wcslen(g_verdict_sub);
+            swprintf(g_verdict_sub + len, 600 - len, L"%ls%ls", len ? L" " : L"",
+                     T(L"Encrypted copies have no recovery key yet: File > Save a recovery sheet to print... makes one."));
+        }
+    }
     if (f && f->keyless && n_enc > 0 && g_verdict_tone != TONE_NEUTRAL) {
         if (g_verdict_tone == TONE_SAFE) {
             g_verdict_tone = TONE_WARN;
@@ -27996,6 +28086,11 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 note_in_use(j);
             }
         }
+        if (j->sheet_after && j->media_id > 0 && !j->setup_failed && g_cat && !g_close_after) {
+            wchar_t name[600];
+            media_name(j->media_id, name, 600);
+            ask_sheet_again(name);
+        }
         job_free(j);
         /* No job is running now: remove the shadow copy once nothing more reads it. */
         if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
@@ -28319,6 +28414,7 @@ static void show_open_error(bd_status s, const wchar_t *fallback)
 static void close_database(void)
 {
     if (!g_cat) return;
+    g_offer_pass_after_drives = 0;
     search_join();
     goal_join();
     /* Saved already when the person could be asked (save_before_close);
@@ -28421,10 +28517,11 @@ static void database_opened(const wchar_t *path, int created, int recovered)
     swprintf(title, MAX_PATH * 2 + 32, T(L"%ls - BRODALF"), base ? base + 1 : g_cat_path);
     SetWindowTextW(g_main, title);
     set_busy(0);
-    if (g_opened_by_recovery) {
-        g_opened_by_recovery = 0;
-        offer_new_passphrase(g_main);
-    }
+    /* Opened with the recovery key: a new passphrase is offered once the
+     * drives plugged in are found (after_drives), so a new one is copied
+     * to them at once (full pass 0.23.0, U172). */
+    g_offer_pass_after_drives = g_opened_by_recovery;
+    g_opened_by_recovery = 0;
     /* A restore that waited for drives when the database was last saved,
      * here or on another PC, still waits: Continue goes on with it. */
     {
@@ -28508,6 +28605,10 @@ static void database_opened(const wchar_t *path, int created, int recovered)
         free(holder);
     }
     job *d = new_job(JOB_DRIVES), *s = roots > 0 ? new_job(JOB_SCAN) : NULL;
+    if (!d && g_offer_pass_after_drives) {
+        g_offer_pass_after_drives = 0;
+        offer_new_passphrase(g_main);
+    }
     if (d) {
         d->startup = 1;
         /* The scan right after it saves and reads the figures: once is

@@ -394,6 +394,16 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023e.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023e
                              $<TARGET_FILE:kill_at_rename>)
+            # Family D of the 0.23.0 full pass: interruptions and failed
+            # writes, with runs killed at a rename (tests/kill_at_rename.c)
+            # and writes refused as on a full or read-only disk
+            # (tests/fail_io.c).
+            add_library(fail_io SHARED tests/fail_io.c)
+            target_link_libraries(fail_io PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME cli_critique_023d
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023d.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d
+                             $<TARGET_FILE:kill_at_rename> $<TARGET_FILE:fail_io>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

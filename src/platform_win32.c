@@ -2576,6 +2576,9 @@ int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void *
     free(wl);
     if (f == INVALID_HANDLE_VALUE) {
         CloseHandle(m);
+        /* Why, for the catalog: a read-only disk or folder opens the
+         * database read-only (critique 0.23.0, U38). */
+        if (err != ERROR_SHARING_VIOLATION && err != ERROR_LOCK_VIOLATION) errno = win_errno(err);
         return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION ? 2 : -1;
     }
     win_lock *l = malloc(sizeof(*l));

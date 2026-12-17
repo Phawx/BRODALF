@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""The command line's side of family D of the 0.23.0 full pass: runs cut
+short and writes that fail. Runs are killed at a rename by
+tests/kill_at_rename.c, and writes are made to fail by tests/fail_io.c
+(both LD_PRELOAD).
+
+Run as  cli_critique_023d.py <brodalf-cli> <empty work folder> <kill_at_rename.so> <fail_io.so> [Uxx ...]
+(Linux only). With U numbers, only those blocks run.
+"""
+import glob
+import json
+import os
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import time
+
+CLI = os.path.abspath(sys.argv[1])
+WORK = os.path.abspath(sys.argv[2])
+KILL = os.path.abspath(sys.argv[3])
+FAIL = os.path.abspath(sys.argv[4])
+ONLY = set(sys.argv[5:])
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "LD_PRELOAD"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"))
+os.makedirs(ENV["TMPDIR"])
+PASS = "a good passphrase"
+P = {"BRODALF_PASSPHRASE": PASS}
+REPORTS = os.path.join(STATE, "reports")
+
+
+def run(*args, env=None, timeout=180):
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                       timeout=timeout)
+    return p.returncode, p.stdout, p.stderr
+
+
+def check(what, rc, o, e, code=None, out=None, err=None, no_out=None, no_err=None, any_=None, no_any=None):
+    if code is not None and rc != code:
+        bad("%s: exit %d, expected %d\n%s%s" % (what, rc, code, o, e))
+    for w_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([w_] if isinstance(w_, str) else (w_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+
+
+def expect(code, what, *args, env=None, **kw):
+    rc, o, e = run(*args, env=env)
+    check(what, rc, o, e, code=code, **kw)
+    return o, e
+
+
+def failing(at, errno_="ENOSPC", skip=0):
+    """Environment that makes a write open of a file whose name ends with at
+    (or has it in it, with a leading '*') fail with errno_."""
+    return {"LD_PRELOAD": FAIL, "FAIL_OPEN": at, "FAIL_ERRNO": errno_, "FAIL_OPEN_SKIP": str(skip)}
+
+
+def killed(what, at, *args, env=None, when="before", skip=0):
+    e = dict(env or {})
+    e.update(LD_PRELOAD=KILL, KILL_AT_RENAME=at, KILL_AT_RENAME_WHEN=when, KILL_AT_RENAME_SKIP=str(skip))
+    rc, o, er = run(*args, env=e)
+    if rc != -9:
+        bad("%s: not killed (exit %d)\n%s%s" % (what, rc, o, er))
+    return o, er
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def reports():
+    return sorted(glob.glob(os.path.join(REPORTS, "*")))
+
+
+def files(tag, n=3, size=300):
+    d = os.path.join(WORK, "src-" + tag)
+    for i in range(n):
+        write(os.path.join(d, "docs", "f%d.txt" % i), ("%s %d " % (tag, i)) * size)
+    return d
+
+
+def new_db(tag, drives=(), n=3):
+    src = files(tag, n)
+    cat = os.path.join(WORK, tag + ".brodalf")
+    expect(0, tag + ": new", "new", cat, src)
+    expect(0, tag + ": scan", "scan", cat)
+    ds = []
+    for name in drives:
+        d = os.path.join(WORK, tag + "-" + name)
+        os.makedirs(d)
+        expect(0, tag + ": drive " + name, "drive", cat, d, name)
+        expect(None, tag + ": back up " + name, "backup", cat, name)
+        ds.append(d)
+    return src, cat, ds
+
+
+def as_json(what, o):
+    try:
+        return json.loads(o)
+    except ValueError:
+        bad("%s: not JSON\n%s" % (what, o))
+        return {}
+
+
+# ---- U37: a save the disk refuses names the cause, with no error report -----------
+if want("U37"):
+    _, c37, (d37,) = new_db("u37", drives=("Owl",))
+    write(os.path.join(WORK, "src-u37", "docs", "new.txt"), "new " * 500)
+    before = reports()
+    o, e = expect(1, "U37: backup, the save refused", "backup", c37, "Owl", "--scan", env=failing(".brodalf.saving", skip=1),
+                  err=["the disk is full", "back up again"], no_any="error report")
+    if reports() != before:
+        bad("U37: an error report was saved for a full disk")
+    o, e = expect(1, "U37: --json", "backup", c37, "Owl", "--scan", "--json", env=failing(".brodalf.saving"))
+    j = as_json("U37: --json", o)
+    if j.get("error", {}).get("kind") != "refused":
+        bad("U37: --json kind is not refused\n%s" % o)
+    # The next backup records the copies the first one left, copying nothing again.
+    expect(0, "U37: the backup after", "backup", c37, "Owl", "--scan", any_="already there")
+
+# ---- U38: a database in a folder that cannot be written --------------------------
+if want("U38"):
+    _, c38, _ = new_db("u38")
+    ro = failing(".brodalf.lock", "EROFS")
+    before = reports()
+    expect(0, "U38: roots, read-only", "roots", c38, env=ro)
+    expect(0, "U38: status, read-only", "status", c38, env=ro)
+    expect(1, "U38: star, read-only", "star", c38, os.path.join(WORK, "src-u38"), "docs", env=ro,
+           err=["nothing was changed", "read-only"], no_any="error report")
+    expect(1, "U38: scan, read-only", "scan", c38, env=ro, err=["nothing was started", "read-only"],
+           no_any="error report")
+    if reports() != before:
+        bad("U38: an error report was saved for a read-only folder")
+
+# ---- U207: the temp folder full -----------------------------------------------------
+if want("U207"):
+    _, c207, _ = new_db("u207")
+    full = failing("*/tmp/brodalf-")
+    before = reports()
+    expect(0, "U207: roots, temp folder full", "roots", c207, env=full, any_="temp folder", no_any="error report")
+    expect(0, "U207: scan, temp folder full", "scan", c207, env=full, no_any="error report")
+    if reports() != before:
+        bad("U207: an error report was saved for a full temp folder")
+
+# ---- U209: one-step changes say nothing is done when the save fails --------------
+if want("U209"):
+    src209, c209, _ = new_db("u209", drives=("Lark",))
+    full = failing(".brodalf.saving")
+    docs = os.path.join(src209, "docs")
+    for what, args in (("star", ("star", c209, src209, "docs")),
+                       ("skip", ("skip", c209, "--add", "*.tmp")),
+                       ("drive-rename", ("drive-rename", c209, "Lark", "Wren")),
+                       ("option", ("option", c209, "check_days", "40")),
+                       ("add", ("add", c209, os.path.join(WORK, "src-u37")))):
+        o, e = expect(1, "U209: " + what, *args, env=full, err="nothing was changed",
+                      no_out=["Starred", "Renamed", "Added", "now"], no_any="error report")
+        o, e = expect(1, "U209: %s --json" % what, *(args + ("--json",)), env=full)
+        if '"output"' in o:
+            bad("U209: %s --json has output for a change not made\n%s" % (what, o))
+    expect(0, "U209: drive kept its name", "drives", c209, out="Lark")
+
+# ---- U36: a database copy to a drive cut short is named the next time -------------
+if want("U36"):
+    _, c36, (d36,) = new_db("u36", drives=("Moth",))
+    write(os.path.join(WORK, "src-u36", "docs", "new.txt"), "new " * 500)
+    killed("U36: killed in the database copy", "*/catalog-r", "backup", c36, "Moth")
+    expect(None, "U36: status after", "status", c36, any_=["Putting a copy of the database on", "Moth",
+                                                            "Back up to it again"])
+
+# ---- U39: a backup cut short before it recorded any copy -----------------------------
+if want("U39"):
+    _, c39, (d39,) = new_db("u39", drives=("Gnat",))
+    write(os.path.join(WORK, "src-u39", "docs", "new.txt"), "new " * 500)
+    killed("U39: killed at the first save", os.path.basename(c39), "backup", c39, "Gnat")
+    o, e = expect(None, "U39: status after", "status", c39, any_="finds the copies already there",
+                  no_any="brodalf-cli verify")
+
+# ---- U155: encrypt-database on, cut off after its save, run again -----------------
+if want("U155"):
+    _, c155, (d155,) = new_db("u155", drives=("Bee",))
+    expect(0, "U155: passphrase", "passphrase", c155, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    killed("U155: killed after the save", os.path.basename(c155), "encrypt-database", c155, "on", env=P,
+           when="after")
+    expect(0, "U155: run again", "encrypt-database", c155, "on", env=P, any_="Earlier copies of the database")
+
+# ---- end ---------------------------------------------------------------------------
+if failures:
+    print("%d failure(s)" % len(failures))
+    sys.exit(1)
+print("all passed")

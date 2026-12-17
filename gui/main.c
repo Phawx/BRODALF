@@ -3479,7 +3479,7 @@ static int64_t g_gone_new; /* files gone from the backup roots since the user la
  * opened. Its warning offers the step that makes sure of what it did,
  * and starts nothing; it goes when closed, when its step is taken, or with
  * the database. */
-enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST };
+enum { CUT_OTHER, CUT_BACKUP, CUT_RESTORE, CUT_CHECK, CUT_READ_BACK, CUT_COMPRESS, CUT_UNCOMPRESS, CUT_TEST, CUT_DB_COPY };
 static struct {
     int active, kind, count;
     int64_t media_id; /* the drive (by its ID, or by a name only one drive has); 0 not known */
@@ -4074,6 +4074,21 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "wait for the command to finish, and try again.",
      N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
         L"wait for the command to finish, and try again.")},
+    /* Why a write failed, named (critique 0.23.0, U37, U38, U207). */
+    {"cannot create lock file %p: %e", N_(L"Could not create the lock file %ls: %ls.")},
+    {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
+    {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
+    {"cannot flush %p to disk: %e", N_(L"Could not write %ls to the disk to the end: %ls.")},
+    {"cannot save the database at %p: a save needs about %s free there, and only %s is",
+     N_(L"Could not save the database at %ls: a save needs about %ls free there, and only %ls is.")},
+    {"cannot save the database at %p: %e", N_(L"Could not save the database at %ls: %ls.")},
+    {"cannot save %p: %e", N_(L"Could not save %ls: %ls.")},
+    {"%s: the temp folder %p is full: its disk has no room for the database's working copy. Free up room on that disk",
+     N_(L"%ls: the temp folder %ls is full: its disk has no room for the database's working copy. Free up room on that disk.")},
+    {"%s: the temp folder %p, which holds the database's working copy, cannot be written: %e",
+     N_(L"%ls: the temp folder %ls, which holds the database's working copy, cannot be written: %ls.")},
+    {"The temp folder %p has no room for the database's working copy, so it is kept in memory while it is open.",
+     N_(L"The temp folder %ls has no room for the database's working copy, so the database is kept in memory while it is open.")},
     {"cannot create lock file %p", N_(L"Could not create the lock file %ls.")},
     {"cannot create working copy %p", N_(L"Could not create the working copy %ls.")},
     {"out of memory", N_(L"There is not enough memory.")},
@@ -4449,6 +4464,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* The most general lines, after every line they could be taken for. */
     {"cannot open %p", N_(L"Could not open %ls.")},
     {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
+    {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
@@ -25472,6 +25488,10 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         if (d) swprintf(title, tcap, T(L"The drive test of %ls was cut short"), d);
         else swprintf(title, tcap, L"%ls", T(L"A drive test was cut short"));
         break;
+    case CUT_DB_COPY:
+        if (d) swprintf(title, tcap, T(L"Putting a copy of the database on %ls was cut short"), d);
+        else swprintf(title, tcap, L"%ls", T(L"Putting a copy of the database on a drive was cut short"));
+        break;
     default:
         swprintf(title, tcap, L"%ls", T(L"A job was cut short"));
         break;
@@ -25519,6 +25539,12 @@ static void cut_words(wchar_t *title, size_t tcap, wchar_t *text, size_t xcap, i
         } else if (g_cut.media_id) {
             plug = T(L" Plug it in to do that.");
         }
+        break;
+    case CUT_DB_COPY:
+        /* Critique 0.23.0, U36, U206. */
+        swprintf(text + k, xcap - k, L"%ls",
+                 T(L" The copy of the database on it, and its list of newest copies, may be missing or behind what was done since the "
+                   L"last one: back up to it again to put one there."));
         break;
     case CUT_TEST:
         swprintf(text + k, xcap - k, L"%ls", T(L" Its test did not finish: test it again."));
@@ -25593,9 +25619,15 @@ static void cut_check(void)
         wchar_t *w = core_line(note), line[1400];
         swprintf(g_open_note, 900, L"%ls", w ? w : L"");
         free(w);
-        swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
-                               L"database opened: %ls"),
-                 g_open_note);
+        /* A temp folder with no room: the database is in memory, nothing
+         * was cut short (critique 0.23.0, U207). */
+        if (!strncmp(note, "The temp folder ", 16)) {
+            swprintf(line, 1400, L"%ls", g_open_note);
+            g_open_note[0] = 0; /* no banner: nothing was cut short */
+        } else
+            swprintf(line, 1400, T(L"The last save of this database was cut short by a power cut or a crash, and BRODALF finished it as the "
+                                   L"database opened: %ls"),
+                     g_open_note);
         log_append(line);
     }
     bd_job_cut c;
@@ -25606,7 +25638,7 @@ static void cut_check(void)
     c.detail[sizeof(c.detail) - 1] = 0;
     static const struct { const char *name; int kind; } kinds[] = {
         {"backup", CUT_BACKUP}, {"restore", CUT_RESTORE}, {"check", CUT_CHECK}, {"read back", CUT_READ_BACK},
-        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}};
+        {"compress", CUT_COMPRESS}, {"uncompress", CUT_UNCOMPRESS}, {"drive test", CUT_TEST}, {"database copy", CUT_DB_COPY}};
     g_cut.kind = CUT_OTHER;
     for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
         if (strcmp(c.kind, kinds[i].name) == 0) g_cut.kind = kinds[i].kind;

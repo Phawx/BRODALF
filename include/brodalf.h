@@ -184,6 +184,22 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 void bd_catalog_close(bd_catalog *cat);
 
 const char *bd_catalog_error(const bd_catalog *cat);
+/* The last failure came from a disk that is full or read-only, or that
+ * refused the write (no permission, write-protected): the errno (ENOSPC,
+ * EROFS, EACCES, ...), and bd_catalog_error names the place and the
+ * cause. 0 for any other failure. Not a fault in BRODALF. */
+int bd_catalog_failed_on_disk(const bd_catalog *cat);
+/* The same for the last bd_catalog_create or bd_catalog_open that failed. */
+int bd_open_failed_on_disk(void);
+/* Opened from a folder that cannot be written (a read-only disk, or no
+ * permission): it reads as usual, but no lock is taken and nothing can be
+ * saved (a save fails, saying why). */
+int bd_catalog_read_only(const bd_catalog *cat);
+/* Before a long job: can the database be saved where it is? BD_OK, or a
+ * failure (bd_catalog_failed_on_disk set) that names the cause: the
+ * folder or the file cannot be written, or its disk has less room than a
+ * save needs. */
+bd_status bd_catalog_can_save(bd_catalog *cat);
 /* Why the last bd_catalog_create or bd_catalog_open failed. */
 const char *bd_open_error(void);
 /* After a bd_catalog_open, bd_catalog_open_with or bd_catalog_open_with_recovery
@@ -1375,6 +1391,14 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id);
  * the copy of the database there but could not write the list of newest
  * copies beside it. */
 int bd_media_list_failed(bd_catalog *cat, int64_t media_id);
+/* The revision of the database copy last put on the drive without its
+ * list of newest copies beside it (the list could not be written), kept
+ * with the drive until a backup writes one; 0 when none is missing. */
+int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id);
+/* The copies on the drive recorded as written at or after since_ms (ms
+ * since 1970): after a backup cut short, 0 says none of what it copied
+ * was recorded. -1 if it cannot be told. */
+int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t since_ms);
 
 /* The newest copy of the database on a connected drive, next to the open
  * database. Read from the names and file times of the copies there; a copy

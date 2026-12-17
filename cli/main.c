@@ -1141,6 +1141,17 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
 {
     clear_progress();
     if (!why) why = cat ? bd_catalog_error(cat) : bd_open_error();
+    /* A disk that is full or read-only, or refused the write: said with
+     * its cause, as no fault in BRODALF, so no error report (critique
+     * 0.23.0, U37, U38, U207). */
+    int disk = cat ? bd_catalog_failed_on_disk(cat) : bd_open_failed_on_disk();
+    if (disk) {
+        fail_kind("refused");
+        fprintf(stderr, "brodalf: %s: %s\n", what, why);
+        bd_applog("%s: %s", what, why);
+        if (cat) close_cat(cat);
+        return 1;
+    }
     fail_kind("failed");
     fprintf(stderr, "brodalf: %s: %s\n", what, why);
     char *line = malloc(strlen(what) + strlen(why) + 3);
@@ -1204,6 +1215,28 @@ static int die_save(bd_catalog *cat, const char *what)
     if (g_saved == BD_ERR_NOT_CONFIRMED) return die_not_confirmed(cat, NULL);
     return die(cat, what);
 }
+
+/* A backup whose save failed: its copies are on the drives, and the next
+ * backup finds them there and records them (critique 0.23.0, U37). */
+#define BACKUP_NOT_SAVED                                                                                            \
+    "the copies this backup made are on the drives, but the database could not be saved to record them. Once it can " \
+    "be, back up again: the backup finds them there and records them without copying them again. Why it could not "   \
+    "be saved"
+
+/* A one-step change is saved before it is said to be done, so a save
+ * that fails leaves nothing said done that is not (critique 0.23.0,
+ * U209). 0: saved (or saved, and not confirmed by the disk: the save at
+ * the end tries again); else the exit code, the catalog closed. */
+static int save_first(bd_catalog *cat)
+{
+    if (save_catalog(cat) == BD_OK || g_saved == BD_ERR_NOT_CONFIRMED) return 0;
+    return die(cat, "nothing was changed, as the database could not be saved");
+}
+#define SAVE_FIRST()                    \
+    do {                                \
+        int sf_rc_ = save_first(cat);   \
+        if (sf_rc_) return sf_rc_;      \
+    } while (0)
 
 /* A change of keys whose save failed: the catalog goes back to the keys
  * the file still has (snap, taken just before the change, then freed), so
@@ -1971,6 +2004,32 @@ static int count_root(void *ctx, int64_t source_id, const char *path)
     return 0;
 }
 
+/* What add_roots says, kept until the database is saved, so nothing is
+ * said added that a failed save did not keep (critique 0.23.0, U209). */
+static char *g_added_said;
+
+static void add_said(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char line[5000];
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    size_t had = g_added_said ? strlen(g_added_said) : 0;
+    char *more = realloc(g_added_said, had + strlen(line) + 1);
+    if (!more) return;
+    memcpy(more + had, line, strlen(line) + 1);
+    g_added_said = more;
+}
+
+/* Says what add_roots kept to say (once the database is saved). */
+static void say_added(void)
+{
+    if (g_added_said) fputs(g_added_said, msg_out());
+    free(g_added_said);
+    g_added_said = NULL;
+}
+
 static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
 {
     for (int i = 0; i < n; i++) {
@@ -1985,7 +2044,7 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
             s = bd_source_add_holding(cat, folders[i], &id);
             is_new = s == BD_OK;
             if (s == BD_OK && !g_json)
-                fprintf(msg_out(), "%d backup root%s inside it %s part of it now; nothing is copied again\n", inside,
+                add_said("%d backup root%s inside it %s part of it now; nothing is copied again\n", inside,
                         inside == 1 ? "" : "s", inside == 1 ? "is" : "are");
         } else {
             s = bd_source_add_ex(cat, folders[i], &id, &is_new);
@@ -2009,11 +2068,11 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
         if (!r.found)
-            fprintf(msg_out(), "will back up %s\n", folders[i]);
+            add_said("will back up %s\n", folders[i]);
         else if (is_new)
-            fprintf(msg_out(), "will back up %s\n", r.path);
+            add_said("will back up %s\n", r.path);
         else
-            fprintf(msg_out(), "%s is already backed up, as the backup root %s (%s)\n", folders[i], r.name, r.path);
+            add_said("%s is already backed up, as the backup root %s (%s)\n", folders[i], r.name, r.path);
     }
     return 0;
 }
@@ -3201,6 +3260,7 @@ static void tell_opened(bd_catalog *cat)
     else if (strcmp(k, "compress") == 0) snprintf(what, sizeof(what), "Turning compression on for %s", drive);
     else if (strcmp(k, "uncompress") == 0) snprintf(what, sizeof(what), "Turning compression off for %s", drive);
     else if (strcmp(k, "drive test") == 0) snprintf(what, sizeof(what), "The drive test of %s", drive);
+    else if (strcmp(k, "database copy") == 0) snprintf(what, sizeof(what), "Putting a copy of the database on %s", drive);
     else snprintf(what, sizeof(what), "A job (%s)", k);
     if (jc.count > 1)
         snprintf(others, sizeof(others), " %d other job%s %s cut short too.", jc.count - 1, jc.count == 2 ? "" : "s",
@@ -3213,10 +3273,23 @@ static void tell_opened(bd_catalog *cat)
     char dn[300];
     if (jc.media_label[0]) snprintf(dn, sizeof(dn), "\"%s\"", jc.media_label);
     else snprintf(dn, sizeof(dn), "<drive>");
-    if (strcmp(k, "backup") == 0)
+    /* A backup cut short before its first save recorded none of its
+     * copies: verify has nothing to read, the next backup finds them
+     * (critique 0.23.0, U39). */
+    int64_t kept = strcmp(k, "backup") == 0 && jc.media_id ? bd_media_copies_written_since(cat, jc.media_id, jc.started_ms) : -1;
+    if (strcmp(k, "backup") == 0 && kept == 0)
+        snprintf(line, sizeof(line),
+                 CATF("  None of what it copied was recorded. Back up to it again: the backup finds the copies already there,\n"
+                      "  and records them without copying them again:  brodalf-cli backup <database> %s"), dn);
+    else if (strcmp(k, "backup") == 0)
         snprintf(line, sizeof(line),
                  CATF("  A drive can lose what it was sent last when the power goes: read it back with  "
                  "brodalf-cli verify <database> %s --unread"), dn);
+    else if (strcmp(k, "database copy") == 0)
+        snprintf(line, sizeof(line),
+                 CATF("  The copy of the database there (and its list of newest copies) may be missing or behind, without\n"
+                      "  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup <database> %s"),
+                 dn);
     else if (strcmp(k, "compress") == 0 || strcmp(k, "uncompress") == 0)
         snprintf(line, sizeof(line),
                  CATF("  Run it again to finish (brodalf-cli compress <database> %s %s), then read every copy back: "
@@ -6297,7 +6370,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_DRIVE_GONE) return backup_gone(cat, ids[0], &bs[0], pv[0].files_to_copy);
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return backup_refused(cat, ids, n);
         if (s != BD_OK) return die(cat, "backup failed");
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+        if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
         print_backup_result(cat, named ? label_of(cat, ids[0]) : NULL, &bs[0]);
         if (backup_problems(&bs[0])) *problems = 1;
         return -1;
@@ -6316,7 +6389,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_DRIVE_GONE) {
             /* The backup went on to the others: what each got, once saved.
              * Exit 2 when one of them was backed up, 4 when all went away. */
-            if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+            if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
             int stayed = 0;
             for (int i = 0; i < n; i++) stayed += !went_away(label_of(cat, ids[i]));
             if (!g_n_gone) stayed = 0; /* which one is not known: as if all went */
@@ -6349,7 +6422,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         }
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return backup_refused(cat, ids, n);
         if (s != BD_OK) return die(cat, "backup failed");
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database after the backup");
+        if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
         if (g_json) J_ARR(NULL);
         for (int i = 0; i < n; i++) {
             print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
@@ -6400,7 +6473,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (save_catalog(cat) != BD_OK) {
             shadow_done(cat, &sh);
             if (g_json) J_END_ARR();
-            return die_save(cat, "cannot save database after the backup");
+            return die_save(cat, BACKUP_NOT_SAVED);
         }
         print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
         if (backup_problems(&bs[i])) *problems = 1;
@@ -6581,7 +6654,24 @@ static int run(int argc, char **argv)
             if (bd_catalog_remove_empty(path) == BD_OK) fprintf(stderr, "No database was made.\n");
             return rc;
         }
-        if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+        if (save_catalog(cat) != BD_OK && g_saved != BD_ERR_NOT_CONFIRMED) {
+            /* The folders are not in it: an empty database, gone again,
+             * so the same command can make it (critique 0.23.0, U209). */
+            free(g_added_said);
+            g_added_said = NULL;
+            char why[1200];
+            snprintf(why, sizeof(why), "%s", bd_catalog_error(cat));
+            int disk = bd_catalog_failed_on_disk(cat);
+            close_cat(cat);
+            cat = NULL;
+            int gone = bd_catalog_remove_empty(path) == BD_OK;
+            clear_progress();
+            fail_kind(disk ? "refused" : "failed");
+            fprintf(stderr, "brodalf: cannot save the database with the folders to back up: %s\n%s", why,
+                    gone ? "No database was made.\n" : "");
+            return 1;
+        }
+        say_added();
         /* On a backup drive the database is lost with the drive: said, as
          * the window app asks (critique 0.23.0, U12). */
         char *on_drive = bd_backup_drive_holding(path);
@@ -6705,6 +6795,14 @@ static int run(int argc, char **argv)
 #endif
     progress_state ps = {0, 0, NULL};
     if (!g_json && isatty(fileno(stderr))) bd_catalog_set_progress(cat, on_progress, &ps);
+    /* A long job whose result could not be saved would be lost: the room
+     * and the right to save are looked at first (critique 0.23.0, U37).
+     * A restore from a database that cannot be written still runs. */
+    if (strcmp(cmd, "scan") == 0 || strcmp(cmd, "backup") == 0 || strcmp(cmd, "check") == 0 ||
+        strcmp(cmd, "verify") == 0 || (strcmp(cmd, "restore") == 0 && !bd_catalog_read_only(cat))) {
+        if (bd_catalog_can_save(cat) != BD_OK)
+            return die(cat, "nothing was started, as the database could not be saved after it");
+    }
     if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0 || strcmp(cmd, "versions") == 0 ||
         strcmp(cmd, "restore-version") == 0 || strcmp(cmd, "star") == 0 || strcmp(cmd, "unstar") == 0 ||
         strcmp(cmd, "encrypt-folder") == 0 || strcmp(cmd, "plain-folder") == 0)
@@ -6717,7 +6815,9 @@ static int run(int argc, char **argv)
     if (strcmp(cmd, "add") == 0) {
         if (!npos) { usage(); close_cat(cat); return 1; }
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
-        if (rc) return rc;
+        if (rc) { free(g_added_said); g_added_said = NULL; return rc; }
+        if (save_first(cat)) { free(g_added_said); g_added_said = NULL; return 1; }
+        say_added();
         if (g_json) { J_OBJ(NULL); j_int("added", npos); J_END(); }
         save = 1;
     } else if (strcmp(cmd, "roots") == 0 || strcmp(cmd, "sources") == 0) {
@@ -6735,6 +6835,7 @@ static int run(int argc, char **argv)
         int active = strcmp(cmd, "root-resume") == 0;
         bd_status as = bd_source_set_active(cat, id, active);
         if (as != BD_OK) return fail(cat, as, "cannot change the root");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("backed_up", active); J_END(); }
         else if (active) printf("%s is backed up again\n", pos[0]);
         else printf("%s is no longer scanned or backed up; its copies stay on the drives and still restore\n", pos[0]);
@@ -6750,6 +6851,7 @@ static int run(int argc, char **argv)
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
         const char *now = r.found ? r.path : pos[1];
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", now); J_END(); }
         else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], now);
         save = 1;
@@ -6764,6 +6866,7 @@ static int run(int argc, char **argv)
         int on = strcmp(pos[1], "on") == 0;
         bd_status ws = bd_source_wait_for_disk(cat, id, on);
         if (ws != BD_OK) return fail(cat, ws, "cannot change the root");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("wait_for_disk", on); J_END(); }
         else if (on)
             printf(CATF("%s waits for its disk or share: while it cannot be found, scans skip it without a word and backups\n"
@@ -6834,6 +6937,7 @@ static int run(int argc, char **argv)
         bd_status s = forget ? bd_deleted_forget(cat, node, &forgotten) : bd_deleted_ack(cat, node);
         if (s == BD_ERR_INVALID) return refuse(cat, "that file is not deleted");
         if (s != BD_OK) return die(cat, forget ? "cannot forget the deleted files" : "cannot mark the deleted files");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : 1); J_END(); }
         else if (forget)
             printf("stopped tracking %lld deleted file%s; %s on the drives (but not restorable with BRODALF from an\n"
@@ -7254,6 +7358,7 @@ static int run(int argc, char **argv)
                 return 1;
             }
             if (bd_option_set(cat, pos[0], (int)v) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            SAVE_FIRST();
             save = 1;
         }
         static const char *const help[] = {
@@ -7435,6 +7540,7 @@ static int run(int argc, char **argv)
         bd_status s = rename ? bd_media_rename(cat, id, pos[1]) : bd_media_set_location(cat, id, npos > 1 ? pos[1] : NULL);
         if (s == BD_ERR_EXISTS || s == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change the drive");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_bool("changed", 1); J_END(); }
         else if (rename) printf("renamed \"%s\" to \"%s\"\n", was_name, pos[1]);
         else if (npos > 1) printf("\"%s\" is kept in: %s\n", was_name, pos[1]);
@@ -7817,8 +7923,22 @@ static int run(int argc, char **argv)
         }
         int on = strcmp(pos[0], "on") == 0;
         if (!bd_catalog_file_encrypted(cat) == !on) {
-            if (g_json) { J_OBJ(NULL); j_bool("encrypted", on); j_bool("changed", 0); J_END(); }
-            else printf("%s; nothing to do\n", on ? "the database file is encrypted already" : "the database file is not encrypted");
+            /* What turning it on said still holds, and a run cut off after
+             * its save never said it: said again (critique 0.23.0, U155). */
+            if (g_json) {
+                J_OBJ(NULL);
+                j_bool("encrypted", on);
+                j_bool("changed", 0);
+                if (on && bd_catalog_is_unlocked(cat)) report_earlier_copies(cat, 0);
+                J_END();
+            } else {
+                printf("%s; nothing to do\n", on ? "the database file is encrypted already" : "the database file is not encrypted");
+                if (on)
+                    printf("Every command needs the passphrase to open the database. A script or scheduled task, with no\n"
+                           "terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain\n"
+                           "drives.\n");
+                if (on && bd_catalog_is_unlocked(cat)) report_earlier_copies(cat, 0);
+            }
             close_cat(cat);
             return 0;
         }
@@ -8311,6 +8431,7 @@ static int run(int argc, char **argv)
         if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
         if (s == BD_ERR_NOT_FOUND || s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change it");
+        SAVE_FIRST();
         if (g_json) {
             J_OBJ(NULL);
             j_str("root", pos[0]);
@@ -8417,6 +8538,7 @@ static int run(int argc, char **argv)
         bd_status s = bd_place_add(cat, pos[0], pos[1], limit, (encrypt ? BD_MEDIA_ENCRYPTED : 0) | (hide ? BD_MEDIA_HIDE_NAMES : 0), &id);
         if (s == BD_ERR_INVALID || s == BD_ERR_EXISTS) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot set up the place");
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_int("limit_bytes", limit); J_END(); }
         else {
             printf("set up %s as an extra place, \"%s\"%s\n", pos[0], pos[1], encrypt ? ", encrypted" : "");
@@ -8437,6 +8559,7 @@ static int run(int argc, char **argv)
         int64_t limit = strcmp(pos[1], "none") == 0 ? 0 : parse_size(pos[1]);
         if (limit < 0) return refuse(cat, "give a size like 2GB, or none");
         if (bd_place_set_limit(cat, id, limit) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+        SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("place", pos[0]); j_int("limit_bytes", limit); J_END(); }
         else if (limit) {
             char size[32];
@@ -8885,6 +9008,7 @@ static int run(int argc, char **argv)
         }
         if (st != BD_OK) { free(list); return die(cat, "cannot change the skip list"); }
         if (add || file || reset) {
+            if (save_first(cat)) { free(list); return 1; }
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;
@@ -8904,6 +9028,16 @@ static int run(int argc, char **argv)
     /* Lines BRODALF now leaves out by default, added to the saved list as
      * the catalog opened: said when that is saved. */
     int added = save ? bd_skip_list_new_defaults(cat) : 0;
+    /* A database that cannot be written (on a read-only disk): what a
+     * reading command or a restore learned is not kept, and said so
+     * (critique 0.23.0, U38). */
+    if (save && bd_catalog_read_only(cat) && bd_catalog_unsaved(cat) &&
+        (save == SAVE_CHANGES || strcmp(cmd, "restore") == 0)) {
+        fprintf(stderr, "note: the database's folder cannot be written (a read-only disk, or no permission), so what this "
+                        "command saw was not saved in it\n");
+        save = 0;
+        added = 0;
+    }
     if (save && (save == SAVE_CHANGES ? save_catalog_changes(cat) : save_catalog(cat)) != BD_OK)
         return die_save(cat, "cannot save database");
     if (added > 0)

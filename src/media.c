@@ -3206,6 +3206,54 @@ int bd_media_list_failed(bd_catalog *cat, int64_t media_id)
     return failed;
 }
 
+int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id);
+
+/* Kept with the drive, so it is not forgotten once the database closes
+ * (critique 0.23.0, U206): the revision of the database copy put there
+ * without its list of newest copies, or 0 once a list is. */
+static void keep_list_missing(bd_catalog *cat, int64_t media_id, int64_t rev)
+{
+    sqlite3_stmt *q;
+    /* Nothing written when nothing changes: a write is a change to save. */
+    if (bd_media_list_missing(cat, media_id) == rev) return;
+    if (!rev) {
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media_catalog SET list_missing_rev=NULL WHERE media_id=? AND list_missing_rev IS NOT NULL",
+                               -1, &q, NULL) != SQLITE_OK)
+            return;
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+        return;
+    }
+    bd_exec(cat, "BEGIN");
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO media_catalog(media_id) SELECT id FROM media WHERE id=?", -1, &q, NULL) ==
+        SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    if (sqlite3_prepare_v2(cat->db, "UPDATE media_catalog SET list_missing_rev=? WHERE media_id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, rev);
+        sqlite3_bind_int64(q, 2, media_id);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    if (bd_exec(cat, "COMMIT") != 0) bd_exec(cat, "ROLLBACK");
+}
+
+int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t rev = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(list_missing_rev,0) FROM media_catalog WHERE media_id=?", -1, &q, NULL) !=
+        SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) rev = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return rev;
+}
+
 /* ---- What BRODALF's own files take on a drive -------------------------- */
 
 /* The revision at which the passphrase was last set or changed: an
@@ -3348,6 +3396,13 @@ bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out)
 
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
+    /* Named in "<catalog file>.job" from before the save until the copy
+     * and its list are on the drive, so a cut meanwhile (after the save
+     * has let the job's own marker go) is told at the next open: the
+     * drive's copy of the database is behind (critique 0.23.0, U36,
+     * U206). The id is the drive's, negative: no job row has one. */
+    int64_t mark = -media_id;
+    bd_jobs_running_add(cat, mark, "database copy", media_id, NULL, bd_now_ms());
     /* What the copies put on the drives were is no change to save as a
      * new revision of its own: it goes with the next save. */
     int only_noted = cat->copies_noted_at && cat->changes == cat->copies_noted_at && cat->saved_changes != cat->changes;
@@ -3382,6 +3437,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
          * the drive, as a failed copy is, until a backup writes one. */
         bd_status ls = bd_newest_list_to_media(cat, media_id, name[0] ? name : NULL);
         note_list_result(cat, media_id, ls == BD_OK);
+        keep_list_missing(cat, media_id, ls == BD_OK ? 0 : bd_catalog_revision(cat));
         if (ls != BD_OK) {
             bd_applog("ERROR: %s", bd_catalog_error(cat));
             s = ls;
@@ -3401,6 +3457,8 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     /* Kept now, so it is there when the database is closed with nothing
      * else to save; it is no change of its own (see only_noted above). */
     bd_media_record_catalog_copies(cat);
+    /* Done, whatever came of it: a copy that failed is noted and said. */
+    bd_jobs_running_remove(cat, mark, 1);
     return s;
 }
 
@@ -3515,4 +3573,17 @@ bd_store *bd_store_open(bd_catalog *cat, int64_t media_id)
     }
     sqlite3_finalize(q);
     return s;
+}
+
+int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t since_ms)
+{
+    sqlite3_stmt *q;
+    int64_t n = -1;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=? AND written_ms>=?", -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, since_ms);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
 }

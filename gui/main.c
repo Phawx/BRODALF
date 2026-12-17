@@ -18639,10 +18639,11 @@ static void restore_selection(int whole, int64_t source_id)
         int64_t none = rc.files_no_copy;
         /* The files copied from a drive: not those left alone or compared
          * where they go, nor those no drive holds. */
-        int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way;
+        int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way - rc.files_link;
         wchar_t older[600];
         version_note(whole ? NULL : r, older, 600);
-        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked || rc.files_in_the_way))
+        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked || rc.files_in_the_way ||
+              rc.files_link))
             break; /* nothing to ask */
         wtext msg = {NULL, 0, 0};
         if (p.t.p)
@@ -18661,6 +18662,13 @@ static void restore_selection(int whole, int64_t source_id)
             wadd(&msg, TN(rc.files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged or missing.\n",
                           L"\n%lld files have no good copy left: each copy was found damaged or missing.\n"),
                  (long long)rc.files_no_good_copy);
+        /* Left alone by the restore: said before it runs (U112, U129). */
+        if (rc.files_link)
+            wadd(&msg, TN(rc.files_link, L"\n%lld file would be left alone: on the way to where it goes, a folder is a link or junction "
+                                         L"to another folder, or a file is where a folder must go.\n",
+                          L"\n%lld files would be left alone: on the way to where they go, a folder is a link or junction "
+                          L"to another folder, or a file is where a folder must go.\n"),
+                 (long long)rc.files_link);
         if (rc.files_in_the_way)
             wadd(&msg, TN(rc.files_in_the_way, L"\n%lld other file is already where a restored file would go. BRODALF never overwrites it: "
                                                L"unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n",

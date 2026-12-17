@@ -1888,6 +1888,8 @@ typedef struct {
                                  in); bd_list_retired_holding names them */
     int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest (but
                                    files_retired) were never backed up (U71) */
+    int64_t files_link;       /* of files, left alone: on the way to where they go a folder is a link or junction, or
+                                 a file is where a folder must go (bd_restore_stats.files_link) (U112, U129) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);

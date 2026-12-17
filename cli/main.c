@@ -11055,6 +11055,7 @@ static int run(int argc, char **argv)
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
+                j_int("files_link", counts.files_link);
                 j_int("files_already_there", counts.files_checked);
                 j_int("bytes_needed", need);
                 j_int("bytes_free", freeb);
@@ -11090,6 +11091,11 @@ static int run(int argc, char **argv)
                        counts.files_in_the_way == 1 ? "has" : "have", counts.files_in_the_way == 1 ? "it goes" : "they go",
                        counts.files_in_the_way == 1 ? (ro.keep_both ? "it is restored beside it" : "left alone and listed, or use --keep-both")
                                                     : (ro.keep_both ? "each is restored beside it" : "left alone and listed, or use --keep-both"));
+            /* Left alone by the restore, so by the plan too (U112, U129). */
+            if (counts.files_link)
+                printf("%lld of them would be left alone: on the way to where %s, a folder is a link or junction to another\n"
+                       "folder, or a file is where a folder must go; nothing is restored through it\n",
+                       (long long)counts.files_link, counts.files_link == 1 ? "it goes" : "they go");
             if (counts.files_checked)
                 printf("%s already there: this restore compared %s before, and %s not changed since\n",
                        count_of(counts.files_checked, "file is", "files are"), counts.files_checked == 1 ? "it" : "them",

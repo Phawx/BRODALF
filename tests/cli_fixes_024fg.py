@@ -336,6 +336,38 @@ if want("U71"):
     if '"files_no_good_copy":1' not in o.replace(" ", ""):
         bad("U71: restore-plan JSON has no files_no_good_copy 1\n" + o)
 
+# ---- U112: a destination that is a link into a backup root ------------------
+if want("U112"):
+    base, src, cat, (red,) = setup("u112", {"a/b/c.txt": "c", "d/e.txt": "e", "f.txt": "f"})
+    expect(0, "U112: back up", "backup", cat, red)
+    dest3 = os.path.join(base, "dest3")
+    os.makedirs(dest3)
+    os.symlink(os.path.join(src, "a"), os.path.join(dest3, "inroot"))
+    warn = "is in the backup root %s" % src
+    expect(None, "U112: restore through a link into the root", "restore", cat, os.path.join(dest3, "inroot"),
+           err=warn)
+    expect(None, "U112: and into a new folder under it", "restore", cat, os.path.join(dest3, "inroot", "new"),
+           err=warn)
+    expect(None, "U112: restore-plan --dest through it", "restore-plan", cat, "--dest", os.path.join(dest3, "inroot"),
+           err=warn)
+    # A link to a drive's BRODALF folder: refused without --yes.
+    os.symlink(os.path.join(red, "BRODALF"), os.path.join(dest3, "indrive"))
+    expect(1, "U112: restore through a link into a drive", "restore", cat, os.path.join(dest3, "indrive"),
+           err="among the copies")
+    # A link inside the destination: the plan says the restore leaves it alone.
+    dest4 = os.path.join(base, "dest4")
+    os.makedirs(dest4)
+    os.makedirs(os.path.join(base, "elsewhere"))
+    os.symlink(os.path.join(base, "elsewhere"), os.path.join(dest4, "d"))
+    o, _ = expect(0, "U112: restore-plan --dest with a link inside", "restore-plan", cat, "--dest", dest4,
+                  out="1 of them would be left alone: on the way to where it goes, a folder is a link")
+    o, _ = expect(0, "U112: restore-plan --dest --json", "restore-plan", cat, "--dest", dest4, "--json")
+    if json.loads(o).get("files_link") != 1:
+        bad("U112: JSON files_link\n" + o)
+    expect(None, "U112: restore leaves it alone", "restore", cat, dest4, out="1 file was left alone")
+    if os.listdir(os.path.join(base, "elsewhere")):
+        bad("U112: something was written through the link")
+
 
 # ---- (new blocks above this line) ----
 if failures:

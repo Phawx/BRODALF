@@ -5412,6 +5412,17 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
              * a drive only to be written beside it. */
             char *dest = restore_dest(dest_root, flat, (const char *)sqlite3_column_text(fq, 2),
                                       (const char *)sqlite3_column_text(fq, 1));
+            /* A link (or a file) where a folder on its way must go: the
+             * restore leaves it alone, so does the plan (U112, U129). */
+            int is_file = 0;
+            char *link = dest ? link_on_way(dest_root, dest, &is_file) : NULL;
+            if (link) {
+                free(link);
+                free(dest);
+                counts->files++;
+                counts->files_link++;
+                continue;
+            }
             bd_stat_t st;
             int there = dest && bd_stat(dest, &st) == 0;
             int64_t ctime = there && kq && st.is_file && st.size == size ? checked_ctime(dest, &st) : 0;
@@ -5693,6 +5704,7 @@ static int is_file_at(const char *dir, const char *rel)
 }
 
 static int dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what);
+static char *dest_real(const char *path);
 
 int bd_restore_dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what)
 {
@@ -5702,8 +5714,34 @@ int bd_restore_dest_check(bd_catalog *cat, int64_t source_id, const char *dest, 
      * kept as full paths (critique 0.21.0, 13). */
     char *full = bd_full_path(dest);
     int r = dest_check(cat, source_id, full ? full : dest, what);
+    /* Where it is with every link on the way followed: a link into a
+     * backup root (or a drive) is the root (fix check 0.24.0, U112). */
+    char *real = r == 0 ? dest_real(full ? full : dest) : NULL;
+    if (real && strcmp(real, full ? full : dest) != 0) r = dest_check(cat, source_id, real, what);
+    free(real);
     free(full);
     return r;
+}
+
+/* path with every link on the way followed: the part of it that is there
+ * resolved, the rest as given. NULL when nothing of it is there. */
+static char *dest_real(const char *path)
+{
+    char *real = bd_real_path(path);
+    if (real) return real;
+    /* The nearest folder above it that is there, through a link too. */
+    char *there = bd_strdup(path), *base = NULL;
+    for (int tries = 0; there && !base && tries < 256; tries++)
+        if (!path_up(there) || (base = bd_real_path(there)) != NULL) break;
+    char *out = NULL;
+    if (base) {
+        const char *rest = path + strlen(there);
+        while (*rest == '/' || *rest == '\\') rest++;
+        out = *rest ? bd_path_join(base, rest) : bd_strdup(base);
+    }
+    free(base);
+    free(there);
+    return out;
 }
 
 static int dest_check(bd_catalog *cat, int64_t source_id, const char *dest, char **what)

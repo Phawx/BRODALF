@@ -4044,11 +4044,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
      "nothing was set up",
      N_(L"%ls is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
-        L"Nothing was set up.")},
+        L"Nothing was set up."), 0},
     {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
-     N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there.")},
+     N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there."), 0},
     {"the database was not copied to the place: the copy would go past the %s limit you set there",
-     N_(L"The database was not copied to the place: the copy would go past the %ls limit you set there.")},
+     N_(L"The database was not copied to the place: the copy would go past the %ls limit you set there."), 0},
     {"\"%s\" is not plugged in", N_(L"%ls is not plugged in.")},
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
     {"the drive is not answering or was unplugged; plug it in again",
@@ -9745,20 +9745,39 @@ static void drive_form(HWND lv, const drive_snap *d)
             kv_row(lv, KV_FACT, T(L"Its copies"), L"%ls", g ? T(L"Could not be read from the database.") : T(L"Being read..."));
         else {
             bd_media_status ms = g->ms;
-            format_bytes(ms.bytes_current, a, 64);
-            kv_row(lv, KV_FACT, T(L"As they are now"), TN(ms.files_current, L"%lld file (%ls)", L"%lld files (%ls)"), (long long)ms.files_current, a);
+            bd_place_status pst;
+            memset(&pst, 0, sizeof(pst));
+            int place = d->secondary && (g->has_ps ? (pst = g->ps, 1) : g_cat && !g_busy && bd_place_status_get(g_cat, d->id, &pst) == BD_OK);
+            if (place) {
+                /* An extra place: the files starred now, and apart the copies
+                 * kept from files no longer starred (critique 0.23.0, U193). */
+                format_bytes(pst.have_bytes, a, 64);
+                kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
+                                                             L"%lld of %lld there as they are now (%ls)"),
+                       (long long)pst.have_files, (long long)pst.starred_files, a);
+                int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
+                if (left > 0) {
+                    format_bytes(left_b > 0 ? left_b : 0, a, 64);
+                    kv_row(lv, KV_FACT, T(L"No longer starred"), TN(left, L"%lld file (%ls): its copy there is kept",
+                                                                     L"%lld files (%ls): their copies there are kept"),
+                           (long long)left, a);
+                }
+            } else {
+                format_bytes(ms.bytes_current, a, 64);
+                kv_row(lv, KV_FACT, T(L"As they are now"), TN(ms.files_current, L"%lld file (%ls)", L"%lld files (%ls)"), (long long)ms.files_current, a);
+            }
             if (ms.files_behind) {
                 format_bytes(ms.bytes_behind, a, 64);
                 kv_row(lv, KV_FACT, T(L"Changed since"), TN(ms.files_behind, L"%lld file (%ls): only an older version is on it",
                                                              L"%lld files (%ls): only an older version is on it"),
                        (long long)ms.files_behind, a);
             }
-            if (ms.files_not_here) {
+            if (ms.files_not_here && !place) {
                 format_bytes(ms.bytes_not_here, a, 64);
                 kv_row(lv, KV_FACT, T(L"Not on it at all"), TN(ms.files_not_here, L"%lld file (%ls)", L"%lld files (%ls)"),
                        (long long)ms.files_not_here, a);
             }
-            if (ms.files_stopped) {
+            if (ms.files_stopped && !place) {
                 format_bytes(ms.bytes_stopped, a, 64);
                 kv_row(lv, KV_FACT, T(L"In stopped backup roots"), TN(ms.files_stopped, L"%lld file (%ls), not backed up any more",
                                                                      L"%lld files (%ls), not backed up any more"),
@@ -9824,7 +9843,7 @@ static void drive_form(HWND lv, const drive_snap *d)
             } else
                 kv_row(lv, KV_FACT, T(L"In all"), T(L"%ls (no limit)"), a);
             format_bytes(ps.used_bytes > ps.own_bytes ? ps.used_bytes - ps.own_bytes : 0, a, 64);
-            kv_row(lv, KV_FACT, T(L"Your files"), T(L"%ls: copies of starred files, older versions included"), a);
+            kv_row(lv, KV_FACT, T(L"Your files"), T(L"%ls: copies of your files, older versions and files no longer starred included"), a);
             if (ps.own_bytes > 0) {
                 format_bytes(ps.own_bytes, a, 64);
                 kv_row(lv, KV_FACT, T(L"BRODALF's own"),

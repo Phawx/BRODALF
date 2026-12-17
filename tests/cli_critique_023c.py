@@ -269,6 +269,35 @@ expect(0, "u134: an extra place", "place", cat, os.path.join(base, "place"), "Cl
 expect(0, "u134: stop the root", "root-stop", cat, "R")
 expect(0, "u134: star in a stopped root", "star", cat, "R", "plain", out="root-resume", no_out="next backup")
 
+# U204: a renamed folder's empty file and two files alike are moved, not
+# deleted and new; and a folder of many empty files renamed sets off no guard.
+base, src, cat, drive = setup("u204", {"Album/.nomedia": "", "Album/a.jpg": "same photo", "Album/b.jpg": "same photo",
+                                       "other.txt": "other"})
+expect(0, "u204: back up", "backup", cat, drive)
+os.rename(os.path.join(src, "Album"), os.path.join(src, "Album 2026"))
+o, _ = expect(0, "u204: scan after rename", "scan", cat, "--json")
+try:
+    j = json.loads(o)
+    if j.get("files_deleted") != 0 or j.get("files_new") != 0 or j.get("files_moved") != 3:
+        bad("u204: renamed folder: %r" % j)
+except ValueError:
+    bad("u204: scan --json: %r" % o)
+expect(0, "u204: backup copies nothing again", "backup", cat, drive, out="nothing new")
+files = {"other%02d.txt" % i: "file %d" % i for i in range(70)}
+files.update({"proj/pkg%02d/__init__.py" % i: "" for i in range(30)})
+files.update({"proj/pkg%02d/mod.py" % i: "module %d" % i for i in range(0, 30, 3)})
+base, src, cat, drive = setup("u204b", files)
+expect(0, "u204b: back up", "backup", cat, drive)
+os.rename(os.path.join(src, "proj"), os.path.join(src, "project"))
+o, _ = expect(0, "u204b: scan after rename", "scan", cat, "--json")
+try:
+    j = json.loads(o)
+    if j.get("files_deleted") != 0 or j.get("files_new") != 0:
+        bad("u204b: renamed folder of empty files: %r" % j)
+except ValueError:
+    bad("u204b: scan --json: %r" % o)
+expect(0, "u204b: backup is not stopped", "backup", cat, drive, no_err="many files changed")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

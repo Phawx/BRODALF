@@ -3503,33 +3503,205 @@ static void say_lost_marks(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log,
     }
 }
 
+/* A folder that went (gone_src, gone_rel) and the folder where most of
+ * its files are now, the same contents at the same place inside it. */
+typedef struct {
+    int64_t src;
+    char *rel;
+} mv_place;
+
+static int64_t files_alike(sqlite3_stmt *cnt, int64_t gs, const char *gr, int64_t ns, const char *nr)
+{
+    sqlite3_reset(cnt);
+    sqlite3_bind_int64(cnt, 1, gs);
+    sqlite3_bind_text(cnt, 2, gr, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(cnt, 3, ns);
+    sqlite3_bind_text(cnt, 4, nr, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(cnt, 5, (int64_t)strlen(gr) + 1);
+    int64_t n = sqlite3_step(cnt) == SQLITE_ROW ? sqlite3_column_int64(cnt, 0) : 0;
+    sqlite3_reset(cnt);
+    return n;
+}
+
+static void place_add(mv_place *v, int *n, int max, int64_t src, const char *rel)
+{
+    if (!rel || !*rel) return;
+    for (int i = 0; i < *n; i++)
+        if (v[i].src == src && strcmp(v[i].rel, rel) == 0) return;
+    if (*n >= max) { *n = max + 1; return; }
+    v[*n].src = src;
+    v[*n].rel = bd_strdup(rel);
+    if (v[*n].rel) (*n)++;
+}
+
+/* Where a file gone from under the folder grel (full path rel) may be
+ * now, by a file nrel found new: the part of nrel before the same rest. */
+static char *folder_of(const char *grel, const char *rel, const char *nrel)
+{
+    size_t gl = strlen(grel), rl = strlen(rel), nl = strlen(nrel);
+    if (rl <= gl + 1) return NULL;
+    size_t rest = rl - gl; /* "/x/y" */
+    if (nl <= rest || strcmp(nrel + nl - rest, rel + gl) != 0) return NULL;
+    char *f = malloc(nl - rest + 1);
+    if (!f) return NULL;
+    memcpy(f, nrel, nl - rest);
+    f[nl - rest] = 0;
+    return f;
+}
+
+static bd_status pair_in_folders(bd_catalog *cat)
+{
+    sqlite3_stmt *dirs = NULL, *first = NULL, *same = NULL, *paired = NULL, *total = NULL, *cnt = NULL, *add = NULL;
+    bd_status s = BD_OK;
+    {
+        sqlite3_stmt *any;
+        int some = 0;
+        if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM temp.mv_new w WHERE w.node_id NOT IN (SELECT to_id FROM temp.mv_pair))",
+                               -1, &any, NULL) == SQLITE_OK) {
+            some = sqlite3_step(any) == SQLITE_ROW && sqlite3_column_int(any, 0);
+            sqlite3_finalize(any);
+        }
+        if (!some) return BD_OK;
+    }
+    if (sqlite3_prepare_v2(cat->db, "SELECT n.source_id, n.rel_path FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id"
+                                    " WHERE n.is_dir=1 AND n.deleted=1 AND n.rel_path<>'' ORDER BY n.source_id, n.rel_path",
+                           -1, &dirs, NULL) != SQLITE_OK ||
+        /* The first file gone from under the folder, and where files with
+         * its contents were found new. */
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY n.rel_path LIMIT 1",
+                           -1, &first, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "SELECT n.source_id, n.rel_path FROM temp.mv_new w CROSS JOIN nodes n ON n.id=w.node_id"
+                                    " WHERE w.hash=?1 AND w.size=?2 LIMIT 17", -1, &same, NULL) != SQLITE_OK ||
+        /* Files from under it already paired: where they went. */
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n JOIN temp.mv_pair p ON p.from_id=n.id"
+                                    " JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
+                                    " LIMIT 64", -1, &paired, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &total, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+                                    " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &cnt, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT n.id, m.id FROM nodes n"
+                                    " JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+                                    " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &add, NULL) != SQLITE_OK) {
+        s = BD_ERR_DB;
+        goto out;
+    }
+    while (sqlite3_step(dirs) == SQLITE_ROW) {
+        int64_t gs = sqlite3_column_int64(dirs, 0);
+        char *gr = bd_strdup((const char *)sqlite3_column_text(dirs, 1));
+        if (!gr) continue;
+        mv_place cand[16];
+        int nc = 0;
+        sqlite3_reset(first);
+        sqlite3_bind_int64(first, 1, gs);
+        sqlite3_bind_text(first, 2, gr, -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(first) == SQLITE_ROW) {
+            char *frel = bd_strdup((const char *)sqlite3_column_text(first, 0));
+            sqlite3_reset(same);
+            sqlite3_bind_text(same, 1, (const char *)sqlite3_column_text(first, 1), -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int64(same, 2, sqlite3_column_int64(first, 2));
+            while (frel && sqlite3_step(same) == SQLITE_ROW) {
+                char *f = folder_of(gr, frel, (const char *)sqlite3_column_text(same, 1));
+                place_add(cand, &nc, 16, sqlite3_column_int64(same, 0), f);
+                free(f);
+            }
+            sqlite3_reset(same);
+            free(frel);
+        }
+        sqlite3_reset(first);
+        /* Too many places alike (empty files): go by the files already
+         * paired by their contents. */
+        if (nc > 16) {
+            for (int i = 0; i < 16; i++) free(cand[i].rel);
+            nc = 0;
+        }
+        sqlite3_reset(paired);
+        sqlite3_bind_int64(paired, 1, gs);
+        sqlite3_bind_text(paired, 2, gr, -1, SQLITE_TRANSIENT);
+        while (sqlite3_step(paired) == SQLITE_ROW) {
+            char *f = folder_of(gr, (const char *)sqlite3_column_text(paired, 0), (const char *)sqlite3_column_text(paired, 2));
+            int before = nc;
+            place_add(cand, &nc, 16, sqlite3_column_int64(paired, 1), f);
+            if (nc > 16) nc = before;
+            free(f);
+        }
+        sqlite3_reset(paired);
+        sqlite3_reset(total);
+        sqlite3_bind_int64(total, 1, gs);
+        sqlite3_bind_text(total, 2, gr, -1, SQLITE_TRANSIENT);
+        int64_t all = sqlite3_step(total) == SQLITE_ROW ? sqlite3_column_int64(total, 0) : 0;
+        sqlite3_reset(total);
+        /* The one place where most of its files are, as they were. */
+        int pick = -1, picks = 0;
+        for (int i = 0; i < nc && all > 0; i++) {
+            if (cand[i].src == gs && strcmp(cand[i].rel, gr) == 0) continue;
+            if (files_alike(cnt, gs, gr, cand[i].src, cand[i].rel) * 2 > all) {
+                pick = i;
+                picks++;
+            }
+        }
+        if (picks == 1) {
+            sqlite3_reset(add);
+            sqlite3_bind_int64(add, 1, gs);
+            sqlite3_bind_text(add, 2, gr, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int64(add, 3, cand[pick].src);
+            sqlite3_bind_text(add, 4, cand[pick].rel, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int64(add, 5, (int64_t)strlen(gr) + 1);
+            if (sqlite3_step(add) != SQLITE_DONE) s = BD_ERR_DB;
+            sqlite3_reset(add);
+        }
+        for (int i = 0; i < nc; i++) free(cand[i].rel);
+        free(gr);
+        if (s != BD_OK) break;
+    }
+out:
+    sqlite3_finalize(dirs);
+    sqlite3_finalize(first);
+    sqlite3_finalize(same);
+    sqlite3_finalize(paired);
+    sqlite3_finalize(total);
+    sqlite3_finalize(cnt);
+    sqlite3_finalize(add);
+    return s;
+}
+
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
-    if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs;"
+    if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs; DELETE FROM temp.mv_pair;"
                      /* A file a bit-rot scan found damaged is known by the
                       * damaged contents it has now (U199): renamed before it
                       * was put right, it keeps its history and the warning. */
                      "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, COALESCE(d.found_hash, v.hash), v.size"
                      " FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
                      " LEFT JOIN damaged_files d ON d.node_id=n.id AND d.version_id=n.current_version_id"
-                     " WHERE n.is_dir=0 AND n.deleted=1 AND v.size>0;"
+                     " WHERE n.is_dir=0 AND n.deleted=1;"
                      /* A file new to the catalog has one version, never copied. One
                       * a stopped scan found (resumed scans count it new) may have
                       * been backed up or changed since: its versions and copies
                       * stay, so it is not taken for another file moved. */
                      "INSERT INTO temp.mv_new(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_new w"
                      " CROSS JOIN nodes n ON n.id=w.node_id JOIN versions v ON v.id=n.current_version_id"
-                     " WHERE n.is_dir=0 AND n.deleted=0 AND v.size>0"
+                     " WHERE n.is_dir=0 AND n.deleted=0"
                      " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
     sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL;
     bd_status s = BD_OK;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT w.node_id, g.node_id FROM temp.mv_new w JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size"
-                           " WHERE (SELECT COUNT(*) FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size)=1"
-                           " AND (SELECT COUNT(*) FROM temp.mv_new y WHERE y.hash=w.hash AND y.size=w.size)=1",
-                           -1, &q, NULL) != SQLITE_OK ||
+    /* Contents found once on each side are the same file moved. Empty
+     * files, and files with the same contents as others, are paired by
+     * where they are in a folder that moved (U204). */
+    if (bd_exec(cat, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT g.node_id, w.node_id"
+                     " FROM temp.mv_new w JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size WHERE w.size>0"
+                     " AND (SELECT COUNT(*) FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size)=1"
+                     " AND (SELECT COUNT(*) FROM temp.mv_new y WHERE y.hash=w.hash AND y.size=w.size)=1") != 0 ||
+        pair_in_folders(cat) != BD_OK)
+        return bd_fail_db(cat, "find moved files");
+    if (sqlite3_prepare_v2(cat->db, "SELECT to_id, from_id FROM temp.mv_pair", -1, &q, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
                            "SELECT n.current_version_id, s.name||'/'||n.rel_path, n.parent_id, n.source_id, n.rel_path FROM nodes n"
                            " JOIN sources s ON s.id=n.source_id WHERE n.id=?", -1, &get, NULL) != SQLITE_OK ||

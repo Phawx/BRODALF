@@ -734,6 +734,15 @@ void bd_progress_skip(bd_catalog *cat, int64_t bytes);
  * code, "en" when none was set. */
 const char *bd_words(const char *one, const char *many, long long n);
 const char *bd_words_lang(void);
+/* A file of BRODALF's own in the state folder (report.c): the last
+ * database, the temporary sheets written (sheet.c). To free. */
+char *bd_state_file(const char *name);
+/* A recovery sheet's temporary file, left by a write cut short (its name
+ * ends in .brodalf-tmp and it reads as a sheet): it may hold a recovery
+ * key, so a scan never backs it up. With cat, one that holds that
+ * database's ID is noted, so the next sheet made with the key on it
+ * removes it, under any name (U208). 1 if it is one. */
+int bd_sheet_leftover(bd_catalog *cat, const char *path);
 /* From the thread running the job, right after copies were recorded: a
  * progress call with recorded set (see bd_progress). */
 void bd_report_recorded(bd_catalog *cat);

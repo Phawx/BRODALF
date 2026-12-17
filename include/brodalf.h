@@ -318,10 +318,12 @@ bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path
 bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path);
 void bd_recovery_sheet_drop(const char *staged);
 /* Removes BRODALF's own temporary sheets left beside path by earlier tries
- * cut short. Only once the sheet at path holds the key the database was
- * saved with, and the save is confirmed: until then one of them may be the
- * only sheet whose key opens the database. */
-void bd_recovery_sheet_tidy(const char *path);
+ * cut short, and those of this database left under other names that hold
+ * the key on the sheet at path, or no key (U208). Only once
+ * the sheet at path holds the key the database was saved with, and the
+ * save is confirmed: until then one of them may be the only sheet whose
+ * key opens the database. */
+void bd_recovery_sheet_tidy(bd_catalog *cat, const char *path);
 /* A recovery key made and kept but not shown yet: set (shown 0) in the
  * save that keeps it, cleared (shown 1) once it is on the screen or on its
  * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the

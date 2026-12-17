@@ -283,6 +283,102 @@ if want("U148"):
     expect(0, "U148: status after resume", "status", cat, no_out="is stopped")
 
 
+if want("U208") and KILL:
+    # A sheet cut short before its rename leaves its temporary file, holding
+    # the key that works. A sheet made later under another name removes it;
+    # one inside a backup root is never backed up, and the scan names it. A
+    # leftover holding another key stays (an earlier key may open older
+    # database copies), as does the only sheet of a key not yet saved.
+    import re
+    KEY_RE = re.compile(r"([2-9A-Z]{5}(?:-[2-9A-Z]{5}){5})")
+
+    def keys_in(path):
+        with open(path) as f:
+            return KEY_RE.findall(f.read())
+
+    def killed(what, at, *args, env=None, when="before"):
+        e = dict(env or {})
+        e.update(LD_PRELOAD=KILL, KILL_AT_RENAME=at, KILL_AT_RENAME_WHEN=when, KILL_AT_RENAME_SKIP="0")
+        rc, o, er = run(*args, env=e)
+        if rc != -9:
+            bad("%s: not killed (exit %d)\n%s%s" % (what, rc, o, er))
+
+    def tmps(path):
+        return glob.glob(path + "*brodalf-tmp")
+
+    def opens_with(cat, key):
+        return run("status", cat, "--recovery-key", env={"BRODALF_RECOVERY_KEY": key})[0] == 0
+
+    base = os.path.join(WORK, "u208")
+    src = os.path.join(base, "R")
+    for i in range(3):
+        write(os.path.join(src, "docs", "f%d.txt" % i), "file %d" % i)
+    red = os.path.join(base, "Red")
+    os.makedirs(red)
+    sheets = os.path.join(base, "sheets")
+    os.makedirs(sheets)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, "U208: new", "new", cat, src)
+    expect(0, "U208: passphrase", "passphrase", cat, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    expect(0, "U208: encrypt-database", "encrypt-database", cat, "on", env=P)
+    expect(0, "U208: drive", "drive", cat, red, "Red", env=P)
+    first = os.path.join(sheets, "first.html")
+    expect(0, "U208: a key", "recovery-key", cat, "--sheet", first, env=P)
+    k1 = keys_in(first)[0]
+    # Cut short beside a sheet outside the roots, and inside a root.
+    s7 = os.path.join(sheets, "key7.html")
+    killed("U208: sheet killed before its rename", "key7.html", "sheet", cat, s7, env=P)
+    inroot = os.path.join(src, "docs", "in.html")
+    killed("U208: sheet into the root killed", "in.html", "sheet", cat, inroot, "--yes", env=P)
+    if not tmps(s7) or not tmps(inroot):
+        bad("U208: the kills left no temporary sheet (the test does not test)")
+    elif keys_in(tmps(s7)[0]) != [k1]:
+        bad("U208: the temporary sheet does not hold the key that works")
+    expect(None, "U208: backup --scan", "backup", cat, "Red", "--scan", env=P,
+           any_=["in.html.brodalf-tmp is a recovery sheet that a write cut short left under a temporary name",
+                 "so it is not backed up"])
+    on_drive = [p for p in glob.glob(os.path.join(red, "**", "*"), recursive=True) if "in.html" in p]
+    if on_drive:
+        bad("U208: the root's leftover sheet went to the drive: %r" % on_drive)
+    expect(None, "U208: search finds no leftover", "search", cat, "in.html", env=P, no_out="brodalf-tmp")
+    # A sheet under another name removes both.
+    other = os.path.join(sheets, "other.html")
+    expect(0, "U208: sheet to another name", "sheet", cat, other, env=P)
+    if tmps(s7) or tmps(inroot):
+        bad("U208: leftovers stay after a sheet to another name: %r" % (tmps(s7) + tmps(inroot)))
+    if keys_in(other) != [k1]:
+        bad("U208: the new sheet does not hold the key")
+    # A leftover holding an earlier key stays after a new key's sheet.
+    s8 = os.path.join(sheets, "key8.html")
+    killed("U208: sheet with the first key killed", "key8.html", "sheet", cat, s8, env=P)
+    second = os.path.join(sheets, "second.html")
+    expect(0, "U208: a new key", "recovery-key", cat, "--sheet", second, "--yes", env=P)
+    k2 = keys_in(second)[0]
+    if not tmps(s8):
+        bad("U208: a leftover holding an earlier key was removed")
+    # The new key's sheet cut short after the save: the only sheet of the key
+    # that works. A new key's run cut before its save does not remove it; a
+    # sheet with that key, under another name, does.
+    s9 = os.path.join(sheets, "third.html")
+    killed("U208: new key killed before its sheet takes its name", "third.html", "recovery-key", cat, "--sheet", s9, "--yes", env=P)
+    left9 = tmps(s9)
+    k3 = keys_in(left9[0])[0] if left9 else None
+    if not k3 or not opens_with(cat, k3):
+        bad("U208: no leftover sheet with the saved key (the test does not test)")
+    s10 = os.path.join(sheets, "fourth.html")
+    killed("U208: another new key killed at the save", os.path.basename(cat), "recovery-key", cat, "--sheet", s10, "--yes", env=P)
+    if not tmps(s9):
+        bad("U208: the only sheet of the saved key was removed by a run cut before its save")
+    fifth = os.path.join(sheets, "fifth.html")
+    expect(0, "U208: sheet again with the saved key", "sheet", cat, fifth, env=P)
+    if keys_in(fifth) != [k3]:
+        bad("U208: the sheet made again does not hold the saved key (the test does not test)")
+    elif tmps(s9):
+        bad("U208: the leftover of the saved key stays after a sheet with it: %r" % tmps(s9))
+    if not tmps(s8):
+        bad("U208: the earlier key's leftover was removed")
+
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

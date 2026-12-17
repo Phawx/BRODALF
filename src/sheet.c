@@ -223,6 +223,207 @@ static int is_sheet_file(const char *path)
     return at > sizeof(SHEET_START) - 1 && n - at >= sizeof(SHEET_HEAD) - 1 && memcmp(head + at, SHEET_HEAD, sizeof(SHEET_HEAD) - 1) == 0;
 }
 
+/* ---- Temporary sheets under other names (U208) ----------------------------
+ *
+ * A write cut short leaves its temporary sheet beside the name it was for.
+ * A sheet made later under another name would never see it, so the
+ * temporary sheets are noted, "<database ID>\t<full path>" a line, in
+ * recovery-sheets.txt in the state folder, as each is made (and as a scan
+ * finds one). A sheet made with the database's key on it removes those of
+ * that database holding the same key, or no key: they hold nothing the
+ * new sheet does not. One holding another key is kept: an earlier key may
+ * still open the database copies on the drives. */
+
+#define SHEET_LIST_FILE "recovery-sheets.txt"
+#define SHEET_LIST_MAX 64
+#define SHEET_READ_MAX (1024 * 1024)
+
+typedef struct {
+    char *line[SHEET_LIST_MAX];
+    int n;
+} sheet_list;
+
+static void sheet_list_load(const char *file, sheet_list *l)
+{
+    l->n = 0;
+    FILE *f = bd_fopen(file, "rb");
+    if (!f) return;
+    char buf[4200];
+    while (l->n < SHEET_LIST_MAX && fgets(buf, sizeof(buf), f)) {
+        buf[strcspn(buf, "\r\n")] = 0;
+        if (strchr(buf, '\t') && (l->line[l->n] = bd_strdup(buf)) != NULL) l->n++;
+    }
+    fclose(f);
+}
+
+/* Written through a temp file, and removed when it is empty. */
+static void sheet_list_save(const char *file, sheet_list *l)
+{
+    if (!l->n) {
+        bd_remove(file);
+    } else {
+        char *tmp = bd_sprintf("%s" BD_TMP_MARKER, file);
+        FILE *f = tmp ? bd_fopen(tmp, "wb") : NULL;
+        if (f) {
+            int ok = 1;
+            for (int i = 0; i < l->n; i++)
+                if (fprintf(f, "%s\n", l->line[i]) < 0) ok = 0;
+            if (fflush(f) != 0 || bd_fsync(f) != 0) ok = 0;
+            if (fclose(f) != 0) ok = 0;
+            if (!ok || bd_rename_replace(tmp, file) != 0) bd_remove(tmp);
+        }
+        free(tmp);
+    }
+    for (int i = 0; i < l->n; i++) free(l->line[i]);
+    l->n = 0;
+}
+
+/* The path of a line, after its tab. */
+static const char *sheet_line_path(const char *line) { return strchr(line, '\t') + 1; }
+
+/* Notes the temporary sheet at tmp as cat's, dropping lines whose file is
+ * gone for sure. */
+static void sheet_list_add(const bd_catalog *cat, const char *tmp)
+{
+    char *file = bd_state_file(SHEET_LIST_FILE);
+    char *full = file ? bd_full_path(tmp) : NULL;
+    char *line = full ? bd_sprintf("%s\t%s", cat->uuid, full) : NULL;
+    char *dir = file ? bd_strdup(file) : NULL;
+    char *cut = dir ? strrchr(dir, '/') : NULL;
+    char *back = dir ? strrchr(dir, '\\') : NULL;
+    if (back && (!cut || back > cut)) cut = back;
+    if (cut) *cut = 0;
+    if (line && (!cut || bd_mkdirs(dir) == 0)) {
+        sheet_list l;
+        sheet_list_load(file, &l);
+        int k = 0, have = 0;
+        for (int i = 0; i < l.n; i++) {
+            bd_stat_t st;
+            if (strcmp(l.line[i], line) == 0) have = 1;
+            if (strcmp(l.line[i], line) != 0 && bd_stat_ex(sheet_line_path(l.line[i]), &st) == 1) free(l.line[i]);
+            else l.line[k++] = l.line[i];
+        }
+        l.n = k;
+        if (!have && l.n == SHEET_LIST_MAX) {
+            free(l.line[0]);
+            memmove(l.line, l.line + 1, (size_t)(--l.n) * sizeof(l.line[0]));
+        }
+        if (!have) l.line[l.n++] = line, line = NULL;
+        sheet_list_save(file, &l);
+    }
+    free(dir);
+    free(line);
+    free(full);
+    free(file);
+}
+
+/* Drops the lines whose file is gone for sure: a sheet that took its name,
+ * or a temporary one removed. The list goes when it is empty. */
+static void sheet_list_prune(void)
+{
+    char *file = bd_state_file(SHEET_LIST_FILE);
+    bd_stat_t st;
+    if (!file || bd_stat_ex(file, &st) != 0) {
+        free(file);
+        return;
+    }
+    sheet_list l;
+    sheet_list_load(file, &l);
+    int k = 0, n = l.n;
+    for (int i = 0; i < l.n; i++) {
+        if (bd_stat_ex(sheet_line_path(l.line[i]), &st) == 1) free(l.line[i]);
+        else l.line[k++] = l.line[i];
+    }
+    l.n = k;
+    if (k != n) sheet_list_save(file, &l);
+    else
+        for (int i = 0; i < k; i++) free(l.line[i]);
+    free(file);
+}
+
+/* The key on the sheet at path: -1 not a sheet of cat's database, 0 one
+ * with no key on it, 1 one with a key on it (put in key, size bytes with
+ * its end). */
+static int sheet_read_key(const bd_catalog *cat, const char *path, char *key, size_t size)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return -1;
+    char *text = malloc(SHEET_READ_MAX + 1);
+    size_t n = text ? fread(text, 1, SHEET_READ_MAX, f) : 0;
+    fclose(f);
+    if (!text) return -1;
+    text[n] = 0;
+    int r = -1;
+    if (n > sizeof(SHEET_START) && memcmp(text, SHEET_START, sizeof(SHEET_START) - 1) == 0 && strstr(text, cat->uuid)) {
+        const char *k = strstr(text, "<p class=\"key\">");
+        r = 0;
+        if (k) {
+            k += strlen("<p class=\"key\">");
+            size_t len = strcspn(k, "<");
+            /* The key's own letters, digits and dashes; else the words
+             * that say there is no key. */
+            int is_key = len >= 16 && len < size;
+            for (size_t i = 0; i < len && is_key; i++)
+                is_key = (k[i] >= 'A' && k[i] <= 'Z') || (k[i] >= 'a' && k[i] <= 'z') || (k[i] >= '0' && k[i] <= '9') || k[i] == '-';
+            if (is_key) {
+                memcpy(key, k, len);
+                key[len] = 0;
+                r = 1;
+            }
+        }
+    }
+    bd_wipe(text, n);
+    free(text);
+    return r;
+}
+
+/* What the sheet at path holds: -1 not a sheet of cat's database, 0 one
+ * with no key on it, 1 one with key on it, 2 one with another key. */
+static int sheet_holds(const bd_catalog *cat, const char *path, const char *key)
+{
+    char got[128];
+    int r = sheet_read_key(cat, path, got, sizeof(got));
+    if (r == 1 && !(key && strcmp(got, key) == 0)) r = 2;
+    bd_wipe(got, sizeof(got));
+    return r;
+}
+
+/* Removes cat's noted temporary sheets that hold key, or no key: a sheet
+ * with key on it is at its name now. */
+static void remove_noted_leftovers(const bd_catalog *cat, const char *key)
+{
+    char *file = bd_state_file(SHEET_LIST_FILE);
+    if (!file) return;
+    sheet_list l;
+    sheet_list_load(file, &l);
+    size_t ul = strlen(cat->uuid);
+    int k = 0;
+    for (int i = 0; i < l.n; i++) {
+        const char *p = sheet_line_path(l.line[i]);
+        bd_stat_t st;
+        int gone = bd_stat_ex(p, &st) == 1;
+        if (!gone && strncmp(l.line[i], cat->uuid, ul) == 0 && l.line[i][ul] == '\t') {
+            size_t pl = strlen(p), ml = sizeof(BD_TMP_MARKER) - 1;
+            int h = pl > ml && strcmp(p + pl - ml, BD_TMP_MARKER) == 0 ? sheet_holds(cat, p, key) : -1;
+            if ((h == 0 || h == 1) && bd_remove(p) == 0) gone = 1;
+            else if (h < 0) gone = 1; /* no longer a sheet of this database's: not BRODALF's to touch */
+        }
+        if (gone) free(l.line[i]);
+        else l.line[k++] = l.line[i];
+    }
+    l.n = k;
+    sheet_list_save(file, &l);
+    free(file);
+}
+
+int bd_sheet_leftover(bd_catalog *cat, const char *path)
+{
+    size_t n = path ? strlen(path) : 0, m = sizeof(BD_TMP_MARKER) - 1;
+    if (n <= m || strcmp(path + n - m, BD_TMP_MARKER) != 0 || !is_sheet_file(path)) return 0;
+    if (cat && sheet_holds(cat, path, NULL) >= 0) sheet_list_add(cat, path);
+    return 1;
+}
+
 /* BRODALF's own temporary sheets beside path, left by a write cut short (a
  * power cut, a closed console): each may hold a recovery key, and inside a
  * backup root a scan would take it for a file to back up (full pass
@@ -281,6 +482,9 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
         free(tmp);
         return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     }
+    /* Noted before anything is in it: a write cut short leaves it where a
+     * sheet made under another name finds it (U208). */
+    sheet_list_add(cat, tmp);
     sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL, key_new};
     sqlite3_prepare_v2(cat->db,
                        "SELECT s.name, COUNT(*), COALESCE(SUM(v.size),0) FROM copies k"
@@ -495,6 +699,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
         if (dir_bad) {
             bd_remove(tmp);
             free(tmp);
+            sheet_list_prune();
             return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
         }
         *staged = tmp;
@@ -513,9 +718,14 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     /* The sheet of the key the database has is at path: the leftovers
      * hold no key that only they have. A new key's sheet waits for the
      * database's save (bd_recovery_sheet_tidy). */
-    if (s == BD_OK && rc == 0 && !key_new) remove_sheet_leftovers(path);
+    if (s == BD_OK && rc == 0 && !key_new) {
+        remove_sheet_leftovers(path);
+        /* And those left under other names with this key, or none (U208). */
+        if (recovery_key && *recovery_key) remove_noted_leftovers(cat, recovery_key);
+    }
     if (s != BD_OK && rc != -2) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
     free(tmp);
+    sheet_list_prune();
     return s;
 }
 
@@ -555,6 +765,7 @@ bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path
 bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path)
 {
     int rc = place_sheet(staged, path);
+    if (rc == 0) sheet_list_prune();
     /* Its key is kept now: the sheet stays, under one name or the other. */
     if (rc == -2) return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
     if (rc != 0) return bd_fail(cat, BD_ERR_IO, "cannot put the recovery sheet at %s; it is at %s", path, staged);
@@ -564,9 +775,16 @@ bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const cha
 void bd_recovery_sheet_drop(const char *staged)
 {
     if (staged) bd_remove(staged);
+    sheet_list_prune();
 }
 
-void bd_recovery_sheet_tidy(const char *path)
+void bd_recovery_sheet_tidy(bd_catalog *cat, const char *path)
 {
-    if (path) remove_sheet_leftovers(path);
+    if (!path) return;
+    remove_sheet_leftovers(path);
+    /* Those left under other names with the key on the sheet at path, or
+     * none (U208). */
+    char key[128];
+    if (cat && sheet_read_key(cat, path, key, sizeof(key)) == 1) remove_noted_leftovers(cat, key);
+    bd_wipe(key, sizeof(key));
 }

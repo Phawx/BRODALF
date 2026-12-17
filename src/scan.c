@@ -2035,6 +2035,24 @@ static void find_own_files(scan_ctx *c)
     free(rk);
 }
 
+/* A recovery sheet a write cut short left under its temporary name: it
+ * may hold a recovery key, so it is never backed up (U208). */
+static int is_sheet_leftover(scan_ctx *c, const char *rel)
+{
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    if (n <= m || strcmp(rel + n - m, BD_TMP_MARKER) != 0) return 0;
+    char *full = bd_path_join(c->root, rel);
+    int is = full && bd_sheet_leftover(c->cat, full);
+    if (is)
+        bd_logf(c->log, c->log_ctx,
+                "%s is a recovery sheet that a write cut short left under a temporary name: it may hold a recovery key, so "
+                "it is not backed up. Making the recovery sheet again removes it when it holds the same key; else delete it "
+                "once you have a sheet of the key that works now",
+                full);
+    free(full);
+    return is;
+}
+
 static int is_own_file(const scan_ctx *c, const char *rel)
 {
     if (!c->n_own_keys && !c->kept_key) return 0;
@@ -2310,6 +2328,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     }
     if (st->is_dir && is_own_store(c, rel)) return BD_WALK_SKIP;
     if (st->is_file && is_own_file(c, rel)) return 0;
+    if (st->is_file && is_sheet_leftover(c, rel)) return 0;
 
     sqlite3_reset(c->find_node);
     sqlite3_bind_int64(c->find_node, 1, c->source_id);

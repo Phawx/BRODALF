@@ -4251,6 +4251,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"an earlier version's copy, left by a backup cut short, is at %p; it is kept as that version's",
      N_(L"A copy of an earlier version, left by a backup that was cut short, is at %ls. It is kept as that "
         L"version's copy.")},
+    {"%p is a recovery sheet that a write cut short left under a temporary name: it may hold a recovery key, so it "
+     "is not backed up. Making the recovery sheet again removes it when it holds the same key; else delete it once you "
+     "have a sheet of the key that works now",
+     N_(L"%ls is a recovery sheet that a write cut short left under a temporary name. It may hold a recovery key, so it is "
+        L"not backed up. Making the recovery sheet again removes it when it holds the same key; otherwise delete it once you "
+        L"have a sheet of the key that works now.")}, /* U208 */
     {"a file this catalog does not know is at %p (left by a backup cut short, or not BRODALF's); it is left "
      "alone",
      N_(L"A file this database does not know is at %ls (left by a backup that was cut short, or not BRODALF's), "
@@ -16634,7 +16640,7 @@ static void cmd_sheet(int with_key)
         free(staged);
         /* Saved and confirmed: sheets left by earlier tries cut short hold
          * no key that only they have now. */
-        if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(p8);
+        if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(g_cat, p8); /* U208 */
         bd_catalog_set_recovery_key_shown(g_cat, 1);
         bd_catalog_mark_changed(g_cat);
         if (saved == KEYS_UNCONFIRMED) {

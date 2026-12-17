@@ -521,6 +521,23 @@ if want("U127"):
     p = folder(base, "vault")
     expect(1, "U127: two short words", "place", db, p, "Vault NAS", err=["too short", "10"])
 
+# ---- U145: a root that waits for its disk is not logged as not found ------------------------------
+if want("U145"):
+    db, base = fresh("u145")
+    stick = os.path.join(base, "stick")
+    netz = os.path.join(stick, "Netz")
+    write(os.path.join(netz, "n.txt"), "n" * 100)
+    expect(0, "U145: add Netz", "add", db, netz)
+    expect(0, "U145: wait", "wait", db, "Netz", "on")
+    os.rename(stick, stick + "-away")
+    applog = os.path.join(base, "app.log")
+    expect(None, "U145: scan", "scan", db, env={"BRODALF_LOG": applog}, any_="waits for its disk")
+    text = open(applog, encoding="utf-8", errors="replace").read() if os.path.exists(applog) else ""
+    if "waits for its disk" not in text:
+        bad("U145: the app log does not have the scan\n" + text[-2000:])
+    if "could not be found" in text:
+        bad("U145: a root that waits is logged as not found\n" + text[-2000:])
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

@@ -4489,9 +4489,11 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             s = bd_fail_db(cat, "record moved files");
         }
     }
-    if (stats->roots_missing)
-        bd_logf(log, log_ctx, "%lld backup root(s) could not be found; nothing in them was marked deleted",
-                (long long)stats->roots_missing);
+    /* Not the roots that wait for their disk as asked, nor one that is there
+     * but emptied: each has its own line (full pass 0.23.0, U145). */
+    int64_t not_found = stats->roots_missing - stats->roots_waiting - stats->roots_emptied;
+    if (not_found > 0)
+        bd_logf(log, log_ctx, "%lld backup root(s) could not be found; nothing in them was marked deleted", (long long)not_found);
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
     began = bd_exec(cat, "BEGIN") == 0;

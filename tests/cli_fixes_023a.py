@@ -226,7 +226,12 @@ if want("U09"):
     expect(0, "U09: --wiped", "drive", db, x, "--wiped", "Xen", "--yes")
     expect(0, "U09: set up Yod", "drive", db, y, "Yod")
     z = folder(base, "z")
-    expect(0, "U09: a plugged-in drive is not offered", "drive", db, z, "Zed", no_any=["--wiped", "Xen", "Yod"])
+    # Xen may still be named where the disk can be read and Zed turns out
+    # to be on its disk (a same-disk warning), but never offered.
+    o, e = expect(0, "U09: a plugged-in drive is not offered", "drive", db, z, "Zed", no_any=["--wiped", "--new", "Yod"])
+    for line in (o + e).splitlines():
+        if "Xen" in line and "same disk" not in line:
+            bad("U09: a plugged-in drive is not offered: output has 'Xen': " + line)
     # A stick with no serial number, reformatted (a new volume serial) and
     # plugged in again at its last folder within the hour: asked about too.
     st = folder(base, "stick")

@@ -19274,7 +19274,9 @@ static int fill_menu_cb(void *ctx, const bd_media_info *m)
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 2, T(L"Check every copy on it"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 1, T(L"Check copies not checked lately"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 6, T(L"Open in Explorer"));
-    AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 4, T(L"Compress the copies on it..."));
+    /* Not on a drive marked lost or broken: its copies are not to be
+     * trusted, and compressing rewrites every one (full pass 0.23.0, U187). */
+    AppendMenuW(sub, MF_STRING | (m->connected && !lost ? 0 : MF_GRAYED), base + 4, T(L"Compress the copies on it..."));
     /* Slot 7: the drive test while it is plugged in, else finding it. */
     if (m->connected && !lost && !m->secondary)
         AppendMenuW(sub, MF_STRING, base + 7,
@@ -19792,6 +19794,21 @@ static void show_in_explorer(const wchar_t *path)
     free(args);
 }
 
+static int lost_cb(void *ctx, const bd_media_info *m)
+{
+    int64_t *id = ctx;
+    if (m->media_id == *id) *id = m->lost_ms ? -1 : 0;
+    return 0;
+}
+
+/* Is the drive marked lost or broken? */
+static int drive_marked_lost(int64_t id)
+{
+    int64_t v = id;
+    bd_list_media(g_cat, lost_cb, &v);
+    return v == -1;
+}
+
 /* Windows' own file compression for a backup drive, when the person asks:
  * say what it does and costs, and turn it on or off. */
 static void compress_drive_ui(int64_t id)
@@ -19799,6 +19816,12 @@ static void compress_drive_ui(int64_t id)
     int can = 0, on = 0;
     const char *why = NULL;
     if (g_busy) return;
+    /* Its copies are not to be trusted: none is rewritten (U187). */
+    if (drive_marked_lost(id)) {
+        MessageBoxW(g_main, T(L"This drive is marked lost or broken, so its copies are left as they are. If it turned up "
+                              L"again and works, mark it found first."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     if (bd_media_compression(g_cat, id, &can, &on, &why) != BD_OK) {
         MessageBoxW(g_main, T(L"Plug the drive in first."), APP_NAME, MB_ICONINFORMATION);
         return;
@@ -24156,7 +24179,7 @@ static void local_more(void)
     AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_CHANGED, T(L"Changed since its last backup..."));
     AppendMenuW(m, MF_STRING | LM_ON(d && (d->connected || d->test_waiting) && !d->secondary && !d->lost), ID_LOCAL_TEST,
                 T(L"Test the drive..."));
-    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected && !d->secondary), ID_LOCAL_COMPRESS, T(L"Compress copies..."));
+    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected && !d->secondary && !d->lost), ID_LOCAL_COMPRESS, T(L"Compress copies..."));
     AppendMenuW(m, MF_STRING | (d ? 0 : MF_GRAYED), ID_LOCAL_EDIT, T(L"Name and where it is kept..."));
     AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_LOST, d && d->lost ? T(L"Found it") : T(L"Mark lost or broken..."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);

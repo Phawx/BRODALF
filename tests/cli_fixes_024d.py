@@ -329,6 +329,58 @@ if want("U206") and KILL:
     expect(0, "U206: status Wasp once backed up", "status", cat, "Wasp", no_out=[lst, "could not be copied"])
     expect(None, "U206: need once backed up", "need", cat, no_out='"Wasp"')
 
+# ---- U83: the progress counts only the files read to be copied ---------------
+def tty_run(*args, env=None, cli=None):
+    """Run with stderr on a terminal, as the progress line is only shown there."""
+    import pty
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    master, slave = pty.openpty()
+    p = subprocess.Popen([cli or CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=slave)
+    os.close(slave)
+    got = b""
+    while True:
+        try:
+            chunk = os.read(master, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        got += chunk
+    out = p.stdout.read().decode("utf-8", "replace")
+    p.wait()
+    os.close(master)
+    return p.returncode, out, got.decode("utf-8", "replace")
+
+
+if want("U83"):
+    import re
+    files = {"s%d.txt" % i: "%d" % i * 1000 for i in range(5)}
+    files["zbig.bin"] = "b" * 300000
+    base, src, cat, (red,) = setup("u83", files)
+    o, e = expect(0, "U83: preview, room enough", "--json", "preview", cat, "Red", cli=HW,
+                  env={"BRODALF_TEST_SPACE": "%s=%d" % (red, 1 << 30)})
+    keep = json.loads(o)["reserve_bytes"]
+    # Room past what is kept free for the five small files, not the big one.
+    space = {"BRODALF_TEST_SPACE": "%s=%d" % (red, held_under(red) + keep + 40000)}
+    o, e = expect(0, "U83: preview", "--json", "preview", cat, "Red", cli=HW, env=space)
+    pv = json.loads(o)
+    if pv.get("files_to_copy") != 6 or pv.get("files_wont_fit") != 1:
+        bad("U83: the preview does not say 1 of 6 files will not fit: %s" % o)
+    rc, out, err = tty_run("backup", cat, "Red", cli=HW, env=space)
+    totals = re.findall(r"backup to [^:]*: (\d+) of (\d+) files?, [^,\r\n]* of ([^,\r\n]+)", err)
+    if rc != 2 or not totals:
+        bad("U83: no progress line on the terminal (exit %d)\n%s%s" % (rc, out, err))
+    for done, total, size in totals:
+        if total != "5" or int(done) > 5:
+            bad("U83: the progress counts files that do not fit: %s of %s files, of %s" % (done, total, size))
+        if "KB" not in size and "B" != size.split()[-1]:
+            bad("U83: the progress total is not the small files' size alone: %s" % size)
+    if "backup: 5 copied" not in out + err:
+        bad("U83: the backup did not copy the five small files\n%s%s" % (out, err))
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

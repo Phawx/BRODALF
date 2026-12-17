@@ -2499,10 +2499,33 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         }
         sqlite3_finalize(t);
     }
-    bd_progress_begin(cat, "backup", todo_files, todo_bytes);
+    /* Files known now not to fit the drive (no room, too big for its file
+     * system), as the preview counts them for it, taken in the same order:
+     * not part of what the bar waits for from the start, so the percent
+     * does not count them (fix check 0.24.0, U83). With several drives a
+     * file is read once for all of them: those are taken out as they come. */
+    int64_t ahead_files = 0, ahead_bytes = 0;
+    const backup_dest *d0 = &dests[0];
+    int64_t unit = d0->cluster > 0 ? d0->cluster : 4096;
+    if (n == 1 && todo_files > 0 &&
+        (d0->max_file >= 0 || d0->budget >= 0 ||
+         (d0->space_free >= 0 && todo_bytes + todo_files * unit > d0->space_free - d0->reserve))) {
+        bd_backup_preview_info fpv;
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        bd_status ps = bd_backup_preview(cat, dests[0].media_id, source_id, &fpv);
+        if (ps == BD_OK && fpv.files_wont_fit > 0 && (cat->have_key || fpv.files_need_passphrase == 0)) {
+            ahead_files = fpv.files_wont_fit < todo_files ? fpv.files_wont_fit : todo_files;
+            ahead_bytes = fpv.bytes_wont_fit < todo_bytes ? fpv.bytes_wont_fit : todo_bytes;
+        }
+        memcpy(cat->err, err, sizeof(err)); /* the preview leaves the last error as it was */
+        cat->fail_errno = fe;
+    }
+    bd_progress_begin(cat, "backup", todo_files - ahead_files, todo_bytes - ahead_bytes);
 
     backup_item items[BATCH];
-    int64_t last_id = 0, items_done = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
+    int64_t last_id = 0, files_read = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
     int cancelled = 0, gone = 0, left = n;
     roots_gone gone_roots = {{0}, 0};
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
@@ -2543,7 +2566,6 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* Stopping: what is written so far is still finished below. */
             if (bd_cancelled(cat)) { cancelled = 1; break; }
             backup_item *it = &items[i];
-            items_done++;
             if (!it->rel || !it->source_path || !it->source_name || !it->hash) {
                 for (int k = 0; k < n; k++) stats[k].files_failed++;
                 continue;
@@ -2594,7 +2616,15 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 fits_one = fit == FITS;
             }
             /* Not read at all: not part of what the bar waits for (U83). */
-            if (!fits_one) bd_progress_skip(cat, it->version_size);
+            if (!fits_one) {
+                if (ahead_files > 0) {
+                    /* One of those counted out at the start. */
+                    ahead_files--;
+                    ahead_bytes -= it->version_size;
+                } else {
+                    bd_progress_skip(cat, it->version_size);
+                }
+            }
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             if (prep != PREP_OK) {
@@ -2620,7 +2650,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     }
                 }
             }
-            bd_report_file(cat, items_done - 1, it->rel, it->version_size);
+            /* The count the bar shows is of the files read to be copied,
+             * as its total is: not those passed over (U83). */
+            bd_report_file(cat, files_read++, it->rel, it->version_size);
 
             /* Room on each drive, then where the copy goes there. */
             FILE *outs[MAX_DESTS];
@@ -2843,7 +2875,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             bd_media_note_space(cat, d->media_id, total_bytes, free_bytes, "after backup");
         dest_close(d);
     }
-    bd_report(cat, n == 1 ? stats[0].files_copied : items_done, NULL, 1);
+    bd_report(cat, n == 1 ? stats[0].files_copied : files_read, NULL, 1);
     bd_progress_end(cat);
     for (int k = 0; k < n; k++)
         bd_job_finish(cat, dests[k].job,

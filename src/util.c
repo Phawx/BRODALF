@@ -431,6 +431,9 @@ static void emit_as(bd_catalog *cat, int done, int recorded)
     p.files_total = cat->prog_files_total;
     p.bytes_done = cat->prog_bytes;
     p.bytes_total = cat->prog_bytes_total;
+    /* A total known ahead is an estimate (U83): never less than what is done. */
+    if (p.files_total > 0 && p.files_total < p.files_done) p.files_total = p.files_done;
+    if (p.bytes_total > 0 && p.bytes_total < p.bytes_done) p.bytes_total = p.bytes_done;
     p.file_bytes_done = cat->prog_file_bytes;
     p.file_bytes_total = cat->prog_file_total;
     p.done = done;
@@ -467,6 +470,8 @@ void bd_progress_skip(bd_catalog *cat, int64_t bytes)
 {
     cat->prog_bytes_total -= bytes > 0 ? bytes : 0;
     if (cat->prog_bytes_total < cat->prog_bytes) cat->prog_bytes_total = cat->prog_bytes;
+    /* Nor is it a file the count waits for (fix check 0.24.0, U83). */
+    if (cat->prog_files_total > cat->prog_files) cat->prog_files_total--;
 }
 
 void bd_report(bd_catalog *cat, int64_t files_done, const char *current, int force)

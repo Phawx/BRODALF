@@ -113,6 +113,19 @@ if i < 0 or j < 0 or j < i:
     bad("U36: cut_check forgets the cut before what it left on a drive is saved")
 has(cc, "if (!bd_catalog_read_only(g_cat) && bd_catalog_unsaved(g_cat)) {", "cut_check", "U36")
 
+# U83: the bar's count and percent leave out files known not to fit (the
+# engine's progress: cli_fixes_024d.py U83); Stop says what is not copied
+# yet beside what was, in the window's languages.
+has(main, 'say(j, TN(left, L" %lld file is not copied yet.", L" %lld files are not copied yet."), (long long)left);',
+    "the stopped backup's line", "U83")
+has(main, "left += pv.files_to_copy;", "the stopped backup's line", "U83")
+for po in ("de", "es"):
+    text = read("gui", "lang", po + ".po")
+    m = re.search(r'msgid " %lld file is not copied yet\."\nmsgid_plural " %lld files are not copied yet\."\n'
+                  r'msgstr\[0\] "(.+)"\nmsgstr\[1\] "(.+)"', text)
+    if not m:
+        bad("U83: gui/lang/%s.po does not translate the not-copied count" % po)
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

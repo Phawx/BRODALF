@@ -6580,10 +6580,28 @@ static DWORD WINAPI worker(LPVOID arg)
             copied = 0;
             for (int i = 0; i < j->n_many && i < 16; i++) copied += j->many_copied[i];
         }
-        swprintf(j->summary, SUMMARY_LEN,
-                 TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
-                    L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
-                 (long long)copied);
+        /* And what is not copied yet, as the preview counts it now, as the
+         * command line says it (fix check 0.24.0, U83). */
+        int64_t left = 0;
+        int known = 0;
+        for (int i = 0; i < (j->n_many ? j->n_many : 1) && i < 16; i++) {
+            int64_t id = j->n_many ? j->many[i] : j->copied_to;
+            bd_backup_preview_info pv;
+            if (id > 0 && bd_backup_preview(g_cat, id, 0, &pv) == BD_OK) {
+                left += pv.files_to_copy;
+                known = 1;
+            }
+        }
+        if (known && left > 0) {
+            swprintf(j->summary, SUMMARY_LEN, TN(copied, L"Stopped after %lld file was copied.", L"Stopped after %lld files were copied."),
+                     (long long)copied);
+            say(j, TN(left, L" %lld file is not copied yet.", L" %lld files are not copied yet."), (long long)left);
+            say(j, L" %ls", T(L"What was done until then is kept, and the next backup copies the rest."));
+        } else
+            swprintf(j->summary, SUMMARY_LEN,
+                     TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
+                        L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
+                     (long long)copied);
     } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
     } else if (s != BD_OK && j->id_damaged) {

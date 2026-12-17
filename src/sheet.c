@@ -376,6 +376,21 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     if (s == BD_OK && staged) {
+        /* Its name made to last too, before the catalog is saved with its
+         * key: a power cut must not leave the new key on no sheet at all,
+         * under any name. */
+        char *dir = bd_full_path(tmp);
+        char *cut = dir ? strrchr(dir, '/') : NULL;
+        char *back = dir ? strrchr(dir, '\\') : NULL;
+        if (back && (!cut || back > cut)) cut = back;
+        if (cut) cut[cut == dir || cut[-1] == ':' ? 1 : 0] = '\0';
+        int dir_bad = cut && bd_fsync_dir(dir) != 0;
+        free(dir);
+        if (dir_bad) {
+            bd_remove(tmp);
+            free(tmp);
+            return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
+        }
         *staged = tmp;
         return BD_OK;
     }

@@ -124,6 +124,7 @@ sectors and bit rot (the check's own tests do those); Windows's file
 systems and calls; the GUI's own order of work.
 """
 import argparse
+import glob
 import csv
 import hashlib
 import json
@@ -1192,7 +1193,7 @@ class DriveTestWrite(Scenario):
         must(self.cli, run, ["option", CAT, "reserve_mb", "0"])
 
     def cmd(self, base):
-        return ["drive-test", CAT, "drive", "write", "--yes"]
+        return ["drive-test", CAT, "drive", "write", "--yes", "--anyway"]
 
     def afterwards(self, case, base, ctx, bad):
         env = ctx.get("env")
@@ -1214,7 +1215,7 @@ class DriveTestRead(DriveTestWrite):
 
     def setup(self, run):
         super().setup(run)
-        must(self.cli, run, ["drive-test", CAT, "drive", "write", "--yes"],
+        must(self.cli, run, ["drive-test", CAT, "drive", "write", "--yes", "--anyway"],
              env={"LD_PRELOAD": self.shim, "CRASHFS_WATCH": os.path.join(run, "drive"),
                   "CRASHFS_FREE_BYTES": str(self.free_bytes)})
 
@@ -1363,13 +1364,26 @@ class RecoveryKey(PassphraseScenario):
                     return p
         return None
 
+    def staged_holding(self, base, key):
+        """A sheet written whole under its temporary name and not yet given
+        its own: since 0.24.0 (full pass, U200) the catalog is saved with
+        the new key, marked as never shown, before the sheet gets its name,
+        so a cut there leaves the key whole in that file, and the next
+        recovery-key makes a new one without asking."""
+        for p in self.sheets(base):
+            for q in glob.glob(os.path.join(base, p) + "*.brodalf-tmp"):
+                data = open(q, "rb").read()
+                if key.encode() in data and data.endswith(b"</html>\n"):
+                    return q
+        return None
+
     def opens(self, case, base, ctx, bad):
         if not super().opens(case, base, ctx, bad):
             return False
         ok = [k for k in self.keys(case, ctx) if self.opens_key(case, base, k)]
         if len(ok) != 1:
             bad.append("the catalog opens with %d of the recovery keys" % len(ok))
-        elif ok[0] != self.key0 and not self.sheet_holding(base, ok[0]):
+        elif ok[0] != self.key0 and not self.sheet_holding(base, ok[0]) and not self.staged_holding(base, ok[0]):
             bad.append("the catalog opens with a new recovery key, but no sheet holding it is there, whole")
         drive_gets_in(case, base, [({}, [])], bad)
         return True

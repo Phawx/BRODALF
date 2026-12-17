@@ -297,7 +297,9 @@ static int rename_noreplace_now(const char *a, const char *b)
 {
     /* link() fails if the target exists, which gives no-replace semantics
      * on filesystems that support hard links; fall back to a check. */
-    if (link(a, b) == 0) return unlink(a) == 0 ? 0 : -1;
+    /* The old name already gone is fine: opening the database removes
+     * BRODALF's own second name a cut left (drop_own_second_names). */
+    if (link(a, b) == 0) return unlink(a) == 0 || errno == ENOENT ? 0 : -1;
     if (errno == EEXIST) return -1;
     struct stat sb;
     if (lstat(b, &sb) == 0) {

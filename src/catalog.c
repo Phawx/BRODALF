@@ -1856,6 +1856,22 @@ static char *link_followed(const char *path)
 
 static bd_status open_with_secret_at(const char *path, const char *secret, int recovery, bd_catalog **out);
 
+/* On Linux and macOS a file is given its name, never over another, by a
+ * second name (link) and then the first one removed: a power cut or a
+ * crash between the two leaves the database with BRODALF's own save or
+ * recovery file as its second name. That name, and only that, is removed
+ * here; the database keeps its own. */
+static void drop_own_second_names(const char *at)
+{
+    static const char *const ends[] = {".saving", ".recovering", ".recovering" BD_TMP_MARKER};
+    for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]) + 9; i++) {
+        char *name = i < 3 ? bd_sprintf("%s%s", at, ends[i]) : bd_sprintf("%s.recovering.%d" BD_TMP_MARKER, at, (int)(i - 2));
+        if (!name) return;
+        if (bd_same_file(at, name) == 1) bd_remove(name);
+        free(name);
+    }
+}
+
 /* A database reached by a link is opened where the link leads, so its
  * lock, its marker of jobs and its saves are the real file's: the link
  * stays a link, and a command by another name finds it in use. One with a
@@ -1869,6 +1885,7 @@ static bd_status open_with_secret(const char *path, const char *secret, int reco
     g_open_errno = 0;
     char *real = link_followed(path);
     const char *at = real ? real : path;
+    if (bd_file_names(at) > 1) drop_own_second_names(at);
     if (bd_file_names(at) > 1) {
         snprintf(g_open_error, sizeof(g_open_error),
                  "%s has a second name (a hard link): a save would give each name a database of its own. Copy it to a "

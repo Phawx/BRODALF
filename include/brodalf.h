@@ -1369,6 +1369,14 @@ typedef struct {
 } bd_backup_fit_info;
 bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out);
 
+/* Which of the files a backup to the drive copies will not be copied:
+ * fn gets the node id of each that does not fit (over 1: past an extra
+ * place's limit, 0: no room, or too big for its file system), as
+ * bd_backup_fit and bd_place_status_get count them, so `pending` can
+ * mark them (critique 0.23.0, U61). fn returning non-zero stops it. */
+typedef int (*bd_wont_fit_fn)(void *ctx, int64_t node_id, int over);
+bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_wont_fit_fn fn, void *ctx);
+
 /* The mass-change check of bd_backup_preview over every drive at once: of
  * the files the drives hold, how many changed or are gone since (*mass: a
  * quarter or more, of at least 50). A scan runs it to warn before any
@@ -2281,6 +2289,9 @@ typedef struct {
     int64_t keep_free_bytes;                /* kept free there for BRODALF's own next files */
 } bd_place_status;
 bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status *out);
+/* The same, and fn gets the node id of each starred file past the limit
+ * (over 1; bd_backup_wont_fit). */
+bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_status *out, bd_wont_fit_fn fn, void *ctx);
 
 /* ---- Encrypting chosen folders ------------------------------------------ */
 

@@ -6400,9 +6400,50 @@ static int print_place(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* The files of a `pending` list a backup to the drive will not copy, by
+ * node id, and whether past an extra place's limit (critique 0.23.0, U61). */
+typedef struct { int64_t id; int over; } wont_one;
+typedef struct { wont_one *v; size_t n, cap; } wont_list;
+
+static int wont_add(void *ctx, int64_t node_id, int over)
+{
+    wont_list *w = ctx;
+    if (w->n == w->cap) {
+        size_t cap = w->cap ? w->cap * 2 : 64;
+        wont_one *grown = realloc(w->v, cap * sizeof(*grown));
+        if (!grown) return 1;
+        w->v = grown;
+        w->cap = cap;
+    }
+    w->v[w->n].id = node_id;
+    w->v[w->n].over = over;
+    w->n++;
+    return 0;
+}
+
+static int wont_cmp(const void *a, const void *b)
+{
+    const wont_one *x = a, *y = b;
+    if (x->id != y->id) return x->id < y->id ? -1 : 1;
+    return y->over - x->over; /* past the limit before no room, for the same file */
+}
+
+/* 0 copied; 1 will not fit; 2 past the limit. */
+static int wont_why(const wont_list *w, int64_t node_id)
+{
+    if (!w || !w->n) return 0;
+    size_t lo = 0, hi = w->n;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (w->v[mid].id < node_id) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < w->n && w->v[lo].id == node_id ? (w->v[lo].over ? 2 : 1) : 0;
+}
+
 static int print_pending(void *ctx, const bd_pending_info *p)
 {
-    (void)ctx;
+    int why = wont_why(ctx, p->node_id);
     char size[32];
     human_bytes(p->size, size, sizeof(size));
     if (g_json) {
@@ -6416,12 +6457,15 @@ static int print_pending(void *ctx, const bd_pending_info *p)
         j_bool("new", p->is_new);
         j_bool("starred", p->starred);
         j_bool("encrypt", p->encrypt);
+        j_bool("wont_fit", why == 1);
+        j_bool("over_limit", why == 2);
         J_END();
         return 0;
     }
-    printf("  %s/%s  %s, %d cop%s in %d place%s%s%s\n", p->source_name, p->rel_path, size, p->copies,
+    printf("  %s/%s  %s, %d cop%s in %d place%s%s%s%s\n", p->source_name, p->rel_path, size, p->copies,
            p->copies == 1 ? "y" : "ies", p->places, p->places == 1 ? "" : "s", p->starred ? ", starred" : "",
-           p->encrypt ? ", encrypted" : "");
+           p->encrypt ? ", encrypted" : "",
+           why == 2 ? ", over the limit: not copied" : why == 1 ? ", will not fit: not copied" : "");
     return 0;
 }
 
@@ -10535,7 +10579,14 @@ static int run(int argc, char **argv)
             if (g_json) { J_OBJ(NULL); J_ARR("files"); }
             else if (media_id) printf("The next backup to \"%s\" copies:\n", dl);
             else puts("Files short of the copies you want:");
-            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, print_pending, NULL, &total);
+            /* Each file that will not be copied is marked (U61). */
+            wont_list wont = {NULL, 0, 0};
+            if (media_id && (pv.files_wont_fit > 0 || pv.files_over_limit > 0)) {
+                bd_backup_wont_fit(cat, media_id, &pv, wont_add, &wont);
+                if (wont.n) qsort(wont.v, wont.n, sizeof(*wont.v), wont_cmp);
+            }
+            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, print_pending, &wont, &total);
+            free(wont.v);
             if (g_json) {
                 J_END_ARR();
                 j_int("total", total);

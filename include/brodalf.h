@@ -1844,7 +1844,8 @@ typedef struct {
      * it is plugged in. */
     const char *copies_on;
     const char *copies_on_plugged; /* those of them plugged in now, the same way */
-    const char *older_on;    /* files with no good copy of the current version: where an older one is; "" if none */
+    const char *older_on;    /* files with no good copy of the current version, or in BD_STATE_AVAILABLE_OLDER:
+                                where an older one is; "" if none */
     int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files the last scan found online-only (a cloud file not on this PC):
@@ -2282,6 +2283,10 @@ typedef struct {
     /* Found by the name it had before a scan found it moved or renamed
      * ("<root name>/<path>"), or NULL (U183). */
     const char *moved_from;
+    /* Files in BD_STATE_AVAILABLE_OLDER: the plugged-in drives holding a
+     * good copy of an older version than the one where names, as where
+     * is written; "" if none (U73). bd_restore_version restores it. */
+    const char *older_where;
 } bd_search_info;
 
 typedef int (*bd_search_fn)(void *ctx, const bd_search_info *info);

@@ -398,6 +398,24 @@ if want("U182"):
         bad("U182: not listed by path\n" + o)
 
 
+if want("U73"):
+    # "older version available" names the drive that holds the older
+    # version, apart from the drive of the version restore gives.
+    base, src, cat, (red, blue) = setup("u73", {"a.txt": "one"}, drives=("Red", "Blue"))
+    expect(0, "U73: back up to Red", "backup", cat, red)
+    write(os.path.join(src, "a.txt"), "two, longer")
+    expect(0, "U73: scan", "scan", cat)
+    expect(0, "U73: back up to Blue", "backup", cat, blue)
+    os.rename(blue, blue + ".away")
+    o, _ = expect(0, "U73: search", "search", cat, "a.txt", out="older version available on Red")
+    if "restore gives is on Blue" not in o:
+        bad("U73: the drive of the version restore gives is not named\n" + o)
+    o, _ = expect(0, "U73: search --json", "search", cat, "a.txt", "--json")
+    if '"older_version_on"' not in o or "Red" not in o:
+        bad("U73: JSON has no older_version_on\n" + o)
+    p, _ = expect(None, "U73: restore-plan", "restore-plan", cat, out="1. Blue")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

@@ -243,7 +243,9 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
             info.copies_on = sqlite3_column_type(q, 15) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 15);
             info.copies_on_plugged = sqlite3_column_type(q, 16) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 16);
             info.older_on = "";
-            if (!info.copies_on[0] && sqlite3_column_type(q, 17) != SQLITE_NULL) info.older_on = (const char *)sqlite3_column_text(q, 17);
+            /* Also when an older version is all a plugged-in drive holds (U73). */
+            if ((!info.copies_on[0] || info.state == BD_STATE_AVAILABLE_OLDER) && sqlite3_column_type(q, 17) != SQLITE_NULL)
+                info.older_on = (const char *)sqlite3_column_text(q, 17);
         } else {
             sqlite3_reset(agg);
             sqlite3_bind_int64(agg, 1, source_id);
@@ -1037,7 +1039,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
      * database as it stands and a save cannot start halfway. */
     sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
     if (mx) sqlite3_mutex_enter(mx);
-    sqlite3_stmt *q = NULL, *dir = NULL;
+    sqlite3_stmt *q = NULL, *dir = NULL, *older = NULL;
     bd_status st = BD_OK;
     if (!match_ready(cat)) {
         st = bd_fail_db(cat, "search");
@@ -1072,6 +1074,17 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         st = bd_fail_db(cat, "search");
         goto done;
     }
+    /* An older version on a drive plugged in, when the one a restore gives
+     * is not (U73): the drive "older version available" speaks of. */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT group_concat(w, '; ') FROM (SELECT DISTINCT " WHERE_TEXT " AS w FROM nodes n"
+                           " JOIN versions v ON v.node_id=n.id JOIN copies c ON c.version_id=v.id"
+                           " JOIN media m ON m.id=c.media_id JOIN temp.connected k ON k.media_id=m.id"
+                           " WHERE n.id=?1 AND c.state='ok' AND v.id<>" BD_SQL_RESTORE_VERSION("n") " ORDER BY 1)",
+                           -1, &older, NULL) != SQLITE_OK) {
+        st = bd_fail_db(cat, "search");
+        goto done;
+    }
     sqlite3_bind_text(q, 1, text, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 2, limit);
     int rc;
@@ -1087,12 +1100,18 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         info.mtime_ns = sqlite3_column_int64(q, 14);
         info.moved_from = (const char *)sqlite3_column_text(q, 15);
         int deleted = sqlite3_column_int(q, 7);
-        char *where = NULL;
+        char *where = NULL, *older_where = NULL;
         if (!info.is_dir) {
             info.size = sqlite3_column_int64(q, 6);
             info.state = file_state(deleted, sqlite3_column_int(q, 8), sqlite3_column_int(q, 9),
                                     sqlite3_column_int(q, 10), sqlite3_column_int(q, 11));
             where = bd_strdup(sqlite3_column_text(q, 12) ? (const char *)sqlite3_column_text(q, 12) : "");
+            if (info.state == BD_STATE_AVAILABLE_OLDER) {
+                sqlite3_reset(older);
+                sqlite3_bind_int64(older, 1, info.node_id);
+                if (sqlite3_step(older) == SQLITE_ROW && sqlite3_column_text(older, 0))
+                    older_where = bd_strdup((const char *)sqlite3_column_text(older, 0));
+            }
         } else {
             sqlite3_reset(dir);
             sqlite3_bind_int64(dir, 1, info.source_id);
@@ -1106,14 +1125,17 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             }
         }
         info.where = where ? where : "";
+        info.older_where = older_where ? older_where : "";
         int stop = fn(ctx, &info);
         free(where);
+        free(older_where);
         if (stop) break;
     }
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) st = bd_fail_db(cat, "search");
 done:
     sqlite3_finalize(q);
     sqlite3_finalize(dir);
+    sqlite3_finalize(older);
     if (mx) sqlite3_mutex_leave(mx);
     return st;
 }

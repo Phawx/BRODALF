@@ -7394,6 +7394,10 @@ static void add_where(wchar_t *text, size_t cap, const node_ref *r)
             swprintf(text + n, cap - n, T(L"   - copies on %ls (plugged in)"), r->copies_on);
         else
             swprintf(text + n, cap - n, T(L"   - copies on %ls (plugged in: %ls)"), r->copies_on, r->copies_plugged);
+        /* The drive "older version available" speaks of (U73). */
+        n = wcslen(text);
+        if (r->state == BD_STATE_AVAILABLE_OLDER && r->older_on && *r->older_on && n < cap)
+            swprintf(text + n, cap - n, T(L"   - an older version is on %ls"), r->older_on);
     } else if (r->older_on && *r->older_on && n < cap)
         swprintf(text + n, cap - n, T(L"   - an older version is on %ls"), r->older_on);
     n = wcslen(text);
@@ -20330,12 +20334,18 @@ static int search_cb(void *ctx, const bd_search_info *r)
      * remembered by when. */
     if (r->mtime_ns > 0) format_ns(r->mtime_ns, when, 64);
     if (!r->is_dir) format_bytes(r->size, size, 64);
-    const wchar_t *cells[HC_COUNT] = {shown, folder, short_state(r->state), when, size, where && *where ? where : T(L"(no copies)")};
+    /* The drive plugged in that holds the older version, apart from where
+     * the version Restore gives is (U73). */
+    wchar_t *older = r->older_where && r->older_where[0] ? widen(r->older_where) : NULL, both[1400];
+    if (older) swprintf(both, 1400, T(L"%ls (an older version: %ls)"), where && *where ? where : T(L"(no copies)"), older);
+    const wchar_t *cells[HC_COUNT] = {shown, folder, short_state(r->state), when, size,
+                                      older ? both : where && *where ? where : T(L"(no copies)")};
     lv_row(g_results, cells, HC_COUNT);
     free(name);
     free(src);
     free(rel);
     free(where);
+    free(older);
     return 0;
 }
 
@@ -20380,7 +20390,7 @@ typedef struct {
     int64_t node_id, source_id, size, mtime_ns;
     int is_dir;
     bd_node_state state;
-    char *source_name, *rel, *name, *where;
+    char *source_name, *rel, *name, *where, *older_where;
 } found_row;
 
 typedef struct search_run {
@@ -20403,6 +20413,7 @@ static void search_run_free(search_run *s)
         free(s->rows[i].rel);
         free(s->rows[i].name);
         free(s->rows[i].where);
+        free(s->rows[i].older_where);
     }
     free(s->rows);
     free(s->text);
@@ -20431,8 +20442,9 @@ static int search_keep_cb(void *ctx, const bd_search_info *r)
     f->rel = xstrdup(r->rel_path ? r->rel_path : "");
     f->name = xstrdup(r->name ? r->name : "");
     f->where = xstrdup(r->where ? r->where : "");
+    f->older_where = xstrdup(r->older_where ? r->older_where : "");
     s->n++;
-    if (!f->source_name || !f->rel || !f->name || !f->where) return 1;
+    if (!f->source_name || !f->rel || !f->name || !f->where || !f->older_where) return 1;
     return 0;
 }
 
@@ -20531,6 +20543,7 @@ static void search_done(search_run *s)
             info.size = f->size;
             info.state = f->state;
             info.where = f->where;
+            info.older_where = f->older_where;
             info.mtime_ns = f->mtime_ns;
             if (search_cb(NULL, &info)) break;
         }

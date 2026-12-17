@@ -3488,6 +3488,7 @@ static int print_search(void *ctx, const bd_search_info *r)
         j_str("state", bd_node_state_name(r->state));
         j_drive_names(g_list_cat, r->where, "; ", 1);
         if (r->moved_from) j_str("moved_from", r->moved_from);
+        if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
         J_END();
         return 0;
     }
@@ -3496,8 +3497,14 @@ static int print_search(void *ctx, const bd_search_info *r)
     if (!r->where[0] && !r->is_dir && retired_find(g_list_cat, 0, NULL, r->node_id, &rn)) retired_words(&rn, rw, sizeof(rw));
     char marked[2048];
     if (r->where[0]) mark_failed_test(r->where, marked, sizeof(marked));
-    printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
-           r->where[0] ? marked : rw[0] ? rw : "(no copies)");
+    /* The drive "older version available" speaks of, apart from the
+     * drives of the version a restore gives (U73). */
+    if (r->older_where && r->older_where[0])
+        printf("%s/%s  [older version available on %s: restore-version]  the version restore gives is on %s", r->source_name,
+               r->rel_path, r->older_where, r->where[0] ? marked : rw[0] ? rw : "no drive");
+    else
+        printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
+               r->where[0] ? marked : rw[0] ? rw : "(no copies)");
     /* Found by its old name (U183). */
     if (r->moved_from) printf("  (moved or renamed from %s)", r->moved_from);
     printf("\n");

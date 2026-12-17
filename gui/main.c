@@ -3454,7 +3454,7 @@ static int g_verdict_tone = TONE_NEUTRAL, g_verdict_glyph = GLYPH_INFO;
 static wchar_t g_verdict[400], g_verdict_sub[600];
 static int g_next_kind; /* NEXT_*: what the header's button does */
 static int64_t g_next_id;
-enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK };
+enum { NEXT_NONE, NEXT_ADD_ROOT, NEXT_ADD_DRIVE, NEXT_BACKUP, NEXT_RISK, NEXT_SCAN, NEXT_SHEET, NEXT_CHECK, NEXT_CHANGED };
 static int64_t g_job_ids[16]; /* the drives the running job writes to or reads */
 static int g_njob_ids;
 static RECT g_goal_link, g_add_drive_link;
@@ -24084,6 +24084,9 @@ static void header_refresh(void)
      * (critique 0.22.0, 3); what fits of what it would copy. */
     int64_t best_help = -1, best_fit = -1, best_fit_bytes = 0;
     wchar_t best_name[128] = L"", enc_name[128] = L"", unread_name[128] = L"", full_name[128] = L"";
+    /* A drive where many files changed at once waits for review (U118):
+     * the first such drive plugged in, and the files changed on it. */
+    int64_t mass_id = 0, mass_files = 0;
     if (f) {
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < f->dl.n; i++) {
@@ -24114,6 +24117,10 @@ static void header_refresh(void)
                 if (!d->secondary) {
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
+                    if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.mass_change && !mass_id) {
+                        mass_id = d->id;
+                        mass_files = g->pv.held_changed;
+                    }
                     /* A drive where nothing fits is no drive to back up to
                      * (critique 0.21.0, 2): it is named apart. */
                     if (d->connected && !d->lost_ms && !test_holds(d) && g->has_pv && g->pv.files_to_copy > 0 && g->pv.nothing_fits &&
@@ -24367,6 +24374,21 @@ static void header_refresh(void)
             size_t len = wcslen(g_verdict_sub);
             swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
                      count_str(none, cn));
+        }
+        if (mass_id) {
+            /* Many files changed at once: the files are changed since their
+             * last backup, not without a copy, and the step is to look at
+             * them, not to back them up (U118). */
+            wchar_t mc[COUNT_CAP];
+            count_str(mass_files, mc);
+            swprintf(g_verdict_sub, 600,
+                     TN(mass_files, L"%ls file changed or was deleted since its last backup, at once with many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version.",
+                        L"%ls files changed or were deleted since their last backup, all at once; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."),
+                     mc);
+            swprintf(btn, 200, L"%ls", T(L"Review the changed files..."));
+            g_next_kind = NEXT_CHANGED;
+            g_next_id = mass_id;
+            swprintf(g_verdict, 400, L"%ls", T(L"Many files changed at once"));
         }
         if (f->risk.roots_not_scanned > 0) {
             size_t len = wcslen(g_verdict_sub);
@@ -25213,8 +25235,16 @@ static int warn_visible_count(void)
     return n;
 }
 
-/* How many warnings show before "N more warnings". */
-static int warn_lim(void) { return g_warn_fold ? 0 : g_hd_compact ? 1 : 2; }
+/* How many warnings show before "N more warnings". A red one is never
+ * folded away (U195): red ones come first and all show. */
+static int warn_lim(void)
+{
+    int lim = g_warn_fold ? 0 : g_hd_compact ? 1 : 2, bad = 0;
+    for (int i = 0; i < g_nwarn; i++)
+        if (g_warns[i].tone == TONE_BAD && !warn_is_hidden(g_warns[i].key)) bad++;
+    if (bad > WARN_SHOWN) bad = WARN_SHOWN;
+    return bad > lim ? bad : lim;
+}
 
 static int warn_height(void)
 {
@@ -26516,6 +26546,9 @@ static void header_next(void)
     case NEXT_SCAN: enqueue(new_job(JOB_SCAN)); break;
     case NEXT_SHEET: cmd_sheet(1); break;
     case NEXT_CHECK: check_drive(g_next_id); break;
+    case NEXT_CHANGED:
+        if (show_changed(g_next_id)) back_up_changes(g_next_id);
+        break;
     }
 }
 

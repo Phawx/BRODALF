@@ -115,6 +115,23 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
  * to try the next older one when the newest will not open. */
 bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, void *ctx);
 
+/* How the catalog copy at path stands to the open catalog cat (a copy of
+ * the same database, read with its key), by the saves each remembers: 1
+ * the same save, or one the open one was saved from; 2 saved later, from
+ * the open one; 0 another line of the database: a copy of it used apart
+ * (for example the database as it was before it was recovered from an
+ * older copy); -1 it cannot be told (unreadable or too old), -2 it is
+ * encrypted and cat is locked (bd_catalog_unlock first). Its
+ * own revision and save time (0 when it does not say) in *revision and
+ * *saved_ms. */
+int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms);
+/* A copy of the database (revision, the copy file's modified time) found
+ * damaged when recovering from it: kept in the database, so a drive's
+ * newest copy is taken to be the one before it (bd_media_catalog_compare)
+ * and no hint sends the user back to it. Saved with the next save. */
+void bd_catalog_copy_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
+int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
+
 /* One copy file given by itself (recover from a copy): its revision from
  * its name as bd_find_catalog_revisions reads it (-1 when the name is not
  * a copy's), and its modified time. BD_ERR_NOT_FOUND when there is no file
@@ -736,6 +753,11 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
  * listing it. BD_ERR_NOT_FOUND if it is not listed. To get the good
  * contents back instead, restore the file. */
 bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id);
+/* The good copy was put back at path, where the file listed as damaged
+ * (node_id) is: read it, and when it holds the version on record, stop
+ * listing it. BD_ERR_NOT_FOUND if it is not listed, BD_ERR_INVALID if the
+ * file there is not that version (critique 0.23.0, U44). */
+bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path);
 
 /* ---- Files in use ------------------------------------------------------ */
 
@@ -1603,6 +1625,22 @@ bd_status bd_media_id_rewrite(bd_catalog *cat, int64_t media_id, const char *roo
  * nothing. */
 int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id);
 
+/* The version of a file a restore brings back now (its id; 0 none or on
+ * error): the current one if it can be restored from, else the one current
+ * most recently that can. *order_unknown (if given): 1 when that is only the
+ * highest-numbered of two or more earlier versions whose order is not known,
+ * as in a database kept by a BRODALF before 0.23.0. */
+int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unknown);
+
+/* The drives marked lost or broken, not plugged in now, that hold a good
+ * copy of a file: of node node_id, or (node_id 0) of any file under
+ * rel_prefix ("" or NULL: all) in source_id (0: every root). fn gets each
+ * drive's name and why it was marked: "lost" or "broken". What a restore
+ * counts in files_retired waits on these (full pass 0.23.0, U29). */
+typedef int (*bd_retired_fn)(void *ctx, const char *label, const char *why);
+bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
+                                  void *ctx);
+
 typedef struct {
     int64_t files_restored;
     int64_t files_offline;    /* copies exist but no drive holding one is connected */
@@ -1618,6 +1656,13 @@ typedef struct {
                                  "name (restored 2026-11-27).ext" (bd_restore_opts.keep_both); the log names each one */
     int64_t files_cannot_write; /* of files_failed: could not be written where they go (no permission there, too big
                                    for that disk's file system...); the log says why. No other drive is tried for them */
+    int64_t files_retired;    /* of files_offline: good copies only on drives marked lost or broken (and not plugged
+                                 in); bd_list_retired_holding names them */
+    int64_t files_link;       /* left alone: a folder on the way to where they go, inside the folder restored into, is
+                                 a link or junction to somewhere else, or a file is where that folder must go;
+                                 nothing is written through it. The log names each one */
+    int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest
+                                   were never backed up (U71) */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:
@@ -1719,6 +1764,7 @@ typedef struct {
     int64_t bytes;
     int64_t files_sealed;  /* of files, those that need the passphrase, which is not
                             * entered: no copy that needs none is planned for them */
+    int test_failed;       /* it failed the drive test: planned only for what no other drive holds */
 } bd_restore_step;
 
 typedef int (*bd_restore_step_fn)(void *ctx, const bd_restore_step *step);
@@ -1739,6 +1785,8 @@ typedef struct {
                                  listed, or with keep_both restored beside it */
     int64_t files_checked;    /* already there: this restore compared it by checksum before, and its size and
                                  modified time are the same since */
+    int64_t files_retired;    /* of files_no_copy: good copies only on drives marked lost or broken (and not plugged
+                                 in); bd_list_retired_holding names them */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);
@@ -1853,7 +1901,8 @@ typedef struct {
      * it is plugged in. */
     const char *copies_on;
     const char *copies_on_plugged; /* those of them plugged in now, the same way */
-    const char *older_on;    /* files with no good copy of the current version: where an older one is; "" if none */
+    const char *older_on;    /* files with no good copy of the current version, or in BD_STATE_AVAILABLE_OLDER:
+                                where an older one is; "" if none */
     int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
     /* Files the last scan found online-only (a cloud file not on this PC):
@@ -1890,6 +1939,7 @@ typedef struct {
     int media_lost;          /* that drive was marked lost or broken: the copy no longer counts */
     int read_back;           /* the copy has been read back from the drive and its checksum found right
                                 since it was written; 0: not yet (bd_media_verify_unread reads those) */
+    int test_failed;         /* that drive failed the drive test: its copies do not count, and are read last */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings
@@ -2222,7 +2272,20 @@ typedef struct {
     int64_t copies_wiped;
     int64_t wiped_ms;           /* when it was last set up again as wiped; 0 never. last_check_ms
                                    counts only checks since then */
+    /* Of copies_bad, not of copies_wiped: copies of older versions or of
+     * deleted files, which no backup writes again (only the files as they
+     * are now are backed up), and of those, the ones whose version has a
+     * good copy on another drive that counts. Copies the user accepted
+     * (bd_media_accept_old_bad) are in neither, nor in copies_bad. */
+    int64_t copies_bad_old;
+    int64_t copies_bad_old_elsewhere;
 } bd_media_status;
+
+/* The damaged or missing copies of older versions (or of deleted files) on
+ * the drive, which no backup writes again: no longer listed as a problem
+ * (bd_media_status.copies_bad). The copies stay as they are on the drive
+ * and in the database. *accepted: how many (may be NULL). */
+bd_status bd_media_accept_old_bad(bd_catalog *cat, int64_t media_id, int64_t *accepted);
 
 bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out);
 
@@ -2286,6 +2349,10 @@ typedef struct {
     /* Found by the name it had before a scan found it moved or renamed
      * ("<root name>/<path>"), or NULL (U183). */
     const char *moved_from;
+    /* Files in BD_STATE_AVAILABLE_OLDER: the plugged-in drives holding a
+     * good copy of an older version than the one where names, as where
+     * is written; "" if none (U73). bd_restore_version restores it. */
+    const char *older_where;
 } bd_search_info;
 
 typedef int (*bd_search_fn)(void *ctx, const bd_search_info *info);

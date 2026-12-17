@@ -208,6 +208,13 @@ char **bd_root_candidates(const char *path, const char *home, unsigned drives, i
         int own = toupper((unsigned char)path[0]) - 'A';
         for (int i = 2; i < 26; i++)
             if ((drives & (1u << i)) && i != own) list_add(&l, bd_sprintf("%c:%s", 'A' + i, path[2] ? path + 2 : "\\"), path, win);
+        /* Its drive is gone: a folder of the same name in this user's home
+         * folder, where a restore offers to put it (U140). */
+        size_t end = strlen(path), start;
+        while (end > 2 && is_sep(path[end - 1])) end--;
+        for (start = end; start > 2 && !is_sep(path[start - 1]); start--) {}
+        if (!(drives & (1u << own)) && home && hl > 0 && end > start)
+            list_add(&l, bd_sprintf("%.*s\\%.*s", (int)hl, home, (int)(end - start), path + start), path, win);
     }
     if (!l.v && !l.failed) {
         l.v = malloc(sizeof(*l.v));
@@ -592,6 +599,23 @@ static int folders_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return BD_WALK_SKIP;
 }
 
+/* The database id a folder of copies is for: its name, or the id it
+ * starts with when it was copied or renamed by hand ("<id> - Copy",
+ * "<id>.old"), so one database is not taken for two (U226). out holds 37. */
+static const char *folder_id(const char *name, char *out)
+{
+    size_t n = strlen(name);
+    if (n <= 36) return name;
+    for (size_t k = 0; k < 36; k++) {
+        char c = name[k];
+        int dash = k == 8 || k == 13 || k == 18 || k == 23;
+        if (dash ? c != '-' : !isxdigit((unsigned char)c)) return name;
+    }
+    memcpy(out, name, 36);
+    out[36] = '\0';
+    return out;
+}
+
 /* fn for each subfolder of dir that holds a copy. Found count, or -1 if fn stopped. */
 static int report_subfolders(const char *dir, bd_catalog_copy_fn fn, void *ctx)
 {
@@ -600,7 +624,8 @@ static int report_subfolders(const char *dir, bd_catalog_copy_fn fn, void *ctx)
     int found = 0;
     for (size_t i = 0; i < l.n; i++) {
         char *sub = found >= 0 ? bd_path_join(dir, l.names[i]) : NULL;
-        int r = sub ? report_folder(sub, l.names[i], fn, ctx) : 0;
+        char idbuf[37];
+        int r = sub ? report_folder(sub, folder_id(l.names[i], idbuf), fn, ctx) : 0;
         if (r < 0) found = -1;
         else if (found >= 0) found += r;
         free(sub);
@@ -715,7 +740,8 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
     while (len > 0 && (name[len - 1] == '/' || name[len - 1] == '\\')) name[--len] = '\0';
     const char *last = name;
     for (const char *p = name; *p; p++) if (*p == '/' || *p == '\\') last = p + 1;
-    int r = report_folder(dir, *last ? last : name, fn, ctx);
+    char idbuf[37];
+    int r = report_folder(dir, folder_id(*last ? last : name, idbuf), fn, ctx);
     free(name);
     if (r) return BD_OK;
     char *sub = bd_path_join(dir, "BRODALF");

@@ -4521,6 +4521,33 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
     return BD_OK;
 }
 
+bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT v.hash FROM damaged_files d JOIN versions v ON v.id=d.version_id WHERE d.node_id=?", -1, &q,
+                           NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read a damaged file's version");
+    sqlite3_bind_int64(q, 1, node_id);
+    if (sqlite3_step(q) != SQLITE_ROW) {
+        sqlite3_finalize(q);
+        return bd_fail(cat, BD_ERR_NOT_FOUND, "that file is not listed as damaged");
+    }
+    char want[BD_HASH_HEX_LEN + 1], have[BD_HASH_HEX_LEN + 1];
+    snprintf(want, sizeof(want), "%s", (const char *)sqlite3_column_text(q, 0));
+    sqlite3_finalize(q);
+    if (bd_hash_file(path, NULL, have, NULL) != 0 || strcmp(have, want) != 0)
+        return bd_fail(cat, BD_ERR_INVALID, "%s does not hold the good copy", path);
+    sqlite3_stmt *d;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM damaged_files WHERE node_id=?", -1, &d, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "stop listing a damaged file");
+    sqlite3_bind_int64(d, 1, node_id);
+    int ok = sqlite3_step(d) == SQLITE_DONE;
+    sqlite3_finalize(d);
+    if (!ok) return bd_fail_db(cat, "stop listing a damaged file");
+    bd_catalog_mark_changed(cat);
+    return BD_OK;
+}
+
 bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id)
 {
     /* The user says the file as it is now is right: record it as a new

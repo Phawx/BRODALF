@@ -404,6 +404,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023d.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d
                              $<TARGET_FILE:kill_at_rename> $<TARGET_FILE:fail_io> $<TARGET_FILE:brodalf-cli-hw>)
+            # Family F of the 0.23.0 full pass: restore and recover.
+            add_test(NAME cli_fixes_023f
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023f.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023f
+                             --fixture=$<TARGET_FILE:cli_fixture>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

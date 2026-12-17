@@ -374,11 +374,13 @@ static void test_temp_named_files(void)
     CHECK(holds(at("tn/out2/Docs/report.txt"), "the report"));
 
     /* Where a restore cannot write (a file where its folder goes), it
-     * tries a new file there: the user's of that name is left whole. */
+     * tries a new file there: the user's of that name is left whole.
+     * The files under the folder are left alone, said once (U129). */
     write_file(at("tn/out3/Docs"), "a file where the folder would go");
     write_file(at("tn/out3/brodalf-write-test.brodalf-tmp"), "the user's, again");
     bd_restore(cat, src, "", at("tn/out3"), &rs, quiet, NULL);
-    CHECK(rs.files_restored == 0 && rs.files_failed > 0);
+    CHECK(rs.files_restored == 0 && rs.files_link > 0);
+    CHECK(holds(at("tn/out3/Docs"), "a file where the folder would go"));
     CHECK(holds(at("tn/out3/brodalf-write-test.brodalf-tmp"), "the user's, again"));
     CHECK(!exists(at("tn/out3/brodalf-write-test.1.brodalf-tmp")));
     bd_catalog_close(cat);

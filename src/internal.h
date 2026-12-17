@@ -319,6 +319,9 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
  * extra places included. */
 #define BD_SQL_USABLE(c) \
     "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" c ".media_id AND rm.retired_ms IS NOT NULL)"
+/* SQL: the drive with id m failed the drive test: it holds less than it
+ * says, so its copies are read last (critique 0.23.0, U113). */
+#define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"
 /* SQL: version vid can be restored from: it has a good copy on a drive not
  * marked lost or broken, or on one plugged in now. */
 #define BD_SQL_RESTORABLE(vid)                                                                         \
@@ -340,6 +343,14 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
     "(CASE WHEN " BD_SQL_RESTORABLE(n ".current_version_id") " THEN " n ".current_version_id ELSE"       \
     " COALESCE((SELECT ov.id FROM versions ov WHERE ov.node_id=" n ".id AND " BD_SQL_RESTORABLE("ov.id") \
     "  ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " n ".current_version_id) END)"
+/* SQL: version v of node n is one of two or more restorable earlier
+ * versions none of which was seen current since current_seq was kept (a
+ * database from before 0.23.0): which of them was current last is not
+ * known, and the one taken is only the highest-numbered (critique 0.23.0,
+ * U40). */
+#define BD_SQL_ORDER_UNKNOWN(v, n)                                                                       \
+    "(" v ".current_seq IS NULL AND EXISTS(SELECT 1 FROM versions uv WHERE uv.node_id=" n ".id AND uv.id<>" v ".id" \
+    " AND uv.id IS NOT " n ".current_version_id AND uv.current_seq IS NULL AND " BD_SQL_RESTORABLE("uv.id") "))"
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \

@@ -979,6 +979,13 @@ static void test_root_candidates(void)
     v = bd_root_candidates("D:\\", NULL, 1u << 5, 1);
     CHECK(list_len(v) == 1 && strcmp(v[0], "F:\\") == 0);
     list_free(v);
+    /* A drive that is gone: the folder of that name in the home folder (U140). */
+    v = bd_root_candidates("D:\\Videos", "C:\\Users\\anna", 1u << 2, 1);
+    CHECK(list_len(v) == 2 && listed(v, "C:\\Videos") && listed(v, "C:\\Users\\anna\\Videos"));
+    list_free(v);
+    v = bd_root_candidates("D:\\Videos", "C:\\Users\\anna", (1u << 2) | (1u << 3), 1);
+    CHECK(list_len(v) == 1 && listed(v, "C:\\Videos"));
+    list_free(v);
     v = bd_root_candidates("/home/alex/Pictures/2024", "/home/sam", 0, 0);
     CHECK(list_len(v) == 1 && strcmp(v[0], "/home/sam/Pictures/2024") == 0);
     list_free(v);

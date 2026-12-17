@@ -161,6 +161,50 @@ if want("U183"):
     expect(1, "U183: restore --path by the old name", "restore", cat, os.path.join(base, "out"), "--path",
            "R/work/b/hist.txt", err="was moved or renamed on 20")
 
+# ---- U130: tree and search go by the version a restore gives -----------------
+if want("U130"):
+    files = {"d/w%d.txt" % i: "one %d" % i for i in range(3)}
+    files.update({"d/o%d.txt" % i: "one %d" % i for i in range(2)})
+    files.update({"d/k%d.txt" % i: "keep %d" % i for i in range(2)})
+    base, src, cat, (blue, green) = setup("u130", files, drives=("Blue", "Green"))
+    expect(0, "U130: back up to Blue", "backup", cat, blue)
+    # w*: changed and backed up to Green, then changed again: a restore
+    # waits for Green. o*: changed and never backed up: a restore gives
+    # the older version from Blue. k*: unchanged.
+    for i in range(3):
+        write(os.path.join(src, "d/w%d.txt" % i), "two %d" % i)
+    expect(0, "U130: back up to Green", "backup", cat, green, "--scan")
+    for i in range(3):
+        write(os.path.join(src, "d/w%d.txt" % i), "three %d" % i)
+    for i in range(2):
+        write(os.path.join(src, "d/o%d.txt" % i), "two %d" % i)
+    expect(0, "U130: scan", "scan", cat)
+    os.rename(green, green + "-away")
+    o, _ = expect(None, "U130: tree --json", "tree", cat, "--json")
+    tree = json.loads(o)[0]
+    states = {}
+    for d in tree["children"]:
+        for f in d["children"]:
+            states[f["name"]] = f["state"]
+        dir_avail = d["files_available"]
+    expect(None, "U130: restore", "restore", cat, os.path.join(base, "out"))
+    got = set(os.listdir(os.path.join(base, "out", "d"))) if os.path.isdir(os.path.join(base, "out", "d")) else set()
+    for name, st in sorted(states.items()):
+        avail = st in ("available", "older version available")
+        if avail != (name in got):
+            bad("U130: %s is %r in the tree, and restore %s it" % (name, st, "gives" if name in got else "does not give"))
+    if dir_avail != len(got):
+        bad("U130: the folder says %d available, restore gave %d" % (dir_avail, len(got)))
+    if tree["files_available"] != len(got):
+        bad("U130: the root says %d available, restore gave %d" % (tree["files_available"], len(got)))
+    o, _ = expect(None, "U130: search --json", "search", cat, "txt", "--json")
+    for r in json.loads(o):
+        name = r["path"].split("/")[-1]
+        avail = r["state"] in ("available", "older version available")
+        if avail != (name in got):
+            bad("U130: search calls %s %r" % (name, r["state"]))
+    expect(None, "U130: tree names Green for w0", "tree", cat, out="plug in Green")
+
 
 # ---- (new blocks above this line) ----
 if failures:

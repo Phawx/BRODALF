@@ -28,8 +28,20 @@
     "(NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok' AND " ON_DRIVE("c") ")" \
     " AND EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id WHERE v.node_id=n.id AND c.state='ok'" \
     "  AND (v.id=n.current_version_id OR NOT " ANY_COPY ")))"
-/* Only an older version is on a plugged-in drive (the folders' count). */
-#define OLDER_ONLY "(NOT " CUR_AVAILABLE " AND " ANY_AVAILABLE ")"
+/* The version a restore brings back (BD_SQL_RESTORE_VERSION) has a good
+ * copy on a plugged-in drive: a restore with the drives plugged in now
+ * gives it. A file whose newest backed-up version waits for a drive that
+ * is not plugged in is not available, even when an older version is on a
+ * plugged-in one (critique 0.23.0, U130). ANY_AVAILABLE first: most files
+ * have no copy plugged in at all, and that is quicker to tell. */
+#define RESTORE_AVAILABLE \
+    "(" ANY_AVAILABLE " AND EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id" \
+    " WHERE c.version_id=" BD_SQL_RESTORE_VERSION("n") " AND c.state='ok' AND " ON_DRIVE("c") "))"
+/* A restore gives an older version from a plugged-in drive: the newest
+ * was never backed up (the folders' count). */
+#define OLDER_ONLY "(NOT " CUR_AVAILABLE " AND " RESTORE_AVAILABLE ")"
+/* What a restore gives now: the newest version, or an older one. */
+#define RESTORE_NOW "(" CUR_AVAILABLE " OR " RESTORE_AVAILABLE ")"
 
 static bd_node_state file_state(int deleted, int cur_avail, int any_avail, int bad_connected, int any_copy, int place_only)
 {
@@ -132,7 +144,7 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.id, s.name, s.path,"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " CUR_AVAILABLE "),"
+                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " RESTORE_NOW "),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " ANY_COPY "),"
                            " (SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
                            "   JOIN media m ON m.id=c.media_id WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0"
@@ -159,8 +171,10 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.path = (const char *)sqlite3_column_text(q, 2);
         info.files_total = sqlite3_column_int64(q, 3);
         info.files_available = sqlite3_column_int64(q, 4);
-        info.state = folder_state(info.files_total, info.files_available, sqlite3_column_int64(q, 5),
-                                  sqlite3_column_int64(q, 14), sqlite3_column_int64(q, 15));
+        /* files_available: what a restore gives now; the state goes by the
+         * files whose newest version is plugged in (U130). */
+        info.state = folder_state(info.files_total, info.files_available - sqlite3_column_int64(q, 14),
+                                  sqlite3_column_int64(q, 5), sqlite3_column_int64(q, 14), sqlite3_column_int64(q, 15));
         if (info.state == BD_STATE_OFFLINE) info.offline_media_label = (const char *)sqlite3_column_text(q, 6);
         info.bytes_total = sqlite3_column_int64(q, 7);
         info.active = sqlite3_column_int(q, 8);
@@ -192,7 +206,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            "SELECT n.id, n.is_dir, n.name, n.rel_path, n.size, n.deleted,"
                            " COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0),"
                            " (SELECT COUNT(*) FROM versions WHERE node_id=n.id),"
-                           " " CUR_AVAILABLE ", " ANY_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
+                           " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
                            " COALESCE((SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.secondary=0 LIMIT 1),"
                            "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
@@ -222,7 +236,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
         goto done;
     }
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(" CUR_AVAILABLE "),0), COALESCE(SUM(" ANY_COPY "),0),"
+                           "SELECT COUNT(*), COALESCE(SUM(" RESTORE_NOW "),0), COALESCE(SUM(" ANY_COPY "),0),"
                            " COALESCE(SUM(" CUR_COPY "),0),"
                            " (SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
                            "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
@@ -289,7 +303,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                 place_only = sqlite3_column_int64(agg, 6);
             }
             info.state = deleted ? BD_STATE_DELETED
-                                 : folder_state(info.files_total, info.files_available, with_copy, older, place_only);
+                                 : folder_state(info.files_total, info.files_available - older, with_copy, older, place_only);
             if (info.state == BD_STATE_OFFLINE) info.offline_media_label = label_copy;
             drives_under(dq, source_id, info.rel_path, deleted, &all, &plugged);
             info.copies_on = all ? all : "";
@@ -1121,7 +1135,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
     if (sqlite3_prepare_v2(
             cat->db,
             "SELECT n.id, n.source_id, s.name, n.rel_path, n.name, n.is_dir, n.size, n.deleted,"
-            " " CUR_AVAILABLE ", " ANY_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
+            " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
             " (SELECT group_concat(w, '; ') FROM (SELECT DISTINCT " WHERE_TEXT " AS w FROM copies c JOIN media m ON m.id=c.media_id"
             "   WHERE c.version_id=" BD_SQL_RESTORE_VERSION("n") " AND c.state='ok' AND " NAMED_DRIVE " ORDER BY 1)),"
             " MAX(bd_match(n.rel_path, n.name, ?1),"
@@ -1181,7 +1195,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             info.state = file_state(deleted, sqlite3_column_int(q, 8), sqlite3_column_int(q, 9),
                                     sqlite3_column_int(q, 10), sqlite3_column_int(q, 11), sqlite3_column_int(q, 16));
             where = bd_strdup(sqlite3_column_text(q, 12) ? (const char *)sqlite3_column_text(q, 12) : "");
-            if (info.state == BD_STATE_AVAILABLE_OLDER) {
+            if (info.state == BD_STATE_OFFLINE) {
                 sqlite3_reset(older);
                 sqlite3_bind_int64(older, 1, info.node_id);
                 if (sqlite3_step(older) == SQLITE_ROW && sqlite3_column_text(older, 0))

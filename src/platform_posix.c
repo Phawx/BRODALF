@@ -388,6 +388,12 @@ int bd_same_file(const char *a, const char *b)
     return rc;
 }
 
+int bd_same_folder(const char *a, const char *b)
+{
+    /* st_dev tells two mounted disks apart, clones included. */
+    return bd_same_file(a, b);
+}
+
 FILE *bd_fopen_new(const char *path)
 {
     char *p = dup_native(path);

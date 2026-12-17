@@ -1468,6 +1468,9 @@ static int same_root(const char *a, const char *b)
     }
     free(fa);
     free(fb);
+    /* One folder by two paths (a link, a second mount): one place, not
+     * two disks (critique 0.23.0, U211). */
+    if (!same) same = bd_same_folder(a, b) == 1;
     return same;
 }
 

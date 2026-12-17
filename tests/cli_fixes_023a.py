@@ -466,6 +466,21 @@ if want("U105"):
     expect(0, "U105: and knows where it is now", "drives", db, out=m2)
     HW.clear()
 
+# ---- U211: one drive folder reached by two paths is one place ----------------------------------------
+if want("U211"):
+    db, base = fresh("u211")
+    k = folder(base, "kestrel")
+    disks(os.path.join(base, "src"), k)
+    expect(0, "U211: set up Kestrel", "drive", db, k, "Kestrel")
+    klink = os.path.join(base, "klink")
+    os.symlink(k, klink)
+    HW[klink] = HW[k]
+    expect(0, "U211: backup by the folder and a link to it", "backup", db, k, klink,
+           no_any=["at once", "copy of the other", "do not count"])
+    expect(None, "U211: the copies count", "drives", db, no_any=["do not count", "at once"], out="copies:    3")
+    expect(0, "U211: backup by the link alone", "backup", db, klink, no_any=["at once", "do not count"])
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

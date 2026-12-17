@@ -507,6 +507,31 @@ int bd_same_file(const char *a, const char *b)
     return va == vb && memcmp(ia, ib, 16) == 0;
 }
 
+/* The volume GUID path of the volume path is on ("\\?\Volume{...}\"), or
+ * "" when the system does not say (a share). */
+static void volume_guid_of(const char *path, wchar_t *out, DWORD cap)
+{
+    out[0] = 0;
+    wchar_t *w = to_wide(path);
+    if (!w) return;
+    wchar_t mount[MAX_PATH + 1];
+    if (GetVolumePathNameW(w, mount, MAX_PATH + 1) && !GetVolumeNameForVolumeMountPointW(mount, out, cap)) out[0] = 0;
+    free(w);
+}
+
+int bd_same_folder(const char *a, const char *b)
+{
+    int same = bd_same_file(a, b);
+    if (same != 1) return same;
+    wchar_t ga[64], gb[64];
+    volume_guid_of(a, ga, 64);
+    volume_guid_of(b, gb, 64);
+    /* A share or a drive the system names no volume for: as the file ID
+     * says, which tells a share of a local folder by its server's volume. */
+    if (!ga[0] || !gb[0]) return 1;
+    return _wcsicmp(ga, gb) == 0;
+}
+
 FILE *bd_fopen_new(const char *path)
 {
     t_in_use = 0;

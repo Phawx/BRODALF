@@ -1143,6 +1143,8 @@ bd_status bd_source_set_active(bd_catalog *cat, int64_t source_id, int active)
     sqlite3_finalize(u);
     if (rc != SQLITE_DONE) return bd_fail_db(cat, "change the backup root");
     if (sqlite3_changes(cat->db) == 0) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such backup root");
+    /* A stopped root's disk no longer keeps a drive's copies from counting. */
+    bd_refresh_uncounted(cat);
     return BD_OK;
 }
 

@@ -2893,7 +2893,7 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
     char disk[300] = "";
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT (SELECT COUNT(*) FROM (SELECT ?1 AS media_id) x WHERE " BD_SQL_COUNTS("x") "), " BD_SQL_DISK("?1"),
+                           "SELECT " BD_SQL_COUNTS_MEDIA("?1") ", " BD_SQL_DISK("?1"),
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out what fits on the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -2912,8 +2912,9 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
                            "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
                            "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
                            " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here, size FROM ("
-                           " SELECT n.id AS nid, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
+                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk, size FROM ("
+                           " SELECT n.id AS nid,"
+                           " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_MARKED("stars", "n") " AS star,"
                            " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
                            "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes,"

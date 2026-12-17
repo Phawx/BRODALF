@@ -570,9 +570,13 @@ void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;
 
 void bd_refresh_uncounted(bd_catalog *cat)
 {
-    bd_exec(cat, "DELETE FROM temp.uncounted;"
-                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT m.id, 1 FROM media m WHERE m.kind='drive'"
-                 " AND EXISTS(SELECT 1 FROM root_disks rd WHERE " BD_SQL_VOL_KEY("rd") "=" BD_SQL_DISK("m.id") ");"
+    /* A drive on a backup root's disk: only its copies of that root's
+     * files do not count, and a stopped root's disk is not looked at
+     * (critique 0.23.0, U10). */
+    bd_exec(cat, "DELETE FROM temp.uncounted; DELETE FROM temp.same_disk;"
+                 "INSERT OR IGNORE INTO temp.same_disk(media_id, source_id) SELECT m.id, rd.source_id FROM media m"
+                 " JOIN root_disks rd JOIN sources s ON s.id=rd.source_id AND s.active<>0 WHERE m.kind='drive'"
+                 " AND " BD_SQL_VOL_KEY("rd") "=" BD_SQL_DISK("m.id") ";"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT h.media_id, 2 FROM media_hardware h"
                  " WHERE h.health='failing';"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;"

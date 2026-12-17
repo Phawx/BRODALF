@@ -220,10 +220,18 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.path, n.rel_path, n.size, n.mtime_ns, n.deleted,"
                            " (SELECT COUNT(*) FROM versions v WHERE v.node_id=n.id),"
-                           " (SELECT COUNT(DISTINCT c.media_id) FROM copies c WHERE c.version_id=n.current_version_id"
-                           "   AND c.state='ok'),"
+                           /* Counted as at-risk counts them: by disk (two folders on one
+                            * disk are one), and only copies that count (not on a drive
+                            * marked lost or broken, failing, failed a test, on the
+                            * file's own disk, nor in an extra place); those that do
+                            * not count are still listed, and say so (critique 0.23.0,
+                            * U32). */
+                           " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=n.current_version_id"
+                           "   AND c.state='ok' AND " BD_SQL_COUNTS("c") "),"
                            " (SELECT group_concat(lbl, '; ') FROM (SELECT DISTINCT m.label ||"
-                           "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END AS lbl"
+                           "   CASE WHEN trim(COALESCE(m.location,''))<>'' THEN ' (' || trim(m.location) || ')' ELSE '' END ||"
+                           "   CASE WHEN m.secondary<>0 THEN ' (extra place)' WHEN NOT (" BD_SQL_COUNTS("c") ")"
+                           "    THEN ' (does not count)' ELSE '' END AS lbl"
                            "   FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label COLLATE NOCASE))"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.is_dir=0"

@@ -5184,7 +5184,7 @@ static void over_limit_note(int64_t files, int64_t bytes, int64_t limit, const w
 /* A backup to a drive whose copies do not count, because it is on the
  * same disk as the files or as another drive (UX review 5): it looks like
  * any other backup, so the summary says so. */
-typedef struct { int uncounted; char same[256]; } count_find;
+typedef struct { int uncounted, all_roots; char same[256], roots[256]; } count_find;
 
 static int count_find_cb(void *ctx, const bd_media_info *m)
 {
@@ -5194,7 +5194,9 @@ static int count_find_cb(void *ctx, const bd_media_info *m)
      * 0.21.0, 4). */
     if (m->lost_ms || strcmp(m->kind, "drive") != 0 || m->secondary) return 0;
     c->uncounted = m->uncounted;
+    c->all_roots = m->same_disk_all_roots;
     snprintf(c->same, sizeof(c->same), "%s", m->same_disk_as ? m->same_disk_as : "");
+    snprintf(c->roots, sizeof(c->roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
     return 0;
 }
 
@@ -5203,9 +5205,17 @@ static void say_not_counted(job *j, int64_t id)
     count_find c;
     memset(&c, 0, sizeof(c));
     if (bd_media_get(g_cat, id, 0, count_find_cb, &c) != BD_OK) return;
-    if (c.uncounted == 1)
+    if (c.uncounted == 1 && c.all_roots)
         say(j, L" %ls", T(L"These copies do not count as a backup: this drive is on the same disk as your files, so one disk "
                           L"failure would lose both. Use a drive on another disk."));
+    else if (c.uncounted == 1) {
+        /* Only the copies of the roots on its disk (critique 0.23.0, U10). */
+        wchar_t *roots = widen(c.roots);
+        say(j, T(L" Its copies of your files in %ls do not count as a backup: this drive is on the same disk as them, so one "
+                 L"disk failure would lose both. Its copies of other files count."),
+            roots ? roots : L"");
+        free(roots);
+    }
     else if (c.same[0]) {
         wchar_t *other = widen(c.same);
         say(j, T(L" This drive is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one."),
@@ -8137,6 +8147,8 @@ typedef struct {
     int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
     int64_t same_disk_id; /* its id (the one set up first), 0 none */
+    char same_disk_roots[256]; /* with uncounted 1: the backup roots on its disk (bd_media_info) */
+    int same_disk_all_roots;   /* 1: every backup root is there, so none of its copies count */
     bd_drive_hw hw;
 } drive_snap;
 
@@ -8178,6 +8190,8 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->encrypted = m->encrypted;
     d->hide_names = m->hide_names;
     d->uncounted = m->uncounted;
+    snprintf(d->same_disk_roots, sizeof(d->same_disk_roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
+    d->same_disk_all_roots = m->same_disk_all_roots;
     d->drive_test = m->drive_test;
     snprintf(d->same_disk, sizeof(d->same_disk), "%s", m->same_disk_as ? m->same_disk_as : "");
     d->same_disk_id = m->same_disk_id;
@@ -8677,7 +8691,17 @@ static void add_drive_lines(wtext *t, const drive_snap *d, const wchar_t *indent
 static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 {
     if (d->lost_ms || strcmp(d->kind, "drive") != 0) return NULL;
-    if (d->uncounted == 1) return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
+    if (d->uncounted == 1 && d->same_disk_all_roots)
+        return T(L"Its copies do not count: it is on the same disk as your files, so one disk failure would lose both.");
+    if (d->uncounted == 1) {
+        /* Only the copies of the roots on its disk (critique 0.23.0, U10). */
+        wchar_t *roots = widen(d->same_disk_roots);
+        swprintf(buf, n, T(L"Its copies of your files in %ls do not count: it is on the same disk as them, so one disk failure "
+                           L"would lose both. Its copies of other files count."),
+                 roots ? roots : L"");
+        free(roots);
+        return buf;
+    }
     if (d->uncounted == 3)
         return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. A check of "
                  L"every copy on it makes them count again.");

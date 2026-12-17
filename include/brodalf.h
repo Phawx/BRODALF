@@ -1908,7 +1908,9 @@ typedef struct {
     int hide_names;          /* file and folder names on it are hidden (BD_MEDIA_HIDE_NAMES) */
     /* Its copies do not count toward the copies you want: 1 it is on the
      * same physical disk as a backup root (a partition of the PC's own
-     * disk), so one disk failure would lose both; 2 its health data says
+     * disk), so one disk failure would lose both: its copies of that
+     * root's files do not count, those of other roots do (same_disk_roots);
+     * 2 its health data says
      * the disk is failing; 3 its ID turned up on another disk too, as when
      * it is cloned (bd_media_suspect), until a check of every copy on it;
      * 4 it failed a drive test: it holds less than it says (bd_drive_test_read).
@@ -1927,6 +1929,12 @@ typedef struct {
      * (no disk serial number, and never seen plugged in together): one
      * disk, or a disk and a sector-by-sector copy of it. */
     int same_disk_volume_only;
+    /* With uncounted 1: the backup roots (backed up, not stopped) on its
+     * disk, by name, ", " between them; its copies of their files do not
+     * count. same_disk_all_roots is 1 when that is every root, so none of
+     * its copies count. "" and 0 otherwise. */
+    const char *same_disk_roots;
+    int same_disk_all_roots;
     /* Its last drive test (bd_drive_test_get): BD_DRIVE_TEST_NONE,
      * _WAITING (test data on it waits to be read back), _PASSED, _FAILED. */
     int drive_test;

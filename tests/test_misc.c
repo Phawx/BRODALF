@@ -1150,7 +1150,9 @@ static void test_csv_paths(void)
     const char *csv = read_all(at("files.csv"));
     CHECK(csv != NULL);
     if (csv) {
-        CHECK(strstr(csv, "\"Disk 1/2 (shelf 2/3)\"") != NULL);
+        /* Here the drive is on the files' disk, so its copy is listed as
+         * one that does not count (critique 0.23.0, U32). */
+        CHECK(strstr(csv, "\"Disk 1/2 (shelf 2/3)") != NULL);
 #ifdef _WIN32
         CHECK(strstr(csv, "\"sub\\x.txt\"") != NULL);
 #else

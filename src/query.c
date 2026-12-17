@@ -505,14 +505,19 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " " BYTES_HELD ","                                                                                           \
     " m.secondary, COALESCE(m.limit_bytes,0), m.hide_names,"                                                      \
     " " OLDEST_UNREAD ","                                                                                        \
-    " COALESCE((SELECT u.why FROM temp.uncounted u WHERE u.media_id=m.id),0),"                                    \
+    " COALESCE((SELECT u.why FROM temp.uncounted u WHERE u.media_id=m.id),"                                       \
+    "  (SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id LIMIT 1),0),"                                       \
     " (SELECT o.label FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                              \
     " (SELECT CASE WHEN t.seed IS NOT NULL AND COALESCE(t.written_bytes,0)>0 THEN 'written' ELSE t.result END"    \
     "   FROM media_test t"                                                                                         \
     "   WHERE t.media_id=m.id),"                                                                                 \
     " " UNREAD ", " OLDEST_READ ","                                                                              \
     " (SELECT o.id FROM media o WHERE " SAME_DISK_OTHER " ORDER BY o.id LIMIT 1),"                                \
-    " " BD_SQL_DISK("m.id") " LIKE 'v:%'"                                                                        \
+    " " BD_SQL_DISK("m.id") " LIKE 'v:%',"                                                                       \
+    " (SELECT group_concat(name, ', ') FROM (SELECT s.name AS name FROM temp.same_disk sd JOIN sources s"           \
+    "   ON s.id=sd.source_id WHERE sd.media_id=m.id ORDER BY s.name COLLATE NOCASE)),"                             \
+    " NOT EXISTS(SELECT 1 FROM sources s WHERE s.active<>0 AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd"         \
+    "   WHERE sd.media_id=m.id AND sd.source_id=s.id))"                                                            \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -571,6 +576,8 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.same_disk_as = sqlite3_column_type(q, 42) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 42);
         info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
         info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 47);
+        info.same_disk_roots = sqlite3_column_type(q, 48) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 48);
+        info.same_disk_all_roots = info.same_disk_roots[0] && sqlite3_column_int(q, 49);
         const char *test = (const char *)sqlite3_column_text(q, 43);
         info.drive_test = !test ? BD_DRIVE_TEST_NONE
                           : !strcmp(test, "written") ? BD_DRIVE_TEST_WAITING

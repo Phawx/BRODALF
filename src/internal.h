@@ -222,12 +222,18 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * marked lost or broken (bd_media_mark_lost) or is an extra place for
  * starred files (a Dropbox folder, a share): those are a second line, not
  * one of the N full sets. */
+#define BD_SQL_COUNTS_MEDIA(mid) \
+    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" mid " AND (rm.retired_ms IS NOT NULL OR rm.secondary<>0))" \
+    " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=" mid ")"
 #define BD_SQL_COUNTS(c) \
-    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" c ".media_id AND (rm.retired_ms IS NOT NULL OR rm.secondary<>0))" \
-    " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=" c ".media_id)"
+    BD_SQL_COUNTS_MEDIA(c ".media_id") \
+    " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=" c ".media_id AND sd.source_id=" \
+    "(SELECT sn.source_id FROM versions sv JOIN nodes sn ON sn.id=sv.node_id WHERE sv.id=" c ".version_id))"
 /* Nor while it does not count by its disk (temp.uncounted, see
- * bd_refresh_uncounted): it is on the same physical disk as a backup root,
- * so one disk failure loses both, or its health data says it is failing. */
+ * bd_refresh_uncounted): its health data says it is failing, its ID is on
+ * two disks, it failed a drive test. Nor is a copy counted that is on the
+ * same physical disk as its file's backup root (temp.same_disk), as one
+ * disk failure would lose both; c must have version_id and media_id. */
 /* SQL: the physical disk a hardware reading h (media_hardware, or
  * root_disks) names, or NULL when it says too little to tell. */
 #define BD_SQL_HW_KEY(h)                                                                                  \

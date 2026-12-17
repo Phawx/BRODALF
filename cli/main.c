@@ -3127,9 +3127,14 @@ static int read_count_info(void *ctx, const bd_media_info *m)
     /* An extra place never counts toward the copies you want and is
      * normally on this PC's own disk (critique 0.21.0, 4). */
     if (m->lost_ms || m->secondary) return 0;
-    if (m->uncounted == 1)
-        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
-                            "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label);
+    if (m->uncounted == 1 && m->same_disk_all_roots)
+        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as your files (%s), so one disk failure would "
+                            "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label, m->same_disk_roots);
+    else if (m->uncounted == 1)
+        /* Only the copies of the roots on its disk (critique 0.23.0, U10). */
+        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as your files in %s, so one disk failure would "
+                            "lose both: its copies of those files do not count as a backup; its copies of other files do.",
+                 m->label, m->same_disk_roots);
     else if (m->same_disk_as && m->same_disk_as[0] && m->same_disk_volume_only) {
         /* Told by a volume serial alone: one disk, or a clone of it
          * (critique 0.23.0, U223). */
@@ -3714,7 +3719,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
     if (m->secondary) printf("  [extra place: starred files only; its copies do not count]");
     if (m->lost_ms) printf("  [marked %s: its copies do not count]", m->lost_why);
     else if (m->uncounted == 3) printf("  [its ID is on another disk too: its copies do not count until it is checked]");
-    else if (m->uncounted == 1) printf("  [on the same disk as your files: its copies do not count]");
+    else if (m->uncounted == 1 && m->same_disk_all_roots)
+        printf("  [on the same disk as your files (%s): its copies do not count]", m->same_disk_roots);
+    else if (m->uncounted == 1) printf("  [on the same disk as your files in %s: its copies of them do not count]", m->same_disk_roots);
     else if (m->uncounted == 2) printf("  [its health data says the disk is failing: its copies do not count]");
     else if (m->uncounted == 4) printf("  [failed the drive test: it holds less than it says; its copies do not count]");
     printf("\n");
@@ -4253,9 +4260,12 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
-    if (m->uncounted == 1 && !m->lost_ms)
-        printf("  problems:      it is on the same disk as your files, so one disk failure would lose both: its copies\n"
-               "                 do not count\n");
+    if (m->uncounted == 1 && !m->lost_ms && m->same_disk_all_roots)
+        printf("  problems:      it is on the same disk as your files (%s), so one disk failure would lose both: its\n"
+               "                 copies do not count\n", m->same_disk_roots);
+    else if (m->uncounted == 1 && !m->lost_ms)
+        printf("  problems:      it is on the same disk as your files in %s, so one disk failure would lose\n"
+               "                 both: its copies of them do not count\n", m->same_disk_roots);
     if (m->uncounted == 4 && !m->lost_ms)
         printf(CATF("  problems:      it failed the drive test: it holds less than it says, so its copies do not count\n"
                "                 and nothing is backed up to it (drive-lost <database> \"%s\" broken, or test it again)\n"),

@@ -85,8 +85,11 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
                                FILES_CTE "SELECT (SELECT COUNT(*) FROM f), COUNT(*), COALESCE(SUM(cp=0),0),"
                                          " COALESCE(SUM(size),0),"
                                          " COALESCE(SUM(CASE WHEN cp=0 AND oo<>2 THEN EXISTS(SELECT 1 FROM copies c"
-                                         "  JOIN temp.uncounted uc ON uc.media_id=c.media_id JOIN media um ON um.id=c.media_id"
-                                         "  WHERE c.version_id=r.v AND c.state='ok' AND um.retired_ms IS NULL) ELSE 0 END),0),"
+                                         "  JOIN media um ON um.id=c.media_id"
+                                         "  WHERE c.version_id=r.v AND c.state='ok' AND um.retired_ms IS NULL"
+                                         "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=c.media_id)"
+                                         "   OR EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id"
+                                         "    AND sd.source_id=r.source_id))) ELSE 0 END),0),"
                                          " COALESCE(SUM(unk),0) FROM r",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "count files at risk");
@@ -345,6 +348,7 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
                                      " FROM media m JOIN r"
                                      " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0 AND r.oo=0"
                                      " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
+                                     " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=m.id AND sd.source_id=r.source_id)"
                                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=r.v AND c.state='ok'"
                                      "   AND (c.media_id=m.id OR (" BD_SQL_COUNTS("c") " AND " BD_SQL_DISK("c.media_id") "="
                                      BD_SQL_DISK("m.id") ")))"

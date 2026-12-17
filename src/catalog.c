@@ -65,6 +65,7 @@ static const char *SCHEMA_SQL =
     "  last_seen_ms INTEGER NOT NULL,"
     "  rel_fold TEXT,"                  /* bd_path_key(rel_path): set on Windows only */
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
+    "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  UNIQUE(source_id, rel_path));"
@@ -707,6 +708,9 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * drive that held none of the changed files took them in, and from
          * then on they counted as backed up (bd_mass_change_hold). */
         {"SELECT held_ms FROM versions LIMIT 0", "ALTER TABLE versions ADD COLUMN held_ms INTEGER"},
+        /* Before 0.24.0 a file a skip rule left out was marked deleted with
+         * no word of why (U142). */
+        {"SELECT left_out FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN left_out INTEGER NOT NULL DEFAULT 0"},
         /* Before 0.22.0 what BRODALF's own files take on a drive was not
          * kept (bd_media_own_get). */
         {"SELECT own_ms FROM media_catalog LIMIT 0",

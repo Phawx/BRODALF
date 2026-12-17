@@ -2049,6 +2049,9 @@ typedef struct {
      * a good copy of an older version, which a restore brings back, ", "
      * between them; "" if none, or when drives is not "". */
     const char *older_drives;
+    /* 1: not deleted from its folder, but left out by a skip rule (it is
+     * still there and no longer backed up), U142. */
+    int left_out;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

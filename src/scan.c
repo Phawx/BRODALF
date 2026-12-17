@@ -2602,7 +2602,7 @@ static bd_status find_gone(scan_ctx *c, gone_list *g, int64_t *files, int64_t *m
 static bd_status mark_gone(scan_ctx *c, const gone_list *g)
 {
     sqlite3_stmt *u, *gone;
-    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0,"
+    if (sqlite3_prepare_v2(c->cat->db, "UPDATE nodes SET deleted=1, deleted_ack=0, left_out=?2,"
                                        /* A file found as it was keeps the time it changed as its
                                         * last_seen_ms; the scan before this one saw it too. */
                                        " last_seen_ms=MAX(last_seen_ms, COALESCE((SELECT last_scan_ms FROM sources WHERE id=nodes.source_id),0))"
@@ -2616,6 +2616,7 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
         int left_out = g->is_dir[i] == GONE_LEFT_OUT;
         sqlite3_reset(u);
         sqlite3_bind_int64(u, 1, g->id[i]);
+        sqlite3_bind_int(u, 2, left_out);
         sqlite3_step(u);
         if (left_out) {
             c->stats->files_left_out++;

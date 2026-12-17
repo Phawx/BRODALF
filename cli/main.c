@@ -4381,13 +4381,14 @@ static int print_status(void *ctx, const bd_media_info *m)
 }
 
 /* What the deleted list showed: for its footer. */
-typedef struct { int starred; int64_t with_copy, no_copy; } deleted_seen;
+typedef struct { int starred; int64_t with_copy, no_copy, left_out; } deleted_seen;
 
 static int print_deleted(void *ctx, const bd_deleted_info *d)
 {
     deleted_seen *ds = ctx;
     if (ds && !d->acknowledged) ds->starred++;
-    if (ds && (d->drives[0] || d->older_drives[0])) ds->with_copy++;
+    if (ds && d->left_out) ds->left_out++;
+    else if (ds && (d->drives[0] || d->older_drives[0])) ds->with_copy++;
     else if (ds) ds->no_copy++;
     if (g_json) {
         J_OBJ(NULL);
@@ -4400,12 +4401,21 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         j_bool("connected", d->connected);
         j_bool("backed_up", d->backed_up);
         j_bool("seen", d->acknowledged);
+        j_bool("left_out", d->left_out);
         J_END();
         return 0;
     }
     char size[32], when[32];
     human_bytes(d->size, size, sizeof(size));
     format_day(d->last_seen_ms, when, sizeof(when));
+    /* Not deleted: a skip rule leaves it out, and it is still in its
+     * folder (U142). */
+    if (d->left_out) {
+        printf("%s %s/%s (%s): left out by a skip rule, still in its folder, no longer backed up; %s\n",
+               d->acknowledged ? " " : "*", d->source_name, d->rel_path, size,
+               d->drives[0] ? d->drives : d->older_drives[0] ? d->older_drives : "on no drive");
+        return 0;
+    }
     /* Its last contents were never backed up, but an older version was
      * (U163): a restore brings that back, so it is not "on no drive". */
     if (!d->drives[0] && d->older_drives[0])
@@ -7004,7 +7014,7 @@ static int run(int argc, char **argv)
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t count = 0;
-        deleted_seen ds = {0, 0, 0};
+        deleted_seen ds = {0, 0, 0, 0};
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
         bd_status s = bd_list_deleted(cat, source_id, has_flag(argc, argv, "--new"), print_deleted, &ds, &count);
@@ -7023,8 +7033,16 @@ static int run(int argc, char **argv)
             else {
                 /* The star is explained only when one is shown. */
                 if (ds.starred) puts("(* not marked as seen yet)");
+                /* Left out by a skip rule: still in their folder (U142). */
+                if (ds.left_out)
+                    printf(CATF("%s not deleted but left out by a skip rule, still in %s folder: to back %s up again,\n"
+                                "take the rule away (brodalf-cli skip <database> shows the rules)\n"),
+                           ds.left_out == 1 ? "one is" : ds.left_out == count ? "they are" : "some are",
+                           ds.left_out == 1 ? "its" : "their", ds.left_out == 1 ? "it" : "them");
                 /* A restore only for those it can bring back (U180). */
-                if (!ds.no_copy)
+                if (ds.left_out == count)
+                    puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget");
+                else if (!ds.no_copy)
                     puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget;\n"
                          "restore them with restore --deleted");
                 else if (!ds.with_copy)
@@ -7132,7 +7150,7 @@ static int run(int argc, char **argv)
                    (long long)forgotten, forgotten == 1 ? "" : "s", forgotten == 1 ? "its copies stay" : "their copies stay");
         else {
             /* Only files with a copy stay "with the drives that hold them" (U180). */
-            deleted_seen ds = {0, 0, 0};
+            deleted_seen ds = {0, 0, 0, 0};
             if (all) bd_list_deleted(cat, 0, 0, count_deleted_copies, &ds, NULL);
             else {
                 ds.with_copy = du.with_copy;

@@ -438,6 +438,31 @@ if want("U75"):
     write(a, "v2")
     expect(0, "u75: back as it was", "scan", db, out="1 deleted file is back as it was", no_out="older version")
 
+# U142: a file a skip rule leaves out is not called deleted.
+if want("U142"):
+    import csv
+    b = base_of("u142")
+    r = os.path.join(b, "R")
+    fill(r, 3)
+    write(os.path.join(r, "pic.jpg"), "a picture")
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u142: new", "new", db, r)
+    expect(0, "u142: scan", "scan", db)
+    drive(b, db, "Red")
+    expect(0, "u142: back up", "backup", db, "Red")
+    expect(0, "u142: leave it out", "skip", db, "--add", "/pic.jpg")
+    expect(0, "u142: scan", "scan", db, out="left out by a skip rule", no_out="1 file was deleted")
+    o, _ = expect(0, "u142: deleted", "deleted", db, out=["R/pic.jpg", "left out by a skip rule", "take the rule away"],
+                  no_out="restore --deleted")
+    o, _ = expect(0, "u142: deleted --json", "deleted", db, "--json", out='"left_out":true')
+    out = os.path.join(b, "files.csv")
+    expect(0, "u142: export", "export", db, out)
+    with open(out, encoding="utf-8-sig") as f:
+        rows = {row["File"]: row for row in csv.DictReader(f)}
+    got = rows.get("pic.jpg", {}).get("Deleted from the folder", "")
+    if not got.startswith("no"):
+        bad("u142: the CSV says %r under Deleted from the folder for a left-out file" % got)
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

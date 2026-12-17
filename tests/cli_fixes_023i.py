@@ -505,6 +505,22 @@ if want("U125"):
            env={"BRODALF_TEST_SPACE": "%s=2600000" % b}, any_='"Bravo" is full', no_any="the drive is full;")
     HW.clear()
 
+# ---- U126: encrypt-folder names the size of all set to be encrypted, and says when nothing changed ----
+if want("U126"):
+    db, base = fresh("u126")
+    write(os.path.join(base, "src", "Clients", "a.txt"), "c" * 100000)
+    expect(0, "U126: scan", "scan", db)
+    env = {"BRODALF_NEW_PASSPHRASE": "a good passphrase"}
+    expect(0, "U126: encrypt src", "encrypt-folder", db, "src", "f0.txt", env=env)
+    expect(0, "U126: encrypt Clients", "encrypt-folder", db, "src", "Clients", env=env, out="in all", no_out="you picked")
+    expect(0, "U126: again", "encrypt-folder", db, "src", "Clients", env=env, out="already", no_out="from its next copy")
+
+# ---- U127: a place description that is too short is called that, with what it needs ----------------
+if want("U127"):
+    db, base = fresh("u127")
+    p = folder(base, "vault")
+    expect(1, "U127: two short words", "place", db, p, "Vault NAS", err=["too short", "10"])
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

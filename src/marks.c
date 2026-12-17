@@ -264,20 +264,20 @@ void bd_encrypt_cost_text(int64_t bytes, char *out, size_t cap)
                            "need the passphrase to restore.", speed);
     } else if (crypt_s < 1) {
         /* Not "up to under a second longer" (full pass 0.23.0, U95). */
-        snprintf(out, cap, "This PC encrypts about %s a second, so the %s you picked take under a second of extra work, "
+        snprintf(out, cap, "This PC encrypts about %s a second, so the %s set to be encrypted in all take under a second of extra work, "
                            "done while each copy is written: a backup takes about as long as before. Checking and "
                            "restoring them decrypt at about the same speed. Encrypted copies take about 0.1%% more "
                            "space and need the passphrase to restore.", speed, size);
     } else if (crypt_s <= write_s) {
-        snprintf(out, cap, "This PC encrypts about %s a second, so the %s you picked take %s of extra work, done while "
+        snprintf(out, cap, "This PC encrypts about %s a second, so the %s set to be encrypted in all take %s of extra work, done while "
                            "each copy is written. On a USB hard drive a backup takes about as long as before; on a fast "
                            "SSD it can take up to %s longer. Checking and restoring them decrypt at about the same "
                            "speed. Encrypted copies take about 0.1%% more space and need the passphrase to restore.",
                  speed, size, work, work);
     } else {
         cost_time(crypt_s - write_s, extra, sizeof(extra));
-        snprintf(out, cap, "This PC encrypts about %s a second, slower than a USB hard drive writes, so the %s you picked "
-                           "add %s to a full backup of them (%s of work in all). Checking and restoring them decrypt at "
+        snprintf(out, cap, "This PC encrypts about %s a second, slower than a USB hard drive writes, so the %s set to be "
+                           "encrypted in all add %s to a full backup of them (%s of work in all). Checking and restoring them decrypt at "
                            "about the same speed. Encrypted copies take about 0.1%% more space and need the passphrase "
                            "to restore.", speed, size, extra, work);
     }
@@ -320,8 +320,9 @@ bd_status bd_place_add(bd_catalog *cat, const char *folder, const char *label, i
 {
     if (!good_description(label))
         return bd_fail(cat, BD_ERR_INVALID,
-                       "describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it "
-                       "is and where it lives");
+                       "\"%s\" is too short to tell the place by: describe it in at least two words and 10 characters, "
+                       "saying what it is and where it lives, like \"Dropbox folder on the laptop\"",
+                       label ? label : "");
     if (limit_bytes < 0) return bd_fail(cat, BD_ERR_INVALID, "the limit cannot be negative");
     /* Not inside BRODALF's own folder on a drive, where its copies would
      * mix with that drive's (critique 0.23.0, U65). */

@@ -4370,10 +4370,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"no such backup root", N_(L"That backup root is not in the database.")},
     {"set a passphrase first: encrypted copies are locked with it", N_(L"Set a passphrase first: encrypted copies are locked with it.")},
     {"that is not an extra place for starred files", N_(L"That is not an extra place for starred files.")},
-    {"describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it "
-     "is and where it lives",
-     N_(L"Describe this place in a few words, like \"Dropbox folder on the laptop\", so you can tell later what it "
-        L"is and where it is.")},
+    {"\"%s\" is too short to tell the place by: describe it in at least two words and 10 characters, "
+     "saying what it is and where it lives, like \"Dropbox folder on the laptop\"",
+     N_(L"\"%ls\" is too short to tell the place by. Describe it in at least two words and 10 characters, saying what it "
+        L"is and where it lives, like \"Dropbox folder on the laptop\".")},
     {"the limit cannot be negative", N_(L"The limit cannot be negative.")},
     {"no such place", N_(L"That place is not in the database.")},
     {"%p: this drive does not say it can write out its cache on request; a power cut or pulling it out right "

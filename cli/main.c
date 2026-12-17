@@ -10169,6 +10169,22 @@ static int run(int argc, char **argv)
         spelled_rel = rel[0] ? bd_node_spelling(cat, source_id, rel) : NULL;
         if (spelled_rel) rel = spelled_rel;
         int (*marked)(bd_catalog *, int64_t, const char *) = star ? bd_starred : bd_encrypt_marked;
+        /* Set already: said, not told as news again (full pass 0.23.0,
+         * U126). */
+        if (on && marked(cat, source_id, rel) == 1) {
+            if (g_json) {
+                J_OBJ(NULL);
+                j_str("root", pos[0]);
+                j_str("path", rel);
+                j_bool(star ? "starred" : "encrypt", 1);
+                j_bool("changed", 0);
+                J_END();
+            } else
+                printf("%s%s%s is already %s (nothing was changed)\n", pos[0], rel[0] ? "/" : "", rel,
+                       star ? "starred" : "set to be encrypted");
+            close_cat(cat);
+            return 0;
+        }
         if (!on) {
             /* Only a mark on the path itself can be taken off (U22, U66, U218). */
             int was = marked(cat, source_id, rel);

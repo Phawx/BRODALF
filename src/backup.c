@@ -2668,7 +2668,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                             room_text(d->space_free, fr, sizeof(fr));
                             room_text(d->reserve, kp, sizeof(kp));
                             stats[k].nothing_fits = 1;
-                            if (n > 1)
+                            /* An extra place keeps no drive's reserve, only
+                             * room for BRODALF's own next files there (fix
+                             * check 0.24.0, U176). */
+                            if (d->secondary && n > 1)
+                                bd_logf(log, log_ctx, "no starred file fits on \"%s\": it has %s free, and BRODALF's own files "
+                                        "there (the next copy of the database) take %s", d->label, fr, kp);
+                            else if (d->secondary)
+                                bd_logf(log, log_ctx, "no starred file fits on the place: it has %s free, and BRODALF's own files "
+                                        "there (the next copy of the database) take %s", fr, kp);
+                            else if (n > 1)
                                 bd_logf(log, log_ctx, "nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive "
                                         "for its database copies", d->label, fr, kp);
                             else
@@ -2829,6 +2838,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         /* An extra place's limit counts BRODALF's own files too: a copy
          * of the database that would go past it is not written (critique
          * 0.23.0, U20; owner's answer to 0.21.0 #5). */
+        /* No starred file could go to an extra place: a copy of the
+         * database alone would only take its room (fix check 0.24.0, U176). */
+        if (d->secondary && stats[k].files_no_room > 0 && stats[k].files_copied == 0 && stats[k].files_failed == 0) {
+            if (n > 1)
+                bd_logf(log, log_ctx, "the database was not copied to \"%s\": no starred file fits there", d->label);
+            else
+                bd_logf(log, log_ctx, "the database was not copied to the place: no starred file fits there");
+            stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
+            continue;
+        }
         int64_t over = place_db_copy_over(cat, d->media_id);
         if (over > 0) {
             char lim[32];

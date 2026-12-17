@@ -2436,6 +2436,7 @@ typedef struct job {
     int set_up_full;
     int nothing_fit;    /* backup: nothing was copied, as nothing fits on the drive past the space kept free for the
                            database: ends with a warning, never a green tick (critique 0.21.0, 2) */
+    int nothing_fit_place; /* ... and the backup was to an extra place: no starred file fits there (fix check 0.24.0, U176) */
     int64_t nothing_key; /* backup: nothing was copied, and this many files wait for the passphrase (critique 0.23.0, U229) */
     int64_t nothing_out; /* backup: nothing was copied, and this many backup roots were left out (U214) */
     int not_counted;    /* backup: to a drive on the same disk as every backup root: its copies do not count (U216) */
@@ -4065,6 +4066,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is full; files that do not fit wait for another drive", N_(L"%ls is full. Files that do not fit wait for another drive.")},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
+    {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
+     N_(L"No starred file fits on %ls: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls.")},
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
     {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
@@ -4150,6 +4153,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive is full; files that do not fit wait for another drive", N_(L"The drive is full. Files that do not fit wait for another drive.")},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
+    {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
+     N_(L"No starred file fits on the extra place: it has %ls free, and BRODALF's own files there (the next copy of the database) "
+        L"take %ls.")},
     {"the drive stopped answering or was unplugged: the backup stops", N_(L"The drive stopped answering or was unplugged, so the backup stops.")},
     {"the drive stopped answering or was unplugged: nothing on it was marked missing or damaged",
      N_(L"The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged.")},
@@ -4285,6 +4291,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "nothing was set up",
      N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
         L"Nothing was set up."), 0},
+    {"the database was not copied to \"%s\": no starred file fits there",
+     N_(L"The database was not copied to %ls: no starred file fits there."), 0},
+    {"the database was not copied to the place: no starred file fits there",
+     N_(L"The database was not copied to the extra place: no starred file fits there."), 0},
     {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
      N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there."), 0},
     {"the database was not copied to the place: the copy would go past the %s limit you set there",
@@ -6086,7 +6096,18 @@ static DWORD WINAPI worker(LPVOID arg)
              * are short of the goal (critique 0.22.0, 6 and 13). */
             j->short_after = bs.files_no_room > 0 ? files_short_now() : -1;
             int met = j->short_after == 0;
-            if (full > 0 && bs.nothing_fits) {
+            if (full > 0 && bs.nothing_fits && place) {
+                /* An extra place keeps no drive's reserve, only room for
+                 * BRODALF's own next files there; and no database copy goes
+                 * there alone (fix check 0.24.0, U176). */
+                if (bs.files_copied == 0) j->nothing_fit = j->nothing_fit_place = 1;
+                format_bytes(full_bytes, size, 64);
+                say(j, TN(full, L" No starred file fits on this extra place after the room BRODALF's own files take there: %lld file "
+                                L"(%ls) waits until there is room. Make room there.",
+                          L" No starred file fits on this extra place after the room BRODALF's own files take there: %lld files "
+                          L"(%ls) wait until there is room. Make room there."),
+                    (long long)full, size);
+            } else if (full > 0 && bs.nothing_fits) {
                 if (bs.files_copied == 0) j->nothing_fit = 1;
                 format_bytes(full_bytes, size, 64);
                 if (met)
@@ -10418,6 +10439,18 @@ static void drive_form(HWND lv, const drive_snap *d)
                     kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
                                                                  L"%lld of %lld there as they are now (%ls)"),
                            (long long)pst.have_files, (long long)pst.starred_files, a);
+                if (pst.no_room_files > 0) {
+                    /* Why they are not there (fix check 0.24.0, U176): the
+                     * Next backup tab's words. */
+                    wchar_t why[600];
+                    format_bytes(pst.no_room_bytes, a, 64);
+                    format_bytes(pst.free_bytes > 0 ? pst.free_bytes : 0, b, 64);
+                    swprintf(why, 600,
+                             TN(pst.no_room_files, L"\r\n%lld starred file (%ls) does not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there.",
+                                L"\r\n%lld starred files (%ls) do not fit: its disk has %ls free, too little past what BRODALF's own files there need. Make room there."),
+                             (long long)pst.no_room_files, a, b);
+                    kv_row(lv, KV_FACT, T(L"No room"), L"%ls", why[0] == L'\r' && why[1] == L'\n' ? why + 2 : why);
+                }
                 int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
                 if (left > 0) {
                     format_bytes(left_b > 0 ? left_b : 0, a, 64);
@@ -12539,7 +12572,8 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
     out[0] = 0;
     if (j->status == BD_OK && j->kind == JOB_BACKUP && j->nothing_fit) {
         swprintf(out, cap, L"%ls.", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
-                                              : T(L"Nothing was backed up: nothing fits on the drive"));
+                                    : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
+                                                           : T(L"Nothing was backed up: nothing fits on the drive"));
         return;
     }
     if (j->status != BD_OK || j->n_problems <= 0) return;
@@ -24005,7 +24039,7 @@ static void fill_starred(void)
             const drive_fig *g = fig_of(d->id); /* read after the last job */
             if (g && g->has_ps) ps = g->ps;
             else bd_place_status_get(g_cat, d->id, &ps); /* added just now */
-            wchar_t name[600], limit[64], there[96], waiting[96] = L"", over[96] = L"", used[64], a[64];
+            wchar_t name[600], limit[64], there[96], waiting[200] = L"", over[96] = L"", used[64], a[64];
             drive_name(d->label, d->location, name, 600);
             wchar_t *root = widen(d->root);
             if (ps.limit_bytes > 0) format_bytes(ps.limit_bytes, limit, 64);
@@ -24018,6 +24052,15 @@ static void fill_starred(void)
             if (ps.waiting_files > 0) {
                 format_bytes(ps.waiting_bytes, a, 64);
                 swprintf(waiting, 96, L"%lld (%ls)", (long long)ps.waiting_files, a);
+            }
+            /* Starred files its disk has no room for: said in the row, not
+             * left blank (fix check 0.24.0, U176). */
+            if (ps.no_room_files > 0) {
+                wchar_t nr[96];
+                format_bytes(ps.no_room_bytes, a, 64);
+                swprintf(nr, 96, T(L"No room: %lld (%ls)"), (long long)ps.no_room_files, a);
+                size_t wl = wcslen(waiting);
+                swprintf(waiting + wl, 200 - wl, L"%ls%ls", wl ? L"; " : L"", nr);
             }
             if (ps.over_limit_files) {
                 format_bytes(ps.over_limit_bytes, a, 64);
@@ -25910,7 +25953,10 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
     if (c->no_room && g && g->has_pv && g->pv.free_bytes >= 0) {
         format_bytes(g->pv.free_bytes, a, 96);
         format_bytes(g->pv.reserve_bytes, b, 96);
-        tip_line(c->tip, 900, T(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies."),
+        tip_line(c->tip, 900, d->secondary ? T(L"No starred file fits on the extra place: it has %ls free, and BRODALF's own files there "
+                                               L"(the next copy of the database) take %ls.")
+                                           : T(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for "
+                                               L"its database copies."),
                  a, b);
     }
     tip_line(c->tip, 900, L"%ls", d->secondary ? T(L"Click to see it on Starred files and extra places. Right-click for what you can do with it.")
@@ -28573,7 +28619,8 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
          * "Backup finished" with a green tick (critique 0.21.0, 2). */
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
-                                                    : T(L"Nothing was backed up: nothing fits on the drive"));
+                                          : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
+                                                                 : T(L"Nothing was backed up: nothing fits on the drive"));
     } else if (j->kind == JOB_BACKUP && j->nothing_key && !j->n_problems) {
         /* The files that waited need the passphrase (critique 0.23.0, U229). */
         g_jp_state = JP_PROBLEM;

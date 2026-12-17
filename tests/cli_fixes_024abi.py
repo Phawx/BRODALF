@@ -43,14 +43,17 @@ ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, 
 os.makedirs(ENV["TMPDIR"])
 os.makedirs(ENV["HOME"])
 HW = {}  # folder -> (model, serial, bytes, volume serial, disk now), for brodalf-cli-hw
+SPACE = {}  # folder -> size in bytes: a small disk of its own (BRODALF_TEST_SPACE), for brodalf-cli-hw
+MB = 1024 * 1024
 
 
 def run(*args, env=None, hw=None, stdin=None):
     if hw is None:
-        hw = bool(HW)  # a block that says what its disks are runs the hooked build throughout
+        hw = bool(HW or SPACE)  # a block that says what its disks are runs the hooked build throughout
     e = dict(ENV)
     if hw:
         e["BRODALF_TEST_HW"] = ";".join("%s=%s" % (k, "|".join(str(x) for x in v)) for k, v in HW.items())
+        e["BRODALF_TEST_SPACE"] = ";".join("%s=%d" % (k, v) for k, v in SPACE.items())
     if env:
         e.update(env)
     p = subprocess.run([CLI_HW if hw else CLI] + list(args), cwd=WORK, env=e,
@@ -257,6 +260,30 @@ if want("U178"):
     twice("u178b", "original first")
     twice("u178c", "clone first", moved=True)
     twice("u178d", "clone first", hw=False)
+
+# ---- U176: an extra place where no starred file fits ---------------------------------------------
+if want("U176"):
+    db, base = fresh("u176", files=4)
+    expect(0, "U176: star the files", "star", db, os.path.join(base, "src"))
+    pl = folder(base, "place")
+    SPACE[pl] = 1 << 40
+    expect(0, "U176: place", "place", db, pl, "Small stick for starred files")
+    top = os.path.join(pl, "BRODALF")
+
+    def db_copies():
+        return sorted(n for r, ds, fs in os.walk(top) for n in fs if n.startswith("catalog-r"))
+
+    before = db_copies()
+    used = sum(os.path.getsize(os.path.join(r, n)) for r, ds, fs in os.walk(pl) for n in fs)
+    SPACE[pl] = used + 2000  # 2000 bytes free: less than any starred file and its database copy
+    o, e = expect(None, "U176: backup with no room", "backup", db, "Small stick for starred files",
+                  any_=["no starred file fits", "the database was not copied to the place"],
+                  no_any=["on each drive", "for its database copies"])
+    print(o + e)
+    if db_copies() != before:
+        bad("U176: a database copy was written to the place: %s -> %s" % (before, db_copies()))
+    expect(None, "U176: places says why", "places", db, out="no room")
+    SPACE.clear()
 
 # ---- (new blocks above this line) ----
 if failures:

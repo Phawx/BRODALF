@@ -88,6 +88,23 @@ for fn in ("bd_media_maybe_erased", "bd_media_erased", "bd_media_init"):
     if not m or "renamed" not in media[m.end():media.find("\n}", m.end())]:
         bad("U161: %s does not look for this database's renamed folder" % fn)
 
+# U176: an extra place where no starred file fits: the Starred tab's row and
+# the place's details say why, the job's end and the card speak of the place,
+# not of the drives' reserve, and the engine's new lines have the app's words
+# (the engine side: cli_fixes_024abi U176).
+has(main, 'swprintf(nr, 96, T(L"No room: %lld (%ls)"), (long long)ps.no_room_files, a);', "the extra places list", "U176")
+has(main, 'kv_row(lv, KV_FACT, T(L"No room"), L"%ls"', "the place's details", "U176")
+has(main, "if (full > 0 && bs.nothing_fits && place) {", "worker", "U176")
+has(main, "j->nothing_fit_place ? T(L\"Nothing was copied: no starred file fits on the extra place\")", "job_headline", "U176")
+has(main, "tip_line(c->tip, 900, d->secondary ? T(L\"No starred file fits on the extra place", "the card's tip", "U176")
+for msg in ("No room: %lld (%ls)", "No room", "Nothing was copied: no starred file fits on the extra place",
+            "No starred file fits on %ls: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls.",
+            "The database was not copied to %ls: no starred file fits there.",
+            "The database was not copied to the extra place: no starred file fits there."):
+    translated(msg, "U176")
+translated(" No starred file fits on this extra place after the room BRODALF's own files take there: %lld file (%ls) waits "
+           "until there is room. Make room there.", "U176", plural=True)
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

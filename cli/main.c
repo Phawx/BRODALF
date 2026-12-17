@@ -6532,6 +6532,8 @@ static int64_t g_last_scan_ms;
 /* 1: backup --scan scanned just now. */
 static int g_scanned_now;
 
+static int media_is_place(bd_catalog *cat, int64_t id);
+
 /* The JSON fields or the lines for one drive's backup. */
 static void print_backup_result(bd_catalog *cat, const char *label, int64_t media_id, const bd_backup_stats *bs)
 {
@@ -6645,7 +6647,12 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                count_of(bs->files_no_room, "file", "files"), size);
     } else if (bs->files_no_room) {
         human_bytes(bs->bytes_no_room, size, sizeof(size));
-        if (bs->nothing_fits)
+        if (bs->nothing_fits && media_is_place(cat, media_id))
+            printf("%s (%s) did not fit: none fits on this extra place after the room BRODALF's own files take\n"
+                   "there, so %s for another place\n",
+                   count_of(bs->files_no_room, "starred file", "starred files"), size,
+                   bs->files_no_room == 1 ? "it waits" : "they wait");
+        else if (bs->nothing_fits)
             printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
                    "so %s for another drive\n",
                    (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size,

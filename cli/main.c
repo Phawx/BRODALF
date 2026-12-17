@@ -4874,6 +4874,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         j_int("files_changed", p->files_changed);
         j_int("files_again", p->files_again);
         j_int("free_bytes", p->free_bytes);
+        j_int("leftover_bytes", p->leftover_bytes);
         j_bool("free_is_current", p->free_is_current);
         j_int("reserve_bytes", p->reserve_bytes);
         j_int("reserve_setting_bytes", p->reserve_setting);
@@ -4937,6 +4938,12 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         else
             printf("free on the drive: %s%s, of which BRODALF keeps free %s\n", free_s,
                    p->free_is_current ? "" : " (as last seen)", res);
+        if (p->leftover_bytes > 0) {
+            /* Counted as free: the backup removes them first (U08). */
+            char lb[32];
+            human_bytes(p->leftover_bytes, lb, sizeof(lb));
+            printf("that counts %s of half-written files of copies that stopped, which the backup removes first to make room\n", lb);
+        }
     }
     if (p->bytes_short > 0 && !p->nothing_fits) {
         /* As the backup says what did not fit (critique 0.23.0, U61). */

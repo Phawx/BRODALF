@@ -233,6 +233,49 @@ if want("U121"):
     expect(None, "U121: one file gone from a root that is there", "backup", cat, red,
            any_="source file missing, scan again", no_any="is empty now")
 
+# ---- U08: the room of half-written files counts before the backup ---------
+def held_under(path):
+    """What a folder takes on its disk, as brodalf-cli-hw counts it."""
+    total = 0
+    for d, _, names in os.walk(path):
+        for n in names:
+            total += os.lstat(os.path.join(d, n)).st_blocks * 512
+    return total
+
+
+if want("U08") and KILL:
+    for only_big in (True, False):
+        tag = "U08" + ("" if only_big else " (with a small file)")
+        base, src, cat, (red,) = setup("u08" + ("a" if only_big else "b"), {} if only_big else {"small.txt": "s"})
+        with open(os.path.join(src, "big.bin"), "wb") as f:
+            f.write(os.urandom(300000))
+        expect(0, tag + ": scan", "scan", cat, cli=HW)
+        expect(0, tag + ": reserve", "option", cat, "reserve_mb", "1", cli=HW)
+        rc, o, e = run("backup", cat, "Red", cli=HW, env=kill_env("*big.bin"))
+        if rc not in (-9, 137):
+            bad("%s: the backup was not killed at big.bin's copy (exit %d)\n%s%s" % (tag, rc, o, e))
+        if not glob.glob(os.path.join(red, "**", "*.brodalf-tmp"), recursive=True):
+            bad(tag + ": no half-written file was left")
+        o, e = expect(0, tag + ": preview, room enough", "--json", "preview", cat, "Red", cli=HW,
+                      env={"BRODALF_TEST_SPACE": "%s=%d" % (red, 1 << 30)})
+        keep = json.loads(o)["reserve_bytes"]
+        # Room past what is kept free: 10 KB, and 293 KB in the half-written file.
+        space = {"BRODALF_TEST_SPACE": "%s=%d" % (red, held_under(red) + keep + 10000)}
+        o, e = expect(0, tag + ": preview --json", "--json", "preview", cat, "Red", cli=HW, env=space)
+        pv = json.loads(o)
+        if pv.get("nothing_fits") or pv.get("files_wont_fit") or pv.get("leftover_bytes", 0) < 300000:
+            bad("%s: the preview does not count the half-written file's room: %s" % (tag, o))
+        expect(0, tag + ": preview", "preview", cat, "Red", cli=HW, env=space,
+               out="half-written files of copies that stopped, which the backup removes first",
+               no_out=["nothing will fit", "will not fit", "wait for another drive"])
+        o, e = expect(0, tag + ": the backup does it", "backup", cat, "Red", cli=HW, env=space,
+                      any_="removed a half-written file of a copy that stopped from the drive (293 KB), to make room",
+                      no_any=["half-written files", "bytes), to make room", "did not fit"])
+        if glob.glob(os.path.join(red, "**", "*.brodalf-tmp"), recursive=True):
+            bad(tag + ": a half-written file is left after the backup")
+        if not glob.glob(os.path.join(red, "**", "big.bin"), recursive=True):
+            bad(tag + ": big.bin was not copied")
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

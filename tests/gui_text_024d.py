@@ -91,6 +91,18 @@ for po in ("de", "es"):
 has(main, '{"the folder of backup root \\"%s\\", %p, is empty now (its disk unplugged?), so the files in it were not backed up: plug "',
     "core lines", "U121")
 
+# U08: the room of half-written files is counted by the engine's preview
+# (cli_fixes_024d.py U08), which the Back up menu and the cards read; the
+# removal line names one file as one, with its size, not a byte count.
+for pat in ('{"removed a half-written file of a copy that stopped from \\"%s\\" (%s), to make room",',
+            '{"removed %n half-written files of copies that stopped from \\"%s\\" (%s), to make room",',
+            '{"removed a half-written file of a copy that stopped from the drive (%s), to make room",',
+            '{"removed %n half-written files of copies that stopped from the drive (%s), to make room",'):
+    has(main, pat, "core lines", "U08")
+lacks(main, "(%n bytes), to make room", "core lines", "U08")
+has(body("drive_menu_cb"), "g->pv.nothing_fits", "drive_menu_cb", "U08")
+has(body("card_state"), "g->pv.files_to_copy > 0 && g->pv.nothing_fits", "card_state", "U08")
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

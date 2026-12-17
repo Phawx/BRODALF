@@ -358,6 +358,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
 typedef struct {
     bd_risk_help h;
     char *label, *kind, *location;
+    int plugged; /* free_bytes read now */
 } help_row;
 
 bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
@@ -426,6 +427,7 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
         if (root && bd_disk_space(root, &total, &freeb) == 0) {
             h->free_bytes = freeb;
             h->space_ms = bd_now_ms();
+            w->plugged = 1;
         }
         /* A RAM disk keeps nothing past a restart: it is no drive to send
          * anyone to (critique 0.23.0, U06). */
@@ -447,6 +449,10 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
          * in the order a backup copies them (critique 0.23.0, U19, U106). */
         h->reserve_setting = setting;
         h->reserve_bytes = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, h->media_id);
+        /* BRODALF's own half-written files there are room a backup short of
+         * it frees first, as the preview counts them (fix check 0.24.0, U08). */
+        if (w->plugged && h->free_bytes >= 0 && h->bytes + h->reserve_bytes > h->free_bytes)
+            h->free_bytes += bd_leftover_room(cat, h->media_id, h->free_bytes);
         h->room_bytes = h->free_bytes < 0 ? -1 : h->free_bytes > h->reserve_bytes ? h->free_bytes - h->reserve_bytes : 0;
         bd_backup_preview_info pv;
         bd_backup_fit_info fi;

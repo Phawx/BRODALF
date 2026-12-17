@@ -106,6 +106,11 @@ struct bd_catalog {
      * permission): no lock taken, and nothing is ever saved
      * (bd_catalog_read_only). The errno the lock met, else 0. */
     int read_only;
+    /* The room half-written files took on a drive, as the backup preview
+     * counted it (fix check 0.24.0, U08), with the drive's free room then:
+     * counted again once that changed. media_id 0: none. */
+    struct { int64_t media_id, free_bytes, bytes; } left_seen[4];
+    int left_seen_next;
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -126,6 +131,10 @@ bd_status bd_fail_io(bd_catalog *cat, bd_status status, int e, const char *fmt, 
 const char *bd_io_words(int e, char *buf, size_t cap);
 /* 1 if e is a disk that is full or read-only, or a write refused. */
 int bd_io_on_disk(int e);
+/* The room BRODALF's own half-written files take on a plugged-in drive
+ * whose free room is free_bytes: room a backup short of it frees first
+ * (backup.c; fix check 0.24.0, U08). */
+int64_t bd_leftover_room(bd_catalog *cat, int64_t media_id, int64_t free_bytes);
 /* The name of the SQLite layer that writes a working copy's log in large
  * pieces (walbuf.c), or NULL for SQLite's own. */
 const char *bd_walbuf_vfs(void);

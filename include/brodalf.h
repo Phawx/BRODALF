@@ -1361,6 +1361,11 @@ typedef struct {
     int64_t files_over_limit;
     int64_t bytes_over_limit;
     int64_t limit_bytes;
+    /* Of free_bytes, the room BRODALF's own half-written files take there
+     * (copies that stopped: an unplug, a kill), which a backup short of
+     * room removes first, so it counts as free (fix check 0.24.0, U08).
+     * Counted only when the drive is short of room. */
+    int64_t leftover_bytes;
 } bd_backup_preview_info;
 
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out);

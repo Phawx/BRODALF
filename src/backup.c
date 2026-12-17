@@ -2211,12 +2211,18 @@ static int room_from_leftovers(backup_sql *sq, backup_dest *d, int n, bd_log_fn 
     int64_t nrem = 0, bytes = 0;
     bd_media_leftovers_clear(cat, d->media_id, &nrem, &bytes);
     if (nrem <= 0) return 0;
-    if (n > 1)
-        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from \"%s\" (%lld bytes), to make room",
-                (long long)nrem, d->label, (long long)bytes);
+    char sz[32];
+    bd_size_text(bytes, sz, sizeof(sz));
+    if (n > 1 && nrem == 1)
+        bd_logf(log, log_ctx, "removed a half-written file of a copy that stopped from \"%s\" (%s), to make room", d->label, sz);
+    else if (n > 1)
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from \"%s\" (%s), to make room",
+                (long long)nrem, d->label, sz);
+    else if (nrem == 1)
+        bd_logf(log, log_ctx, "removed a half-written file of a copy that stopped from the drive (%s), to make room", sz);
     else
-        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from the drive (%lld bytes), to make room",
-                (long long)nrem, (long long)bytes);
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from the drive (%s), to make room",
+                (long long)nrem, sz);
     int64_t total = 0, freeb = 0;
     if (bd_test_free_bytes >= 0) d->space_free += bytes;
     else if (d->store->ops->space(d->store, &total, &freeb) == 0) d->space_free = freeb;
@@ -3123,6 +3129,30 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current)
     return free_bytes;
 }
 
+/* The room BRODALF's own half-written files take on a plugged-in drive
+ * (what bd_media_leftovers counts; 0 on a drive that needs a check, where
+ * a backup leaves them). Counted again only when the drive's free room
+ * changed, as reading a drive's folders takes a while. */
+int64_t bd_leftover_room(bd_catalog *cat, int64_t media_id, int64_t free_bytes)
+{
+    for (int i = 0; i < (int)(sizeof(cat->left_seen) / sizeof(cat->left_seen[0])); i++)
+        if (cat->left_seen[i].media_id == media_id && cat->left_seen[i].free_bytes == free_bytes) return cat->left_seen[i].bytes;
+    int64_t n = 0, bytes = 0;
+    if (bd_media_needs_check(cat, media_id) != 1) {
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        if (bd_media_leftovers(cat, media_id, &n, &bytes) != BD_OK) bytes = 0;
+        memcpy(cat->err, err, sizeof(err)); /* a preview leaves the last error as it was */
+        cat->fail_errno = fe;
+    }
+    int k = cat->left_seen_next++ % (int)(sizeof(cat->left_seen) / sizeof(cat->left_seen[0]));
+    cat->left_seen[k].media_id = media_id;
+    cat->left_seen[k].free_bytes = free_bytes;
+    cat->left_seen[k].bytes = bytes;
+    return bytes;
+}
+
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out)
 {
     memset(out, 0, sizeof(*out));
@@ -3278,6 +3308,19 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         if (drive_sealed) need += need / 1024 + (out->files_to_copy - out->files_too_big) * 4096;
         else need += (sealed_bytes - big_sealed_bytes) / 1024 + (sealed_files - big_sealed_files) * 4096;
         need -= holes;
+        /* Half-written files of copies that stopped there (an unplug, a
+         * kill) hold room that a backup short of it frees first
+         * (room_from_leftovers): counted as free, so the preview, the Back
+         * up menu and the drive's card say what the backup will do (fix
+         * check 0.24.0, U08). */
+        if (need > free_bytes - out->reserve_bytes && out->free_is_current && media_id) {
+            int64_t left = bd_leftover_room(cat, media_id, free_bytes);
+            if (left > 0) {
+                out->leftover_bytes = left;
+                free_bytes += left;
+                out->free_bytes = free_bytes;
+            }
+        }
         int64_t room = free_bytes - out->reserve_bytes;
         /* Never more than there is to copy (UX review 2): with no room at
          * all, all of it does not fit. */

@@ -408,7 +408,7 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_023f
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023f.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023f
-                             --fixture=$<TARGET_FILE:cli_fixture>)
+                             --fixture=$<TARGET_FILE:cli_fixture> --hw=$<TARGET_FILE:brodalf-cli-hw>)
             # Family G of the 0.23.0 full pass: the mass-change guard and
             # deleted files.
             add_test(NAME cli_critique_023g

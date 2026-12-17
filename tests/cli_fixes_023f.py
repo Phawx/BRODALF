@@ -2,9 +2,12 @@
 """The command line's side of family F of the 0.23.0 full pass: restore and
 recover.
 
-Run as  cli_fixes_023f.py <brodalf-cli> <empty work folder> [--fixture=<cli_fixture>] [Uxx ...]
+Run as  cli_fixes_023f.py <brodalf-cli> <empty work folder> [--fixture=<cli_fixture>] [--hw=<brodalf-cli-hw>] [Uxx ...]
 (POSIX only). With U numbers, only those blocks run; without the fixture
-tool, the blocks that need it are left out.
+tool, the blocks that need it are left out. A drive test runs only with
+brodalf-cli-hw (tests/hw_hook.c) and BRODALF_TEST_FREE, which keeps its
+test data small: the plain command line's drive test fills the disk it
+tests; without --hw, the blocks that need one are left out.
 """
 import glob
 import json
@@ -16,6 +19,7 @@ import sys
 CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
 FIXTURE = ([os.path.abspath(a.split("=", 1)[1]) for a in sys.argv[3:] if a.startswith("--fixture=")] or [None])[0]
+HWCLI = ([os.path.abspath(a.split("=", 1)[1]) for a in sys.argv[3:] if a.startswith("--hw=")] or [None])[0]
 ONLY = set(a.upper() for a in sys.argv[3:] if not a.startswith("--"))
 failures = []
 
@@ -47,7 +51,10 @@ def run(*args, env=None):
     e = dict(ENV)
     if env:
         e.update(env)
-    p = subprocess.run([CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    cli = HWCLI if "BRODALF_TEST_FREE" in e else CLI
+    if args and args[0] == "drive-test" and (not cli or cli == CLI):
+        raise SystemExit("a drive test without brodalf-cli-hw and BRODALF_TEST_FREE would fill the disk")
+    p = subprocess.run([cli] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                        timeout=180)
     return p.returncode, p.stdout, p.stderr
 
@@ -319,7 +326,7 @@ if want("U112"):
     if sorted(os.listdir(os.path.join(src, "research"))) != before:
         bad("U112: written into the backup root")
 
-if want("U113"):
+if want("U113") and HWCLI:
     # A drive that failed the drive test is read last and marked where named.
     base, src, cat, (dog, alder) = setup("u113", {"p%d.jpg" % i: "pic %d " % i * 30 for i in range(3)}, drives=("Dogwood", "Alder"))
     expect(0, "U113: back up to Dogwood", "backup", cat, dog)

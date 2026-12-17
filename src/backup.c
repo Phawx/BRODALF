@@ -1968,6 +1968,22 @@ static int64_t copy_room(const backup_dest *d, const backup_item *it, int sealed
 
 enum { FITS, TOO_BIG_FOR_FS, DRIVE_FULL, OVER_LIMIT };
 
+/* The room the copies of a version found damaged or missing on a drive
+ * took there (0 none). */
+static int64_t bad_copy_bytes(bd_catalog *cat, int64_t version_id, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(stored_size),0) FROM copies WHERE version_id=? AND media_id=? AND state='bad'", -1,
+                           &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, version_id);
+    sqlite3_bind_int64(q, 2, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
+}
+
 /* Whether a copy of need bytes taking room bytes on the drive fits there
  * now, and if not, why not. The room it takes there is whole allocation
  * units. */
@@ -1976,6 +1992,20 @@ static int dest_fit(const backup_dest *d, int64_t need, int64_t room)
     if (d->max_file >= 0 && need > d->max_file) return TOO_BIG_FOR_FS;
     if (d->space_free >= 0 && room_taken(d, room) > d->space_free - d->reserve) return DRIVE_FULL;
     if (d->budget >= 0 && need > d->budget) return OVER_LIMIT;
+    return FITS;
+}
+
+/* dest_fit for a file: a repair may take the room of the copy found
+ * damaged there, which no longer counts against an extra place's limit
+ * (critique 0.23.0, U43). *was: that room, when it is needed. */
+static int dest_fit_item(bd_catalog *cat, const backup_dest *d, const backup_item *it, int64_t need, int64_t room, int64_t *was)
+{
+    if (was) *was = 0;
+    int fit = dest_fit(d, need, room);
+    if (fit != OVER_LIMIT) return fit;
+    int64_t bad = bad_copy_bytes(cat, it->version_id, d->media_id);
+    if (bad <= 0 || need > d->budget + bad) return fit;
+    if (was) *was = bad;
     return FITS;
 }
 
@@ -2360,7 +2390,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             int fits_one = 0;
             for (int k = 0; k < n && !fits_one; k++) {
                 int sealed = dests[k].encrypted || it->encrypt;
-                if (want[k]) fits_one = dest_fit(&dests[k], copy_need(it, sealed), copy_room(&dests[k], it, sealed)) == FITS;
+                if (want[k]) fits_one = dest_fit_item(cat, &dests[k], it, copy_need(it, sealed), copy_room(&dests[k], it, sealed), NULL) == FITS;
             }
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, log, log_ctx);
@@ -2398,7 +2428,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 backup_dest *d = &dests[k];
                 const uint8_t *key = (d->encrypted || it->encrypt) ? cat->key : NULL;
                 int64_t need = copy_need(it, key != NULL), room = copy_room(d, it, key != NULL);
-                int fit = dest_fit(d, need, room);
+                int64_t was = 0;
+                int fit = dest_fit_item(cat, d, it, need, room, &was);
+                if (fit == FITS && was) d->budget += was;
                 /* A file named like a temp file may have the name that a copy
                  * waiting in the group took as its temp, and its copy, once
                  * there, the name the next one would take: the group is
@@ -2507,7 +2539,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 }
                 pending_copy *p = ps[j];
                 if (d->space_free >= 0) d->space_free -= room_taken(d, holes[j] ? it->data_bytes : p->bytes);
-                if (d->budget >= 0) d->budget -= p->bytes + (p->sealed ? p->bytes / 1024 + 4096 : 0);
+                if (d->budget >= 0) {
+                    d->budget -= p->bytes + (p->sealed ? p->bytes / 1024 + 4096 : 0);
+                    if (d->budget < 0) d->budget = 0; /* -1 is no limit */
+                }
                 d->group_bytes += p->bytes;
                 d->ng++;
                 if (d->group_bytes >= SYNC_BYTES || d->ng == BATCH || tmp_named) {

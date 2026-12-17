@@ -246,6 +246,32 @@ if want("U30"):
         expect(0, "U30: accept", "check", cat, "Red", "--accept-old", out="no longer listed")
         expect(None, "U30: status after accepting", "status", cat, no_out=["  older:", "missing or damaged"])
 
+if want("U43"):
+    # A repair to an extra place at its limit uses the room the damaged copy took.
+    base, src, cat, (red,) = setup("u43", {"Star/s.bin": "s" * (200 * 1024)})
+    place = os.path.join(base, "place")
+    os.makedirs(place)
+    expect(0, "U43: an extra place", "place", cat, place, "Cloud folder here")
+    expect(0, "U43: star it", "star", cat, "R", "Star")
+    expect(0, "U43: back up to it", "backup", cat, "Cloud folder here")
+    o, _ = expect(0, "U43: places", "places", cat, "--json")
+    pj = json.loads(o)
+    pj = pj[0] if isinstance(pj, list) else pj
+    limit_kb = (pj.get("own_bytes", 0) + pj.get("next_db_bytes", 0) + 200 * 1024) // 1024 + 1
+    expect(0, "U43: a limit it is at", "place-limit", cat, "Cloud folder here", "%dKB" % limit_kb)
+    hits = [h for h in glob.glob(os.path.join(place, "BRODALF", "*", "R", "Star", "s.bin"))]
+    if not hits:
+        bad("U43: the copy is not in the place")
+    else:
+        with open(hits[0], "r+b") as f:
+            f.write(b"XXXX")
+        expect(None, "U43: check finds it", "check", cat, "Cloud folder here", any_="1 damaged")
+        o, _ = expect(None, "U43: the backup repairs it", "backup", cat, "Cloud folder here", "--json")
+        bj = json.loads(o)
+        if bj.get("files_copied", 0) != 1 or bj.get("files_over_limit", 0):
+            bad("U43: the repair copied %s, %s over the limit" % (bj.get("files_copied"), bj.get("files_over_limit")))
+        expect(None, "U43: check after", "check", cat, "Cloud folder here", any_="0 damaged", no_any="1 damaged")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

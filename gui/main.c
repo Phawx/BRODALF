@@ -16216,11 +16216,30 @@ static int disk_unplugged(const wchar_t *path, wchar_t *disk, size_t cap)
     return GetDriveTypeW(r) == DRIVE_NO_ROOT_DIR;
 }
 
+/* While a backup root's dialog is up: its folder came back, as its disk
+ * was plugged in (critique 0.23.0, U191). */
+typedef struct { const wchar_t *path; int back; } root_wait;
+
+static HRESULT CALLBACK root_wait_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    root_wait *w = (root_wait *)ref;
+    (void)lp;
+    if (msg == TDN_TIMER && wp >= 1000) { /* once a second while the dialog is up */
+        if (!w->back && is_folder(w->path)) {
+            w->back = 1;
+            PostMessageW(h, TDM_CLICK_BUTTON, IDCANCEL, 0);
+        }
+        return S_FALSE;
+    }
+    return S_OK;
+}
+
 /* Ask where a protected folder is now and point the catalog there. 1 if it
  * was changed, 2 if the user would rather restore it from the drives (only
  * offered when it cannot be found or is almost empty), 3 if the user said
  * its files really were deleted (the next scan marks them), 4 if it now
- * waits for its disk, or no longer does. Nothing is scanned here; the caller saves and scans. */
+ * waits for its disk, or no longer does, 5 if it came back while asked (U191). Nothing is scanned here; the
+ * caller saves and scans. */
 static int relocate_source(const source_place *sp)
 {
     wchar_t guess_btn[PLACES_SHOWN][MAX_PATH * 4 + 256], head[512], body[MAX_PATH * 4 + 800], disk[8], share[MAX_PATH * 2 + 16];
@@ -16329,8 +16348,20 @@ static int relocate_source(const source_place *sp)
         tc.pszContent = body;
         tc.cButtons = (UINT)n;
         tc.pButtons = b;
+        root_wait rw = {sp->path, 0};
+        if (!here) {
+            tc.dwFlags |= TDF_CALLBACK_TIMER;
+            tc.pfCallback = root_wait_cb;
+            tc.lpCallbackData = (LONG_PTR)&rw;
+        }
         int pressed = IDCANCEL;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
+        if (rw.back) {
+            wchar_t line[600];
+            swprintf(line, 600, T(L"Backup root \"%ls\" is there again: it is scanned now"), sp->name);
+            log_append(line);
+            return 5;
+        }
 
         wchar_t *chosen = NULL;
         if (pressed == PLACE_RESTORE) return 2;
@@ -16435,7 +16466,7 @@ static void ask_missing_roots(void)
         if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
         if (root_asked(sp->id)) continue;
         int r = relocate_source(sp);
-        if (r == 1 || r == 3) changed = 1;
+        if (r == 1 || r == 3 || r == 5) changed = 1; /* 5: back, and the roots on its disk are not asked about (U191) */
         else if (r == 2) restore_selection(1, sp->id);
         else if (r == 4) saved = 1;
     }
@@ -16513,7 +16544,7 @@ static void relocate_one(const source_place *sp)
 {
     int r = relocate_source(sp);
     if (r == 2) restore_selection(1, sp->id);
-    else if (r == 1 || r == 3) {
+    else if (r == 1 || r == 3 || r == 5) {
         places_changed();
         enqueue(new_job(JOB_SCAN));
     } else if (r == 4) {

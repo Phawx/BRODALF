@@ -633,17 +633,18 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id)
     if (sqlite3_step(q) == SQLITE_ROW) id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     if (id) return id;
-    /* The same name with its accents written the other way (NFC, NFD):
-     * taken too (critique 0.23.0, U51). */
+    /* The same name with its accents written the other way (NFC, NFD),
+     * or in another letter case past ASCII ("Ärger", "ärger"): taken too
+     * (critique 0.23.0, U51; full pass 0.23.0, U184). */
     int high = 0;
     for (const char *c = label; *c && !high; c++) high = (unsigned char)*c >= 0x80;
-    if (!high || sqlite3_prepare_v2(cat->db, "SELECT id, lower(trim(label)), lower(trim(?1)) FROM media WHERE id<>?2 ORDER BY id", -1,
+    if (!high || sqlite3_prepare_v2(cat->db, "SELECT id, trim(label), trim(?1) FROM media WHERE id<>?2 ORDER BY id", -1,
                                     &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_text(q, 1, label, -1, SQLITE_STATIC);
     sqlite3_bind_int64(q, 2, except_id);
     while (!id && sqlite3_step(q) == SQLITE_ROW)
-        if (bd_same_name((const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2)))
+        if (bd_same_name_nocase((const char *)sqlite3_column_text(q, 1), (const char *)sqlite3_column_text(q, 2)))
             id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return id;

@@ -815,6 +815,32 @@ static size_t put_cp(char *out, uint32_t c)
     return 4;
 }
 
+char *bd_name_key(const char *s)
+{
+    char *d = bd_nfd(s);
+    if (!d) return NULL;
+    /* Upper case is at most one byte longer per code point (put_cp). */
+    char *out = malloc(strlen(d) * 2 + 1);
+    if (out) {
+        size_t j = 0;
+        const unsigned char *p = (const unsigned char *)d;
+        while (*p) j += put_cp(out + j, upper_cp(next_cp(&p)));
+        out[j] = '\0';
+    }
+    free(d);
+    return out;
+}
+
+int bd_same_name_nocase(const char *a, const char *b)
+{
+    if (!a || !b) return 0;
+    char *x = bd_name_key(a), *y = bd_name_key(b);
+    int same = x && y && strcmp(x, y) == 0;
+    free(x);
+    free(y);
+    return same;
+}
+
 /* What the Latin letters U+00C0 to U+017F are without their accents
  * (upper case; "" for one left as it is), so a search for "resume" finds
  * "Résumé" (UX review 0.19.0, 38). */

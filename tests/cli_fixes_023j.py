@@ -309,5 +309,41 @@ if want("U165"):
         bad("U165: the file above the root was changed")
 
 
+# ---- U135: unstar of a path not there and deleted-ack of a file not deleted are refused ----
+# (fixed by families C and G; checked here as the finding asks)
+if want("U135"):
+    b = base_of("u135")
+    src, db = new_db(b)
+    write(os.path.join(src, "f1.txt"), "changed\n")
+    expect(0, "U135: scan", "scan", db)
+    expect(1, "U135: unstar a path not in the database", "unstar", db, "Docs", "Nope", no_out="no longer starred")
+    expect(1, "U135: deleted-ack of a live file", "deleted-ack", db, "Docs", "f1.txt", no_out="marked as seen")
+    expect(1, "U135: deleted-ack of a typo", "deleted-ack", db, "Docs", "Nope", no_out="marked as seen")
+
+
+# ---- U184: root and drive names that differ only in case past ASCII are one name ----------
+if want("U184"):
+    b = base_of("u184")
+    one, two = os.path.join(b, "A", "\u00dcber"), os.path.join(b, "B", "\u00fcber")
+    write(os.path.join(one, "x.txt"), "one\n")
+    write(os.path.join(two, "x.txt"), "two\n")
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "U184: new", "new", db, one, two)
+    o, _ = expect(0, "U184: roots", "roots", db, out="\u00fcber-2")
+    # Written decomposed too (NFD), and the other case of a three-letter word.
+    three = os.path.join(b, "C", "U\u0308BER")
+    write(os.path.join(three, "x.txt"), "three\n")
+    expect(0, "U184: add", "add", db, three)
+    expect(0, "U184: roots again", "roots", db, out="U\u0308BER-3")
+    d1, d2, d3 = os.path.join(b, "d1"), os.path.join(b, "d2"), os.path.join(b, "d3")
+    for d in (d1, d2, d3):
+        os.makedirs(d)
+    expect(0, "U184: drive \u00c4rger", "drive", db, d1, "\u00c4rger")
+    expect(1, "U184: drive \u00e4rger", "drive", db, d2, "\u00e4rger", err="already called")
+    expect(0, "U184: drive \u00c9t\u00e9", "drive", db, d3, "\u00c9t\u00e9")
+    expect(1, "U184: rename to \u00e4RGER", "drive-rename", db, "\u00c9t\u00e9", "\u00e4RGER", err="already called")
+    expect(0, "U184: rename to its own name in another case", "drive-rename", db, "\u00c9t\u00e9", "\u00e9T\u00c9")
+
+
 print("%d failure(s)" % len(failures) if failures else "all passed")
 sys.exit(1 if failures else 0)

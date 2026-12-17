@@ -655,13 +655,26 @@ bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *pat
 bd_status bd_leave_out(bd_catalog *cat, int64_t node_id);
 /* 1 if rel_path (inside a backup root, '/'-separated) is skipped. */
 int bd_skip_match(const char *patterns, const char *rel_path, int is_dir);
+/* Back up again a file a skip rule leaves out (critique 0.23.0, U142):
+ * bd_skip_rules_for gives the lines of its root's own list and of the
+ * catalog's list that leave it (or a folder it is in) out, as written
+ * there, each ending in '\n' ("" if none; NULL when out of memory or not
+ * found; free it); bd_skip_rules_remove takes those lines out of the lists.
+ * A line of the catalog's list leaves files out of every root. The next
+ * scan backs the files up again. */
+char *bd_skip_rules_for(bd_catalog *cat, int64_t node_id);
+bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id);
 
-/* Names typed in either Unicode form: s with the accented Latin letters
- * (U+00C0..U+017F) that have one written as an ASCII letter and a
- * combining mark (NFD), so that "Clé" typed either way compares equal;
- * other text as it is. Free it; NULL when out of memory (critique 0.23.0,
- * U51). bd_same_name: a and b are the same name so. */
+/* Names typed in either Unicode form: s in its decomposed form (NFD):
+ * precomposed letters (Latin with Vietnamese, Greek, Cyrillic, kana and the
+ * rest of the Basic Multilingual Plane, Hangul syllables) as a letter and
+ * its combining marks, marks in their canonical order, so that "Clé" typed
+ * either way compares equal. Free it; NULL when out of memory (critique
+ * 0.23.0, U51). bd_same_name: a and b are the same name so.
+ * bd_combining_class: the canonical combining class of a code point (0 for
+ * a letter, more for a mark that goes with the letter before it). */
 char *bd_nfd(const char *s);
+int bd_combining_class(unsigned cp);
 int bd_same_name(const char *a, const char *b);
 
 typedef struct {
@@ -1948,6 +1961,9 @@ typedef struct {
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;
+    /* Not active: when it was stopped; 0 if that is not known (stopped
+     * before 0.24.0) (critique 0.23.0, U148). */
+    int64_t stopped_ms;
 } bd_source_info;
 
 typedef struct {
@@ -2177,8 +2193,9 @@ char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
  * malloc'd, with *node_id (may be NULL) the file now there, or 0 for a
  * folder; NULL if nothing moved from there. source_id 0
  * takes rel_path as "<root name>/<path>". Only the place a file was last
- * moved from is known. */
-char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id);
+ * moved from is known. *moved_ms (may be NULL): when the scan found it
+ * moved, 0 if not known (found before 0.24.0). */
+char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id, int64_t *moved_ms);
 
 /* Files deleted from their folder since BRODALF last saw them, backed up or
  * not, most recently seen first. Nothing leaves the catalog by itself: the
@@ -2452,8 +2469,10 @@ typedef struct {
     const char *where;
     int64_t mtime_ns;        /* modified, as last seen */
     /* Found by the name it had before a scan found it moved or renamed
-     * ("<root name>/<path>"), or NULL (U183). */
+     * ("<root name>/<path>"), or NULL (U183); moved_ms: when the scan
+     * found it moved, 0 if not known. */
     const char *moved_from;
+    int64_t moved_ms;
     /* Files in BD_STATE_AVAILABLE_OLDER: the plugged-in drives holding a
      * good copy of an older version than the one where names, as where
      * is written; "" if none (U73). bd_restore_version restores it. */

@@ -3820,6 +3820,7 @@ static int print_source(void *ctx, const bd_source_info *s)
         j_int("files", s->files_total);
         j_int("bytes", s->bytes_total);
         j_bool("backed_up", s->active);
+        if (!s->active && s->stopped_ms) j_int("stopped_ms", s->stopped_ms);
         j_bool("missing", missing);
         if (why) j_str("left_out", bd_root_out_text(why));
         j_bool("wait_for_disk", s->wait_for_disk);
@@ -3843,9 +3844,17 @@ static int print_source(void *ctx, const bd_source_info *s)
     /* Padded by the columns its letters take, so wide letters line up too
      * (full pass 0.23.0, U98). */
     size_t name_cols = u8_letters(s->name);
+    /* Since when, where it is known (critique 0.23.0, U148). */
+    char stopped[64] = "";
+    if (!s->active && s->stopped_ms) {
+        char day[32];
+        format_day(s->stopped_ms, day, sizeof(day));
+        snprintf(stopped, sizeof(stopped), "  [stopped: no longer backed up since %s]", day);
+    } else if (!s->active) {
+        snprintf(stopped, sizeof(stopped), "  [stopped: not backed up]");
+    }
     printf("%s%*s %8lld file%s %-10s scanned %-16s %s%s%s\n", s->name, (int)(name_cols < 20 ? 20 - name_cols : 0), "",
-           (long long)s->files_total, s->files_total == 1 ? " " : "s", size, when, s->path,
-           s->active ? "" : "  [stopped: not backed up]", tag);
+           (long long)s->files_total, s->files_total == 1 ? " " : "s", size, when, s->path, stopped, tag);
     if (there)
         printf("%-20s its files are in %s (%lld of %lld checked): root-move points it there\n", "", there, (long long)found,
                (long long)checked);
@@ -4019,6 +4028,7 @@ static int print_search(void *ctx, const bd_search_info *r)
         j_str("state", bd_node_state_name(r->state));
         j_drive_names(g_list_cat, r->where, "; ", 1);
         if (r->moved_from) j_str("moved_from", r->moved_from);
+        if (r->moved_from && r->moved_ms) j_int("moved_ms", r->moved_ms);
         if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
         J_END();
         return 0;
@@ -4037,7 +4047,11 @@ static int print_search(void *ctx, const bd_search_info *r)
         printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
                r->where[0] ? marked : rw[0] ? rw : "(no copies)");
     /* Found by its old name (U183). */
-    if (r->moved_from) printf("  (moved or renamed from %s)", r->moved_from);
+    if (r->moved_from) {
+        char day[32] = "";
+        if (r->moved_ms) format_day(r->moved_ms, day, sizeof(day));
+        printf("  (moved or renamed from %s%s%s)", r->moved_from, day[0] ? " on " : "", day);
+    }
     printf("\n");
     return 0;
 }
@@ -7222,11 +7236,17 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     clear_progress();
     fail_kind("refused");
     /* Moved or renamed since (U183). */
-    char *now = !hits ? bd_moved_to(cat, *source_id, *rel, NULL) : NULL;
-    if (!now && !hits && split_id) now = bd_moved_to(cat, split_id, split_rest, NULL);
+    int64_t moved_ms = 0;
+    char *now = !hits ? bd_moved_to(cat, *source_id, *rel, NULL, &moved_ms) : NULL;
+    if (!now && !hits && split_id) now = bd_moved_to(cat, split_id, split_rest, NULL, &moved_ms);
     if (now) {
-        fprintf(stderr, "brodalf: %s was moved or renamed: it is %s now, so nothing was %s. Give that --path\n", *rel, now,
-                verb);
+        char day[48] = "";
+        if (moved_ms) {
+            memcpy(day, " on ", 5);
+            format_day(moved_ms, day + 4, sizeof(day) - 4);
+        }
+        fprintf(stderr, "brodalf: %s was moved or renamed%s: it is %s now, so nothing was %s. Give that --path\n", *rel, day,
+                now, verb);
         free(now);
     } else if (!hits) {
         fprintf(stderr, "brodalf: %s, so nothing was %s:\ngive it as search prints it (ROOT/PATH), or a path inside --root %s\n",
@@ -10596,12 +10616,19 @@ static int run(int argc, char **argv)
         bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
         if (fs == BD_ERR_NOT_FOUND) {
             /* Moved or renamed since: where it is now, and its versions there (U183). */
-            char *now = bd_moved_to(cat, source_id, pos[1], &node_id);
+            int64_t moved_ms = 0;
+            char *now = bd_moved_to(cat, source_id, pos[1], &node_id, &moved_ms);
+            char day[48] = "";
+            if (moved_ms) {
+                memcpy(day, " on ", 5);
+                format_day(moved_ms, day + 4, sizeof(day) - 4);
+            }
             if (now && node_id) {
-                fprintf(msg_out(), "%s/%s was moved or renamed: it is %s now, with these versions\n", pos[0], pos[1], now);
+                fprintf(msg_out(), "%s/%s was moved or renamed%s: it is %s now, with these versions\n", pos[0], pos[1], day, now);
                 fs = BD_OK;
             } else if (now) {
-                char *m = fmt_new("%s/%s was moved or renamed: it is %s now (versions takes a file in it)", pos[0], pos[1], now);
+                char *m = fmt_new("%s/%s was moved or renamed%s: it is %s now (versions takes a file in it)", pos[0], pos[1], day,
+                                  now);
                 free(now);
                 int rc = refuse(cat, m ? m : "it was moved or renamed");
                 free(m);

@@ -3919,6 +3919,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot restore %p from the copy on \"%s\"", N_(L"Could not restore %ls from the copy on %ls")},
     {"out of memory: cannot restore %p", N_(L"Out of memory: could not restore %ls")},
     {"%p was never backed up: the file there is left as it is", N_(L"%ls was never backed up: the file there is left as it is.")},
+    {"%p has no copy of its own on the drives plugged in: it is restored from the copy of %p, which has the same contents",
+     N_(L"%ls has no copy of its own on the drives plugged in: it is restored from the copy of %ls, which has the same contents."), 0},
     {"no copy of %p could be read back right, so it was not restored", N_(L"No copy of %ls could be read back right, so it was not restored.")},
     {"an older version of %p (version %n) has a good copy: run the same restore again to get it",
      N_(L"An older version of %ls (version %ls) has a good copy: restore it again to get that version.")},
@@ -7794,12 +7796,20 @@ static int g_files_active; /* what is selected is a row of the file list, not th
 /* The backup roots no longer backed up, as the tree was last built: their
  * files say so in the file list (U148). */
 static int64_t g_stopped_roots[64];
+static int64_t g_stopped_since[64]; /* when each was stopped; 0 if not known */
 static int g_n_stopped_roots;
 
 static int root_stopped(int64_t source_id)
 {
     for (int i = 0; i < g_n_stopped_roots; i++)
         if (g_stopped_roots[i] == source_id) return 1;
+    return 0;
+}
+
+static int64_t root_stopped_ms(int64_t source_id)
+{
+    for (int i = 0; i < g_n_stopped_roots; i++)
+        if (g_stopped_roots[i] == source_id) return g_stopped_since[i];
     return 0;
 }
 
@@ -7830,8 +7840,10 @@ static void rebuild_tree(void)
     g_root_letters = 0;
     g_n_stopped_roots = 0;
     for (int i = 0; i < l.n; i++)
-        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots))
+        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots)) {
+            g_stopped_since[g_n_stopped_roots] = l.items[i].stopped_ms;
             g_stopped_roots[g_n_stopped_roots++] = l.items[i].source_id;
+        }
     for (int i = 0; i < l.n; i++) {
         const char *p = l.paths[i];
         if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
@@ -9664,6 +9676,11 @@ static void show_detail(void)
                            L"changes.")
                        : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
                            L"changes made since are not backed up."));
+    if (root_stopped_ms(r->source_id)) {
+        wchar_t since[128];
+        format_time_ms(root_stopped_ms(r->source_id), since, COUNT_OF(since));
+        kv_row(g_detail, KV_FACT, T(L"Stopped on"), L"%ls", since); /* U148 */
+    }
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
@@ -18362,6 +18379,79 @@ static int deleted_pick(HWND lv, int folders)
 /* What can be done with what is selected (UX review 10): the buttons that
  * need a selection are off without one, and the one for new files says
  * whether it marks the selected ones or all the new ones as seen. */
+/* Every row selected is left out by a skip rule, not deleted (U142). */
+static int deleted_all_left_out(HWND dlg)
+{
+    HWND lv = GetDlgItem(dlg, IDC_DEL_LIST);
+    int sel = 0, out = 0;
+    for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
+        int row = lv_index(lv, pos);
+        if (row < 0 || row >= g_del_n) continue;
+        sel++;
+        if (g_del[row].left_out) out++;
+    }
+    return sel > 0 && out == sel ? out : 0;
+}
+
+/* Back up again the selected files a skip rule leaves out: the rules that
+ * do, named, are taken away once the user says so (U142). */
+static void deleted_back_up_again(HWND dlg, int n)
+{
+    HWND lv = GetDlgItem(dlg, IDC_DEL_LIST);
+    wchar_t rules[2000] = L"", flat[2000] = L""; /* one rule a line for the question, in a row for the log */
+    int nrules = 0;
+    for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
+        int row = lv_index(lv, pos);
+        char *r = row >= 0 && row < g_del_n ? bd_skip_rules_for(g_cat, g_del[row].node_id) : NULL;
+        for (char *line = r, *next; line && *line; line = next) {
+            next = strchr(line, '\n');
+            if (next) *next++ = 0;
+            else next = line + strlen(line);
+            wchar_t *w = widen(line), one[600];
+            swprintf(one, 600, L"\n    %ls", w ? w : L"");
+            free(w);
+            if (!wcsstr(rules, one) && wcslen(rules) + wcslen(one) < COUNT_OF(rules)) {
+                wcscat(rules, one);
+                wcscat(flat, nrules ? L", " : L" ");
+                wcscat(flat, one + 5);
+                nrules++;
+            }
+        }
+        free(r);
+    }
+    if (!nrules) {
+        MessageBoxW(dlg, TN(n, L"No skip rule leaves this file out any more: the next scan backs it up again.",
+                            L"No skip rule leaves these files out any more: the next scan backs them up again."),
+                    APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
+    wchar_t q[2600];
+    swprintf(q, COUNT_OF(q), L"%ls\n\n%ls%ls\n\n%ls", TN(n, L"Back up this file again?", L"Back up these files again?"),
+             TN(nrules, L"This takes away the skip rule that leaves it out:", L"This takes away the skip rules that leave them out:"),
+             rules, T(L"The next scan backs up again every file these rules leave out, in every backup root a rule is for."));
+    if (ask_verbs(dlg, q, MB_ICONQUESTION, T(L"Back it up again"), T(L"Cancel")) != IDYES) return;
+    bd_status s = BD_OK;
+    for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0 && s == BD_OK;
+         pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
+        int row = lv_index(lv, pos);
+        if (row >= 0 && row < g_del_n) s = bd_skip_rules_remove(g_cat, g_del[row].node_id);
+    }
+    if (s == BD_OK) s = ui_save();
+    if (s != BD_OK) {
+        wchar_t *e = engine_words(g_cat);
+        MessageBoxW(dlg, e ? e : T(L"Could not change the skip rules."), APP_NAME, MB_ICONWARNING);
+        free(e);
+        return;
+    }
+    wchar_t line[2200];
+    swprintf(line, COUNT_OF(line), TN(nrules, L"Took away the skip rule:%ls. The next scan backs up again what it left out.",
+                                      L"Took away the skip rules:%ls. The next scan backs up again what they left out."),
+             flat);
+    log_append(line);
+    MessageBoxW(dlg, TN(n, L"The next scan backs this file up again.", L"The next scan backs these files up again."), APP_NAME,
+                MB_ICONINFORMATION);
+}
+
 static void deleted_buttons(HWND dlg)
 {
     int sel = ListView_GetSelectedCount(GetDlgItem(dlg, IDC_DEL_LIST)) > 0;
@@ -18369,6 +18459,7 @@ static void deleted_buttons(HWND dlg)
     EnableWindow(GetDlgItem(dlg, IDC_DEL_FILES), g_del_n > 0 && sel);
     EnableWindow(GetDlgItem(dlg, IDC_DEL_FOLDERS), g_del_n > 0 && sel);
     EnableWindow(GetDlgItem(dlg, IDC_DEL_FORGET), g_del_n > 0 && sel);
+    SetDlgItemTextW(dlg, IDC_DEL_FILES, deleted_all_left_out(dlg) ? T(L"Back it up again...") : T(L"Restore selected files..."));
     SetDlgItemTextW(dlg, IDC_DEL_ACK, sel ? T(L"Mark as seen") : T(L"Mark all new as seen"));
     EnableWindow(GetDlgItem(dlg, IDC_DEL_ACK), sel ? g_del_n > 0 : fresh > 0);
 }
@@ -18427,6 +18518,8 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         /* Room in the row for the longer of the two texts of Mark (UX review 13). */
         const wchar_t *all = T(L"Mark all new as seen"), *sel = T(L"Mark as seen");
         SetDlgItemTextW(dlg, IDC_DEL_ACK, wcslen(all) >= wcslen(sel) ? all : sel);
+        const wchar_t *put = T(L"Restore selected files..."), *again = T(L"Back it up again..."); /* U142 */
+        SetDlgItemTextW(dlg, IDC_DEL_FILES, wcslen(put) >= wcslen(again) ? put : again);
         static const int row[] = {IDC_DEL_FILES, IDC_DEL_FOLDERS, IDC_DEL_ACK, IDC_DEL_FORGET};
         fit_button_row(dlg, row, 4);
         deleted_fill(dlg);
@@ -18435,22 +18528,10 @@ static INT_PTR CALLBACK deleted_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (LOWORD(wp) == IDC_DEL_FILES) {
             /* Left out by a skip rule, still in its folder: there is
-             * nothing to put back (U142). */
-            HWND lv = GetDlgItem(dlg, IDC_DEL_LIST);
-            int sel = 0, out = 0;
-            for (int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED); pos >= 0; pos = ListView_GetNextItem(lv, pos, LVNI_SELECTED)) {
-                int row = lv_index(lv, pos);
-                if (row < 0 || row >= g_del_n) continue;
-                sel++;
-                if (g_del[row].left_out) out++;
-            }
-            if (sel > 0 && out == sel) {
-                MessageBoxW(dlg,
-                            TN(out, L"This file is not deleted: a skip rule leaves it out, and it is still in its folder. To back it "
-                                    L"up again, take the rule away in What to leave out.",
-                               L"These files are not deleted: a skip rule leaves them out, and they are still in their folders. To "
-                               L"back them up again, take the rule away in What to leave out."),
-                            APP_NAME, MB_ICONINFORMATION);
+             * nothing to put back, but the rule can go (U142). */
+            int out = deleted_all_left_out(dlg);
+            if (out) {
+                deleted_back_up_again(dlg, out);
                 return TRUE;
             }
         }

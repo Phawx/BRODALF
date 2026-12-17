@@ -1275,6 +1275,93 @@ static void test_room_for_copies(void)
     CHECK(bd_room_for_copies(10 * mb, 512 * mb, 30 * mb, &left) == BD_ROOM_NO_FILES && left == 0);
 }
 
+/* U142: a file left out by a rule is backed up again by taking its rules
+ * away: the root's own line and a line of the catalog's list, named. */
+static int count_left_out(void *ctx, const bd_deleted_info *d)
+{
+    if (d->left_out) ++*(int *)ctx;
+    return 0;
+}
+
+static void test_back_up_again(void)
+{
+    begin("back-up-again");
+    write_file(at("src/a.txt"), "a");
+    write_file(at("src/keep.log"), "log");
+    write_file(at("src/other.log"), "other log");
+    setup u = make_setup();
+    scan(u.cat);
+    int64_t a = 0, logf = 0;
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "a.txt", &a), u.cat);
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "keep.log", &logf), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, a), u.cat);
+    char *all = bd_skip_list_get(u.cat);
+    char *more = bd_sprintf("%s\n# my rules\n*.log\n", all ? all : "");
+    REQUIRE_OK(bd_skip_list_set(u.cat, more), u.cat);
+    free(all);
+    free(more);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_left_out == 3);
+    char *r = bd_skip_rules_for(u.cat, a);
+    CHECK(r && strcmp(r, "/a.txt\n") == 0);
+    free(r);
+    r = bd_skip_rules_for(u.cat, logf);
+    CHECK(r && strcmp(r, "*.log\n") == 0);
+    free(r);
+    REQUIRE_OK(bd_skip_rules_remove(u.cat, a), u.cat);
+    REQUIRE_OK(bd_skip_rules_remove(u.cat, logf), u.cat);
+    r = bd_skip_rules_for(u.cat, a);
+    CHECK(r && !r[0]);
+    free(r);
+    all = bd_skip_list_get(u.cat);
+    CHECK(all && strstr(all, "# my rules") && !strstr(all, "*.log"));
+    free(all);
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    int left = 0;
+    bd_list_deleted(u.cat, 0, 0, count_left_out, &left, NULL);
+    CHECK(left == 0);
+    bd_catalog_close(u.cat);
+}
+
+/* Names typed in either Unicode form compare equal beyond the Latin letters:
+ * Vietnamese stacked marks, Greek, Cyrillic, kana, Hangul, and marks typed
+ * in another order (critique 0.23.0, U51). */
+static void test_nfd_scripts(void)
+{
+    static const char *const same[][2] = {
+        {"Ti\xE1\xBA\xBFng Vi\xE1\xBB\x87t", "Tie\xCC\x82\xCC\x81ng Vie\xCC\xA3\xCC\x82t"}, /* Tiếng Việt */
+        {"Vi\xE1\xBB\x87t", "Vie\xCC\x82\xCC\xA3t"},       /* the marks of ệ typed the other way round */
+        {"\xCE\x86\xCE\xB8\xCE\xAE\xCE\xBD\xCE\xB1", "\xCE\x91\xCC\x81\xCE\xB8\xCE\xB7\xCC\x81\xCE\xBD\xCE\xB1"}, /* Αθήνα */
+        {"\xE1\xBC\x84", "\xCE\xB1\xCC\x93\xCC\x81"},       /* ἄ */
+        {"\xD0\x99\xD1\x91\xD0\xB6", "\xD0\x98\xCC\x86\xD0\xB5\xCC\x88\xD0\xB6"}, /* Йёж */
+        {"\xE3\x81\x8C\xE3\x83\x91", "\xE3\x81\x8B\xE3\x82\x99\xE3\x83\x8F\xE3\x82\x9A"}, /* がパ */
+        {"\xED\x95\x9C\xEA\xB8\x80", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF"}, /* 한글 */
+        {"\xEA\xB0\x80", "\xE1\x84\x80\xE1\x85\xA1"},      /* 가, no last letter */
+    };
+    begin("nfd_scripts");
+    for (size_t i = 0; i < sizeof(same) / sizeof(same[0]); i++) {
+        if (!bd_same_name(same[i][0], same[i][1])) {
+            fprintf(stderr, "  not the same name: case %d\n", (int)i);
+            failures++;
+        }
+    }
+    CHECK(!bd_same_name("\xEA\xB0\x80", "\xEA\xB0\x81")); /* 가 and 각 differ */
+    CHECK(!bd_same_name("Viet", "Vi\xE1\xBB\x87t"));
+    /* Bytes that are not UTF-8 are kept as they are. */
+    char *k = bd_nfd("a\xFF\xC3" "b\xF0\x9F\x98\x80");
+    CHECK(k && strcmp(k, "a\xFF\xC3" "b\xF0\x9F\x98\x80") == 0);
+    free(k);
+    CHECK(bd_combining_class(0x0301) == 230 && bd_combining_class(0x0323) == 220 && bd_combining_class('a') == 0);
+    /* A skip rule typed one way leaves out a name written the other way;
+     * ? takes a whole syllable or accented letter. */
+    CHECK(bd_skip_match("\xED\x95\x9C\xEA\xB8\x80*", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+    CHECK(bd_skip_match("??.txt", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+    CHECK(bd_skip_match("Vi?t*", "Vie\xCC\x82\xCC\xA3t Nam", 0));
+    CHECK(bd_skip_match("\xD0\x99*", "\xD0\x98\xCC\x86\xD0\xBE\xD0\xB3\xD0\xB0", 0));
+    CHECK(!bd_skip_match("?.txt", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+}
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -1309,6 +1396,8 @@ int main(int argc, char **argv)
     test_walk_error();
     test_walk_error_disk_top();
     test_stale_work_files();
+    test_nfd_scripts();
+    test_back_up_again();
 
     remove_tree(top);
     CHECK(!exists(top));

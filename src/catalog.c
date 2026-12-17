@@ -50,7 +50,8 @@ static const char *SCHEMA_SQL =
     "  name TEXT NOT NULL UNIQUE,"      /* folder name used on media */
     "  added_ms INTEGER NOT NULL,"
     "  last_scan_ms INTEGER,"
-    "  active INTEGER NOT NULL DEFAULT 1);" /* 0: no longer backed up; its files stay in the catalog */
+    "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
+    "  stopped_ms INTEGER);"            /* when active last became 0 (sources_stopped); NULL if not known */
     "CREATE TABLE IF NOT EXISTS nodes("
     "  id INTEGER PRIMARY KEY,"
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -67,6 +68,7 @@ static const char *SCHEMA_SQL =
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
     "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
+    "  moved_ms INTEGER,"               /* when moved_from was set (nodes_moved); NULL if not known */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
@@ -763,6 +765,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT list_missing_rev FROM media_catalog LIMIT 0", "ALTER TABLE media_catalog ADD COLUMN list_missing_rev INTEGER"},
         {"SELECT write_refused FROM media LIMIT 0",
          "ALTER TABLE media ADD COLUMN write_refused INTEGER; ALTER TABLE media ADD COLUMN write_refused_ms INTEGER"},
+        /* Before 0.24.0 when a root was stopped and when a file was moved
+         * were not kept (critique 0.23.0, U148, U183). The triggers below
+         * keep them whoever stops the root or finds the move, 0.23.0
+         * included; a stop or move from before the upgrade has no date. */
+        {"SELECT stopped_ms FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN stopped_ms INTEGER"},
+        {"SELECT moved_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -790,6 +798,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " WHEN NEW.current_version_id IS NOT NULL"
                      " BEGIN UPDATE versions SET current_seq=(SELECT COALESCE(MAX(current_seq),0)+1 FROM versions"
                      " WHERE node_id=NEW.id) WHERE id=NEW.current_version_id; END;") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
+#define BD_SQL_NOW_MS "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)"
+    if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS sources_stopped AFTER UPDATE OF active ON sources"
+                     " WHEN NEW.active IS NOT OLD.active BEGIN UPDATE sources SET stopped_ms=CASE WHEN NEW.active=0"
+                     " THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
+                     "CREATE TRIGGER IF NOT EXISTS nodes_moved AFTER UPDATE OF moved_from ON nodes"
+                     " WHEN NEW.moved_from IS NOT OLD.moved_from BEGIN UPDATE nodes SET moved_ms=CASE WHEN"
+                     " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */
@@ -2142,18 +2158,9 @@ bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *ke
     return found ? BD_OK : BD_ERR_NOT_FOUND;
 }
 
-int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms)
+/* bd_catalog_copy_line for a copy open as db. */
+static int copy_db_line(bd_catalog *cat, sqlite3 *db, int64_t *revision, int64_t *saved_ms)
 {
-    if (revision) *revision = 0;
-    if (saved_ms) *saved_ms = 0;
-    if (!cat || !cat->db) return -1;
-    char keep[sizeof(cat->err)];
-    memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
-    sqlite3 *db;
-    bd_image image;
-    bd_status s = copy_image_open(cat, path, &db, &image);
-    memcpy(cat->err, keep, sizeof(keep));
-    if (s != BD_OK) return s == BD_ERR_PASSPHRASE ? -2 : -1;
     char theirs[64], v[32], mine[64];
     int line = -1;
     int64_t rev = copy_meta_get(db, "revision", v, sizeof(v)) ? atoll(v) : 0;
@@ -2184,9 +2191,136 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
             sqlite3_finalize(q);
         }
     }
+    return line;
+}
+
+int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms)
+{
+    if (revision) *revision = 0;
+    if (saved_ms) *saved_ms = 0;
+    if (!cat || !cat->db) return -1;
+    char keep[sizeof(cat->err)];
+    memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(cat, path, &db, &image);
+    memcpy(cat->err, keep, sizeof(keep));
+    if (s != BD_OK) return s == BD_ERR_PASSPHRASE ? -2 : -1;
+    int line = copy_db_line(cat, db, revision, saved_ms);
     sqlite3_close(db);
     image_free(&image);
     return line;
+}
+
+/* ---- Which earlier version was current last (U40) ---------------------- */
+
+typedef struct {
+    bd_catalog *cat;
+    struct order_ask { int64_t node_id, version_id; int done; } *v; /* sorted by node */
+    size_t n;
+    int read;   /* copies read so far */
+    int left;   /* nodes not told yet */
+} order_ctx;
+
+/* The copies newest first: each tells for the files not told yet. */
+static int order_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    order_ctx *o = ctx;
+    if (++o->read > 50 || !o->left) return 1; /* enough: a copy is the whole database */
+    bd_catalog *cat = o->cat;
+    char keep[sizeof(cat->err)];
+    memcpy(keep, cat->err, sizeof(keep));
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(cat, info->path, &db, &image);
+    memcpy(cat->err, keep, sizeof(keep));
+    if (s != BD_OK) return 0;
+    int64_t rev, saved;
+    int line = copy_db_line(cat, db, &rev, &saved);
+    sqlite3_stmt *q = NULL;
+    if ((line == 1 || line == 2) &&
+        sqlite3_prepare_v2(db, "SELECT EXISTS(SELECT 1 FROM nodes WHERE id=?1 AND current_version_id=?2)", -1, &q, NULL) ==
+            SQLITE_OK) {
+        for (size_t i = 0; i < o->n; i++) {
+            if (o->v[i].done) continue;
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, o->v[i].node_id);
+            sqlite3_bind_int64(q, 2, o->v[i].version_id);
+            if (sqlite3_step(q) != SQLITE_ROW || !sqlite3_column_int(q, 0)) continue;
+            /* This one was current then: the others of the file are told. */
+            o->v[i].done = 2;
+            for (size_t k = 0; k < o->n; k++)
+                if (o->v[k].node_id == o->v[i].node_id && !o->v[k].done) o->v[k].done = 1;
+            o->left--;
+        }
+    }
+    sqlite3_finalize(q);
+    sqlite3_close(db);
+    image_free(&image);
+    return !o->left;
+}
+
+void bd_order_from_copies(bd_catalog *cat, const char *root)
+{
+    if (!cat || !cat->db || cat->order_known || !root) return;
+    sqlite3_stmt *q = NULL;
+    /* Only a database upgraded from 0.22.0 has such versions, and once
+     * there are none there never are again. */
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.current_seq IS NULL"
+                                    " AND v.id IS NOT n.current_version_id LIMIT 1", -1, &q, NULL) != SQLITE_OK)
+        return;
+    int any = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    if (!any) {
+        cat->order_known = 1;
+        return;
+    }
+    order_ctx o = {cat, NULL, 0, 0, 0};
+    size_t cap = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT v.node_id, v.id FROM versions v JOIN nodes n ON n.id=v.node_id"
+                                    " WHERE v.id IS NOT n.current_version_id AND " BD_SQL_ORDER_UNKNOWN("v", "n")
+                                    " ORDER BY v.node_id, v.id", -1, &q, NULL) != SQLITE_OK)
+        return;
+    int64_t last = 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (o.n == cap) {
+            size_t nc = cap ? cap * 2 : 16;
+            struct order_ask *g = realloc(o.v, nc * sizeof(*g));
+            if (!g) break;
+            o.v = g;
+            cap = nc;
+        }
+        o.v[o.n].node_id = sqlite3_column_int64(q, 0);
+        o.v[o.n].version_id = sqlite3_column_int64(q, 1);
+        o.v[o.n].done = 0;
+        if (o.v[o.n].node_id != last) o.left++;
+        last = o.v[o.n].node_id;
+        o.n++;
+    }
+    sqlite3_finalize(q);
+    char *folder = o.n ? bd_media_catalog_dir(cat, root) : NULL;
+    if (folder) bd_find_catalog_revisions(folder, order_copy_cb, &o);
+    free(folder);
+    /* The one found was current after the others and before the version
+     * current now: it goes below the versions already in order. */
+    sqlite3_stmt *up = NULL, *set = NULL;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE versions SET current_seq=current_seq+1 WHERE node_id=? AND current_seq IS NOT NULL",
+                           -1, &up, NULL) == SQLITE_OK &&
+        sqlite3_prepare_v2(cat->db, "UPDATE versions SET current_seq=1 WHERE id=? AND current_seq IS NULL", -1, &set, NULL) ==
+            SQLITE_OK) {
+        for (size_t i = 0; i < o.n; i++) {
+            if (o.v[i].done != 2) continue;
+            sqlite3_reset(up);
+            sqlite3_bind_int64(up, 1, o.v[i].node_id);
+            sqlite3_step(up);
+            sqlite3_reset(set);
+            sqlite3_bind_int64(set, 1, o.v[i].version_id);
+            sqlite3_step(set);
+        }
+    }
+    sqlite3_finalize(up);
+    sqlite3_finalize(set);
+    free(o.v);
 }
 
 int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision)

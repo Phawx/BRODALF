@@ -3884,7 +3884,9 @@ int main(void)
     a = lookup(cat, src, 0, "a.txt");
     CHECK(a.state == BD_STATE_AVAILABLE_OLDER);
     CHECK(a.version_no == 2);
-    CHECK(totals(cat).state == BD_STATE_PARTIAL && totals(cat).available == 1);
+    /* Both are what a restore gives now, one as its older version
+     * (critique 0.23.0, U130); only one has its newest version backed up. */
+    CHECK(totals(cat).state == BD_STATE_PARTIAL && totals(cat).available == 2);
     /* The new version is written next to the old one, which is never
      * touched: BRODALF only adds to a drive. */
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);

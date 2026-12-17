@@ -213,7 +213,7 @@ int bd_test_fold_case = 0;
 static const unsigned short *nfd_of(unsigned cp)
 {
     size_t lo = 0, hi = sizeof(BD_NFD_TABLE) / sizeof(BD_NFD_TABLE[0]);
-    if (cp < 0xC0 || cp > 0x1FFF) return NULL;
+    if (cp < 0xC0 || cp > 0xFFFF) return NULL;
     while (lo < hi) {
         size_t mid = (lo + hi) / 2;
         if (BD_NFD_TABLE[mid][0] == cp) return &BD_NFD_TABLE[mid][1];
@@ -221,6 +221,19 @@ static const unsigned short *nfd_of(unsigned cp)
         else hi = mid;
     }
     return NULL;
+}
+
+int bd_combining_class(unsigned cp)
+{
+    size_t lo = 0, hi = sizeof(BD_CCC_TABLE) / sizeof(BD_CCC_TABLE[0]);
+    if (cp < 0x300 || cp > 0xFFFF) return 0;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (cp < BD_CCC_TABLE[mid][0]) hi = mid;
+        else if (cp > BD_CCC_TABLE[mid][1]) lo = mid + 1;
+        else return BD_CCC_TABLE[mid][2];
+    }
+    return 0;
 }
 
 static size_t put_utf8(char *out, unsigned cp)
@@ -233,30 +246,83 @@ static size_t put_utf8(char *out, unsigned cp)
     return 3;
 }
 
+/* The code point s starts with, in *cp, and its length in bytes; 0 for a
+ * byte that does not start a character of up to three bytes (copied as
+ * it is). */
+static size_t get_utf8(const unsigned char *p, unsigned *cp)
+{
+    if (*p >= 0xC2 && *p < 0xE0 && (p[1] & 0xC0) == 0x80) {
+        *cp = ((unsigned)(*p & 0x1F) << 6) | (p[1] & 0x3F);
+        return 2;
+    }
+    if (*p >= 0xE0 && *p < 0xF0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+        *cp = ((unsigned)(*p & 0x0F) << 12) | ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+        return *cp >= 0x800 ? 3 : 0;
+    }
+    return 0;
+}
+
+/* A Hangul syllable as its two or three letters (jamo), by the formula of
+ * the Unicode standard (chapter 3.12); 0 for any other code point. */
+static int hangul_nfd(unsigned cp, unsigned out[3])
+{
+    if (cp < 0xAC00 || cp > 0xD7A3) return 0;
+    unsigned s = cp - 0xAC00, t = s % 28;
+    out[0] = 0x1100 + s / (21 * 28);
+    out[1] = 0x1161 + (s % (21 * 28)) / 28;
+    if (!t) return 2;
+    out[2] = 0x11A7 + t;
+    return 3;
+}
+
 char *bd_nfd(const char *s)
 {
     if (!s) return NULL;
     size_t n = strlen(s);
-    char *out = malloc(n * 4 + 1); /* a 2-byte letter becomes at most 4 code points of 2-3 bytes */
+    char *out = malloc(n * BD_NFD_GROWTH + 1);
     if (!out) return NULL;
     size_t o = 0;
+    size_t marks = 0; /* where the combining marks written last start, or 0 */
     const unsigned char *p = (const unsigned char *)s;
     while (*p) {
-        unsigned cp;
-        size_t len;
-        if (*p >= 0xC2 && *p < 0xE0 && (p[1] & 0xC0) == 0x80) { cp = ((unsigned)(*p & 0x1F) << 6) | (p[1] & 0x3F); len = 2; }
-        else if (*p >= 0xE0 && *p < 0xF0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
-            cp = ((unsigned)(*p & 0x0F) << 12) | ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
-            len = 3;
-        } else { out[o++] = (char)*p++; continue; }
-        const unsigned short *d = nfd_of(cp);
-        if (!d) {
-            memcpy(out + o, p, len);
-            o += len;
-        } else {
-            for (int k = 0; k < 4 && d[k]; k++) o += put_utf8(out + o, d[k]);
+        unsigned cp, d[BD_NFD_WIDTH];
+        size_t len = get_utf8(p, &cp);
+        int k = 0;
+        if (!len) {
+            out[o++] = (char)*p++;
+            marks = 0;
+            continue;
         }
+        const unsigned short *t = nfd_of(cp);
+        if (t)
+            for (; k < BD_NFD_WIDTH && t[k]; k++) d[k] = t[k];
+        else if (!(k = hangul_nfd(cp, d)))
+            d[k++] = cp;
         p += len;
+        for (int i = 0; i < k; i++) {
+            int c = bd_combining_class(d[i]);
+            if (!c) {
+                o += put_utf8(out + o, d[i]);
+                marks = 0;
+                continue;
+            }
+            /* Marks after a letter go in the order of their classes, a
+             * mark of the same class after the one typed first. */
+            if (!marks) marks = o;
+            size_t at = o;
+            while (at > marks) {
+                size_t prev = at - 1;
+                while (prev > marks && ((unsigned char)out[prev] & 0xC0) == 0x80) prev--;
+                unsigned pc;
+                if (!get_utf8((const unsigned char *)out + prev, &pc) || bd_combining_class(pc) <= c) break;
+                at = prev;
+            }
+            char buf[3];
+            size_t bl = put_utf8(buf, d[i]);
+            memmove(out + at + bl, out + at, o - at);
+            memcpy(out + at, buf, bl);
+            o += bl;
+        }
     }
     out[o] = '\0';
     return out;

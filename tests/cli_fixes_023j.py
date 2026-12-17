@@ -4,6 +4,7 @@ side: each block names the finding (Uxx) it checks.
 
 Run as  cli_fixes_023j.py <brodalf-cli> <empty work folder> <fail_io.so> [Uxx ...]
 (POSIX only; tests/fail_io.c makes chosen writes fail as on a full disk;
+U146 reads gui/main.c beside this folder;
 the U numbers run only those blocks).
 """
 import csv
@@ -343,6 +344,18 @@ if want("U184"):
     expect(0, "U184: drive \u00c9t\u00e9", "drive", db, d3, "\u00c9t\u00e9")
     expect(1, "U184: rename to \u00e4RGER", "drive-rename", db, "\u00c9t\u00e9", "\u00e4RGER", err="already called")
     expect(0, "U184: rename to its own name in another case", "drive-rename", db, "\u00c9t\u00e9", "\u00e9T\u00c9")
+
+
+# ---- U146: the window app's file dialogs show no read-only box it would ignore -------------
+if want("U146"):
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "gui", "main.c")
+    with open(src, encoding="utf-8") as f:
+        flags = [l.strip() for l in f if ".Flags" in l and "OFN_" in l]
+    if len(flags) < 4:
+        bad("U146: expected the four file dialogs' flags, found %d" % len(flags))
+    for l in flags:
+        if "OFN_HIDEREADONLY" not in l:
+            bad("U146: a file dialog without OFN_HIDEREADONLY: " + l)
 
 
 print("%d failure(s)" % len(failures) if failures else "all passed")

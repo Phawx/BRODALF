@@ -1127,6 +1127,106 @@ bd_status bd_leave_out(bd_catalog *cat, int64_t node_id)
     return s;
 }
 
+/* The lines of list that leave rel (or a folder it is in) out, each
+ * followed by '\n', added to *out (*out_len long); and, when keep is not
+ * NULL, list without them. 0, or -1 when out of memory. */
+static int skip_lines_for(const char *list, const char *rel, int is_dir, char **out, size_t *out_len, char **keep)
+{
+    size_t n = strlen(list), kl = 0;
+    if (keep && !(*keep = malloc(n + 2))) return -1;
+    for (const char *p = list; *p;) {
+        const char *end = p;
+        while (*end && *end != '\n') end++;
+        size_t len = (size_t)(end - p);
+        char *line = malloc(len + 1);
+        if (!line) return -1;
+        memcpy(line, p, len);
+        line[len] = '\0';
+        if (bd_skip_match(line, rel, is_dir)) {
+            char *more = realloc(*out, *out_len + len + 2);
+            if (!more) { free(line); return -1; }
+            *out = more;
+            memcpy(*out + *out_len, line, len);
+            *out_len += len;
+            (*out)[(*out_len)++] = '\n';
+            (*out)[*out_len] = '\0';
+        } else if (keep) {
+            memcpy(*keep + kl, p, len);
+            kl += len;
+            if (*end) (*keep)[kl++] = '\n';
+        }
+        free(line);
+        p = *end ? end + 1 : end;
+    }
+    if (keep) (*keep)[kl] = '\0';
+    return 0;
+}
+
+/* The node's root, path and kind; 0 if not found. */
+static int node_place(bd_catalog *cat, int64_t node_id, int64_t *source_id, char **rel, int *is_dir)
+{
+    sqlite3_stmt *q;
+    int found = 0;
+    *rel = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT source_id, rel_path, is_dir FROM nodes WHERE id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, node_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        *source_id = sqlite3_column_int64(q, 0);
+        *rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        *is_dir = sqlite3_column_int(q, 2);
+        found = *rel != NULL;
+    }
+    sqlite3_finalize(q);
+    return found;
+}
+
+char *bd_skip_rules_for(bd_catalog *cat, int64_t node_id)
+{
+    int64_t source_id = 0;
+    int is_dir = 0;
+    char *rel = NULL;
+    if (!node_place(cat, node_id, &source_id, &rel, &is_dir)) return NULL;
+    char *all = bd_skip_list_get(cat), *own = bd_source_skip_get(cat, source_id), *out = bd_strdup("");
+    size_t len = 0;
+    if (!all || !own || !out || skip_lines_for(own, rel, is_dir, &out, &len, NULL) != 0 ||
+        skip_lines_for(all, rel, is_dir, &out, &len, NULL) != 0) {
+        free(out);
+        out = NULL;
+    }
+    free(all);
+    free(own);
+    free(rel);
+    return out;
+}
+
+bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id)
+{
+    int64_t source_id = 0;
+    int is_dir = 0;
+    char *rel = NULL;
+    if (!node_place(cat, node_id, &source_id, &rel, &is_dir)) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such file in the catalog");
+    char *all = bd_skip_list_get(cat), *own = bd_source_skip_get(cat, source_id), *found = bd_strdup("");
+    char *all_kept = NULL, *own_kept = NULL;
+    size_t len = 0, own_len;
+    bd_status s = BD_OK;
+    if (!all || !own || !found || skip_lines_for(own, rel, is_dir, &found, &len, &own_kept) != 0 ||
+        ((own_len = len), skip_lines_for(all, rel, is_dir, &found, &len, &all_kept) != 0))
+        s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    else if (len == 0)
+        s = BD_OK; /* no rule leaves it out now: the next scan backs it up */
+    else {
+        if (own_len) s = bd_source_skip_set(cat, source_id, own_kept);
+        if (s == BD_OK && len > own_len) s = bd_skip_list_set(cat, all_kept);
+    }
+    free(all);
+    free(own);
+    free(found);
+    free(all_kept);
+    free(own_kept);
+    free(rel);
+    return s;
+}
+
 bd_status bd_source_set_active(bd_catalog *cat, int64_t source_id, int active)
 {
     sqlite3_stmt *u;

@@ -655,6 +655,15 @@ bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *pat
 bd_status bd_leave_out(bd_catalog *cat, int64_t node_id);
 /* 1 if rel_path (inside a backup root, '/'-separated) is skipped. */
 int bd_skip_match(const char *patterns, const char *rel_path, int is_dir);
+/* Back up again a file a skip rule leaves out (critique 0.23.0, U142):
+ * bd_skip_rules_for gives the lines of its root's own list and of the
+ * catalog's list that leave it (or a folder it is in) out, as written
+ * there, each ending in '\n' ("" if none; NULL when out of memory or not
+ * found; free it); bd_skip_rules_remove takes those lines out of the lists.
+ * A line of the catalog's list leaves files out of every root. The next
+ * scan backs the files up again. */
+char *bd_skip_rules_for(bd_catalog *cat, int64_t node_id);
+bd_status bd_skip_rules_remove(bd_catalog *cat, int64_t node_id);
 
 /* Names typed in either Unicode form: s in its decomposed form (NFD):
  * precomposed letters (Latin with Vietnamese, Greek, Cyrillic, kana and the

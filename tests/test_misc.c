@@ -1275,6 +1275,55 @@ static void test_room_for_copies(void)
     CHECK(bd_room_for_copies(10 * mb, 512 * mb, 30 * mb, &left) == BD_ROOM_NO_FILES && left == 0);
 }
 
+/* U142: a file left out by a rule is backed up again by taking its rules
+ * away: the root's own line and a line of the catalog's list, named. */
+static int count_left_out(void *ctx, const bd_deleted_info *d)
+{
+    if (d->left_out) ++*(int *)ctx;
+    return 0;
+}
+
+static void test_back_up_again(void)
+{
+    begin("back-up-again");
+    write_file(at("src/a.txt"), "a");
+    write_file(at("src/keep.log"), "log");
+    write_file(at("src/other.log"), "other log");
+    setup u = make_setup();
+    scan(u.cat);
+    int64_t a = 0, logf = 0;
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "a.txt", &a), u.cat);
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "keep.log", &logf), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, a), u.cat);
+    char *all = bd_skip_list_get(u.cat);
+    char *more = bd_sprintf("%s\n# my rules\n*.log\n", all ? all : "");
+    REQUIRE_OK(bd_skip_list_set(u.cat, more), u.cat);
+    free(all);
+    free(more);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_left_out == 3);
+    char *r = bd_skip_rules_for(u.cat, a);
+    CHECK(r && strcmp(r, "/a.txt\n") == 0);
+    free(r);
+    r = bd_skip_rules_for(u.cat, logf);
+    CHECK(r && strcmp(r, "*.log\n") == 0);
+    free(r);
+    REQUIRE_OK(bd_skip_rules_remove(u.cat, a), u.cat);
+    REQUIRE_OK(bd_skip_rules_remove(u.cat, logf), u.cat);
+    r = bd_skip_rules_for(u.cat, a);
+    CHECK(r && !r[0]);
+    free(r);
+    all = bd_skip_list_get(u.cat);
+    CHECK(all && strstr(all, "# my rules") && !strstr(all, "*.log"));
+    free(all);
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    int left = 0;
+    bd_list_deleted(u.cat, 0, 0, count_left_out, &left, NULL);
+    CHECK(left == 0);
+    bd_catalog_close(u.cat);
+}
+
 /* Names typed in either Unicode form compare equal beyond the Latin letters:
  * Vietnamese stacked marks, Greek, Cyrillic, kana, Hangul, and marks typed
  * in another order (critique 0.23.0, U51). */
@@ -1348,6 +1397,7 @@ int main(int argc, char **argv)
     test_walk_error_disk_top();
     test_stale_work_files();
     test_nfd_scripts();
+    test_back_up_again();
 
     remove_tree(top);
     CHECK(!exists(top));

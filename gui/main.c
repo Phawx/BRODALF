@@ -3937,6 +3937,28 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
     {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
     {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
+    {"%p is left out, but it is no longer there: if it was renamed or moved, it is backed up again where it is now; leave it "
+     "out there too",
+     N_(L"%ls is left out, but it is no longer there. If it was renamed or moved, it is backed up again where it is now: leave "
+        L"it out there too."), 0},
+    /* A root pointed one folder up or down (U197). */
+    {"backup root %p is now the folder above the one it was, %p: its stars, folders set to be encrypted and left-out files "
+     "go with its files",
+     N_(L"Backup root %ls is now the folder above the one it was, %ls. Its stars, folders set to be encrypted and left-out "
+        L"files go with its files."), 0},
+    {"backup root %p is now a folder inside the one it was, %p: its stars, folders set to be encrypted and left-out files "
+     "go with its files",
+     N_(L"Backup root %ls is now a folder inside the one it was, %ls. Its stars, folders set to be encrypted and left-out "
+        L"files go with its files."), 0},
+    {"left out, but outside the backup root now: %p; the line is set aside in its skip list, in case it comes back into "
+     "the root",
+     N_(L"Left out, but outside the backup root now: %ls. Its line is set aside in the list of what to leave out, in case "
+        L"it comes back into the backup root."), 0},
+    {"the star on %p is outside the backup root now: set aside, in case it comes back into the root",
+     N_(L"The star on %ls is outside the backup root now. It is set aside, in case it comes back into the backup root."), 0},
+    {"%p is set to be encrypted and is outside the backup root now: set aside, in case it comes back into the root",
+     N_(L"%ls is set to be encrypted and is outside the backup root now. That is set aside, in case it comes back into the "
+        L"backup root."), 0},
     {"%p is starred, but it is a link now, to %p: add that folder as a backup root and it is starred there too",
      N_(L"%ls is starred, but it is a link now, to %ls. Add that folder as a backup root and it is starred there too."), 0},
     {"%p is set to be encrypted, but it is a link now, to %p: add that folder as a backup root and it is encrypted there too",

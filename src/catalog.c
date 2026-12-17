@@ -880,6 +880,10 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE INDEX IF NOT EXISTS temp.mv_new_h ON mv_new(hash, size);"
                      "CREATE TEMP TABLE IF NOT EXISTS mv_dirs(node_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS mv_pair(from_id INTEGER PRIMARY KEY, to_id INTEGER NOT NULL UNIQUE);"
+                     /* During a scan: roots pointed one folder up or down with
+                      * root-move, and the folders that tells (U197). */
+                     "CREATE TEMP TABLE IF NOT EXISTS root_shifts(source_id INTEGER PRIMARY KEY, up INTEGER NOT NULL,"
+                     " pfx TEXT NOT NULL);"
                      /* The last restore: files it left alone because something else was there. */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_conflicts(id INTEGER PRIMARY KEY, source_name TEXT NOT NULL,"
                      " rel_path TEXT NOT NULL, dest TEXT NOT NULL, want_size INTEGER NOT NULL, want_mtime_ns INTEGER NOT NULL,"

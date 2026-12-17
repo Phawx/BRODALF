@@ -619,7 +619,10 @@ typedef struct {
      * moved (U154, U164, U197, U202). */
     int64_t marks_moved;
     /* Stars and folders set to be encrypted that match no file now: the
-     * scan names each (renamed or moved where it could not follow). */
+     * scan names each (renamed or moved where it could not follow). Also
+     * a line of a root's own skip list whose path was there at the last
+     * scan and is not now, while files are new: it may be backed up again
+     * under its new name (U202), named once. */
     int64_t marks_lost;
 } bd_scan_stats;
 

@@ -174,6 +174,30 @@ if want("U210") and FAIL:
     expect(0, "U210: room enough", "recover", red, os.path.join(dest, "rec.brodalf"), cli=HW,
            env={"BRODALF_TEST_SPACE": "%s=%d" % (dest, 64 << 20)}, out="recovered the database to")
 
+# ---- U207: a full temp folder is not taken for a problem of the drive -------
+if want("U207") and FAIL:
+    base, src, cat, (red,) = setup("u207", {"a.txt": "a", "b.txt": "b"})
+    full_tmp = fail_env(FAIL_OPEN="*brodalf-list")
+    for n in range(2):  # the second run must not repeat a failure either
+        write(os.path.join(src, "c%d.txt" % n), "new %d" % n)
+        expect(0, "U207: backup %d with a full temp folder" % n, "backup", cat, red, "--scan", env=full_tmp,
+               no_any=["could not be written", "cannot write the list", "brodalf-list", "back up to it again"])
+        rev = os.path.basename(newest_copy(red))[len("catalog-r"):-len(".brodalf")]
+        for kind in ("newest-copies", "checksums"):
+            if not os.path.exists(os.path.join(os.path.dirname(newest_copy(red)), "%s-r%s.txt" % (kind, rev))):
+                bad("U207: backup %d: no %s list beside revision %s" % (n, kind, rev))
+        left = glob.glob(os.path.join(red, "BRODALF", "*", "*brodalf-tmp*"))
+        if left:
+            bad("U207: backup %d left %s" % (n, left))
+    expect(0, "U207: no drive problem", "status", cat, "Red", no_any=["was not written", "misses"])
+    expect(0, "U207: drives agree", "drives", cat, no_any=["misses revision"])
+    # The temp folder full and the drive refusing the list too: the drive's
+    # failure is said, with the drive's path, not the temp folder's.
+    write(os.path.join(src, "d.txt"), "d")
+    o, e = expect(2, "U207: the drive refuses the list too", "backup", cat, red, "--scan",
+                  env=fail_env(FAIL_OPEN="*brodalf-list:*newest-copies-r"),
+                  any_=["could not be written to the drive", red], no_any=["brodalf-list"])
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

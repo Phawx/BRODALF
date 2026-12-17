@@ -522,12 +522,53 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
     /* Made on this PC first, to be held against the list before it. */
     char *made = there == 1 ? bd_temp_file("list") : NULL;
     if (there == 1 && !made) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    /* Where it goes on the drive, under a temp name. On a drive that needs
+     * a check (bd_needs_check) a temp file left there stays as it is: the
+     * next free temp name is taken. */
+    char *staged = NULL;
+    int fresh = 0, direct = 0;
+#define STAGE_ON_DRIVE()                                                         \
+    do {                                                                         \
+        staged = store->ops->staging_path(store, tmp);                           \
+        fresh = staged && bd_needs_check(staged) == 1;                           \
+        for (int n = 1; fresh && staged && n < 100; n++) {                       \
+            bd_stat_t sst;                                                       \
+            if (bd_stat_ex(staged, &sst) == 1) break;                            \
+            free(staged);                                                        \
+            snprintf(tmp, sizeof(tmp), "%s.%d" BD_TMP_MARKER, rel, n);           \
+            staged = store->ops->staging_path(store, tmp);                       \
+        }                                                                        \
+    } while (0)
     if (made) {
         s = write(cat, media_id, label, cn, made);
         if (s != BD_OK) {
-            char why[sizeof(cat->err)];
-            snprintf(why, sizeof(why), "%s", cat->err);
-            s = bd_fail(cat, s, "cannot write %s (%s)", what, why);
+            /* The temp folder on this PC may have no room (critique
+             * 0.23.0, U207): the list is made on the drive instead, where
+             * it goes, so a full temp folder is not taken for a problem of
+             * the drive. Only the drive's own failure is said. */
+            bd_remove(made);
+            STAGE_ON_DRIVE();
+            if (staged && (s = write(cat, media_id, label, cn, staged)) == BD_OK) {
+                FILE *f = bd_fopen(staged, "r+b");
+                if (!f || bd_fsync(f) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", staged);
+                if (f) fclose(f);
+            } else if (!staged) {
+                s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
+            }
+            if (s == BD_OK) {
+                free(made);
+                made = bd_strdup(staged);
+                direct = 1;
+                if (!made) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+            }
+            if (s != BD_OK) {
+                char why[sizeof(cat->err)];
+                snprintf(why, sizeof(why), "%s", cat->err);
+                s = bd_fail(cat, s, "cannot write %s (%s)", what, why);
+                if (staged) bd_remove(staged);
+                free(staged);
+                staged = NULL;
+            }
         }
     }
     /* Nothing it says changed since the newest list there: that one still
@@ -535,20 +576,16 @@ static bd_status put_list(bd_catalog *cat, int64_t media_id, const char *prefix,
      * the next list. A copy beside another of the same revision always gets
      * its own. */
     int same = s == BD_OK && made && strcmp(rel, plain_rel) == 0 && as_list_before(cat, store, media_id, prefix, rev, skip, made);
-    char *staged = s == BD_OK && made && !same ? store->ops->staging_path(store, tmp) : NULL;
-    /* On a drive that needs a check (bd_needs_check) a temp file left
-     * there stays as it is: the next free temp name is taken. */
-    int fresh = staged && bd_needs_check(staged) == 1;
-    for (int n = 1; fresh && staged && n < 100; n++) {
-        bd_stat_t sst;
-        if (bd_stat_ex(staged, &sst) == 1) break;
+    if (same && direct) {
         free(staged);
-        snprintf(tmp, sizeof(tmp), "%s.%d" BD_TMP_MARKER, rel, n);
-        staged = store->ops->staging_path(store, tmp);
+        staged = NULL;
     }
+    if (s == BD_OK && made && !same && !direct) STAGE_ON_DRIVE();
+#undef STAGE_ON_DRIVE
     if (s == BD_OK && made && !same && !staged) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
     if (staged) {
-        if (copy_flushed(made, staged, fresh) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot write %s: cannot write %s", what, staged);
+        if (!direct && copy_flushed(made, staged, fresh) != 0)
+            s = bd_fail(cat, BD_ERR_IO, "cannot write %s: cannot write %s", what, staged);
         if (s == BD_OK && store->ops->upload(store, staged, tmp, &st) != 0)
             s = bd_fail(cat, BD_ERR_IO, "cannot write %s: %s", what, store->err);
         /* Not replacing: a list that turned up meanwhile stays. */

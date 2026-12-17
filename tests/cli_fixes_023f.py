@@ -299,6 +299,10 @@ if want("U40") and FIXTURE:
         bad("U40: 0.23.0 state restored %r" % read(os.path.join(base, "o1", "a.txt")))
     if subprocess.run([FIXTURE, "pre-023", cat], env=ENV).returncode != 0:
         bad("U40: the fixture failed")
+    # With no copy of the database on the drive to tell (with one, family
+    # M's U40 test: cli_fixes_023m.py).
+    for c in glob.glob(os.path.join(red, "BRODALF", "*", "catalog-r*.brodalf")):
+        os.remove(c)
     expect(None, "U40: restore after the upgrade", "restore", cat, os.path.join(base, "o2"), "--drive", "Red",
            any_=["which of its earlier versions was current last is not known", "restore-version"])
     expect(0, "U40: versions marks it", "versions", cat, "R/a.txt", out="what restore gives now")

@@ -1817,6 +1817,9 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     if (now && strcmp(now, state) == 0) bd_catalog_noted(cat, before);
     sqlite3_free(now);
     sqlite3_free(state);
+    /* Its copies of the database may say which earlier version of a file
+     * was current last (U40). */
+    bd_order_from_copies(cat, root);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }

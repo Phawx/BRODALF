@@ -44,6 +44,7 @@ struct bd_catalog {
      * save that worked (or at open, when opening changed nothing). */
     int64_t changes, saved_changes;
     int open_upgraded; /* opening changed the database (schema upgrade, fix-ups) */
+    int order_known; /* no version is of unknown order (bd_order_from_copies) */
     int skip_defaults_added; /* lines bd_skip_list_upgrade added, not yet told */
     /* changes right after bd_media_record_catalog_copies wrote to a saved
      * database (0: not so): while nothing else changed, the database copies
@@ -361,6 +362,15 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 #define BD_SQL_ORDER_UNKNOWN(v, n)                                                                       \
     "(" v ".current_seq IS NULL AND EXISTS(SELECT 1 FROM versions uv WHERE uv.node_id=" n ".id AND uv.id<>" v ".id" \
     " AND uv.id IS NOT " n ".current_version_id AND uv.current_seq IS NULL AND " BD_SQL_RESTORABLE("uv.id") "))"
+/* A database upgraded from 0.22.0 does not say which of a file's earlier
+ * versions was current last (BD_SQL_ORDER_UNKNOWN). The copies of the
+ * database on the drive at root, plugged in now, each say which version
+ * was current when it was saved: the newest copy in which one of them was
+ * current tells, and it is kept in versions.current_seq (critique 0.23.0,
+ * U40). Copies of another line of the database, and encrypted copies
+ * while the database is locked, are passed by. Nothing is written to the
+ * drive. */
+void bd_order_from_copies(bd_catalog *cat, const char *root);
 /* SQL: the node n is starred, or is in a starred folder (tbl "stars"), or
  * set to be encrypted (tbl "encrypt_paths"). */
 #define BD_SQL_MARKED(tbl, n)                                                                           \

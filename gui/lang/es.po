@@ -2882,8 +2882,10 @@ msgstr[1] " %lld archivos no son nuevos: cada uno es igual que un archivo que ya
 
 #: gui/main.c:5356
 #, c-format
-msgid " %lld of the deleted files were never backed up."
-msgstr " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
+msgid " %lld of the deleted files was never backed up."
+msgid_plural " %lld of the deleted files were never backed up."
+msgstr[0] " %lld de los archivos eliminados nunca tuvo copia de seguridad."
+msgstr[1] " %lld de los archivos eliminados nunca tuvieron copia de seguridad."
 
 #: gui/main.c:5357
 #, c-format
@@ -8911,8 +8913,10 @@ msgstr[1] ""
 "Se eliminaron de sus carpetas después de hacerles copia de seguridad. Vuelven tal como se vieron por última vez."
 
 #: gui/main.c:16994
-msgid "Restore them too"
-msgstr "Restaurarlos también"
+msgid "Restore it too"
+msgid_plural "Restore them too"
+msgstr[0] "Restaurarlo también"
+msgstr[1] "Restaurarlos también"
 
 #: gui/main.c:16994
 msgid "Only the files there now"
@@ -10854,14 +10858,20 @@ msgstr ""
 #: gui/main.c:21030
 #, c-format
 msgid ""
+"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet"
+msgid_plural ""
 "%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"
-msgstr ""
+msgstr[0] ""
+"%lld de tus %lld archivos (%ls) aún no tiene las %d copias en %d lugares que quieres"
+msgstr[1] ""
 "%lld de tus %lld archivos (%ls) aún no tienen las %d copias en %d lugares que quieres"
 
 #: gui/main.c:21032
 #, c-format
-msgid ", and %lld of them have no copy anywhere"
-msgstr ", y %lld de ellos no tienen ninguna copia"
+msgid ", and %lld of them has no copy anywhere"
+msgid_plural ", and %lld of them have no copy anywhere"
+msgstr[0] ", y %lld de ellos no tiene ninguna copia"
+msgstr[1] ", y %lld de ellos no tienen ninguna copia"
 
 #: gui/main.c:21036
 #, c-format

@@ -2904,8 +2904,10 @@ msgstr[1] " %lld Dateien sind nicht neu: Jede gleicht einer schon gesicherten Da
 
 #: gui/main.c:5356
 #, c-format
-msgid " %lld of the deleted files were never backed up."
-msgstr " %lld der gelöschten Dateien wurden nie gesichert."
+msgid " %lld of the deleted files was never backed up."
+msgid_plural " %lld of the deleted files were never backed up."
+msgstr[0] " %lld der gelöschten Dateien wurde nie gesichert."
+msgstr[1] " %lld der gelöschten Dateien wurden nie gesichert."
 
 #: gui/main.c:5357
 #, c-format
@@ -8943,8 +8945,10 @@ msgstr[1] ""
 "Sie wurden aus ihren Ordnern gelöscht, nachdem sie gesichert worden waren. Sie kommen so zurück, wie sie zuletzt gesehen wurden."
 
 #: gui/main.c:16994
-msgid "Restore them too"
-msgstr "Auch diese wiederherstellen"
+msgid "Restore it too"
+msgid_plural "Restore them too"
+msgstr[0] "Auch diese wiederherstellen"
+msgstr[1] "Auch diese wiederherstellen"
 
 #: gui/main.c:16994
 msgid "Only the files there now"
@@ -10888,14 +10892,20 @@ msgstr ""
 #: gui/main.c:21030
 #, c-format
 msgid ""
+"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet"
+msgid_plural ""
 "%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"
-msgstr ""
+msgstr[0] ""
+"%lld Ihrer %lld Dateien (%ls) hat noch nicht die gewünschten %d Kopien an %d Orten"
+msgstr[1] ""
 "%lld Ihrer %lld Dateien (%ls) haben noch nicht die gewünschten %d Kopien an %d Orten"
 
 #: gui/main.c:21032
 #, c-format
-msgid ", and %lld of them have no copy anywhere"
-msgstr ", und %lld davon haben nirgends eine Kopie"
+msgid ", and %lld of them has no copy anywhere"
+msgid_plural ", and %lld of them have no copy anywhere"
+msgstr[0] ", und %lld davon hat nirgends eine Kopie"
+msgstr[1] ", und %lld davon haben nirgends eine Kopie"
 
 #: gui/main.c:21036
 #, c-format
@@ -12092,7 +12102,7 @@ msgstr "Defekt, jetzt angeschlossen"
 
 #: gui/main.c:23454
 msgid "Lost, now plugged in"
-msgstr "Verloren, jetzt angeschlossen"
+msgstr "Verloren, wieder da"
 
 #: gui/main.c:23455
 msgid "Broken: not counted"
@@ -12134,7 +12144,7 @@ msgstr "Laufwerkstest nicht bestanden"
 
 #: gui/main.c:23488
 msgid "Test data to read back"
-msgstr "Testdaten noch zurückzulesen"
+msgstr "Test: noch zurücklesen"
 
 #: gui/main.c:23493
 msgid "Test not finished"

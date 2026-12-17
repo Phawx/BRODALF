@@ -124,6 +124,25 @@ has(es, 'msgstr "&Recuperar la base de datos de una unidad de copia de seguridad
 has(de, 'msgid "Restore"\nmsgstr "Wiederherstellung"', "de.po", "U45")
 has(es, 'msgid "Restore"\nmsgstr "Restaurar"', "es.po", "U45")
 
+# U81: one file "does not" and "was", one deleted file is restored as "it", in every language.
+has(main, 'TN(gone, L"Restore it too", L"Restore them too")', "gui/main.c", "U81")
+has(main, 'L"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet"', "gui/main.c", "U81")
+has(main, 'L" %lld of the deleted files was never backed up."', "gui/main.c", "U81")
+for name, po, one in (("de", de, " %lld der gelöschten Dateien wurde nie gesichert."),
+                      ("es", es, " %lld de los archivos eliminados nunca tuvo copia de seguridad.")):
+    if po_str(po, " %lld of the deleted files was never backed up.") != one:
+        bad("U81: %s.po has no singular for the deleted files never backed up" % name)
+
+# U88: a passed drive test is logged once, by the job's own summary.
+has(main, 'static const char passed_line[] = "the drive passed the test: all ";', "gui/main.c", "U88")
+
+# U92: German badges short enough for their chips.
+for long_one in ('msgstr "Verloren, jetzt angeschlossen"', 'msgstr "Testdaten noch zurückzulesen"'):
+    lacks(de, long_one, "de.po", "U92")
+
+# U194: the log keeps the copies listed in a dialog apart.
+has(main, "*w++ = r[1] == L'\\n' ? L'.' : L';';", "gui/main.c", "U194")
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

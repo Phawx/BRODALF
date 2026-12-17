@@ -4823,6 +4823,10 @@ static int media_label_cb(void *ctx, const bd_media_info *m)
 static void job_log(void *ctx, const char *message)
 {
     job *j = ctx;
+    /* A passed drive test: the job's own summary says it, with the drive's
+     * name, and it is no problem (full pass 0.23.0, U88). */
+    static const char passed_line[] = "the drive passed the test: all ";
+    if (!strncmp(message, passed_line, sizeof(passed_line) - 1)) return;
     j->problems++;
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
@@ -5640,7 +5644,9 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files are not new: each is the same as a file already backed up. They get copies of their own at "
                       L"the next backup."),
                 (long long)st.files_same);
-        if (st.deleted_no_copy) say(j, T(L" %lld of the deleted files were never backed up."), (long long)st.deleted_no_copy);
+        if (st.deleted_no_copy)
+            say(j, TN(st.deleted_no_copy, L" %lld of the deleted files was never backed up.", L" %lld of the deleted files were never backed up."),
+                (long long)st.deleted_no_copy);
         if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
@@ -12794,13 +12800,16 @@ static void tell_earlier_copies(int which)
     }
     wadd(&t, L"\n\n%ls", T(L"Removing them is up to you; BRODALF leaves them be."));
     if (!t.p) return;
-    /* The log has it on one line. */
-    wchar_t *one = _wcsdup(t.p);
+    /* The log has it on one line; the copies listed one a line there are
+     * kept apart by "; ", the last ended by "." (full pass 0.23.0, U194). */
+    wchar_t *one = malloc((wcslen(t.p) * 2 + 1) * sizeof(wchar_t));
     if (one) {
         wchar_t *w = one;
-        for (const wchar_t *r = one; *r; r++) {
+        for (const wchar_t *r = t.p; *r; r++) {
             if (*r == L'\n') {
-                if (w > one && w[-1] != L' ') *w++ = L' ';
+                while (w > one && w[-1] == L' ') w--;
+                if (w > one && !wcschr(L".:;!?", w[-1])) *w++ = r[1] == L'\n' ? L'.' : L';';
+                if (w > one) *w++ = L' ';
                 continue;
             }
             if (*r == L' ' && w > one && w[-1] == L' ') continue;
@@ -17741,7 +17750,7 @@ static void restore_selection(int whole, int64_t source_id)
                                     L"Also restore %lld files that were deleted from it?\n\nThey were deleted from their folders after they "
                                     L"were backed up. They come back as they were last seen."),
                          (long long)gone);
-            if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, T(L"Restore them too"), T(L"Only the files there now")) == IDYES)
+            if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, TN(gone, L"Restore it too", L"Restore them too"), T(L"Only the files there now")) == IDYES)
                 ro.with_deleted = 1;
         }
     }
@@ -21978,9 +21987,13 @@ static void fill_next(void)
             else if (rs.files_at_risk == 0)
                 wadd(&t, T(L"Every file scanned so far has the %d copies in %d places you want."), tg.copies, tg.places);
             else {
-                wadd(&t, T(L"%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"),
+                /* One file "does not" (full pass 0.23.0, U81). */
+                wadd(&t, TN(rs.files_at_risk, L"%lld of your %lld files (%ls) does not have the %d copies in %d places you want yet",
+                            L"%lld of your %lld files (%ls) do not have the %d copies in %d places you want yet"),
                      (long long)rs.files_at_risk, (long long)rs.files_total, a, tg.copies, tg.places);
-                if (rs.files_no_copy) wadd(&t, T(L", and %lld of them have no copy anywhere"), (long long)rs.files_no_copy);
+                if (rs.files_no_copy)
+                    wadd(&t, TN(rs.files_no_copy, L", and %lld of them has no copy anywhere", L", and %lld of them have no copy anywhere"),
+                         (long long)rs.files_no_copy);
                 wadd(&t, L".");
             }
             if (rs.roots_not_scanned)

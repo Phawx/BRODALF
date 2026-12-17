@@ -980,16 +980,18 @@ static int note_folder(const wchar_t *w)
     }
     size_t keep = _wcsnicmp(at, L"\\\\?\\", 4) == 0 && at[4] && at[5] == L':' && at[6] == L'\\' ? 7 : 0;
     HANDLE h;
+    DWORD first_err = 0;
     for (;;) {
         h = CreateFileW(at, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                         OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
         if (h != INVALID_HANDLE_VALUE) break;
         DWORD e = GetLastError();
-        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND && e != ERROR_INVALID_DRIVE) {
-            free(at);
-            errno = win_errno(e);
-            return -1;
-        }
+        /* A folder that cannot be looked at (too deep a path, no access):
+         * the nearest folder above it that can is on the same volume, and
+         * flushing that volume makes it last too, so that volume is noted.
+         * Not one lost folder holding up every later write on every
+         * volume (critique 0.23.0, U84). */
+        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND && e != ERROR_INVALID_DRIVE && !first_err) first_err = e;
         /* One folder up: within the drive's top folder, or the current
          * folder last for a relative path. */
         wchar_t *cut;
@@ -1007,6 +1009,10 @@ static int note_folder(const wchar_t *w)
         }
     }
     free(at);
+    if (h == INVALID_HANDLE_VALUE && first_err) {
+        errno = win_errno(first_err);
+        return -1;
+    }
     if (h == INVALID_HANDLE_VALUE) return 1;
     int kind;
     uint64_t vol = volume_of_ex(h, &kind);
@@ -1020,9 +1026,12 @@ static int note_folder(const wchar_t *w)
     ReleaseSRWLockShared(&nf_lock);
     wchar_t *top = v ? NULL : top_folder_of(h);
     CloseHandle(h);
+    /* A volume whose top folder is not told cannot be flushed whole: its
+     * new folders are left to it, as on a drive that does not flush
+     * (flush_volume_top's 1), not held as lost for good (U84). */
     if (!v && !top) {
-        errno = EIO;
-        return -1;
+        InterlockedIncrement(&nf_count[1]);
+        return 0;
     }
     AcquireSRWLockExclusive(&nf_lock);
     for (v = nf_list; v && v->volume != vol;) v = v->next;

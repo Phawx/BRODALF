@@ -1866,6 +1866,45 @@ static int root_prefix_cb(void *ctx, const bd_source_info *info)
  * print a file, where a command takes the root and the path apart: split at
  * the end of the longest root name it starts with. pos has room for one
  * more. The new count (UX review D). */
+/* The folder above rel (or the whole root) whose star or encrypt mark
+ * covers rel, as ROOT/PATH (or ROOT) in out: 1 if there is one. */
+static int mark_above(bd_catalog *cat, int (*marked)(bd_catalog *, int64_t, const char *), int64_t source_id, const char *root,
+                      const char *rel, char *out, size_t cap)
+{
+    char p[2048];
+    snprintf(p, sizeof(p), "%s", rel ? rel : "");
+    for (char *slash = strrchr(p, '/'); slash; slash = strrchr(p, '/')) {
+        *slash = '\0';
+        if (marked(cat, source_id, p) == 1) {
+            snprintf(out, cap, "%s/%s", root, p);
+            return 1;
+        }
+    }
+    if (marked(cat, source_id, "") == 1) {
+        snprintf(out, cap, "%s", root);
+        return 1;
+    }
+    return 0;
+}
+
+typedef struct { int64_t id; int active; } root_active_ctx;
+
+static int root_active_cb(void *ctx, const bd_source_info *info)
+{
+    root_active_ctx *r = ctx;
+    if (info->source_id != r->id) return 0;
+    r->active = info->active;
+    return 1;
+}
+
+/* 0 if the root is stopped (root-stop). */
+static int root_active(bd_catalog *cat, int64_t source_id)
+{
+    root_active_ctx r = {source_id, 1};
+    bd_list_sources(cat, root_active_cb, &r);
+    return r.active;
+}
+
 static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 {
     if (npos < 1) return npos;
@@ -5310,6 +5349,25 @@ static int64_t path_matches(bd_catalog *cat, int64_t source_id, const char *rel,
     return matched;
 }
 
+/* rel if files are at it in the root, or the database's own spelling of
+ * it when it was typed in another Unicode form or (Windows) letter case
+ * (U218); NULL if neither. */
+static const char *spelled_path(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro)
+{
+    static char kept[8][4096];
+    static int next;
+    if (path_matches(cat, source_id, rel, ro) > 0) return rel;
+    char *sp = bd_node_spelling(cat, source_id, rel);
+    const char *out = NULL;
+    if (sp && strlen(sp) < sizeof(kept[0]) && path_matches(cat, source_id, sp, ro) > 0) {
+        snprintf(kept[next], sizeof(kept[0]), "%s", sp);
+        out = kept[next];
+        next = (next + 1) % 8;
+    }
+    free(sp);
+    return out;
+}
+
 /* --path as search and the other lists print a file (ROOT/PATH), or a path
  * inside --root, or a path inside the one root that holds it. A path in
  * more than one root is not guessed at: the matches are listed and
@@ -5338,14 +5396,16 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     int hits = 0;
     for (int i = 0; i < r.n; i++) {
         if (*source_id && r.id[i] != *source_id) continue;
-        if (path_matches(cat, r.id[i], *rel, ro) > 0) {
+        const char *as = spelled_path(cat, r.id[i], *rel, ro);
+        if (as) {
             hit_id[hits] = r.id[i];
-            hit_rel[hits++] = *rel;
+            hit_rel[hits++] = as;
         }
     }
-    if (split_id && (!*source_id || split_id == *source_id) && path_matches(cat, split_id, split_rest, ro) > 0) {
+    const char *split_as = split_id && (!*source_id || split_id == *source_id) ? spelled_path(cat, split_id, split_rest, ro) : NULL;
+    if (split_as) {
         hit_id[hits] = split_id;
-        hit_rel[hits++] = split_rest;
+        hit_rel[hits++] = split_as;
     }
     /* A root's own name: all of it. */
     for (int i = 0; !hits && i < r.n; i++)
@@ -7603,6 +7663,42 @@ static int run(int argc, char **argv)
         int64_t source_id = root_arg(cat, &pos[0]);
         if (!source_id) { close_cat(cat); return 1; }
         const char *rel = npos > 1 ? pos[1] : "";
+        /* As the database spells it: typed in another Unicode form, or
+         * (Windows) other letter case (U218). */
+        static char spelled_rel[4096];
+        char *sp = rel[0] ? bd_node_spelling(cat, source_id, rel) : NULL;
+        if (sp && strlen(sp) < sizeof(spelled_rel)) {
+            snprintf(spelled_rel, sizeof(spelled_rel), "%s", sp);
+            rel = spelled_rel;
+        }
+        free(sp);
+        int (*marked)(bd_catalog *, int64_t, const char *) = star ? bd_starred : bd_encrypt_marked;
+        if (!on) {
+            /* Only a mark on the path itself can be taken off (U22, U66, U218). */
+            int was = marked(cat, source_id, rel);
+            if (was == 0 && rel != pos[1] && marked(cat, source_id, pos[1]) == 1) {
+                rel = pos[1];
+                was = 1;
+            }
+            if (was != 1) {
+                char m[3000], above[2048];
+                if (was == 2 && mark_above(cat, marked, source_id, pos[0], rel, above, sizeof(above))) {
+                    if (star)
+                        snprintf(m, sizeof(m), "%s/%s is not starred on its own: it is starred through %s, so it still goes to "
+                                               "the extra places. To stop that, unstar %s (nothing was changed)",
+                                 pos[0], rel, above, above);
+                    else
+                        snprintf(m, sizeof(m), "%s/%s is not set on its own: it is encrypted through %s, so its new copies are "
+                                               "still encrypted. To change that, plain-folder %s (nothing was changed)",
+                                 pos[0], rel, above, above);
+                } else if (star) {
+                    snprintf(m, sizeof(m), "%s/%s was not starred (nothing was changed)", pos[0], rel);
+                } else {
+                    snprintf(m, sizeof(m), "%s/%s was not set to be encrypted (nothing was changed)", pos[0], rel);
+                }
+                return refuse(cat, m);
+            }
+        }
         if (!star && on && !bd_catalog_has_passphrase(cat)) {
             fprintf(msg_out(), "encrypted copies are locked with a passphrase: set one now\n");
             char pass[512];
@@ -7632,12 +7728,22 @@ static int run(int argc, char **argv)
             j_bool(star ? "starred" : "encrypt", on);
             J_END();
         } else if (star) {
-            printf("%s %s/%s\n", on ? "starred" : "no longer starred:", pos[0], rel);
+            char above[2048];
+            int still = !on && marked(cat, source_id, rel) == 2 && mark_above(cat, marked, source_id, pos[0], rel, above, sizeof(above));
+            if (still)
+                printf("%s/%s is no longer starred on its own, but it is still starred through %s\n", pos[0], rel, above);
+            else
+                printf("%s %s/%s\n", on ? "starred" : "no longer starred:", pos[0], rel);
             /* Only what is true of the extra places there are (critique
              * 0.21.0, 35). */
             media_count mc = {0, 0};
             bd_list_media(cat, media_count_cb, &mc);
-            if (on && mc.places)
+            if (on && !root_active(cat, source_id))
+                printf(CATF("%s is no longer backed up, so its files go to no extra place until it is backed up again:\n"
+                            "  brodalf-cli root-resume <database> %s\n"), pos[0], pos[0]);
+            else if (still) {
+                /* nothing more to say */
+            } else if (on && mc.places)
                 printf(CATF("it goes to your extra %s at %s next backup (brodalf-cli places <database> lists %s)\n"),
                        mc.places == 1 ? "place" : "places", mc.places == 1 ? "its" : "their", mc.places == 1 ? "it" : "them");
             else if (on)
@@ -7653,7 +7759,11 @@ static int run(int argc, char **argv)
                 printf("%s\n", note);
             }
         } else {
-            printf("new copies of %s/%s are plain files again; encrypted copies stay as they are\n", pos[0], rel);
+            char above[2048];
+            if (marked(cat, source_id, rel) == 2 && mark_above(cat, marked, source_id, pos[0], rel, above, sizeof(above)))
+                printf("%s/%s is no longer set on its own, but it is still encrypted through %s\n", pos[0], rel, above);
+            else
+                printf("new copies of %s/%s are plain files again; encrypted copies stay as they are\n", pos[0], rel);
         }
         save = 1;
     } else if (strcmp(cmd, "stars") == 0 || strcmp(cmd, "encrypted-folders") == 0) {

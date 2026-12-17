@@ -124,6 +124,61 @@ char *bd_rel_dirname(const char *rel)
 
 int bd_test_fold_case = 0;
 
+#include "nfd_table.h"
+
+/* The decomposition of code point cp, or NULL. */
+static const unsigned short *nfd_of(unsigned cp)
+{
+    size_t lo = 0, hi = sizeof(BD_NFD_TABLE) / sizeof(BD_NFD_TABLE[0]);
+    if (cp < 0xC0 || cp > 0x1FFF) return NULL;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (BD_NFD_TABLE[mid][0] == cp) return &BD_NFD_TABLE[mid][1];
+        if (BD_NFD_TABLE[mid][0] < cp) lo = mid + 1;
+        else hi = mid;
+    }
+    return NULL;
+}
+
+static size_t put_utf8(char *out, unsigned cp)
+{
+    if (cp < 0x80) { out[0] = (char)cp; return 1; }
+    if (cp < 0x800) { out[0] = (char)(0xC0 | (cp >> 6)); out[1] = (char)(0x80 | (cp & 0x3F)); return 2; }
+    out[0] = (char)(0xE0 | (cp >> 12));
+    out[1] = (char)(0x80 | ((cp >> 6) & 0x3F));
+    out[2] = (char)(0x80 | (cp & 0x3F));
+    return 3;
+}
+
+char *bd_nfd(const char *s)
+{
+    if (!s) return NULL;
+    size_t n = strlen(s);
+    char *out = malloc(n * 4 + 1); /* a 2-byte letter becomes at most 4 code points of 2-3 bytes */
+    if (!out) return NULL;
+    size_t o = 0;
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        unsigned cp;
+        size_t len;
+        if (*p >= 0xC2 && *p < 0xE0 && (p[1] & 0xC0) == 0x80) { cp = ((unsigned)(*p & 0x1F) << 6) | (p[1] & 0x3F); len = 2; }
+        else if (*p >= 0xE0 && *p < 0xF0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+            cp = ((unsigned)(*p & 0x0F) << 12) | ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+            len = 3;
+        } else { out[o++] = (char)*p++; continue; }
+        const unsigned short *d = nfd_of(cp);
+        if (!d) {
+            memcpy(out + o, p, len);
+            o += len;
+        } else {
+            for (int k = 0; k < 4 && d[k]; k++) o += put_utf8(out + o, d[k]);
+        }
+        p += len;
+    }
+    out[o] = '\0';
+    return out;
+}
+
 char *bd_path_key(const char *rel)
 {
 #ifdef _WIN32

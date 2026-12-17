@@ -690,6 +690,10 @@ bd_status bd_fail_cancelled(bd_catalog *cat);
  * with letter case folded (names there ignore case); NULL elsewhere, where
  * the path itself is the key, and when out of memory. Caller frees. */
 char *bd_path_key(const char *rel);
+/* s with its precomposed Latin, Greek and Cyrillic letters decomposed
+ * (Unicode NFD for those), so a name typed in one Unicode form matches the
+ * same name kept in another (Café typed, Cafe + U+0301 on disk). malloc'd. */
+char *bd_nfd(const char *s);
 /* Tests only: fold case as on Windows. */
 extern int bd_test_fold_case;
 

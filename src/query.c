@@ -277,6 +277,80 @@ done:
     return s;
 }
 
+/* rel as the catalog spells it: the same, or, where names ignore case, in
+ * other letter case, or in another Unicode form (U218); the one file or
+ * folder that fits. NULL if none or more than one does. */
+static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_t *node_id)
+{
+    sqlite3_stmt *q;
+    char *out = NULL;
+    int found = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_path=?", -1, &q, NULL) != SQLITE_OK)
+        return NULL;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        *node_id = sqlite3_column_int64(q, 0);
+        out = bd_strdup((const char *)sqlite3_column_text(q, 1));
+    }
+    sqlite3_finalize(q);
+    if (out) return out;
+    char *key = bd_path_key(rel);
+    if (key && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=? AND rel_fold=? LIMIT 2", -1, &q,
+                                  NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, key, -1, SQLITE_STATIC);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            if (found++) { free(out); out = NULL; break; }
+            *node_id = sqlite3_column_int64(q, 0);
+            out = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        }
+        sqlite3_finalize(q);
+    }
+    free(key);
+    if (out || found) return out;
+    /* Another Unicode form: only a path with letters beyond ASCII can be
+     * one, and only paths like that are compared. */
+    int high = 0;
+    for (const char *c = rel; *c; c++) high |= (unsigned char)*c >= 0x80;
+    char *want = high ? bd_nfd(rel) : NULL;
+    char *want_key = want ? bd_path_key(want) : NULL;
+    if (want && sqlite3_prepare_v2(cat->db, "SELECT id, rel_path FROM nodes WHERE source_id=?"
+                                            " AND length(rel_path)<>length(CAST(rel_path AS BLOB))", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, source_id);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            char *have = bd_nfd((const char *)sqlite3_column_text(q, 1));
+            char *have_key = have && want_key ? bd_path_key(have) : NULL;
+            int same = have && (want_key ? have_key && strcmp(have_key, want_key) == 0 : strcmp(have, want) == 0);
+            free(have);
+            free(have_key);
+            if (!same) continue;
+            if (found++) { free(out); out = NULL; break; }
+            *node_id = sqlite3_column_int64(q, 0);
+            out = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        }
+        sqlite3_finalize(q);
+    }
+    free(want);
+    free(want_key);
+    return out;
+}
+
+char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
+{
+    char *rel = bd_strdup(rel_path ? rel_path : "");
+    if (!rel) return NULL;
+    for (char *p = rel; *p; p++) if (*p == '\\') *p = '/';
+    char *start = rel;
+    while (*start == '/') start++;
+    size_t len = strlen(start);
+    while (len > 0 && start[len - 1] == '/') start[--len] = '\0';
+    int64_t id = 0;
+    char *out = *start ? spelled(cat, source_id, start, &id) : NULL;
+    free(rel);
+    return out;
+}
+
 bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *out_node_id)
 {
     char *rel = bd_strdup(rel_path);
@@ -296,7 +370,14 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
     sqlite3_bind_int64(q, 1, source_id);
     sqlite3_bind_text(q, 2, start, -1, SQLITE_STATIC);
     if (sqlite3_step(q) == SQLITE_ROW) *out_node_id = sqlite3_column_int64(q, 0);
-    else s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not in the catalog", rel_path);
+    else {
+        /* Typed in other letter case or another Unicode form (U218). */
+        int64_t id = 0;
+        char *sp = spelled(cat, source_id, start, &id);
+        if (sp) *out_node_id = id;
+        else s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not in the catalog", rel_path);
+        free(sp);
+    }
     sqlite3_finalize(q);
     free(rel);
     return s;

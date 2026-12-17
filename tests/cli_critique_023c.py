@@ -243,6 +243,32 @@ expect(0, "u03: forget the old file", "deleted-forget", cat, "R/Other/thing")
 expect(0, "u03: versions of the folder's file", "versions", cat, "R/Other/thing/in.txt", out="v1   current")
 expect(0, "u03: scan after forgetting", "scan", cat, out="0 new", no_out="a file is a folder now")
 
+# U22, U66, U218, U134: taking a star or an encrypt mark off a path that
+# has none of its own; names typed in another Unicode form.
+nfd = unicodedata.normalize("NFD", "Café")
+nfc = unicodedata.normalize("NFC", "Café")
+base, src, cat, drive = setup("u22", {nfd + "/Łódź/f.txt": "file " * 30, "me/naïve/n.txt": "naive " * 30,
+                                      "plain/p.txt": "plain " * 30}, encrypt=True)
+expect(0, "u218: star by the NFC name", "star", cat, "R", nfc)
+expect(0, "u218: stars lists it", "stars", cat, out="R/" + nfd)
+expect(0, "u218: versions by the NFC name", "versions", cat, "R/" + nfc + "/Łódź/f.txt", out="v1")
+expect(0, "u218: restore-plan --path by the NFC name", "restore-plan", cat, "--path", "R/" + nfc + "/Łódź/f.txt")
+expect(1, "u22: unstar a folder inside a starred one", "unstar", cat, "R", nfc + "/Łódź",
+       err="is starred through R/" + nfd, no_out="no longer starred")
+expect(1, "u22: unstar a path never starred", "unstar", cat, "R", "plain", err="was not starred", no_out="no longer starred")
+expect(0, "u218: unstar by the NFC name", "unstar", cat, "R", nfc, out="no longer starred")
+expect(0, "u66: encrypt me", "encrypt-folder", cat, "R", "me", env=P)
+expect(1, "u66: plain-folder inside an encrypted folder", "plain-folder", cat, "R", "me/naïve",
+       err="encrypted through R/me", no_out="plain files again")
+expect(1, "u66: plain-folder on a folder never set", "plain-folder", cat, "R", "plain",
+       err="was not set to be encrypted", no_out="plain files again")
+expect(0, "u66: plain-folder me", "plain-folder", cat, "R", "me", out="plain files again")
+# U134: a star in a stopped root says it goes nowhere until root-resume.
+os.makedirs(os.path.join(base, "place"))
+expect(0, "u134: an extra place", "place", cat, os.path.join(base, "place"), "Cloud folder on this PC")
+expect(0, "u134: stop the root", "root-stop", cat, "R")
+expect(0, "u134: star in a stopped root", "star", cat, "R", "plain", out="root-resume", no_out="next backup")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

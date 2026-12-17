@@ -1914,7 +1914,13 @@ int64_t bd_catalog_changes(bd_catalog *cat);
  * Folders come first, then files, each sorted by name. */
 bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_node_id, bd_node_fn fn, void *ctx);
 
+/* Found also when typed in other letter case where names ignore it
+ * (Windows), or in another Unicode form (Café typed, Cafe + U+0301 kept),
+ * when one file or folder fits. */
 bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *out_node_id);
+/* rel_path as the catalog spells it (bd_find_node's matching); NULL if no
+ * one file or folder fits. malloc'd. */
+char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path);
 
 /* Files deleted from their folder since BRODALF last saw them, backed up or
  * not, most recently seen first. Nothing leaves the catalog by itself: the

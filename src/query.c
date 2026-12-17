@@ -539,9 +539,12 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 }
 
 /* SQL: o is another drive, not marked lost or broken, on the same physical
- * disk as the drive m (two partitions of one disk). */
+ * disk as the drive m (two partitions of one disk). Extra places are left
+ * out: their copies never count, so sharing a disk with one takes nothing
+ * from a drive (full pass 0.23.0, U64). */
 #define SAME_DISK_OTHER                                                                                          \
     "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive'"                                  \
+    " AND o.secondary=0 AND m.secondary=0"                                                                       \
     " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
 
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The four

@@ -39,7 +39,12 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
                            "   WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND EXISTS("
                            "    SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')) THEN 1"
                            "   ELSE 0 END AS st"
-                           "  FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NOT NULL)"
+                           "  FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NOT NULL"
+                           /* An extra place gets starred files only: the others
+                            * are not missing from it (full pass 0.23.0, U64). */
+                           "  AND (NOT EXISTS(SELECT 1 FROM media sm WHERE sm.id=?1 AND sm.secondary<>0)"
+                           "   OR " BD_SQL_MARKED("stars", "n") " OR EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id"
+                           "    AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'))))"
                            " GROUP BY st",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the files on the drive");

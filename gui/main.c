@@ -4944,10 +4944,19 @@ static int64_t bad_now(const bd_media_status *ms)
 
 /* What happens to the copies a check found damaged or missing on a drive:
  * the words after its summary (U30). */
+static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary);
+
 static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out, size_t cap)
 {
     out[0] = 0;
     if (found <= 0 || !g_cat) return out;
+    wchar_t label[300];
+    int place = 0;
+    job_dest_label(media_id, label, 300, &place);
+    if (place) { /* an extra place gets starred files only (U64) */
+        swprintf(out, cap, L"%ls", T(L" The next backup to this extra place writes those of starred files again."));
+        return out;
+    }
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     bd_media_status_get(g_cat, media_id, &ms);
@@ -13368,7 +13377,7 @@ static void check_drive(int64_t id)
     tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
     tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
     tc.pszWindowTitle = APP_NAME;
-    tc.pszMainInstruction = T(L"How should BRODALF check the drive?");
+    tc.pszMainInstruction = o.info.secondary ? T(L"How should BRODALF check the extra place?") : T(L"How should BRODALF check the drive?");
     tc.pszContent = content;
     tc.cButtons = 2;
     tc.pButtons = b;

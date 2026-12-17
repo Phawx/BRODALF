@@ -405,6 +405,25 @@ if want("U57"):
         bad("U57: --json at a prompt gave no error object\n" + said)
     HW.clear()
 
+# ---- U64: an extra place is not a drive in the same-disk words, and counts starred files only ------
+if want("U64"):
+    db, base = fresh("u64")
+    d = folder(base, "d")
+    p = folder(base, "p")
+    HW[d] = ("Test disk", "SN64", 500000000000, "VS-64", "blk:8:64")
+    HW[p] = HW[d]
+    expect(0, "U64: star one", "star", db, "src", "f1.txt")
+    expect(0, "U64: drive", "drive", db, d, "One")
+    expect(0, "U64: place", "place", db, p, "Cloud folder here on the PC")
+    expect(None, "U64: back up", "backup", db, "One")
+    expect(None, "U64: status", "status", db, no_any="count as one")
+    expect(None, "U64: drives", "drives", db, no_any="count as one")
+    o, e = expect(None, "U64: status of the place", "status", db, "Cloud folder here on the PC", out="not on it:     1 file ")
+    expect(None, "U64: back up to the place", "backup", db, "Cloud folder here on the PC")
+    o, e = expect(None, "U64: status of the place after", "status", db, "Cloud folder here on the PC",
+                  out="not on it:     0 files", no_any="count as one")
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

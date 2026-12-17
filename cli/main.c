@@ -4846,7 +4846,7 @@ typedef struct { char label[256]; int more; } unread_drive;
 static int unread_drive_cb(void *ctx, const bd_media_info *m)
 {
     unread_drive *u = ctx;
-    if (m->lost_ms || m->copies_unread <= 0) return 0;
+    if (m->lost_ms || m->secondary || m->copies_unread <= 0) return 0; /* places hold no full copy (U64) */
     if (u->label[0]) u->more = 1;
     else snprintf(u->label, sizeof(u->label), "%s", m->label);
     return 0;

@@ -1348,6 +1348,16 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
+    /* Test data that waited went with the wipe: the test is forgotten, as
+     * when its data is found gone (full pass 0.23.0, U123). */
+    {
+        char sql[256];
+        snprintf(sql, sizeof(sql),
+                 "UPDATE media_test SET seed=NULL, file_bytes=NULL, written_bytes=NULL, written_ms=NULL, free_bytes=NULL"
+                 " WHERE media_id=%lld; DELETE FROM media_test WHERE media_id=%lld AND result IS NULL;",
+                 (long long)media_id, (long long)media_id);
+        bd_exec(cat, sql);
+    }
     bd_status s = bd_catalog_save(cat);
     if (s != BD_OK) {
         char why[sizeof(cat->err)];

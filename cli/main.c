@@ -294,9 +294,10 @@ static const char g_usage_text[] =
          "Finding and restoring files\n"
          "  tree     <database> [--drive DRIVE]...     the folder tree and what is available\n"
          "  search   <database> <words>... [--drive DRIVE]...\n"
-         "                                             find files and folders by name, and the drives holding them; *\n"
-         "                                             and ? in a word are wildcards (*.pdf); accents need not be typed\n"
-         "                                             (resume finds Résumé)\n"
+         "                                             find files and folders by name, and the drives holding them; a\n"
+         "                                             name matches when it holds every word given; * and ? in a word\n"
+         "                                             are wildcards (*.pdf); accents need not be typed (resume finds\n"
+         "                                             Résumé)\n"
          "  versions <database> <root> <path> [--drive DRIVE]...\n"
          "                                             every version of a file and its copies\n"
          "  restore  <database> <dest> [--root NAME] [--path PATH] [--deleted] [--keep-both] [--drive DRIVE]...\n"
@@ -916,6 +917,8 @@ static int path_exists(const char *path)
  * parent_missing). */
 static char g_parent[1100];
 
+static int64_t reserve_try_mb(int64_t free_bytes, int64_t reserve_bytes);
+
 static int is_folder(const char *path);
 
 /* 1 when the folder that path would go in is not there. */
@@ -1178,6 +1181,9 @@ static void log_line(void *ctx, const char *msg)
     if (!strcmp(msg, "the drive stopped answering or was unplugged: the backup stops")) return;
     /* The same for a check or read-back: said once, by check_gone (U78). */
     if (!strcmp(msg, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
+    /* Said once, by drive-test read, with what to do (full pass 0.23.0,
+     * U123). */
+    if (!strcmp(msg, "the test data is gone from the drive, so there is nothing to read back: the test is forgotten")) return;
     if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) {
         if (g_n_gone < 16) {
             size_t len = strlen(msg) - strlen("\" stopped answering or was unplugged: nothing more is copied to it") - 1;
@@ -2020,6 +2026,31 @@ static int name_of_source_cb(void *ctx, const bd_source_info *info)
 }
 
 /* A root by its name, or by its folder (UX review B12). */
+/* The root name nearest to a mistyped one, case aside (full pass 0.23.0,
+ * U54). */
+typedef struct { const char *word; char best[512]; size_t best_d; } root_near_ctx;
+
+static void lower_copy(char *out, size_t cap, const char *in)
+{
+    size_t i = 0;
+    for (; in[i] && i + 1 < cap; i++) out[i] = (char)tolower((unsigned char)in[i]);
+    out[i] = '\0';
+}
+
+static int root_near_cb(void *ctx, const bd_source_info *info)
+{
+    root_near_ctx *r = ctx;
+    char a[512], b[512];
+    lower_copy(a, sizeof(a), r->word);
+    lower_copy(b, sizeof(b), info->name);
+    size_t d = edit_distance(a, b);
+    if (d < r->best_d) {
+        r->best_d = d;
+        snprintf(r->best, sizeof(r->best), "%s", info->name);
+    }
+    return 0;
+}
+
 static int64_t source_id_by_name(bd_catalog *cat, const char *name)
 {
     find_source_ctx f = {name, 0};
@@ -2036,7 +2067,13 @@ static int64_t source_id_by_name(bd_catalog *cat, const char *name)
         if (strchr(name, '/') || strchr(name, '\\'))
             fprintf(stderr, "brodalf: no backup root is named \"%s\" or has that folder (roots lists them, with their names\n"
                             "and folders; root-move takes the root's name, then its new folder)\n", name);
-        else fprintf(stderr, "brodalf: no backup root named \"%s\" (roots lists them)\n", name);
+        else {
+            root_near_ctx r = {name, "", strlen(name) <= 4 ? 3 : 4};
+            bd_list_sources(cat, root_near_cb, &r);
+            if (r.best[0])
+                fprintf(stderr, "brodalf: no backup root named \"%s\" (did you mean \"%s\"? roots lists them)\n", name, r.best);
+            else fprintf(stderr, "brodalf: no backup root named \"%s\" (roots lists them)\n", name);
+        }
     }
     return f.id;
 }
@@ -2137,7 +2174,7 @@ static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 }
 
 /* A root's name and folder by its id. */
-typedef struct { int64_t id; int found; char name[512]; char path[4096]; } root_by_id;
+typedef struct { int64_t id; int found; char name[512]; char path[4096]; int active; } root_by_id;
 
 static int root_by_id_cb(void *ctx, const bd_source_info *info)
 {
@@ -2146,6 +2183,7 @@ static int root_by_id_cb(void *ctx, const bd_source_info *info)
     r->found = 1;
     snprintf(r->name, sizeof(r->name), "%s", info->name ? info->name : "");
     snprintf(r->path, sizeof(r->path), "%s", info->path ? info->path : "");
+    r->active = info->active;
     return 1;
 }
 
@@ -4041,7 +4079,7 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
      * takes from that. Said before that, and with what it means: no file
      * fits (critique 0.22.0, 11). Nothing is removed. */
     int64_t more = 0;
-    int room = m->secondary || m->space_ms <= 0
+    int room = m->secondary || m->lost_ms || m->space_ms <= 0
                    ? BD_ROOM_OK
                    : bd_room_for_copies(m->free_bytes, m->reserve_bytes, o.db_newest_bytes, &more);
     if (room != BD_ROOM_OK) {
@@ -4059,7 +4097,12 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
             else if (more < BD_ROOM_FEW_COPIES)
                 printf("  %-*sonly about %lld more cop%s of the database fit%s\n", w, "", (long long)more, more == 1 ? "y" : "ies",
                        more == 1 ? "s" : "");
-            printf("  %-*sset up a bigger drive or free some space on it\n", w, "");
+            int64_t try_mb = reserve_try_mb(m->free_bytes, m->reserve_bytes);
+            if (try_mb)
+                printf(CATF("  %-*suse a bigger drive, or, if your database is small, keep less free on every drive:\n"
+                            "  %-*s  brodalf-cli option <database> reserve_mb %lldMB\n"),
+                       w, "", w, "", (long long)try_mb);
+            else printf("  %-*sset up a bigger drive or free some space on it\n", w, "");
         }
     }
 }
@@ -4533,6 +4576,20 @@ static int64_t file_size(const char *path)
 #endif
 }
 
+/* The reserve_mb that would let files fit on a drive with free_bytes free
+ * where reserve_bytes are kept: a quarter of the free space, when that is
+ * below what is kept now and still leaves room for ten copies of the
+ * database (at least 1 MB); 0 when only a bigger drive helps (critique
+ * 0.22.0, 21). One answer for setup and status (full pass 0.23.0, U123). */
+static int64_t reserve_try_mb(int64_t free_bytes, int64_t reserve_bytes)
+{
+    const int64_t mb = 1024 * 1024;
+    int64_t db = g_cat_path ? file_size(g_cat_path) : -1;
+    int64_t floor_mb = db > 0 ? (db * 10 + mb - 1) / mb : 1, try_mb = free_bytes / 4 / mb;
+    if (floor_mb < 1) floor_mb = 1;
+    return db > 0 && try_mb >= floor_mb && try_mb * mb < reserve_bytes ? try_mb : 0;
+}
+
 static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
 {
     bd_backup_preview_info p;
@@ -4544,11 +4601,8 @@ static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
      * that still leaves room for files and for the database's copies (ten
      * of it, at least 1 MB): a quarter of the free space, when that is so.
      * Otherwise only a bigger drive helps (critique 0.22.0, 21). */
-    const int64_t mb = 1024 * 1024;
-    int64_t db = g_cat_path ? file_size(g_cat_path) : -1;
-    int64_t floor_mb = db > 0 ? (db * 10 + mb - 1) / mb : 1, try_mb = p.free_bytes / 4 / mb;
-    if (floor_mb < 1) floor_mb = 1;
-    if (db > 0 && try_mb >= floor_mb && try_mb * mb < p.reserve_bytes)
+    int64_t try_mb = reserve_try_mb(p.free_bytes, p.reserve_bytes);
+    if (try_mb)
         fprintf(stderr,
                 "brodalf: warning: this drive has %s free, but BRODALF keeps %s free on each drive for its database,\n"
                 "so nothing will fit on it. Use a bigger drive, or, if your database is small, keep less free on every\n"
@@ -6304,7 +6358,16 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         printf("%s (not on this PC) %s not copied, so as not to download %s\n",
                count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
                bs->files_online_only == 1 ? "it" : "them");
-    if (bs->files_no_room) {
+    /* Every file has its copies already: nothing waits for another drive
+     * (full pass 0.23.0, U123). */
+    bd_risk_stats rk;
+    memset(&rk, 0, sizeof(rk));
+    if (bs->files_no_room && bd_list_at_risk(cat, 0, NULL, NULL, &rk) == BD_OK && rk.files_at_risk == 0) {
+        human_bytes(bs->bytes_no_room, size, sizeof(size));
+        printf("%s (%s) did not fit on this drive, but every file has the copies you want on your other drives,\n"
+               "so nothing waits for another drive\n",
+               count_of(bs->files_no_room, "file", "files"), size);
+    } else if (bs->files_no_room) {
         human_bytes(bs->bytes_no_room, size, sizeof(size));
         if (bs->nothing_fits)
             printf("%lld file%s (%s) did not fit: nothing fits on this drive after the space kept free on it for the database,\n"
@@ -8130,11 +8193,24 @@ static int run(int argc, char **argv)
         int64_t id = root_arg(cat, &pos[0]);
         if (!id) { close_cat(cat); return 1; }
         int active = strcmp(cmd, "root-resume") == 0;
+        /* Already so: said, nothing changed (full pass 0.23.0, U54). */
+        root_by_id was = {0};
+        was.id = id;
+        bd_list_sources(cat, root_by_id_cb, &was);
+        if (was.found && was.active == active) {
+            if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("backed_up", active); j_bool("changed", 0); J_END(); }
+            else if (active) printf("%s is already backed up; nothing was changed\n", pos[0]);
+            else printf("%s is already stopped: it is not scanned or backed up; nothing was changed\n", pos[0]);
+            close_cat(cat);
+            return 0;
+        }
         bd_status as = bd_source_set_active(cat, id, active);
         if (as != BD_OK) return fail(cat, as, "cannot change the root");
         SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("backed_up", active); J_END(); }
-        else if (active) printf("%s is backed up again\n", pos[0]);
+        else if (active)
+            printf(CATF("%s is backed up again; scan next, to find what changed in it while it was stopped:  brodalf-cli scan "
+                        "<database>\n"), pos[0]);
         else printf("%s is no longer scanned or backed up; its copies stay on the drives and still restore\n", pos[0]);
         save = 1;
     } else if (strcmp(cmd, "root-move") == 0) {
@@ -8851,11 +8927,20 @@ static int run(int argc, char **argv)
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
+        /* A stopped root's files are not counted: said (full pass 0.23.0,
+         * U123). */
+        root_by_id rs = {0};
+        rs.id = source_id;
+        if (source_id > 0) bd_list_sources(cat, root_by_id_cb, &rs);
+        if (rs.found && !rs.active)
+            fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
+                                    "up again:  brodalf-cli root-resume <database> %s\n"),
+                    rs.name, sh_word(rs.name));
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;
         if (npos && (!parse_whole(pos[0], &n) || n <= 0 || n > 1000000)) {
-            fprintf(stderr, "brodalf: largest takes how many to list, a whole number (like 20), not \"%s\"\n", pos[0]);
+            fprintf(stderr, "brodalf: largest takes how many to list, a whole number from 1 up (like 20), not \"%s\"\n", pos[0]);
             close_cat(cat);
             return 1;
         }
@@ -8868,7 +8953,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "old-versions") == 0) {
         long long n = 20;
         if (npos && (!parse_whole(pos[0], &n) || n <= 0 || n > 1000000)) {
-            fprintf(stderr, "brodalf: old-versions takes how many to list, a whole number (like 20), not \"%s\"\n", pos[0]);
+            fprintf(stderr, "brodalf: old-versions takes how many to list, a whole number from 1 up (like 20), not \"%s\"\n", pos[0]);
             close_cat(cat);
             return 1;
         }
@@ -9428,7 +9513,16 @@ static int run(int argc, char **argv)
         const char *step = npos >= 2 ? pos[1] : "";
         if (npos < 1 || (*step && strcmp(step, "write") != 0 && strcmp(step, "read") != 0 && strcmp(step, "remove") != 0 &&
                          strcmp(step, "unreadable") != 0)) {
-            usage();
+            /* The word that is wrong, with the one meant (full pass
+             * 0.23.0, U123). */
+            if (npos >= 2) {
+                static const char *const steps[] = {"write", "read", "remove", "unreadable"};
+                const char *guess = nearest(step, steps, 4);
+                char why[300];
+                snprintf(why, sizeof(why), "there is no step \"%s\"%s%s%s: after the drive comes write, read, remove or unreadable",
+                         step, guess ? " (did you mean " : "", guess ? guess : "", guess ? "?)" : "");
+                usage_because(why);
+            } else usage();
             close_cat(cat);
             return 1;
         }
@@ -9806,6 +9900,14 @@ static int run(int argc, char **argv)
                 if (cs.skipped)
                     printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
                            "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
+                /* Read back ok, but marked lost or broken: its copies still
+                 * do not count (full pass 0.23.0, U123). */
+                lost_ctx lc = {media_id, 0, 0, 0};
+                bd_list_media(cat, lost_cb, &lc);
+                if (lc.lost)
+                    printf(CATF("\"%s\" is marked lost or broken, so its copies still do not count. If it works after all:\n"
+                                "  brodalf-cli drive-found <database> \"%s\"\n"),
+                           label_of(cat, media_id), label_of(cat, media_id));
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
                 bd_media_status ms;

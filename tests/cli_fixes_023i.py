@@ -292,6 +292,50 @@ if want("U60"):
     os.symlink(os.path.join(base, "src"), link)
     expect(1, "U60: drive on a link to the root", "drive", db, link, "X", err="backup root", no_err="not a drive or folder")
 
+
+# ---- U54: root-stop and root-resume when nothing changes; a near-miss root name -----------------------
+if want("U54"):
+    db, base = fresh("u54")
+    expect(0, "U54: stop", "root-stop", db, "src")
+    expect(0, "U54: stop again", "root-stop", db, "src", out="already", no_out="no longer scanned")
+    expect(0, "U54: resume", "root-resume", db, "src", out="scan")
+    expect(0, "U54: resume again", "root-resume", db, "src", out="already")
+    expect(1, "U54: a near miss", "root-stop", db, "scr", err='did you mean "src"')
+    expect(1, "U54: case only", "root-stop", db, "SRC", err='did you mean "src"')
+
+# ---- U123: small wording, command line ---------------------------------------------------------
+if want("U123"):
+    db, base = fresh("u123")
+    expect(0, "U123: stop", "root-stop", db, "src")
+    expect(None, "U123: at-risk on a stopped root", "at-risk", db, "--root", "src", any_="is stopped")
+    expect(0, "U123: resume", "root-resume", db, "src", out="scan")
+    d = folder(base, "d")
+    disks(os.path.join(base, "src"), d)
+    expect(0, "U123: drive", "drive", db, d, "Tiny")
+    expect(1, "U123: drive-test with a typo", "drive-test", db, "Tiny", "wrte", err=['"wrte"', "did you mean write"],
+           no_err="was given 2 things")
+    expect(1, "U123: largest 0", "largest", db, "0", err="from 1")
+    o, e = expect(0, "U123: help search", "help", "search", out="every word")
+    expect(None, "U123: back up", "backup", db, "Tiny")
+    expect(0, "U123: mark broken", "drive-lost", db, "Tiny", "broken", "--yes")
+    expect(0, "U123: check a broken drive", "check", db, d, out="still do not count")
+    expect(0, "U123: found again", "drive-found", db, "Tiny")
+    # Test data that waits goes with a wipe.
+    d2 = folder(base, "d2")
+    disks(d2)
+    expect(0, "U123: drive 2", "drive", db, d2, "Stick")
+    expect(0, "U123: drive test", "drive-test", db, "Stick", "write", "--yes", env={"BRODALF_TEST_FREE": "2000000"})
+    shutil.rmtree(os.path.join(d2, "BRODALF"))
+    for f in os.listdir(d2):
+        p = os.path.join(d2, f)
+        shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+    expect(0, "U123: wiped", "drive", db, d2, "--wiped", "Stick", "--yes")
+    o, e = expect(None, "U123: the test after the wipe", "drive-test", db, "Stick", no_any="waits")
+    o, e = expect(None, "U123: read after the wipe", "drive-test", db, "Stick", "read")
+    if (o + e).count("is gone") > 1:
+        bad("U123: test data gone said twice\n" + o + e)
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

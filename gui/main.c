@@ -20478,6 +20478,13 @@ static void update_menus(void)
             EnableMenuItem(g_menu_view, views[i], MF_BYCOMMAND | (g_cat && (!g_busy || reads) ? MF_ENABLED : MF_GRAYED));
         }
         EnableMenuItem(g_menu_view, ID_M_FIND, MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED));
+        /* The tab items are greyed with the tabs when no database is open,
+         * and their keys (Ctrl+Tab, Ctrl+1...) do nothing then (fix check
+         * 0.24.0, U150). */
+        UINT tab_how = MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED);
+        for (int i = 0; i < N_TABS; i++) EnableMenuItem(g_menu_view, (UINT)(ID_M_TAB_FIRST + i), tab_how);
+        EnableMenuItem(g_menu_view, ID_M_NEXT_TAB, tab_how);
+        EnableMenuItem(g_menu_view, ID_M_PREV_TAB, tab_how);
     }
     DrawMenuBar(g_main);
 }
@@ -30359,7 +30366,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             return 0;
         }
         if (!lp && (LOWORD(wp) == ID_M_NEXT_TAB || LOWORD(wp) == ID_M_PREV_TAB)) {
-            show_tab((g_tab + (LOWORD(wp) == ID_M_NEXT_TAB ? 1 : N_TABS - 1)) % N_TABS);
+            /* No database open: the tabs are greyed, and stay put (U150). */
+            if (g_cat) show_tab((g_tab + (LOWORD(wp) == ID_M_NEXT_TAB ? 1 : N_TABS - 1)) % N_TABS);
             return 0;
         }
         /* The log opens and closes while a job runs too. */
@@ -30396,7 +30404,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         /* View: a tab. Works while a job runs; the tab is filled when it ends. */
         if (!lp && LOWORD(wp) >= ID_M_TAB_FIRST && LOWORD(wp) < ID_M_TAB_FIRST + N_TABS) {
-            show_tab(LOWORD(wp) - ID_M_TAB_FIRST);
+            if (g_cat) show_tab(LOWORD(wp) - ID_M_TAB_FIRST); /* not with no database (U150) */
             return 0;
         }
         /* From a control only clicks, and choosing in the Next backup list. */

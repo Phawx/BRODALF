@@ -270,6 +270,24 @@ else:
         if e and f12.getlength(e.msgstr.get(0)) > f12.getlength(PO["es"]["Same disk as your files"].msgstr.get(0)) + 2:
             bad("U92: the German chip \"Same disk as your files\" is wider than the Spanish one")
 
+# U150: with no database open the tabs do not switch by any way in: the
+# View menu's tab items are greyed with them, and Ctrl+Tab, Ctrl+Shift+Tab,
+# Ctrl+PgUp/PgDn and Ctrl+1..6 (which send those items' commands) do nothing.
+um = body("update_menus")
+has(um, "for (int i = 0; i < N_TABS; i++) EnableMenuItem(g_menu_view, (UINT)(ID_M_TAB_FIRST + i), tab_how);", "update_menus", "U150")
+has(um, "EnableMenuItem(g_menu_view, ID_M_NEXT_TAB, tab_how);", "update_menus", "U150")
+has(um, "EnableMenuItem(g_menu_view, ID_M_PREV_TAB, tab_how);", "update_menus", "U150")
+has(um, "UINT tab_how = MF_BYCOMMAND | (g_cat ? MF_ENABLED : MF_GRAYED);", "update_menus", "U150")
+mp = body("main_proc")
+has(mp, "if (g_cat) show_tab((g_tab + (LOWORD(wp) == ID_M_NEXT_TAB ? 1 : N_TABS - 1)) % N_TABS);", "main_proc (next/previous tab)", "U150")
+has(mp, "if (g_cat) show_tab(LOWORD(wp) - ID_M_TAB_FIRST);", "main_proc (a tab by its item)", "U150")
+readme = read("README.md")
+i = readme.find("### Opening a database")
+part = readme[i:i + 900]
+if "the tabs and the\n**Tools** menu are greyed out" in part:
+    bad("U150: README still says the tabs are greyed out")
+has(part, "Ctrl+Tab", "README's Opening a database", "U150")
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

@@ -226,8 +226,10 @@ cmake --build build-win
 Run `brodalf.exe`, or double-click a `.brodalf` file after associating it.
 BRODALF offers the database you used last, which it remembers in
 `%LOCALAPPDATA%\BRODALF\last-database.txt`. Until one is open, only **Open
-database** and **New database** work: every other button, the tabs and the
-**Tools** menu are greyed out, and **File** has:
+database** and **New database** work: every other button and the **Tools**
+menu are greyed out, the tabs stay on the first one (clicking them, Ctrl+Tab,
+Ctrl+1 to Ctrl+6 and **View**'s tab items, greyed, do nothing), and **File**
+has:
 
 - **New database...**: first a checklist of the folders to back up (add as
   many as you like), then where to save the `.brodalf` file.

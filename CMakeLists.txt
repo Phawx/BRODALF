@@ -448,6 +448,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023l.py
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023l --shim=$<TARGET_FILE:no_dir_flush>)
+            # Fix check of 0.24.0, group abi: findings 0.24.0 fixed only in part.
+            add_test(NAME cli_fixes_024abi
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_024abi.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-024abi --fail=$<TARGET_FILE:fail_io>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -464,6 +469,9 @@ if(BRODALF_BUILD_TESTS)
             # (round 2) fixed: lists at the smallest size, sized buttons.
             add_test(NAME gui_layout_023k
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_layout_023k.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of the fix check of 0.24.0, group abi.
+            add_test(NAME gui_text_024abi
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

@@ -4222,6 +4222,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is inside the extra place \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
     {"%p is inside %p, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
      N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
+    {"%p is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
+     N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"removed %n test file left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
@@ -4274,6 +4276,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
      "nothing was set up",
      N_(L"%ls is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
+        L"Nothing was set up."), 0},
+    {"%p is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
+     "nothing was set up",
+     N_(L"%ls is BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
         L"Nothing was set up."), 0},
     {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
      N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there."), 0},

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Fix check of 0.24.0, group abi (findings left partly fixed by 0.24.0),
+the command line's side: each block names the finding (Uxx) it checks.
+
+Run as  cli_fixes_024abi.py <brodalf-cli> <brodalf-cli-hw> <empty work folder> [--fail=<fail_io>] [Uxx ...]
+(POSIX only). brodalf-cli-hw is brodalf-cli with tests/hw_hook.c: what each
+folder's disk says about itself comes from BRODALF_TEST_HW.
+"""
+import json
+import shlex
+import os
+import shutil
+import subprocess
+import sys
+
+CLI = os.path.abspath(sys.argv[1])
+CLI_HW = os.path.abspath(sys.argv[2])
+WORK = os.path.abspath(sys.argv[3])
+FAIL_IO = None  # tests/fail_io.c built, given as --fail=<library>
+ONLY = []  # run only these blocks (U numbers), for working on one
+for a in sys.argv[4:]:
+    if a.startswith("--fail="):
+        FAIL_IO = os.path.abspath(a[7:])
+    else:
+        ONLY.append(a.upper())
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "BRODALF_TEST_HW"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"), HOME=os.path.join(WORK, "home"))
+os.makedirs(ENV["TMPDIR"])
+os.makedirs(ENV["HOME"])
+HW = {}  # folder -> (model, serial, bytes, volume serial, disk now), for brodalf-cli-hw
+
+
+def run(*args, env=None, hw=None, stdin=None):
+    if hw is None:
+        hw = bool(HW)  # a block that says what its disks are runs the hooked build throughout
+    e = dict(ENV)
+    if hw:
+        e["BRODALF_TEST_HW"] = ";".join("%s=%s" % (k, "|".join(str(x) for x in v)) for k, v in HW.items())
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI_HW if hw else CLI] + list(args), cwd=WORK, env=e,
+                       stdin=subprocess.DEVNULL if stdin is None else None, input=stdin,
+                       capture_output=True, text=True, timeout=120)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, hw=None, out=None, err=None, no_out=None, no_err=None, any_=None, no_any=None):
+    rc, o, e = run(*args, env=env, hw=hw)
+    if code is not None and rc != code and not (isinstance(code, tuple) and rc in code):
+        bad("%s: exit %d, expected %s\n%s%s" % (what, rc, code, o, e))
+    for want, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want] if isinstance(want, str) else (want or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+    return o, e
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def want(block):
+    return not ONLY or block in ONLY
+
+
+def fresh(name, files=3):
+    """A folder of its own with a database over a few files: (db, base)."""
+    base = os.path.join(WORK, name)
+    os.makedirs(base)
+    src = os.path.join(base, "src")
+    for i in range(files):
+        write(os.path.join(src, "f%d.txt" % i), ("file %d of %s " % (i, name)) * 200)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, name + ": new", "new", db, src)
+    expect(0, name + ": scan", "scan", db)
+    return db, base
+
+
+def folder(base, name):
+    p = os.path.join(base, name)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def id_file(db_base, drive):
+    """The drive ID file in drive (one database per base)."""
+    top = os.path.join(drive, "BRODALF")
+    for d in os.listdir(top):
+        p = os.path.join(top, d, "BRODALF.media")
+        if os.path.exists(p) or os.path.isdir(os.path.join(top, d)):
+            return p
+    return None
+
+
+def disks(*folders):
+    """Each folder on a disk of its own, with a serial number of its own."""
+    for p in folders:
+        n = 200 + len(HW)
+        HW[p] = ("Test disk", "SN%d" % n, 500000000000, "VS-%04d" % n, "blk:8:%d" % n)
+
+
+def json_out(*args, hw=None):
+    import json
+    rc, o, e = run(*args, "--json", hw=hw)
+    try:
+        return json.loads(o)
+    except ValueError:
+        bad("%s: not JSON\n%s%s" % (args, o, e))
+        return None
+
+
+
+# ---- U224, U65: a drive or place that is another drive's BRODALF folder itself ----------------
+if want("U224") or want("U65"):
+    db, base = fresh("u224")
+    k = folder(base, "kestrel")
+    expect(0, "U224: set up Kestrel", "drive", db, k, "Kestrel")
+    expect(0, "U224: back up", "backup", db, k)
+    top = os.path.join(k, "BRODALF")
+    before = sorted(os.listdir(top))
+    os.symlink(top, os.path.join(base, "link"))
+    os.symlink(k, os.path.join(base, "klink"))
+    ways = [top, top + "/", top + "/.", os.path.join(base, "link"), os.path.join(base, "link") + "/",
+            os.path.join(base, "klink", "BRODALF"), os.path.relpath(top, WORK)]
+    if os.path.exists(os.path.join(k, "brodalf")):  # a disk that does not tell cases apart
+        ways.append(os.path.join(k, "brodalf"))
+    for i, p in enumerate(ways):
+        expect(1, "U224: a drive at %s refused" % p, "drive", db, p, "Inner %d" % i,
+               any_="BRODALF's own folder on a backup drive, so it cannot be a drive")
+        expect(1, "U65: a place at %s refused" % p, "place", db, p, "Folder number %d on the Oak drive" % i,
+               any_="BRODALF's own folder on a backup drive, so it cannot be a place")
+    expect(1, "U224: inside it still refused", "drive", db, folder(top, "x"), "Inner x", any_="is inside")
+    os.rmdir(os.path.join(top, "x"))
+    if sorted(os.listdir(top)) != before:
+        bad("U224: something was written in Kestrel's BRODALF folder: %s" % sorted(os.listdir(top)))
+    expect(0, "U224: no Inner drive, no place", "drives", db, no_out=["Inner", "Oak drive"])
+    # A folder named BRODALF that is not a drive's own folder is still a good drive.
+    plain = folder(folder(base, "usb"), "Brodalf")
+    expect(0, "U224: a folder of one's own named Brodalf", "drive", db, plain, "Own")
+
+# ---- (new blocks above this line) ----
+if failures:
+    print("%d check(s) failed" % len(failures))
+    sys.exit(1)
+print("all checks passed")

@@ -453,8 +453,10 @@ bd_status bd_drive_root_check(bd_catalog *cat, const char *folder);
  * place's folder, holds one, or is inside one (critique 0.23.0, U12). */
 bd_status bd_root_drive_check(bd_catalog *cat, const char *path);
 /* Before a folder becomes a drive or extra place: BD_ERR_EXISTS when it is
- * inside BRODALF's own folder on a drive (critique 0.23.0, U224). */
+ * BRODALF's own folder on a drive or inside it, as typed or with its links
+ * followed (critique 0.23.0, U224, U65); the place's words for a place. */
 bd_status bd_drive_nest_check(bd_catalog *cat, const char *folder);
+bd_status bd_place_nest_check(bd_catalog *cat, const char *folder);
 /* The same; *is_new gets 1 when a new root was added, 0 when the folder
  * was a root already. */
 bd_status bd_source_add_ex(bd_catalog *cat, const char *folder, int64_t *out_source_id, int *is_new);

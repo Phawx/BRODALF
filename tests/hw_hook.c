@@ -8,6 +8,8 @@
  * that entry; any other path says nothing about itself, as on a system
  * with no udev. BRODALF_TEST_FREE, when set, is the free space every
  * drive test sees (bytes, all of it tested), written in files of 64 KB.
+ * BRODALF_TEST_MOUNTS, when set, is a folder whose folders are looked in
+ * for a drive not where it was last seen, as /mnt is.
  * brodalf-cli itself has no such hook. */
 #include "internal.h"
 
@@ -67,6 +69,8 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
 __attribute__((constructor)) static void set_hw_hook(void)
 {
     bd_test_hw_read = listed_hw;
+    const char *mounts = getenv("BRODALF_TEST_MOUNTS");
+    if (mounts && *mounts) bd_test_mounts = mounts;
     const char *free_bytes = getenv("BRODALF_TEST_FREE");
     if (free_bytes && *free_bytes) {
         bd_test_free_bytes = strtoll(free_bytes, NULL, 10);

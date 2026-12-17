@@ -4275,6 +4275,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"say whether the drive is lost or broken", N_(L"Say whether the drive is lost or broken.")},
     {"the disk at %p says nothing about itself", N_(L"The disk at %ls says nothing about itself.")},
     {"the disk at %p is not one of your drives", N_(L"The disk at %ls is not one of your drives.")},
+    {"a folder or a link has the name of the drive ID file on %p (BRODALF/<catalog id>/BRODALF.media), so it cannot be told "
+     "which drive this is. To set the disk up again, it is first moved aside as BRODALF.media.damaged (kept, never deleted), "
+     "once you say so",
+     N_(L"A folder or a link has the name of the drive ID file on %ls, so BRODALF cannot tell which drive this is. To set the "
+        L"disk up again, it is first moved aside as BRODALF.media.damaged (kept, never deleted), once you say so.")},
     {"the drive ID file on %p is damaged (cut short as it was written, or spoiled), so it cannot be told "
      "which drive this is. To set the disk up again, the damaged file is first moved aside as "
      "BRODALF.media.damaged (kept, never deleted), once you say so",

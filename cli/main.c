@@ -2488,13 +2488,76 @@ static const char *target_refused_tail(void)
 {
     if (g_target_locked) return "; nothing was done";
     if (g_target_damaged)
-        return CATT("; nothing was done. To set it up again: brodalf-cli drive <database> <drive folder> <name> --new, --same NAME"
-               " if it is that drive with its copies still on it, or --wiped NAME if it is that drive wiped");
+        return CATT("; nothing was done. If it is a drive of this database with its copies still on it, set it up again"
+               " with  brodalf-cli drive <database> <that folder> --same NAME");
     return ": nothing was done (is the drive plugged in?)";
 }
 
 static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *target);
 static void tell_drive_does_not_count(bd_catalog *cat, int64_t id);
+
+/* root holds this database's BRODALF folder, but no drive ID file that
+ * reads (none; damaged; a folder or link in its place; naming another
+ * database): said with the command that puts it right, for the drive
+ * named (name; NULL: the one last seen at root, or NAME), and refused as a
+ * mistake to put right, not a drive to wait for (critique 0.23.0, U47,
+ * U158, U159, U177). 1 if so (g_target_what and g_target_kind set). */
+static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
+{
+    int damaged = bd_media_id_damaged(cat, root) == 1;
+    if (!damaged) {
+        char *f = catalog_folder(cat, root);
+        int ours = f && is_folder(f);
+        free(f);
+        int64_t at = 0;
+        if (!ours || bd_media_at(cat, root, &at) != 0) return 0;
+    }
+    char named[300] = "NAME";
+    if (name) snprintf(named, sizeof(named), "\"%s\"", name);
+    else {
+        seen_here h;
+        memset(&h, 0, sizeof(h));
+        h.folder = root;
+        bd_list_media(cat, seen_here_cb, &h);
+        if (h.n == 1) snprintf(named, sizeof(named), "\"%s\"", h.label);
+    }
+    int backed_up = 0;
+    char *f = catalog_folder(cat, root);
+    if (f) bd_find_catalog_copies(f, found_copy_cb, &backed_up);
+    free(f);
+    g_target_kind = TARGET_OURS_NO_ID;
+    if (damaged)
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder, but its drive ID file is damaged (or a folder or link has\n"
+                      "its name), so it cannot be told which drive it is; nothing was done. If it is %s%s with its copies\n"
+                      "still on it, what is in the way is moved aside (kept, as BRODALF.media.damaged) and the ID file written\n"
+                      "back:  brodalf-cli drive <database> %s --same %s"),
+                 root, strcmp(named, "NAME") ? "the drive " : "a drive of this database", strcmp(named, "NAME") ? named : "",
+                 root, named);
+    else if (backed_up || strcmp(named, "NAME") != 0)
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder%s, but no drive ID file, so it cannot be told which drive\n"
+                      "it is; nothing was done. Set it up again as the drive it is, its copies still on it:\n"
+                      "  brodalf-cli drive <database> %s --same %s"),
+                 root, backed_up ? ", with copies of the database" : "", root, named);
+    else
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder but no drive ID file, so it cannot be told which drive it is;\n"
+                      "nothing was done. Set it up again with  brodalf-cli drive <database> %s <name>  and --same NAME if it is\n"
+                      "that drive with its copies still on it, or --new to set it up as a new drive"),
+                 root, root);
+    return 1;
+}
+
+/* Connected as the drive asked for: what to say of it. */
+static void connected_target(bd_catalog *cat, int64_t id, const char *root)
+{
+    g_target_locked = g_target_damaged = g_target_kind = 0;
+    note_drive_database(cat, id, root);
+    note_drive_suspect(cat, id, root);
+    tell_drive_needs_check(cat, id, root);
+    tell_drive_does_not_count(cat, id);
+}
 
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
@@ -2506,16 +2569,39 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
         a.label = target;
         bd_list_media(cat, seen_at_cb, &a);
     }
-    if (a.n == 1 && a.seen[0] && path_exists(a.seen)) {
-        bd_status s = bd_media_connect(cat, a.seen, id, log_line, NULL);
-        if (s == BD_OK && *id == a.id) {
-            g_target_locked = g_target_damaged = g_target_kind = 0;
-            note_drive_database(cat, *id, a.seen);
-            note_drive_suspect(cat, *id, a.seen);
-            tell_drive_needs_check(cat, *id, a.seen);
-            tell_drive_does_not_count(cat, *id);
-            return s;
+    if (a.n == 1) {
+        bd_status s = BD_ERR_NOT_FOUND;
+        int there = a.seen[0] && path_exists(a.seen);
+        if (there) {
+            s = bd_media_connect(cat, a.seen, id, log_line, NULL);
+            if (s == BD_OK && *id == a.id) {
+                connected_target(cat, *id, a.seen);
+                return s;
+            }
+            /* Plugged in where it was, its ID file gone or damaged
+             * (critique 0.23.0, U47). */
+            if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) && unidentified_at(cat, a.seen, target)) {
+                g_target_locked = g_target_damaged = 0;
+                return BD_ERR_NOT_FOUND;
+            }
         }
+        /* Not where it was last seen: where a drive may be plugged in now,
+         * as --plugged looks (critique 0.23.0, U105). */
+        char *now = bd_media_find_any(cat, a.id, a.seen[0] ? a.seen : NULL);
+        if (now) {
+            int64_t got = 0;
+            bd_status t = bd_media_connect(cat, now, &got, log_line, NULL);
+            if (t == BD_OK && got == a.id) {
+                *id = got;
+                fprintf(msg_out(), "\"%s\" is not at %s, where it was last, but at %s: using it there\n", target,
+                        a.seen[0] ? a.seen : "(unknown)", now);
+                free(now);
+                connected_target(cat, *id, a.seen);
+                return BD_OK;
+            }
+            free(now);
+        }
+        if (!there) goto by_folder;
         g_target_locked = g_target_damaged = 0;
         g_target_kind = TARGET_NOT_THERE;
         if (s == BD_OK)
@@ -2528,10 +2614,17 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
                      bd_catalog_error(cat));
         return BD_ERR_NOT_FOUND;
     }
+by_folder:;
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     g_target_kind = 0;
+    /* This database's folder with no ID that reads: the command that puts
+     * it right, with the real folder (critique 0.23.0, U47, U159, U177). */
+    if (s != BD_OK && !g_target_locked && path_exists(target) && unidentified_at(cat, target, NULL)) {
+        g_target_damaged = 0;
+        return BD_ERR_NOT_FOUND;
+    }
     if (s == BD_ERR_NOT_FOUND && !g_target_locked && !g_target_damaged) target_classify(cat, target);
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
@@ -2555,7 +2648,7 @@ static int connect_drives_ids(bd_catalog *cat, int argc, char **argv, int64_t *i
         int64_t id;
         if (connect_target(cat, argv[i + 1], &id) != BD_OK) {
             fprintf(stderr, "brodalf: %s\n", g_target_kind ? g_target_what : bd_catalog_error(cat));
-            if (bd_media_id_damaged(cat, argv[i + 1]) == 1)
+            if (!g_target_kind && bd_media_id_damaged(cat, argv[i + 1]) == 1)
                 fprintf(stderr, CATF("To set it up again: brodalf-cli drive <database> %s <name> --new, --same NAME if it is that\n"
                                 "drive with its copies still on it (they keep counting), or --wiped NAME if it is that drive\n"
                                 "wiped (its copies are marked missing).\n"), argv[i + 1]);
@@ -5088,6 +5181,9 @@ static void plug_gather(bd_catalog *cat, plug_roots *r)
  * when quiet. */
 static int64_t g_plug_told[64];
 static int g_n_plug_told;
+/* Folders holding this database's BRODALF folder, plugged in, whose drive
+ * cannot be told (no ID file that reads): said, and a backup ends with 2. */
+static int g_plug_unidentified;
 
 /* As connect_plugged_as, after the n0 drives already in ids (given with
  * --drive): those are not said again. Returns how many are in ids. */
@@ -5124,6 +5220,14 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         } else if (bd_media_locked(cat, r.roots[i], &id) && id && !quiet) {
             fprintf(stderr, "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
                     label_of(cat, id), r.roots[i]);
+        } else if (!quiet && unidentified_at(cat, r.roots[i], NULL)) {
+            /* Plugged in, but which drive it is cannot be told: named, not
+             * left out without a word (critique 0.23.0, U158). */
+            clear_progress();
+            fprintf(stderr, "brodalf: not backed up: %s\n", g_target_what);
+            bd_applog("not backed up: %s", g_target_what);
+            g_target_kind = 0;
+            g_plug_unidentified++;
         }
         free(r.roots[i]);
     }
@@ -5788,7 +5892,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     int n = 0;
     if (plugged) {
         n = connect_plugged(cat, ids, 16);
+        if (!n && g_plug_unidentified) {
+            fail_kind("refused");
+            close_cat(cat);
+            return 2;
+        }
         if (!n) return not_available(cat, "no backup drive of this database is plugged in, so nothing was backed up");
+        if (g_plug_unidentified) *problems = 1;
     } else {
         int missing = 0;
         for (int i = 0; i < npos; i++) {
@@ -5799,7 +5909,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (g_target_kind) fprintf(stderr, "brodalf: %s; not backed up\n", g_target_what);
                 else
                     fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
-                            g_target_damaged ? " (set it up again: brodalf-cli drive ... --new, or --wiped NAME)" : " (is the drive plugged in?)");
+                            g_target_damaged ? " (set it up again: brodalf-cli drive ... --same NAME)" : " (is the drive plugged in?)");
                 missing++;
                 continue;
             }

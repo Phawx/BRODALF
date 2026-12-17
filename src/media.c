@@ -45,8 +45,21 @@ int bd_media_file_state(const char *path, bd_media_file *mf)
     bd_stat_t st;
     int r = bd_stat_ex(path, &st);
     if (r == 1) return 1;
+    if (r == 0 && (st.is_dir || st.is_link)) return -3;
     if (r != 0 || !st.is_file) return -2;
-    if (bd_media_file_read(path, mf) == 0) return 0;
+    if (bd_media_file_read(path, mf) == 0) {
+        /* In BRODALF/<catalog id>/: a file that names another catalog had
+         * that field spoiled; it is not another catalog's drive. */
+        const char *end = strrchr(path, '/'), *b = strrchr(path, '\\');
+        if (b && (!end || b > end)) end = b;
+        const char *start = end;
+        while (start && start > path && start[-1] != '/' && start[-1] != '\\') start--;
+        if (start && end - start == 36 && strncmp(start, mf->catalog_uuid, 36) != 0) {
+            memset(mf, 0, sizeof(*mf));
+            return -1;
+        }
+        return 0;
+    }
     /* There, but it did not read as one: torn, or it could not be read. */
     FILE *f = bd_fopen(path, "rb");
     if (!f) return -2;
@@ -1042,9 +1055,15 @@ int bd_media_locked(bd_catalog *cat, const char *root, int64_t *media_id)
 
 /* Refused: the disk at root is locked by BitLocker. */
 /* An ID file for this catalog that is there but does not read
- * (bd_media_file_state's -1 or -2). Nothing is changed. */
+ * (bd_media_file_state's -1, -2 or -3). Nothing is changed. */
 static bd_status fail_id_file(bd_catalog *cat, const char *root, int state)
 {
+    if (state == -3)
+        return bd_fail(cat, BD_ERR_FORMAT,
+                       "a folder or a link has the name of the drive ID file on %s (BRODALF/<catalog id>/" BD_MEDIA_FILE
+                       "), so it cannot be told which drive this is. To set the disk up again, it is first moved aside as "
+                       BD_MEDIA_FILE ".damaged (kept, never deleted), once you say so",
+                       root);
     if (state == -1)
         return bd_fail(cat, BD_ERR_FORMAT,
                        "the drive ID file on %s is damaged (cut short as it was written, or spoiled), so it cannot be told "
@@ -1064,7 +1083,7 @@ int bd_media_id_damaged(bd_catalog *cat, const char *root)
     bd_media_file mf;
     int state = bd_media_file_state(path, &mf);
     free(path);
-    return state == -1 ? 1 : state == 0 ? 0 : -1;
+    return state == -1 || state == -3 ? 1 : state == 0 ? 0 : -1;
 }
 
 int bd_media_at(bd_catalog *cat, const char *root, int64_t *media_id)
@@ -1089,7 +1108,7 @@ bd_status bd_media_id_set_aside(bd_catalog *cat, const char *root, char **aside_
     if (bd_media_file_path(cat, root, &path) != BD_OK) return BD_ERR_NOMEM;
     bd_media_file mf;
     int state = bd_media_file_state(path, &mf);
-    if (state != -1) {
+    if (state != -1 && state != -3) {
         free(path);
         if (state == 0) return bd_fail(cat, BD_ERR_INVALID, "the drive ID file on %s reads: it is left as it is", root);
         if (state == 1) return bd_fail(cat, BD_ERR_NOT_FOUND, "%s has no drive ID file for this catalog", root);
@@ -1586,6 +1605,8 @@ int bd_media_renamed_folder(bd_catalog *cat, const char *root, char *name, size_
     return 1;
 }
 
+const char *bd_test_mounts = NULL;
+
 char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_root)
 {
     sqlite3_stmt *q;
@@ -1652,6 +1673,7 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
         mounts_add(&v, &n, &cap, "/run/media", 2);
         mounts_add(&v, &n, &cap, "/mnt", 1);
         mounts_add(&v, &n, &cap, "/Volumes", 1);
+        if (bd_test_mounts) mounts_add(&v, &n, &cap, bd_test_mounts, 1);
 #endif
     }
     for (size_t i = 0; i < n; i++) {

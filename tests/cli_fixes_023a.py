@@ -388,6 +388,84 @@ if want("U14"):
            env={"BRODALF_TEST_FREE": "0"}, no_any="drive-test")
     HW.clear()
 
+# ---- U159, U177: an ID file naming another database, or a folder or link in its place --------------
+if want("U159") or want("U177"):
+    for case in ("catalog", "folder", "link"):
+        db, base = fresh("u159-" + case)
+        k, o = folder(base, "kestrel"), folder(base, "osprey")
+        disks(os.path.join(base, "src"), k, o)
+        expect(0, case + ": set up Kestrel", "drive", db, k, "Kestrel")
+        expect(0, case + ": set up Osprey", "drive", db, o, "Osprey")
+        expect(0, case + ": back up", "backup", db, k, o)
+        idf = id_file(base, k)
+        if case == "catalog":
+            text = open(idf).read()
+            import re
+            text = re.sub(r"catalog_uuid=.*", "catalog_uuid=00000000-1111-4222-8333-444444444444", text)
+            os.remove(idf)
+            write(idf, text)
+        elif case == "folder":
+            os.remove(idf)
+            os.makedirs(idf)
+        else:
+            os.remove(idf)
+            os.symlink(id_file(base, o), idf)
+        o1, e1 = expect((1, 2, 4), case + ": backup to the folder", "backup", db, k, no_any=["not plugged in", "different"])
+        o2, e2 = expect((1, 2, 4), case + ": backup by name", "backup", db, "Kestrel",
+                        any_=["--same", k], no_any=["not plugged in where it was last seen", "different"])
+        expect(1, case + ": drive gives the same answer", "drive", db, k, "Kestrel", any_="--same",
+               no_any=["nothing to do", "already is the drive"])
+        expect(0, case + ": --same puts it right", "drive", db, k, "--same", "Kestrel", "--yes")
+        expect(0, case + ": backup works again", "backup", db, "Kestrel")
+        if not os.path.exists(idf + ".damaged") and not os.path.lexists(idf + ".damaged"):
+            bad(case + ": what was in the way was not kept as BRODALF.media.damaged")
+        HW.clear()
+
+# ---- U47: backup NAME with a damaged ID at its last place ---------------------------------------
+if want("U47"):
+    db, base = fresh("u47")
+    r = folder(base, "red")
+    disks(os.path.join(base, "src"), r)
+    expect(0, "U47: set up Red", "drive", db, r, "Red Vault")
+    expect(0, "U47: back up", "backup", db, r)
+    write(id_file(base, r), "brodalf_media=1\nmedia_uuid=1f0c")
+    expect(1, "U47: backup by name", "backup", db, "Red Vault", any_=["damaged", 'drive %s %s --same "Red Vault"' % (db, r)],
+           no_any=["not plugged in", "<drive folder>"])
+    expect(1, "U47: backup by folder", "backup", db, r, any_=["damaged", "--same"], no_any=["not plugged in", "<drive folder>"])
+    HW.clear()
+
+# ---- U158: backup --plugged with a plugged-in drive whose ID is gone ------------------------------
+if want("U158"):
+    db, base = fresh("u158")
+    k, o = folder(base, "kestrel"), folder(base, "osprey")
+    disks(os.path.join(base, "src"), k, o)
+    expect(0, "U158: set up Kestrel", "drive", db, k, "Kestrel")
+    expect(0, "U158: set up Osprey", "drive", db, o, "Osprey")
+    expect(0, "U158: back up", "backup", db, k, o)
+    os.remove(id_file(base, k))
+    write(os.path.join(base, "src", "new.txt"), "new " * 100)
+    expect(0, "U158: scan", "scan", db)
+    expect(2, "U158: --plugged names it", "backup", db, "--plugged",
+           any_=[k, "--same"])
+    HW.clear()
+
+# ---- U105: a drive at another folder than where it was last seen ----------------------------------
+if want("U105"):
+    db, base = fresh("u105")
+    m = folder(base, "mid")
+    disks(os.path.join(base, "src"), m)
+    expect(0, "U105: set up Mid", "drive", db, m, "Mid")
+    expect(0, "U105: back up", "backup", db, m)
+    m2 = os.path.join(base, "mid-now")
+    os.rename(m, m2)
+    HW[m2] = HW.pop(m)
+    write(os.path.join(base, "src", "new.txt"), "new " * 100)
+    expect(0, "U105: scan", "scan", db)
+    expect(0, "U105: backup by name finds it", "backup", db, "Mid", env={"BRODALF_TEST_MOUNTS": base},
+           any_=["Mid", m2], no_any="not plugged in")
+    expect(0, "U105: and knows where it is now", "drives", db, out=m2)
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

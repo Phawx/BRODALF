@@ -1262,6 +1262,7 @@ static void layout_pages(void);
 static void create_pages(HWND hwnd);
 static void local_metrics(void);
 static void draw_page_button(const DRAWITEMSTRUCT *di);
+static void draw_fold_label(const DRAWITEMSTRUCT *di);
 static int next_text_lines(void);
 static int font_h(HFONT f);
 static void lv_select(HWND lv, int row);
@@ -21516,6 +21517,10 @@ static LRESULT CALLBACK page_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             draw_page_button(di);
             return TRUE;
         }
+        if (di->CtlType == ODT_STATIC) {
+            draw_fold_label(di);
+            return TRUE;
+        }
         break;
     }
     case WM_ERASEBKGND:
@@ -21632,6 +21637,14 @@ static void page_label(int page, int id, const wchar_t *text)
     page_ctl(page, WC_STATICW, text, SS_LEFT | SS_NOPREFIX, 0, id);
 }
 
+/* A long text over a tab's lists: drawn by BRODALF (draw_fold_label), so
+ * in a low window it can fold to fewer lines, its last ending in "...",
+ * with all of it in its tooltip, and the lists keep their rows (U82). */
+static void page_fold_label(int page, int id, const wchar_t *text)
+{
+    page_ctl(page, WC_STATICW, text, SS_OWNERDRAW | SS_NOTIFY, 0, id);
+}
+
 static void lv_clear_columns(HWND lv)
 {
     while (ListView_DeleteColumn(lv, 0)) {}
@@ -21642,6 +21655,18 @@ static void lv_clear_columns(HWND lv)
 static int lv_selected(int id)
 {
     return lv_index(CTL(id), (int)SendMessageW(CTL(id), LVM_GETNEXTITEM, (WPARAM)-1, LVNI_SELECTED));
+}
+
+/* Whether a list's selected row shows: the list is tall enough and the
+ * row is not scrolled away under its header or below its bottom. */
+static int lv_sel_in_sight(HWND lv)
+{
+    int pos = ListView_GetNextItem(lv, -1, LVNI_SELECTED);
+    RECT cr, ir, hr = {0, 0, 0, 0};
+    if (pos < 0 || !IsWindowVisible(GetParent(lv)) || !GetClientRect(lv, &cr) || !ListView_GetItemRect(lv, pos, &ir, LVIR_BOUNDS)) return pos >= 0;
+    HWND hd = ListView_GetHeader(lv);
+    if (hd && IsWindowVisible(hd)) GetClientRect(hd, &hr);
+    return ir.bottom > hr.bottom && ir.top < cr.bottom;
 }
 
 /* Select the row whose data is at row (lv_index). */
@@ -21783,6 +21808,46 @@ static int text_height(HWND h, int w)
     return r.bottom + S(2);
 }
 
+/* A text of page_fold_label: wrapped as text_height measures it; when
+ * the text needs more lines than it has, the last ends in "...". Its
+ * colours are the page's (WM_CTLCOLORSTATIC). */
+static void draw_fold_label(const DRAWITEMSTRUCT *di)
+{
+    HWND h = di->hwndItem;
+    HDC dc = di->hDC;
+    HBRUSH br = (HBRUSH)SendMessageW(GetParent(h), WM_CTLCOLORSTATIC, (WPARAM)dc, (LPARAM)h);
+    FillRect(dc, &di->rcItem, br ? br : GetSysColorBrush(COLOR_WINDOW));
+    wchar_t text[4096];
+    int n = GetWindowTextW(h, text, 4096);
+    RECT r = di->rcItem;
+    if (r.right - r.left > S(8)) r.right -= S(6);
+    HGDIOBJ old = SelectObject(dc, font_of(h));
+    SetBkMode(dc, TRANSPARENT);
+    DrawTextW(dc, text, n, &r, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_EDITCONTROL | DT_END_ELLIPSIS);
+    SelectObject(dc, old);
+}
+
+/* How tall a page_fold_label is at width w when it may take at most
+ * max_h: all of it if it fits, else whole lines, one at least. */
+static int fold_height(HWND h, int w, int max_h)
+{
+    int full = text_height(h, w), lh = font_h(font_of(h));
+    if (full <= max_h || lh <= 0) return full;
+    int lines = (max_h - S(2)) / lh;
+    if (lines < 1) lines = 1;
+    int fh = lines * lh + S(2);
+    return fh < full ? fh : full;
+}
+
+/* Put a page_fold_label at (x, y), w wide and hh high; folded (shorter
+ * than its text needs), its tooltip shows all of it. */
+static int fold_mv(HWND h, int x, int y, int w, int hh)
+{
+    SetWindowLongPtrW(h, GWLP_USERDATA, hh < text_height(h, w));
+    InvalidateRect(h, NULL, TRUE);
+    return mv(h, x, y, w, hh);
+}
+
 /* The height of one line of the window's text. */
 static int line_height(void)
 {
@@ -21816,6 +21881,21 @@ static int flow(const int *ids, int n, int x, int y, int w)
     }
     if (dw) EndDeferWindowPos(dw);
     return n ? cy + bh - y : 0;
+}
+
+/* How tall flow() makes those buttons at width w, without moving them. */
+static int flow_height(const int *ids, int n, int w)
+{
+    int cx = 0, rows = n ? 1 : 0, bh = S(26), gap = S(6);
+    for (int i = 0; i < n; i++) {
+        int bw = button_width(CTL(ids[i]));
+        if (cx > 0 && cx + bw > w) {
+            cx = 0;
+            rows++;
+        }
+        cx += bw + gap;
+    }
+    return rows ? rows * bh + (rows - 1) * gap : 0;
 }
 
 /* The right of the Files tab: the details form over the list of
@@ -21942,45 +22022,89 @@ static void layout_pages(void)
     mv(CTL(ID_LOCAL_TEXT), pad, y, iw, h - y - pad);
     local_fit_cols();
 
-    /* Starred files and extra places */
-    y = pad + mv(CTL(ID_STAR_TEXT), pad, pad, iw, text_height(CTL(ID_STAR_TEXT), iw)) + gap;
-    y += flow(g_star_btns, COUNT_OF(g_star_btns), pad, y, iw) + gap;
-    part = (h - y - pad) * 38 / 100;
-    y += mv(CTL(ID_STAR_LIST), pad, y, iw, part) + gap;
-    y += mv(CTL(ID_PLACE_LABEL), pad, y, iw, text_height(CTL(ID_PLACE_LABEL), iw)) + S(2);
-    y += flow(g_place_btns, COUNT_OF(g_place_btns), pad, y, iw) + gap;
-    mv(CTL(ID_PLACE_LIST), pad, y, iw, h - y - pad);
-
-    /* Encryption */
-    y = pad + mv(CTL(ID_ENC_INTRO), pad, pad, iw, text_height(CTL(ID_ENC_INTRO), iw)) + gap;
-    y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
+    /* Starred files and extra places: each list keeps three rows; in a
+     * low window the text over them folds first, then the words over the
+     * extra places (U82). */
     {
-        /* The table as tall as its rows, within reason; the folders get the rest. */
-        int room = h - y - pad;
-        part = enc_state_need();
-        if (part > room * 60 / 100) part = room * 60 / 100;
-        if (part < room * 30 / 100) part = room * 30 / 100;
+        HWND st = CTL(ID_STAR_TEXT), pl = CTL(ID_PLACE_LABEL);
+        int three = list_three_rows(CTL(ID_STAR_LIST)), three2 = list_three_rows(CTL(ID_PLACE_LIST));
+        int sb = flow_height(g_star_btns, COUNT_OF(g_star_btns), iw), pb = flow_height(g_place_btns, COUNT_OF(g_place_btns), iw);
+        int room = h - (pad + gap + sb + gap + three + gap + S(2) + pb + gap + three2 + pad);
+        int ph = fold_height(pl, iw, room - fold_height(st, iw, 0));
+        int sh = fold_height(st, iw, room - ph);
+        y = pad + fold_mv(st, pad, pad, iw, sh) + gap;
+        y += flow(g_star_btns, COUNT_OF(g_star_btns), pad, y, iw) + gap;
+        int lists = h - y - pad - (gap + ph + S(2) + pb + gap);
+        part = lists * 38 / 100;
+        if (part > lists - three2) part = lists - three2;
+        if (part < three) part = three;
+        y += mv(CTL(ID_STAR_LIST), pad, y, iw, part) + gap;
+        y += fold_mv(pl, pad, y, iw, ph) + S(2);
+        y += flow(g_place_btns, COUNT_OF(g_place_btns), pad, y, iw) + gap;
+        mv(CTL(ID_PLACE_LIST), pad, y, iw, h - y - pad);
     }
-    y += mv(CTL(ID_ENC_STATE), pad, y, iw, part) + gap;
-    lv_fit_all(CTL(ID_ENC_STATE), 2);
-    y += mv(CTL(ID_ENC_LABEL), pad, y, iw, text_height(CTL(ID_ENC_LABEL), iw)) + S(2);
-    y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
-    mv(CTL(ID_ENC_LIST), pad, y, iw, h - y - pad);
+
+    /* Encryption: the table and the folders keep three rows each; in a
+     * low window the text at the top folds first, then the words over the
+     * folders (U82, U230). */
+    {
+        HWND in = CTL(ID_ENC_INTRO), lb = CTL(ID_ENC_LABEL), sl = CTL(ID_ENC_STATE), el = CTL(ID_ENC_LIST);
+        int three = list_three_rows(el), need = enc_state_need(), state = list_three_rows(sl);
+        if (state > need) state = need;
+        int eb = flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw), eb2 = flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw);
+        int room = h - (pad + gap + eb + gap + state + gap + S(2) + eb2 + gap + three + pad);
+        int lh = fold_height(lb, iw, room - fold_height(in, iw, 0));
+        int ih = fold_height(in, iw, room - lh);
+        y = pad + fold_mv(in, pad, pad, iw, ih) + gap;
+        y += flow(g_enc_btns, COUNT_OF(g_enc_btns), pad, y, iw) + gap;
+        /* The table as tall as its rows, within reason; the folders get the rest. */
+        int left = h - y - pad - (gap + lh + S(2) + eb2 + gap);
+        part = need;
+        if (part > left * 60 / 100) part = left * 60 / 100;
+        if (part < left * 30 / 100) part = left * 30 / 100;
+        if (part > left - three) part = left - three;
+        if (part < state) part = state;
+        y += mv(sl, pad, y, iw, part) + gap;
+        lv_fit_all(sl, 2);
+        y += fold_mv(lb, pad, y, iw, lh) + S(2);
+        y += flow(g_enc_btns2, COUNT_OF(g_enc_btns2), pad, y, iw) + gap;
+        mv(el, pad, y, iw, h - y - pad);
+        /* The folder that Stop encrypting it... names is in sight (U230). */
+        int sel = ListView_GetNextItem(el, -1, LVNI_SELECTED);
+        if (sel >= 0) ListView_EnsureVisible(el, sel, FALSE);
+        static int hid;
+        if (!lv_sel_in_sight(el)) {
+            hid = 1;
+            EnableWindow(CTL(ID_ENC_REMOVE), FALSE);
+            EnableWindow(CTL(ID_ENC_SHOW), FALSE);
+        } else if (hid) {
+            hid = 0;
+            page_buttons_state();
+        }
+    }
 
     /* Restore: the plan and the list share what the label and the
      * buttons between them leave, so in a low window nothing lies over
      * anything (critique 0.21.0, 20). */
-    y = pad + mv(CTL(ID_REST_TEXT), pad, pad, iw, text_height(CTL(ID_REST_TEXT), iw)) + gap;
-    y += flow(g_rest_btns, COUNT_OF(g_rest_btns), pad, y, iw) + gap;
+    /* The list keeps three rows and the plan two lines; in a low window
+     * the text at the top folds first (U82). */
     {
-        int lab_h = text_height(CTL(ID_REST_LABEL), iw), b2_h = flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw);
-        int left = h - y - pad - gap - lab_h - S(2) - b2_h - gap, min_plan = font_h(g_font) * 2 + S(8);
+        HWND rt = CTL(ID_REST_TEXT), rl = CTL(ID_REST_LABEL);
+        int three = list_three_rows(CTL(ID_REST_LIST)), min_plan = font_h(g_font) * 2 + S(8);
+        int rb = flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw), b2_h = flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw);
+        int room = h - (pad + gap + rb + gap + min_plan + gap + S(2) + b2_h + gap + three + pad);
+        int lab_h = fold_height(rl, iw, room - fold_height(rt, iw, 0));
+        int th = fold_height(rt, iw, room - lab_h);
+        y = pad + fold_mv(rt, pad, pad, iw, th) + gap;
+        y += flow(g_rest_btns, COUNT_OF(g_rest_btns), pad, y, iw) + gap;
+        int left = h - y - pad - gap - lab_h - S(2) - b2_h - gap;
         if (left < 0) left = 0;
         part = left * 40 / 100;
+        if (part > left - three) part = left - three;
         if (part < min_plan) part = left < min_plan ? left : min_plan;
+        y += mv(CTL(ID_REST_PLAN), pad, y, iw, part) + gap;
+        y += fold_mv(rl, pad, y, iw, lab_h) + S(2);
     }
-    y += mv(CTL(ID_REST_PLAN), pad, y, iw, part) + gap;
-    y += mv(CTL(ID_REST_LABEL), pad, y, iw, text_height(CTL(ID_REST_LABEL), iw)) + S(2);
     y += flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw) + gap;
     mv(CTL(ID_REST_LIST), pad, y, iw, h - y - pad);
 
@@ -21989,6 +22113,27 @@ static void layout_pages(void)
      * shows pieces of the buttons where they were. */
     for (int i = 0; i < N_TABS; i++)
         if (g_page[i]) RedrawWindow(g_page[i], NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+/* The least height a page w wide needs for the lists on Starred files,
+ * Encryption and Restore to keep three rows each, their long texts folded
+ * to a line (as layout_pages lays them out). */
+static int pages_min_height(int w)
+{
+    if (!g_page[0]) return 0;
+    int pad = S(8), gap = S(6), iw = w - pad * 2, need = 0, n;
+    int line = font_h(g_font) + S(2);
+    n = pad + line + gap + flow_height(g_star_btns, COUNT_OF(g_star_btns), iw) + gap + list_three_rows(CTL(ID_STAR_LIST)) + gap + line + S(2) +
+        flow_height(g_place_btns, COUNT_OF(g_place_btns), iw) + gap + list_three_rows(CTL(ID_PLACE_LIST)) + pad;
+    if (n > need) need = n;
+    int state = list_three_rows(CTL(ID_ENC_STATE)), sneed = enc_state_need();
+    n = pad + line + gap + flow_height(g_enc_btns, COUNT_OF(g_enc_btns), iw) + gap + (state < sneed ? state : sneed) + gap + line + S(2) +
+        flow_height(g_enc_btns2, COUNT_OF(g_enc_btns2), iw) + gap + list_three_rows(CTL(ID_ENC_LIST)) + pad;
+    if (n > need) need = n;
+    n = pad + line + gap + flow_height(g_rest_btns, COUNT_OF(g_rest_btns), iw) + gap + font_h(g_font) * 2 + S(8) + gap + line + S(2) +
+        flow_height(g_rest_btns2, COUNT_OF(g_rest_btns2), iw) + gap + list_three_rows(CTL(ID_REST_LIST)) + pad;
+    if (n > need) need = n;
+    return need;
 }
 
 /* The pages and their controls. The tree, search box, details and
@@ -22048,7 +22193,7 @@ static void create_pages(HWND hwnd)
     }
     page_text(TAB_LOCAL, ID_LOCAL_TEXT);
 
-    page_label(TAB_STARRED, ID_STAR_TEXT,
+    page_fold_label(TAB_STARRED, ID_STAR_TEXT,
                T(L"Starred files are backed up to your drives like every file, and also to the extra places below: a second, "
                L"secondary backup of the files that matter most, such as your Dropbox, OneDrive or Google Drive folder on this PC, "
                L"a network share or a folder on another disk. BRODALF only copies files into the folder; that folder's own app does "
@@ -22061,7 +22206,7 @@ static void create_pages(HWND hwnd)
         static const int widths[] = {300, 160, 70, 80, 120, 260};
         page_list(TAB_STARRED, ID_STAR_LIST, cols, widths, 6);
     }
-    page_label(TAB_STARRED, ID_PLACE_LABEL, T(L"Extra places"));
+    page_fold_label(TAB_STARRED, ID_PLACE_LABEL, T(L"Extra places"));
     page_button(TAB_STARRED, T(L"Add an extra place..."), ID_PLACE_ADD);
     page_button(TAB_STARRED, T(L"Back up starred files to it"), ID_PLACE_BACKUP);
     page_button(TAB_STARRED, T(L"Change its size limit..."), ID_PLACE_LIMIT);
@@ -22081,14 +22226,14 @@ static void create_pages(HWND hwnd)
     page_button(TAB_ENCRYPT, T(L"Save the recovery sheet to print..."), ID_ENC_SHEET);
     page_button(TAB_ENCRYPT, T(L"Set up an encrypted drive..."), ID_ENC_DRIVE);
     page_check(TAB_ENCRYPT, T(L"Encrypt the database file"), ID_ENC_CATALOG);
-    page_label(TAB_ENCRYPT, ID_ENC_INTRO, L"");
+    page_fold_label(TAB_ENCRYPT, ID_ENC_INTRO, L"");
     {
         static const wchar_t *cols[] = {N_(L"What"), N_(L"State"), N_(L"What it means")};
         static const int widths[] = {260, 160, 640};
         page_list(TAB_ENCRYPT, ID_ENC_STATE, cols, widths, 3);
         ListView_SetExtendedListViewStyle(CTL(ID_ENC_STATE), LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
     }
-    page_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
+    page_fold_label(TAB_ENCRYPT, ID_ENC_LABEL, T(L"Folders encrypted on every drive and extra place they are copied to:"));
     page_button(TAB_ENCRYPT, T(L"Encrypt what is selected in Files"), ID_ENC_ADD);
     page_button(TAB_ENCRYPT, T(L"Choose a folder to encrypt..."), ID_ENC_PICK);
     page_button(TAB_ENCRYPT, T(L"Stop encrypting it..."), ID_ENC_REMOVE);
@@ -22100,7 +22245,7 @@ static void create_pages(HWND hwnd)
     }
 
     /* page_buttons_state adds what to do when nothing is selected. */
-    page_label(TAB_RESTORE, ID_REST_TEXT,
+    page_fold_label(TAB_RESTORE, ID_REST_TEXT,
                T(L"Restoring copies files from your drives into a folder you choose. Nothing there is overwritten: a file already "
                  L"where one would go is left alone and listed below, so you can compare the two."));
     page_primary(TAB_RESTORE, T(L"Restore what is selected in Files..."), ID_REST_SEL);
@@ -22108,7 +22253,7 @@ static void create_pages(HWND hwnd)
     page_button(TAB_RESTORE, T(L"Restore deleted files..."), ID_REST_DELETED);
     page_button(TAB_RESTORE, T(L"Continue the restore that waits for drives"), ID_REST_CONTINUE);
     page_text(TAB_RESTORE, ID_REST_PLAN);
-    page_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
+    page_fold_label(TAB_RESTORE, ID_REST_LABEL, T(L"Files the last restore left alone"));
     page_button(TAB_RESTORE, T(L"Open in Explorer"), ID_REST_OPEN);
     page_button(TAB_RESTORE, T(L"Show them in a window..."), ID_REST_TABLE);
     {
@@ -23693,7 +23838,8 @@ static void page_buttons_state(void)
     EnableWindow(CTL(ID_ENC_CATALOG), has);
     SendMessageW(CTL(ID_ENC_CATALOG), BM_SETCHECK, bd_catalog_file_encrypted(g_cat) ? BST_CHECKED : BST_UNCHECKED, 0);
     EnableWindow(CTL(ID_ENC_ADD), r && en == 0);
-    int er = lv_selected(ID_ENC_LIST), has_enc = er >= 0 && er < g_enc_nrows;
+    /* Only for a folder in sight: Stop encrypting it... names it (U230). */
+    int er = lv_selected(ID_ENC_LIST), has_enc = er >= 0 && er < g_enc_nrows && lv_sel_in_sight(CTL(ID_ENC_LIST));
     EnableWindow(CTL(ID_ENC_REMOVE), has_enc);
     EnableWindow(CTL(ID_ENC_SHOW), has_enc);
 
@@ -28050,6 +28196,14 @@ static void layout(void)
         }
     }
     int log_h = g_log_open ? S(g_log_h ? g_log_h : 110) : 0, want = S(340), hh = 0, wh = 0, body_h = 0;
+    /* What the tabs need for their lists to keep three rows (U82): the tab
+     * control's own height over a page's. */
+    int tabs_need = 0;
+    if (g_tabs) {
+        RECT tr = {0, 0, hw, S(400)};
+        TabCtrl_AdjustRect(g_tabs, FALSE, &tr);
+        tabs_need = pages_min_height(tr.right - tr.left) + S(400) - (tr.bottom - tr.top);
+    }
     g_hd_small = h < S(690);
     /* Then, still too low for the lists to show several rows, the warnings
      * fold into their line and the job panel takes less room (critique
@@ -28075,7 +28229,9 @@ static void layout(void)
         /* From the folded warnings on, what an open log can give up (below)
          * counts before the bars fold. */
         int give = pass >= 2 && log_h > S(56) ? log_h - S(56) : 0;
-        if (body_h + give >= (g_hd_compact ? S(260) : want)) break;
+        int target = g_hd_compact ? S(260) : want;
+        if (target < tabs_need) target = tabs_need;
+        if (body_h + give >= target) break;
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
@@ -28097,6 +28253,7 @@ static void layout(void)
     /* Then the log gives up some of its height: down to what the tabs
      * need, or, when the user dragged it, down to a little. */
     int need = g_log_h ? S(120) : want;
+    if (need < tabs_need) need = tabs_need;
     if (log_h && body_h < need) {
         int take = need - body_h;
         if (take > log_h - S(56)) take = log_h - S(56);
@@ -28909,6 +29066,9 @@ static void create_children(HWND hwnd)
         SendMessageW(g_tip, TTM_SETDELAYTIME, TTDT_AUTOPOP, 30000);
         add_tip(g_stop);
         add_tip(g_readback);
+        /* A tab's long text, when a low window folds it (U82). */
+        static const int folds[] = {ID_STAR_TEXT, ID_PLACE_LABEL, ID_ENC_INTRO, ID_ENC_LABEL, ID_REST_TEXT, ID_REST_LABEL};
+        for (int i = 0; i < (int)COUNT_OF(folds); i++) add_tip(CTL(folds[i]));
     }
 }
 
@@ -29326,7 +29486,15 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * the tabs still have a few rows (critique 0.22.0, 15). */
         MINMAXINFO *mm = (MINMAXINFO *)lp;
         mm->ptMinTrackSize.x = S(600);
-        mm->ptMinTrackSize.y = S(580);
+        /* As low as the Encryption tab's two lists still show three rows
+         * each, with its texts folded to a line and the header folded
+         * (U82); never more than the screen has. */
+        mm->ptMinTrackSize.y = S(730);
+        MONITORINFO mi;
+        memset(&mi, 0, sizeof(mi));
+        mi.cbSize = sizeof(mi);
+        if (GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mi) && mi.rcWork.bottom - mi.rcWork.top < mm->ptMinTrackSize.y)
+            mm->ptMinTrackSize.y = mi.rcWork.bottom - mi.rcWork.top < S(580) ? S(580) : mi.rcWork.bottom - mi.rcWork.top;
         return 0;
     }
     case WM_COMMAND:
@@ -29449,6 +29617,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     swprintf(g_tip_text, 4096, L"%ls", T(L"Stop the running job. What was done until then is kept."));
                 } else if (h == g_readback) {
                     swprintf(g_tip_text, 4096, L"%ls", g_readback_tip);
+                } else if (GetDlgCtrlID(h) >= ID_PAGE_FIRST && GetDlgCtrlID(h) < ID_PAGE_LAST && GetWindowLongPtrW(h, GWLP_USERDATA) == 1 &&
+                           (GetWindowLongW(h, GWL_STYLE) & SS_TYPEMASK) == SS_OWNERDRAW) {
+                    GetWindowTextW(h, g_tip_text, 4096); /* a folded text, whole */
                 }
                 di->lpszText = g_tip_text;
             }

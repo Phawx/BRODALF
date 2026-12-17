@@ -125,28 +125,31 @@ char *bd_applog_default_path(void)
 
 static char *dir_of(const char *path);
 
-static char *last_database_file(void)
+/* A file of BRODALF's own in the state folder: BRODALF_STATE, else the app
+ * log's folder, whatever BRODALF_LOG says. */
+char *bd_state_file(const char *name)
 {
     char *dir = env("BRODALF_STATE");
     if (dir) {
-        char *p = bd_path_join(dir, "last-database.txt");
+        char *p = bd_path_join(dir, name);
         free(dir);
         return p;
     }
-    /* The app log's folder, whatever BRODALF_LOG says. */
 #ifdef _WIN32
     char *base = env("LOCALAPPDATA");
     if (!base) base = env("APPDATA");
-    char *p = base ? bd_sprintf("%s\\BRODALF\\last-database.txt", base) : NULL;
+    char *p = base ? bd_sprintf("%s\\BRODALF\\%s", base, name) : NULL;
 #else
     char *base = env("XDG_STATE_HOME");
     char *p = NULL;
-    if (base) p = bd_sprintf("%s/brodalf/last-database.txt", base);
-    else if ((base = env("HOME"))) p = bd_sprintf("%s/.local/state/brodalf/last-database.txt", base);
+    if (base) p = bd_sprintf("%s/brodalf/%s", base, name);
+    else if ((base = env("HOME"))) p = bd_sprintf("%s/.local/state/brodalf/%s", base, name);
 #endif
     free(base);
     return p;
 }
+
+static char *last_database_file(void) { return bd_state_file("last-database.txt"); }
 
 char *bd_last_database(void)
 {

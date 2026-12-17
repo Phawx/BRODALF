@@ -1255,7 +1255,7 @@ static void test_words_in_window_language(void)
      * its temporary name goes once the sheet is in place. */
     write_file(at("u45/sheet.html.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">x");
     write_file(at("u45/sheet.html.1.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><title>mine</title>");
-    bd_recovery_sheet_tidy(at("u45/sheet.html"));
+    bd_recovery_sheet_tidy(cat, at("u45/sheet.html"));
     CHECK(!exists(at("u45/sheet.html.brodalf-tmp")));
     CHECK(exists(at("u45/sheet.html.1.brodalf-tmp"))); /* not a sheet: someone's own */
     /* Back in English. */

@@ -3858,6 +3858,38 @@ static bd_root_out_why left_why(int64_t source_id)
     return 0;
 }
 
+/* status: the roots a backup leaves out that are a problem to look at
+ * (not those waiting for a disk that is unplugged): g_left (U205). */
+static int status_left_out(void *ctx, const bd_source_info *s)
+{
+    (void)ctx;
+    if (!s->active) {
+        /* A stopped root's files leave the counts: say so (U148). */
+        if (s->files_total > 0)
+            printf("backup root %s (%s) is stopped: its %s no longer backed up and not in the counts above;\n"
+                   "  brodalf-cli root-resume %s %s backs it up again\n",
+                   s->name, s->path, count_of(s->files_total, "file is", "files are"),
+                   sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(s->name));
+        return 0;
+    }
+    bd_root_out_why why = s->active ? left_why(s->source_id) : 0;
+    if (!why || why == BD_ROOT_WAITING || why == BD_ROOT_NOT_SCANNED) return 0;
+    const char *db = sh_word(g_cat_path ? g_cat_path : "<database>");
+    if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk)
+        printf("backup root %s (%s) cannot be found, though the disk or share it is on is there: it is left out of\n"
+               "backups. If its folder, or one above it, was renamed or moved, say where it is now:\n"
+               "  brodalf-cli root-move %s %s <its folder now>\n",
+               s->name, s->path, db, sh_word(s->name));
+    else if (why == BD_ROOT_NOT_FOUND)
+        printf("backup root %s (%s) cannot be found: it is left out of backups. Plug in its drive, or say where\n"
+               "it is now:  brodalf-cli root-move %s %s <its folder now>\n",
+               s->name, s->path, db, sh_word(s->name));
+    else
+        printf("backup root %s (%s) is left out of backups: %s (roots says more)\n", s->name, s->path,
+               bd_root_out_text(why));
+    return 0;
+}
+
 /* ctx: the catalog, to say where a missing root's files are. */
 static int count_sources_cb(void *ctx, const bd_source_info *s)
 {
@@ -3886,6 +3918,7 @@ static int print_source(void *ctx, const bd_source_info *s)
         j_bool("missing", missing);
         if (why) j_str("left_out", bd_root_out_text(why));
         j_bool("wait_for_disk", s->wait_for_disk);
+        if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
         if (there) j_str("files_found_in", there);
         j_int("last_scan_ms", s->last_scan_ms);
         J_END();
@@ -3899,6 +3932,9 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : why == BD_ROOT_HELD        ? "  [its folder holds other files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
+                      /* Set to wait, but its disk is there (U205). */
+                      : why == BD_ROOT_NOT_FOUND && s->wait_for_disk
+                          ? "  [not found, though its disk or share is there: renamed or moved? root-move says where it is now]"
                       : why == BD_ROOT_NOT_FOUND   ? "  [not found: left out of backups]"
                       : s->files_gone > 0          ? "  [its folder holds other files]"
                                                    : "  [not found at the last scan]";
@@ -6407,6 +6443,24 @@ static int print_mark(void *ctx, const bd_mark_info *m)
 
 typedef struct { bd_catalog *cat; int shown; } places_ctx;
 
+/* A star that matches nothing now, under each extra place (U164). */
+static int print_star_lost(void *ctx, const bd_mark_info *m)
+{
+    (void)ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", m->source_name);
+        j_str("path", m->rel_path);
+        J_END();
+        return 0;
+    }
+    printf("  not here: %s/%s is starred, but nothing is there now, so nothing of it comes here; if it was\n"
+           "            renamed or moved, star it where it is now (brodalf-cli star %s %s <its path now>),\n"
+           "            or else unstar it\n",
+           m->source_name, m->rel_path, sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(m->source_name));
+    return 0;
+}
+
 static int print_place(void *ctx, const bd_media_info *m)
 {
     places_ctx *pc = ctx;
@@ -6434,6 +6488,9 @@ static int print_place(void *ctx, const bd_media_info *m)
         j_int("no_room_bytes", st.no_room_bytes);
         j_int("free_bytes", st.free_bytes);
         j_int("kept_free_bytes", st.keep_free_bytes);
+        J_ARR("stars_lost");
+        bd_list_stars_lost(pc->cat, print_star_lost, NULL, NULL);
+        J_END_ARR();
         J_END();
         return 0;
     }
@@ -6456,6 +6513,7 @@ static int print_place(void *ctx, const bd_media_info *m)
     }
     printf("  starred:  %lld of %s there as %s now\n", (long long)st.have_files,
            count_of(st.starred_files, "starred file is", "starred files are"), st.starred_files == 1 ? "it is" : "they are");
+    bd_list_stars_lost(pc->cat, print_star_lost, NULL, NULL);
     if (st.waiting_files) {
         human_bytes(st.waiting_bytes, a, sizeof(a));
         printf("  waiting:  %lld file%s (%s) go there at its next backup\n", (long long)st.waiting_files,
@@ -6756,7 +6814,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
 static int backup_problems(const bd_backup_stats *bs)
 {
     return bs->files_failed > 0 || bs->files_no_room > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed ||
-           bs->newest_list_failed || bs->files_unread > 0;
+           bs->newest_list_failed || bs->files_unread > 0 || bs->stars_lost > 0;
 }
 
 /* Roots left out that are a problem to look at: not those set to wait for
@@ -9731,7 +9789,7 @@ static int run(int argc, char **argv)
                 fprintf(stderr, "brodalf: %s: note the key below\n", bd_catalog_error(cat));
                 problems = 1;
             } else if (staged) {
-                bd_recovery_sheet_tidy(sheet);
+                bd_recovery_sheet_tidy(cat, sheet);
             }
             free(staged);
             if (!g_json) {
@@ -11134,6 +11192,8 @@ static int run(int argc, char **argv)
             printf("%lld of %s (%s) %s fewer than %s in %s\n", (long long)rs.files_at_risk,
                    count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                    count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
+            /* g_left is empty here: only the stopped roots (U148). */
+            bd_list_sources(cat, status_left_out, NULL);
             if (rs.roots_not_scanned)
                 printf("%s not finished a scan yet, so %s files are not all counted: scan to finish\n",
                        count_of(rs.roots_not_scanned, "backup root has", "backup roots have"),
@@ -11240,6 +11300,10 @@ static int run(int argc, char **argv)
         if (!g_json && !only && sc.shown && bd_backup_sets(cat, sets, 16, &n) == BD_OK) {
             puts("Full copies");
             print_sets(sets, n < 16 ? n : 16);
+        }
+        if (!g_json && !only) {
+            bd_list_roots_left_out(cat, 0, collect_left, &g_left, NULL);
+            bd_list_sources(cat, status_left_out, NULL);
         }
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }

@@ -4273,6 +4273,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"an earlier version's copy, left by a backup cut short, is at %p; it is kept as that version's",
      N_(L"A copy of an earlier version, left by a backup that was cut short, is at %ls. It is kept as that "
         L"version's copy.")},
+    {"%p is a recovery sheet that a write cut short left under a temporary name: it may hold a recovery key, so it "
+     "is not backed up. Making the recovery sheet again removes it when it holds the same key; else delete it once you "
+     "have a sheet of the key that works now",
+     N_(L"%ls is a recovery sheet that a write cut short left under a temporary name. It may hold a recovery key, so it is "
+        L"not backed up. Making the recovery sheet again removes it when it holds the same key; otherwise delete it once you "
+        L"have a sheet of the key that works now.")}, /* U208 */
     {"a file this catalog does not know is at %p (left by a backup cut short, or not BRODALF's); it is left "
      "alone",
      N_(L"A file this database does not know is at %ls (left by a backup that was cut short, or not BRODALF's), "
@@ -5711,7 +5717,7 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0;
+            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
     int all_full = done > 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
@@ -5721,6 +5727,7 @@ static bd_status run_backup_many(job *j)
         j->many_copied[i] = bs[i].files_copied;
         no_catalog += bs[i].catalog_copy_failed;
         no_list += bs[i].newest_list_failed;
+        if (bs[i].stars_lost > stars_lost) stars_lost = bs[i].stars_lost;
         damaged |= bs[i].catalog_damaged;
         copied += bs[i].files_copied;
         bytes += bs[i].bytes_copied;
@@ -5759,6 +5766,14 @@ static bd_status run_backup_many(job *j)
                                   L"misses this backup. Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
+        if (bs[i].stars_lost) {
+            swprintf(line, 700, TN(bs[i].stars_lost, L"%ls: %lld star matches nothing now, so its files did not go there. See Starred "
+                                                     L"files and extra places.",
+                                   L"%ls: %lld stars match nothing now, so their files did not go there. See Starred files and "
+                                   L"extra places."),
+                     name, (long long)bs[i].stars_lost);
+            post_text(WM_APP_LOG, line);
+        }
         if (bs[i].files_over_limit) {
             /* A note, not a problem: the limit is the user's own (critique 0.21.0, 4). */
             over_limit_note(bs[i].files_over_limit, bs[i].bytes_over_limit, bs[i].limit_bytes, name, line, 700);
@@ -5789,6 +5804,7 @@ static bd_status run_backup_many(job *j)
     int64_t room_problems = no_room;
     if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
     j->n_problems = j->n_tell = failed + room_problems + no_catalog + no_list;
+    j->n_problems += stars_lost; /* U164 */
     if (damaged)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
@@ -6170,11 +6186,19 @@ static DWORD WINAPI worker(LPVOID arg)
                 over_limit_note(bs.files_over_limit, bs.bytes_over_limit, bs.limit_bytes, pname, note, 1400);
                 say(j, L"%ls", note);
             }
+            /* A star that matches nothing sends nothing here: a problem,
+             * not "done" (U164). */
+            if (bs.stars_lost)
+                say(j, TN(bs.stars_lost, L" %lld star matches nothing now, so its files did not come here: see Starred files and "
+                                         L"extra places.",
+                          L" %lld stars match nothing now, so their files did not come here: see Starred files and extra places."),
+                    (long long)bs.stars_lost);
             /* Starred files over an extra place's limit are no problem: the
              * limit is yours (critique 0.21.0, 4). */
             int64_t room_problems = bs.files_no_room;
             if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
             j->n_problems = bs.files_failed + room_problems + bs.catalog_copy_failed + bs.newest_list_failed + bs.files_unread;
+            j->n_problems += bs.stars_lost; /* U164 */
             j->n_tell = bs.files_failed + bs.catalog_copy_failed + bs.newest_list_failed;
         }
         break;
@@ -8114,7 +8138,8 @@ static void rebuild_tree(void)
             r->name = widen(l.names[i]);
             r->missing = l.items[i].missing;
             r->emptied = l.items[i].missing && l.items[i].files_gone > 0;
-            r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone;
+            /* Not waiting when its disk is there: renamed or moved (U205). */
+            r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone && !l.items[i].disk_there;
             r->inactive = !l.items[i].active;
             r->size = l.items[i].bytes_total;
             r->files_total = l.items[i].files_total;
@@ -8142,11 +8167,14 @@ static void rebuild_tree(void)
         wchar_t *wp = widen(l.paths[i]);
         wchar_t bytes[64], share[MAX_PATH * 2 + 16];
         format_bytes(l.items[i].bytes_total, bytes, 64);
-        int on_net = l.items[i].missing && l.items[i].wait_for_disk && wp && network_place(wp, share, COUNT_OF(share));
+        int waits = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].disk_there;
+        int on_net = waits && wp && network_place(wp, share, COUNT_OF(share));
         swprintf(text, COUNT_OF(text), L"%ls   %ls   [%ls]%ls", counts, bytes, wp,
                  l.items[i].missing && l.items[i].files_gone > 0 ? T(L"   - its folder holds other files, or none")
                  : on_net ? T(L"   - waits until its network share can be reached")
-                 : l.items[i].missing && l.items[i].wait_for_disk ? T(L"   - waits for its disk to be plugged in")
+                 : waits ? T(L"   - waits for its disk to be plugged in")
+                 : l.items[i].missing && l.items[i].disk_there
+                     ? T(L"   - not found, though its disk or share is there: renamed or moved?")
                  : l.items[i].missing ? T(L"   - not found: unplugged, moved or renamed?")
                  : !l.items[i].active ? T(L"   - no longer backed up") : L"");
         add_marks(text, COUNT_OF(text), l.items[i].source_id, "", 1);
@@ -8907,6 +8935,7 @@ typedef struct figures {
     int n_waiting;                     /* of those, roots waiting for their disk (not in missing_id) */
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
+    int missing_disk_there[4];         /* set to wait, but its disk or share is there (U205) */
     wchar_t missing_name[4][200];
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
@@ -8917,7 +8946,14 @@ typedef struct figures {
      * back (bd_risk_roots_away); the first such root, its path and why. */
     int64_t away_files;
     int away_roots, away_why;
+    int64_t away_id;
+    int away_disk_there; /* away_why BD_ROOT_NOT_FOUND for a root set to wait: its disk is there (U205) */
     wchar_t away_name[200], away_path[400];
+    /* Backup roots that were stopped (no longer backed up): their files are
+     * not in the counts, so the header says so (U148); the first one's name. */
+    int n_stopped;
+    int64_t stopped_files;
+    wchar_t stopped_name[200];
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
     int64_t sealed_keyless; /* keyless: copies sealed one by one (encrypted folders) or on encrypted extra places */
@@ -8963,6 +8999,7 @@ static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int6
         swprintf(f->away_name, 200, L"%ls", w ? w : L"");
         swprintf(f->away_path, 400, L"%ls", p ? p : L"");
         f->away_why = (int)r->why;
+        f->away_id = r->source_id;
         free(w);
         free(p);
     }
@@ -8972,7 +9009,17 @@ static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int6
 static int fig_source_cb(void *ctx, const bd_source_info *s)
 {
     figures *f = ctx;
-    if (!s->active) return 0;
+    if (!s->active) {
+        if (s->files_total > 0) {
+            if (f->n_stopped++ == 0) {
+                wchar_t *w = widen(s->name ? s->name : "");
+                swprintf(f->stopped_name, 200, L"%ls", w ? w : L"");
+                free(w);
+            }
+            f->stopped_files += s->files_total;
+        }
+        return 0;
+    }
     f->n_roots++;
     if (s->last_scan_ms > f->last_scan_ms) f->last_scan_ms = s->last_scan_ms;
     int back = 0;
@@ -8985,12 +9032,14 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
         free(p);
     }
     if (back) {
-    } else if (s->missing && s->wait_for_disk && !s->files_gone) f->n_waiting++;
+    } else if (s->missing && s->wait_for_disk && !s->files_gone && !s->disk_there) f->n_waiting++;
     else if (s->missing) {
+        if (s->disk_there && s->source_id == f->away_id) f->away_disk_there = 1;
         if (f->n_missing < 4) {
             wchar_t *w = widen(s->name ? s->name : "");
             f->missing_id[f->n_missing] = s->source_id;
             f->missing_gone[f->n_missing] = s->files_gone;
+            f->missing_disk_there[f->n_missing] = s->disk_there;
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
             free(w);
             w = widen(s->path ? s->path : "");
@@ -9957,6 +10006,15 @@ static void show_detail(void)
         } else
             kv_row(g_detail, KV_HEAD, full, NULL);
     }
+    /* A root that was stopped, or a file or folder in one (U148): above
+     * its State, which would otherwise lead with "Backed up". */
+    if (r->root ? r->inactive : root_stopped(r->source_id))
+        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
+               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
+                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
+                           L"changes.")
+                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
+                           L"changes made since are not backed up."));
     if (!r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER && r->copies_on && *r->copies_on)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"Backed up, but the drive is not plugged in. An older version is on a plugged-in drive."));
     else if (r->is_dir && r->state == BD_STATE_AVAILABLE_OLDER)
@@ -9972,14 +10030,6 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
-    /* A root that was stopped, or a file or folder in one (U148). */
-    if (r->root ? r->inactive : root_stopped(r->source_id))
-        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
-               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
-                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
-                           L"changes.")
-                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
-                           L"changes made since are not backed up."));
     if (root_stopped_ms(r->source_id)) {
         wchar_t since[128];
         format_time_ms(root_stopped_ms(r->source_id), since, COUNT_OF(since));
@@ -10430,6 +10480,15 @@ static void drive_form(HWND lv, const drive_snap *d)
                     kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
                                                                  L"%lld of %lld there as they are now (%ls)"),
                            (long long)pst.have_files, (long long)pst.starred_files, a);
+                int64_t lost = 0;
+                if (g_cat && !g_busy) bd_list_stars_lost(g_cat, NULL, NULL, &lost);
+                if (lost > 0) /* U164 */
+                    kv_row(lv, KV_FACT, T(L"Starred, but gone"),
+                           TN(lost, L"%lld star matches nothing now, so its files do not come here: renamed or moved? See "
+                                    L"Starred files and extra places.",
+                              L"%lld stars match nothing now, so their files do not come here: renamed or moved? See "
+                              L"Starred files and extra places."),
+                           (long long)lost);
                 int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
                 if (left > 0) {
                     format_bytes(left_b > 0 ? left_b : 0, a, 64);
@@ -11180,8 +11239,11 @@ static void update_drives_label(void)
             }
             swprintf(w->title, 200, T(L"%ls cannot be found"), g_figs->missing_name[i]);
             swprintf(w->text, 900, L"%ls",
-                     T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
-                       L"it from your backup drives."));
+                     g_figs->missing_disk_there[i]
+                         ? T(L"It waits for its disk, but the disk or share it is on is there: its folder, or one above it, was "
+                             L"renamed or moved, and its new files are not backed up. Say where it is now.")
+                         : T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
+                             L"it from your backup drives."));
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
             warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
         }
@@ -13164,6 +13226,10 @@ static char *ask_unlock_secret(HWND owner, const wchar_t *text, int allow_recove
 }
 
 static int set_passphrase_ui(void);
+/* Set while an encrypted drive or extra place is being set up: a new
+ * passphrase does not ask about the sheet then; it is asked once the drive
+ * or place is there, so the sheet lists it (U188). */
+static int g_pass_sheet_later;
 static void cmd_sheet(int with_key);
 static void warn_old_secret(int recovery);
 static void encrypt_cost_text(int64_t bytes, wchar_t *out, size_t cap);
@@ -13555,7 +13621,7 @@ static int set_passphrase_ui(void)
     if (g_main && (changing || file_on))
         tell_earlier_copies((changing ? EARLIER_OLD_KEY : 0) | (file_on && !file_was_on ? EARLIER_PLAIN : 0));
     if (changing && g_main) warn_old_secret(0);
-    if (!changing && g_main) {
+    if (!changing && g_main && !g_pass_sheet_later) {
         /* Asked once, with what it means (UX review 0.19.0, 30). On Not now
          * the warning stays: in the header while encrypted copies have no
          * recovery key, and on the Encryption tab. */
@@ -16364,6 +16430,18 @@ static int ask_sheet_in_root(const char *root)
     return pressed == 4202 ? 1 : pressed == 4203 ? 2 : 0;
 }
 
+typedef struct {
+    const char *dir;
+    int is;
+} root_is_ctx;
+
+static int root_is_cb(void *ctx, const bd_source_info *s)
+{
+    root_is_ctx *r = ctx;
+    if (s->active && s->path && !r->is && bd_folders_overlap(r->dir, s->path) == 1) r->is = 1;
+    return 0;
+}
+
 /* 1 when a backup root holds folder dir (or is it): one of roots, or with
  * roots NULL one of the open database's (none when none is open). */
 static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
@@ -16379,6 +16457,13 @@ static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
         char *h = bd_root_holding(g_cat, d);
         in = h != NULL;
         free(h);
+        if (!in) {
+            /* bd_root_holding leaves out the root itself, and Documents may
+             * be one (U35). */
+            root_is_ctx r = {d, 0};
+            bd_list_sources(g_cat, root_is_cb, &r);
+            in = r.is;
+        }
     }
     free(d);
     return in;
@@ -16476,9 +16561,19 @@ static void cmd_sheet(int with_key)
      * which seldom is (UX review 0.19.0, 9). */
     if (docs[0] && (with_key || same_key) && synced_service(docs)) {
         wchar_t *dl = NULL;
-        if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, 0, NULL, &dl)) && dl && !synced_service(dl))
+        if (SUCCEEDED(SHGetKnownFolderPath(&FOLDERID_Downloads, 0, NULL, &dl)) && dl && !synced_service(dl) &&
+            !dir_in_root(dl, NULL, 0)) /* U35 */
             swprintf(docs, MAX_PATH, L"%ls", dl);
         if (dl) CoTaskMemFree(dl);
+    }
+    /* Every such folder in a backup root: the folder above the root, so
+     * the dialog never opens, nor opens again after "Choose another
+     * folder", where saving is warned about (U35). */
+    while ((with_key || same_key) && docs[0] && dir_in_root(docs, NULL, 0)) {
+        wchar_t *cut = wcsrchr(docs, L'\\');
+        if (!cut || cut <= docs + 1 || (cut == docs + 2 && docs[1] == L':' && !cut[1])) break;
+        if (cut == docs + 2 && docs[1] == L':') cut[1] = 0;
+        else *cut = 0;
     }
     if (docs[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"BRODALF recovery sheet.html"));
     else wcscpy(path, T(L"BRODALF recovery sheet.html"));
@@ -16627,7 +16722,7 @@ static void cmd_sheet(int with_key)
         free(staged);
         /* Saved and confirmed: sheets left by earlier tries cut short hold
          * no key that only they have now. */
-        if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(p8);
+        if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(g_cat, p8); /* U208 */
         bd_catalog_set_recovery_key_shown(g_cat, 1);
         bd_catalog_mark_changed(g_cat);
         if (saved == KEYS_UNCONFIRMED) {
@@ -18407,11 +18502,13 @@ static void add_disk_at_ex(char *root, int id_aside)
             }
             if (g_label_encrypt) {
                 int had = bd_catalog_has_passphrase(g_cat);
+                g_pass_sheet_later = 1;
                 int ok = had ? unlock_ui(T(L"Enter the passphrase to set up an encrypted drive.")) : set_passphrase_ui();
+                g_pass_sheet_later = 0;
                 if (!ok) { job_free(j); return; }
-                /* A new passphrase asked about the sheet already; otherwise
-                 * it is asked once the drive is set up, so the sheet lists it. */
-                j->sheet_after = had;
+                /* The sheet is asked about once the drive is set up, so it
+                 * lists it: a new passphrase too leaves it until then (U188). */
+                j->sheet_after = 1;
                 j->flags = BD_MEDIA_ENCRYPTED | (g_label_hide ? BD_MEDIA_HIDE_NAMES : 0);
             }
             /* A whole drive: test that it holds what it says first? Asked,
@@ -23998,7 +24095,10 @@ static int star_row_cb(void *ctx, const bd_mark_info *m)
     format_bytes(m->bytes, size, 64);
     format_time_ms(m->added_ms, when, 64);
     const wchar_t *cells[] = {what, src ? src : L"", files, size, when,
-                              m->found ? L"" : T(L"Not in the last scan: renamed, moved or deleted?")};
+                              /* What to do about it, too (U164). */
+                              m->found ? L""
+                                       : T(L"Nothing is here now, so it goes to no extra place. Renamed or moved? Star it where it is "
+                                           L"now, or unstar it.")};
     lv_row(f->lv, cells, 6);
     free(src);
     return 0;
@@ -24031,8 +24131,9 @@ static void fill_starred(void)
         bd_list_stars(g_cat, star_row_cb, &f);
         if (keep.rel) sel = row_of(g_star_rows, g_star_nrows, keep.source_id, keep.rel);
 
-        int64_t files = 0, bytes = 0;
+        int64_t files = 0, bytes = 0, lost = 0;
         bd_starred_totals(g_cat, &files, &bytes);
+        bd_list_stars_lost(g_cat, NULL, NULL, &lost); /* stars that match nothing now (U164) */
         wchar_t size[64], label[400];
         format_bytes(bytes, size, 64);
         drive_list dl = load_drives();
@@ -24051,6 +24152,7 @@ static void fill_starred(void)
             else wcscpy(limit, T(L"No limit"));
             format_bytes(ps.have_bytes, a, 64);
             if (ps.starred_files > 0) swprintf(there, 96, T(L"%lld of %lld (%ls)"), (long long)ps.have_files, (long long)ps.starred_files, a);
+            else if (lost > 0) swprintf(there, 96, L"%ls", T(L"None: what you starred is gone")); /* U164 */
             else wcscpy(there, T(L"No starred files")); /* U81 */
             /* waiting_files leaves out the files over the limit already
              * (critique 0.21.0, 1). */
@@ -24092,6 +24194,15 @@ static void fill_starred(void)
         else /* no "0 starred files (0 bytes)" (critique 0.23.0, U81) */
             swprintf(label, 400, T(L"Extra places: a second, secondary backup of the files you star; no file is starred yet%ls"),
                      g_place_n ? L"" : T(L". No extra place yet: Add an extra place... sets one up."));
+        if (lost > 0) {
+            /* Not "done": a star matches nothing, and its note says what to
+             * do (U164). */
+            size_t len = wcslen(label);
+            swprintf(label + len, 400 - len,
+                     TN(lost, L" %lld star matches nothing now, so its files go to no extra place: see its note above.",
+                        L" %lld stars match nothing now, so their files go to no extra place: see their notes above."),
+                     (long long)lost);
+        }
         int changed = 0;
         set_text_if(ID_PLACE_LABEL, label, &changed);
         if (changed) layout_pages();
@@ -25021,8 +25132,12 @@ static void cmd_add_place(void)
     }
     unsigned flags = 0;
     if (g_place_encrypt) {
+        /* The sheet is asked about once the place is added, so it lists it
+         * (U188). */
+        g_pass_sheet_later = 1;
         int ok = bd_catalog_has_passphrase(g_cat) ? unlock_ui(T(L"Enter the passphrase to encrypt the copies in the extra place."))
                                                   : set_passphrase_ui();
+        g_pass_sheet_later = 0;
         if (!ok) { free(folder); return; }
         flags = BD_MEDIA_ENCRYPTED | (g_place_hide ? BD_MEDIA_HIDE_NAMES : 0);
     }
@@ -25075,6 +25190,7 @@ static void cmd_add_place(void)
     update_drives_label();
     if (!ok) return;
     warn_limit_below_used(id, g_place_label);
+    if (flags & BD_MEDIA_ENCRYPTED) ask_sheet_again(g_place_label); /* U188 */
     int64_t files = 0, bytes = 0;
     bd_starred_totals(g_cat, &files, &bytes);
     if (files > 0) {
@@ -26424,6 +26540,11 @@ static void header_refresh(void)
                 else if (f->away_why == BD_ROOT_NOT_SCANNED)
                     swprintf(g_verdict_sub, 600, T(L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
                              f->away_path);
+                else if (f->away_disk_there)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
+                               L"folder above it, was renamed or moved. Say where it is now with Change where a backup root is."),
+                             f->away_name, f->away_path);
                 else
                     swprintf(g_verdict_sub, 600,
                              T(L"They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in "
@@ -26592,6 +26713,23 @@ static void header_refresh(void)
                      TN(n_enc, L"An encrypted drive has no recovery key yet: File > Save a recovery sheet to print... makes one.",
                         L"Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."));
         }
+    }
+    if (f && f->has_risk && f->stopped_files > 0) {
+        /* A stopped root's files are left out of the counts above: say so,
+         * rather than let them leave without a word (U148). */
+        wchar_t sc[COUNT_CAP];
+        size_t len = wcslen(g_verdict_sub);
+        count_str(f->stopped_files, sc);
+        if (f->n_stopped == 1)
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->stopped_files, L"%ls%ls file in %ls is no longer backed up (its backup root is stopped), so it is not counted here.",
+                        L"%ls%ls files in %ls are no longer backed up (their backup root is stopped), so they are not counted here."),
+                     len ? L" " : L"", sc, f->stopped_name);
+        else
+            swprintf(g_verdict_sub + len, 600 - len,
+                     TN(f->stopped_files, L"%ls%ls file in %d stopped backup roots is no longer backed up, so it is not counted here.",
+                        L"%ls%ls files in %d stopped backup roots are no longer backed up, so they are not counted here."),
+                     len ? L" " : L"", sc, f->n_stopped);
     }
     keep_units(g_verdict_sub);
     if (g_next_btn) {

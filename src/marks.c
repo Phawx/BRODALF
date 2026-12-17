@@ -143,6 +143,37 @@ bd_status bd_list_stars(bd_catalog *cat, bd_mark_fn fn, void *ctx)
     return mark_list(cat, "stars", fn, ctx);
 }
 
+bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t *count)
+{
+    if (count) *count = 0;
+    sqlite3_stmt *q;
+    /* As the scan says them (say_lost_marks): a root not found this
+     * session is not looked at. */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT k.source_id, s.name, k.rel_path, k.added_ms FROM stars k"
+                           " JOIN sources s ON s.id=k.source_id AND s.active=1"
+                           " WHERE k.rel_path<>'' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
+                           " AND (n.rel_path=k.rel_path OR (n.rel_path>k.rel_path||'/' AND n.rel_path<k.rel_path||'0')))"
+                           " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=k.source_id)"
+                           " ORDER BY s.name COLLATE NOCASE, k.rel_path COLLATE NOCASE",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the stars that match nothing");
+    int stop = 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (count) ++*count;
+        if (!fn || stop) continue;
+        bd_mark_info m;
+        memset(&m, 0, sizeof(m));
+        m.source_id = sqlite3_column_int64(q, 0);
+        m.source_name = (const char *)sqlite3_column_text(q, 1);
+        m.rel_path = (const char *)sqlite3_column_text(q, 2);
+        m.added_ms = sqlite3_column_int64(q, 3);
+        stop = fn(ctx, &m);
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 bd_status bd_starred_totals(bd_catalog *cat, int64_t *files, int64_t *bytes)
 {
     sqlite3_stmt *q;

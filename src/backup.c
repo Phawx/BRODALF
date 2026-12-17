@@ -1837,7 +1837,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         bd_stat_t st;
         int there = r.path && bd_stat(r.path, &st) == 0 && st.is_dir;
         /* Its disk is there but not its folder: it does not wait (U205). */
-        if (waits && !there && bd_root_disk_there(r.path)) waits = 0;
+        if (waits && !there && bd_root_disk_there(cat, r.source_id, r.path)) waits = 0;
         if (in_session && gone_now > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_now; }
         else if (in_session) r.why = there ? BD_ROOT_NOT_SCANNED : waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         else if (gone_kept > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_kept; }
@@ -2208,6 +2208,20 @@ static void dest_close(backup_dest *d)
     bd_store_close(d->store);
 }
 
+typedef struct {
+    bd_log_fn log;
+    void *log_ctx;
+} star_lost_log;
+
+static int say_star_lost(void *ctx, const bd_mark_info *m)
+{
+    star_lost_log *l = ctx;
+    bd_logf(l->log, l->log_ctx, "%s/%s is starred, but nothing is there now: if it was renamed or moved, star it where it "
+                                "is now, or its files no longer go to the extra places",
+            m->source_name ? m->source_name : "", m->rel_path);
+    return 0;
+}
+
 bd_status bd_backup(bd_catalog *cat, int64_t media_id, int64_t source_id,
                     bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -2319,6 +2333,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return bd_fail_db(cat, "list the backup roots left out");
     }
     for (int i = 0; i < n; i++) stats[i].roots_left_out = left_out;
+    /* To an extra place: a star that matches nothing now sends nothing
+     * there, and is said (U164). */
+    int any_place = 0;
+    for (int i = 0; i < n; i++) any_place |= dests[i].secondary;
+    if (any_place) {
+        int64_t lost = 0;
+        bd_list_stars_lost(cat, say_star_lost, &(star_lost_log){log, log_ctx}, &lost);
+        for (int i = 0; i < n; i++)
+            if (dests[i].secondary) stats[i].stars_lost = lost;
+    }
     int64_t unread = bd_files_unread(cat, NULL, NULL);
     for (int i = 0; i < n; i++) stats[i].files_unread = unread > 0 ? unread : 0;
 

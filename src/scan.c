@@ -814,7 +814,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped"};
+    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
@@ -2042,6 +2042,24 @@ static void find_own_files(scan_ctx *c)
     free(rk);
 }
 
+/* A recovery sheet a write cut short left under its temporary name: it
+ * may hold a recovery key, so it is never backed up (U208). */
+static int is_sheet_leftover(scan_ctx *c, const char *rel)
+{
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    if (n <= m || strcmp(rel + n - m, BD_TMP_MARKER) != 0) return 0;
+    char *full = bd_path_join(c->root, rel);
+    int is = full && bd_sheet_leftover(c->cat, full);
+    if (is)
+        bd_logf(c->log, c->log_ctx,
+                "%s is a recovery sheet that a write cut short left under a temporary name: it may hold a recovery key, so "
+                "it is not backed up. Making the recovery sheet again removes it when it holds the same key; else delete it "
+                "once you have a sheet of the key that works now",
+                full);
+    free(full);
+    return is;
+}
+
 static int is_own_file(const scan_ctx *c, const char *rel)
 {
     if (!c->n_own_keys && !c->kept_key) return 0;
@@ -2319,6 +2337,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     }
     if (st->is_dir && is_own_store(c, rel)) return BD_WALK_SKIP;
     if (st->is_file && is_own_file(c, rel)) return 0;
+    if (st->is_file && is_sheet_leftover(c, rel)) return 0;
 
     sqlite3_reset(c->find_node);
     sqlite3_bind_int64(c->find_node, 1, c->source_id);
@@ -2880,31 +2899,103 @@ static int any_entry(void *ctx, const char *rel, const bd_stat_t *st)
     return 1;
 }
 
+static int holds_something(const char *dir)
+{
+    bd_stat_t st;
+    int there = 0;
+    if (bd_stat(dir, &st) == 0 && st.is_dir) bd_walk(dir, any_entry, NULL, &there);
+    return there;
+}
+
+int (*bd_test_volume_top)(const char *path, char **top, int *detachable) = NULL;
+
+/* bd_volume_top, or for tests bd_test_volume_top when it tells (0). */
+static int volume_top(const char *path, char **top, int *detachable)
+{
+    if (bd_test_volume_top) {
+        int r = bd_test_volume_top(path, top, detachable);
+        if (r <= 0) return r;
+    }
+    return bd_volume_top(path, top, detachable);
+}
+
+/* 1 if the folder at is the top of the volume top: as written, or as the
+ * folder it names (links followed). */
+static int is_volume_top(const char *at, const char *top)
+{
+    char *a = root_key(at), *t = root_key(top), *real = bd_real_path(at);
+    char *r = real ? root_key(real) : NULL;
+    int same = t && ((a && strcmp(a, t) == 0) || (r && strcmp(r, t) == 0));
+    free(a);
+    free(t);
+    free(real);
+    free(r);
+    return same;
+}
+
 /* A root set to wait for its disk is not there, but the disk or share it
- * is on is (U205): the folder that held it is there and holds something
- * (an unplugged drive's letter, or its empty mount point, is not). Its
- * folder was renamed or moved, and waiting would wait for ever. */
-int bd_root_disk_there(const char *root)
+ * is on is (U205): its folder was renamed or moved, and waiting would wait
+ * for ever. The nearest folder above it that is there tells: the folder
+ * that held it, holding something (an unplugged drive's letter, or its
+ * empty mount point, does not); or, for a folder further up renamed, the
+ * top of a disk or share that is mounted and holds something, or any
+ * folder on a disk or share that can be unplugged and is there now
+ * (bd_volume_top). A folder above an unplugged disk's mount point, on the
+ * system's own disk, is none of these. */
+int bd_root_disk_there(bd_catalog *cat, int64_t source_id, const char *root)
 {
     if (!root || !root[0]) return 0;
+    /* A root that was the top of its disk: the folder that held it is the
+     * mount point's, on another disk, and tells nothing. */
+    char key[48], val[8];
+    snprintf(key, sizeof(key), "root_top.%lld", (long long)source_id);
+    int was_top = cat && bd_setting_get(cat, key, val, sizeof(val));
     char *up = bd_strdup(root);
     if (!up) return 0;
     size_t n = strlen(up);
     while (n > 1 && (up[n - 1] == '/' || up[n - 1] == '\\')) up[--n] = '\0';
-    char *sep = NULL;
-    for (char *p = up; *p; p++)
-        if (*p == '/' || *p == '\\') sep = p;
-    int there = 0;
-    if (sep) {
-        if (sep == up || sep[-1] == ':') sep[1] = '\0'; /* "/" or "E:\\" */
+    int there = 0, parent = 1;
+    for (;;) {
+        char *sep = NULL;
+        for (char *p = up; *p; p++)
+            if (*p == '/' || *p == '\\') sep = p;
+        if (!sep || !sep[1]) break; /* nothing above, or the top already */
+        int top = sep == up || sep[-1] == ':';
+        if (top) sep[1] = '\0'; /* "/" or "E:\\" */
         else *sep = '\0';
         /* \\server alone is no share. */
-        int server = (up[0] == '\\' || up[0] == '/') && (up[1] == '\\' || up[1] == '/') && !strpbrk(up + 2, "/\\");
+        if ((up[0] == '\\' || up[0] == '/') && (up[1] == '\\' || up[1] == '/') && !strpbrk(up + 2, "/\\")) break;
         bd_stat_t st;
-        if (!server && bd_stat(up, &st) == 0 && st.is_dir) bd_walk(up, any_entry, NULL, &there);
+        if (bd_stat(up, &st) == 0 && st.is_dir) {
+            if (parent && !was_top) there = holds_something(up);
+            char *vtop = NULL;
+            int detachable = 0;
+            if (!there && volume_top(up, &vtop, &detachable) == 0 && vtop)
+                there = (detachable || is_volume_top(up, vtop)) && holds_something(vtop);
+            free(vtop);
+            break;
+        }
+        if (top) break;
+        parent = 0;
     }
     free(up);
     return there;
+}
+
+/* Whether a root found now is the top of its disk (bd_root_disk_there),
+ * written only when that changes. */
+static void note_root_top(bd_catalog *cat, int64_t source_id, const char *root)
+{
+    char *vtop = NULL;
+    int detachable = 0;
+    if (volume_top(root, &vtop, &detachable) != 0 || !vtop) return;
+    int top = is_volume_top(root, vtop);
+    free(vtop);
+    char key[48], val[8];
+    snprintf(key, sizeof(key), "root_top.%lld", (long long)source_id);
+    int was = bd_setting_get(cat, key, val, sizeof(val));
+    if (top && !was) bd_setting_set(cat, key, "1");
+    else if (!top && was) bd_setting_del(cat, key);
 }
 
 /* ---- Only the files in use --------------------------------------------------
@@ -3626,7 +3717,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                                   "moved there, point the root at it with root-move; skipped (nothing marked deleted)",
                     root, target);
             free(target);
-        } else if (waiting && bd_root_disk_there(root)) {
+        } else if (waiting && bd_root_disk_there(cat, source_id, root)) {
             bd_logf(log, log_ctx, "backup root %s cannot be found, though the disk or share it is on is there: if the "
                                   "folder was renamed or moved, say where it is now with root-move; skipped (nothing marked "
                                   "deleted)", root);
@@ -3644,6 +3735,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     /* Found: scanned as usual. The wait stays until the user ends it, for
      * the next time the disk is unplugged. */
     if (!only) note_missing(cat, source_id, 0, 0);
+    if (!only) note_root_top(cat, source_id, root);
     bd_scan_stats before = *stats;
     /* The last scan of this root was stopped part way: what it found new
      * is new to this scan too (moved files are matched against it, and it
@@ -4810,7 +4902,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
-    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL;
+    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL,
+                 *names = NULL;
     bd_status s = BD_OK;
     /* Contents found once on each side are the same file moved. Empty
      * files, and files with the same contents as others, are paired by
@@ -4830,7 +4923,8 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_prepare_v2(cat->db, "UPDATE nodes SET current_version_id=?, moved_from=? WHERE id=?", -1, &setb, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_dirs(node_id) VALUES(?)", -1, &dirs, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE node_names SET node_id=?1 WHERE node_id=?2", -1, &names, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "find moved files");
         goto done;
     }
@@ -4895,6 +4989,12 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_bind_int64(mv, 1, pairs[i].to);
         sqlite3_bind_int64(mv, 2, pairs[i].from);
         ok = ok && sqlite3_step(mv) == SQLITE_DONE;
+        /* The names it had before this one go with it; this one is added
+         * as moved_from is set (node_names_add) (U183). */
+        sqlite3_reset(names);
+        sqlite3_bind_int64(names, 1, pairs[i].to);
+        sqlite3_bind_int64(names, 2, pairs[i].from);
+        ok = ok && sqlite3_step(names) == SQLITE_DONE;
         sqlite3_reset(setb);
         sqlite3_bind_int64(setb, 1, cur);
         if (from_path) sqlite3_bind_text(setb, 2, from_path, -1, SQLITE_TRANSIENT);
@@ -4986,6 +5086,7 @@ done:
     sqlite3_finalize(dirs);
     sqlite3_finalize(drop);
     sqlite3_finalize(dmg);
+    sqlite3_finalize(names);
     return s;
 }
 
@@ -5222,7 +5323,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
          * somewhere else is not it. */
         char wkey[48], wval[8];
         snprintf(wkey, sizeof(wkey), "wait_disk.%lld", (long long)list[i].id);
-        if (full && bd_setting_get(cat, wkey, wval, sizeof(wval)) && !bd_root_disk_there(list[i].path)) continue;
+        if (full && bd_setting_get(cat, wkey, wval, sizeof(wval)) && !bd_root_disk_there(cat, list[i].id, list[i].path)) continue;
         int64_t found = 0, checked = 0, sure_found = 0, sure_checked = 0;
         int places = 0;
         char *p = bd_source_find(cat, list[i].id, &found, &checked, &places);

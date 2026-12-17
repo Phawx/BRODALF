@@ -318,10 +318,12 @@ bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path
 bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path);
 void bd_recovery_sheet_drop(const char *staged);
 /* Removes BRODALF's own temporary sheets left beside path by earlier tries
- * cut short. Only once the sheet at path holds the key the database was
- * saved with, and the save is confirmed: until then one of them may be the
- * only sheet whose key opens the database. */
-void bd_recovery_sheet_tidy(const char *path);
+ * cut short, and those of this database left under other names that hold
+ * the key on the sheet at path, or no key (U208). Only once
+ * the sheet at path holds the key the database was saved with, and the
+ * save is confirmed: until then one of them may be the only sheet whose
+ * key opens the database. */
+void bd_recovery_sheet_tidy(bd_catalog *cat, const char *path);
 /* A recovery key made and kept but not shown yet: set (shown 0) in the
  * save that keeps it, cleared (shown 1) once it is on the screen or on its
  * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the
@@ -1235,6 +1237,9 @@ typedef struct {
     int64_t files_over_limit;
     int64_t bytes_over_limit;
     int64_t limit_bytes;
+    /* To an extra place: stars that match nothing now (bd_list_stars_lost),
+     * each named in the log; their files go to no extra place (U164). */
+    int64_t stars_lost;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -1977,6 +1982,10 @@ typedef struct {
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;
+    /* wait_for_disk and missing, but the disk or share it is on is there:
+     * its folder was renamed or moved, so it does not wait and the user is
+     * asked where it is now (U205). */
+    int disk_there;
     /* Not active: when it was stopped; 0 if that is not known (stopped
      * before 0.24.0) (critique 0.23.0, U148). */
     int64_t stopped_ms;
@@ -2282,6 +2291,12 @@ typedef struct {
 } bd_mark_info;
 typedef int (*bd_mark_fn)(void *ctx, const bd_mark_info *info);
 bd_status bd_list_stars(bd_catalog *cat, bd_mark_fn fn, void *ctx);
+/* The stars that match nothing now (U164): a starred file or folder that
+ * is no longer in the catalog, in a backup root still backed up and found
+ * at the last scan; renamed or moved where the star could not follow it,
+ * or deleted. Its files go to no extra place. found is 0, files and bytes
+ * are 0; *count (may be NULL) gets how many there are. */
+bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t *count);
 /* Live starred files in all. */
 bd_status bd_starred_totals(bd_catalog *cat, int64_t *files, int64_t *bytes);
 

@@ -2177,6 +2177,26 @@ char *bd_program_path(void)
     return s;
 }
 
+int bd_volume_top(const char *path, char **top, int *detachable)
+{
+    *top = NULL;
+    *detachable = 0;
+    if (!path || !*path) return -1;
+    wchar_t *w = unprefix_unc(to_wide(path));
+    if (!w) return -1;
+    wchar_t vol[MAX_PATH + 8];
+    BOOL ok = GetVolumePathNameW(w, vol, MAX_PATH + 8);
+    free(w);
+    if (!ok) return -1;
+    UINT type = GetDriveTypeW(vol);
+    const wchar_t *v = vol;
+    if (wcsncmp(v, L"\\\\?\\", 4) == 0 && _wcsnicmp(v, L"\\\\?\\Volume{", 11) != 0) v += 4;
+    *detachable = type == DRIVE_REMOTE || type == DRIVE_REMOVABLE || type == DRIVE_CDROM ||
+                  (v[0] == L'\\' && v[1] == L'\\');
+    *top = to_utf8(v);
+    return *top ? 0 : -1;
+}
+
 int bd_on_ram_disk(const char *path)
 {
     if (!path || !*path) return -1;

@@ -20,6 +20,9 @@
  * sys folder as /sys and its dev/disk/by-uuid as /dev/disk/by-uuid, so a
  * folder can be a partition of a disk that says no model, no serial and no
  * volume serial (fix check 0.24.0, U104, U223).
+ * BRODALF_TEST_VOLUMES, when set, makes each folder listed (entries
+ * separated by ';') the top of a disk of its own that can be unplugged,
+ * mounted while the folder is there: a path in or under it is on it.
  * brodalf-cli itself has no such hook. */
 #include "internal.h"
 #include "platform.h"
@@ -169,8 +172,43 @@ static int listed_space(const char *path, int64_t *total, int64_t *free_bytes)
     return 0;
 }
 
+static int listed_volume(const char *path, char **top, int *detachable)
+{
+    const char *list = getenv("BRODALF_TEST_VOLUMES");
+    char *full = path ? bd_full_path(path) : NULL;
+    const char *p = full ? full : path;
+    char *best = NULL;
+    size_t best_n = 0;
+    while (p && list && *list) {
+        const char *end = strchr(list, ';');
+        size_t n = end ? (size_t)(end - list) : strlen(list);
+        struct stat st;
+        if (n && n > best_n && strncmp(p, list, n) == 0 && (!p[n] || p[n] == '/')) {
+            char *f = malloc(n + 1);
+            if (f) {
+                memcpy(f, list, n);
+                f[n] = '\0';
+                if (stat(f, &st) == 0 && S_ISDIR(st.st_mode)) {
+                    free(best);
+                    best = f;
+                    best_n = n;
+                } else {
+                    free(f);
+                }
+            }
+        }
+        list = end ? end + 1 : list + n;
+    }
+    free(full);
+    if (!best) return 1;
+    *top = best;
+    *detachable = 1;
+    return 0;
+}
+
 __attribute__((constructor)) static void set_hw_hook(void)
 {
+    bd_test_volume_top = listed_volume;
     bd_test_disk_space = listed_space;
     bd_test_hw_read = listed_hw;
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");

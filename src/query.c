@@ -183,6 +183,10 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.files_backed_up = sqlite3_column_int64(q, 11);
         info.files_gone = sqlite3_column_int64(q, 12);
         info.wait_for_disk = sqlite3_column_int(q, 13);
+        if (info.missing && info.wait_for_disk && info.path) {
+            bd_stat_t st;
+            info.disk_there = !(bd_stat(info.path, &st) == 0 && st.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
+        }
         info.stopped_ms = sqlite3_column_int64(q, 16);
         char *all = NULL, *plugged = NULL;
         drives_under(dq, info.source_id, "", 0, &all, &plugged);
@@ -424,18 +428,19 @@ char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int6
     if (!was) return NULL;
     /* The file itself, or the files under a folder: where they are now,
      * less what follows the folder in their old place. A file still there
-     * comes first. */
+     * comes first. Any name a file had before, not only the last
+     * (node_names, U183). */
     char *out = NULL;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT CASE WHEN n.moved_from=?1 THEN n.id ELSE 0 END, s.name||'/'||CASE WHEN n.moved_from=?1 THEN n.rel_path"
-                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(n.moved_from)-length(?1))) END,"
-                           " COALESCE(n.moved_ms,0)"
-                           " FROM nodes n JOIN sources s ON s.id=n.source_id"
-                           " WHERE n.moved_from=?1 OR (n.moved_from>?1||'/' AND n.moved_from<?1||'0'"
-                           "  AND substr(n.rel_path, length(n.rel_path)-(length(n.moved_from)-length(?1))+1)"
-                           "   =substr(n.moved_from, length(?1)+1))"
-                           " ORDER BY n.moved_from<>?1, n.deleted, n.id LIMIT 1",
+                           "SELECT CASE WHEN k.path=?1 THEN n.id ELSE 0 END, s.name||'/'||CASE WHEN k.path=?1 THEN n.rel_path"
+                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(k.path)-length(?1))) END,"
+                           " COALESCE(k.moved_ms,0)"
+                           " FROM node_names k JOIN nodes n ON n.id=k.node_id JOIN sources s ON s.id=n.source_id"
+                           " WHERE k.path=?1 OR (k.path>?1||'/' AND k.path<?1||'0'"
+                           "  AND substr(n.rel_path, length(n.rel_path)-(length(k.path)-length(?1))+1)"
+                           "   =substr(k.path, length(?1)+1))"
+                           " ORDER BY k.path<>?1, n.deleted, k.rowid DESC LIMIT 1",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, was, -1, SQLITE_STATIC);
         if (sqlite3_step(q) == SQLITE_ROW) {
@@ -1138,9 +1143,14 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
             " (SELECT group_concat(w, '; ') FROM (SELECT DISTINCT " WHERE_TEXT " AS w FROM copies c JOIN media m ON m.id=c.media_id"
             "   WHERE c.version_id=" BD_SQL_RESTORE_VERSION("n") " AND c.state='ok' AND " NAMED_DRIVE " ORDER BY 1)),"
+            /* Any name it had before, not only the last (node_names, U183);
+             * a file with one has moved_from. */
             " MAX(bd_match(n.rel_path, n.name, ?1),"
-            "  CASE WHEN n.moved_from IS NULL THEN 0 ELSE bd_match(substr(n.moved_from, instr(n.moved_from,'/')+1), NULL, ?1) END)"
-            " AS mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN n.moved_from END, " PLACE_ONLY ","
+            "  CASE WHEN n.moved_from IS NULL THEN 0 ELSE COALESCE((SELECT MAX(bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1))"
+            "   FROM node_names k WHERE k.node_id=n.id), 0) END)"
+            " AS mt, n.mtime_ns, CASE WHEN n.moved_from IS NOT NULL AND bd_match(n.rel_path, n.name, ?1)=0 THEN"
+            "  (SELECT k.path||char(10)||COALESCE(k.moved_ms,0) FROM node_names k WHERE k.node_id=n.id"
+            "   AND bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1)>0 ORDER BY k.rowid DESC LIMIT 1) END, " PLACE_ONLY ","
             " COALESCE(n.moved_ms,0)"
             " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
             " ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2",
@@ -1186,8 +1196,14 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         info.name = (const char *)sqlite3_column_text(q, 4);
         info.is_dir = sqlite3_column_int(q, 5);
         info.mtime_ns = sqlite3_column_int64(q, 14);
-        info.moved_from = (const char *)sqlite3_column_text(q, 15);
-        if (info.moved_from) info.moved_ms = sqlite3_column_int64(q, 17);
+        /* "<earlier name>\n<when it left it>" */
+        char *was = sqlite3_column_text(q, 15) ? bd_strdup((const char *)sqlite3_column_text(q, 15)) : NULL;
+        char *nl = was ? strrchr(was, '\n') : NULL;
+        if (nl) {
+            *nl = '\0';
+            info.moved_from = was;
+            info.moved_ms = strtoll(nl + 1, NULL, 10);
+        }
         int deleted = sqlite3_column_int(q, 7);
         char *where = NULL, *older_where = NULL;
         if (!info.is_dir) {
@@ -1219,6 +1235,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         int stop = fn(ctx, &info);
         free(where);
         free(older_where);
+        free(was);
         if (stop) break;
     }
     if (rc != SQLITE_ROW && rc != SQLITE_DONE) st = bd_fail_db(cat, "search");

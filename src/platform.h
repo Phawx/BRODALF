@@ -83,6 +83,14 @@ char *bd_full_path(const char *path);
  * gives NULL, as does a path that is not there. malloc'd. */
 char *bd_real_path(const char *path);
 
+/* The top of the volume that holds path, which must be there: the folder a
+ * disk or share is mounted at (POSIX), or the drive letter, the folder a
+ * volume is mounted at or the \\server\share (Windows). *detachable gets 1
+ * when that volume can go away while the system runs: a network share, a
+ * removable drive, or (POSIX) a disk mounted under /media, /run/media,
+ * /mnt or /Volumes. 0 with *top malloc'd; -1 when it cannot be told. */
+int bd_volume_top(const char *path, char **top, int *detachable);
+
 /* The same, telling a path that is not there from one that could not be
  * looked at: 0 found, 1 not there (POSIX ENOENT or ENOTDIR; Windows
  * ERROR_FILE_NOT_FOUND or ERROR_PATH_NOT_FOUND), -1 could not look (a

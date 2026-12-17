@@ -133,6 +133,34 @@ if want("U51"):
     if "2 skipped" not in o + e:
         bad("U51: both files left out by their rules\n" + o + e)
 
+# ---- U148: when a root was stopped ------------------------------------------
+if want("U148"):
+    base, src, cat, (red,) = setup("u148", {"a.txt": "a"})
+    expect(0, "U148: back up", "backup", cat, red)
+    expect(0, "U148: stop", "root-stop", cat, "R")
+    expect(0, "U148: roots says since when", "roots", cat, out="no longer backed up since 20")
+    o, _ = expect(0, "U148: roots --json", "roots", cat, "--json")
+    if not json.loads(o)[0].get("stopped_ms"):
+        bad("U148: no stopped_ms\n" + o)
+    expect(0, "U148: resume", "root-resume", cat, "R")
+    o, _ = expect(0, "U148: roots after", "roots", cat, "--json", no_out="stopped")
+
+# ---- U183: when a file was moved ---------------------------------------------
+if want("U183"):
+    base, src, cat, (red,) = setup("u183", {"work/b/hist.txt": "history", "work/b/other.txt": "other"})
+    expect(0, "U183: back up", "backup", cat, red)
+    os.makedirs(os.path.join(src, "work/b/sub"))
+    os.rename(os.path.join(src, "work/b/hist.txt"), os.path.join(src, "work/b/sub/renamed.txt"))
+    expect(0, "U183: scan", "scan", cat)
+    expect(0, "U183: versions by the old name", "versions", cat, "R", "work/b/hist.txt",
+           out=["was moved or renamed on 20", "it is R/work/b/sub/renamed.txt now"])
+    expect(0, "U183: search by the old name", "search", cat, "hist", out="from R/work/b/hist.txt on 20")
+    o, _ = expect(0, "U183: search --json", "search", cat, "hist", "--json")
+    if '"moved_ms"' not in o:
+        bad("U183: no moved_ms\n" + o)
+    expect(1, "U183: restore --path by the old name", "restore", cat, os.path.join(base, "out"), "--path",
+           "R/work/b/hist.txt", err="was moved or renamed on 20")
+
 
 # ---- (new blocks above this line) ----
 if failures:

@@ -144,7 +144,8 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
                            " COALESCE((SELECT ms.files_gone FROM temp.missing_sources ms WHERE ms.source_id=s.id),0),"
                            " EXISTS(SELECT 1 FROM settings st WHERE st.key='wait_disk.'||s.id),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " OLDER_ONLY "),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " PLACE_ONLY ")"
+                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " PLACE_ONLY "),"
+                           " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
@@ -168,6 +169,7 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.files_backed_up = sqlite3_column_int64(q, 11);
         info.files_gone = sqlite3_column_int64(q, 12);
         info.wait_for_disk = sqlite3_column_int(q, 13);
+        info.stopped_ms = sqlite3_column_int64(q, 16);
         char *all = NULL, *plugged = NULL;
         drives_under(dq, info.source_id, "", 0, &all, &plugged);
         info.copies_on = all ? all : "";
@@ -381,9 +383,10 @@ char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
     return out;
 }
 
-char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id)
+char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id, int64_t *moved_ms)
 {
     if (node_id) *node_id = 0;
+    if (moved_ms) *moved_ms = 0;
     char *rel = bd_strdup(rel_path ? rel_path : "");
     if (!rel) return NULL;
     for (char *p = rel; *p; p++) if (*p == '\\') *p = '/';
@@ -412,7 +415,8 @@ char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int6
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT CASE WHEN n.moved_from=?1 THEN n.id ELSE 0 END, s.name||'/'||CASE WHEN n.moved_from=?1 THEN n.rel_path"
-                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(n.moved_from)-length(?1))) END"
+                           " ELSE substr(n.rel_path, 1, length(n.rel_path)-(length(n.moved_from)-length(?1))) END,"
+                           " COALESCE(n.moved_ms,0)"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " WHERE n.moved_from=?1 OR (n.moved_from>?1||'/' AND n.moved_from<?1||'0'"
                            "  AND substr(n.rel_path, length(n.rel_path)-(length(n.moved_from)-length(?1))+1)"
@@ -422,6 +426,7 @@ char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int6
         sqlite3_bind_text(q, 1, was, -1, SQLITE_STATIC);
         if (sqlite3_step(q) == SQLITE_ROW) {
             if (node_id) *node_id = sqlite3_column_int64(q, 0);
+            if (moved_ms) *moved_ms = sqlite3_column_int64(q, 2);
             out = bd_strdup((const char *)sqlite3_column_text(q, 1));
         }
         sqlite3_finalize(q);
@@ -1121,7 +1126,8 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             "   WHERE c.version_id=" BD_SQL_RESTORE_VERSION("n") " AND c.state='ok' AND " NAMED_DRIVE " ORDER BY 1)),"
             " MAX(bd_match(n.rel_path, n.name, ?1),"
             "  CASE WHEN n.moved_from IS NULL THEN 0 ELSE bd_match(substr(n.moved_from, instr(n.moved_from,'/')+1), NULL, ?1) END)"
-            " AS mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN n.moved_from END, " PLACE_ONLY
+            " AS mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN n.moved_from END, " PLACE_ONLY ","
+            " COALESCE(n.moved_ms,0)"
             " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
             " ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2",
             -1, &q, NULL) != SQLITE_OK) {
@@ -1167,6 +1173,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         info.is_dir = sqlite3_column_int(q, 5);
         info.mtime_ns = sqlite3_column_int64(q, 14);
         info.moved_from = (const char *)sqlite3_column_text(q, 15);
+        if (info.moved_from) info.moved_ms = sqlite3_column_int64(q, 17);
         int deleted = sqlite3_column_int(q, 7);
         char *where = NULL, *older_where = NULL;
         if (!info.is_dir) {

@@ -1952,6 +1952,9 @@ typedef struct {
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;
+    /* Not active: when it was stopped; 0 if that is not known (stopped
+     * before 0.24.0) (critique 0.23.0, U148). */
+    int64_t stopped_ms;
 } bd_source_info;
 
 typedef struct {
@@ -2181,8 +2184,9 @@ char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
  * malloc'd, with *node_id (may be NULL) the file now there, or 0 for a
  * folder; NULL if nothing moved from there. source_id 0
  * takes rel_path as "<root name>/<path>". Only the place a file was last
- * moved from is known. */
-char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id);
+ * moved from is known. *moved_ms (may be NULL): when the scan found it
+ * moved, 0 if not known (found before 0.24.0). */
+char *bd_moved_to(bd_catalog *cat, int64_t source_id, const char *rel_path, int64_t *node_id, int64_t *moved_ms);
 
 /* Files deleted from their folder since BRODALF last saw them, backed up or
  * not, most recently seen first. Nothing leaves the catalog by itself: the
@@ -2456,8 +2460,10 @@ typedef struct {
     const char *where;
     int64_t mtime_ns;        /* modified, as last seen */
     /* Found by the name it had before a scan found it moved or renamed
-     * ("<root name>/<path>"), or NULL (U183). */
+     * ("<root name>/<path>"), or NULL (U183); moved_ms: when the scan
+     * found it moved, 0 if not known. */
     const char *moved_from;
+    int64_t moved_ms;
     /* Files in BD_STATE_AVAILABLE_OLDER: the plugged-in drives holding a
      * good copy of an older version than the one where names, as where
      * is written; "" if none (U73). bd_restore_version restores it. */

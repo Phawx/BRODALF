@@ -50,7 +50,8 @@ static const char *SCHEMA_SQL =
     "  name TEXT NOT NULL UNIQUE,"      /* folder name used on media */
     "  added_ms INTEGER NOT NULL,"
     "  last_scan_ms INTEGER,"
-    "  active INTEGER NOT NULL DEFAULT 1);" /* 0: no longer backed up; its files stay in the catalog */
+    "  active INTEGER NOT NULL DEFAULT 1," /* 0: no longer backed up; its files stay in the catalog */
+    "  stopped_ms INTEGER);"            /* when active last became 0 (sources_stopped); NULL if not known */
     "CREATE TABLE IF NOT EXISTS nodes("
     "  id INTEGER PRIMARY KEY,"
     "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
@@ -67,6 +68,7 @@ static const char *SCHEMA_SQL =
     "  deleted_ack INTEGER NOT NULL DEFAULT 0," /* the user has seen that it was deleted */
     "  left_out INTEGER NOT NULL DEFAULT 0," /* deleted: no, left out by a skip rule, still in its folder */
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
+    "  moved_ms INTEGER,"               /* when moved_from was set (nodes_moved); NULL if not known */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
@@ -763,6 +765,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT list_missing_rev FROM media_catalog LIMIT 0", "ALTER TABLE media_catalog ADD COLUMN list_missing_rev INTEGER"},
         {"SELECT write_refused FROM media LIMIT 0",
          "ALTER TABLE media ADD COLUMN write_refused INTEGER; ALTER TABLE media ADD COLUMN write_refused_ms INTEGER"},
+        /* Before 0.24.0 when a root was stopped and when a file was moved
+         * were not kept (critique 0.23.0, U148, U183). The triggers below
+         * keep them whoever stops the root or finds the move, 0.23.0
+         * included; a stop or move from before the upgrade has no date. */
+        {"SELECT stopped_ms FROM sources LIMIT 0", "ALTER TABLE sources ADD COLUMN stopped_ms INTEGER"},
+        {"SELECT moved_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -790,6 +798,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " WHEN NEW.current_version_id IS NOT NULL"
                      " BEGIN UPDATE versions SET current_seq=(SELECT COALESCE(MAX(current_seq),0)+1 FROM versions"
                      " WHERE node_id=NEW.id) WHERE id=NEW.current_version_id; END;") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
+#define BD_SQL_NOW_MS "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)"
+    if (bd_exec(cat, "CREATE TRIGGER IF NOT EXISTS sources_stopped AFTER UPDATE OF active ON sources"
+                     " WHEN NEW.active IS NOT OLD.active BEGIN UPDATE sources SET stopped_ms=CASE WHEN NEW.active=0"
+                     " THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
+                     "CREATE TRIGGER IF NOT EXISTS nodes_moved AFTER UPDATE OF moved_from ON nodes"
+                     " WHEN NEW.moved_from IS NOT OLD.moved_from BEGIN UPDATE nodes SET moved_ms=CASE WHEN"
+                     " NEW.moved_from IS NOT NULL THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* A drive retired to be replaced (0.5.0, 0.6.0) was taken out of use
      * for good: it is lost or broken now. */

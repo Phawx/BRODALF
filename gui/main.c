@@ -7794,12 +7794,20 @@ static int g_files_active; /* what is selected is a row of the file list, not th
 /* The backup roots no longer backed up, as the tree was last built: their
  * files say so in the file list (U148). */
 static int64_t g_stopped_roots[64];
+static int64_t g_stopped_since[64]; /* when each was stopped; 0 if not known */
 static int g_n_stopped_roots;
 
 static int root_stopped(int64_t source_id)
 {
     for (int i = 0; i < g_n_stopped_roots; i++)
         if (g_stopped_roots[i] == source_id) return 1;
+    return 0;
+}
+
+static int64_t root_stopped_ms(int64_t source_id)
+{
+    for (int i = 0; i < g_n_stopped_roots; i++)
+        if (g_stopped_roots[i] == source_id) return g_stopped_since[i];
     return 0;
 }
 
@@ -7830,8 +7838,10 @@ static void rebuild_tree(void)
     g_root_letters = 0;
     g_n_stopped_roots = 0;
     for (int i = 0; i < l.n; i++)
-        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots))
+        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots)) {
+            g_stopped_since[g_n_stopped_roots] = l.items[i].stopped_ms;
             g_stopped_roots[g_n_stopped_roots++] = l.items[i].source_id;
+        }
     for (int i = 0; i < l.n; i++) {
         const char *p = l.paths[i];
         if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
@@ -9664,6 +9674,11 @@ static void show_detail(void)
                            L"changes.")
                        : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
                            L"changes made since are not backed up."));
+    if (root_stopped_ms(r->source_id)) {
+        wchar_t since[128];
+        format_time_ms(root_stopped_ms(r->source_id), since, COUNT_OF(since));
+        kv_row(g_detail, KV_FACT, T(L"Stopped on"), L"%ls", since); /* U148 */
+    }
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));

@@ -1,0 +1,263 @@
+#!/usr/bin/env python3
+"""Family I of the 0.23.0 full pass (hints, words, translations and docs),
+the command line's side: each block names the finding (Uxx) it checks.
+
+Run as  cli_fixes_023i.py <brodalf-cli> <brodalf-cli-hw> <empty work folder> [Uxx ...]
+(POSIX only). brodalf-cli-hw is brodalf-cli with tests/hw_hook.c: what each
+folder's disk says about itself comes from BRODALF_TEST_HW.
+"""
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+
+CLI = os.path.abspath(sys.argv[1])
+CLI_HW = os.path.abspath(sys.argv[2])
+WORK = os.path.abspath(sys.argv[3])
+FAIL_IO = None  # tests/fail_io.c built, given as --fail=<library>
+ONLY = []  # run only these blocks (U numbers), for working on one
+for a in sys.argv[4:]:
+    if a.startswith("--fail="):
+        FAIL_IO = os.path.abspath(a[7:])
+    else:
+        ONLY.append(a)
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "BRODALF_TEST_HW"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"), HOME=os.path.join(WORK, "home"))
+os.makedirs(ENV["TMPDIR"])
+os.makedirs(ENV["HOME"])
+HW = {}  # folder -> (model, serial, bytes, volume serial, disk now), for brodalf-cli-hw
+
+
+def run(*args, env=None, hw=None, stdin=None):
+    if hw is None:
+        hw = bool(HW)  # a block that says what its disks are runs the hooked build throughout
+    e = dict(ENV)
+    if hw:
+        e["BRODALF_TEST_HW"] = ";".join("%s=%s" % (k, "|".join(str(x) for x in v)) for k, v in HW.items())
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI_HW if hw else CLI] + list(args), cwd=WORK, env=e,
+                       stdin=subprocess.DEVNULL if stdin is None else None, input=stdin,
+                       capture_output=True, text=True, timeout=120)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, hw=None, out=None, err=None, no_out=None, no_err=None, any_=None, no_any=None):
+    rc, o, e = run(*args, env=env, hw=hw)
+    if code is not None and rc != code and not (isinstance(code, tuple) and rc in code):
+        bad("%s: exit %d, expected %s\n%s%s" % (what, rc, code, o, e))
+    for want, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want] if isinstance(want, str) else (want or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+    return o, e
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def want(block):
+    return not ONLY or block in ONLY
+
+
+def fresh(name, files=3):
+    """A folder of its own with a database over a few files: (db, base)."""
+    base = os.path.join(WORK, name)
+    os.makedirs(base)
+    src = os.path.join(base, "src")
+    for i in range(files):
+        write(os.path.join(src, "f%d.txt" % i), ("file %d of %s " % (i, name)) * 200)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, name + ": new", "new", db, src)
+    expect(0, name + ": scan", "scan", db)
+    return db, base
+
+
+def folder(base, name):
+    p = os.path.join(base, name)
+    os.makedirs(p, exist_ok=True)
+    return p
+
+
+def id_file(db_base, drive):
+    """The drive ID file in drive (one database per base)."""
+    top = os.path.join(drive, "BRODALF")
+    for d in os.listdir(top):
+        p = os.path.join(top, d, "BRODALF.media")
+        if os.path.exists(p) or os.path.isdir(os.path.join(top, d)):
+            return p
+    return None
+
+
+def disks(*folders):
+    """Each folder on a disk of its own, with a serial number of its own."""
+    for p in folders:
+        n = 200 + len(HW)
+        HW[p] = ("Test disk", "SN%d" % n, 500000000000, "VS-%04d" % n, "blk:8:%d" % n)
+
+
+def json_out(*args, hw=None):
+    import json
+    rc, o, e = run(*args, "--json", hw=hw)
+    try:
+        return json.loads(o)
+    except ValueError:
+        bad("%s: not JSON\n%s%s" % (args, o, e))
+        return None
+
+
+
+# ---- U18: drives says why two drives on one disk count as one ------------------------------------
+if want("U18"):
+    db, base = fresh("u18")
+    d1, d2 = folder(base, "d1"), folder(base, "d2")
+    disks(os.path.join(base, "src"))
+    HW[d1] = ("Stick", "S1", 64000000000, "V1", "blk:7:16")
+    HW[d2] = ("Stick", "S1", 64000000000, "V2", "blk:7:16")
+    expect(0, "U18: A", "drive", db, d1, "A")
+    expect(0, "U18: B", "drive", db, d2, "B")
+    expect(None, "U18: back up", "backup", db, "A", "B")
+    expect(None, "U18: need points to drives", "need", db, out="drives")
+    expect(0, "U18: drives says why", "drives", db, out='[on the same disk as the drive "A"')
+
+# ---- U136: drives, status and at-risk JSON agree on connected and drive_test ------------------------
+if want("U136"):
+    db, base = fresh("u136")
+    d1 = folder(base, "d1")
+    disks(os.path.join(base, "src"), d1)
+    expect(0, "U136: drive", "drive", db, d1, "Solo")
+    expect(0, "U136: back up", "backup", db, "Solo")
+    dj = json_out("drives", db)
+    sj = json_out("status", db)
+    if dj is not None and sj is not None:
+        d = [x for x in dj if x["label"] == "Solo"][0]
+        s = [x for x in sj if x.get("drive") == "Solo"]
+        if not d.get("connected"):
+            bad("U136: drives --json says not connected: %r" % d)
+        for k in ("drive_test", "same_disk_as", "uncounted_why"):
+            if k not in d:
+                bad("U136: drives --json lacks %s" % k)
+        if s and "drive_test" in s[0] and s[0]["drive_test"] != d.get("drive_test"):
+            bad("U136: drive_test differs: status %r, drives %r" % (s[0]["drive_test"], d.get("drive_test")))
+        if s and s[0].get("connected") != d.get("connected"):
+            bad("U136: connected differs between status and drives")
+    HW.clear()
+
+
+# ---- U48: printed hints run as printed ---------------------------------------------------------
+def hint_words(text, start):
+    """The words of the first line of text holding start, as sh reads them."""
+    for line in text.splitlines():
+        if start in line:
+            try:
+                return shlex.split(line[line.index(start):])
+            except ValueError as e:
+                bad("U48: the hint does not parse in sh: %r (%s)" % (line, e))
+                return []
+    bad("U48: no line with %r in\n%s" % (start, text))
+    return []
+
+
+if want("U48"):
+    db, base = fresh("u48")
+    odd = folder(base, "Clé 日本 🎒")
+    other = folder(base, "dr")
+    disks(os.path.join(base, "src"), odd, other)
+    o, e = expect(0, "U48: setup in an odd folder", "drive", db, odd, "Odd", env={"BRODALF_TEST_FREE": "100000000"})
+    w = hint_words(o + e, "brodalf-cli drive-test")
+    if w and (w[2] != db or w[3] != odd):
+        bad("U48: drive-test hint names %r" % w)
+    # The read-back hint of status names a drive.
+    expect(0, "U48: drive", "drive", db, other, "Other")
+    expect(None, "U48: back up", "backup", db, "Other")
+    o, e = expect(None, "U48: status", "status", db)
+    w = hint_words(o + e, "verify ")
+    if w and (w[1] != db or w[2] != "Other" or w[3] != "--unread"):
+        bad("U48: read-back hint names %r" % w)
+    # A place's limit: the command names the place and a size that takes them.
+    src = os.path.join(base, "src")
+    for i in range(3):
+        write(os.path.join(src, "star", "s%d.txt" % i), "starred %d " % i * 30000)
+    expect(0, "U48: scan", "scan", db)
+    expect(0, "U48: star", "star", db, "src", "star")
+    pl = folder(base, "pl")
+    disks(pl)
+    expect(0, "U48: place", "place", db, pl, "Cloud folder here")
+    expect(0, "U48: limit", "place-limit", db, "Cloud folder here", "200KB")
+    o, e = expect(None, "U48: back up the place", "backup", db, "Cloud folder here")
+    w = hint_words(o + e, "brodalf-cli place-limit")
+    if w:
+        if w[2] != db or w[3] != "Cloud folder here":
+            bad("U48: place-limit hint names %r" % w)
+        expect(0, "U48: the limit printed", *w[1:])
+        o, e = expect(None, "U48: back up again", "backup", db, "Cloud folder here")
+        if "over the" in o + e:
+            bad("U48: the limit printed does not take the files\n" + o + e)
+    # old-versions: the skip command names a root and a file.
+    write(os.path.join(src, "f0.txt"), "changed " * 300)
+    expect(0, "U48: scan the change", "scan", db)
+    expect(None, "U48: back up the change", "backup", db, "Other")
+    o, e = expect(0, "U48: old-versions", "old-versions", db)
+    w = hint_words(o + e, "skip ")
+    if w and (w[1] != db or w[3] != "src" or not w[5].startswith("/")):
+        bad("U48: skip hint names %r" % w)
+    # encrypt-database keeps its name in its refusal.
+    expect(1, "U48: encrypt-database without on/off", "encrypt-database", db, err="encrypt-database", no_err="encrypt-catalog:")
+    expect(1, "U48: encrypt-database with no word", "encrypt-database", db, no_err="encrypt-catalog was given")
+    HW.clear()
+
+# ---- U52: mistakes and a read-only drive are said plainly, with no error report ---------------------
+if want("U52"):
+    db, base = fresh("u52")
+    nowhere = os.path.join(base, "nowhere")
+    for args in (("new", os.path.join(nowhere, "x.brodalf"), os.path.join(base, "src")),
+                 ("export", db, os.path.join(nowhere, "e.csv")),
+                 ("place", db, os.path.join(nowhere, "pl"), "Somewhere in the cloud")):
+        expect(1, "U52: %s in a folder not there" % args[0], *args, any_="not", no_any=["error report", "new issue"])
+    if FAIL_IO:
+        ro = folder(base, "ro")
+        expect(1, "U52: a read-only drive", "drive", db, ro, "RO",
+               env={"LD_PRELOAD": FAIL_IO, "FAIL_OPEN": "*ro/BRODALF", "FAIL_ERRNO": "EROFS"},
+               err="read-only", no_any=["error report", "new issue"])
+
+# ---- U55, U120: drive names --------------------------------------------------------------------
+if want("U55") or want("U120"):
+    db, base = fresh("u55")
+    d = folder(base, "d")
+    expect(0, "U55: drive", "drive", db, d, "Big")
+    expect(1, "U55: empty new name", "drive-rename", db, "Big", "", err="empty")
+    expect(0, "U120: the same name", "drive-rename", db, "Big", "Big", out="already", no_out='renamed "Big" to "Big"')
+    for name in ('Dad $HOME', 'a`id`b', 'say "x"'):
+        expect(1, "U120: name %r refused" % name, "drive-rename", db, "Big", name, err="cannot hold")
+    expect(0, "U120: a name with ' is fine", "drive-rename", db, "Big", "Dad's")
+    o, e = expect(None, "U120: status", "status", db, "Dad's")
+
+# ---- (new blocks above this line) ----
+if failures:
+    print("%d check(s) failed" % len(failures))
+    sys.exit(1)
+print("all checks passed")

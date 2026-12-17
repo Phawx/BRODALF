@@ -4393,11 +4393,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"another drive is already called \"%s\": give this one another name, or rename that one first",
      N_(L"Another drive is already called %ls. Give this one another name, or rename that one first.")},
     {"give the drive a label", N_(L"Give the drive a name.")},
+    {"a drive's name cannot hold \", ` or $ (in a command, a shell reads them): give it another name",
+     N_(L"A drive's name cannot hold \", ` or $. Give it another name.")},
     {"names can only be hidden on an encrypted drive", N_(L"Names can only be hidden on an encrypted drive.")},
     {"enter the passphrase to set up an encrypted drive", N_(L"Enter the passphrase to set up an encrypted drive.")},
     {"set a passphrase to set up an encrypted drive", N_(L"Set a passphrase to set up an encrypted drive.")},
     {"%p is not a drive or folder", N_(L"%ls is not a drive or folder.")},
     {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
+    {"cannot create the BRODALF folder on %p: %e", N_(L"Could not create the BRODALF folder on %ls: %ls.")},
     {"the disk at %p did not confirm that its new drive ID file lasts, so it was not set up; once it is "
      "plugged in again it is known as \"%s\"",
      N_(L"The disk at %ls did not confirm that its new drive ID file lasts, so it was not set up. Once it is "
@@ -4586,6 +4589,8 @@ static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
     {"the file is too big for that disk's file system", N_(L"the file is too big for that disk's file system")},
     {"the path there is too long", N_(L"the path there is too long")},
     {"the disk gave an error", N_(L"the disk gave an error")},
+    {"the folder it goes in is not there: the drive may have been unplugged",
+     N_(L"the folder it goes in is not there: the drive may have been unplugged")},
     {"the system did not say why", N_(L"the system did not say why")},
     {"the system gave error %n", N_(L"the system gave error %ls")},
     {"cannot read the list of files", N_(L"could not read the list of files")},

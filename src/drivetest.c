@@ -410,6 +410,9 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         s = buf ? bd_fail(cat, BD_ERR_IO, "cannot make a folder for the test data on the drive: it may be read-only or "
                                           "write-protected; nothing was tested")
                 : BD_ERR_NOMEM;
+        /* The drive's, not a fault in BRODALF: no error report (full pass
+         * 0.23.0, U52). */
+        if (buf) cat->fail_errno = EROFS;
         bd_rmdir_empty(dir);
         free(dir);
         free(root);
@@ -499,6 +502,7 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
         s = bd_fail(cat, BD_ERR_IO, "the drive took none of the test data: it may be read-only or write-protected; nothing "
                                     "was tested");
+        cat->fail_errno = EROFS;
     } else if (stats->write_failed) {
         bd_logf(log, log_ctx, "the drive refused the test data after %s: it failed the test",
                 size_text(stats->bytes_written, sz, sizeof(sz)));

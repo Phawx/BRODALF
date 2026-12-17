@@ -5,6 +5,7 @@
 
 #include <ctype.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 #include <stdint.h>
 #ifdef _WIN32
@@ -652,6 +653,11 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id)
 /* BD_ERR_EXISTS when another drive or place already has the name. */
 static bd_status name_free(bd_catalog *cat, const char *label, int64_t except_id)
 {
+    /* The commands BRODALF prints put a drive's name in double quotes,
+     * where a shell reads these (full pass 0.23.0, U120). */
+    if (strpbrk(label, "\"`$"))
+        return bd_fail(cat, BD_ERR_INVALID, "a drive's name cannot hold \", ` or $ (in a command, a shell reads them): give it "
+                                             "another name");
     int64_t other = bd_media_named(cat, label, except_id);
     if (!other) return BD_OK;
     sqlite3_stmt *q;
@@ -755,9 +761,12 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
 
     char *dir = bd_media_catalog_dir(cat, root);
     if (!dir || bd_mkdirs(dir) != 0) {
+        /* With its cause: a read-only or full drive is no fault in BRODALF
+         * (full pass 0.23.0, U52). */
+        int e = dir ? errno : ENOMEM;
         free(dir);
         free(path);
-        return bd_fail(cat, BD_ERR_IO, "cannot create the BRODALF folder on %s", root);
+        return bd_fail_io(cat, BD_ERR_IO, e, "cannot create the BRODALF folder on %s", root);
     }
     free(dir);
 

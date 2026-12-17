@@ -266,6 +266,10 @@ int bd_drive_volume_key(const char *root, char *out, size_t cap);
 extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);
 /* Forget the disks of the backup roots read while the catalog was open. */
 void bd_scan_forget_disks(bd_catalog *cat);
+
+/* The folder, relative to root, that a walk error at path names (scan.c;
+ * allocated, NULL when out of memory). */
+char *bd_scan_failed_rel(const char *root, const char *path);
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);

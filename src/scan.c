@@ -2409,6 +2409,27 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
     return c->db_error || c->cancelled ? 1 : 0;
 }
 
+/* The folder, relative to root and with '/', that the walk could not read
+ * at path (a Windows walk adds a search pattern, "\\*"). Every separator
+ * after the root's text is skipped: for a root at the top of a disk ("D:\\",
+ * "/") the walk reports "D:\\Photos\\*" or "//Photos" (U212). Allocated;
+ * NULL when out of memory. */
+char *bd_scan_failed_rel(const char *root, const char *path)
+{
+    size_t rlen = strlen(root);
+    while (rlen > 0 && (root[rlen - 1] == '/' || root[rlen - 1] == '\\')) rlen--;
+    const char *rel = strlen(path) > rlen ? path + rlen : "";
+    while (*rel == '/' || *rel == '\\') rel++;
+    char *copy = bd_strdup(rel);
+    if (!copy) return NULL;
+    for (char *p = copy; *p; p++) if (*p == '\\') *p = '/';
+    size_t n = strlen(copy);
+    if (n >= 2 && strcmp(copy + n - 2, "/*") == 0) copy[n - 2] = '\0'; /* Windows search pattern */
+    else if (n == 1 && copy[0] == '*') copy[0] = '\0';
+    while ((n = strlen(copy)) > 0 && copy[n - 1] == '/') copy[n - 1] = '\0';
+    return copy;
+}
+
 static void scan_error(void *ctx, const char *path, const char *message)
 {
     scan_ctx *c = ctx;
@@ -2416,15 +2437,8 @@ static void scan_error(void *ctx, const char *path, const char *message)
     bd_logf(c->log, c->log_ctx, "cannot read %s: %s", path, message);
 
     /* Remember the relative folder so nothing under it is marked deleted. */
-    size_t rlen = strlen(c->root);
-    while (rlen > 0 && (c->root[rlen - 1] == '/' || c->root[rlen - 1] == '\\')) rlen--;
-    const char *rel = strlen(path) > rlen ? path + rlen + 1 : "";
-    char *copy = bd_strdup(rel);
+    char *copy = bd_scan_failed_rel(c->root, path);
     if (!copy) return;
-    for (char *p = copy; *p; p++) if (*p == '\\') *p = '/';
-    size_t n = strlen(copy);
-    if (n >= 2 && strcmp(copy + n - 2, "/*") == 0) copy[n - 2] = '\0'; /* Windows search pattern */
-    else if (n == 1 && copy[0] == '*') copy[0] = '\0';
     if (c->failed_len == c->failed_cap) {
         size_t cap = c->failed_cap ? c->failed_cap * 2 : 8;
         char **nd = realloc(c->failed_dirs, cap * sizeof(char *));

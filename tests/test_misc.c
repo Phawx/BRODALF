@@ -388,6 +388,35 @@ static void test_walk_error(void)
     bd_catalog_close(u.cat);
 }
 
+/* U212: a root at the top of a disk (D:\ or /): the walk reports the
+ * folder it could not read as D:\\Photos\* or //Photos, and it is
+ * still the folder Photos, so nothing under it is marked deleted. */
+static void test_walk_error_disk_top(void)
+{
+    begin("walk-error-disk-top");
+    static const char *cases[][3] = {
+        {"/", "//Photos", "Photos"},
+        {"/", "//Photos/2024", "Photos/2024"},
+        {"/", "/", ""},
+        {"D:\\", "D:\\\\Photos\\*", "Photos"},
+        {"D:\\", "D:\\\\*", ""},
+        {"D:\\", "D:\\\\Photos\\2024\\*", "Photos/2024"},
+        {"D:\\r", "D:\\r\\sub\\*", "sub"},
+        {"/r", "/r/sub", "sub"},
+        {"/r/", "/r/sub", "sub"},
+        {"/r", "/r", ""},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char *rel = bd_scan_failed_rel(cases[i][0], cases[i][1]);
+        if (!rel || strcmp(rel, cases[i][2]) != 0) {
+            fprintf(stderr, "  root %s, path %s: got \"%s\", expected \"%s\"\n", cases[i][0], cases[i][1],
+                    rel ? rel : "(null)", cases[i][2]);
+            CHECK(0);
+        }
+        free(rel);
+    }
+}
+
 static int count_files(void *ctx, const char *rel, const bd_stat_t *st)
 {
     (*(int *)ctx)++;
@@ -1276,6 +1305,7 @@ int main(int argc, char **argv)
     test_leave_out_space();
     test_csv_paths();
     test_walk_error();
+    test_walk_error_disk_top();
     test_stale_work_files();
 
     remove_tree(top);

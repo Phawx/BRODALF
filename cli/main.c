@@ -6076,6 +6076,17 @@ retry:
             break;
         }
         cat = NULL;
+        /* The database made would not open as the disk there would not
+         * take its lock file (or the like): the destination's failure, and
+         * an older copy fares no better (critique 0.23.0, U210). */
+        if (s != BD_ERR_PASSPHRASE && bd_recover_write_failed()) {
+            if (made) remove_made(dest);
+            if (g_json) J_END();
+            free(f.tries);
+            int we = bd_recover_write_failed();
+            if (we == ENOSPC || we == EROFS || we == EACCES || we == EPERM) return refuse(NULL, bd_open_error());
+            return die(NULL, bd_open_error());
+        }
         /* Said of the copy, not of the file being made from it, which is
          * not there any more. */
         char said[4200], why[4600];
@@ -6292,7 +6303,18 @@ retry:
     int missing = 0;
     bd_list_sources(cat, missing_root_cb, &missing);
     if (missing) fprintf(msg_out(), "point those at where they are now with root-move, or restore them from the drives\n");
-    if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+    if (save_catalog(cat) != BD_OK && g_saved != BD_ERR_NOT_CONFIRMED && bd_catalog_failed_on_disk(cat)) {
+        /* The disk there took the copy but not its first save: the
+         * recovered database is there as the copy was, and a scan once
+         * there is room finishes it (U210). No error report: the disk's. */
+        char m[2400];
+        snprintf(m, sizeof(m), "the recovered database is at %s, but it could not be saved after its scan: %s. Free some room "
+                               "there (or make it writable), then a scan finishes it:  brodalf-cli scan \"%s\"",
+                 dest, bd_catalog_error(cat), dest);
+        close_cat(cat);
+        return refuse(NULL, m);
+    }
+    if (g_saved != BD_OK) return die_save(cat, "cannot save database");
     close_cat(cat);
     return 0;
 }

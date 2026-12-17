@@ -2368,9 +2368,19 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
 /* The errno of the write at the destination that failed in the last
  * bd_catalog_recover; 0 when it was not the destination's write. */
 static int g_recover_write_errno;
+/* That recovery's destination, until the next one. */
+static char g_recover_dest[1024];
+
+static void recover_write_failed(const char *dest_path, int e);
 
 int bd_recover_write_failed(void)
 {
+    /* The database made there would not open, as the disk would not take
+     * its lock file or its first save: the destination's failure too, not
+     * the copy's, and an older copy fares no better (critique 0.23.0,
+     * U210: 8 KB free held the copy but not the lock file). */
+    if (!g_recover_write_errno && g_recover_dest[0] && g_open_errno && strstr(g_open_error, g_recover_dest))
+        recover_write_failed(g_recover_dest, g_open_errno);
     return g_recover_write_errno;
 }
 
@@ -2391,7 +2401,9 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
 {
     g_open_error[0] = '\0';
     g_open_damaged = 0;
+    g_open_errno = 0;
     g_recover_write_errno = 0;
+    snprintf(g_recover_dest, sizeof(g_recover_dest), "%s", dest_path);
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);
@@ -2425,11 +2437,33 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
     }
     /* The folder it goes in may not exist yet. */
     char *dir = bd_strdup(dest_path);
+    int64_t need = -1, free_bytes = -1, total = 0;
     if (dir) {
         char *slash = strrchr(dir, '/'), *back = strrchr(dir, '\\');
         if (back && (!slash || back > slash)) slash = back;
-        if (slash && slash > dir) { *slash = '\0'; bd_mkdirs(dir); }
+        if (slash && slash > dir) { *slash = '\0'; bd_mkdirs(dir); *slash = slash == back ? '\\' : '/'; }
+        /* Its folder, with the separator, as bd_catalog_can_save asks. */
+        if (slash) slash[1] = '\0';
+        else snprintf(dir, strlen(dir) + 1, ".");
+        /* The copy, and its first save beside it with 1 MB to grow (as
+         * bd_catalog_can_save asks): a disk without room for both is said
+         * to be full before anything is written there (U210). */
+        bd_stat_t bst;
+        if (bd_stat(backup_path, &bst) == 0 && bd_disk_space(dir, &total, &free_bytes) == 0 && free_bytes >= 0)
+            need = 2 * bst.size + ((int64_t)1 << 20);
         free(dir);
+    }
+    if (need >= 0 && free_bytes < need) {
+        char a[32], b[32];
+        fclose(in);
+        bd_size_text(need, a, sizeof(a));
+        bd_size_text(free_bytes, b, sizeof(b));
+        g_recover_write_errno = ENOSPC;
+        snprintf(g_open_error, sizeof(g_open_error),
+                 "cannot write the recovered database at %s: it needs about %s free there (the copy, and room to save it), "
+                 "and only %s is. The database copies on the drive are not damaged: recover to a place with room",
+                 dest_path, a, b);
+        return BD_ERR_IO;
     }
     /* Copy under a temporary name and rename at the end, so a half-written
      * catalog never sits at dest_path. */

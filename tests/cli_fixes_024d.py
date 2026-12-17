@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""The command line's side of group D of the 0.24.0 fix check: interruptions,
+full disks and failed writes that the first fixes covered only in part
+(U08, U36, U37, U121, U206, U207, U210, and the core side of U83 and U214).
+
+Run as  cli_fixes_024d.py <brodalf-cli> <brodalf-cli-hw> <empty work folder>
+            --fail=<fail_io.so> --kill=<kill_at_rename.so> [Uxx ...]
+(POSIX only; tests/fail_io.c makes chosen writes fail as on a full or
+read-only disk, or makes a folder a small disk with FULL_DIR/FULL_BYTES;
+tests/kill_at_rename.c kills a run at a rename, as a power cut.) With U
+numbers, only those blocks run.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+CLI = os.path.abspath(sys.argv[1])
+HW = os.path.abspath(sys.argv[2])
+WORK = os.path.abspath(sys.argv[3])
+OPTS = dict(a[2:].split("=", 1) for a in sys.argv[4:] if a.startswith("--") and "=" in a)
+FAIL = os.path.abspath(OPTS["fail"]) if "fail" in OPTS else None
+KILL = os.path.abspath(OPTS["kill"]) if "kill" in OPTS else None
+ONLY = set(a.upper() for a in sys.argv[4:] if not a.startswith("--"))
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "LD_PRELOAD"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"))
+os.makedirs(ENV["TMPDIR"])
+REPORTS = os.path.join(STATE, "reports")
+
+
+def reports():
+    return sorted(os.listdir(REPORTS)) if os.path.isdir(REPORTS) else []
+
+
+def run(*args, env=None, cli=None):
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    p = subprocess.run([cli or CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True,
+                       text=True, timeout=180)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, cli=None, out=None, err=None, no_out=None, no_err=None, any_=None,
+           no_any=None):
+    rc, o, e = run(*args, env=env, cli=cli)
+    if code is not None and rc != code:
+        bad("%s: exit %d, expected %d\n%s%s" % (what, rc, code, o, e))
+    for want_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want_] if isinstance(want_, str) else (want_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+    return o, e
+
+
+def no_report(what, before):
+    if reports() != before:
+        bad("%s: an error report was written: %s" % (what, sorted(set(reports()) - set(before))))
+
+
+def write(path, text, mtime=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+
+
+def setup(name, files, drives=("Red",), scan=True):
+    """A database with one root R holding files (path -> text), scanned, and drives."""
+    base = os.path.join(WORK, name)
+    src = os.path.join(base, "R")
+    os.makedirs(src, exist_ok=True)
+    for rel, text in files.items():
+        write(os.path.join(src, rel), text)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, name + ": new", "new", cat, src)
+    if scan:
+        expect(0, name + ": scan", "scan", cat)
+    paths = []
+    for d in drives:
+        p = os.path.join(base, d)
+        os.makedirs(p)
+        expect(0, name + ": drive " + d, "drive", cat, p, d)
+        paths.append(p)
+    return base, src, cat, paths
+
+
+def fail_env(**kw):
+    e = {"LD_PRELOAD": FAIL}
+    e.update({k: str(v) for k, v in kw.items()})
+    return e
+
+
+def kill_env(at, when="before", skip=0):
+    return {"LD_PRELOAD": KILL, "KILL_AT_RENAME": at, "KILL_AT_RENAME_WHEN": when, "KILL_AT_RENAME_SKIP": str(skip)}
+
+
+def newest_copy(drive):
+    got = sorted(glob.glob(os.path.join(drive, "BRODALF", "*", "catalog-r*.brodalf")))
+    return got[-1] if got else None
+
+
+# ---- U210: recover to a disk with a little room -----------------------------
+if want("U210") and FAIL:
+    files = {"f%02d.txt" % i: "file %d\n" % i * 20 for i in range(40)}
+    base, src, cat, (red,) = setup("u210", files)
+    expect(0, "U210: back up", "backup", cat, red)
+    expect(0, "U210: star a file", "star", cat, "R/f01.txt")
+    expect(0, "U210: back up again", "backup", cat, red)
+    size = os.path.getsize(newest_copy(red))
+    dest = os.path.join(base, "small")
+    lost = ["may all be damaged", "may be damaged", "does not open", "trying an older copy", "lock file"]
+    # Room for the copy, not for its lock file, at several sizes: the
+    # destination is named, the copies are not blamed, nothing is left.
+    for room in (size, size + 2):
+        os.makedirs(dest, exist_ok=True)
+        before = reports()
+        expect(1, "U210: %d bytes, room for the copy only" % room, "recover", red, os.path.join(dest, "rec.brodalf"),
+               env=fail_env(FULL_DIR=dest, FULL_BYTES=room),
+               err=["cannot write the recovered database at", "the disk is full", "are not damaged"], no_any=lost)
+        no_report("U210: %d bytes" % room, before)
+        if os.listdir(dest):
+            bad("U210: %d bytes: left behind %s" % (room, os.listdir(dest)))
+        shutil.rmtree(dest)
+    # Room for the copy and its lock file, not for the first save: the
+    # recovered database is named, with how to finish it.
+    os.makedirs(dest)
+    before = reports()
+    expect(1, "U210: room for the copy, not its first save", "recover", red, os.path.join(dest, "rec.brodalf"),
+           env=fail_env(FULL_DIR=dest, FULL_BYTES=size + 200),
+           err=["the recovered database is at", "could not be saved after its scan", "the disk is full",
+                "a scan finishes it"], no_any=lost + ["An error report"])
+    no_report("U210: first save", before)
+    left = sorted(os.listdir(dest))
+    if left != ["rec.brodalf"]:
+        bad("U210: first save: the folder holds %s, not the recovered database alone" % left)
+    expect(0, "U210: once there is room, the scan finishes it", "scan", os.path.join(dest, "rec.brodalf"))
+    shutil.rmtree(dest)
+    # The disk says how little room it has: refused before anything is
+    # written, with what it needs (brodalf-cli-hw reads the sizes given).
+    os.makedirs(dest)
+    expect(1, "U210: 8 KB free, said first", "recover", red, os.path.join(dest, "rec.brodalf"), cli=HW,
+           env={"BRODALF_TEST_SPACE": "%s=%d" % (dest, 8192)},
+           err=["cannot write the recovered database at", "needs about", "only 8 KB", "are not damaged"], no_any=lost)
+    if os.listdir(dest):
+        bad("U210: 8 KB said first: left behind %s" % os.listdir(dest))
+    # Plenty of room: recovered as before.
+    expect(0, "U210: room enough", "recover", red, os.path.join(dest, "rec.brodalf"), cli=HW,
+           env={"BRODALF_TEST_SPACE": "%s=%d" % (dest, 64 << 20)}, out="recovered the database to")
+
+# ---- end ----------------------------------------------------------------------
+if failures:
+    print("\n%d failure(s)" % len(failures))
+    sys.exit(1)
+print("all passed")

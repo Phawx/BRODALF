@@ -659,6 +659,22 @@ static void usage(void)
     usage_because(NULL);
 }
 
+/* A word given where on or off goes: named, with the choices (fix check
+ * 0.24.0, U123), as drive-test names a wrong step. after says what comes
+ * before it, nothing_too that giving nothing there does something too. */
+static void on_off_because(const char *word, const char *after, const char *nothing_too)
+{
+    char why[600], low[8] = "";
+    const char *guess = NULL;
+    size_t n = strlen(word);
+    for (size_t i = 0; i < n && i + 1 < sizeof(low); i++) low[i] = (char)tolower((unsigned char)word[i]);
+    if (n <= 3 && strncmp(low, "on", 2) == 0) guess = "on";
+    else if (n <= 4 && strncmp(low, "of", 2) == 0) guess = "off";
+    snprintf(why, sizeof(why), "\"%s\" is not on or off%s%s%s: after %s comes on or off%s", word, guess ? " (did you mean " : "",
+             guess ? guess : "", guess ? "?)" : "", after, nothing_too ? nothing_too : "");
+    usage_because(why);
+}
+
 /* ---- JSON output --------------------------------------------------------- */
 
 /* With --json, what a command prints is kept until it ends: done, it is
@@ -8303,7 +8319,7 @@ static int run(int argc, char **argv)
             }
         }
         if (strcmp(cmd, "encrypt-catalog") == 0 && strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0) {
-            usage_because("say on or off");
+            on_off_because(pos[0], "the database", NULL);
             return 1;
         }
         if (extra_words(cmd, pos, npos)) return 1;
@@ -8583,7 +8599,8 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
         if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
-            usage_because(npos < 2 ? "say on or off after the root's name" : "say on or off");
+            if (npos < 2) usage_because("say on or off after the root's name");
+            else on_off_because(pos[1], "the root's name", NULL);
             close_cat(cat);
             return 1;
         }
@@ -9817,7 +9834,8 @@ static int run(int argc, char **argv)
         memset(key, 0, sizeof(key));
     } else if (strcmp(cmd, "encrypt-catalog") == 0) {
         if (npos < 1 || (strcmp(pos[0], "on") != 0 && strcmp(pos[0], "off") != 0)) {
-            usage_because("say on or off");
+            if (npos < 1) usage_because("say on or off");
+            else on_off_because(pos[0], "the database", NULL);
             close_cat(cat);
             return 1;
         }
@@ -10113,7 +10131,8 @@ static int run(int argc, char **argv)
         if (*step) save = 1;
     } else if (strcmp(cmd, "compress") == 0) {
         if (npos < 1 || (npos >= 2 && strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
-            usage();
+            if (npos < 1) usage();
+            else on_off_because(pos[1], "the drive", " (or nothing, to see whether it is on)");
             close_cat(cat);
             return 1;
         }

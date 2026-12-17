@@ -421,6 +421,19 @@ if want("U120"):
     if os.path.exists(flag):
         bad("U120: a hint ran a command in a typed name")
 
+# ---- U123: a wrong word where on or off goes is named -------------------------------------------
+if want("U123"):
+    db, base = fresh("u123", files=1)
+    d = folder(base, "d")
+    expect(0, "U123: drive", "drive", db, d, "Tiny")
+    for args, word, after in ((("compress", db, "Tiny", "maybe"), "maybe", "after the drive comes on or off"),
+                              (("compress", db, "Tiny", "of"), "of", "did you mean off?"),
+                              (("encrypt-database", db, "maybe"), "maybe", "after the database comes on or off"),
+                              (("wait", db, "src", "Onn"), "Onn", "did you mean on?")):
+        expect(1, "U123: %s %s" % (args[0], word), *args, err=['"%s" is not on or off' % word, after],
+               no_err="things after the database")
+    expect(None, "U123: compress with nothing after the drive", "compress", db, "Tiny", out="compression is")
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

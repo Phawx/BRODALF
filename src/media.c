@@ -3587,3 +3587,27 @@ int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t
     sqlite3_finalize(q);
     return n;
 }
+
+bd_status bd_media_note_write(bd_catalog *cat, int64_t media_id, int e)
+{
+    /* Changed only when it changes: an UPDATE that sets the same value
+     * still counts as a change to save. */
+    sqlite3_stmt *q;
+    int was = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(write_refused,0) FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "read the drive's last write");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) was = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    if (was == e && !e) return BD_OK;
+    if (sqlite3_prepare_v2(cat->db, "UPDATE media SET write_refused=?, write_refused_ms=? WHERE id=?", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "note the drive's last write");
+    if (e) {
+        sqlite3_bind_int(q, 1, e);
+        sqlite3_bind_int64(q, 2, bd_now_ms());
+    }
+    sqlite3_bind_int64(q, 3, media_id);
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "note the drive's last write");
+}

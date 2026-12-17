@@ -1,5 +1,6 @@
 /* Storage on a drive or folder: plain file operations under
  * <root>/BRODALF/<catalog uuid>. */
+#include <errno.h>
 #include "store.h"
 
 #include <stdlib.h>
@@ -69,8 +70,16 @@ static char *l_staging_path(bd_store *s, const char *rel)
 {
     char *p = full(s, rel);
     if (p && ensure_parent(s, p) != 0) {
-        snprintf(s->err, sizeof(s->err), "cannot create the folder for %s", p);
+        /* Why, as the system said: the backup keeps a read-only drive
+         * with the drive (critique 0.23.0, U160). errno is kept. */
+        int e = errno;
+        char why[128];
+        if (bd_io_on_disk(e))
+            snprintf(s->err, sizeof(s->err), "cannot create the folder for %s: %s", p, bd_io_words(e, why, sizeof(why)));
+        else
+            snprintf(s->err, sizeof(s->err), "cannot create the folder for %s", p);
         free(p);
+        errno = e;
         return NULL;
     }
     return p;

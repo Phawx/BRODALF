@@ -1382,18 +1382,19 @@ bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
     /* Over nothing on a volume that needs a check (bd_needs_check). */
     FILE *out = bd_needs_check(dest) == 1 ? bd_fopen_new(dest) : bd_fopen(dest, "wb");
     if (!out) {
+        int e = errno;
         fclose(in);
-        return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+        return bd_fail_io(cat, BD_ERR_IO, e, "cannot write %s", dest);
     }
     size_t cap = (size_t)1 << 20;
     unsigned char *buf = malloc(cap);
     bd_status s = buf ? BD_OK : bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     size_t n;
     while (s == BD_OK && (n = fread(buf, 1, cap, in)) > 0)
-        if (fwrite(buf, 1, n, out) != n) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+        if (fwrite(buf, 1, n, out) != n) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", dest);
     if (s == BD_OK && ferror(in)) s = bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
-    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail(cat, BD_ERR_IO, "cannot flush %s to disk", dest);
-    if (fclose(out) != 0 && s == BD_OK) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
+    if (s == BD_OK && bd_fsync(out) != 0) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot flush %s to disk", dest);
+    if (fclose(out) != 0 && s == BD_OK) s = bd_fail_io(cat, BD_ERR_IO, errno, "cannot write %s", dest);
     fclose(in);
     free(buf);
     if (s != BD_OK) bd_remove(dest);

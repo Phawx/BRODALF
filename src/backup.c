@@ -1376,7 +1376,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         free(p->local_tmp);
         p->local_tmp = NULL;
         p->tmp_rel = temp_name(p->dest_rel, i);
-        if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) break;
+        errno = 0;
+        if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) {
+            open_err = errno;
+            break;
+        }
         errno = 0;
         p->out = bd_fopen_new(p->local_tmp);
         /* Kept apart: the look at whether the file there is a leftover
@@ -1399,6 +1403,9 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         char wb[64];
         const char *why = copy_fail_why(store, open_err == EEXIST ? 0 : open_err, wb, sizeof(wb));
         bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, why[0] ? ": " : "", why);
+        /* Kept for the drive, unless something is written there after all
+         * (critique 0.23.0, U160). */
+        if (open_err == EROFS || open_err == EACCES || open_err == EPERM) stats->drive_read_only = open_err;
         goto drop;
     }
     return 1;
@@ -1850,6 +1857,30 @@ typedef struct {
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
     int no_room;         /* at the start its free space was no more than what is kept free on it: nothing fits */
 } backup_dest;
+
+/* Why the database could not be copied to a drive, when it was the
+ * drive's doing: the errno the write met (ENOSPC, EROFS, EACCES, EPERM),
+ * or ENOSPC when the drive has less room left than the copy takes; 0 when
+ * it was not the drive (critique 0.23.0, U62). */
+static int catalog_copy_why(bd_catalog *cat, backup_dest *d)
+{
+    int e = bd_catalog_failed_on_disk(cat);
+    if (e == ENOSPC || e == EROFS || e == EACCES || e == EPERM) return e;
+#ifdef EDQUOT
+    if (e == EDQUOT) return ENOSPC;
+#endif
+    /* The drive's store is closed by now: its folder, if it is plugged in. */
+    int64_t total = 0, free_bytes = -1;
+    bd_stat_t st;
+    char *root = bd_connected_root(cat, d->media_id);
+    if (root && bd_disk_space(root, &total, &free_bytes) == 0 && free_bytes >= 0 && bd_stat(cat->path, &st) == 0 &&
+        free_bytes < st.size + 1024 * 1024)
+        e = ENOSPC;
+    else
+        e = 0;
+    free(root);
+    return e;
+}
 
 /* temp_waiting for a drive: the copies in its group not yet flushed. */
 static int dest_temp_waiting(const void *ctx, const char *path)
@@ -2621,6 +2652,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         bd_catalog_error(cat));
         } else {
             stats[k].catalog_copy_failed = 1;
+            stats[k].catalog_copy_errno = catalog_copy_why(cat, d);
             if (n > 1)
                 bd_logf(log, log_ctx, "the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %s",
                         d->label, bd_catalog_error(cat));
@@ -2630,6 +2662,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* Damaged inside: backing up again does not help, recovering does. */
             if (bd_catalog_check_sound(cat) != BD_OK) stats[k].catalog_damaged = 1;
         }
+        /* What the drive refused, kept with it for status, drives and need,
+         * or cleared once a write there worked (critique 0.23.0, U62, U160). */
+        if (stats[k].files_copied > 0 || !stats[k].catalog_copy_failed) stats[k].drive_read_only = 0;
+        else if (stats[k].catalog_copy_errno == EROFS || stats[k].catalog_copy_errno == EACCES ||
+                 stats[k].catalog_copy_errno == EPERM)
+            stats[k].drive_read_only = stats[k].catalog_copy_errno;
+        bd_media_note_write(cat, d->media_id,
+                            stats[k].drive_read_only ? stats[k].drive_read_only
+                            : stats[k].catalog_copy_failed ? stats[k].catalog_copy_errno
+                                                           : 0);
         stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
         bd_log_long_paths(log, log_ctx, stats[k].long_paths, n > 1 ? d->label : NULL);
         int64_t rev = 0;

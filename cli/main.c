@@ -3563,7 +3563,17 @@ static void risk_help_json(const char *key, const bd_risk_help *h)
     j_int("bytes", h->bytes);
     j_int("free_bytes", h->free_bytes);
     j_bool("fits", h->fits);
+    j_bool("read_only_at_last_backup", h->write_refused != 0);
     J_END();
+}
+
+/* A drive that would help but was read-only at its last backup, for need
+ * to name when it suggests no other (critique 0.23.0, U160). */
+static int refused_help_cb(void *ctx, const bd_risk_help *h)
+{
+    if (!h->write_refused) return 0;
+    snprintf(ctx, 256, "%s", h->label ? h->label : "");
+    return 1;
 }
 
 static int print_risk_help(void *ctx, const bd_risk_help *h)
@@ -3588,6 +3598,19 @@ static int print_risk_help(void *ctx, const bd_risk_help *h)
                      room_s, keep_s);
         else
             snprintf(part, sizeof(part), ", not enough room for all of it, so the rest needs another or a bigger drive");
+    }
+    if (h->write_refused) {
+        /* Not a place with room: the last backup could write nothing there
+         * (critique 0.23.0, U160). */
+        char when[32] = "";
+        format_day(h->write_refused_ms, when, sizeof(when));
+        when[10] = '\0';
+        printf("  %s%s%s%s: would help %lld %s (%s), but it was %s at its last backup (%s): make it writable, then back "
+               "up to it%s\n",
+               h->label, h->location[0] ? " (kept in " : "", h->location, h->location[0] ? ")" : "", (long long)h->files,
+               h->files == 1 ? "file" : "files", size, h->write_refused == EROFS ? "read-only" : "not writable", when,
+               h->connected ? "  [connected]" : "");
+        return 0;
     }
     printf("  %s%s%s%s: would help %lld %s (%s), %s free%s%s%s\n", h->label, h->location[0] ? " (kept in " : "", h->location,
            h->location[0] ? ")" : "", (long long)h->files, h->files == 1 ? "file" : "files", size, free_s,
@@ -3816,6 +3839,23 @@ static int print_drive(void *ctx, const bd_media_info *m)
         when[10] = '\0';
         printf("  read back: the copy read back longest ago was read back %s%s\n", when,
                m->check_due && m->copies_unread == 0 ? "  (a check is due)" : "");
+    }
+    /* What its last backup could not write there (critique 0.23.0, U62,
+     * U160, U206), as status says it. */
+    bd_media_status ws;
+    if (cat && bd_media_status_get(cat, m->media_id, &ws) == BD_OK) {
+        char when[32] = "";
+        format_day(ws.write_refused_ms, when, sizeof(when));
+        when[10] = '\0';
+        if (ws.write_refused == ENOSPC && ws.catalog_failed_ms)
+            printf("  problem:   full at its last backup (%s): the database could not be copied to it; free some space on it\n",
+                   when);
+        else if (ws.write_refused && ws.write_refused != ENOSPC)
+            printf("  problem:   %s at its last backup (%s): nothing could be written to it; make it writable\n",
+                   ws.write_refused == EROFS ? "read-only" : "no permission to write", when);
+        if (ws.list_missing_rev && !ws.catalog_failed_ms)
+            printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
+                   (long long)ws.list_missing_rev);
     }
     const bd_drive_hw *h = m->hw;
     if (h) {
@@ -4259,6 +4299,12 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_revision", st.catalog_revision);
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
+        j_int("list_missing_revision", st.list_missing_rev);
+        j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
+                                    : st.write_refused == EROFS ? "read_only"
+                                    : st.write_refused          ? "no_permission"
+                                                                : "");
+        j_int("last_write_refused_ms", st.write_refused_ms);
         j_int("uncounted", m->uncounted);
         j_str("drive_test", drive_test_name(m->drive_test));
         own_json(sc->cat, m->media_id);
@@ -4319,10 +4365,26 @@ static int print_status(void *ctx, const bd_media_info *m)
         puts("  database copy: none known");
     }
     print_own(sc->cat, m, 15);
-    if (st.catalog_failed_ms) {
+    if (st.write_refused == EROFS || st.write_refused == EACCES || st.write_refused == EPERM) {
+        /* Kept with the drive until a write there works (critique 0.23.0, U160). */
+        print_when(st.write_refused == EROFS ? "  problems:      it was read-only at its last backup ("
+                                             : "  problems:      it gave no permission to write at its last backup (",
+                   st.write_refused_ms);
+        printf("): nothing could be written to it.\n"
+               "                 Make it writable (a write-protect switch, or the disk's settings), then back up to it\n");
+    } else if (st.write_refused == ENOSPC && st.catalog_failed_ms) {
+        print_when("  problems:      it was full at its last backup (", st.write_refused_ms);
+        printf("): the database could not be copied to it, so no copy there\n"
+               "                 knows what that backup copied. Free some space on it, then back up to it\n");
+    } else if (st.catalog_failed_ms) {
         print_when("  problems:      the database could not be copied to it ", st.catalog_failed_ms);
         printf(", so no copy there knows what that backup copied\n");
     }
+    if (st.list_missing_rev && !st.catalog_failed_ms)
+        /* Critique 0.23.0, U206: what someone with the drive alone reads. */
+        printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
+               "                 copy (revision %lld), so the list there is an older one: back up to it again to write one\n",
+               (long long)st.list_missing_rev);
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
@@ -5214,6 +5276,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
         j_int("roots_left_out", bs->roots_left_out);
         j_int("catalog_revision", bs->catalog_revision);
         j_bool("catalog_copy_failed", bs->catalog_copy_failed);
+        j_str("catalog_copy_why", bs->catalog_copy_errno == ENOSPC  ? "full"
+                                  : bs->catalog_copy_errno == EROFS ? "read_only"
+                                  : bs->catalog_copy_errno          ? "no_permission"
+                                                                    : "");
+        j_bool("drive_read_only", bs->drive_read_only != 0);
         j_bool("newest_list_failed", bs->newest_list_failed);
         j_bool("catalog_damaged", bs->catalog_damaged);
         j_int("long_paths", bs->long_paths);
@@ -5308,6 +5375,18 @@ static void print_backup_result(bd_catalog *cat, const char *label, const bd_bac
     if (bs->catalog_damaged)
         printf("the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
                "they were. Recover it from a drive: brodalf-cli recover <drive> <new database>\n");
+    else if (bs->catalog_copy_failed && bs->catalog_copy_errno == ENOSPC)
+        /* The drive's doing, said as such: the database on the PC is fine
+         * (critique 0.23.0, U62). */
+        printf("the database could not be copied to %s%s%s: it is full. The database on this PC is fine; the copy there misses "
+               "this backup until there is room: free some space on it (or set up a bigger drive), then back up to it again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "");
+    else if (bs->catalog_copy_failed && bs->catalog_copy_errno)
+        printf("the database could not be copied to %s%s%s: %s. The database on this PC is fine; the copy there misses this "
+               "backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then "
+               "back up to it again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "",
+               bs->catalog_copy_errno == EROFS ? "it is read-only" : "there is no permission to write there");
     else if (bs->catalog_copy_failed)
         printf("the database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                "back up to it again to put one there\n");
@@ -8932,7 +9011,13 @@ static int run(int argc, char **argv)
                      * explain (critique 0.21.0, 35). */
                     media_count mc = {0, 0};
                     bd_list_media(cat, media_count_cb, &mc);
-                    if (!mc.drives)
+                    char ro[256] = "";
+                    bd_list_risk_help(cat, refused_help_cb, ro);
+                    if (ro[0])
+                        printf(CATF("\"%s\" would help, but it was read-only at its last backup: make it writable (a write-protect "
+                                    "switch, or the disk's settings), then back up to it:\n  brodalf-cli backup <database> \"%s\"\n"),
+                               ro, ro);
+                    else if (!mc.drives)
                         puts(CATT("you have no backup drive yet: set one up, on another disk than your files\n"
                                   "  brodalf-cli drive <database> <drive folder> <name>"));
                     else

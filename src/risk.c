@@ -2,6 +2,7 @@
  * each full set of backups, and the files that fall short. */
 #include "internal.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -341,7 +342,9 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
                            FILES_CTE "SELECT m.id, m.label, m.kind, COALESCE(m.location,''),"
                                      " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
                                      " COUNT(*), COALESCE(SUM(r.size),0), m.free_bytes, COALESCE(m.total_bytes,0),"
-                                     " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id)"
+                                     " (SELECT MAX(l.at_ms) FROM space_log l WHERE l.media_id=m.id),"
+                                     " CASE WHEN m.write_refused IN (?11,?12,?13) THEN m.write_refused ELSE 0 END,"
+                                     " COALESCE(m.write_refused_ms,0)"
                                      " FROM media m JOIN r"
                                      " WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0 AND r.oo=0"
                                      " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
@@ -355,6 +358,9 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drive helps");
     bind_target(q, &t, 0);
+    sqlite3_bind_int(q, 11, EROFS);
+    sqlite3_bind_int(q, 12, EACCES);
+    sqlite3_bind_int(q, 13, EPERM);
     int64_t reserve = bd_reserve_bytes(cat);
     while (sqlite3_step(q) == SQLITE_ROW) {
         bd_risk_help h;
@@ -369,6 +375,8 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
         h.free_bytes = sqlite3_column_type(q, 7) == SQLITE_NULL ? -1 : sqlite3_column_int64(q, 7);
         h.space_ms = sqlite3_column_type(q, 9) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 9);
         h.fits = h.free_bytes >= 0 && h.bytes + reserve <= h.free_bytes;
+        h.write_refused = sqlite3_column_int(q, 10);
+        h.write_refused_ms = sqlite3_column_int64(q, 11);
         /* A drive with no more free space than is kept free on it takes
          * nothing: it is no help (UX review 2). */
         if (reserve > 0 && h.free_bytes >= 0 && h.free_bytes <= reserve) continue;
@@ -402,6 +410,9 @@ static int take_suggestion(suggest_ctx *s, const bd_risk_help *h)
 static int suggest_cb(void *ctx, const bd_risk_help *h)
 {
     suggest_ctx *s = ctx;
+    /* Not a drive the last backup found read-only: backing up to it fails
+     * the same way until it is made writable (critique 0.23.0, U160). */
+    if (h->write_refused) return 0;
     if (s->have && s->best.fits) return 1;
     if (h->fits) return take_suggestion(s, h);
     if (!s->have || h->free_bytes > s->best.free_bytes) take_suggestion(s, h);

@@ -1138,6 +1138,13 @@ typedef struct {
      * copied, a problem to show as a failed file is. */
     int64_t catalog_revision;
     int catalog_copy_failed;
+    /* With catalog_copy_failed: why, when it was the drive's: ENOSPC (no
+     * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
+     * The database on the PC is as it was (critique 0.23.0, U62). */
+    int catalog_copy_errno;
+    /* The drive took no file and no copy of the database: it is read-only
+     * or gives no permission to write (EROFS, EACCES, EPERM); 0 else (U160). */
+    int drive_read_only;
     /* Good copies on the drive, of this backup and earlier ones, whose full
      * path there is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
@@ -1399,6 +1406,12 @@ int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id);
  * since 1970): after a backup cut short, 0 says none of what it copied
  * was recorded. -1 if it cannot be told. */
 int64_t bd_media_copies_written_since(bd_catalog *cat, int64_t media_id, int64_t since_ms);
+
+/* What the last backup to a drive found when it wrote there: e is the
+ * errno of a write the drive refused (ENOSPC, EROFS, EACCES, EPERM), kept
+ * with the drive (bd_media_status.write_refused); 0, a write worked, clears
+ * it (critique 0.23.0, U62, U160). */
+bd_status bd_media_note_write(bd_catalog *cat, int64_t media_id, int e);
 
 /* The newest copy of the database on a connected drive, next to the open
  * database. Read from the names and file times of the copies there; a copy
@@ -2176,6 +2189,15 @@ typedef struct {
     int64_t catalog_written_ms;
     int64_t catalog_failed_ms;
     int64_t catalog_failed_revision;
+    /* The revision since which the list of newest copies on it is missing
+     * or behind (its write failed, or was cut short); 0 when the list there
+     * is the newest (critique 0.23.0, U206). */
+    int64_t list_missing_rev;
+    /* Why the last backup to it could write nothing, or not the database's
+     * copy: ENOSPC (full), EROFS (read-only), EACCES or EPERM (no
+     * permission); 0 when a write there worked since. And when (U62, U160). */
+    int write_refused;
+    int64_t write_refused_ms;
     /* Of copies_bad: the copies marked missing when the drive was set up
      * again as wiped (bd_media_erased), and not checked since; the next
      * backup puts those files on it again. */
@@ -2415,6 +2437,11 @@ typedef struct {
     int64_t free_bytes;    /* as last read, -1 if never */
     int64_t space_ms;      /* when */
     int fits;              /* all of bytes fits in that free space */
+    /* The last backup to it found it read-only, or with no permission to
+     * write (EROFS, EACCES, EPERM), and when; 0 when a write worked since.
+     * bd_suggest_drive passes over it (critique 0.23.0, U160). */
+    int write_refused;
+    int64_t write_refused_ms;
 } bd_risk_help;
 
 typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);

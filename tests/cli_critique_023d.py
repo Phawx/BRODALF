@@ -213,6 +213,56 @@ if want("U155"):
            when="after")
     expect(0, "U155: run again", "encrypt-database", c155, "on", env=P, any_="Earlier copies of the database")
 
+# ---- U160, U62: a drive that refuses writes, kept with the drive -----------------
+# The files must be on another disk than the drive for need to count it:
+# /dev/shm where it is its own file system.
+SHM = None
+if os.path.isdir("/dev/shm") and os.stat("/dev/shm").st_dev != os.stat(WORK).st_dev:
+    import tempfile
+    SHM = tempfile.mkdtemp(prefix="brodalf-023d-", dir="/dev/shm")
+if (want("U160") or want("U62")) and not SHM:
+    print("U160, U62: skipped, /dev/shm is not a file system of its own here")
+elif want("U160") or want("U62"):
+    for i in range(3):
+        write(os.path.join(SHM, "docs", "f%d.txt" % i), ("shm %d " % i) * 300)
+    c160 = os.path.join(WORK, "u160.brodalf")
+    d160 = os.path.join(WORK, "u160-Kite")
+    os.makedirs(d160)
+    expect(0, "U160: new", "new", c160, SHM)
+    expect(0, "U160: scan", "scan", c160)
+    expect(0, "U160: drive", "drive", c160, d160, "Kite")
+    ro = failing("*/u160-Kite/", "EROFS")
+    before = reports()
+    expect(2, "U160: backup to a read-only drive", "backup", c160, "Kite", env=ro,
+           out=["it is read-only", "The database on this PC is fine"], no_any="error report")
+    o, e = expect(2, "U160: need", "need", c160, out="read-only at its last backup", no_out="room for all of it")
+    expect(0, "U160: status", "status", c160, "Kite", out="read-only at its last backup")
+    expect(0, "U160: drives", "drives", c160, out="read-only at its last backup")
+    o, _ = expect(2, "U160: need --json", "need", c160, "--json")
+    # A write that works clears it.
+    expect(0, "U160: backup, writable again", "backup", c160, "Kite")
+    expect(0, "U160: status after", "status", c160, "Kite", no_out="read-only")
+    # U62: the database copy fails for want of room on the drive.
+    write(os.path.join(SHM, "docs", "new.txt"), "new " * 300)
+    expect(2, "U62: backup, drive full for the database", "backup", c160, "Kite", "--scan",
+           env=failing("*/catalog-r", "ENOSPC"), out=["Kite", "it is full", "The database on this PC is fine",
+                                                         "free some space on it"], no_any="error report")
+    expect(0, "U62: status", "status", c160, "Kite", out=["full at its last backup", "Free some space on it"])
+    if reports() != before:
+        bad("U160, U62: an error report was saved for a drive's refusal")
+    shutil.rmtree(SHM, ignore_errors=True)
+
+# ---- U206: a list of newest copies not written stays said until one is -----------
+if want("U206"):
+    src206, c206, (d206,) = new_db("u206", drives=("Wasp",))
+    write(os.path.join(src206, "docs", "new.txt"), "new " * 300)
+    expect(2, "U206: backup, the list refused", "backup", c206, "Wasp", "--scan", env=failing("*newest-copies", "EIO"),
+           out="list of where each file's newest copy is")
+    expect(0, "U206: status names the list", "status", c206, "Wasp", out="list of where each file's newest copy is")
+    expect(0, "U206: drives names the list", "drives", c206, out="list of newest copies misses")
+    expect(0, "U206: the next backup", "backup", c206, "Wasp")
+    expect(0, "U206: status after", "status", c206, "Wasp", no_out="list of where each file's newest copy is")
+
 # ---- end ---------------------------------------------------------------------------
 if failures:
     print("%d failure(s)" % len(failures))

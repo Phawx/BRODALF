@@ -30,6 +30,7 @@
 #include <winioctl.h>
 #include <cfgmgr32.h>
 #include <stdarg.h>
+#include <errno.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -5314,8 +5315,17 @@ static bd_status run_backup_many(job *j)
                  bs[i].files_no_room ? T(L", some did not fit") : L"");
         post_text(WM_APP_LOG, line);
         if (bs[i].catalog_copy_failed) {
-            swprintf(line, 700, T(L"%ls: the database could not be copied to it, so no copy of it there knows what this backup copied. "
-                                  L"Back up to it again to put one there."), name);
+            /* The drive's doing, named: the database on the PC is fine
+             * (critique 0.23.0, U62, U160). */
+            if (bs[i].catalog_copy_errno == ENOSPC)
+                swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
+                                      L"on this PC is fine. Free some space on it, then back up to it again."), name);
+            else if (bs[i].catalog_copy_errno)
+                swprintf(line, 700, T(L"%ls cannot be written (it is read-only, or gives no permission), so the database could not be copied to "
+                                      L"it. The database on this PC is fine. Make it writable, then back up to it again."), name);
+            else
+                swprintf(line, 700, T(L"%ls: the database could not be copied to it, so no copy of it there knows what this backup copied. "
+                                      L"Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
         if (bs[i].newest_list_failed) {
@@ -5684,6 +5694,12 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.catalog_damaged)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
+            else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
+                say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
+                         L"database on this PC is fine. Free some space on the drive, then back up to it again."));
+            else if (bs.catalog_copy_failed && bs.catalog_copy_errno)
+                say(j, T(L" The drive cannot be written (it is read-only, or gives no permission), so the database could not be copied "
+                         L"to it. The database on this PC is fine. Make it writable, then back up to it again."));
             else if (bs.catalog_copy_failed)
                 say(j, T(L" The database could not be copied to the drive, so no copy of it there knows what this backup copied: "
                          L"back up to it again to put one there."));
@@ -9528,10 +9544,24 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_time_ms(ms.catalog_written_ms, when, 64);
         wadd(t, T(L"%ls    Database copy on it: version %lld, written %ls\r\n"), indent, (long long)ms.catalog_revision, when);
     }
-    if (ms.catalog_failed_ms) {
+    /* What its last backup could not write there (critique 0.23.0, U62,
+     * U160, U206). */
+    if (ms.write_refused && ms.write_refused != ENOSPC) {
+        format_time_ms(ms.write_refused_ms, when, 64);
+        wadd(t, ms.write_refused == EROFS ? T(L"%ls    It was read-only at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n")
+                                          : T(L"%ls    It gave no permission to write at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n"),
+             indent, when);
+    } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
+        format_time_ms(ms.catalog_failed_ms, when, 64);
+        wadd(t, T(L"%ls    It was full at its last backup (%ls), so the database could not be copied to it. Free some space on it, then back up to it\r\n"),
+             indent, when);
+    } else if (ms.catalog_failed_ms) {
         format_time_ms(ms.catalog_failed_ms, when, 64);
         wadd(t, T(L"%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"), indent, when);
     }
+    if (ms.list_missing_rev && !ms.catalog_failed_ms)
+        wadd(t, T(L"%ls    Its list of where each file's newest copy is misses version %lld of the database: back up to it again to write one\r\n"),
+             indent, (long long)ms.list_missing_rev);
 }
 
 /* What the copies of the database and BRODALF's other own files take on a
@@ -9733,10 +9763,26 @@ static void drive_form(HWND lv, const drive_snap *d)
                 kv_row(lv, KV_FACT, T(L"Database copy"), T(L"Version %lld of the database, written %ls"), (long long)ms.catalog_revision, when);
             } else
                 kv_row(lv, KV_FACT, T(L"Database copy"), L"%ls", T(L"None known: the next backup to it puts one there"));
-            if (ms.catalog_failed_ms) {
+            if (ms.write_refused && ms.write_refused != ENOSPC) {
+                /* Critique 0.23.0, U160. */
+                format_time_ms(ms.write_refused_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Last backup"),
+                       ms.write_refused == EROFS ? T(L"%ls: it was read-only, so nothing could be written to it. Make it writable, then back up to it")
+                                                 : T(L"%ls: it gave no permission to write, so nothing could be written to it. Make it writable, then back up to it"),
+                       when);
+            } else if (ms.catalog_failed_ms && ms.write_refused == ENOSPC) {
+                /* Critique 0.23.0, U62. */
+                format_time_ms(ms.catalog_failed_ms, when, 64);
+                kv_row(lv, KV_FACT, T(L"Database copy failed"),
+                       T(L"%ls: the drive was full. The database on this PC is fine. Free some space on it, then back up to it"), when);
+            } else if (ms.catalog_failed_ms) {
                 format_time_ms(ms.catalog_failed_ms, when, 64);
                 kv_row(lv, KV_FACT, T(L"Database copy failed"), T(L"%ls: back up to it again to put one there"), when);
             }
+            if (ms.list_missing_rev && !ms.catalog_failed_ms)
+                /* Critique 0.23.0, U206. */
+                kv_row(lv, KV_FACT, T(L"List of newest copies"),
+                       T(L"Misses version %lld of the database: back up to it again to write one"), (long long)ms.list_missing_rev);
         }
     }
 

@@ -25776,6 +25776,18 @@ static void cut_check(void)
         bd_applog("a job was cut short: %s (%s, started %lld)", u ? u : "", c.kind, (long long)c.started_ms);
         free(u);
     }
+    /* The half-written files the restore left where it wrote: BRODALF's
+     * own, removed (critique 0.23.0, U156). */
+    if (g_cut.kind == CUT_RESTORE && c.detail[0] && !bd_catalog_read_only(g_cat)) {
+        int64_t n = 0, bytes = 0;
+        if (bd_restore_leftovers(g_cat, c.detail, 1, &n, &bytes) == BD_OK && n > 0) {
+            swprintf(line, 2000,
+                     TN(n, L"Removed %lld half-written file the restore left in %ls (ending in .brodalf-tmp, BRODALF's own).",
+                        L"Removed %lld half-written files the restore left in %ls (ending in .brodalf-tmp, BRODALF's own)."),
+                     (long long)n, g_cut.where);
+            log_append(line);
+        }
+    }
     bd_catalog_job_cut_seen(g_cat);
 }
 

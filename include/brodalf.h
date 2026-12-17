@@ -1665,6 +1665,13 @@ typedef struct {
 
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
+/* The half-written files a restore cut short left in folder (the folder
+ * of a cut restore, bd_job_cut.detail): BRODALF's own temp files, named
+ * <file>.brodalf-tmp after a file this database knows. Counted, or removed
+ * with remove; *n and *bytes: how many and their size. A folder that is
+ * not there: none. */
+bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, int64_t *n, int64_t *bytes);
+
 
 /* Restore one version of a file (from the file's details) into
  * dest_folder, under the file's own name. Never overwrites, as above. */

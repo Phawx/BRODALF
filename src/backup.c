@@ -4222,6 +4222,109 @@ static bd_status restore_cannot_write(bd_catalog *cat, const char *where, int e)
                    dest_error_text(e, buf, sizeof(buf)));
 }
 
+/* The half-written files a restore cut short (a power cut, a kill) left in
+ * the folder it wrote to: named as the restore names them,
+ * <file>.brodalf-tmp or <file>.<n>.brodalf-tmp, where <file> is the name of
+ * a file this database knows and the temp name itself is not one
+ * (critique 0.23.0, U156). Only BRODALF's own temp files (owner's answer
+ * 67). */
+typedef struct {
+    char **rel, **base;
+    size_t n, cap;
+} restore_left;
+
+static int restore_left_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    restore_left *l = ctx;
+    size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
+    if (st->is_dir || !st->is_file || st->is_link || n <= m || strcmp(rel + n - m, BD_TMP_MARKER) != 0) return 0;
+    const char *name = bd_rel_basename(rel);
+    size_t bl = strlen(name) - m;
+    /* <file>.<n>: the n-th name tried. */
+    size_t k = bl;
+    while (k > 0 && name[k - 1] >= '0' && name[k - 1] <= '9') k--;
+    if (k < bl && k > 1 && name[k - 1] == '.') bl = k - 1;
+    if (!bl) return 0;
+    if (l->n == l->cap) {
+        size_t cap = l->cap ? l->cap * 2 : 64;
+        char **r = realloc(l->rel, cap * sizeof(*r)), **b = r ? realloc(l->base, cap * sizeof(*b)) : NULL;
+        if (r) l->rel = r;
+        if (!b) return 1;
+        l->base = b;
+        l->cap = cap;
+    }
+    l->rel[l->n] = bd_strdup(rel);
+    l->base[l->n] = bd_sprintf("%.*s", (int)bl, name);
+    if (!l->rel[l->n] || !l->base[l->n]) {
+        free(l->rel[l->n]);
+        free(l->base[l->n]);
+        return 1;
+    }
+    l->n++;
+    return 0;
+}
+
+bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, int64_t *n, int64_t *bytes)
+{
+    if (n) *n = 0;
+    if (bytes) *bytes = 0;
+    bd_stat_t st;
+    if (!folder || !folder[0] || bd_stat(folder, &st) != 0 || !st.is_dir) return BD_OK;
+    restore_left l = {0};
+    bd_walk(folder, restore_left_cb, NULL, &l);
+    bd_status s = BD_OK;
+    if (l.n) {
+        sqlite3_stmt *ins = NULL, *q = NULL;
+        if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS restore_left(name TEXT PRIMARY KEY, known INTEGER NOT NULL DEFAULT 0);"
+                         "DELETE FROM temp.restore_left") != 0 ||
+            sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.restore_left(name) VALUES (?)", -1, &ins, NULL) != SQLITE_OK) {
+            s = bd_fail_db(cat, "look for half-written files");
+        } else {
+            for (size_t i = 0; i < l.n; i++) {
+                sqlite3_bind_text(ins, 1, l.base[i], -1, SQLITE_STATIC);
+                sqlite3_step(ins);
+                sqlite3_reset(ins);
+                sqlite3_bind_text(ins, 1, bd_rel_basename(l.rel[i]), -1, SQLITE_STATIC);
+                sqlite3_step(ins);
+                sqlite3_reset(ins);
+            }
+            if (bd_exec(cat, "UPDATE temp.restore_left SET known=1 WHERE name IN (SELECT n.name FROM nodes n"
+                             " JOIN temp.restore_left r ON r.name=n.name)") != 0 ||
+                sqlite3_prepare_v2(cat->db, "SELECT known FROM temp.restore_left WHERE name=?", -1, &q, NULL) != SQLITE_OK) {
+                s = bd_fail_db(cat, "look for half-written files");
+            } else {
+                for (size_t i = 0; i < l.n; i++) {
+                    int known_base = 0, known_self = 0;
+                    sqlite3_bind_text(q, 1, l.base[i], -1, SQLITE_STATIC);
+                    if (sqlite3_step(q) == SQLITE_ROW) known_base = sqlite3_column_int(q, 0);
+                    sqlite3_reset(q);
+                    sqlite3_bind_text(q, 1, bd_rel_basename(l.rel[i]), -1, SQLITE_STATIC);
+                    if (sqlite3_step(q) == SQLITE_ROW) known_self = sqlite3_column_int(q, 0);
+                    sqlite3_reset(q);
+                    if (!known_base || known_self) continue;
+                    char *p = bd_path_join(folder, l.rel[i]);
+                    bd_stat_t fs;
+                    if (p && bd_stat(p, &fs) == 0 && (!remove || bd_remove_left(p) == 0)) {
+                        if (n) (*n)++;
+                        if (bytes) *bytes += fs.size;
+                    }
+                    free(p);
+                }
+            }
+        }
+        sqlite3_finalize(ins);
+        sqlite3_finalize(q);
+        bd_exec(cat, "DELETE FROM temp.restore_left");
+    }
+    for (size_t i = 0; i < l.n; i++) {
+        free(l.rel[i]);
+        free(l.base[i]);
+    }
+    free(l.rel);
+    free(l.base);
+    return s;
+}
+
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {

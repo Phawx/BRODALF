@@ -3328,6 +3328,30 @@ static void tell_opened(bd_catalog *cat)
     else
         snprintf(line, sizeof(line), "  Run it again.");
     say_line(line);
+    /* The half-written files it left where it wrote: BRODALF's own,
+     * removed, or named while another BRODALF holds the database (it may be
+     * writing them now) (critique 0.23.0, U156). */
+    if (strcmp(k, "restore") == 0 && jc.detail[0]) {
+        int ro = bd_catalog_read_only(cat);
+        int64_t n = 0, bytes = 0;
+        if (bd_restore_leftovers(cat, jc.detail, !ro, &n, &bytes) == BD_OK && n > 0) {
+            char size[32];
+            human_bytes(bytes, size, sizeof(size));
+            if (ro && n == 1)
+                snprintf(line, sizeof(line), "  It left a half-written file (%s) in %s, ending in .brodalf-tmp: BRODALF's own, not one of your files.",
+                         size, jc.detail);
+            else if (ro)
+                snprintf(line, sizeof(line), "  It left %lld half-written files (%s) in %s, ending in .brodalf-tmp: BRODALF's own, not your files.",
+                         (long long)n, size, jc.detail);
+            else if (n == 1)
+                snprintf(line, sizeof(line), "  The half-written file it left in %s (%s, ending in .brodalf-tmp, BRODALF's own) was removed.",
+                         jc.detail, size);
+            else
+                snprintf(line, sizeof(line), "  The %lld half-written files it left in %s (%s, ending in .brodalf-tmp, BRODALF's own) were removed.",
+                         (long long)n, jc.detail, size);
+            say_line(line);
+        }
+    }
 }
 
 /* The catalog would not open because the file is damaged or cut short:

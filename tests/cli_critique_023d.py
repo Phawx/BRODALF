@@ -105,6 +105,10 @@ def write(path, text):
         f.write(text)
 
 
+def temps_in(d):
+    return [os.path.join(r, f) for r, _, fs in os.walk(d) for f in fs if f.endswith(".brodalf-tmp")]
+
+
 def reports():
     return sorted(glob.glob(os.path.join(REPORTS, "*")))
 
@@ -424,11 +428,26 @@ if want("U78"):
     if os.path.isdir(d78 + "-away"):
         os.rename(d78 + "-away", d78)
 
+# ---- U156: a restore cut short leaves no half-written files to be backed up ------------
+if want("U156"):
+    src156, c156, (d156,) = new_db("u156", drives=("Owl",), n=40)
+    dest156 = os.path.join(src156, "restored")
+    killed("U156: restore killed part way", "*/restored/", "restore", c156, dest156, skip=5)
+    left = temps_in(dest156)
+    if not left:
+        bad("U156: the kill left no half-written file to look for")
+    o, e = expect(0, "U156: scan after it", "scan", c156, any_="half-written")
+    if temps_in(dest156):
+        bad("U156: half-written files are still there: %s" % temps_in(dest156))
+    o, e = run("search", c156, "brodalf-tmp")[1:]
+    if "brodalf-tmp" in o:
+        bad("U156: the scan took in a half-written file\n%s" % o)
+    # Exit 2: the files restored into the root before the kill were scanned in and are not backed up yet.
+    expect(None, "U156: the restore again", "restore", c156, dest156 + "-2")
+    if temps_in(dest156 + "-2"):
+        bad("U156: the second restore left half-written files")
+
 # ---- U08: a half-written copy left by a kill is found, and makes room -----------------
-def temps_in(d):
-    return [os.path.join(r, f) for r, _, fs in os.walk(d) for f in fs if f.endswith(".brodalf-tmp")]
-
-
 if want("U08"):
     src08, c08, (d08,) = new_db("u08", drives=("Owl",), n=3)
     with open(os.path.join(src08, "docs", "big.bin"), "wb") as f:

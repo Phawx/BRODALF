@@ -8587,6 +8587,9 @@ static int run(int argc, char **argv)
         const char *lim = opt(argc, argv, "--limit");
         int64_t limit = lim ? parse_size(lim) : 0, id;
         if (limit < 0) return refuse(cat, "--limit takes a size like 2GB or 500MB");
+        /* 0 would let nothing go there; no limit is said by leaving it out
+         * (critique 0.23.0, U65). */
+        if (lim && limit == 0) return refuse(cat, "--limit 0 would let nothing go there: give a size like 2GB, or leave --limit out for no limit");
         int hide = has_flag(argc, argv, "--hide-names");
         int encrypt = has_flag(argc, argv, "--encrypt") || hide;
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
@@ -8622,13 +8625,34 @@ static int run(int argc, char **argv)
         if (!id) { close_cat(cat); return 1; }
         int64_t limit = strcmp(pos[1], "none") == 0 ? 0 : parse_size(pos[1]);
         if (limit < 0) return refuse(cat, "give a size like 2GB, or none");
+        /* 0 is not "none" said another way (critique 0.23.0, U65). */
+        if (limit == 0 && strcmp(pos[1], "none") != 0)
+            return refuse(cat, "a limit of 0 would let nothing go there: give a size like 2GB, or none for no limit; nothing was changed");
         if (bd_place_set_limit(cat, id, limit) != BD_OK) return refuse(cat, bd_catalog_error(cat));
-        if (g_json) { J_OBJ(NULL); j_str("place", pos[0]); j_int("limit_bytes", limit); J_END(); }
-        else if (limit) {
+        bd_place_status ps;
+        memset(&ps, 0, sizeof(ps));
+        int under = limit > 0 && bd_place_status_get(cat, id, &ps) == BD_OK && ps.used_bytes > limit;
+        if (g_json) {
+            J_OBJ(NULL);
+            j_str("place", pos[0]);
+            j_int("limit_bytes", limit);
+            j_int("used_bytes", ps.used_bytes);
+            j_bool("below_used", under);
+            J_END();
+        } else if (limit) {
             char size[32];
             human_bytes(limit, size, sizeof(size));
             printf("\"%s\" gets starred files up to %s in all\n", pos[0], size);
         } else printf("\"%s\" has no limit now\n", pos[0]);
+        if (under && !g_json) {
+            /* Below what is there already: said, not taken silently. */
+            char used[32], own[32];
+            human_bytes(ps.used_bytes, used, sizeof(used));
+            human_bytes(ps.own_bytes, own, sizeof(own));
+            fprintf(msg_out(), "note: it already uses %s (%s of it BRODALF's own files), more than that: nothing more goes there,\n"
+                               "and no new copy of the database, until you raise the limit or make room there\n",
+                    used, own);
+        }
         save = 1;
     } else if (strcmp(cmd, "places") == 0) {
         /* Found where they are, so their free space is read now

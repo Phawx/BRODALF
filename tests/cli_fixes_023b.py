@@ -575,6 +575,25 @@ if want("U20"):
         bad("U20: the place uses %r of a %d limit" % (p0.get("used_bytes"), lim))
 
 
+# ---- U65: place limits of 0, below what is used; a place inside a drive's BRODALF folder ----------
+if want("U65"):
+    db, base, r = roots("u65", "Docs", files=3)
+    expect(0, "U65: scan", "scan", db)
+    expect(0, "U65: star Docs", "star", db, "Docs")
+    pl = folder(base, "place")
+    expect(1, "U65: --limit 0 refused", "place", db, pl, "Shelf on the NAS", "--limit", "0", err="would let nothing go there")
+    expect(0, "U65: place", "place", db, pl, "Shelf on the NAS")
+    expect(1, "U65: place-limit 0 refused", "place-limit", db, "Shelf on the NAS", "0", err="would let nothing go there")
+    expect(None, "U65: back up the place", "backup", db, "Shelf on the NAS")
+    expect(0, "U65: a limit below what is used is said", "place-limit", db, "Shelf on the NAS", "1KB", any_="already uses")
+    expect(0, "U65: none still means no limit", "place-limit", db, "Shelf on the NAS", "none", out="has no limit now")
+    d = folder(base, "drive")
+    expect(0, "U65: a drive", "drive", db, d, "Oak")
+    inner = folder(os.path.join(d, "BRODALF"), "inner")
+    expect(1, "U65: a place inside the drive's BRODALF folder is refused", "place", db, inner, "Folder on the Oak drive",
+           err="cannot be a place")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

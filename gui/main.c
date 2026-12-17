@@ -4041,6 +4041,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the test data on \"%s\" waits to be read back: read it back or remove it before backing up to it",
      N_(L"The test data on %ls waits to be read back: read it back or remove it before backing up to the drive.")},
     {"enter the passphrase to back up to an encrypted drive", N_(L"Enter the passphrase to back up to an encrypted drive.")},
+    {"%p is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's; "
+     "nothing was set up",
+     N_(L"%ls is inside BRODALF's own folder on a backup drive, so it cannot be a place: its copies would be mixed with that drive's. "
+        L"Nothing was set up.")},
     {"the database was not copied to \"%s\": the copy would go past the %s limit you set there",
      N_(L"The database was not copied to %ls: the copy would go past the %ls limit you set there.")},
     {"the database was not copied to the place: the copy would go past the %s limit you set there",
@@ -23019,10 +23023,14 @@ static int parse_gb(const wchar_t *s, int64_t *out)
     double v = wcstod(buf, &end);
     if (end == buf) return 0;
     while (*end == L' ') end++;
-    if (*end && _wcsicmp(end, L"GB") != 0) return 0;
-    if (!(v >= 0) || v > 1e7) return 0;
-    *out = (int64_t)(v * 1073741824.0);
-    return 1;
+    /* MB too, for a small place; 0 is not "no limit" said another way
+     * (critique 0.23.0, U65). */
+    double unit = 1073741824.0;
+    if (*end && _wcsicmp(end, L"MB") == 0) unit = 1048576.0;
+    else if (*end && _wcsicmp(end, L"GB") != 0) return 0;
+    if (!(v > 0) || v > 1e7) return 0;
+    *out = (int64_t)(v * unit);
+    return *out > 0;
 }
 
 static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
@@ -23085,7 +23093,7 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                                        L"number without a thousands separator, like 1500, or with one or two decimals, like %ls."),
                              limit, num_str(1.5, 1, 0, ex));
                 else
-                    swprintf(m, 600, T(L"Type the most it may take in GB, like 2 or %ls, or leave it empty for no limit."),
+                    swprintf(m, 600, T(L"Type the most it may take in GB, like 2 or %ls, or in MB, like 500 MB, or leave it empty for no limit."),
                              num_str(15.5, 1, 0, ex));
                 MessageBoxW(dlg, m, APP_NAME, MB_ICONINFORMATION);
                 SetFocus(GetDlgItem(dlg, IDC_PLACE_LIMIT));

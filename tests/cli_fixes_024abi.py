@@ -226,6 +226,38 @@ if want("U161"):
     expect(0, "U161: no Other one", "drives", db, no_out="Other one")
     HW.clear()
 
+# ---- U178: a drive plugged in twice: the folder named "seen first" is the one it was on before ----
+if want("U178"):
+    def twice(name, order, moved=False, hw=True):
+        db, base = fresh(name)
+        k = folder(base, "orig")
+        if hw:
+            disks(os.path.join(base, "src"), k)
+        expect(0, name + ": set up Kestrel", "drive", db, k, "Kestrel")
+        expect(0, name + ": back up", "backup", db, k)
+        c = os.path.join(base, "clone")
+        shutil.copytree(k, c, symlinks=True)
+        if moved:  # the original disk now at another folder, the clone where it was
+            k2 = os.path.join(base, "orig-now")
+            os.rename(k, k2)
+            os.rename(c, k)
+            if hw:
+                HW[k2] = HW[k]
+            c, k = k, k2
+        if hw:
+            HW[c] = ("Test disk", "SN9%d" % len(HW), 500000000000, "VS-99%02d" % len(HW), "blk:9:%d" % len(HW))
+        folders = (c, k) if order == "clone first" else (k, c)
+        o, e = expect(None, "%s (%s): back up to both" % (name, order), "backup", db, *folders, hw=hw)
+        if "%s, where it was seen first, and %s." % (k, c) not in o + e:
+            bad("%s (%s): the original %s is not named as seen first\n%s%s" % (name, order, k, o, e))
+        expect(None, "%s: the note stays right" % name, "status", db, hw=hw)
+        HW.clear()
+
+    twice("u178a", "clone first")
+    twice("u178b", "original first")
+    twice("u178c", "clone first", moved=True)
+    twice("u178d", "clone first", hw=False)
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

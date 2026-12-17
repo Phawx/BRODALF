@@ -1796,6 +1796,60 @@ static char *counting_state(bd_catalog *cat, int64_t media_id)
     return state;
 }
 
+/* Where the drive was last, and on what disk, as known before it was
+ * first plugged in in this session: kept to tell which of two folders
+ * holding its ID is the original (fix check 0.24.0, U178). */
+static void remember_before(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    if (bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS seen_before(media_id INTEGER PRIMARY KEY, last_root TEXT, serial TEXT,"
+                     " disk_bytes INTEGER, volume_serial TEXT)") != 0 ||
+        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.seen_before(media_id, last_root, serial, disk_bytes, volume_serial)"
+                                    " SELECT m.id, m.last_root, h.serial, h.disk_bytes, h.volume_serial FROM media m"
+                                    " LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+/* 1 if the disk at root is the one the drive was on before this session:
+ * its serial number, or, for a disk that says none, its size and volume
+ * serial. 0 if not, -1 if that cannot be told. */
+static int disk_was(const char *root, const char *serial, int64_t bytes, const char *vol)
+{
+    bd_drive_hw hw;
+    if (hw_reader(root, &hw) != 0) return -1;
+    if (serial && serial_tells(serial) && serial_tells(hw.serial)) return same_serial(serial, hw.serial);
+    int b = bytes > 0 && hw.disk_bytes > 0, v = vol && *vol && hw.volume_serial[0];
+    if (!b && !v) return -1;
+    return (!b || bytes == hw.disk_bytes) && (!v || same_text_nocase(vol, hw.volume_serial));
+}
+
+/* Of two folders that hold the drive's ID at once, 1 if now (the one
+ * plugged in later) is where the drive was before: on the disk it was on,
+ * else at the folder it was last seen at. 0 keeps the first one found. */
+static int now_is_original(bd_catalog *cat, int64_t media_id, const char *first, const char *now)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT last_root, serial, disk_bytes, volume_serial FROM temp.seen_before WHERE media_id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        const char *last = (const char *)sqlite3_column_text(q, 0), *serial = (const char *)sqlite3_column_text(q, 1);
+        const char *vol = (const char *)sqlite3_column_text(q, 3);
+        int64_t bytes = sqlite3_column_type(q, 2) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 2);
+        int a = disk_was(first, serial, bytes, vol), b = disk_was(now, serial, bytes, vol);
+        if (a != b && a >= 0 && b >= 0) yes = b == 1;
+        else if (last && *last) yes = same_root(last, now) && !same_root(last, first);
+    }
+    sqlite3_finalize(q);
+    return yes;
+}
+
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx)
 {
     int64_t before = cat->changes;
@@ -1837,11 +1891,14 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     /* Plugged in somewhere else too, with the same ID file there: two disks
      * at once, one most likely a clone of the other. */
     char *was = bd_connected_root(cat, id);
+    if (!was) remember_before(cat, id);
     if (was && !same_root(was, root) && holds_media_id(cat, was, mf.media_uuid)) {
         bd_logf(log, log_ctx, "\"%s\" is plugged in at %s and at %s at once: one of the two disks is most likely a copy of the "
                               "other. Its copies do not count until a check of every copy on it, with the other one unplugged",
                 mf.label, was, root);
-        note_suspect(cat, id, 1, root, was);
+        /* The one it was on before named first, not the one found first. */
+        if (now_is_original(cat, id, was, root)) note_suspect(cat, id, 1, was, root);
+        else note_suspect(cat, id, 1, root, was);
     }
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);

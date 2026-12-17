@@ -6909,12 +6909,17 @@ static int newer_copy_cb(void *ctx, const bd_catalog_copy_info *c)
     return 0;
 }
 
-typedef struct { char names[1200]; int n; } unplugged_names;
+typedef struct { char names[1200]; int n; bd_catalog *cat; } unplugged_names;
 
 static int unplugged_cb(void *ctx, const bd_media_info *m)
 {
     unplugged_names *u = ctx;
-    if (strcmp(m->kind, "drive") != 0 || m->lost_ms || (m->last_root && m->last_root[0] && path_exists(m->last_root))) return 0;
+    /* Its folder may be there, empty, with the drive gone (a mount folder,
+     * a letter another disk took): plugged in only with its ID file there
+     * (critique 0.23.0, U74). */
+    if (strcmp(m->kind, "drive") != 0 || m->lost_ms ||
+        (m->last_root && m->last_root[0] && path_exists(m->last_root) && has_drive_id(u->cat, m->last_root)))
+        return 0;
     size_t len = strlen(u->names);
     if (u->n < 8) snprintf(u->names + len, sizeof(u->names) - len, "%s\"%s\"", u->n ? ", " : "", m->label);
     else if (u->n == 8) snprintf(u->names + len, sizeof(u->names) - len, ", ...");
@@ -7013,6 +7018,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
     }
     unplugged_names u;
     memset(&u, 0, sizeof(u));
+    u.cat = cat;
     bd_list_media(cat, unplugged_cb, &u);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"

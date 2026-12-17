@@ -230,6 +230,20 @@ if want("U84") and SHIM:
         bad("U84: files_not_confirmed %r with a disk that confirms" % j.get("files_not_confirmed"))
 
 
+
+# ---- U74: a drive whose folder is there but empty (its disk gone) is "not plugged in" ----------------
+if want("U74"):
+    db, base = fresh("u74", files=2)
+    da, dd = folder(base, "A"), folder(base, "D")
+    expect(0, "U74: drive Alpha", "drive", db, da, "Alpha")
+    expect(0, "U74: drive Delta", "drive", db, dd, "Delta")
+    expect(0, "U74: back up to both", "backup", db, "Alpha", "Delta")
+    os.rename(dd, dd + "-away")
+    os.makedirs(dd)  # the mount folder, left empty
+    expect(0, "U74: recover with Delta's folder empty", "recover", da, os.path.join(base, "r.brodalf"),
+           any_='Not looked at, as it is not plugged in: "Delta"')
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

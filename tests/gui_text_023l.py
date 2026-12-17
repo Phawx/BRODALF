@@ -86,6 +86,12 @@ has(main, '"%p is back, but the disk did not confirm that it lasts: a power cut 
 lacks(main, '"the disk did not confirm that %p was written; restore again to check it"', "core lines", "U84")
 has(main, "rs.files_not_confirmed += one.files_not_confirmed;", "the restore's summary", "U84")
 
+# U74: Recover says the copy's version, its file's time as the file's date,
+# and once open, the time the copy itself says it was saved.
+has(body("ask_recover_found"), "The newest copy there is version %lld; its file is dated %ls (%ls).", "ask_recover_found", "U74")
+lacks(main, "The newest copy there was saved %ls (%ls).", "gui/main.c", "U74")
+has(main, "if (bd_catalog_saved_ms(nc) > 0) rp.saved[used] = bd_catalog_saved_ms(nc);", "recover_copy", "U74")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

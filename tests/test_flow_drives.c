@@ -1132,6 +1132,30 @@ static void test_one_copy_name_and_seen(void)
     name = bd_catalog_copy_drive_name(cat, at("c7/nowhere/catalog-r00000001.brodalf"));
     CHECK(name == NULL);
     free(name);
+    /* With no database open, the name is the ID file's: its new one once
+     * the database is next copied there (critique 0.23.0, U74). */
+    name = bd_catalog_copy_drive_name(NULL, copy);
+    CHECK(name && strcmp(name, "Green") == 0);
+    free(name);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, green), cat);
+    name = bd_catalog_copy_drive_name(NULL, copy);
+    CHECK(name && strcmp(name, "Lime") == 0);
+    free(name);
+    char idf[2300];
+    snprintf(idf, sizeof(idf), "%s/BRODALF.media", folder);
+    FILE *f = fopen(idf, "rb");
+    char text[2048] = "";
+    if (f) {
+        size_t got = fread(text, 1, sizeof(text) - 1, f);
+        text[got] = 0;
+        fclose(f);
+    }
+    CHECK(strstr(text, "label=Lime\n") && !strstr(text, "Green") && strstr(text, "created_ms="));
+    char tmpf[2400];
+    snprintf(tmpf, sizeof(tmpf), "%s.brodalf-tmp", idf);
+    FILE *t = fopen(tmpf, "rb");
+    CHECK(t == NULL);
+    if (t) fclose(t);
 
     /* Last seen moves on for the drives plugged in (17), with no save of
      * its own, and the next save keeps it. */

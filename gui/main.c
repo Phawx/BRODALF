@@ -31019,18 +31019,28 @@ static void copy_words(const char *path, int64_t saved_ms, wchar_t *out, size_t 
     swprintf(out, cap, T(L"%ls, the copy saved %ls (%ls)"), where, when, ago);
 }
 
-/* Before anything is saved: which copy was found, where and how old. */
-static int ask_recover_found(const char *path, int64_t saved_ms)
+/* Before anything is saved: which copy was found, where and how old. Its
+ * version, from its name; the time is its file's, which a copy moved by
+ * hand does not keep as the time it was saved, so it is said as the
+ * file's date (critique 0.23.0, U74). */
+static int ask_recover_found(const char *path, int64_t revision, int64_t saved_ms)
 {
     wchar_t where[MAX_PATH * 2 + 64], when[64], ago[64], q[MAX_PATH * 2 + 1000];
     copy_where(path, where, COUNT_OF(where));
     format_time_ms(saved_ms, when, 64);
     format_ago_ms(saved_ms, ago, 64);
-    swprintf(q, COUNT_OF(q),
-             T(L"Recover your database from %ls?\n\nThe newest copy there was saved %ls (%ls). BRODALF copies it to this PC and "
-               L"opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows "
-               L"finds what changed since."),
-             where, when, ago);
+    if (revision > 0)
+        swprintf(q, COUNT_OF(q),
+                 T(L"Recover your database from %ls?\n\nThe newest copy there is version %lld; its file is dated %ls (%ls). BRODALF "
+                   L"copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not "
+                   L"in it: the scan that follows finds what changed since."),
+                 where, (long long)revision, when, ago);
+    else
+        swprintf(q, COUNT_OF(q),
+                 T(L"Recover your database from %ls?\n\nThe newest copy there is dated %ls (%ls). BRODALF copies it to this PC and "
+                   L"opens it; nothing on the drive changes. What was backed up after it was saved is not in it: the scan that follows "
+                   L"finds what changed since."),
+                 where, when, ago);
     return ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION, T(L"Recover it"), T(L"Cancel")) == IDYES;
 }
 
@@ -31245,6 +31255,10 @@ try_from:
     g_kept_secret = NULL;
     int ok = 0;
     if (s == BD_OK) {
+        /* The version and the time it was saved, as the copy itself says,
+         * not its file's time (critique 0.23.0, U74). */
+        if (bd_catalog_saved_ms(nc) > 0) rp.saved[used] = bd_catalog_saved_ms(nc);
+        if (bd_catalog_revision(nc) > 0) rp.revs[used] = bd_catalog_revision(nc);
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
@@ -31419,7 +31433,7 @@ static int recover_database_ui(void)
     int pick = pick_found(&l), ok = 0;
     /* One copy found: say which, where and how old before anything is
      * saved (UX review 8). Several: the list said so. */
-    if (pick >= 0 && ask_recover_older(&l.items[pick]) && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].saved_ms)))
+    if (pick >= 0 && ask_recover_older(&l.items[pick]) && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].revision, l.items[pick].saved_ms)))
         ok = recover_copy(l.items[pick].path);
     found_free(&l);
     return ok;

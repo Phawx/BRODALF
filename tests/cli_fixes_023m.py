@@ -231,6 +231,21 @@ if want("U40") and FIXTURE:
     expect(None, "U40: versions with the drive away", "versions", cat, "R", "a.txt", no_any="is not known")
     os.rename(red + "-away", red)
 
+# ---- U71: a file not yet backed up under its name restores from the same contents
+if want("U71"):
+    base, src, cat, (red,) = setup("u71", {"x.txt": "other", "dup1.txt": "same", "dup2.txt": "same"})
+    expect(0, "U71: back up", "backup", cat, red)
+    shutil.copyfile(os.path.join(src, "x.txt"), os.path.join(src, "copy.txt"))
+    os.rename(os.path.join(src, "dup1.txt"), os.path.join(src, "new.txt"))
+    expect(0, "U71: scan", "scan", cat)
+    expect(0, "U71: restore-plan", "restore-plan", cat, out="0 with no copy anywhere")
+    o, e = expect(0, "U71: restore", "restore", cat, os.path.join(base, "out"),
+                  any_=["0 never backed up", "restored from the copy of R/x.txt, which has the same contents"])
+    for name, text in (("copy.txt", "other"), ("new.txt", "same"), ("dup2.txt", "same")):
+        p = os.path.join(base, "out", name)
+        if not os.path.exists(p) or read(p) != text:
+            bad("U71: %s not restored" % name)
+
 
 # ---- (new blocks above this line) ----
 if failures:

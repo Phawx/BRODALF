@@ -3919,6 +3919,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot restore %p from the copy on \"%s\"", N_(L"Could not restore %ls from the copy on %ls")},
     {"out of memory: cannot restore %p", N_(L"Out of memory: could not restore %ls")},
     {"%p was never backed up: the file there is left as it is", N_(L"%ls was never backed up: the file there is left as it is.")},
+    {"%p has no copy of its own on the drives plugged in: it is restored from the copy of %p, which has the same contents",
+     N_(L"%ls has no copy of its own on the drives plugged in: it is restored from the copy of %ls, which has the same contents.")},
     {"no copy of %p could be read back right, so it was not restored", N_(L"No copy of %ls could be read back right, so it was not restored.")},
     {"an older version of %p (version %n) has a good copy: run the same restore again to get it",
      N_(L"An older version of %ls (version %ls) has a good copy: restore it again to get that version.")},

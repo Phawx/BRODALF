@@ -23,7 +23,8 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 ## Status
 
 Version **0.24.0** (2026-12-17) fixes what one full review pass of
-0.23.0 found (235 findings: 212 fixed, 21 partly, 2 not): a drive is
+0.23.0 found (235 findings: 233 fixed, 2 as far as the owner
+decided): a drive is
 told apart by its disk too, so a wiped disk, a clone or a drive at
 another folder is named before anything changes; a copy on the same
 disk as a file's root does not count for it; `need`, `preview` and the
@@ -1597,17 +1598,17 @@ on a local machine needs to pick the work up without the chat history.
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
 - v0.24.0 (2026-12-17): the fixes from one full review pass of 0.23.0
-  (four rounds, 235 findings in families A to J: 212 fixed, 21 partly,
-  U130 and U230 not fixed). Drive identity by disk tag
+  (five rounds, 235 findings in families A to M: 233 fixed, U142 and
+  U175 as far as the owner decided). Drive identity by disk tag
   (media_hardware.disk_tag, bd_drive_root_check, bd_drive_nest_check);
   same-disk copies uncounted per root (temp.same_disk, BD_SQL_COUNTS);
   backup order starred, short of the goal, no counting copy, smaller
   first; marks that move with their files (merge_moves, nodes.moved_from);
   failed writes named (media.write_refused) and read-only databases;
   restore that does not follow links, `restore --changed` and `--before`.
-  Tests: cli_fixes_023a, b, f, h, i, j, cli_critique_023c, d, e, g and
-  gui_text_023i, with the hooks tests/hw_hook.c, fail_io.c and
-  kill_at_rename.c. 0.23.0's command line was seen scanning, checking,
+  Tests: cli_fixes_023a, b, f, h, i, j, l, m, cli_critique_023c, d, e, g,
+  gui_text_023i, l and gui_layout_023k, with the hooks tests/hw_hook.c,
+  fail_io.c and kill_at_rename.c. 0.23.0's command line was seen scanning, checking,
   setting up a drive and backing up a database 0.24.0 made, and both
   versions then restoring every file as it was.
 - v0.23.0 (2026-12-12): the fixes from the 0.22.0 critique that the

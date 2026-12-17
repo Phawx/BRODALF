@@ -92,6 +92,24 @@ has(df, 'T(L"Not found now. Last found %ls at %ls")', "drive_form", "U64")
 if not re.search(r'if \(ms\.files_not_here && !place\)', df):
     bad("U64: drive_form counts an extra place against every file")
 
+# U191: roots on one disk that is not plugged in are asked about in one
+# dialog, which closes itself when the disk is plugged in; and a disk
+# plugged in with no dialog up drops "cannot be found" at once, though a
+# job runs (the figures are read again only after it).
+am = body("ask_missing_roots")
+has(am, "relocate_disk_roots(grp, ng, disk)", "ask_missing_roots", "U191")
+has(am, "wcscmp(d2, disk) != 0", "ask_missing_roots", "U191 (the same disk only)")
+rd = body("relocate_disk_roots")
+has(rd, "roots_wait_cb", "relocate_disk_roots", "U191 (closes when the disk is back)")
+has(rd, "bd_source_wait_for_disk(g_cat, g[k]->id, 1)", "relocate_disk_roots", "U191")
+has(body("fig_source_cb"), "f->missing_path[f->n_missing]", "fig_source_cb", "U191")
+rb = body("roots_back_now")
+for what in ('L"missing:%lld"', "is_folder(f->missing_path[i])", "f->n_missing--;", "f->away_why = BD_ROOT_NOT_SCANNED;", "update_drives_label();"):
+    has(rb, what, "roots_back_now", "U191")
+m = re.search(r"case WM_DEVICECHANGE:.*?return TRUE;", main, re.S)
+has(m.group(0) if m else "", "wp == DBT_DEVICEARRIVAL && (((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters)) roots_back_now();",
+    "WM_DEVICECHANGE", "U191")
+
 # U92: German and Spanish text whole in the dialogs' buttons, tick boxes
 # and labels. Each text of brodalf.rc, and the button texts set while the
 # dialog runs, is measured in English, German and Spanish (the .po files)

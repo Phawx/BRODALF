@@ -8680,6 +8680,7 @@ typedef struct figures {
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
+    wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     /* Files short of the goal in backup roots a backup leaves out (a root
@@ -8762,6 +8763,9 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
             f->missing_id[f->n_missing] = s->source_id;
             f->missing_gone[f->n_missing] = s->files_gone;
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
+            free(w);
+            w = widen(s->path ? s->path : "");
+            swprintf(f->missing_path[f->n_missing], 600, L"%ls", w ? w : L"");
             free(w);
         }
         f->n_missing++;
@@ -10658,6 +10662,58 @@ static int needs_check_known(int64_t id)
 
 /* What the header, the warnings and the status bar show: the drives as
  * they are now, and the figures read at the end of the last job. */
+/* A disk that holds backup roots was plugged in: a root the last scan
+ * could not find whose folder is there again stops showing "cannot be
+ * found" now, not at the next read of the figures, which waits for any
+ * job running (full pass 0.23.0, U191). Only the figures held here are
+ * changed: the catalog may belong to a job. */
+static int is_folder(const wchar_t *p);
+
+static void roots_back_now(void)
+{
+    figures *f = g_cat ? g_figs : NULL;
+    if (!f) return;
+    int dropped = 0;
+    /* The verdict: the root its files wait for is there again, to be scanned. */
+    if ((f->away_why == BD_ROOT_NOT_FOUND || f->away_why == BD_ROOT_WAITING) && f->away_path[0] && is_folder(f->away_path)) {
+        f->away_why = BD_ROOT_NOT_SCANNED;
+        dropped++;
+    }
+    /* More missing than are listed: left to the next read. */
+    for (int i = 0; f->n_missing <= 4 && i < f->n_missing;) {
+        if (f->missing_gone[i] > 0 || !f->missing_path[i][0] || !is_folder(f->missing_path[i])) {
+            i++;
+            continue;
+        }
+        wchar_t key[80];
+        swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
+        for (int k = 0; k < g_nwarn; k++)
+            if (wcscmp(g_warns[k].key, key) == 0) {
+                memmove(&g_warns[k], &g_warns[k + 1], sizeof(warn_item) * (size_t)(g_nwarn - k - 1));
+                g_nwarn--;
+                break;
+            }
+        int rest = f->n_missing - i - 1;
+        memmove(&f->missing_id[i], &f->missing_id[i + 1], sizeof(f->missing_id[0]) * (size_t)rest);
+        memmove(&f->missing_gone[i], &f->missing_gone[i + 1], sizeof(f->missing_gone[0]) * (size_t)rest);
+        memmove(f->missing_name[i], f->missing_name[i + 1], sizeof(f->missing_name[0]) * (size_t)rest);
+        memmove(f->missing_path[i], f->missing_path[i + 1], sizeof(f->missing_path[0]) * (size_t)rest);
+        f->n_missing--;
+        dropped++;
+    }
+    if (!dropped) return;
+    g_figs_gen++;
+    if (!g_busy) {
+        update_drives_label();
+        return;
+    }
+    /* A job runs: the warnings as they are, less those roots. */
+    header_refresh();
+    status_bar_refresh();
+    if (g_warnbar) InvalidateRect(g_warnbar, NULL, FALSE);
+    layout();
+}
+
 static void update_drives_label(void)
 {
     if (g_busy) return; /* the catalog belongs to the running job */
@@ -16669,6 +16725,92 @@ static int relocate_source(const source_place *sp)
     }
 }
 
+/* While one dialog asks about several backup roots on a disk that is not
+ * plugged in: the disk was plugged in (U191). */
+typedef struct { const source_place *const *g; int n, back; } roots_wait;
+
+static HRESULT CALLBACK roots_wait_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    roots_wait *w = (roots_wait *)ref;
+    (void)lp;
+    if (msg == TDN_TIMER && wp >= 1000 && !w->back) {
+        for (int k = 0; k < w->n; k++)
+            if (is_folder(w->g[k]->path)) {
+                w->back = 1;
+                PostMessageW(h, TDM_CLICK_BUTTON, IDCANCEL, 0);
+                break;
+            }
+        return S_FALSE;
+    }
+    return S_OK;
+}
+
+/* Several backup roots on one disk that is not plugged in: asked about in
+ * one dialog, not one after another (full pass 0.23.0, U191). 4 if they
+ * wait for the disk now, 5 if it was plugged in while asked, 6 to ask
+ * about each one, 0 to leave them. */
+static int relocate_disk_roots(const source_place *const *g, int n, const wchar_t *disk)
+{
+    wchar_t head[300], body[4000], line[600];
+    swprintf(head, COUNT_OF(head), TN(n, L"Plug in the disk with %d backup root", L"Plug in the disk with %d backup roots"), n);
+    swprintf(body, COUNT_OF(body),
+             TN(n, L"This backup root is on %ls, and no disk is plugged in as %ls now. Plug that disk in and scan again. Nothing in "
+                   L"it is marked deleted.",
+                L"These backup roots are on %ls, and no disk is plugged in as %ls now. Plug that disk in and scan again. Nothing "
+                L"in them is marked deleted."),
+             disk, disk);
+    for (int k = 0; k < n; k++) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n    %ls: %ls", g[k]->name, g[k]->path);
+    }
+    TASKDIALOG_BUTTON b[3] = {
+        {PLACE_WAIT, TN(n, L"Skip it until the disk is plugged in\nBRODALF stops asking about this backup root. Once the disk is "
+                          L"back, the next scan backs it up as usual.",
+                       L"Skip them until the disk is plugged in\nBRODALF stops asking about these backup roots. Once the disk is "
+                       L"back, the next scan backs them up as usual.")},
+        {PLACE_PICK, T(L"Ask about each one\nTo choose where one of them is now, or to restore it from your backup drives.")},
+        {PLACE_LATER, TN(n, L"Leave it for now\nIts files are not marked deleted. Its warning stays above the tabs, and BRODALF asks "
+                           L"again when the database is next opened.",
+                        L"Leave them for now\nTheir files are not marked deleted. Their warnings stay above the tabs, and BRODALF "
+                        L"asks again when the database is next opened.")},
+    };
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_CALLBACK_TIMER;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = head;
+    tc.pszContent = body;
+    tc.cButtons = 3;
+    tc.pButtons = b;
+    roots_wait rw = {g, n, 0};
+    tc.pfCallback = roots_wait_cb;
+    tc.lpCallbackData = (LONG_PTR)&rw;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return 0;
+    if (rw.back) {
+        for (int k = 0; k < n; k++)
+            if (is_folder(g[k]->path)) {
+                swprintf(line, 600, T(L"Backup root \"%ls\" is there again: it is scanned now"), g[k]->name);
+                log_append(line);
+            }
+        return 5;
+    }
+    if (pressed == PLACE_PICK) return 6;
+    if (pressed != PLACE_WAIT) return 0;
+    int done = 0;
+    for (int k = 0; k < n; k++) {
+        if (bd_source_wait_for_disk(g_cat, g[k]->id, 1) != BD_OK) continue;
+        swprintf(line, 600, T(L"Backup root \"%ls\" waits for its disk to be plugged in"), g[k]->name);
+        log_append(line);
+        done = 1;
+    }
+    return done ? 4 : 0;
+}
+
 static void places_changed(void)
 {
     ui_save(); /* says so when it is done if it could not be saved */
@@ -16708,6 +16850,33 @@ static void ask_missing_roots(void)
          * though it waits: the wait is for its disk, not other files). */
         if (!sp->active || !sp->missing || (sp->waiting && !sp->gone) || (is_folder(sp->path) && !sp->gone)) continue;
         if (root_asked(sp->id)) continue;
+        /* The other roots on the same disk, which is not plugged in: asked
+         * about together (U191). */
+        const source_place *grp[16];
+        wchar_t disk[8], d2[8], share[MAX_PATH * 2 + 16];
+        int ng = 0;
+        if (!sp->waiting && !network_place(sp->path, share, COUNT_OF(share)) && disk_unplugged(sp->path, disk, COUNT_OF(disk))) {
+            grp[ng++] = sp;
+            for (int j = i + 1; j < l.n && ng < (int)COUNT_OF(grp); j++) {
+                const source_place *o = &l.items[j];
+                if (!o->active || !o->missing || o->waiting || is_folder(o->path)) continue;
+                if (network_place(o->path, share, COUNT_OF(share)) || !disk_unplugged(o->path, d2, COUNT_OF(d2)) || wcscmp(d2, disk) != 0) continue;
+                if (!root_asked(o->id)) grp[ng++] = o;
+            }
+        }
+        if (ng > 1) {
+            int r = relocate_disk_roots(grp, ng, disk);
+            if (r == 5) changed = 1;
+            else if (r == 4) saved = 1;
+            for (int k = 0; r == 6 && k < ng; k++) {
+                if (is_folder(grp[k]->path)) { changed = 1; continue; } /* back meanwhile */
+                int rk = relocate_source(grp[k]);
+                if (rk == 1 || rk == 3 || rk == 5) changed = 1;
+                else if (rk == 2) restore_selection(1, grp[k]->id);
+                else if (rk == 4) saved = 1;
+            }
+            continue;
+        }
         int r = relocate_source(sp);
         if (r == 1 || r == 3 || r == 5) changed = 1; /* 5: back, and the roots on its disk are not asked about (U191) */
         else if (r == 2) restore_selection(1, sp->id);
@@ -30107,6 +30276,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                     g_locked &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask;
                     g_asked_letters &= ~((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask; /* plugged in again: asked again */
                 }
+                /* A root's folder there again: no longer "cannot be found" (U191). */
+                if (wp == DBT_DEVICEARRIVAL && (((DEV_BROADCAST_VOLUME *)hdr)->dbcv_unitmask & g_root_letters)) roots_back_now();
                 job *dj = new_job(JOB_DRIVES);
                 if (dj) {
                     dj->plugged_in = wp == DBT_DEVICEARRIVAL;

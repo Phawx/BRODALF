@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""The command line's side of family F of the 0.23.0 full pass: restore and
+recover.
+
+Run as  cli_fixes_023f.py <brodalf-cli> <empty work folder> [Uxx ...]
+(POSIX only). With U numbers, only those blocks run.
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+CLI = os.path.abspath(sys.argv[1])
+WORK = os.path.abspath(sys.argv[2])
+ONLY = set(a.upper() for a in sys.argv[3:])
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"))
+os.makedirs(ENV["TMPDIR"])
+PASS = "a good passphrase"
+P = {"BRODALF_PASSPHRASE": PASS}
+
+
+def run(*args, env=None):
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                       timeout=180)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, out=None, err=None, no_out=None, no_err=None, any_=None, no_any=None):
+    rc, o, e = run(*args, env=env)
+    if code is not None and rc != code:
+        bad("%s: exit %d, expected %d\n%s%s" % (what, rc, code, o, e))
+    for want_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want_] if isinstance(want_, str) else (want_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+    return o, e
+
+
+def write(path, text, mtime=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def lose(cat):
+    """The database is lost: the file and anything beside it."""
+    d = os.path.dirname(cat)
+    for n in os.listdir(d):
+        if n.startswith(os.path.basename(cat)):
+            p = os.path.join(d, n)
+            if os.path.isdir(p):
+                shutil.rmtree(p)
+            else:
+                os.remove(p)
+
+
+def setup(name, files, drives=("Red",), encrypt=False):
+    """A database with one root R holding files (path -> text), scanned, and drives."""
+    base = os.path.join(WORK, name)
+    src = os.path.join(base, "R")
+    os.makedirs(src, exist_ok=True)
+    for rel, text in files.items():
+        write(os.path.join(src, rel), text)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, name + ": new", "new", cat, src)
+    expect(0, name + ": scan", "scan", cat)
+    if encrypt:
+        expect(0, name + ": passphrase", "passphrase", cat, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    paths = []
+    for d in drives:
+        p = os.path.join(base, d)
+        os.makedirs(p)
+        expect(0, name + ": drive " + d, "drive", cat, p, d, env=P if encrypt else None)
+        paths.append(p)
+    return base, src, cat, paths
+
+
+# ---- U99: recover picks the line of the database used last --------------------
+if want("U99"):
+    base, src, cat, (blue, amber, vault) = setup("u99", {"ch01.txt": "one " * 40}, drives=("Blue", "Amber", "Vault"))
+    expect(0, "U99: back up to Blue", "backup", cat, blue)
+    # Many saves after Blue's backup, then Amber: Amber's copy has the highest revision.
+    for i in range(12):
+        write(os.path.join(src, "ch02.txt"), "two %d " % i * 40)
+        expect(0, "U99: scan %d" % i, "scan", cat)
+    expect(0, "U99: back up to Amber", "backup", cat, amber)
+    lose(cat)
+    away = amber + "-away"
+    os.rename(amber, away)
+    os.rename(vault, vault + "-away")
+    expect(0, "U99: first recovery, from Blue", "recover", blue, cat)
+    os.rename(vault + "-away", vault)
+    # New work under the recovered database, saved to Blue and Vault.
+    write(os.path.join(src, "ch07.txt"), "seven " * 40)
+    expect(0, "U99: scan ch07", "scan", cat)
+    expect(0, "U99: back up to Blue again", "backup", cat, blue)
+    expect(0, "U99: back up to Vault", "backup", cat, vault)
+    lose(cat)
+    os.rename(away, amber)
+    o, e = expect(0, "U99: recover with every drive", "recover", blue, amber, vault, cat,
+                  no_any="remove " + cat)
+    expect(0, "U99: ch07's copy is known", "versions", cat, "R/ch07.txt", out="on Vault")
+    if "Amber" not in o + e:
+        bad("U99: the copy on Amber, of the line not used, is not named\n" + o + e)
+    lose(cat)
+    o, e = expect(0, "U99: recover from Vault alone", "recover", vault, cat, no_any=["remove " + cat, "newer copy"])
+    expect(0, "U99: ch07's copy is known (Vault)", "versions", cat, "R/ch07.txt", out="on Vault")
+    lose(cat)
+    # Blue's line goes on to Vault: that newer copy may be named; Amber's is never offered in its place.
+    o, e = expect(0, "U99: recover from Blue alone", "recover", blue, cat, no_any="recover " + amber + " ")
+    lose(cat)
+    o, e = expect(0, "U99: recover --json", "recover", blue, amber, vault, cat, "--json")
+    j = json.loads(o)
+    if not j.get("other_lines") or "Amber" not in j["other_lines"][0]["path"] or j["other_lines"][0]["saved_later"]:
+        bad("U99: --json names no other line on Amber\n" + o)
+
+    # The same with a passphrase, Vault encrypted with hidden names: its copy is read with the passphrase.
+    base = os.path.join(WORK, "u99e")
+    src = os.path.join(base, "R")
+    write(os.path.join(src, "ch01.txt"), "one " * 40)
+    cat = os.path.join(base, "c.brodalf")
+    blue, amber, vault = (os.path.join(base, n) for n in ("Blue", "Amber", "Vault"))
+    for d in (blue, amber, vault):
+        os.makedirs(d)
+    expect(0, "U99e: new", "new", cat, src)
+    expect(0, "U99e: passphrase", "passphrase", cat, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    expect(0, "U99e: scan", "scan", cat, env=P)
+    expect(0, "U99e: Blue", "drive", cat, blue, "Blue", env=P)
+    expect(0, "U99e: Amber", "drive", cat, amber, "Amber", env=P)
+    expect(0, "U99e: Vault", "drive", cat, vault, "Vault", "--encrypt", "--hide-names", env=P)
+    expect(0, "U99e: back up to Blue", "backup", cat, blue, env=P)
+    for i in range(12):
+        write(os.path.join(src, "ch02.txt"), "two %d " % i * 40)
+        expect(0, "U99e: scan %d" % i, "scan", cat, env=P)
+    expect(0, "U99e: back up to Amber", "backup", cat, amber, env=P)
+    lose(cat)
+    os.rename(amber, amber + "-away")
+    os.rename(vault, vault + "-away")
+    expect(0, "U99e: first recovery", "recover", blue, cat, env=P)
+    os.rename(vault + "-away", vault)
+    write(os.path.join(src, "ch07.txt"), "seven " * 40)
+    expect(0, "U99e: scan ch07", "scan", cat, env=P)
+    expect(0, "U99e: back up to Vault", "backup", cat, vault, env=P)
+    lose(cat)
+    os.rename(amber + "-away", amber)
+    expect(0, "U99e: recover from Amber and Vault", "recover", amber, vault, cat, env=P, any_="Amber")
+    expect(0, "U99e: ch07's copy is known", "versions", cat, "R/ch07.txt", out="on Vault", env=P)
+
+# ---- U31: a damaged newest copy: the newer good copy elsewhere is named, no circle -----
+if want("U31"):
+    base, src, cat, (red, blue) = setup("u31", {"a.txt": "alpha " * 40}, drives=("Red", "Blue"))
+    expect(0, "U31: back up to Red", "backup", cat, red)
+    write(os.path.join(src, "b.txt"), "beta " * 40)
+    expect(0, "U31: scan b", "scan", cat)
+    expect(0, "U31: back up to Blue", "backup", cat, blue)
+    write(os.path.join(src, "c.txt"), "gamma " * 40)
+    expect(0, "U31: scan c", "scan", cat)
+    expect(0, "U31: back up to Red again", "backup", cat, red)
+    copies = sorted(glob.glob(os.path.join(red, "BRODALF", "*", "catalog-r*.brodalf")))
+    newest = copies[-1]
+    newest_rev = int(os.path.basename(newest)[9:17])
+    st = os.stat(newest)
+    with open(newest, "r+b") as f:
+        f.seek(st.st_size // 2)
+        f.write(b"\xff" * 64)
+    os.utime(newest, ns=(st.st_atime_ns, st.st_mtime_ns))
+    blue_rev = int(os.path.basename(sorted(glob.glob(os.path.join(blue, "BRODALF", "*", "catalog-r*.brodalf")))[-1])[9:17])
+    lose(cat)
+    o, e = expect(0, "U31: recover from Red", "recover", red, cat, any_=["is on %s" % blue, "revision %d" % blue_rev,
+                                                                          # U33: a copy older than the newest: check each drive.
+                                                                          'check %s "Red"' % cat, 'check %s "Blue"' % cat])
+    # Every later hint leaves the damaged copy out: none names its revision.
+    for cmd in (("versions", cat, "R/a.txt"), ("status", cat), ("drives", cat)):
+        expect(None, "U31: " + cmd[0] + " after", *cmd, no_any="revision %d," % newest_rev)
+
+
+if failures:
+    print("%d failure(s)" % len(failures))
+    sys.exit(1)
+print("all passed")

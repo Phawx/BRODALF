@@ -109,6 +109,23 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
  * to try the next older one when the newest will not open. */
 bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, void *ctx);
 
+/* How the catalog copy at path stands to the open catalog cat (a copy of
+ * the same database, read with its key), by the saves each remembers: 1
+ * the same save, or one the open one was saved from; 2 saved later, from
+ * the open one; 0 another line of the database: a copy of it used apart
+ * (for example the database as it was before it was recovered from an
+ * older copy); -1 it cannot be told (unreadable or too old), -2 it is
+ * encrypted and cat is locked (bd_catalog_unlock first). Its
+ * own revision and save time (0 when it does not say) in *revision and
+ * *saved_ms. */
+int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms);
+/* A copy of the database (revision, the copy file's modified time) found
+ * damaged when recovering from it: kept in the database, so a drive's
+ * newest copy is taken to be the one before it (bd_media_catalog_compare)
+ * and no hint sends the user back to it. Saved with the next save. */
+void bd_catalog_copy_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
+int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
+
 /* One copy file given by itself (recover from a copy): its revision from
  * its name as bd_find_catalog_revisions reads it (-1 when the name is not
  * a copy's), and its modified time. BD_ERR_NOT_FOUND when there is no file

@@ -2934,12 +2934,46 @@ static void note_copy_clash(bd_catalog *cat, int64_t media_id, long long rev, co
 typedef struct {
     bd_drive_catalog *out;
     int64_t at_newest;
+    const char *damaged; /* setting damaged_db_copies: copies found damaged, as " <revision>@<written ms>" */
 } compare_ctx;
+
+/* A copy of the database that did not open when it was recovered from:
+ * left out of what a drive's newest copy is (catalog_compare), so no hint
+ * sends the user back to it (full pass 0.23.0, U31). */
+static int copy_known_damaged(const char *list, int64_t revision, int64_t written_ms)
+{
+    char one[64];
+    snprintf(one, sizeof(one), " %lld@%lld ", (long long)revision, (long long)written_ms);
+    return list && strstr(list, one) != NULL;
+}
+
+int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms)
+{
+    char list[2048] = "";
+    return bd_setting_get(cat, "damaged_db_copies", list, sizeof(list)) && copy_known_damaged(list, revision, written_ms);
+}
+
+void bd_catalog_copy_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms)
+{
+    char list[2048] = " ", one[64];
+    if (!bd_setting_get(cat, "damaged_db_copies", list, sizeof(list)) || !list[0]) snprintf(list, sizeof(list), " ");
+    if (copy_known_damaged(list, revision, written_ms)) return;
+    snprintf(one, sizeof(one), "%lld@%lld ", (long long)revision, (long long)written_ms);
+    /* The last few are enough: the oldest are forgotten. */
+    while (strlen(list) + strlen(one) >= sizeof(list)) {
+        char *next = strchr(list + 1, ' ');
+        if (!next) { snprintf(list, sizeof(list), " "); break; }
+        memmove(list, next, strlen(next) + 1);
+    }
+    strncat(list, one, sizeof(list) - strlen(list) - 1);
+    bd_setting_set(cat, "damaged_db_copies", list);
+}
 
 /* Newest first: the first one and how many share its revision. */
 static int compare_cb(void *ctx, const bd_catalog_copy_info *info)
 {
     compare_ctx *c = ctx;
+    if (copy_known_damaged(c->damaged, info->revision, info->saved_ms)) return 0;
     if (!c->out->path) {
         c->out->path = bd_strdup(info->path);
         c->out->revision = info->revision;
@@ -3010,7 +3044,9 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
     char *root = bd_connected_root(cat, media_id);
     if (!root) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
     char *dir = bd_media_catalog_dir(cat, root);
-    compare_ctx c = {out, 0};
+    char damaged[2048] = "";
+    bd_setting_get(cat, "damaged_db_copies", damaged, sizeof(damaged));
+    compare_ctx c = {out, 0, damaged};
     if (dir) bd_find_catalog_revisions(dir, compare_cb, &c);
     free(dir);
     free(root);

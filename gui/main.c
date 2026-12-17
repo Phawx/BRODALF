@@ -28600,9 +28600,23 @@ static int open_try(void *ctx, const char *secret, int recovery)
     return o->s != BD_ERR_PASSPHRASE;
 }
 
+/* While recover_copy tries one copy after another: the passphrase (or
+ * recovery key) entered for the first, tried on the next before asking
+ * again (full pass 0.23.0, U31). */
+static int g_keep_secret, g_kept_recovery;
+static char *g_kept_secret;
+
 static bd_status open_maybe_encrypted(const char *path, bd_catalog **out)
 {
     if (!bd_catalog_file_needs_passphrase(path)) return bd_catalog_open(path, out);
+    if (g_keep_secret && g_kept_secret) {
+        bd_status ks = g_kept_recovery ? bd_catalog_open_with_recovery(path, g_kept_secret, out)
+                                       : bd_catalog_open_with(path, g_kept_secret, out);
+        if (ks != BD_ERR_PASSPHRASE) {
+            if (ks == BD_OK && g_kept_recovery) g_opened_by_recovery = 1;
+            return ks;
+        }
+    }
     int can_recover = bd_catalog_file_has_recovery_key(path);
     int recovery = 0;
     open_try_ctx o = {path, out, BD_ERR_PASSPHRASE};
@@ -28617,7 +28631,13 @@ static bd_status open_maybe_encrypted(const char *path, bd_catalog **out)
     char *p = ask_unlock_secret(g_main, text, can_recover, &recovery);
     g_pass_try = NULL;
     if (!p) return BD_ERR_PASSPHRASE;
-    free_secret(p);
+    if (g_keep_secret && o.s != BD_ERR_PASSPHRASE) {
+        free_secret(g_kept_secret);
+        g_kept_secret = p;
+        g_kept_recovery = recovery;
+    } else {
+        free_secret(p);
+    }
     if (o.s == BD_OK && recovery) g_opened_by_recovery = 1;
     return o.s;
 }
@@ -29555,8 +29575,11 @@ static int recover_copy(const char *path)
     char *d8 = narrow(dest);
     bd_catalog *nc = NULL;
     bd_status s = d8 ? BD_ERR_FORMAT : BD_ERR_NOMEM;
-    int used = -1;
-    for (int i = start; d8 && i < rp.n; i++) {
+    int used = -1, from = start, passes = 0, switched = 0;
+    char bad[MAX_REVS] = {0};
+    g_keep_secret = 1;
+try_from:
+    for (int i = from; d8 && i < rp.n; i++) {
         int opened = 0;
         s = bd_catalog_recover(rp.paths[i], d8);
         if (s == BD_OK) {
@@ -29578,6 +29601,7 @@ static int recover_copy(const char *path)
             nc = NULL;
             DeleteFileW(dest);
             s = BD_ERR_FORMAT;
+            bad[i] = 1;
             continue;
         }
         if (s == BD_OK) {
@@ -29589,13 +29613,59 @@ static int recover_copy(const char *path)
          * (the passphrase not given, the file in use) stops here. */
         if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
         bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
+        bad[i] = 1;
+    }
+    /* The drives may hold two lines of the database: one recovered from an
+     * older copy and used on, and the one lost with it, often with a higher
+     * version number. The line saved last is the one used last: when
+     * another drive's newest copy is of another line and was saved after
+     * the one opened, that one is opened instead (full pass 0.23.0, U99). */
+    if (s == BD_OK && passes < 4) {
+        int64_t mine = bd_catalog_saved_ms(nc), best_ms = mine;
+        int best = -1;
+        char *uf = copy_folder(rp.paths[used]);
+        for (int k = 0; uf && mine > 0 && k < rp.n; k++) {
+            char *kf = copy_folder(rp.paths[k]);
+            int head = kf && _stricmp(kf, uf) != 0;
+            for (int j = 0; head && j < k; j++) {
+                char *jf = copy_folder(rp.paths[j]);
+                if (jf && _stricmp(jf, kf) == 0) head = 0;
+                free(jf);
+            }
+            free(kf);
+            int64_t r = 0, ms = 0;
+            if (head && bd_catalog_copy_line(nc, rp.paths[k], &r, &ms) == 0 && ms > best_ms) {
+                best = k;
+                best_ms = ms;
+            }
+        }
+        free(uf);
+        if (best >= 0) {
+            bd_applog("the catalog copy %s is of another line of the database, saved later than %s: opening it instead",
+                      rp.paths[best], rp.paths[used]);
+            bd_catalog_close(nc);
+            nc = NULL;
+            DeleteFileW(dest);
+            from = best;
+            used = -1;
+            passes++;
+            switched = 1;
+            goto try_from;
+        }
     }
     free(d8);
+    g_keep_secret = 0;
+    free_secret(g_kept_secret);
+    g_kept_secret = NULL;
     int ok = 0;
     if (s == BD_OK) {
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
+        /* Copies that did not open are left out of later notes that a drive
+         * holds a newer copy (U31). */
+        for (int i = 0; i < rp.n; i++)
+            if (bad[i] && rp.revs[i] >= 0) bd_catalog_copy_damaged(g_cat, rp.revs[i], rp.saved[i]);
         /* Which copy it was, said in the log and, after the scan, with what
          * changed since (UX review 8). */
         copy_words(rp.paths[used], rp.saved[used], g_recovered_from, COUNT_OF(g_recovered_from));
@@ -29606,7 +29676,54 @@ static int recover_copy(const char *path)
         char *used_in = used > start ? copy_folder(rp.paths[used]) : NULL;
         int elsewhere = used_in && folder && _stricmp(used_in, folder) != 0;
         free(used_in);
-        if (elsewhere) {
+        /* The newest copies of other lines of the database, named: not
+         * opened, as they were saved before this one (U99). */
+        int other_lines = 0;
+        char *uf = copy_folder(rp.paths[used]);
+        for (int k = 0; uf && k < rp.n; k++) {
+            char *kf = copy_folder(rp.paths[k]);
+            int head = kf && _stricmp(kf, uf) != 0;
+            for (int j = 0; head && j < k; j++) {
+                char *jf = copy_folder(rp.paths[j]);
+                if (jf && _stricmp(jf, kf) == 0) head = 0;
+                free(jf);
+            }
+            free(kf);
+            int64_t r = 0, ms = 0;
+            if (head && bd_catalog_copy_line(g_cat, rp.paths[k], &r, &ms) == 0) {
+                wchar_t where[MAX_PATH * 2 + 64], when[64], line[MAX_PATH * 2 + 600];
+                copy_where(rp.paths[k], where, COUNT_OF(where));
+                format_time_ms(ms > 0 ? ms : rp.saved[k], when, 64);
+                swprintf(line, COUNT_OF(line),
+                         T(L"%ls holds version %lld of this database, saved %ls, of another line of it (a copy of it used apart, "
+                           L"such as the database before an earlier recovery). It was saved before the copy opened, so it was not "
+                           L"used, whatever its version."),
+                         where, (long long)(r > 0 ? r : rp.revs[k]), when);
+                log_append(line);
+                other_lines++;
+            }
+        }
+        free(uf);
+        if (switched || other_lines) {
+            wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
+            copy_where(rp.paths[used], where, COUNT_OF(where));
+            format_time_ms(rp.saved[used], when, 64);
+            swprintf(msg, 1400, T(L"Your drives hold copies of two lines of this database: one was used on after the database was "
+                                  L"recovered from an older copy (or a copy of it was used apart). BRODALF opened the newest copy of "
+                                  L"the line saved last, from %ls: version %lld, saved %ls.\n\nThe log names the other copies; they "
+                                  L"stay on the drives as they are."),
+                     where, (long long)rp.revs[used], when);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
+        } else if (used > start && rp.revs[used] == rp.revs[start]) {
+            /* Another copy of the same version: nothing is missing from it. */
+            wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
+            copy_where(rp.paths[used], where, COUNT_OF(where));
+            format_time_ms(rp.saved[used], when, 64);
+            swprintf(msg, 1400, T(L"The copy of your database BRODALF found first is damaged, so it opened another copy of the same "
+                                  L"version, from %ls: version %lld, saved %ls."),
+                     where, (long long)rp.revs[used], when);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        } else if (elsewhere) {
             wchar_t when[64], msg[1400], *wp = widen(rp.paths[used]);
             format_time_ms(rp.saved[used], when, 64);
             swprintf(msg, 1400, TN(used - start, L"The newest copy of your database is damaged, so BRODALF opened the next older one, from "

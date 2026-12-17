@@ -1819,9 +1819,11 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat)
     return cat && cat->db && meta_get(cat, "saved_ms", v, sizeof(v)) ? atoll(v) : 0;
 }
 
-bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap)
+/* The catalog copy at path, unpacked into memory and opened there, read
+ * only, apart from the open database (read with its key). */
+static bd_status copy_image_open(bd_catalog *cat, const char *path, sqlite3 **dbp, bd_image *image)
 {
-    if (cap) out[0] = '\0';
+    *dbp = NULL;
     FILE *in = bd_fopen(path, "rb");
     if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path);
     unsigned char header[16];
@@ -1847,33 +1849,98 @@ bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *ke
             return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path);
         }
     }
-    /* Unpacked into memory and opened there, read only, apart from the
-     * open database. */
-    bd_image image = {NULL, 0, 0};
-    bd_status s = decompress_to(cat, &src, path, NULL, &image);
+    image->buf = NULL;
+    image->len = image->cap = 0;
+    bd_status s = decompress_to(cat, &src, path, NULL, image);
     bd_open_end(src.opener);
     fclose(in);
     if (s != BD_OK) return s == BD_ERR_FORMAT ? bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path) : s;
-    image_not_wal(image.buf, image.len);
+    image_not_wal(image->buf, image->len);
     sqlite3 *db = NULL;
+    if (sqlite3_open_v2(":memory:", &db, SQLITE_OPEN_READWRITE, NULL) != SQLITE_OK ||
+        sqlite3_deserialize(db, "main", image->buf, image->len, image->cap, SQLITE_DESERIALIZE_READONLY) != SQLITE_OK) {
+        sqlite3_close(db);
+        image_free(image);
+        return bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path);
+    }
+    *dbp = db;
+    return BD_OK;
+}
+
+static int copy_meta_get(sqlite3 *db, const char *key, char *out, size_t cap)
+{
     sqlite3_stmt *q = NULL;
     int found = 0;
-    if (sqlite3_open_v2(":memory:", &db, SQLITE_OPEN_READWRITE, NULL) == SQLITE_OK &&
-        sqlite3_deserialize(db, "main", image.buf, image.len, image.cap, SQLITE_DESERIALIZE_READONLY) == SQLITE_OK &&
-        sqlite3_prepare_v2(db, "SELECT value FROM meta WHERE key=?", -1, &q, NULL) == SQLITE_OK) {
+    if (cap) out[0] = '\0';
+    if (sqlite3_prepare_v2(db, "SELECT value FROM meta WHERE key=?", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, key, -1, SQLITE_STATIC);
         if (sqlite3_step(q) == SQLITE_ROW) {
             snprintf(out, cap, "%s", sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "");
             found = 1;
         }
-    } else {
-        s = bd_fail(cat, BD_ERR_FORMAT, "%s is damaged", path);
     }
     sqlite3_finalize(q);
+    return found;
+}
+
+bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap)
+{
+    if (cap) out[0] = '\0';
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(cat, path, &db, &image);
+    if (s != BD_OK) return s;
+    int found = copy_meta_get(db, key, out, cap);
     sqlite3_close(db);
     image_free(&image);
-    if (s == BD_OK && !found) s = BD_ERR_NOT_FOUND;
-    return s;
+    return found ? BD_OK : BD_ERR_NOT_FOUND;
+}
+
+int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms)
+{
+    if (revision) *revision = 0;
+    if (saved_ms) *saved_ms = 0;
+    if (!cat || !cat->db) return -1;
+    char keep[sizeof(cat->err)];
+    memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(cat, path, &db, &image);
+    memcpy(cat->err, keep, sizeof(keep));
+    if (s != BD_OK) return s == BD_ERR_PASSPHRASE ? -2 : -1;
+    char theirs[64], v[32], mine[64];
+    int line = -1;
+    int64_t rev = copy_meta_get(db, "revision", v, sizeof(v)) ? atoll(v) : 0;
+    if (revision) *revision = rev;
+    if (saved_ms) *saved_ms = copy_meta_get(db, "saved_ms", v, sizeof(v)) ? atoll(v) : 0;
+    if (copy_meta_get(db, "save_id", theirs, sizeof(theirs)) && theirs[0]) {
+        int have_mine = bd_catalog_save_id(cat, mine, sizeof(mine)) && mine[0];
+        int own = have_mine && strcmp(mine, theirs) == 0 ? 1 : bd_catalog_own_save(cat, theirs, rev);
+        if (own == 1) {
+            line = 1;
+        } else if (have_mine) {
+            /* Saved after the open one, from it: the open one's save is
+             * among the copy's own (and when the copy remembers saves back
+             * to the open one's revision, a save not there is another
+             * line's). */
+            sqlite3_stmt *q = NULL;
+            if (sqlite3_prepare_v2(db, "SELECT EXISTS(SELECT 1 FROM save_ids WHERE save_id=?1), (SELECT MIN(revision) FROM save_ids)",
+                                   -1, &q, NULL) == SQLITE_OK) {
+                sqlite3_bind_text(q, 1, mine, -1, SQLITE_STATIC);
+                if (sqlite3_step(q) == SQLITE_ROW) {
+                    if (sqlite3_column_int(q, 0)) line = 2;
+                    else if (own == 0) line = 0;
+                    else if (sqlite3_column_type(q, 1) != SQLITE_NULL &&
+                             bd_catalog_revision(cat) >= sqlite3_column_int64(q, 1))
+                        line = 0;
+                }
+            }
+            sqlite3_finalize(q);
+        }
+    }
+    sqlite3_close(db);
+    image_free(&image);
+    return line;
 }
 
 int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision)

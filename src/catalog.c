@@ -793,6 +793,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE INDEX IF NOT EXISTS temp.mv_gone_h ON mv_gone(hash, size);"
                      "CREATE INDEX IF NOT EXISTS temp.mv_new_h ON mv_new(hash, size);"
                      "CREATE TEMP TABLE IF NOT EXISTS mv_dirs(node_id INTEGER PRIMARY KEY);"
+                     "CREATE TEMP TABLE IF NOT EXISTS mv_pair(from_id INTEGER PRIMARY KEY, to_id INTEGER NOT NULL UNIQUE);"
                      /* The last restore: files it left alone because something else was there. */
                      "CREATE TEMP TABLE IF NOT EXISTS restore_conflicts(id INTEGER PRIMARY KEY, source_name TEXT NOT NULL,"
                      " rel_path TEXT NOT NULL, dest TEXT NOT NULL, want_size INTEGER NOT NULL, want_mtime_ns INTEGER NOT NULL,"

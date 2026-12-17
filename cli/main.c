@@ -185,7 +185,8 @@ static const char g_usage_text[] =
          "                                             on an encrypted drive BRODALF can no longer restore them)\n"
          "  skip     <database> [--root NAME] [--add PATTERN | --set FILE | --reset]\n"
          "                                             show or change what scans leave out (the database's list, or one\n"
-         "                                             root's own list)\n"
+         "                                             root's own list); a line in double quotes keeps the spaces at\n"
+         "                                             its ends (\"/notes \")\n"
          "\n"
          "Drives\n"
          "  A <drive> is the folder a drive is plugged in at (E:\\, /media/you/USB1), or\n"
@@ -1862,10 +1863,61 @@ static int root_prefix_cb(void *ctx, const bd_source_info *info)
     return 0;
 }
 
+/* printf into a new string; NULL when out of memory. */
+static char *fmt_new(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(NULL, 0, fmt, ap);
+    va_end(ap);
+    char *out = n >= 0 ? malloc((size_t)n + 1) : NULL;
+    if (!out) return NULL;
+    va_start(ap, fmt);
+    vsnprintf(out, (size_t)n + 1, fmt, ap);
+    va_end(ap);
+    return out;
+}
+
+/* The folder above rel (or the whole root) whose star or encrypt mark
+ * covers rel, as ROOT/PATH (or ROOT), malloc'd; NULL if there is none. */
+static char *mark_above(bd_catalog *cat, int (*marked)(bd_catalog *, int64_t, const char *), int64_t source_id, const char *root,
+                        const char *rel)
+{
+    char *p = fmt_new("%s", rel ? rel : "");
+    for (char *slash = p ? strrchr(p, '/') : NULL; slash; slash = strrchr(p, '/')) {
+        *slash = '\0';
+        if (marked(cat, source_id, p) == 1) {
+            char *out = fmt_new("%s/%s", root, p);
+            free(p);
+            return out;
+        }
+    }
+    free(p);
+    return marked(cat, source_id, "") == 1 ? fmt_new("%s", root) : NULL;
+}
+
 /* ROOT/PATH as one argument, as deleted, search, check and the other lists
  * print a file, where a command takes the root and the path apart: split at
  * the end of the longest root name it starts with. pos has room for one
  * more. The new count (UX review D). */
+typedef struct { int64_t id; int active; } root_active_ctx;
+
+static int root_active_cb(void *ctx, const bd_source_info *info)
+{
+    root_active_ctx *r = ctx;
+    if (info->source_id != r->id) return 0;
+    r->active = info->active;
+    return 1;
+}
+
+/* 0 if the root is stopped (root-stop). */
+static int root_active(bd_catalog *cat, int64_t source_id)
+{
+    root_active_ctx r = {source_id, 1};
+    bd_list_sources(cat, root_active_cb, &r);
+    return r.active;
+}
+
 static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 {
     if (npos < 1) return npos;
@@ -3066,11 +3118,15 @@ static int print_search(void *ctx, const bd_search_info *r)
         j_int("bytes", r->size);
         j_str("state", bd_node_state_name(r->state));
         j_drive_names(g_list_cat, r->where, "; ", 1);
+        if (r->moved_from) j_str("moved_from", r->moved_from);
         J_END();
         return 0;
     }
-    printf("%s/%s%s  [%s]  %s\n", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
+    printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
            r->where[0] ? r->where : "(no copies)");
+    /* Found by its old name (U183). */
+    if (r->moved_from) printf("  (moved or renamed from %s)", r->moved_from);
+    printf("\n");
     return 0;
 }
 
@@ -5310,6 +5366,25 @@ static int64_t path_matches(bd_catalog *cat, int64_t source_id, const char *rel,
     return matched;
 }
 
+/* rel if files are at it in the root, or the database's own spelling of
+ * it when it was typed in another Unicode form or (Windows) letter case
+ * (U218); NULL if neither. */
+static const char *spelled_path(bd_catalog *cat, int64_t source_id, const char *rel, const bd_restore_opts *ro)
+{
+    static char kept[8][4096];
+    static int next;
+    if (path_matches(cat, source_id, rel, ro) > 0) return rel;
+    char *sp = bd_node_spelling(cat, source_id, rel);
+    const char *out = NULL;
+    if (sp && strlen(sp) < sizeof(kept[0]) && path_matches(cat, source_id, sp, ro) > 0) {
+        snprintf(kept[next], sizeof(kept[0]), "%s", sp);
+        out = kept[next];
+        next = (next + 1) % 8;
+    }
+    free(sp);
+    return out;
+}
+
 /* --path as search and the other lists print a file (ROOT/PATH), or a path
  * inside --root, or a path inside the one root that holds it. A path in
  * more than one root is not guessed at: the matches are listed and
@@ -5338,14 +5413,16 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     int hits = 0;
     for (int i = 0; i < r.n; i++) {
         if (*source_id && r.id[i] != *source_id) continue;
-        if (path_matches(cat, r.id[i], *rel, ro) > 0) {
+        const char *as = spelled_path(cat, r.id[i], *rel, ro);
+        if (as) {
             hit_id[hits] = r.id[i];
-            hit_rel[hits++] = *rel;
+            hit_rel[hits++] = as;
         }
     }
-    if (split_id && (!*source_id || split_id == *source_id) && path_matches(cat, split_id, split_rest, ro) > 0) {
+    const char *split_as = split_id && (!*source_id || split_id == *source_id) ? spelled_path(cat, split_id, split_rest, ro) : NULL;
+    if (split_as) {
         hit_id[hits] = split_id;
-        hit_rel[hits++] = split_rest;
+        hit_rel[hits++] = split_as;
     }
     /* A root's own name: all of it. */
     for (int i = 0; !hits && i < r.n; i++)
@@ -5361,7 +5438,14 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     }
     clear_progress();
     fail_kind("refused");
-    if (!hits) {
+    /* Moved or renamed since (U183). */
+    char *now = !hits ? bd_moved_to(cat, *source_id, *rel, NULL) : NULL;
+    if (!now && !hits && split_id) now = bd_moved_to(cat, split_id, split_rest, NULL);
+    if (now) {
+        fprintf(stderr, "brodalf: %s was moved or renamed: it is %s now, so nothing was %s. Give that --path\n", *rel, now,
+                verb);
+        free(now);
+    } else if (!hits) {
         fprintf(stderr, "brodalf: %s, so nothing was %s:\ngive it as search prints it (ROOT/PATH), or a path inside --root %s\n",
                 ro->deleted_only ? "no deleted file in the database is at that --path" : "no file in the database is at that --path",
                 verb, ro->deleted_only ? "(deleted lists them)" : "(add --deleted for files deleted from their folder)");
@@ -5556,6 +5640,8 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("roots_stopped", st.roots_stopped);
         j_int("files_cloud_changed", st.files_cloud_changed);
         j_int("links_not_followed", st.links_not_followed);
+        j_int("settings_moved", st.marks_moved);
+        j_int("settings_lost", st.marks_lost);
         j_int("files_encrypted_by_windows", efs);
         j_int("files_encrypted_by_windows_not_by_brodalf", efs_plain);
         j_bool("mass_change", mass);
@@ -5698,7 +5784,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     /* Also 2: cloud files changed elsewhere and links not followed
      * leave files the scan could not bring in for backup. */
     if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown || st.files_cloud_changed ||
-        st.links_not_followed)
+        st.links_not_followed || st.marks_lost)
         *problems = 1;
     return -1;
 }
@@ -6333,8 +6419,13 @@ static int run(int argc, char **argv)
         if (!id) { close_cat(cat); return 1; }
         bd_status ms = bd_source_relocate(cat, id, pos[1]);
         if (ms != BD_OK) return fail(cat, ms, "cannot move the root");
-        if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", pos[1]); J_END(); }
-        else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], pos[1]);
+        /* Where it is now as kept: a link typed leads there (U220). */
+        root_by_id r = {0};
+        r.id = id;
+        bd_list_sources(cat, root_by_id_cb, &r);
+        const char *now = r.found ? r.path : pos[1];
+        if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", now); J_END(); }
+        else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], now);
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
         if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {
@@ -7601,6 +7692,40 @@ static int run(int argc, char **argv)
         int64_t source_id = root_arg(cat, &pos[0]);
         if (!source_id) { close_cat(cat); return 1; }
         const char *rel = npos > 1 ? pos[1] : "";
+        /* As the database spells it: typed in another Unicode form, or
+         * (Windows) other letter case (U218). */
+        static char *spelled_rel;
+        free(spelled_rel);
+        spelled_rel = rel[0] ? bd_node_spelling(cat, source_id, rel) : NULL;
+        if (spelled_rel) rel = spelled_rel;
+        int (*marked)(bd_catalog *, int64_t, const char *) = star ? bd_starred : bd_encrypt_marked;
+        if (!on) {
+            /* Only a mark on the path itself can be taken off (U22, U66, U218). */
+            int was = marked(cat, source_id, rel);
+            if (was == 0 && rel != pos[1] && marked(cat, source_id, pos[1]) == 1) {
+                rel = pos[1];
+                was = 1;
+            }
+            if (was != 1) {
+                char *m, *above = was == 2 ? mark_above(cat, marked, source_id, pos[0], rel) : NULL;
+                if (above && star)
+                    m = fmt_new("%s/%s is not starred on its own: it is starred through %s, so it still goes to "
+                                   "the extra places. To stop that, unstar %s (nothing was changed)",
+                                   pos[0], rel, above, above);
+                else if (above)
+                    m = fmt_new("%s/%s is not set on its own: it is encrypted through %s, so its new copies are "
+                                   "still encrypted. To change that, plain-folder %s (nothing was changed)",
+                                   pos[0], rel, above, above);
+                else if (star)
+                    m = fmt_new("%s/%s was not starred (nothing was changed)", pos[0], rel);
+                else
+                    m = fmt_new("%s/%s was not set to be encrypted (nothing was changed)", pos[0], rel);
+                free(above);
+                int rc = refuse(cat, m ? m : "nothing was changed");
+                free(m);
+                return rc;
+            }
+        }
         if (!star && on && !bd_catalog_has_passphrase(cat)) {
             fprintf(msg_out(), "encrypted copies are locked with a passphrase: set one now\n");
             char pass[512];
@@ -7630,18 +7755,29 @@ static int run(int argc, char **argv)
             j_bool(star ? "starred" : "encrypt", on);
             J_END();
         } else if (star) {
-            printf("%s %s/%s\n", on ? "starred" : "no longer starred:", pos[0], rel);
+            char *above = !on && marked(cat, source_id, rel) == 2 ? mark_above(cat, marked, source_id, pos[0], rel) : NULL;
+            int still = above != NULL;
+            if (still)
+                printf("%s/%s is no longer starred on its own, but it is still starred through %s\n", pos[0], rel, above);
+            else
+                printf("%s %s/%s\n", on ? "starred" : "no longer starred:", pos[0], rel);
             /* Only what is true of the extra places there are (critique
              * 0.21.0, 35). */
             media_count mc = {0, 0};
             bd_list_media(cat, media_count_cb, &mc);
-            if (on && mc.places)
+            if (on && !root_active(cat, source_id))
+                printf(CATF("%s is no longer backed up, so its files go to no extra place until it is backed up again:\n"
+                            "  brodalf-cli root-resume <database> %s\n"), pos[0], pos[0]);
+            else if (still) {
+                /* nothing more to say */
+            } else if (on && mc.places)
                 printf(CATF("it goes to your extra %s at %s next backup (brodalf-cli places <database> lists %s)\n"),
                        mc.places == 1 ? "place" : "places", mc.places == 1 ? "its" : "their", mc.places == 1 ? "it" : "them");
             else if (on)
                 puts(CATT("starred files also go to extra places, and you have none yet: set one up with\n"
                           "  brodalf-cli place <database> <folder> <description>"));
             else if (mc.places) puts("copies already in your extra places stay there");
+            free(above);
         } else if (on) {
             bd_encrypt_stats es;
             char note[1024];
@@ -7651,7 +7787,12 @@ static int run(int argc, char **argv)
                 printf("%s\n", note);
             }
         } else {
-            printf("new copies of %s/%s are plain files again; encrypted copies stay as they are\n", pos[0], rel);
+            char *above = marked(cat, source_id, rel) == 2 ? mark_above(cat, marked, source_id, pos[0], rel) : NULL;
+            if (above)
+                printf("%s/%s is no longer set on its own, but it is still encrypted through %s\n", pos[0], rel, above);
+            else
+                printf("new copies of %s/%s are plain files again; encrypted copies stay as they are\n", pos[0], rel);
+            free(above);
         }
         save = 1;
     } else if (strcmp(cmd, "stars") == 0 || strcmp(cmd, "encrypted-folders") == 0) {
@@ -7779,6 +7920,21 @@ static int run(int argc, char **argv)
         int64_t source_id = root_arg(cat, &pos[0]), node_id = 0;
         if (!source_id) { close_cat(cat); return 1; }
         bd_status fs = bd_find_node(cat, source_id, pos[1], &node_id);
+        if (fs == BD_ERR_NOT_FOUND) {
+            /* Moved or renamed since: where it is now, and its versions there (U183). */
+            char *now = bd_moved_to(cat, source_id, pos[1], &node_id);
+            if (now && node_id) {
+                fprintf(msg_out(), "%s/%s was moved or renamed: it is %s now, with these versions\n", pos[0], pos[1], now);
+                fs = BD_OK;
+            } else if (now) {
+                char *m = fmt_new("%s/%s was moved or renamed: it is %s now (versions takes a file in it)", pos[0], pos[1], now);
+                free(now);
+                int rc = refuse(cat, m ? m : "it was moved or renamed");
+                free(m);
+                return rc;
+            }
+            free(now);
+        }
         if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
         if (g_json) J_ARR(NULL);
         bd_list_copies(cat, node_id, print_copy, NULL);

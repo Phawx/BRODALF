@@ -225,11 +225,14 @@ static void test_left_out_roots(void)
     CHECK(pv.files_to_copy == 0 && pv.roots_left_out == 1);
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 0 && bs.files_failed == 0 && bs.roots_left_out == 1); /* 0.14.0: 1 failed */
+    /* Set to wait for its disk, but the disk (the folder above it) is
+     * there: its folder was renamed, so it does not wait (U205). */
     REQUIRE_OK(bd_source_wait_for_disk(cat, pics, 1), cat);
     l = left_out(cat);
-    CHECK(l.n == 1 && l.why[0] == BD_ROOT_WAITING);
+    CHECK(l.n == 1 && l.why[0] == BD_ROOT_NOT_FOUND);
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
-    CHECK(ss.roots_waiting == 1);
+    CHECK(ss.roots_waiting == 0 && ss.roots_missing == 1);
+    REQUIRE_OK(bd_source_wait_for_disk(cat, pics, 0), cat);
     /* Back, but not scanned since it was missing: scan first. */
     CHECK(bd_rename_noreplace(pics_away, at("lo/Pictures")) == 0);
     l = left_out(cat);

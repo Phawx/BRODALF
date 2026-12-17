@@ -3700,6 +3700,30 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */
     {"moved or renamed, copies kept: %n files from %p to %p", N_(L"Moved or renamed; their copies are kept: %ls files from %ls to %ls")},
     {"moved or renamed, copies kept: %p", N_(L"Moved or renamed; its copies are kept: %ls")},
+    {"a file is a folder now: %p; the file is kept as a deleted file, with its copies",
+     N_(L"A file is a folder now: %ls. The file is kept as a deleted file, with its copies."), 0},
+    /* Settings that follow a renamed or moved folder (0.23.0 full pass, U154, U202, U203). */
+    {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
+    {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
+    {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
+    {"%p is starred, but it is a link now, to %p: add that folder as a backup root and it is starred there too",
+     N_(L"%ls is starred, but it is a link now, to %ls. Add that folder as a backup root and it is starred there too."), 0},
+    {"%p is set to be encrypted, but it is a link now, to %p: add that folder as a backup root and it is encrypted there too",
+     N_(L"%ls is set to be encrypted, but it is a link now, to %ls. Add that folder as a backup root and it is encrypted there too."), 0},
+    {"%p is starred, but nothing is there now: if it was renamed or moved, star it where it is now, or its files no longer go "
+     "to the extra places",
+     N_(L"%ls is starred, but nothing is there now. If it was renamed or moved, star it where it is now, or its files no longer "
+        L"go to the extra places."), 0},
+    {"%p is set to be encrypted, but nothing is there now: if it was renamed or moved, set it again where it is now, or new "
+     "copies of its files are not encrypted",
+     N_(L"%ls is set to be encrypted, but nothing is there now. If it was renamed or moved, set it again where it is now, or new "
+        L"copies of its files are not encrypted."), 0},
+    {"moved into a folder set to be encrypted: %p; the next backup to each drive that has only a plain copy of it adds an "
+     "encrypted one",
+     N_(L"Moved into a folder set to be encrypted: %ls. The next backup to each drive that has only a plain copy of it adds an "
+        L"encrypted one."), 0},
+    {"moved out of a folder set to be encrypted: %p; its new copies are plain",
+     N_(L"Moved out of a folder set to be encrypted: %ls. Its new copies are plain."), 0},
     {"skipped link: %p", N_(L"Skipped a link: %ls")},
     {"online-only, skipped: %p", N_(L"Online only (not on this PC), so it was skipped: %ls")},
     {"online-only (not on this PC), not copied: %p", N_(L"Online only (not on this PC), so it was not copied: %ls")},
@@ -3718,6 +3742,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"online-only, changed in the cloud and not backed up: %p", N_(L"Online only and changed in the cloud, so it is not backed up: %ls")},
     {"backup root %p waits for its disk to be plugged in; skipped (nothing marked deleted)",
      N_(L"Backup root %ls waits for its disk to be plugged in, so it was skipped. Nothing in it was marked deleted.")},
+    {"backup root %p is a link now, to %p, and BRODALF does not follow links: if the folder was moved there, point the "
+     "root at it with root-move; skipped (nothing marked deleted)",
+     N_(L"Backup root %ls is a link now, to %ls, and BRODALF does not follow links. If the folder was moved there, point "
+        L"the root at it with Change where a backup root is. It was skipped, and nothing in it was marked deleted."), 0},
+    {"backup root %p cannot be found, though the disk or share it is on is there: if the folder was renamed or moved, say "
+     "where it is now with root-move; skipped (nothing marked deleted)",
+     N_(L"Backup root %ls cannot be found, though the disk or share it is on is there. If its folder was renamed or moved, "
+        L"say where it is now with Change where a backup root is. It was skipped, and nothing in it was marked deleted."), 0},
     {"backup root %p waits until its network share can be reached; skipped (nothing marked deleted)",
      N_(L"Backup root %ls waits until its network share can be reached, so it was skipped. Nothing in it was marked deleted.")},
     {"backup root %p is there, but %n of the %n files the catalog knows in it are not: left as it was (nothing marked deleted). "
@@ -4326,6 +4358,21 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "folder can be in only one backup root. Stop backing up %p first, or choose another folder",
      N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A "
         L"folder can be in only one backup root. Stop backing up %ls first, or choose another folder.")},
+    {"%p is inside %p, a backup root that is stopped: a folder can be in only one backup root. To back it up, back "
+     "that root up again (root-resume), or choose another folder",
+     N_(L"%ls is inside %ls, a backup root that is no longer backed up. A folder can be in only one backup root. To back "
+        L"it up, start backing up that root again, or choose another folder."), 0},
+    {"%p is inside %p, a backup root that is stopped, though by another path (a link or a mapped drive): a folder can "
+     "be in only one backup root. To back it up, back that root up again (root-resume), or choose another folder",
+     N_(L"%ls is inside %ls, a backup root that is no longer backed up, though by another path (a link or a mapped "
+        L"drive). A folder can be in only one backup root. To back it up, start backing up that root again, or choose "
+        L"another folder."), 0},
+    {"%p holds %p, a backup root that is stopped: a folder can be in only one backup root",
+     N_(L"%ls holds %ls, a backup root that is no longer backed up. A folder can be in only one backup root."), 0},
+    {"%p holds %p, a backup root that is stopped, though by another path (a link or a mapped drive): a folder can be in "
+     "only one backup root",
+     N_(L"%ls holds %ls, a backup root that is no longer backed up, though by another path (a link or a mapped drive). "
+        L"A folder can be in only one backup root."), 0},
     {"%p is the backup root %p itself, so it cannot be a backup drive: its copies would be lost with the files they "
      "back up, and every scan would find them. Choose a drive or folder outside your backup roots; nothing was set up",
      N_(L"%ls is the backup root %ls itself, so it cannot be a backup drive: its copies would be lost with the files "
@@ -7394,6 +7441,18 @@ static void show_detail(void);
 static node_ref *files_selected(void);
 static int g_files_active; /* what is selected is a row of the file list, not the tree's folder */
 
+/* The backup roots no longer backed up, as the tree was last built: their
+ * files say so in the file list (U148). */
+static int64_t g_stopped_roots[64];
+static int g_n_stopped_roots;
+
+static int root_stopped(int64_t source_id)
+{
+    for (int i = 0; i < g_n_stopped_roots; i++)
+        if (g_stopped_roots[i] == source_id) return 1;
+    return 0;
+}
+
 static void rebuild_tree(void)
 {
     load_marks();
@@ -7419,6 +7478,10 @@ static void rebuild_tree(void)
     source_list l = {0};
     bd_list_sources(g_cat, collect_source, &l);
     g_root_letters = 0;
+    g_n_stopped_roots = 0;
+    for (int i = 0; i < l.n; i++)
+        if (!l.items[i].active && g_n_stopped_roots < (int)COUNT_OF(g_stopped_roots))
+            g_stopped_roots[g_n_stopped_roots++] = l.items[i].source_id;
     for (int i = 0; i < l.n; i++) {
         const char *p = l.paths[i];
         if (p && ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':')
@@ -7475,7 +7538,11 @@ static void rebuild_tree(void)
             add_where(text, COUNT_OF(text), r);
             r->tip = _wcsdup(text);
         }
-        HTREEITEM h = insert_item(TVI_ROOT, r && r->name ? r->name : L"", r, 1);
+        /* Its state in the label too: the State column may be cut off (U148). */
+        wchar_t label[600];
+        swprintf(label, COUNT_OF(label), L"%ls%ls", r && r->name ? r->name : L"",
+                 r && r->inactive ? T(L" (no longer backed up)") : L"");
+        HTREEITEM h = insert_item(TVI_ROOT, label, r, 1);
         if (first_build) keys_add(&expanded, r ? r->source_id : 0, 0);
         (void)h;
         free(wp);
@@ -9150,6 +9217,14 @@ static void show_detail(void)
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
+    /* A root that was stopped, or a file or folder in one (U148). */
+    if (r->root ? r->inactive : root_stopped(r->source_id))
+        kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
+               r->root ? T(L"No longer backed up: this backup root was stopped. Its files stay in the database, and their "
+                           L"copies on your drives still restore. Back up this root again (right-click it) to protect new "
+                           L"changes.")
+                       : T(L"No longer backed up: its backup root was stopped. The copies on your drives still restore, but "
+                           L"changes made since are not backed up."));
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
@@ -15454,7 +15529,7 @@ static void source_places_free(source_places *l)
     memset(l, 0, sizeof(*l));
 }
 
-enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_FOUND };
+enum { PLACE_GUESS = 300, PLACE_PICK, PLACE_LATER, PLACE_RESTORE, PLACE_GONE, PLACE_WAIT, PLACE_NO_WAIT, PLACE_FOUND };
 /* PLACE_FOUND + i: the i-th folder that holds the files (new_places). */
 
 /* A backup root on the network: a \\server\share path, or a drive letter
@@ -15496,7 +15571,7 @@ static int disk_unplugged(const wchar_t *path, wchar_t *disk, size_t cap)
  * was changed, 2 if the user would rather restore it from the drives (only
  * offered when it cannot be found or is almost empty), 3 if the user said
  * its files really were deleted (the next scan marks them), 4 if it now
- * waits for its disk. Nothing is scanned here; the caller saves and scans. */
+ * waits for its disk, or no longer does. Nothing is scanned here; the caller saves and scans. */
 static int relocate_source(const source_place *sp)
 {
     wchar_t guess_btn[PLACES_SHOWN][MAX_PATH * 4 + 256], head[512], body[MAX_PATH * 4 + 800], disk[8], share[MAX_PATH * 2 + 16];
@@ -15535,6 +15610,14 @@ static int relocate_source(const source_place *sp)
         swprintf(body, MAX_PATH * 4 + 800, T(L"%ls was not there when BRODALF scanned. Nothing in it is marked deleted. If it is "
                                             L"somewhere else, for example under another user name or on another drive letter, choose "
                                             L"where it is now: its files keep their copies and history."), sp->path);
+    /* It waits already: said, and the wait can be ended here (U151). */
+    int waits = sp->waiting && (unplugged || network);
+    if (waits) {
+        size_t len = wcslen(body);
+        swprintf(body + len, COUNT_OF(body) - len, L"\n\n%ls",
+                 network ? T(L"It already waits until its network share can be reached: scans skip it without a word until then.")
+                         : T(L"It already waits for its disk to be plugged in: scans skip it without a word until then."));
+    }
     if (places.n > 1 || places.total > places.n) {
         size_t len = wcslen(body);
         swprintf(body + len, COUNT_OF(body) - len,
@@ -15550,7 +15633,10 @@ static int relocate_source(const source_place *sp)
     for (;;) {
         TASKDIALOG_BUTTON b[6 + PLACES_SHOWN];
         int n = 0;
-        if (unplugged) {
+        if (waits) {
+            b[n].nButtonID = PLACE_NO_WAIT;
+            b[n++].pszButtonText = T(L"Stop waiting\nBRODALF asks about this backup root again whenever a scan cannot find it.");
+        } else if (unplugged) {
             b[n].nButtonID = PLACE_WAIT;
             b[n++].pszButtonText = T(L"Skip it until the disk is plugged in\nBRODALF stops asking about this backup root. Once the disk "
                                      L"is back, the next scan backs it up as usual.");
@@ -15599,6 +15685,13 @@ static int relocate_source(const source_place *sp)
 
         wchar_t *chosen = NULL;
         if (pressed == PLACE_RESTORE) return 2;
+        if (pressed == PLACE_NO_WAIT) {
+            if (bd_source_wait_for_disk(g_cat, sp->id, 0) != BD_OK) return 0;
+            wchar_t line[600];
+            swprintf(line, 600, T(L"Backup root \"%ls\" no longer waits for its disk"), sp->name);
+            log_append(line);
+            return 4;
+        }
         if (pressed == PLACE_WAIT) {
             if (bd_source_wait_for_disk(g_cat, sp->id, 1) != BD_OK) return 0;
             wchar_t line[600];
@@ -15888,14 +15981,24 @@ typedef struct {
     wchar_t text[MAX_PATH * 4 + 200];
 } inside_ctx;
 
+static int stopped_cb(void *ctx, const bd_source_info *info)
+{
+    int64_t *r = ctx;
+    if (info->source_id != r[0]) return 0;
+    r[1] = !info->active;
+    return 1;
+}
+
 static int inside_cb(void *ctx, int64_t id, const char *path)
 {
     inside_ctx *c = ctx;
-    (void)id;
     if (c->n < 4) {
+        /* A root inside it that is stopped is taken in too (U119). */
+        int64_t r[2] = {id, 0};
+        bd_list_sources(g_cat, stopped_cb, r);
         wchar_t *w = widen(path);
         size_t len = wcslen(c->text);
-        swprintf(c->text + len, COUNT_OF(c->text) - len, L"\n%ls", w ? w : L"");
+        swprintf(c->text + len, COUNT_OF(c->text) - len, L"\n%ls%ls", w ? w : L"", r[1] ? T(L" (no longer backed up)") : L"");
         free(w);
     }
     c->n++;
@@ -26424,6 +26527,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
     if (r->root && r->waiting) { *tone = TONE_WARN; return T(L"Disk not plugged in"); }
     if (r->root && r->missing) { *tone = TONE_BAD; return T(L"Cannot be found"); }
     if (r->root && r->inactive) return T(L"No longer backed up");
+    if (!r->root && root_stopped(r->source_id) && r->state != BD_STATE_DELETED) return T(L"No longer backed up");
     if (!r->is_dir) {
         if (r->state == BD_STATE_BAD) { *tone = TONE_BAD; return T(L"Copy damaged"); }
         if (r->online_only == 2 && r->state != BD_STATE_DELETED) { *tone = TONE_WARN; return T(L"Changed in the cloud"); }

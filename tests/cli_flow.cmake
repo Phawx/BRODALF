@@ -148,7 +148,13 @@ if(NOT before_hash STREQUAL after_hash)
 endif()
 
 # ---- Missing roots and wait ------------------------------------------------
-file(RENAME "${WORK}/src" "${WORK}/src-away")
+# The root on a disk of its own (a folder here), unplugged by moving the
+# disk away: a root whose folder alone is gone, its disk there, does not
+# wait (U205).
+file(MAKE_DIRECTORY "${WORK}/disk")
+file(RENAME "${WORK}/src" "${WORK}/disk/src")
+run(0 "the root on a disk" root-move "${cat}" src "${WORK}/disk/src")
+file(RENAME "${WORK}/disk" "${WORK}/disk-away")
 run(0 "roots with a root not found (not scanned this time)" roots "${cat}")
 expect_text("roots with a root not found" "not found: left out of backups")
 run(2 "backup with the root not found" backup "${cat}" "${WORK}/E")
@@ -159,20 +165,27 @@ expect_text("roots with a root waiting" "waits for its disk")
 # A root that waits for its disk is no problem to look at.
 run(0 "backup with the root waiting" backup "${cat}" "${WORK}/E")
 run(1 "wait with a mistake" wait "${cat}" src maybe)
-file(RENAME "${WORK}/src-away" "${WORK}/src")
+file(RENAME "${WORK}/disk-away" "${WORK}/disk")
 # Found again: scanned as usual, and it still waits the next time.
 run(0 "scan with the waiting root back" scan "${cat}")
 run(0 "roots with the waiting root back" roots "${cat}")
 expect_text("roots with the waiting root back" "waits for its disk when it is unplugged")
-file(RENAME "${WORK}/src" "${WORK}/src-away")
+file(RENAME "${WORK}/disk" "${WORK}/disk-away")
 run(0 "scan with the waiting root gone again" scan "${cat}")
 expect_text("scan with the waiting root gone again" "1 backup root waits for its disk")
-file(RENAME "${WORK}/src-away" "${WORK}/src")
+file(RENAME "${WORK}/disk-away" "${WORK}/disk")
+# Its folder renamed, the disk there: not found, and root-move named.
+file(RENAME "${WORK}/disk/src" "${WORK}/disk/src-renamed")
+run(2 "scan with the waiting root renamed" scan "${cat}")
+expect_text("scan with the waiting root renamed" "root-move")
+file(RENAME "${WORK}/disk/src-renamed" "${WORK}/disk/src")
 run(0 "wait off" wait "${cat}" src off)
 run(0 "roots after wait off" roots "${cat}")
 if(OUT MATCHES "waits for its disk")
     fail_check("roots after wait off: still says it waits\n${OUT}")
 endif()
+file(RENAME "${WORK}/disk/src" "${WORK}/src")
+run(0 "the root back where it was" root-move "${cat}" src "${WORK}/src")
 
 # ---- Many files changed at once --------------------------------------------
 set(mc "${WORK}/mc.brodalf")

@@ -49,6 +49,13 @@ static bd_status mark_set(bd_catalog *cat, const char *table, int64_t source_id,
             free(rel);
             return bd_fail(cat, BD_ERR_NOT_FOUND, "that file or folder is not in the catalog; scan first");
         }
+        /* Kept as the catalog spells it, typed in another Unicode form or
+         * letter case or not (U218): marks are matched by the path as is. */
+        char *sp = *rel ? bd_node_spelling(cat, source_id, rel) : NULL;
+        if (sp) {
+            free(rel);
+            rel = sp;
+        }
         snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) VALUES(?,?,?)", table);
     } else {
         snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE source_id=? AND rel_path=?", table);

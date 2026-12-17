@@ -805,11 +805,18 @@ static void test_nested_roots(void)
     CHECK(id == c);
     bd_test_fold_case = 0;
 
-    /* A stopped root does not count, but cannot start again while a root
-     * inside it is backed up. */
+    /* A stopped root counts too (U119): a folder inside it is not added,
+     * as the stopped root could not start again after. */
     REQUIRE_OK(bd_source_set_active(cat, a, 0), cat);
     int64_t b = 0;
-    REQUIRE_OK(bd_source_add(cat, at("src/A/B"), &b), cat);
+    CHECK(bd_source_add(cat, at("src/A/B"), &b) == BD_ERR_EXISTS);
+    CHECK(strstr(bd_catalog_error(cat), at("src/A")) != NULL && strstr(bd_catalog_error(cat), "stopped") != NULL);
+    /* One added that way before: the stopped root cannot start again while
+     * the root inside it is backed up. */
+    char sql[1400];
+    snprintf(sql, sizeof(sql), "INSERT INTO sources(path, name, added_ms) VALUES('%s', 'B', 0)", at("src/A/B"));
+    CHECK(sqlite3_exec(cat->db, sql, NULL, NULL, NULL) == SQLITE_OK);
+    b = sqlite3_last_insert_rowid(cat->db);
     CHECK(b != a);
     CHECK(bd_source_set_active(cat, a, 1) == BD_ERR_EXISTS);
     CHECK(strstr(bd_catalog_error(cat), at("src/A/B")) != NULL);
@@ -1042,6 +1049,79 @@ static void test_bitrot_kept(void)
     bd_test_no_change_time = 0;
 }
 
+/* U199 (0.23.0 full pass): a file a bit-rot scan found damaged, then
+ * renamed (or its folder renamed) before it was put right, is still listed
+ * as damaged under its new name, keeps its history, and its damaged
+ * contents are not backed up as a new good file. */
+static void test_bitrot_renamed(void)
+{
+    begin("bitrot-renamed");
+    bd_test_no_change_time = 1;
+    write_file(at("src/docs/thesis.txt"), "a good thesis, written with care");
+    write_file(at("src/docs/notes.txt"), "notes to go with it");
+    age_file(at("src/docs/thesis.txt"));
+    age_file(at("src/docs/notes.txt"));
+    setup u = make_setup();
+    scan(u.cat);
+    backup(u.cat, u.drive);
+    rewrite_keeping_time(at("src/docs/thesis.txt"), "a g00d thesis");
+    CHECK(bitrot_scan(u.cat) == 1);
+    CHECK(list_damaged(u.cat).n == 1);
+    /* The file renamed. */
+    CHECK(rename(at("src/docs/thesis.txt"), at("src/docs/thesis-final.txt")) == 0);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_moved == 1 && ss.files_new == 0 && ss.files_deleted == 0);
+    damaged_seen l = list_damaged(u.cat);
+    CHECK(l.n == 1 && strcmp(l.rel, "docs/thesis-final.txt") == 0);
+    CHECK(bitrot_scan(u.cat) == 1);
+    CHECK(list_damaged(u.cat).n == 1);
+    /* Its folder renamed. */
+    CHECK(rename(at("src/docs"), at("src/docs-2026")) == 0);
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_moved == 2 && ss.files_new == 0);
+    l = list_damaged(u.cat);
+    CHECK(l.n == 1 && strcmp(l.rel, "docs-2026/thesis-final.txt") == 0);
+    /* Nothing to copy: the version on record is the good one, on the drive. */
+    bd_backup_stats bs = backup(u.cat, u.drive);
+    CHECK(bs.files_copied == 0);
+    bd_catalog_close(u.cat);
+    bd_test_no_change_time = 0;
+}
+
+/* U227: Leave out on a name that ends in a space leaves out that file,
+ * not the one without the space, and a second time changes nothing. */
+static void test_leave_out_space(void)
+{
+#ifndef _WIN32
+    begin("leave-out-space");
+    write_file(at("src/a"), "without");
+    write_file(at("src/a "), "with a space");
+    write_file(at("src/b /c "), "in a folder with a space");
+    setup u = make_setup();
+    scan(u.cat);
+    int64_t node = 0, dir = 0;
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "a ", &node), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, node), u.cat);
+    char *list = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && bd_skip_match(list, "a ", 0) && !bd_skip_match(list, "a", 0));
+    REQUIRE_OK(bd_leave_out(u.cat, node), u.cat);
+    char *again = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && again && strcmp(list, again) == 0);
+    free(list);
+    free(again);
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "b ", &dir), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, dir), u.cat);
+    list = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && bd_skip_match(list, "b /c ", 0) && !bd_skip_match(list, "b/c", 0));
+    free(list);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_left_out == 2 && ss.files_deleted == 0);
+    bd_catalog_close(u.cat);
+#endif
+}
+
 static char *read_all(const char *path)
 {
     FILE *f = bd_fopen(path, "rb");
@@ -1192,6 +1272,8 @@ int main(int argc, char **argv)
     test_nested_roots();
     test_fat32();
     test_bitrot_kept();
+    test_bitrot_renamed();
+    test_leave_out_space();
     test_csv_paths();
     test_walk_error();
     test_stale_work_files();

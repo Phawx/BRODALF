@@ -9836,6 +9836,7 @@ static wchar_t *same_disk_pairs(const wchar_t *names, const drive_list *dl)
         for (int k = 0; k < dl->n; k++) {
             const drive_snap *o = &dl->items[k];
             if (o->id != d->same_disk_id || o->secondary || !name_listed(names, o->label)) continue;
+            if (o->same_disk_id == d->id && o->id > d->id) continue; /* each names the other: the pair once */
             wchar_t *a = widen(o->label), *b = widen(d->label);
             wadd(&t, T(L"%ls%ls and %ls"), t.p ? L"; " : L"", a ? a : L"", b ? b : L"");
             free(a);

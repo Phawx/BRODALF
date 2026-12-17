@@ -24,10 +24,18 @@
 bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new_path)
 {
     bd_stat_t st;
-    if (!new_path || bd_stat(new_path, &st) != 0 || !st.is_dir)
-        return bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a folder", new_path ? new_path : "");
+    /* A link to a folder: the root goes where it leads, as BRODALF does
+     * not follow links (U220). */
+    char *real = new_path && bd_stat(new_path, &st) == 0 && st.is_link ? bd_real_path(new_path) : NULL;
+    if (real) new_path = real;
+    if (!new_path || bd_stat(new_path, &st) != 0 || !st.is_dir) {
+        bd_status nf = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not a folder", new_path ? new_path : "");
+        free(real);
+        return nf;
+    }
 
     char *path = bd_full_path(new_path);
+    free(real);
     if (!path) return BD_ERR_NOMEM;
     size_t len = strlen(path);
     while (len > 1 && (path[len - 1] == '/' || path[len - 1] == '\\') && !(len == 3 && path[1] == ':')) path[--len] = '\0';

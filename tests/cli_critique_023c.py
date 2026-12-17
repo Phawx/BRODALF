@@ -334,6 +334,17 @@ expect(1, "u119: root-move into a stopped root", "root-move", cat, "Other", os.p
 expect(1, "u119: add holding a stopped root", "add", cat, base, err=["a backup root that is stopped", "--take-in"])
 expect(0, "u119: R can be resumed", "root-resume", cat, "R")
 
+# U220: a root's folder moved, with a link left in its place.
+base, src, cat, drive = setup("u220", {"a.txt": "a"})
+expect(0, "u220: back up", "backup", cat, drive)
+moved = os.path.join(base, "D", "R")
+os.makedirs(os.path.dirname(moved))
+os.rename(src, moved)
+os.symlink(moved, src)
+expect(2, "u220: scan names the link's target", "scan", cat, out=["is a link now, to " + moved, "root-move"])
+o, _ = expect(0, "u220: root-move to the link", "root-move", cat, "R", src, out=moved)
+expect(0, "u220: scan after", "scan", cat, out="0 new")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

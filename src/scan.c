@@ -2772,7 +2772,14 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (only) return BD_OK; /* its files are not there to read: left as they were */
         stats->roots_missing++;
         note_missing(cat, source_id, 1, 0);
-        if (waiting && bd_root_disk_there(root)) {
+        /* Its folder moved, and a link left in its place (U220). */
+        char *target = bd_stat(root, &rst) == 0 && rst.is_link ? bd_link_target(root, NULL) : NULL;
+        if (target) {
+            bd_logf(log, log_ctx, "backup root %s is a link now, to %s, and BRODALF does not follow links: if the folder was "
+                                  "moved there, point the root at it with root-move; skipped (nothing marked deleted)",
+                    root, target);
+            free(target);
+        } else if (waiting && bd_root_disk_there(root)) {
             bd_logf(log, log_ctx, "backup root %s cannot be found, though the disk or share it is on is there: if the "
                                   "folder was renamed or moved, say where it is now with root-move; skipped (nothing marked "
                                   "deleted)", root);

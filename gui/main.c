@@ -3742,6 +3742,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"online-only, changed in the cloud and not backed up: %p", N_(L"Online only and changed in the cloud, so it is not backed up: %ls")},
     {"backup root %p waits for its disk to be plugged in; skipped (nothing marked deleted)",
      N_(L"Backup root %ls waits for its disk to be plugged in, so it was skipped. Nothing in it was marked deleted.")},
+    {"backup root %p is a link now, to %p, and BRODALF does not follow links: if the folder was moved there, point the "
+     "root at it with root-move; skipped (nothing marked deleted)",
+     N_(L"Backup root %ls is a link now, to %ls, and BRODALF does not follow links. If the folder was moved there, point "
+        L"the root at it with Change where a backup root is. It was skipped, and nothing in it was marked deleted."), 0},
     {"backup root %p cannot be found, though the disk or share it is on is there: if the folder was renamed or moved, say "
      "where it is now with root-move; skipped (nothing marked deleted)",
      N_(L"Backup root %ls cannot be found, though the disk or share it is on is there. If its folder was renamed or moved, "

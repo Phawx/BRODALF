@@ -6408,8 +6408,13 @@ static int run(int argc, char **argv)
         if (!id) { close_cat(cat); return 1; }
         bd_status ms = bd_source_relocate(cat, id, pos[1]);
         if (ms != BD_OK) return fail(cat, ms, "cannot move the root");
-        if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", pos[1]); J_END(); }
-        else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], pos[1]);
+        /* Where it is now as kept: a link typed leads there (U220). */
+        root_by_id r = {0};
+        r.id = id;
+        bd_list_sources(cat, root_by_id_cb, &r);
+        const char *now = r.found ? r.path : pos[1];
+        if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", now); J_END(); }
+        else printf("%s is at %s now; it keeps its name, versions and copies (scan next)\n", pos[0], now);
         save = 1;
     } else if (strcmp(cmd, "wait") == 0) {
         if (npos < 2 || (strcmp(pos[1], "on") != 0 && strcmp(pos[1], "off") != 0)) {

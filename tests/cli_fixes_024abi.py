@@ -392,6 +392,35 @@ if want("U64"):
         expect(None, "U64: check the place", "check", db, "Cloud folder",
                any_=["damaged on the extra place", "missing on the extra place"], no_any=["damaged on drive", "missing on drive"])
 
+# ---- U120: a typed drive name never goes into a hint unquoted -----------------------------------
+if want("U120"):
+    db, base = fresh("u120", files=1)
+    d = folder(base, "d")
+    expect(0, "U120: drive", "drive", db, d, "big")
+    flag = os.path.join(base, "ran")
+    for typed in ("a$b", "$(touch %s)" % flag, "x`touch %s`" % flag, 'say "hi"'):
+        o, e = expect(1, "U120: %s on a drive already set up" % typed, "drive", db, d, typed, any_="already is the drive")
+        for line in (o + e).splitlines():
+            if "brodalf-cli drive-rename" in line:
+                bad("U120: a rename hint for %r, which a name cannot hold: %s" % (typed, line))
+    for typed in ("my disk", "it's mine", "Clé 日本"):
+        o, e = expect(1, "U120: %s on a drive already set up" % typed, "drive", db, d, typed, any_="drive-rename")
+        hint = [l.strip() for l in (o + e).splitlines() if l.strip().startswith("brodalf-cli drive-rename")]
+        if not hint:
+            bad("U120: no rename hint for %r:\n%s" % (typed, o + e))
+            continue
+        words = shlex.split(hint[0])
+        if words[-2:] != ["big", typed]:
+            bad("U120: the hint %s gives %r, not big and %r" % (hint[0], words[-2:], typed))
+        # Run as printed (with this database's path), it renames the drive.
+        rc = subprocess.run(["sh", "-c", hint[0].replace("brodalf-cli", shlex.quote(CLI), 1)], cwd=WORK, env=ENV,
+                            capture_output=True, text=True)
+        if rc.returncode:
+            bad("U120: the hint %s did not run: %s" % (hint[0], rc.stderr))
+        expect(0, "U120: rename back", "drive-rename", db, typed, "big")
+    if os.path.exists(flag):
+        bad("U120: a hint ran a command in a typed name")
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

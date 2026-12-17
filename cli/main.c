@@ -8836,18 +8836,25 @@ static int run(int argc, char **argv)
             char m[1400];
             if (a.lost) {
                 snprintf(m, sizeof(m), "%s already is %s \"%s\", which is marked lost or broken; nothing was changed. If it "
-                                       "turned up again:  brodalf-cli drive-found %s \"%s\"",
-                         pos[0], what, a.label, CATT("<database>"), a.label);
+                                       "turned up again:  brodalf-cli drive-found %s %s",
+                         pos[0], what, a.label, CATT("<database>"), sh_word(a.label));
                 return refuse(cat, m);
             }
             if (wanted && strcmp(wanted, a.label) != 0) {
                 if (same_label || wiped_label)
                     snprintf(m, sizeof(m), "%s already is %s \"%s\" (its drive ID file reads), not \"%s\"; nothing was changed",
                              pos[0], what, a.label, wanted);
+                /* The typed name is not put in a command for a shell as it
+                 * is: one a name cannot hold gets no command at all, and the
+                 * rest are quoted as every hint quotes (U120). */
+                else if (strpbrk(wanted, "\"`$"))
+                    snprintf(m, sizeof(m), "%s already is %s \"%s\"; nothing was changed. It cannot be renamed to what was "
+                                           "given: a name cannot hold \", ` or $ (in a command, a shell reads them)",
+                             pos[0], what, a.label);
                 else
                     snprintf(m, sizeof(m), "%s already is %s \"%s\"; nothing was changed. To give it another name:\n"
-                                           "  brodalf-cli drive-rename %s \"%s\" \"%s\"",
-                             pos[0], what, a.label, CATT("<database>"), a.label, wanted);
+                                           "  brodalf-cli drive-rename %s %s %s",
+                             pos[0], what, a.label, CATT("<database>"), sh_word(a.label), sh_word(wanted));
                 return refuse(cat, m);
             }
             /* --encrypt and --hide-names are not taken by a drive already

@@ -14,7 +14,9 @@
  * FULL_DIR=<folder> with FULL_BYTES=N makes that folder a disk of N
  * bytes: a write (write, pwrite, fwrite) to a file in it that would grow
  * what the folder holds past N fails with ENOSPC, as on a disk with that
- * little room; opening and making files still works.
+ * little room; opening and making files still works. FAIL_RENAME=<path's
+ * part> fails a rename onto a name with that part in it with FAIL_ERRNO
+ * (EPERM by default), as onto a file locked against changes (chattr +i).
  * Everything else is as usual. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -47,6 +49,7 @@ static int fail_errno(void)
     if (!e || !*e || !strcmp(e, "ENOSPC")) return ENOSPC;
     if (!strcmp(e, "EROFS")) return EROFS;
     if (!strcmp(e, "EACCES")) return EACCES;
+    if (!strcmp(e, "EPERM")) return EPERM;
     return atoi(e);
 }
 
@@ -279,4 +282,19 @@ size_t fwrite(const void *buf, size_t size, size_t count, FILE *f)
         if (at >= 0 && no_room(fileno(f), (long long)at + (long long)(size * count))) return 0;
     }
     return real(buf, size, count, f);
+}
+
+/* ---- FAIL_RENAME: a file that will not be replaced ----------------------- */
+
+int rename(const char *a, const char *b)
+{
+    static int (*real)(const char *, const char *);
+    if (!real) real = (int (*)(const char *, const char *))dlsym(RTLD_NEXT, "rename");
+    const char *want = getenv("FAIL_RENAME");
+    if (want && *want && b && strstr(b, want)) {
+        const char *e = getenv("FAIL_ERRNO");
+        errno = e && *e ? fail_errno() : EPERM;
+        return -1;
+    }
+    return real(a, b);
 }

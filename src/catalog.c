@@ -1181,7 +1181,7 @@ bd_status bd_catalog_keep_in_memory(bd_catalog *cat)
  * copy: it is kept (*keep_saving), opening the file finishes it, and the
  * save counts as reached but not confirmed. With no file at dest before
  * (had_dest 0) and .saving there, nothing is lost: a failed save. */
-static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *dest, int rc, int had_dest,
+static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *dest, int rc, int e, int had_dest,
                                int *keep_saving)
 {
     bd_stat_t st;
@@ -1190,7 +1190,20 @@ static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *
         return bd_fail(cat, BD_ERR_NOT_CONFIRMED,
                        "%s holds this save, but the disk did not confirm that it lasts: a power cut soon could undo it",
                        dest);
-    if (sv == 0 && ds == 0) return bd_fail(cat, BD_ERR_IO, "cannot replace %s", dest);
+    if (sv == 0 && ds == 0) {
+        /* The folder took the save, the file would not be replaced: it is
+         * set read-only or locked against changes (chattr +i), or held. Said
+         * with its cause, as no fault in BRODALF (critique 0.23.0, U37). */
+        if (e == EPERM || e == EACCES || e == EROFS) {
+            bd_fail(cat, BD_ERR_IO,
+                    "cannot replace %s: %s. The file is set read-only or locked against changes, or another program "
+                    "holds it: allow changes to it, then try again",
+                    dest, e == EROFS ? "the disk is read-only" : "no permission to change it");
+            cat->fail_errno = e;
+            return BD_ERR_IO;
+        }
+        return bd_fail_io(cat, BD_ERR_IO, e, "cannot replace %s", dest);
+    }
     if (!had_dest && sv == 0) return bd_fail(cat, BD_ERR_IO, "cannot write %s", dest);
     *keep_saving = 1;
     if (sv == 1 && ds == 1) return bd_fail(cat, BD_ERR_IO, "%s and its save are both gone", dest);
@@ -1363,7 +1376,7 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt)
     } else {
         rc = bd_rename_noreplace(saving, dest);
     }
-    if (rc != 0) status = rename_failed(cat, saving, dest, rc, had_dest, &keep_saving);
+    if (rc != 0) status = rename_failed(cat, saving, dest, rc, errno, had_dest, &keep_saving);
     /* It has its name (also when the disk did not confirm that lasts). */
     if ((rc == 0 || rc == -2) && cat->path && strcmp(dest, cat->path) == 0) cat->path_ours = 1;
     if (status == BD_OK && cat->path && strcmp(dest, cat->path) == 0) remove_kept(cat);
@@ -2369,7 +2382,7 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
  * bd_catalog_recover; 0 when it was not the destination's write. */
 static int g_recover_write_errno;
 /* That recovery's destination, until the next one. */
-static char g_recover_dest[1024];
+static char *g_recover_dest;
 
 static void recover_write_failed(const char *dest_path, int e);
 
@@ -2379,7 +2392,7 @@ int bd_recover_write_failed(void)
      * its lock file or its first save: the destination's failure too, not
      * the copy's, and an older copy fares no better (critique 0.23.0,
      * U210: 8 KB free held the copy but not the lock file). */
-    if (!g_recover_write_errno && g_recover_dest[0] && g_open_errno && strstr(g_open_error, g_recover_dest))
+    if (!g_recover_write_errno && g_recover_dest && g_open_errno && strstr(g_open_error, g_recover_dest))
         recover_write_failed(g_recover_dest, g_open_errno);
     return g_recover_write_errno;
 }
@@ -2403,7 +2416,8 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
     g_open_damaged = 0;
     g_open_errno = 0;
     g_recover_write_errno = 0;
-    snprintf(g_recover_dest, sizeof(g_recover_dest), "%s", dest_path);
+    free(g_recover_dest);
+    g_recover_dest = bd_strdup(dest_path);
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);

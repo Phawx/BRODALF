@@ -198,6 +198,19 @@ if want("U207") and FAIL:
                   env=fail_env(FAIL_OPEN="*brodalf-list:*newest-copies-r"),
                   any_=["could not be written to the drive", red], no_any=["brodalf-list"])
 
+# ---- U37: a database file locked against changes ----------------------------
+if want("U37") and FAIL:
+    base, src, cat, (red,) = setup("u37", {"a.txt": "a", "b.txt": "b"})
+    for errno_ in ("EPERM", "EACCES"):
+        locked = fail_env(FAIL_RENAME=os.path.basename(cat), FAIL_ERRNO=errno_)
+        for args in (("star", cat, "R/a.txt"), ("option", cat, "reserve_mb", "3"), ("drive-rename", cat, "Red", "Rot")):
+            before = reports()
+            expect(1, "U37: %s, %s" % (args[0], errno_), *args, env=locked,
+                   err=["nothing was changed", "cannot replace", "no permission to change it", "locked against changes"],
+                   no_any=["An error report", "post it as a new issue"])
+            no_report("U37: %s, %s" % (args[0], errno_), before)
+    expect(0, "U37: nothing was changed", "drives", cat, out="Red", no_out="Rot")
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

@@ -16161,6 +16161,9 @@ static void cmd_sheet(int with_key)
             return;
         }
         free(staged);
+        /* Saved and confirmed: sheets left by earlier tries cut short hold
+         * no key that only they have now. */
+        if (saved == KEYS_SAVED) bd_recovery_sheet_tidy(p8);
         bd_catalog_set_recovery_key_shown(g_cat, 1);
         bd_catalog_mark_changed(g_cat);
         if (saved == KEYS_UNCONFIRMED) {

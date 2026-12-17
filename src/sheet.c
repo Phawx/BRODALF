@@ -189,8 +189,11 @@ static int is_sheet_file(const char *path)
 
 /* BRODALF's own temporary sheets beside path, left by a write cut short (a
  * power cut, a closed console): each may hold a recovery key, and inside a
- * backup root a scan would take it for a file to back up. A new sheet to
- * the same name removes them first (full pass 0.23.0, U208). */
+ * backup root a scan would take it for a file to back up (full pass
+ * 0.23.0, U208). They go only once a sheet holding the database's key is
+ * at path: a new key's sheet left under its temporary name by a cut after
+ * the database was saved with that key is the only sheet that opens it,
+ * so it must outlast the next try until that try's own key is saved. */
 static void remove_sheet_leftovers(const char *path)
 {
     for (int n = 0; n < SHEET_TMP_MAX; n++) {
@@ -228,7 +231,6 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                        "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name or "
                        "place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
                        path);
-    remove_sheet_leftovers(path);
     char *tmp = NULL;
     FILE *f = NULL;
     for (int n = 0; n < SHEET_TMP_MAX && !f; n++) {
@@ -404,6 +406,10 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     } else if (s == BD_OK && rc != 0) {
         s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
     }
+    /* The sheet of the key the database has is at path: the leftovers
+     * hold no key that only they have. A new key's sheet waits for the
+     * database's save (bd_recovery_sheet_tidy). */
+    if (s == BD_OK && rc == 0 && !key_new) remove_sheet_leftovers(path);
     if (s != BD_OK && rc != -2) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
     free(tmp);
     return s;
@@ -454,4 +460,9 @@ bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const cha
 void bd_recovery_sheet_drop(const char *staged)
 {
     if (staged) bd_remove(staged);
+}
+
+void bd_recovery_sheet_tidy(const char *path)
+{
+    if (path) remove_sheet_leftovers(path);
 }

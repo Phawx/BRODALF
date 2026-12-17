@@ -9591,6 +9591,8 @@ static int run(int argc, char **argv)
             if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK) {
                 fprintf(stderr, "brodalf: %s: note the key below\n", bd_catalog_error(cat));
                 problems = 1;
+            } else if (staged) {
+                bd_recovery_sheet_tidy(sheet);
             }
             free(staged);
             if (!g_json) {

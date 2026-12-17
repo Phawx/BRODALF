@@ -7889,6 +7889,8 @@ static int run(int argc, char **argv)
     /* Its JSON kind as the README gives it (critique 0.22.0, 24). */
     if (os == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
     if (os == BD_ERR_PASSPHRASE || os == BD_ERR_FORMAT) return refuse(NULL, bd_open_error());
+    /* A database with a second name (U102). */
+    if (os == BD_ERR_INVALID) return refuse(NULL, bd_open_error());
     /* A save cut short that is not whole: left as it is, said why. */
     if (os == BD_ERR_NOT_FOUND && cut_save) {
         clear_progress();

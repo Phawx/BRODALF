@@ -4542,6 +4542,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
      N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
         L"or check the drive first (in File Explorer: right-click it, Properties, Tools, Check).")},
+    {"%p has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of "
+     "its own and open that one; nothing was changed",
+     N_(L"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file "
+        L"of its own and open that one. Nothing was changed.")},
     {"%p is the database or one of its own files: give the file list another name",
      N_(L"%ls is the database or one of its own files. Give the file list another name.")},
     {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name.")},

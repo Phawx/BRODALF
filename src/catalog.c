@@ -1821,7 +1821,68 @@ static bd_status finish_saving(bd_catalog *cat, const char *path, const char *sa
                    path, saving, why);
 }
 
+/* The file a link at path leads to, when path is one (malloc'd), else
+ * NULL. A link that leads to the same name in the same folder (on Windows
+ * a cloud file is a reparse point too) is no other name. */
+static char *link_followed(const char *path)
+{
+    bd_stat_t st;
+    if (bd_stat(path, &st) != 0 || !st.is_link) return NULL;
+    char *real = bd_link_target(path, NULL);
+    if (!real) return NULL;
+    const char *a = strrchr(path, '/'), *b = strrchr(real, '/');
+#ifdef _WIN32
+    const char *a2 = strrchr(path, '\\'), *b2 = strrchr(real, '\\');
+    if (a2 > a) a = a2;
+    if (b2 > b) b = b2;
+#endif
+    const char *an = a ? a + 1 : path, *bn = b ? b + 1 : real;
+    char *da = a ? bd_sprintf("%.*s", (int)(a - path), path) : bd_strdup(".");
+    char *db = b ? bd_sprintf("%.*s", (int)(b - real), real) : bd_strdup(".");
+#ifdef _WIN32
+    int same_name = _stricmp(an, bn) == 0;
+#else
+    int same_name = strcmp(an, bn) == 0;
+#endif
+    int same = da && db && same_name && bd_same_folder(da[0] ? da : "/", db[0] ? db : "/") == 1;
+    free(da);
+    free(db);
+    if (same) {
+        free(real);
+        return NULL;
+    }
+    return real;
+}
+
+static bd_status open_with_secret_at(const char *path, const char *secret, int recovery, bd_catalog **out);
+
+/* A database reached by a link is opened where the link leads, so its
+ * lock, its marker of jobs and its saves are the real file's: the link
+ * stays a link, and a command by another name finds it in use. One with a
+ * second name (a hard link) is not opened: a save writes a new file, and
+ * the two names would part (full pass 0.23.0, U102). */
 static bd_status open_with_secret(const char *path, const char *secret, int recovery, bd_catalog **out)
+{
+    *out = NULL;
+    g_open_error[0] = '\0';
+    g_open_damaged = 0;
+    g_open_errno = 0;
+    char *real = link_followed(path);
+    const char *at = real ? real : path;
+    if (bd_file_names(at) > 1) {
+        snprintf(g_open_error, sizeof(g_open_error),
+                 "%s has a second name (a hard link): a save would give each name a database of its own. Copy it to a "
+                 "file of its own and open that one; nothing was changed",
+                 path);
+        free(real);
+        return BD_ERR_INVALID;
+    }
+    bd_status s = open_with_secret_at(at, secret, recovery, out);
+    free(real);
+    return s;
+}
+
+static bd_status open_with_secret_at(const char *path, const char *secret, int recovery, bd_catalog **out)
 {
     *out = NULL;
     g_open_error[0] = '\0';

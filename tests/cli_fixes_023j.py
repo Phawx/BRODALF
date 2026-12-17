@@ -8,9 +8,13 @@ the U numbers run only those blocks).
 """
 import json
 import os
+import pty
+import select
 import shutil
+import signal
 import subprocess
 import sys
+import time
 
 CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
@@ -177,6 +181,74 @@ if want("U24"):
     for i, d in enumerate(drives):
         if not holds(d, "newer.txt"):
             bad("U24: named: D%02d got no copy\n%s%s" % (i, o, e))
+
+
+def held_at_prompt(args, prompt, then):
+    """Run args on a terminal; once prompt shows (the database open and
+    locked), call then(), and then end the command with Ctrl+C."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.chdir(WORK)
+        os.execve(CLI, [CLI] + list(args), ENV)
+    out = b""
+    deadline = time.time() + 60
+    shown = False
+    while time.time() < deadline and not shown:
+        r, _, _ = select.select([fd], [], [], 0.5)
+        if r:
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            out += chunk
+            shown = prompt.encode() in out
+    if shown:
+        then()
+    else:
+        bad("%r: no prompt %r\n%s" % (args, prompt, out.decode(errors="replace")))
+    os.kill(pid, signal.SIGINT)
+    os.waitpid(pid, 0)
+    os.close(fd)
+
+
+# ---- U102: a database reached by a link is the file it leads to -----------------------
+if want("U102"):
+    b = base_of("u102")
+    src, db = new_db(b)
+    d = os.path.join(b, "stick")
+    os.makedirs(d)
+    expect(0, "U102: drive", "drive", db, d, "Stick")
+    link = os.path.join(b, "link.brodalf")
+    os.symlink("c.brodalf", link)
+    expect(0, "U102: rename through the link", "drive-rename", link, "Stick", "Stick Two")
+    if not os.path.islink(link):
+        bad("U102: the save through the link replaced the link with a file")
+    expect(0, "U102: the real file has the new name", "drives", db, out="Stick Two")
+    expect(0, "U102: drive-location through the link", "drive-location", link, "Stick Two", "shelf 3")
+    if not os.path.islink(link):
+        bad("U102: drive-location through the link replaced the link with a file")
+    expect(0, "U102: the real file has the place", "drives", db, out="shelf 3")
+    # By the link and by the real name at once: the second finds it in use.
+    held_at_prompt(["drive-lost", db, "Stick Two", "lost"], "Type yes",
+                   lambda: expect(4, "U102: by the link while open by the real name", "drive-location", link, "Stick Two",
+                                  "shelf 4", err="in use"))
+    held_at_prompt(["drive-lost", link, "Stick Two", "lost"], "Type yes",
+                   lambda: expect(4, "U102: by the real name while open by the link", "drive-location", db, "Stick Two",
+                                  "shelf 4", err="in use"))
+    expect(0, "U102: no change made while in use", "drives", db, out="shelf 3", no_out="shelf 4")
+    # A second name (a hard link): not opened, nothing changed.
+    hard = os.path.join(b, "hard.brodalf")
+    os.link(db, hard)
+    before = read(db, "rb")
+    expect(1, "U102: by a hard link", "drive-location", hard, "Stick Two", "shelf 5", err="hard link",
+           no_err="error report")
+    expect(1, "U102: by the first name of a file with a hard link", "status", db, err="hard link")
+    if read(db, "rb") != before:
+        bad("U102: a database with a hard link was changed")
+    os.remove(hard)
+    expect(0, "U102: opens once the second name is gone", "status", db)
 
 
 print("%d failure(s)" % len(failures) if failures else "all passed")

@@ -388,6 +388,15 @@ int bd_same_file(const char *a, const char *b)
     return rc;
 }
 
+int bd_file_names(const char *path)
+{
+    char *p = dup_native(path);
+    struct stat st;
+    int rc = p && stat(p, &st) == 0 ? (st.st_nlink > 1000000 ? 1000000 : (int)st.st_nlink) : -1;
+    free(p);
+    return rc;
+}
+
 int bd_same_folder(const char *a, const char *b)
 {
     /* st_dev tells two mounted disks apart, clones included. */

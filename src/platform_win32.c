@@ -499,6 +499,20 @@ static int file_identity(const char *path, ULONGLONG *vol, BYTE id[16])
     return ok;
 }
 
+int bd_file_names(const char *path)
+{
+    wchar_t *w = to_wide(path);
+    if (!w) return -1;
+    HANDLE h = CreateFileW(w, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    free(w);
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    BY_HANDLE_FILE_INFORMATION bi;
+    int n = GetFileInformationByHandle(h, &bi) ? (bi.nNumberOfLinks > 1000000 ? 1000000 : (int)bi.nNumberOfLinks) : 0;
+    CloseHandle(h);
+    return n;
+}
+
 int bd_same_file(const char *a, const char *b)
 {
     ULONGLONG va, vb;

@@ -1040,6 +1040,21 @@ static int revive_row(backup_sql *sq, const found_copy *c)
 
 /* An earlier version of the file than it (with this hash) that has no
  * copy on the drive: its id, or 0. */
+/* Is the file at path on the drive the copy of a file the user stopped
+ * tracking (bd_deleted_forget, U219)? */
+static int forgotten_copy_at(bd_catalog *cat, int64_t media_id, const char *path)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (!path || sqlite3_prepare_v2(cat->db, "SELECT 1 FROM forgotten_copies WHERE media_id=? AND path_on_media=?", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_text(q, 2, path, -1, SQLITE_STATIC);
+    yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
 static int64_t older_version_with(bd_catalog *cat, const backup_item *it, int64_t media_id, const char *hash)
 {
     sqlite3_stmt *q;
@@ -1346,7 +1361,10 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
                         main_rel);
             }
         }
-        if (!kept)
+        if (!kept && forgotten_copy_at(cat, media_id, main_disk))
+            bd_logf(log, log_ctx, "the copy of a file you stopped tracking is at %s; it is left alone, and the new file goes"
+                                  " alongside", main_rel);
+        else if (!kept)
             bd_logf(log, log_ctx, "a file this catalog does not know is at %s (left by a backup cut short, or not BRODALF's);"
                                   " it is left alone", main_rel);
     }

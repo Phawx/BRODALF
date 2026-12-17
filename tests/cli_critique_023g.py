@@ -463,6 +463,26 @@ if want("U142"):
     if not got.startswith("no"):
         bad("u142: the CSV says %r under Deleted from the folder for a left-out file" % got)
 
+# U219: a file made again where a forgotten one was is backed up beside the
+# forgotten copy, which is not called unknown.
+if want("U219"):
+    b = base_of("u219")
+    r = os.path.join(b, "R")
+    fill(r, 3)
+    x = os.path.join(r, "d", "gone.txt")
+    write(x, "the old gone")
+    db = os.path.join(b, "c.brodalf")
+    expect(0, "u219: new", "new", db, r)
+    expect(0, "u219: scan", "scan", db)
+    drive(b, db, "Red")
+    expect(0, "u219: back up", "backup", db, "Red")
+    os.remove(x)
+    expect(0, "u219: scan", "scan", db)
+    expect(0, "u219: forget", "deleted-forget", db, "R", "d/gone.txt", "--yes")
+    write(x, "a new gone")
+    o, e = expect(0, "u219: back up the new one", "backup", db, "Red", "--scan",
+                  no_any=["does not know", "not BRODALF's"], any_="a file you stopped tracking")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

@@ -1157,6 +1157,26 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
         sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
         return s;
     }
+    /* Where their copies are, which stay on the drives: a backup that
+     * finds one there says what it is (U219). */
+    {
+        int krc = SQLITE_ERROR;
+        if (sqlite3_prepare_v2(cat->db,
+                               "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
+                               " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                               " INSERT OR IGNORE INTO forgotten_copies(media_id, path_on_media)"
+                               " SELECT c.media_id, c.path_on_media FROM copies c JOIN versions v ON v.id=c.version_id"
+                               " JOIN nodes n ON n.id=v.node_id WHERE n.id IN (SELECT id FROM t) AND n.deleted<>0",
+                               -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, node_id);
+            krc = sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+        if (krc != SQLITE_DONE) {
+            sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);
+            return bd_fail_db(cat, "forget deleted files");
+        }
+    }
     /* Count the files first; the folders' children go with them (ON DELETE CASCADE). */
     int64_t n = 0;
     if (sqlite3_prepare_v2(cat->db,

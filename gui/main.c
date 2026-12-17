@@ -3701,6 +3701,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"missing on drive: %p", N_(L"Missing on the drive: %ls")},
     {"damaged on drive: %p", N_(L"Damaged on the drive: %ls")},
     {"in use by another program, skipped: %p", N_(L"In use by another program, so it was skipped: %ls")},
+    {"the copy of a file you stopped tracking is at %p; it is left alone, and the new file goes alongside",
+     N_(L"The copy of a file you stopped tracking is at %ls. It is left alone, and the new file goes alongside it.")},
     {"deleted, and back with the contents of an older version: %p",
      N_(L"Deleted, and back with the contents of an older version, not its last ones: %ls")},
     /* Always 2 or more files (critique 0.21.0, 30); before the line for one. */

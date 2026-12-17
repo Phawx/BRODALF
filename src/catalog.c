@@ -268,7 +268,15 @@ static const char *SCHEMA_SQL =
     "  file_bytes INTEGER,"              /* size of each test file but the last */
     "  written_bytes INTEGER,"
     "  written_ms INTEGER,"
-    "  free_bytes INTEGER);";            /* free space before it was written */
+    "  free_bytes INTEGER);"             /* free space before it was written */
+    /* The copies of files the user stopped tracking (bd_deleted_forget):
+     * they stay on the drives, and a backup that finds one where a new
+     * file of the same name goes says what it is (U219). Earlier versions
+     * of BRODALF do not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS forgotten_copies("
+    "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
+    "  path_on_media TEXT NOT NULL,"
+    "  PRIMARY KEY(media_id, path_on_media));";
 
 /* How many of its own saves a database remembers (save_ids). */
 #define SAVE_HISTORY 2048

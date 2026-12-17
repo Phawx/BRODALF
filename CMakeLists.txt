@@ -465,6 +465,10 @@ if(BRODALF_BUILD_TESTS)
             # pass (round 2) fixed.
             add_test(NAME gui_text_023l
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_023l.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's words for the scan lines of family C of the
+            # 0.24.0 fix check (root-move, renamed left-out files).
+            add_test(NAME gui_text_024h1
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024h1.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's screens that family K of the 0.23.0 pass
             # (round 2) fixed: lists at the smallest size, sized buttons.
             add_test(NAME gui_layout_023k

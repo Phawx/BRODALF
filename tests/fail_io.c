@@ -5,11 +5,11 @@
  * FAIL_OPEN is a path's ending, or, starting with '*', a part of it;
  * several are separated by ':'. FAIL_OPEN_SKIP=N lets the first N such
  * openings happen. Reading is never refused. INT_AT_OPEN=<path's part>
- * sends the process SIGINT (as Ctrl+C) once, as a file whose path has that
- * part is opened in any way. GONE_AT_OPEN (parts joined by '&', each in
- * the path) with GONE_DIR moves a folder away at the first open of a
- * matching path. CHANGE_AT_OPEN=<path's part> changes the
- * first byte of such a file, once, as it is first opened for reading, and
+ * sends SIGINT (as Ctrl+C) once, as a file whose path has that part is
+ * opened in any way, to the thread opening it. GONE_AT_OPEN (parts joined
+ * by '&', each in the path) with GONE_DIR moves a folder away at the first
+ * open of a matching path. CHANGE_AT_OPEN=<path's part> changes the first
+ * byte of such a file, once, as it is first opened for reading, and
  * keeps its size and times: as a program writing it while it is copied.
  * Everything else is as usual. */
 #define _GNU_SOURCE
@@ -70,7 +70,12 @@ static void maybe_interrupt(const char *path)
     const char *want = getenv("INT_AT_OPEN");
     if (done || !want || !*want || !path || !strstr(path, want)) return;
     done = 1;
-    kill(getpid(), SIGINT);
+    /* To this thread, which runs the handler before the open goes on: sent
+     * to the process, the signal may go to a thread that is not running
+     * (the scan's main thread, waiting on its readers), and on a busy
+     * machine the readers then read every other small file before the
+     * handler runs, so the stop came too late to stop anything. */
+    raise(SIGINT);
 }
 
 static void maybe_change(const char *path, int flags)

@@ -238,6 +238,7 @@ static const char g_usage_text[] =
          "\n"
          "Backup\n"
          "  preview  <database> <drive>                what a backup to the drive would do, doing none of it\n"
+         "                                             (a drive not plugged in: by the room it had when last seen)\n"
          "  changed  <database> [drive]                files whose contents changed since their copy on the drive (no\n"
          "                                             drive: on any drive), in ways no drive holds yet, or that are\n"
          "                                             gone from their folder\n"
@@ -2629,6 +2630,13 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         if (strcmp(buf, w[i].label) == 0) { *wiped = ids[i]; return 0; }
     fprintf(stderr, "brodalf: \"%s\" is not one of them; nothing was set up\n", buf);
     return 1;
+}
+
+/* When the drive's free space was last read (U68). */
+static int space_ms_cb(void *ctx, const bd_media_info *m)
+{
+    *(int64_t *)ctx = m->space_ms;
+    return 0;
 }
 
 static void print_when(const char *what, int64_t ms)
@@ -9930,9 +9938,19 @@ static int run(int argc, char **argv)
             close_cat(cat);
             return 0;
         }
+        int unplugged = 0;
         if (strcmp(cmd, "backup") != 0) {
             if (npos < 1) { usage(); close_cat(cat); return 1; }
             bd_status cs = connect_target(cat, pos[0], &media_id);
+            /* A preview needs no drive plugged in: it goes by the room the
+             * drive had when last seen, as DESIGN says (full pass 0.23.0,
+             * U68). */
+            if (cs == BD_ERR_NOT_FOUND && strcmp(cmd, "preview") == 0 && !opt(argc, argv, "--id") &&
+                label_count(cat, pos[0]) == 1) {
+                g_target_kind = 0;
+                media_id = media_id_by_label(cat, pos[0]);
+                if (media_id) { unplugged = 1; cs = BD_OK; }
+            }
             if (cs != BD_OK) return drive_refused(cat, cs);
         }
         if (strcmp(cmd, "check") == 0 || strcmp(cmd, "verify") == 0) {
@@ -10048,6 +10066,15 @@ static int run(int argc, char **argv)
             if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
             bd_backup_preview_info pv;
             if (bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot preview the backup");
+            if (unplugged) {
+                int64_t seen = 0;
+                char when[32] = "";
+                bd_media_get(cat, media_id, 0, space_ms_cb, &seen);
+                if (seen > 0) format_day(seen, when, sizeof(when));
+                fprintf(msg_out(), when[0] ? "\"%s\" is not plugged in: this goes by the room it had when last seen (%s)\n"
+                                           : "\"%s\" is not plugged in, and its room was never read%s\n",
+                        label_of(cat, media_id), when);
+            }
             print_preview(cat, g_json ? NULL : label_of(cat, media_id), &pv);
         } else {
             int rc = cmd_backup(cat, argc, argv, pos, npos, &problems);

@@ -469,6 +469,15 @@ if want("U67"):
             bad("U67: a progress line is wider than the terminal (%d columns)\n%s" % (cols(l.rstrip()), l))
             break
 
+# ---- U68: preview of a drive that is not plugged in goes by the room last seen ----------------------
+if want("U68"):
+    db, base = fresh("u68")
+    d = folder(base, "d")
+    expect(0, "U68: drive", "drive", db, d, "Alpha 3G")
+    os.rename(d, d + "-away")
+    expect(0, "U68: preview, not plugged in", "preview", db, "Alpha 3G", any_=["not plugged in", "last seen"])
+    expect(1, "U68: a typo is still refused", "preview", db, "Alpha 3", err="did you mean")
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

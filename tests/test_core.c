@@ -2568,6 +2568,44 @@ static int collect_largest(void *ctx, const bd_risk_info *r)
     return 0;
 }
 
+/* A damaged file's good copy put back in its place (critique 0.23.0,
+ * U44): it stops being listed only when the file there is the good copy. */
+static void test_damaged_put_back(void)
+{
+    write_file(at("pb/S/a.txt"), "alpha alpha alpha");
+    bd_mkdirs(at("pb/drive"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("pb/c.brodalf"), &cat), NULL);
+    int64_t src, drive;
+    REQUIRE_OK(bd_source_add(cat, at("pb/S"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("pb/drive"), "Rot", 0, &drive), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
+    bd_test_no_change_time = 1;
+    rot_byte(at("pb/S/a.txt"));
+    bd_scan_opts so = {1};
+    REQUIRE_OK(bd_scan_ex(cat, &so, &ss, quiet, NULL), cat);
+    damaged_list dl;
+    memset(&dl, 0, sizeof(dl));
+    REQUIRE_OK(bd_list_damaged(cat, collect_damaged, &dl), cat);
+    CHECK(dl.n == 1);
+    CHECK(bd_damaged_put_back(cat, dl.node_id, at("pb/S/a.txt")) == BD_ERR_INVALID);
+    CHECK(bd_rename_noreplace(at("pb/S/a.txt"), at("pb/a (damaged).txt")) == 0);
+    bd_restore_stats rs;
+    REQUIRE_OK(bd_restore_version(cat, dl.version_id, at("pb/S"), &rs, quiet, NULL), cat);
+    CHECK(rs.files_restored == 1 && file_equals(at("pb/S/a.txt"), "alpha alpha alpha"));
+    REQUIRE_OK(bd_damaged_put_back(cat, dl.node_id, at("pb/S/a.txt")), cat);
+    int64_t was = dl.node_id;
+    memset(&dl, 0, sizeof(dl));
+    REQUIRE_OK(bd_list_damaged(cat, collect_damaged, &dl), cat);
+    CHECK(dl.n == 0);
+    CHECK(bd_damaged_put_back(cat, was, at("pb/S/a.txt")) == BD_ERR_NOT_FOUND);
+    bd_test_no_change_time = 0;
+    bd_catalog_close(cat);
+}
+
 /* The bit-rot scan, the largest files, the reserve and progress inside a
  * file. */
 static void test_bitrot_and_sizes(void)
@@ -4109,6 +4147,7 @@ int main(void)
     test_put_back();
     test_stale_lock();
     test_bitrot_and_sizes();
+    test_damaged_put_back();
     test_multi_copy();
     test_backup_many();
     test_stars_and_places();

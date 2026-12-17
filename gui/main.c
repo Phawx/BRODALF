@@ -2248,6 +2248,8 @@ typedef struct job {
     int64_t restored;   /* restore: files restored */
     int64_t scan_new, scan_changed, scan_deleted; /* scan: what it found since the last scan */
     int64_t version_id; /* restore: this one version of a file, into dest */
+    int64_t damaged_node; /* restore: the good copy of this damaged file, put back in its place at damaged_path (U44) */
+    char *damaged_path;
     int with_deleted;   /* restore: the files deleted from it too, as they were last seen */
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
     int64_t offer_root; /* restore: a whole backup root that was not found; once it is all back, offer dest as its place */
@@ -3612,6 +3614,7 @@ static void job_free(job *j)
     free(j->location);
     free(j->rel);
     free(j->dest);
+    free(j->damaged_path);
     for (int i = 0; i < j->n_damaged_id; i++) free(j->damaged_id[i]);
     for (int i = 0; i < j->n_picks; i++) {
         free(j->pick_rel[i]);
@@ -4446,6 +4449,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the skip list is too long", N_(L"The list of what to leave out is too long.")},
     {"out of memory while scanning %p", N_(L"There was not enough memory to scan %ls.")},
     {"that file is not listed as damaged", N_(L"That file is not listed as damaged.")},
+    {"%p does not hold the good copy", N_(L"%ls does not hold the good copy.")},
     {"%p is on a drive that needs a check, so BRODALF does not write over it: choose another name or place, "
      "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
      N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
@@ -5995,6 +5999,11 @@ static DWORD WINAPI worker(LPVOID arg)
         if (j->version_id) {
             s = bd_restore_version_ex(g_cat, j->version_id, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
+            /* The good copy put back in place of the damaged file: it is
+             * no longer listed (U44). */
+            if (s == BD_OK && j->damaged_node && j->damaged_path && rs.files_restored == 1 &&
+                bd_damaged_put_back(g_cat, j->damaged_node, j->damaged_path) == BD_OK)
+                j->damaged_node = -1;
         } else if (!j->n_picks) {
             s = bd_restore_ex(g_cat, j->source_id, j->rel, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
@@ -6034,6 +6043,7 @@ static DWORD WINAPI worker(LPVOID arg)
             free(dw);
             j->restored = rs.files_restored;
         }
+        if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
         if (rs.files_already_there)
             say(j, TN(rs.files_already_there, L" %lld was already there.", L" %lld were already there."), (long long)rs.files_already_there);
         if (rs.files_offline)
@@ -10901,6 +10911,7 @@ static void table_add_version(int64_t vid)
 }
 
 static void restore_version(int64_t version_id);
+static void restore_damaged(int64_t node_id, int64_t version_id);
 static void restore_conflict(int row);
 static int g_table_n, g_table_pick;
 static int g_table_left_out; /* a file was left out from the table: scan again */
@@ -11542,6 +11553,8 @@ static void cmd_table(int mode)
         }
         if (r == IDC_TABLE_RESTORE) {
             if (mode == TABLE_CONFLICTS) restore_conflict(g_table_restore_row);
+            else if (mode == TABLE_DAMAGED && g_table_restore_row >= 0 && g_table_restore_row < g_table_n)
+                restore_damaged(g_table_nodes[g_table_restore_row], g_table_restore_vid);
             else restore_version(g_table_restore_vid);
             break;
         }
@@ -18020,6 +18033,115 @@ static void restore_version(int64_t version_id)
     if (!j) { free(dest); return; }
     j->version_id = version_id;
     j->dest = dest;
+    enqueue(j);
+}
+
+/* A file listed as damaged: put the good copy back in its place, the
+ * damaged file renamed beside it (nothing deleted), or restore it into
+ * another folder (critique 0.23.0, U44). */
+typedef struct { int64_t node_id, source_id; char *rel; } damaged_find;
+
+static int damaged_find_cb(void *ctx, const bd_damaged_info *d)
+{
+    damaged_find *f = ctx;
+    if (d->node_id != f->node_id) return 0;
+    f->source_id = d->source_id;
+    f->rel = xstrdup(d->rel_path);
+    return 1;
+}
+
+static void restore_damaged(int64_t node_id, int64_t version_id)
+{
+    damaged_find f = {node_id, 0, NULL};
+    bd_list_damaged(g_cat, damaged_find_cb, &f);
+    char *root = f.rel ? root_path_of(f.source_id) : NULL;
+    wchar_t *wroot = root ? widen(root) : NULL, *wrel = f.rel ? widen(f.rel) : NULL;
+    free(root);
+    free(f.rel);
+    if (!wroot || !wrel) {
+        /* Its folder is not there now: only into another folder. */
+        free(wroot);
+        free(wrel);
+        restore_version(version_id);
+        return;
+    }
+    wchar_t full[MAX_PATH * 2], aside[MAX_PATH * 2], one[MAX_PATH * 2 + 300];
+    root_path(wroot, wrel, full, COUNT_OF(full));
+    free(wroot);
+    free(wrel);
+    /* "photo.jpg" aside as "photo (damaged 2026-12-17).jpg", or with a
+     * number when that is taken. */
+    {
+        const wchar_t *name = wcsrchr(full, L'\\');
+        name = name ? name + 1 : full;
+        const wchar_t *dot = wcsrchr(name, L'.');
+        if (!dot || dot == name) dot = name + wcslen(name);
+        wchar_t day[16];
+        restore_day(day, 16);
+        for (int k = 1; k < 100; k++) {
+            if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", (int)(dot - full), full, day, dot);
+            else swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", (int)(dot - full), full, day, k, dot);
+            if (GetFileAttributesW(aside) == INVALID_FILE_ATTRIBUTES) break;
+        }
+    }
+    const wchar_t *aside_name = wcsrchr(aside, L'\\');
+    aside_name = aside_name ? aside_name + 1 : aside;
+    swprintf(one, COUNT_OF(one), T(L"Put the good copy back in its place\nThe damaged file is renamed to \"%ls\" in the same folder; "
+                                   L"nothing is deleted."), aside_name);
+    TASKDIALOG_BUTTON b[2] = {{RB_BESIDE_ONE, one}, {RB_ELSEWHERE, T(L"Restore it to another folder...\nIt keeps its own name there.")}};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainInstruction = T(L"Where should the good copy go?");
+    tc.pszContent = full;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = RB_BESIDE_ONE;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
+    if (pressed == RB_ELSEWHERE) {
+        restore_version(version_id);
+        return;
+    }
+    if (pressed != RB_BESIDE_ONE) return;
+    wchar_t folder[MAX_PATH * 2];
+    wcscpy(folder, full);
+    wchar_t *cut = wcsrchr(folder, L'\\');
+    if (!cut) return;
+    if (cut == folder + 2 && folder[1] == L':') cut[1] = 0;
+    else *cut = 0;
+    char *d = narrow(folder), *p8 = narrow(full);
+    if (!d || !p8 || !restore_room_ok(0, NULL, d, NULL, version_id)) {
+        free(d);
+        free(p8);
+        return;
+    }
+    if (!MoveFileW(full, aside)) {
+        wchar_t msg[MAX_PATH * 2 + 300];
+        swprintf(msg, COUNT_OF(msg), T(L"The damaged file could not be renamed, so nothing was changed: %ls"), full);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        free(d);
+        free(p8);
+        return;
+    }
+    wchar_t line[MAX_PATH * 4 + 200];
+    swprintf(line, COUNT_OF(line), T(L"The damaged file %ls was renamed to %ls, to put the good copy back in its place."), full, aside_name);
+    log_append(line);
+    job *j = new_job(JOB_RESTORE);
+    if (!j) {
+        free(d);
+        free(p8);
+        return;
+    }
+    j->version_id = version_id;
+    j->dest = d;
+    j->damaged_node = node_id;
+    j->damaged_path = p8;
     enqueue(j);
 }
 
@@ -29925,6 +30047,37 @@ try_from:
 /* Copy the newest copy of the database from a drive to this PC and open
  * it. The scan that follows finds which backup roots are here, and asks
  * about the others. */
+/* Recovering while the database is open (critique 0.23.0, U217): when the
+ * copy is of the open database and older than it, say so first, with what
+ * is lost, Cancel the default. 1 go on. */
+static int ask_recover_older(const copy_found *c)
+{
+    if (!g_cat || g_busy || strcmp(c->id, bd_catalog_uuid(g_cat)) != 0) return 1;
+    int64_t rev = 0, saved = 0;
+    int line = bd_catalog_copy_line(g_cat, c->path, &rev, &saved);
+    if (line == 2) return 1;                       /* the copy is newer */
+    if (line == 1 && rev >= bd_catalog_revision(g_cat) && !bd_catalog_changes(g_cat)) return 1; /* the same */
+    if (!saved) saved = c->saved_ms;
+    /* Cannot be told by the saves (locked, or too old): by the times. */
+    if (line < 0 && !bd_catalog_changes(g_cat) && saved >= bd_catalog_saved_ms(g_cat)) return 1;
+    wchar_t copy_when[64], open_when[64], q[MAX_PATH * 2 + 1600];
+    format_time_ms(saved, copy_when, 64);
+    int64_t open_ms = bd_catalog_saved_ms(g_cat);
+    if (open_ms > 0) format_time_ms(open_ms, open_when, 64);
+    else wcscpy(open_when, T(L"not saved yet"));
+    swprintf(q, COUNT_OF(q),
+             line == 0 ? T(L"The database open now, %ls, is not lost: it was saved %ls. The copy found is of another line of it, "
+                           L"saved %ls.\n\nRecovering is for a database that is lost or damaged. If you recover, checks, settings and "
+                           L"marks made in the open database are not in the recovered one (damaged copies found later count as good "
+                           L"again until checked); the open database stays as it is on this PC.\n\nRecover the copy all the same?")
+                     : T(L"The database open now, %ls, is newer than this copy: it was saved %ls, the copy %ls.\n\nRecovering is for a "
+                         L"database that is lost or damaged. If you recover, checks, settings and marks made since the copy was saved "
+                         L"are not in the recovered database (damaged copies found later count as good again until checked); the "
+                         L"open database stays as it is on this PC.\n\nRecover the older copy all the same?"),
+             g_cat_path, open_when, copy_when);
+    return ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Recover it all the same"), T(L"Cancel")) == IDYES;
+}
+
 static int recover_database_ui(void)
 {
     found_list l;
@@ -29946,7 +30099,8 @@ static int recover_database_ui(void)
     int pick = pick_found(&l), ok = 0;
     /* One copy found: say which, where and how old before anything is
      * saved (UX review 8). Several: the list said so. */
-    if (pick >= 0 && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].saved_ms))) ok = recover_copy(l.items[pick].path);
+    if (pick >= 0 && ask_recover_older(&l.items[pick]) && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].saved_ms)))
+        ok = recover_copy(l.items[pick].path);
     found_free(&l);
     return ok;
 }

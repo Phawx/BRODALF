@@ -731,6 +731,11 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
  * listing it. BD_ERR_NOT_FOUND if it is not listed. To get the good
  * contents back instead, restore the file. */
 bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id);
+/* The good copy was put back at path, where the file listed as damaged
+ * (node_id) is: read it, and when it holds the version on record, stop
+ * listing it. BD_ERR_NOT_FOUND if it is not listed, BD_ERR_INVALID if the
+ * file there is not that version (critique 0.23.0, U44). */
+bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path);
 
 /* ---- Files in use ------------------------------------------------------ */
 

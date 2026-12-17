@@ -428,6 +428,10 @@ if(BRODALF_BUILD_TESTS)
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/message_targets.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's words and their German and Spanish
+            # translations that family I of the 0.23.0 pass fixed.
+            add_test(NAME gui_text_023i
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_023i.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

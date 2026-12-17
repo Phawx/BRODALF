@@ -378,11 +378,17 @@ contrast on, BRODALF always uses the high-contrast colours.
 **View > Language** is **Like Windows** (its display language), English,
 Deutsch or Español, and takes effect the next time BRODALF opens. The
 German and Spanish text is a machine translation that a native speaker has
-not checked yet. The app log shows BRODALF's own lines in the window's
-language too, with paths and names as they are; error details from SQLite
-and the database itself, the command line and the installer stay in
-English. To add or correct a language, see
-`gui/lang/` and `tools/lang.py`.
+not checked yet. The app log shows the lines of a job in the window's
+language too, with paths and names as they are. These stay in English:
+error details from SQLite and the database itself; the app log's own notes
+on BRODALF starting, closing and restarting, on snapshots of files in use
+and on errors; the `(restored <day>)` added to the name of a file kept
+beside one in the way; the recovery sheet, the READ ME.txt on each drive
+and the list of every file (CSV), which name the English menus (in German
+**Datei** for File and **Wiederherstellung** for the Restore tab, in
+Spanish **Archivo** and **Restaurar**); the command line; and the
+installer. To add or correct a language, see `gui/lang/` and
+`tools/lang.py`.
 
 ### Nothing else starts by itself
 

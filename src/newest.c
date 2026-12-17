@@ -670,6 +670,9 @@ static const char READ_ME[] =
     "open your database and use the Restore tab. If the database itself is lost, choose" NL
     "File > Recover the database from a backup drive... and pick this drive" NL
     "(on the command line: brodalf-cli recover <this drive> <new catalog file>)." NL
+    "BRODALF in German names them the Wiederherstellung tab and Datei > Datenbank von einem" NL
+    "Sicherungslaufwerk zur\xC3\xBC" "ckholen...; in Spanish, the Restaurar tab and Archivo > Recuperar la" NL
+    "base de datos de una unidad de copia de seguridad..." NL
     NL
     "Without BRODALF: your files are in <database id>" SEP "<backup root> in this folder, with their" NL
     "own names and folders, unless the backup was encrypted (files ending in .bdenc) or hides names." NL

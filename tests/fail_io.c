@@ -4,12 +4,15 @@
  * (ENOSPC, the default; EROFS; EACCES), as on a full or read-only disk.
  * FAIL_OPEN is a path's ending, or, starting with '*', a part of it;
  * several are separated by ':'. FAIL_OPEN_SKIP=N lets the first N such
- * openings happen. Reading is never refused. Everything else is as
- * usual. */
+ * openings happen. Reading is never refused. INT_AT_OPEN=<path's part>
+ * sends the process SIGINT (as Ctrl+C) once, as a file whose path has that
+ * part is opened in any way. Everything else is as usual. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <signal.h>
+#include <unistd.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +59,15 @@ static int refused(const char *path)
     return 1;
 }
 
+static void maybe_interrupt(const char *path)
+{
+    static int done;
+    const char *want = getenv("INT_AT_OPEN");
+    if (done || !want || !*want || !path || !strstr(path, want)) return;
+    done = 1;
+    kill(getpid(), SIGINT);
+}
+
 static int writes(int flags)
 {
     return (flags & O_ACCMODE) != O_RDONLY || (flags & (O_CREAT | O_TRUNC));
@@ -73,6 +85,7 @@ static int writes(int flags)
             mode = (mode_t)va_arg(ap, int);                                     \
             va_end(ap);                                                         \
         }                                                                       \
+        maybe_interrupt(path);                                                  \
         if (writes(flags) && refused(path)) return -1;                          \
         return real(path, flags, mode);                                         \
     }
@@ -91,6 +104,7 @@ OPEN_LIKE(open64)
             mode = (mode_t)va_arg(ap, int);                                     \
             va_end(ap);                                                         \
         }                                                                       \
+        maybe_interrupt(path);                                                  \
         if (writes(flags) && refused(path)) return -1;                          \
         return real(dir, path, flags, mode);                                    \
     }
@@ -102,6 +116,7 @@ OPENAT_LIKE(openat64)
     {                                                                           \
         static FILE *(*real)(const char *, const char *);                       \
         if (!real) real = (FILE * (*)(const char *, const char *)) dlsym(RTLD_NEXT, #name); \
+        maybe_interrupt(path);                                                  \
         if (mode && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')) && refused(path)) return NULL; \
         return real(path, mode);                                                \
     }

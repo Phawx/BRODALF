@@ -403,7 +403,7 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_critique_023d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023d.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023d
-                             $<TARGET_FILE:kill_at_rename> $<TARGET_FILE:fail_io>)
+                             $<TARGET_FILE:kill_at_rename> $<TARGET_FILE:fail_io> $<TARGET_FILE:brodalf-cli-hw>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

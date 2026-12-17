@@ -4850,6 +4850,13 @@ static int newest_first(const void *a, const void *b)
     return 0;
 }
 
+static int count_source_cb(void *ctx, const bd_source_info *s)
+{
+    (void)s;
+    (*(int *)ctx)++;
+    return 0;
+}
+
 static int missing_root_cb(void *ctx, const bd_source_info *s)
 {
     if (!s->missing) return 0;
@@ -4875,7 +4882,21 @@ static int cmd_recover(int argc, char **argv)
     /* Every hint from here names the new database, not the drive or copy
      * it is recovered from (critique 0.21.0, 7). */
     g_cat_path = dest;
-    if (path_exists(dest)) return refuse(NULL, "there is already a file there: give a new name for the recovered database");
+    /* A database there may be the one an earlier recover made before it
+     * was stopped: its ID is then that of the copies, said below once they
+     * are found (critique 0.23.0, U221). */
+    char dest_id[64] = "";
+    int dest_db = 0;
+    if (path_exists(dest)) {
+        bd_catalog *was = NULL;
+        if (bd_catalog_file_needs_passphrase(dest)) dest_db = 1;
+        else if (bd_catalog_open(dest, &was) == BD_OK) {
+            dest_db = 1;
+            snprintf(dest_id, sizeof(dest_id), "%s", bd_catalog_uuid(was) ? bd_catalog_uuid(was) : "");
+            bd_catalog_close(was);
+        }
+        if (!dest_db) return refuse(NULL, "there is already a file there: give a new name for the recovered database");
+    }
     /* The whole last save of a catalog there, cut short before it got its
      * name: the recovered catalog's first save would write over it. */
     char cut[4200], why[9000];
@@ -4932,6 +4953,23 @@ static int cmd_recover(int argc, char **argv)
         if (g_json) J_END();
         return die(NULL, "cannot list the database copies");
     }
+    if (dest_db) {
+        if (g_json) J_END();
+        free(f.tries);
+        char m[1400];
+        if (dest_id[0] && !is_file && !strcmp(dest_id, f.id))
+            snprintf(m, sizeof(m), "%s is already there, and it is this database (the same database ID): one an earlier recover made. "
+                                   "Use it as it is; a scan finishes what that recover did not:  brodalf-cli scan \"%s\"",
+                     dest, dest);
+        else if (!dest_id[0])
+            snprintf(m, sizeof(m), "there is already a database there. If an earlier recover made it, use it as it is (a scan "
+                                   "finishes what that recover did not:  brodalf-cli scan \"%s\"); else give a new name for the "
+                                   "recovered database", dest);
+        else
+            snprintf(m, sizeof(m), "there is already a database there, another than the copies hold: give a new name for the "
+                                   "recovered database");
+        return refuse(NULL, m);
+    }
     /* Newest first, across every drive; when one does not open, the half-made
      * catalog is removed and the next older one is tried. */
     qsort(f.tries, (size_t)f.ntries, sizeof(copy_try), newest_first);
@@ -4951,6 +4989,15 @@ static int cmd_recover(int argc, char **argv)
             fprintf(msg_out(), "trying an older copy: revision %lld (%s)\n", (long long)t->revision, t->path);
         again = 0;
         s = bd_catalog_recover(t->path, dest);
+        if (s == BD_ERR_IO && bd_recover_write_failed()) {
+            /* The destination would not take it: an older copy fares no
+             * better, and the copies are fine (critique 0.23.0, U210). */
+            if (g_json) J_END();
+            free(f.tries);
+            int we = bd_recover_write_failed();
+            if (we == ENOSPC || we == EROFS || we == EACCES || we == EPERM) return refuse(NULL, bd_open_error());
+            return die(NULL, bd_open_error());
+        }
         if (s == BD_ERR_EXISTS) {
             /* A file, or a save cut short, turned up there meanwhile: not
              * this command's, left alone. */
@@ -5077,7 +5124,30 @@ static int cmd_recover(int argc, char **argv)
      * as it was, nothing in it marked deleted. */
     bd_scan_stats st;
     memset(&st, 0, sizeof(st));
-    bd_scan(cat, &st, log_line, NULL);
+    /* Ctrl+C stops the scan, not the recovery: the database made is kept
+     * and named (critique 0.23.0, U221). */
+    set_cat(cat);
+    signal(SIGINT, on_interrupt);
+#ifndef _WIN32
+    signal(SIGTERM, on_interrupt);
+    signal(SIGHUP, on_interrupt);
+#else
+    g_catalog_open = 1;
+#endif
+    if (bd_scan(cat, &st, log_line, NULL) == BD_ERR_CANCELLED) {
+        free(f.tries);
+        if (g_json) {
+            j_str("catalog", dest);
+            j_str("from", from_path);
+            j_int("revision", from_rev);
+            J_END();
+        }
+        clear_progress();
+        fprintf(msg_out(), "recovered the database to %s from %s; its scan was stopped, so a scan finishes it:\n"
+                           "  brodalf-cli scan \"%s\"\n",
+                dest, from_path, dest);
+        return stopped(cat, "the scan of the recovered database");
+    }
     /* A newer copy on a drive not given, or drives not looked at. */
     const char *given[64];
     int ngiven = 0;
@@ -6723,6 +6793,25 @@ static int run(int argc, char **argv)
 
     if (strcmp(cmd, "new") == 0) {
         bd_status cs = bd_catalog_create(path, &cat);
+        if (cs == BD_ERR_EXISTS && npos > 0) {
+            /* A new cut short after its first save leaves a database with
+             * no folder in it: said, with the step that finishes it
+             * (critique 0.23.0, U222). */
+            bd_catalog *was = NULL;
+            int roots = -1;
+            if (!bd_catalog_file_needs_passphrase(path) && bd_catalog_open(path, &was) == BD_OK) {
+                roots = 0;
+                bd_list_sources(was, count_source_cb, &roots);
+                bd_catalog_close(was);
+            }
+            if (roots == 0) {
+                char m[1600];
+                snprintf(m, sizeof(m), "%s is already there, with no folder to back up in it (a new database cut short?). "
+                                       "Add the folders to it:  brodalf-cli add \"%s\" <folder>...",
+                         path, path);
+                return refuse(NULL, m);
+            }
+        }
         if (cs != BD_OK) return fail(NULL, cs, "cannot create database");
         tell_catalog_needs_check(path);
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
@@ -8156,6 +8245,9 @@ static int run(int argc, char **argv)
                 char m[600];
                 snprintf(m, sizeof(m), CATF("no test data waits on this drive: drive-test <database> \"%s\" write starts a test"),
                          label);
+                /* That answers a test cut short before it wrote any: its
+                 * notice goes (critique 0.23.0, U222). */
+                forget_cut(cat);
                 return refuse(cat, m);
             }
             bd_status s = bd_drive_test_read(cat, id, &st, log_line, NULL);
@@ -8174,6 +8266,8 @@ static int run(int argc, char **argv)
                  * saved again here if that save failed), nothing is said
                  * of the drive. */
                 if (save_catalog_changes(cat) != BD_OK) return die_save(cat, "cannot save database, so the test is not forgotten yet");
+                /* Its "cut short" notice goes with it (critique 0.23.0, U222). */
+                forget_cut(cat);
                 if (g_json) { J_OBJ(NULL); j_str("drive", label); j_str("drive_test", "gone"); J_END(); }
                 else printf(CATF("The test data is gone from \"%s\", so there is nothing to read back; the test is forgotten.\n"
                             "Test it again: brodalf-cli drive-test <database> \"%s\" write\n"),
@@ -8271,6 +8365,9 @@ static int run(int argc, char **argv)
                            ti.files_on_drive == 1 ? "it" : "them");
             }
             if (ti.failed) problems = 1;
+            /* Where the test stands is what a "cut short" notice sends
+             * here for: said, it goes (critique 0.23.0, U222). */
+            forget_cut(cat);
         }
         if (*step) save = 1;
     } else if (strcmp(cmd, "compress") == 0) {

@@ -4,8 +4,9 @@ short and writes that fail. Runs are killed at a rename by
 tests/kill_at_rename.c, and writes are made to fail by tests/fail_io.c
 (both LD_PRELOAD).
 
-Run as  cli_critique_023d.py <brodalf-cli> <empty work folder> <kill_at_rename.so> <fail_io.so> [Uxx ...]
-(Linux only). With U numbers, only those blocks run.
+Run as  cli_critique_023d.py <brodalf-cli> <empty work folder> <kill_at_rename.so> <fail_io.so>
+<brodalf-cli-hw> [Uxx ...]  (Linux only). brodalf-cli-hw (tests/hw_hook.c) runs the drive tests, with
+BRODALF_TEST_FREE keeping their test data small. With U numbers, only those blocks run.
 """
 import glob
 import json
@@ -21,7 +22,8 @@ CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
 KILL = os.path.abspath(sys.argv[3])
 FAIL = os.path.abspath(sys.argv[4])
-ONLY = set(sys.argv[5:])
+HWCLI = os.path.abspath(sys.argv[5])
+ONLY = set(sys.argv[6:])
 failures = []
 
 
@@ -53,7 +55,12 @@ def run(*args, env=None, timeout=180):
     e = dict(ENV)
     if env:
         e.update(env)
-    p = subprocess.run([CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+    # Drive tests only with the hook that keeps their test data small: the
+    # plain command line fills the disk it tests.
+    cli = HWCLI if "BRODALF_TEST_FREE" in e else CLI
+    if "drive-test" in args and cli != HWCLI:
+        raise SystemExit("a drive test without BRODALF_TEST_FREE")
+    p = subprocess.run([cli] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                        timeout=timeout)
     return p.returncode, p.stdout, p.stderr
 
@@ -262,6 +269,61 @@ if want("U206"):
     expect(0, "U206: drives names the list", "drives", c206, out="list of newest copies misses")
     expect(0, "U206: the next backup", "backup", c206, "Wasp")
     expect(0, "U206: status after", "status", c206, "Wasp", no_out="list of where each file's newest copy is")
+
+# ---- U210: recover where the new database cannot be written -----------------------
+if want("U210"):
+    src210, c210, (d210,) = new_db("u210", drives=("Ant",))
+    write(os.path.join(src210, "docs", "new.txt"), "new " * 300)
+    expect(0, "U210: a second backup", "backup", c210, "Ant", "--scan")
+    r210 = os.path.join(WORK, "u210-rec.brodalf")
+    before = reports()
+    expect(1, "U210: recover onto a full disk", "recover", d210, r210, env=failing("*u210-rec.brodalf"),
+           err=["u210-rec.brodalf", "the disk is full", "not damaged"],
+           no_any=["may all be damaged", "trying an older copy", "error report"])
+    if reports() != before:
+        bad("U210: an error report was saved for a full disk")
+    if os.path.exists(r210):
+        bad("U210: something was left at the destination")
+
+# ---- U221: Ctrl+C during recover's scan keeps and names the database --------------
+if want("U221"):
+    src221, c221, (d221,) = new_db("u221", drives=("Fly",), n=30)
+    # Files changed since the backup are read by the recover's scan.
+    for i in range(30):
+        write(os.path.join(src221, "docs", "f%d.txt" % i), "changed %d " % i * 300)
+    r221 = os.path.join(WORK, "u221-rec.brodalf")
+    o, e = expect(3, "U221: recover stopped in its scan", "recover", d221, r221,
+                  env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "src-u221/docs/f1.txt"},
+                  any_=["recovered the database to " + r221, "brodalf-cli scan"])
+    expect(0, "U221: the recovered database opens", "status", r221)
+    expect(1, "U221: recover to it again", "recover", d221, r221, err=["already there", "same database ID", "scan"],
+           no_err="give a new name")
+
+# ---- U222: a drive test cut short, and a new database cut short ----------------------
+if want("U222"):
+    src222, c222, (d222,) = new_db("u222", drives=("Lark",))
+    small = {"BRODALF_TEST_FREE": "1048576"}
+    killed("U222: drive-test write killed", os.path.basename(c222), "drive-test", c222, "Lark", "write", "--yes", "--anyway",
+           env=small, skip=1)
+    expect(None, "U222: status names the cut test", "status", c222, any_="cut short")
+    expect(None, "U222: drive-test read", "drive-test", c222, "Lark", "read", env=small)
+    expect(None, "U222: status after the read", "status", c222, no_any="cut short")
+    # Killed with its test data written: read back finds it gone.
+    killed("U222: drive-test write killed again", os.path.basename(c222), "drive-test", c222, "Lark", "write", "--yes",
+           "--anyway", env=small, skip=2, when="after")
+    for t in glob.glob(os.path.join(d222, "BRODALF", "*-drive-test")):
+        shutil.rmtree(t)
+    expect(None, "U222: status names the cut test again", "status", c222, any_="cut short")
+    expect(2, "U222: drive-test read, data gone", "drive-test", c222, "Lark", "read", env=small, out="forgotten")
+    expect(None, "U222: status after that read", "status", c222, no_any="cut short")
+    # new, killed at its second save: an empty database the rerun names.
+    n222 = os.path.join(WORK, "u222-new.brodalf")
+    killed("U222: new killed", os.path.basename(n222), "new", n222, src222, skip=1)
+    if os.path.exists(n222):
+        expect(1, "U222: new again", "new", n222, src222, err=["no folder to back up", "brodalf-cli add"],
+               no_err="already exists")
+    else:
+        bad("U222: the killed new left no database (the kill came too early)")
 
 # ---- end ---------------------------------------------------------------------------
 if failures:

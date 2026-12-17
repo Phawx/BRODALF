@@ -4076,6 +4076,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
         L"wait for the command to finish, and try again.")},
     /* Why a write failed, named (critique 0.23.0, U37, U38, U207). */
+    {"cannot write the recovered database at %p: %e. The database copies on the drive are not damaged: recover to a place with "
+     "room that can be written",
+     N_(L"Could not write the recovered database at %ls: %ls. The database copies on the drive are not damaged: recover to a place "
+        L"with room that can be written.")},
     {"cannot create lock file %p: %e", N_(L"Could not create the lock file %ls: %ls.")},
     {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
     {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
@@ -29666,6 +29670,9 @@ static int recover_copy(const char *path)
          * the command line takes it): the next older one. Anything else
          * (the passphrase not given, the file in use) stops here. */
         if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
+        /* The destination would not take it: an older copy fares no
+         * better (critique 0.23.0, U210). */
+        if (s == BD_ERR_IO && bd_recover_write_failed()) break;
         bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
     }
     free(d8);

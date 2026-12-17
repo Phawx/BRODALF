@@ -80,6 +80,12 @@ bd_status bd_catalog_open_with(const char *path, const char *passphrase, bd_cata
  * the disk did not confirm it lasts: open it, and save it (mark it
  * changed) to write it again. */
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path);
+/* After a bd_catalog_recover that failed: the errno of the write at the
+ * destination that failed (ENOSPC: no room there), or 0 when the failure
+ * was not the destination's. Its bd_open_error names the destination. A
+ * failed write there is no reason to try an older copy (critique 0.23.0,
+ * U210). */
+int bd_recover_write_failed(void);
 
 /* After opening a recovered catalog: look for paths in it that a restore
  * will not write (empty parts, ".", "..", absolute paths, and on Windows

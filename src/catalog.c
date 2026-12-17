@@ -2055,10 +2055,33 @@ bd_status bd_catalog_check_sound(bd_catalog *cat)
     return bd_fail(cat, BD_ERR_FORMAT, "the database is damaged inside (SQLite's check found: %s)", first);
 }
 
+/* The errno of the write at the destination that failed in the last
+ * bd_catalog_recover; 0 when it was not the destination's write. */
+static int g_recover_write_errno;
+
+int bd_recover_write_failed(void)
+{
+    return g_recover_write_errno;
+}
+
+/* The destination of a recovery would not take the copy: said of the
+ * destination, with the system's reason, and of the copies, which are
+ * fine (critique 0.23.0, U210). */
+static void recover_write_failed(const char *dest_path, int e)
+{
+    char why[160];
+    g_recover_write_errno = e ? e : EIO;
+    snprintf(g_open_error, sizeof(g_open_error),
+             "cannot write the recovered database at %s: %s. The database copies on the drive are not damaged: recover to "
+             "a place with room that can be written",
+             dest_path, bd_io_words(g_recover_write_errno, why, sizeof(why)));
+}
+
 bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
 {
     g_open_error[0] = '\0';
     g_open_damaged = 0;
+    g_recover_write_errno = 0;
     bd_stat_t st;
     if (bd_stat(dest_path, &st) == 0) {
         snprintf(g_open_error, sizeof(g_open_error), "%s already exists", dest_path);
@@ -2118,18 +2141,21 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
     }
     bd_status s = BD_OK;
     if (!out) {
+        int e = errno;
         snprintf(g_open_error, sizeof(g_open_error), "cannot write %s", dest_path);
         s = nomem ? BD_ERR_NOMEM : BD_ERR_IO;
+        if (!nomem) recover_write_failed(dest_path, e);
     } else {
+        int write_err = 0;
         unsigned char buf[65536];
         size_t n = sizeof(header);
         memcpy(buf, header, n);
         do {
-            if (fwrite(buf, 1, n, out) != n) { s = BD_ERR_IO; break; }
+            if (fwrite(buf, 1, n, out) != n) { s = BD_ERR_IO; write_err = errno ? errno : EIO; break; }
         } while ((n = fread(buf, 1, sizeof(buf), in)) > 0);
         if (s == BD_OK && ferror(in)) s = BD_ERR_IO;
-        if (s == BD_OK && bd_fsync(out) != 0) s = BD_ERR_IO;
-        if (fclose(out) != 0 && s == BD_OK) s = BD_ERR_IO;
+        if (s == BD_OK && bd_fsync(out) != 0) { s = BD_ERR_IO; write_err = errno ? errno : EIO; }
+        if (fclose(out) != 0 && s == BD_OK) { s = BD_ERR_IO; write_err = errno ? errno : EIO; }
         int rc = s == BD_OK ? bd_rename_noreplace(tmp, dest_path) : 0;
         if (rc == -2) {
             /* It has its name, but the disk did not confirm that lasts. */
@@ -2139,10 +2165,12 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
                      dest_path);
         } else if (rc != 0) {
             s = BD_ERR_IO;
+            write_err = errno ? errno : EIO;
         }
         if (s != BD_OK && s != BD_ERR_NOT_CONFIRMED) {
             bd_remove(tmp);
-            snprintf(g_open_error, sizeof(g_open_error), "cannot copy %s to %s", backup_path, dest_path);
+            if (write_err) recover_write_failed(dest_path, write_err);
+            else snprintf(g_open_error, sizeof(g_open_error), "cannot copy %s to %s", backup_path, dest_path);
         }
     }
     fclose(in);

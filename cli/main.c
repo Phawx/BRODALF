@@ -1079,23 +1079,68 @@ typedef struct { int64_t start_ms, last_ms; const char *phase; } progress_state;
  * 0.21.0, 11). */
 static char g_progress_drive[300];
 
-/* Letters (UTF-8 code points) in s, and s cut to at most max of them. */
+/* One code point from s; *len its bytes. */
+static unsigned u8_next(const char *s, int *len)
+{
+    const unsigned char *u = (const unsigned char *)s;
+    if (u[0] < 0x80) { *len = 1; return u[0]; }
+    if ((u[0] & 0xE0) == 0xC0 && u[1]) { *len = 2; return ((u[0] & 0x1Fu) << 6) | (u[1] & 0x3Fu); }
+    if ((u[0] & 0xF0) == 0xE0 && u[1] && u[2]) {
+        *len = 3;
+        return ((u[0] & 0x0Fu) << 12) | ((u[1] & 0x3Fu) << 6) | (u[2] & 0x3Fu);
+    }
+    if ((u[0] & 0xF8) == 0xF0 && u[1] && u[2] && u[3]) {
+        *len = 4;
+        return ((u[0] & 0x07u) << 18) | ((u[1] & 0x3Fu) << 12) | ((u[2] & 0x3Fu) << 6) | (u[3] & 0x3Fu);
+    }
+    *len = 1;
+    return 0xFFFD;
+}
+
+/* Columns a code point takes at a terminal: 0 for a combining mark, 2 for
+ * the wide letters of East Asian scripts and emoji, 1 for the rest
+ * (full pass 0.23.0, U67). */
+static int u8_cp_cols(unsigned c)
+{
+    if ((c >= 0x300 && c <= 0x36F) || (c >= 0x200B && c <= 0x200F) || (c >= 0xFE00 && c <= 0xFE0F)) return 0;
+    if ((c >= 0x1100 && c <= 0x115F) || (c >= 0x2E80 && c <= 0x303E) || (c >= 0x3041 && c <= 0x33FF) ||
+        (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xA000 && c <= 0xA4CF) ||
+        (c >= 0xAC00 && c <= 0xD7A3) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0xFE30 && c <= 0xFE4F) ||
+        (c >= 0xFF00 && c <= 0xFF60) || (c >= 0xFFE0 && c <= 0xFFE6) || (c >= 0x1F300 && c <= 0x1F64F) ||
+        (c >= 0x1F900 && c <= 0x1F9FF) || (c >= 0x20000 && c <= 0x3FFFD))
+        return 2;
+    return 1;
+}
+
+/* Columns s takes at a terminal, and s cut to at most max of them. */
 static size_t u8_letters(const char *s)
 {
     size_t n = 0;
-    for (; *s; s++) n += ((unsigned char)*s & 0xC0) != 0x80;
+    int len;
+    while (*s) {
+        n += (size_t)u8_cp_cols(u8_next(s, &len));
+        s += len;
+    }
     return n;
 }
 
 static void u8_cut(char *s, size_t max)
 {
     size_t n = 0;
-    for (char *c = s; *c; c++)
-        if (((unsigned char)*c & 0xC0) != 0x80 && n++ == max) { *c = '\0'; return; }
+    int len;
+    char *c = s;
+    while (*c) {
+        size_t w = (size_t)u8_cp_cols(u8_next(c, &len));
+        if (n + w > max) { *c = '\0'; return; }
+        n += w;
+        c += len;
+    }
 }
 
 /* One line on stderr, rewritten in place: files and bytes done, the rate,
- * an estimate of the time left, and how far into a big file it is. */
+ * an estimate of the time left, and the file being copied, with how far
+ * into it it is when it is big. What does not fit goes in this order: the
+ * time left, the rate, then the end of the file's name (U67). */
 static void on_progress(void *ctx, const bd_progress *p)
 {
     progress_state *s = ctx;
@@ -1112,7 +1157,9 @@ static void on_progress(void *ctx, const bd_progress *p)
         double rate = (double)p->bytes_done / secs;
         human_bytes((int64_t)rate, rate_s, sizeof(rate_s));
         strcat(rate_s, "/s");
-        if (p->bytes_total > p->bytes_done && rate > 0) {
+        /* Not before a few seconds: the first ones are slower (opening the
+         * drive, the database), and gave minutes for a job of seconds. */
+        if (secs >= 5 && p->bytes_total > p->bytes_done && rate > 0) {
             char hs[24];
             human_time((int64_t)((double)(p->bytes_total - p->bytes_done) / rate) + 1, hs, sizeof(hs));
             snprintf(left_s, sizeof(left_s), ", about %s left", hs);
@@ -1124,33 +1171,42 @@ static void on_progress(void *ctx, const bd_progress *p)
         snprintf(phase, sizeof(phase), "backup to %s", g_progress_drive);
     else
         snprintf(phase, sizeof(phase), "%s", p->phase);
+    char core[600];
     if (p->files_total > 0)
-        snprintf(line, sizeof(line), "%s: %lld of %lld file%s, %s of %s", phase, (long long)p->files_done,
+        snprintf(core, sizeof(core), "%s: %lld of %lld file%s, %s of %s", phase, (long long)p->files_done,
                  (long long)p->files_total, PL(p->files_total), done_s, total_s);
     else
-        snprintf(line, sizeof(line), "%s: %lld file%s, %s", phase, (long long)p->files_done, PL(p->files_done), done_s);
-    if (rate_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), ", %s%s", rate_s, left_s);
+        snprintf(core, sizeof(core), "%s: %lld file%s, %s", phase, (long long)p->files_done, PL(p->files_done), done_s);
     size_t cols = (size_t)progress_cols();
-    if (p->file_bytes_total > 64 * 1024 * 1024 && p->file_bytes_done < p->file_bytes_total) {
-        snprintf(line + strlen(line), sizeof(line) - strlen(line), ", this file %d%%",
-                 (int)(p->file_bytes_done * 100 / p->file_bytes_total));
-        /* And its name, as much of it as fits. */
-        const char *name = p->current ? p->current : "";
-        for (const char *c = name; *c; c++)
-            if (*c == '/' || *c == '\\') name = c + 1;
-        size_t used = u8_letters(line), room = cols > used + 2 ? cols - used - 2 : 0;
-        if (*name && room >= 8) {
+    /* The file, by its name, and for a big one how far into it. */
+    const char *name = p->current ? p->current : "";
+    for (const char *c = name; *c; c++)
+        if (*c == '/' || *c == '\\') name = c + 1;
+    char pct[24] = "";
+    if (p->file_bytes_total > 64 * 1024 * 1024 && p->file_bytes_done < p->file_bytes_total)
+        snprintf(pct, sizeof(pct), " (%d%%)", (int)(p->file_bytes_done * 100 / p->file_bytes_total));
+    if (*name) {
+        size_t base = u8_letters(core) + 2 + u8_letters(pct);
+        if (base + u8_letters(rate_s) + 2 + u8_letters(left_s) + 8 > cols) left_s[0] = '\0';
+        if (base + u8_letters(rate_s) + 2 + 8 > cols) rate_s[0] = '\0';
+    }
+    snprintf(line, sizeof(line), "%s", core);
+    if (rate_s[0]) snprintf(line + strlen(line), sizeof(line) - strlen(line), ", %s%s", rate_s, left_s);
+    if (*name) {
+        size_t used = u8_letters(line) + u8_letters(pct), room = cols > used + 2 ? cols - used - 2 : 0;
+        if (room >= 8) {
             char shown[600];
             snprintf(shown, sizeof(shown), "%s", name);
             if (u8_letters(shown) > room) {
                 u8_cut(shown, room - 3);
                 strcat(shown, "...");
             }
-            snprintf(line + strlen(line), sizeof(line) - strlen(line), ": %s", shown);
+            snprintf(line + strlen(line), sizeof(line) - strlen(line), ": %s%s", shown, pct);
         }
     }
     u8_cut(line, cols);
-    fprintf(stderr, "\r%-*s", (int)cols, line);
+    size_t w = u8_letters(line);
+    fprintf(stderr, "\r%s%*s", line, (int)(cols > w ? cols - w : 0), "");
     fflush(stderr);
     g_progress_shown = 1;
 }

@@ -424,6 +424,51 @@ if want("U64"):
                   out="not on it:     0 files", no_any="count as one")
     HW.clear()
 
+# ---- U67: the progress line names the file, small ones too, cut to the terminal's width -----------
+if want("U67"):
+    import pty, select, fcntl, termios, struct, unicodedata
+    db, base = fresh("u67", files=1)
+    src = os.path.join(base, "src")
+    for i in range(1500):
+        write(os.path.join(src, "mail-%04d.eml" % i), "x" * 2000)
+    write(os.path.join(src, "\u6587\u4ef6\u540d\u5b57\u5f88\u957f\u7684\u4e00\u4e2a\u6587\u4ef6-%s.txt" % ("\u6c49" * 30)), "y" * 100)
+    expect(0, "U67: scan", "scan", db)
+    d = folder(base, "d")
+    expect(0, "U67: drive", "drive", db, d, "One")
+
+    def pty_run(*args):
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.chdir(WORK)
+            os.execve(CLI, [CLI] + list(args), ENV)
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        said = b""
+        while True:
+            r, _, _ = select.select([fd], [], [], 60)
+            if not r:
+                break
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            said += chunk
+        os.waitpid(pid, 0)
+        return said.decode("utf-8", "replace")
+
+    said = pty_run("backup", db, "One")
+    lines = [l for l in said.replace("\n", "\r").split("\r") if l.startswith("backup to")]
+    if not any(".eml" in l for l in lines):
+        bad("U67: no progress line names a small file\n" + "\n".join(lines[:5]))
+
+    def cols(t):
+        return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in t)
+    for l in lines:
+        if cols(l.rstrip()) > 79:
+            bad("U67: a progress line is wider than the terminal (%d columns)\n%s" % (cols(l.rstrip()), l))
+            break
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

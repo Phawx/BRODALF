@@ -471,6 +471,42 @@ if want("U63"):
     expect(0, "U63: none new now", "deleted", cat, "--new", out="no newly deleted files")
 
 
+# ---- U142: a file left out by a skip rule is not shown as deleted -----------
+if want("U142"):
+    base, src, cat, (red,) = setup("u142", {"img3.jpg": "three", "keep.txt": "k", "raw/r1.txt": "r1", "gone.txt": "g"})
+    expect(0, "U142: back up", "backup", cat, red)
+    expect(0, "U142: rule for a file", "skip", cat, "--root", "R", "--add", "img3.jpg")
+    expect(0, "U142: rule for a folder", "skip", cat, "--root", "R", "--add", "/raw/")
+    os.remove(os.path.join(src, "gone.txt"))
+    expect(None, "U142: scan", "scan", cat)
+    left = "[left out by a skip rule: still in its folder, no longer backed up]"
+    o, _ = expect(0, "U142: tree", "tree", cat)
+    for line in o.splitlines():
+        for name in ("img3.jpg", "raw/", "r1.txt"):
+            if (" %s  " % name) in line and left not in line:
+                bad("U142: tree line for %s: %r" % (name, line))
+        if "gone.txt" in line and "[deleted" not in line:
+            bad("U142: tree line for the deleted file: %r" % line)
+    o, _ = expect(0, "U142: tree --json", "tree", cat, "--json")
+
+    def walk(items):
+        for it in items:
+            yield it
+            for c in walk(it.get("children", [])):
+                yield c
+    byname = dict((it["name"], it) for it in walk(json.loads(o)[0]["children"]))
+    for name in ("img3.jpg", "raw", "r1.txt"):
+        if byname.get(name, {}).get("left_out") is not True:
+            bad("U142: tree --json %s lacks left_out\n%s" % (name, o))
+    if byname.get("gone.txt", {}).get("left_out"):
+        bad("U142: tree --json marks the deleted file left out")
+    expect(0, "U142: search", "search", cat, "img3", out=left)
+    o, _ = expect(0, "U142: search --json", "search", cat, "img3", "--json")
+    if not json.loads(o) or json.loads(o)[0].get("left_out") is not True:
+        bad("U142: search --json lacks left_out\n" + o)
+    expect(0, "U142: search for the deleted one", "search", cat, "gone", out="[deleted", no_out="left out")
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

@@ -2035,6 +2035,10 @@ typedef struct {
      * has none. Its copies leave the holes out where the drive keeps them
      * (not on FAT32 or exFAT). */
     int64_t data_bytes;
+    /* BD_STATE_DELETED, but left out by a skip rule and still in its
+     * folder (a folder: every deleted file in it is): on this PC, no
+     * longer backed up (fix check 0.24.0, U142). */
+    int left_out;
 } bd_node_info;
 
 typedef struct {
@@ -2510,6 +2514,9 @@ typedef struct {
      * good copy of an older version than the one where names, as where
      * is written; "" if none (U73). bd_restore_version restores it. */
     const char *older_where;
+    /* BD_STATE_DELETED files: left out by a skip rule, still in its folder
+     * (bd_node_info.left_out). */
+    int left_out;
 } bd_search_info;
 
 typedef int (*bd_search_fn)(void *ctx, const bd_search_info *info);

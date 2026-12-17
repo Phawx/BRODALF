@@ -4049,6 +4049,7 @@ static int print_search(void *ctx, const bd_search_info *r)
         if (r->moved_from) j_str("moved_from", r->moved_from);
         if (r->moved_from && r->moved_ms) j_int("moved_ms", r->moved_ms);
         if (r->older_where && r->older_where[0]) j_str("older_version_on", r->older_where);
+        if (r->left_out) j_bool("left_out", 1);
         J_END();
         return 0;
     }
@@ -4063,7 +4064,8 @@ static int print_search(void *ctx, const bd_search_info *r)
         printf("%s/%s  [older version available on %s: restore-version]  the version restore gives is on %s", r->source_name,
                r->rel_path, r->older_where, r->where[0] ? marked : rw[0] ? rw : "no drive");
     else
-        printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "", bd_node_state_name(r->state),
+        printf("%s/%s%s  [%s]  %s", r->source_name, r->rel_path, r->is_dir ? "/" : "",
+               r->left_out ? "left out by a skip rule: still in its folder, no longer backed up" : bd_node_state_name(r->state),
                r->where[0] ? marked : rw[0] ? rw : "(no copies)");
     /* Found by its old name (U183). */
     if (r->moved_from) {
@@ -4585,6 +4587,7 @@ static int print_node(void *ctx, const bd_node_info *n)
             if (n->data_bytes >= 0) j_int("data_bytes", n->data_bytes);
         }
         if (n->offline_media_label) j_str("plug_in", n->offline_media_label);
+        if (n->left_out) j_bool("left_out", 1);
         if (n->is_dir) {
             J_ARR("children");
             bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
@@ -4593,7 +4596,7 @@ static int print_node(void *ctx, const bd_node_info *n)
         J_END();
         return 0;
     }
-    printf("%s%*s%s%s", marker(n->state), t->depth * 2, "", n->name, n->is_dir ? "/" : "");
+    printf("%s%*s%s%s", n->left_out ? " - " : marker(n->state), t->depth * 2, "", n->name, n->is_dir ? "/" : "");
     if (n->is_dir) printf("  (%lld of %lld available)", (long long)n->files_available, (long long)n->files_total);
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
     if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
@@ -4602,7 +4605,9 @@ static int print_node(void *ctx, const bd_node_info *n)
         human_bytes(n->data_bytes, data, sizeof(data));
         printf("  (%s of data, the rest empty)", data);
     }
-    if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("  [%s", bd_node_state_name(n->state));
+    /* Not gone: in its folder, left out by a rule (U142). */
+    if (n->left_out) printf("  [left out by a skip rule: still in its folder, no longer backed up");
+    else if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("  [%s", bd_node_state_name(n->state));
     retired_names rn;
     char rw[1400];
     if (n->state == BD_STATE_OFFLINE && !n->is_dir && retired_find(t->cat, 0, NULL, n->node_id, &rn) && !n->copies_on[0]) {
@@ -10826,7 +10831,7 @@ static int run(int argc, char **argv)
         if (g_json) J_ARR(NULL);
         bd_list_sources(cat, print_tree_source, cat);
         if (g_json) J_END_ARR();
-        else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted");
+        else puts("\n(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out");
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "versions") == 0) {
         if (npos < 2) { usage(); close_cat(cat); return 1; }

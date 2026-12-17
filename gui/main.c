@@ -7561,6 +7561,7 @@ typedef struct {
     int online_only; /* files: a cloud file not on this PC, see bd_node_info */
     int efs;              /* files: Windows encrypts it, see bd_node_info */
     int64_t data_bytes;   /* files with holes: the bytes that are data; -1 none */
+    int left_out;         /* BD_STATE_DELETED, but left out by a skip rule and still in its folder (U142) */
 } node_ref;
 
 static void free_node_ref(node_ref *r)
@@ -7628,7 +7629,7 @@ static const wchar_t *state_suffix(const bd_node_info *n, const char *label)
         if (!n->is_dir && n->copies_on && *n->copies_on) return T(L"drive not plugged in");
         return T(L"changed since backup");
     case BD_STATE_BAD: return T(L"copy damaged");
-    case BD_STATE_DELETED: return T(L"deleted");
+    case BD_STATE_DELETED: return n->left_out ? T(L"left out by a skip rule, still in its folder") : T(L"deleted");
     case BD_STATE_NO_COPY: return n->is_dir ? NULL : T(L"not backed up");
     case BD_STATE_OFFLINE: return n->is_dir || label ? NULL : T(L"drive not plugged in"); /* else "on <drive>" says it */
     case BD_STATE_PLACE_ONLY: return T(L"only in an extra place, on no drive");
@@ -7920,8 +7921,10 @@ static node_ref *ref_of_child(const node_ref *parent, const child *c)
     r->online_only = c->info.online_only;
     r->efs = c->info.efs;
     r->data_bytes = c->info.data_bytes;
+    r->left_out = c->info.state == BD_STATE_DELETED && c->info.left_out;
     if (c->label && *c->label && c->info.state == BD_STATE_OFFLINE) r->drive = widen(c->label);
-    r->away = parent->away || c->info.state == BD_STATE_DELETED;
+    /* Left out by a skip rule: still in its folder, on this PC (U142). */
+    r->away = parent->away || (c->info.state == BD_STATE_DELETED && !r->left_out);
     set_ghost(r);
     set_marks(r);
     wchar_t text[1600];
@@ -8456,7 +8459,10 @@ static void files_place(const node_ref *folder)
         for (int i = 0; i < g_file_n; i++) ghosts += g_file_refs[i]->ghost;
         swprintf(info, COUNT_OF(info), TN(g_file_n, L"%d item", L"%d items"), g_file_n);
         size_t n = wcslen(info);
-        if (folder->state == BD_STATE_DELETED)
+        if (folder->state == BD_STATE_DELETED && folder->left_out)
+            swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls",
+                     T(L"Left out by a skip rule: still on this PC, no longer backed up; its copies are kept"));
+        else if (folder->state == BD_STATE_DELETED)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Deleted from its folder; its copies are kept"));
         else if (folder->away)
             swprintf(info + n, COUNT_OF(info) - n, L"   \x00B7   %ls", T(L"Not on this PC: restore it from the drives its copies are on"));
@@ -9969,7 +9975,10 @@ static void show_detail(void)
          * nothing in it is "backed up" (critique 0.21.0, 21). */
         kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", T(L"No files in it yet, so nothing to back up."));
     else
-        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls", state_words(r->state));
+        kv_row(g_detail, KV_FACT, T(L"State"), L"%ls",
+               r->left_out ? T(L"Left out by a skip rule: still in your folder, but no longer backed up. BRODALF still tracks its "
+                               L"copies.")
+                           : state_words(r->state));
     /* A root that was stopped, or a file or folder in one (U148). */
     if (r->root ? r->inactive : root_stopped(r->source_id))
         kv_row(g_detail, KV_FACT, T(L"Backups"), L"%ls",
@@ -9986,6 +9995,8 @@ static void show_detail(void)
     if (r->away)
         kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls",
                r->state == BD_STATE_DELETED ? T(L"No: it was deleted from its folder") : T(L"No: its backup root is not on this PC now"));
+    else if (r->left_out)
+        kv_row(g_detail, KV_FACT, T(L"On this PC"), L"%ls", T(L"Yes: still in its folder, left out by a skip rule"));
     if (r->is_dir && r->files_total > 0) {
         wchar_t c1[COUNT_CAP], c2[COUNT_CAP];
         kv_row(g_detail, KV_FACT, T(L"Files"), T(L"%ls of %ls have a copy on a plugged-in drive"), count_str(r->files_available, c1),
@@ -19036,14 +19047,26 @@ static void deleted_fill(HWND dlg)
                             L"still hold it, until you choose what to do with it."));
     else {
         wchar_t gone[300], fresh_text[100];
-        swprintf(gone, 300, TN(total, L"%lld file deleted from your backup roots%ls.",
-                               L"%lld files deleted from your backup roots, most recently deleted first%ls."),
-                 (long long)total, total > g_del_n ? T(L" (only the first ones are listed)") : L"");
+        /* None of them deleted, all left out by a rule: said so first (U142). */
+        int all_left_out = g_del_left_out > 0 && g_del_left_out == total && total <= g_del_n;
+        if (all_left_out)
+            swprintf(gone, 300, TN(total, L"%lld file is listed here, though not deleted: it is left out by a skip rule.",
+                                   L"%lld files are listed here, though not deleted: they are left out by a skip rule."),
+                     (long long)total);
+        else
+            swprintf(gone, 300, TN(total, L"%lld file deleted from your backup roots%ls.",
+                                   L"%lld files deleted from your backup roots, most recently deleted first%ls."),
+                     (long long)total, total > g_del_n ? T(L" (only the first ones are listed)") : L"");
         swprintf(fresh_text, 100, TN(fresh, L"%lld is new.", L"%lld are new."), (long long)fresh);
         swprintf(text, 700, L"%ls %ls %ls", gone, fresh_text,
                  T(L"Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or "
                    L"forget them (BRODALF stops tracking them; nothing on the drives is deleted)."));
-        if (g_del_left_out > 0) {
+        if (all_left_out) {
+            size_t tl = wcslen(text);
+            swprintf(text + tl, 700 - tl, L" %ls",
+                     TN(total, L"It is still in its folder. To back it up again, take the rule away in What to leave out.",
+                        L"They are still in their folders. To back them up again, take the rule away in What to leave out."));
+        } else if (g_del_left_out > 0) {
             size_t tl = wcslen(text);
             swprintf(text + tl, 700 - tl,
                      TN(g_del_left_out, L" %lld of them is not deleted but left out by a skip rule: it is still in its folder. "
@@ -21258,7 +21281,8 @@ static void node_menu(node_ref *r, int x, int y)
     free(l.labels);
     int is_root = r->node_id == 0;
     HMENU m = CreatePopupMenu();
-    AppendMenuW(m, MF_STRING | (missing || r->away || r->state == BD_STATE_DELETED ? MF_GRAYED : 0), ID_CTX_OPEN, T(L"Open in Explorer"));
+    AppendMenuW(m, MF_STRING | (missing || r->away || (r->state == BD_STATE_DELETED && !r->left_out) ? MF_GRAYED : 0), ID_CTX_OPEN,
+                T(L"Open in Explorer"));
     AppendMenuW(m, MF_STRING, ID_CTX_RESTORE, T(L"Restore..."));
     {
         const char *mr = r->rel ? r->rel : "";
@@ -21784,7 +21808,7 @@ static int search_cb(void *ctx, const bd_search_info *r)
      * the version Restore gives is (U73). */
     wchar_t *older = r->older_where && r->older_where[0] ? widen(r->older_where) : NULL, both[1400];
     if (older) swprintf(both, 1400, T(L"%ls (an older version: %ls)"), where && *where ? where : T(L"(no copies)"), older);
-    const wchar_t *cells[HC_COUNT] = {shown, folder, short_state(r->state), when, size,
+    const wchar_t *cells[HC_COUNT] = {shown, folder, r->left_out ? T(L"Left out by a skip rule") : short_state(r->state), when, size,
                                       older ? both : where && *where ? where : T(L"(no copies)")};
     lv_row(g_results, cells, HC_COUNT);
     free(name);
@@ -29094,7 +29118,7 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
             return T(L"Changed since backup");
         case BD_STATE_NO_COPY: *tone = TONE_WARN; return T(L"Not backed up");
         case BD_STATE_PLACE_ONLY: *tone = TONE_WARN; return T(L"Only in an extra place");
-        case BD_STATE_DELETED: return T(L"Deleted");
+        case BD_STATE_DELETED: return r->left_out ? T(L"Left out") : T(L"Deleted");
         case BD_STATE_OFFLINE:
             if (!r->drive) return T(L"Drive not plugged in");
             swprintf(buf, cap, T(L"On %ls"), r->drive);
@@ -29213,7 +29237,7 @@ static void files_paint_cells(HDC dc, RECT row, const node_ref *r, const int *cw
             RECT nr = {cell.left + iw + S(6), row.top, cell.right, row.bottom};
             const wchar_t *name = r->name ? r->name : L"";
             int deleted = r->state == BD_STATE_DELETED;
-            HFONT f = deleted ? g_font_strike : g_font;
+            HFONT f = deleted && !r->left_out ? g_font_strike : g_font; /* left out: still there (U142) */
             COLORREF nc = hc_sel ? text : r->ghost || deleted ? theme_gray() : text;
             /* The star and the lock after the name, which gives them room. */
             int marks = (r->starred ? text_w(dc, g_font, L"\x2605") + S(5) : 0) + (r->encrypted ? gh * 3 / 4 + S(6) : 0);
@@ -29456,7 +29480,7 @@ static LRESULT tree_custom_draw(NMTVCUSTOMDRAW *cd)
         /* Faded, as its icon is: not on this PC, and no drive that is
          * plugged in has it. Struck through: deleted from its folder. */
         if ((r->ghost || r->state == BD_STATE_DELETED) && !sel) cd->clrText = theme_gray();
-        if (r->state == BD_STATE_DELETED) font = g_font_strike;
+        if (r->state == BD_STATE_DELETED && !r->left_out) font = g_font_strike;
         LRESULT ret = CDRF_NOTIFYPOSTPAINT;
         if (font && !r->root) {
             SelectObject(cd->nmcd.hdc, font);

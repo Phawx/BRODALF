@@ -228,7 +228,15 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            " COALESCE((SELECT o.changed+1 FROM online_only o WHERE o.node_id=n.id"
                            "   AND o.version_id IS n.current_version_id),0),"
                            " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
-                           "  THEN t.data_bytes ELSE -1 END, " PLACE_ONLY
+                           "  THEN t.data_bytes ELSE -1 END, " PLACE_ONLY ","
+                           /* Left out by a skip rule, still in its folder: a
+                            * file so marked, or a deleted folder whose deleted
+                            * files all are (fix check 0.24.0, U142). */
+                           " CASE WHEN n.deleted=0 THEN 0 WHEN n.is_dir=0 THEN n.left_out<>0"
+                           "  ELSE EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
+                           "   AND d.left_out<>0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0')"
+                           "  AND NOT EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
+                           "   AND d.left_out=0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0') END"
                            " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=? AND n.parent_id IS ?"
                            " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -274,6 +282,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
         info.online_only = sqlite3_column_int(q, 19);
         info.efs = sqlite3_column_int(q, 20);
         info.data_bytes = sqlite3_column_int64(q, 21);
+        info.left_out = sqlite3_column_int(q, 23);
         info.mtime_ns = sqlite3_column_int64(q, info.is_dir ? 13 : 14);
         if (!info.mtime_ns) info.mtime_ns = sqlite3_column_int64(q, 13);
         char *label_copy = NULL, *all = NULL, *plugged = NULL;
@@ -1141,7 +1150,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             " MAX(bd_match(n.rel_path, n.name, ?1),"
             "  CASE WHEN n.moved_from IS NULL THEN 0 ELSE bd_match(substr(n.moved_from, instr(n.moved_from,'/')+1), NULL, ?1) END)"
             " AS mt, n.mtime_ns, CASE WHEN bd_match(n.rel_path, n.name, ?1)=0 THEN n.moved_from END, " PLACE_ONLY ","
-            " COALESCE(n.moved_ms,0)"
+            " COALESCE(n.moved_ms,0), n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
             " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
             " ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2",
             -1, &q, NULL) != SQLITE_OK) {
@@ -1189,6 +1198,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
         info.moved_from = (const char *)sqlite3_column_text(q, 15);
         if (info.moved_from) info.moved_ms = sqlite3_column_int64(q, 17);
         int deleted = sqlite3_column_int(q, 7);
+        info.left_out = sqlite3_column_int(q, 18);
         char *where = NULL, *older_where = NULL;
         if (!info.is_dir) {
             info.size = sqlite3_column_int64(q, 6);

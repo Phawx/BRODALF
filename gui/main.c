@@ -21473,6 +21473,24 @@ static int flow(const int *ids, int n, int x, int y, int w)
  * it all; otherwise the list gets a header and up to five rows, between a
  * third and half of it. */
 static RECT g_detail_area;
+/* How tall a list must be to show its header and three rows, with a
+ * scroll bar under them (U82). */
+static int list_three_rows(HWND lv)
+{
+    int row = font_h(g_font) + S(10), head = row;
+    RECT r;
+    if (lv && ListView_GetItemCount(lv) > 0 && ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+    HWND hd = lv ? ListView_GetHeader(lv) : NULL;
+    if (hd && GetWindowRect(hd, &r) && r.bottom > r.top) head = r.bottom - r.top;
+    return head + row * 3 + GetSystemMetrics(SM_CYHSCROLL) + S(4);
+}
+
+/* Three lines of the details. */
+static int detail_three_lines(void)
+{
+    return font_h(g_font) * 3 + S(10);
+}
+
 static void layout_detail(void)
 {
     if (!g_detail || !g_list || IsRectEmpty(&g_detail_area)) return;
@@ -21486,6 +21504,10 @@ static void layout_detail(void)
         int list_h = row * (2 + (n < 5 ? n : 5));
         if (list_h < body / 3) list_h = body / 3;
         if (list_h > body / 2) list_h = body / 2;
+        /* Three rows of versions at least, while the details keep three
+         * lines (U82). */
+        int three = list_three_rows(g_list);
+        if (list_h < three && body - three - gap >= detail_three_lines()) list_h = three;
         int detail_h = body - list_h - gap;
         mv(g_detail, rx, y, rw, detail_h);
         mv(g_list, rx, y + detail_h + gap, rw, list_h);
@@ -21516,12 +21538,19 @@ static void layout_pages(void)
         int body = h - y - pad, tree_w = iw * 18 / 100, info_h = font_h(g_font) + S(6);
         if (tree_w < S(170)) tree_w = S(170);
         if (tree_w > S(280)) tree_w = S(280);
+        /* Narrow, the details and versions go under the list; but in a window
+         * too low for the three of them to show three rows each, they stay
+         * beside it, and the folders give up some width (U82). */
+        int three = list_three_rows(g_files);
+        int low = iw < S(980) && body < three + info_h + gap + detail_three_lines() + gap + three;
+        if (low) tree_w = iw * 22 / 100 < S(130) ? S(130) : iw * 22 / 100 > S(170) ? S(170) : iw * 22 / 100;
         int mid_x = pad + tree_w + gap, mid_w = iw - tree_w - gap, mid_h = body;
         mv(g_tree, pad, y, tree_w, body);
-        if (iw >= S(980)) {
+        if (iw >= S(980) || low) {
             int det_w = iw * 25 / 100;
             if (det_w < S(270)) det_w = S(270);
             if (det_w > S(420)) det_w = S(420);
+            if (low) det_w = (mid_w - gap) / 2;
             mid_w -= det_w + gap;
             SetRect(&g_detail_area, mid_x + mid_w + gap, y, pad + iw, y + body);
         } else {

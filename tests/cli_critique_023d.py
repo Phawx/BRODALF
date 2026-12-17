@@ -229,9 +229,11 @@ if want("U155"):
 # The files must be on another disk than the drive for need to count it:
 # /dev/shm where it is its own file system.
 SHM = None
-if os.path.isdir("/dev/shm") and os.stat("/dev/shm").st_dev != os.stat(WORK).st_dev:
+if (want("U160") or want("U62")) and os.path.isdir("/dev/shm") and os.stat("/dev/shm").st_dev != os.stat(WORK).st_dev:
+    import atexit
     import tempfile
     SHM = tempfile.mkdtemp(prefix="brodalf-023d-", dir="/dev/shm")
+    atexit.register(shutil.rmtree, SHM, True)
 if (want("U160") or want("U62")) and not SHM:
     print("U160, U62: skipped, /dev/shm is not a file system of its own here")
 elif want("U160") or want("U62"):

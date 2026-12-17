@@ -3866,6 +3866,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "that user",
      N_(L"Could not read %ls: Windows encrypts it, so only the Windows user it is encrypted for can read it. Back up while signed "
         L"in as that user."), 0},
+    {"not backed up: the scan could not read %p", N_(L"Not backed up: the scan could not read %ls (in use, or no permission)."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
     {"cannot record the new version of %p: %s", N_(L"Could not record the new version of %ls: %ls")},
@@ -5434,6 +5435,32 @@ static int64_t files_short_now(void)
 
 static int64_t offer_drive(int64_t full_id);
 
+/* Files the scan could not read are never backed up: in the summary, and
+ * the first 20 by name in the log (critique 0.23.0, U25). */
+typedef struct { job *j; int n; } not_read_ctx;
+
+static int not_read_cb(void *ctx, const bd_pending_info *p)
+{
+    not_read_ctx *c = ctx;
+    if (c->n >= 20) return 1;
+    char line[1600];
+    snprintf(line, sizeof(line), "not backed up: the scan could not read %s/%s", p->source_name ? p->source_name : "",
+             p->rel_path ? p->rel_path : "");
+    job_log(c->j, line);
+    c->n++;
+    return 0;
+}
+
+static void say_not_read(job *j, int64_t n)
+{
+    if (n <= 0) return;
+    not_read_ctx c = {j, 0};
+    bd_files_unread(g_cat, not_read_cb, &c);
+    say(j, TN(n, L" %lld file could not be read by the scan (in use, or no permission), so it is not backed up; the log says which.",
+              L" %lld files could not be read by the scan (in use, or no permission), so they are not backed up; the log says which."),
+        (long long)n);
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -5596,6 +5623,10 @@ static bd_status run_backup_many(job *j)
     if (roots_out)
         say(j, TN(roots_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
             (long long)roots_out);
+    if (done > 0) {
+        say_not_read(j, bs[0].files_unread);
+        j->n_problems += bs[0].files_unread;
+    }
     if (over_n)
         say(j, TN(over_n, L" Note: %lld starred file is over the size limit you set for an extra place, so it was not copied there; the log says which.",
                   L" Note: %lld starred files are over the size limits you set for extra places, so they were not copied there; the log says which."),
@@ -5850,6 +5881,7 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.roots_left_out)
                 say(j, TN(bs.roots_left_out, L" %lld backup root was left out; the log says why.", L" %lld backup roots were left out; the log says why."),
                     (long long)bs.roots_left_out);
+            say_not_read(j, bs.files_unread);
             /* Nothing copied while files wait: not a green "finished"
              * (critique 0.23.0, U214, U229). */
             if (bs.files_copied == 0 && bs.files_need_passphrase) j->nothing_key = bs.files_need_passphrase;
@@ -5936,7 +5968,7 @@ static DWORD WINAPI worker(LPVOID arg)
              * limit is yours (critique 0.21.0, 4). */
             int64_t room_problems = bs.files_no_room;
             if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
-            j->n_problems = bs.files_failed + room_problems + bs.catalog_copy_failed + bs.newest_list_failed;
+            j->n_problems = bs.files_failed + room_problems + bs.catalog_copy_failed + bs.newest_list_failed + bs.files_unread;
             j->n_tell = bs.files_failed + bs.catalog_copy_failed + bs.newest_list_failed;
         }
         break;
@@ -8643,6 +8675,7 @@ typedef struct figures {
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
     wchar_t missing_name[4][200];
     int64_t last_scan_ms;
+    int64_t not_read; /* files the scan could not read: never backed up (critique 0.23.0, U25) */
     int n_help_away; /* drives not plugged in that would help files short of the goal (bd_list_risk_help) */
     /* Files short of the goal in backup roots a backup leaves out (a root
      * waiting for its disk, say): no drive can help them until the root is
@@ -8848,6 +8881,8 @@ static figures *read_figures(int64_t next_media, int next_rows)
         g->has_ms = bd_media_status_get(g_cat, d->id, &g->ms) == BD_OK;
     }
     f->has_risk = bd_list_at_risk(g_cat, 0, NULL, NULL, &f->risk) == BD_OK;
+    f->not_read = bd_files_unread(g_cat, NULL, NULL);
+    if (f->not_read < 0) f->not_read = 0;
     if (f->has_risk && f->risk.files_at_risk > 0) bd_list_risk_help(g_cat, count_help_away_cb, &f->n_help_away);
     if (f->has_risk && f->risk.files_at_risk > 0) bd_risk_roots_away(g_cat, fig_away_cb, f, &f->away_files);
     /* What fits, and what helps the files at risk: for the drive the
@@ -17056,7 +17091,10 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     } else if (g && g->has_pv && g->pv.last_scan_ms > 0) {
         wchar_t when[96];
         friendly_time(g->pv.last_scan_ms, when, 96);
-        swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
+        if (g_figs && g_figs->not_read > 0) /* not what the scan could not read (U25) */
+            swprintf(what, 400, T(L"up to date with what the scan %ls could read (%ls free)"), when, freeb);
+        else
+            swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
     } else if (g && g->has_pv) {
         swprintf(what, 400, T(L"up to date (%ls free)"), freeb);
     } else {
@@ -22426,7 +22464,15 @@ static void fill_next(void)
                      why, (long long)pv.files_to_copy);
             } else if (pv.files_to_copy == 0 && pv.last_scan_ms > 0) {
                 friendly_time(pv.last_scan_ms, when, 64);
-                wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
+                if (g_figs && g_figs->not_read > 0)
+                    /* Files the scan could not read have no copies (U25). */
+                    wadd(&t, TN(g_figs->not_read, L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
+                                                  L"%lld file could not be read (in use, or no permission), so it has no copies.",
+                                L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
+                                L"%lld files could not be read (in use, or no permission), so they have no copies."),
+                         when, (long long)g_figs->not_read);
+                else
+                    wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
             } else if (pv.files_to_copy == 0)
                 wadd(&t, T(L"This drive is up to date: the next backup to it copies nothing."));
             else
@@ -25009,8 +25055,9 @@ static void card_state(hd_card *c, const drive_snap *d, const drive_fig *g)
             /* Some of its copies do not count: those of the roots on its disk. */
             c->tone = TONE_WARN;
             swprintf(c->chip, 120, L"%ls", T(L"Some copies do not count"));
-        } else if (roots_unread_now()) {
-            /* Up to date only with what the last scan could read (U174). */
+        } else if (roots_unread_now() || (g_figs && g_figs->not_read > 0)) {
+            /* Up to date only with what the last scan could read (U174),
+             * files it could not read included (U25). */
             c->tone = TONE_WARN;
             c->roots_unread = 1;
             swprintf(c->chip, 120, L"%ls", T(L"Up to date for what could be read"));
@@ -25065,8 +25112,12 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
                      f->n_missing);
         else if (f && f->away_files > 0)
             tip_line(c->tip, 900, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
-        else
+        else if (roots_unread_now())
             tip_line(c->tip, 900, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
+        if (f && f->not_read > 0)
+            tip_line(c->tip, 900, TN(f->not_read, L"%lld file could not be read at the last scan (in use, or no permission), so it has no copies.",
+                                     L"%lld files could not be read at the last scan (in use, or no permission), so they have no copies."),
+                     (long long)f->not_read);
     }
     if (c->same_disk) {
         wchar_t *w = widen(d->same_disk);
@@ -25438,6 +25489,21 @@ static void header_refresh(void)
         g_verdict_glyph = GLYPH_INFO;
         swprintf(g_verdict, 400, L"%ls", T(L"No files found yet"));
         swprintf(g_verdict_sub, 600, L"%ls", T(L"The last scan found no files in your backup roots. Scan now looks again."));
+        swprintf(btn, 200, L"%ls", T(L"Scan now"));
+        g_next_kind = NEXT_SCAN;
+    } else if (f->risk.files_at_risk == 0 && f->not_read > 0) {
+        /* Never read, so never backed up: not "every file has its copies"
+         * (critique 0.23.0, U25). */
+        g_verdict_tone = TONE_WARN;
+        g_verdict_glyph = GLYPH_BANG;
+        swprintf(g_verdict, 400, TN(f->not_read, L"%lld file could not be read, so it has no copies",
+                                    L"%lld files could not be read, so they have no copies"),
+                 (long long)f->not_read);
+        swprintf(g_verdict_sub, 600, L"%ls",
+                 TN(f->not_read, L"It is in use by another program, or BRODALF has no permission to read it. Close that program or give "
+                                 L"the permission, then scan again. Every other file has its copies.",
+                    L"They are in use by another program, or BRODALF has no permission to read them. Close that program or give "
+                    L"the permission, then scan again. Every other file has its copies."));
         swprintf(btn, 200, L"%ls", T(L"Scan now"));
         g_next_kind = NEXT_SCAN;
     } else if (f->risk.files_at_risk == 0) {

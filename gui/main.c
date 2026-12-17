@@ -3772,6 +3772,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"real one, point the backup root back there.")},
     {"scan of %p stopped: the %n files it read are kept; nothing was marked deleted",
      N_(L"The scan of %ls was stopped. The %ls files it read are kept, and nothing was marked deleted.")},
+    {"scan of %p stopped: the %n files it read through are kept, and the next scan reads the other %n it found; nothing was "
+     "marked deleted",
+     N_(L"The scan of %ls was stopped. The %ls files it read through are kept, and the next scan reads the other %ls it found. "
+        L"Nothing was marked deleted.")},
     {"backup root %p is not where it was, and %n folders hold its files, so none was picked: say where it is now. One is %p "
      "(%n of %n checked)",
      N_(L"Backup root %ls is not where it was, and %ls folders hold its files, so BRODALF picked none: say where it is now. One "

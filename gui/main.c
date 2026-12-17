@@ -3665,7 +3665,7 @@ static SRWLOCK g_report_lock = SRWLOCK_INIT;
  * could be mistaken for (a longer line ending the same way) is the more
  * particular. A line not here keeps its words, with a capital letter. */
 enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UNCOMPRESSED, CL_MORE_PATHS, CL_WAIT_PASSPHRASE,
-       CL_LONG_PATHS, CL_LONG_PATHS_ON };
+       CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
     {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},
@@ -3871,6 +3871,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"compressed: %n files, %n changed, %n could not be", NULL, CL_COMPRESSED},
     {"uncompressed: %n files, %n changed, %n could not be", NULL, CL_UNCOMPRESSED},
     {"\"%s\" is on a different disk than last time (serial %s, was %s %s)", N_(L"%ls is on a different disk than last time (serial %ls; it was %ls %ls).")},
+    {"re-registered drive \"%s\" as \"%s\", as another drive is called \"%s\"",
+     N_(L"Registered the drive %ls again, as %ls: another drive is called %ls.")},
     {"re-registered drive \"%s\"", N_(L"Registered the drive %ls again")},
     {"cannot check %p: %e", N_(L"Could not check %ls: %ls")},
     {"the backup root name \"%s\" is not a safe folder name: its files will not be restored",
@@ -3933,6 +3935,32 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "copy them by hand, but BRODALF restores them as usual",
      NULL, CL_LONG_PATHS},
     {"\"%s\" is not at %p, where it was last, but at %p", N_(L"%ls is not at %ls, where it was last, but at %ls.")},
+    /* Drive identity (critique 0.23.0, family A). */
+    {"%n copies marked missing are there again as they were, so they count again", NULL, CL_REVIVED},
+    {"\"%s\" is plugged in at %p, with its drive ID file, so the disk at %p is another one; nothing was changed",
+     N_(L"\"%ls\" is plugged in at %ls, with its drive ID file, so the disk at %ls is another one. Nothing was changed.")},
+    {"\"%s\" is on a different disk than last time (another size), and the disk says no serial number to tell it by",
+     N_(L"%ls is on a different disk than last time (another size), and the disk says no serial number to tell it by.")},
+    {"\"%s\" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by",
+     N_(L"%ls is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by.")},
+    {"the disk at %p still holds the copies of \"%s\" (%n of the %n looked for are there), so it was not wiped; nothing was changed. Set it up again as that drive with its copies still on it instead",
+     N_(L"The disk at %ls still holds the copies of \"%ls\" (%ls of the %ls looked for are there), so it was not wiped. Nothing was changed. Set it up again as that drive, with its copies still on it, instead.")},
+    {"none of the %n copies of \"%s\" looked for are on the disk at %p, so it is not that drive; nothing was changed",
+     N_(L"None of the %ls copies of \"%ls\" looked for are on the disk at %ls, so it is not that drive. Nothing was changed.")},
+    {"%p is the backup drive \"%s\", so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls is the backup drive \"%ls\", so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p is the extra place \"%s\", so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls is the extra place \"%ls\", so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p holds the backup drive \"%s\" (%p), so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls holds the backup drive \"%ls\" (%ls), so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p holds the extra place \"%s\" (%p), so it cannot be a backup root: its copies would be backed up as files; nothing was changed",
+     N_(L"%ls holds the extra place \"%ls\" (%ls), so it cannot be a backup root: its copies would be backed up as files. Nothing was changed.")},
+    {"%p is inside the backup drive \"%s\" (%p), so it cannot be a backup root: the files and their copies would be on one disk; nothing was changed",
+     N_(L"%ls is inside the backup drive \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
+    {"%p is inside the extra place \"%s\" (%p), so it cannot be a backup root: the files and their copies would be on one disk; nothing was changed",
+     N_(L"%ls is inside the extra place \"%ls\" (%ls), so it cannot be a backup root: the files and their copies would be on one disk. Nothing was changed.")},
+    {"%p is inside %p, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's; nothing was set up",
+     N_(L"%ls is inside %ls, BRODALF's own folder on a backup drive, so it cannot be a drive: its copies would be mixed with that drive's. Nothing was set up.")},
     /* A drive test (bd_drive_test_write, _read). */
     {"removed %n test files left from an earlier drive test", N_(L"Test files left from an earlier drive test were removed: %ls."), 0},
     {"writing %s of test data in %n files to %p", N_(L"Writing %ls of test data (test files: %ls) to %ls"), 0},
@@ -4172,6 +4200,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"run BRODALF as administrator once to read this drive's SMART details",
      N_(L"Run BRODALF as administrator once to read this drive's SMART details.")},
     {"this USB enclosure does not pass SMART health data through", N_(L"This USB enclosure does not pass SMART health data through.")},
+    {"a virtual disk file stored on disk %n, which cannot be opened",
+     N_(L"A virtual disk file stored on disk %ls, which cannot be opened.")},
+    {"a virtual disk file; the disk named is the one that holds it",
+     N_(L"A virtual disk file: the disk named is the one that holds it.")},
     {"only a backup drive can be tested, not an extra place", N_(L"Only a backup drive can be tested, not an extra place.")},
     {"the disk did not confirm the catalog's save, so the test data of the earlier test stays on the drive "
      "and no new test started: %s",
@@ -4220,6 +4252,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot read how much free space the drive has", N_(L"Could not read how much free space the drive has.")},
     {"the drive has no free space to test, beyond what BRODALF keeps free on it",
      N_(L"The drive has no free space to test, beyond what BRODALF keeps free on it.")},
+    {"cannot make a folder for the test data on the drive: it may be read-only or write-protected; nothing was tested",
+     N_(L"Could not make a folder for the test data on the drive: it may be read-only or write-protected. Nothing was tested.")},
+    {"the drive took none of the test data: it may be read-only or write-protected; nothing was tested",
+     N_(L"The drive took none of the test data: it may be read-only or write-protected. Nothing was tested.")},
     {"cannot make a folder for the test data on the drive", N_(L"Could not make a folder for the test data on the drive.")},
     {"the drive stopped answering or was unplugged while the test data was written",
      N_(L"The drive stopped answering or was unplugged while the test data was written.")},
@@ -4273,6 +4309,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"say whether the drive is lost or broken", N_(L"Say whether the drive is lost or broken.")},
     {"the disk at %p says nothing about itself", N_(L"The disk at %ls says nothing about itself.")},
     {"the disk at %p is not one of your drives", N_(L"The disk at %ls is not one of your drives.")},
+    {"a folder or a link has the name of the drive ID file on %p (BRODALF/<catalog id>/BRODALF.media), so it cannot be told "
+     "which drive this is. To set the disk up again, it is first moved aside as BRODALF.media.damaged (kept, never deleted), "
+     "once you say so",
+     N_(L"A folder or a link has the name of the drive ID file on %ls, so BRODALF cannot tell which drive this is. To set the "
+        L"disk up again, it is first moved aside as BRODALF.media.damaged (kept, never deleted), once you say so.")},
     {"the drive ID file on %p is damaged (cut short as it was written, or spoiled), so it cannot be told "
      "which drive this is. To set the disk up again, the damaged file is first moved aside as "
      "BRODALF.media.damaged (kept, never deleted), once you say so",
@@ -4503,6 +4544,9 @@ static const wchar_t *core_plural(int which, long long n)
                      L"may not open or copy it by hand, but BRODALF restores it as usual.",
                   L"%ls copies on %ls have a full path there of more than 259 characters. File Explorer and some other programs "
                   L"may not open or copy them by hand, but BRODALF restores them as usual.");
+    case CL_REVIVED:
+        return TN(n, L"%ls copy marked missing is there again as it was, so it counts again.",
+                  L"%ls copies marked missing are there again as they were, so they count again.");
     }
     return L"%ls";
 }
@@ -12566,6 +12610,8 @@ static int disk_holds_files(const char *path)
     return any;
 }
 
+static int volume_holds_root(const char *root8);
+
 /* Setting up the whole drive at root: test it first? 1 test it, 0 back up
  * without, -1 cancel. Not asked for a network drive. */
 static int ask_drive_test_first(const char *root)
@@ -12581,7 +12627,14 @@ static int ask_drive_test_first(const char *root)
     swprintf(vroot, 8, L"%lc:\\", w[0]);
     free(w);
     ULARGE_INTEGER avail, total, all_free;
-    if (GetDriveTypeW(vroot) == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
+    UINT type = GetDriveTypeW(vroot);
+    if (type == DRIVE_REMOTE || !GetDiskFreeSpaceExW(vroot, &avail, &total, &all_free)) return 0;
+    /* Not offered where it is risky or pointless (critique 0.23.0, U14): on
+     * a RAM disk, on the disk that holds your files (the test would fill
+     * its free space, and a drive there does not count), or on a drive
+     * with no room past the space kept free for the database. */
+    int64_t reserve = (int64_t)bd_option_get(g_cat, "reserve_mb") * 1024 * 1024;
+    if (type == DRIVE_RAMDISK || (int64_t)avail.QuadPart <= reserve || volume_holds_root(root)) return 0;
     format_bytes((int64_t)avail.QuadPart, freeb, 64);
     /* The risk is said where it is read (UX review 12). Backing up is the
      * default: the test takes hours, and is worth it mostly for cheap
@@ -13811,6 +13864,13 @@ static void offer_new_disk(const wchar_t *root)
     if (GetWindowsDirectoryW(windir, MAX_PATH) && towupper(windir[0]) == towupper(root[0])) return; /* the system disk */
     if (disk_serial(root, serial, 16) && disk_ignored(serial)) return;
     char *root8 = narrow(root);
+    /* The disk that holds your files, plugged back in, is not offered as a
+     * backup drive: copies there would not count (critique 0.23.0, U190;
+     * owner's answer 57 offers each new removable disk but this one). */
+    if (root8 && !has_db_folder(root8) && volume_holds_root(root8)) {
+        free(root8);
+        return;
+    }
     if (root8 && has_db_folder(root8)) {
         /* This database's folder is on it, but no drive ID file: not
          * wiped, so asked which drive it is (offer_id_missing), with Cancel. */
@@ -16270,6 +16330,9 @@ static void add_disk(void)
     drive_list dl = g_cat ? load_drives() : (drive_list){0};
     AppendMenuW(m, MF_STRING | MF_GRAYED, 0, T(L"Choose a drive to back up to:"));
     DWORD mask = GetLogicalDrives();
+    /* Disks that hold your files last, marked so: a drive there does not
+     * count (critique 0.23.0, U190). */
+    for (int pass = 0; pass < 2; pass++)
     for (int i = 0; i < 26; i++) {
         if (!(mask & (1u << i))) continue;
         wchar_t root[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
@@ -16286,17 +16349,36 @@ static void add_disk(void)
         wchar_t sz[64], fr[64], text[600];
         format_bytes((int64_t)total.QuadPart, sz, 64);
         format_bytes((int64_t)freeb.QuadPart, fr, 64);
+        char root8[4] = {(char)('A' + i), ':', '\\', 0};
+        int files = volume_holds_root(root8);
+        if (files != pass) continue;
         swprintf(text, 600, T(L"%ls (%lc:)  -  %ls free of %ls"), label[0] ? label : (type == DRIVE_REMOVABLE ? T(L"Removable drive") : T(L"Local disk")),
                  root[0], fr, sz);
+        /* The drive on it named first, then any extra place on it
+         * (critique 0.23.0, U192). */
+        const drive_snap *drv = NULL, *place = NULL;
         for (int k = 0; k < dl.n; k++) {
             const drive_snap *d = &dl.items[k];
-            if (d->connected && towupper((wchar_t)(unsigned char)d->root[0]) == root[0] && d->root[1] == ':') {
-                wchar_t *w = widen(d->label);
-                size_t len = wcslen(text);
-                swprintf(text + len, 600 - len, T(L"  -  already set up as %ls"), w ? w : L"");
+            if (!d->connected || towupper((wchar_t)(unsigned char)d->root[0]) != root[0] || d->root[1] != ':') continue;
+            if (d->secondary) {
+                if (!place) place = d;
+            } else if (!drv) drv = d;
+        }
+        if (drv || place) {
+            wchar_t *w = widen(drv ? drv->label : place->label);
+            size_t len = wcslen(text);
+            swprintf(text + len, 600 - len, T(L"  -  already set up as %ls"), w ? w : L"");
+            free(w);
+            if (drv && place) {
+                w = widen(place->label);
+                len = wcslen(text);
+                swprintf(text + len, 600 - len, T(L", and extra place %ls"), w ? w : L"");
                 free(w);
-                break;
             }
+        }
+        if (files) {
+            size_t len = wcslen(text);
+            swprintf(text + len, 600 - len, L"%ls", T(L"  -  holds your files"));
         }
         wcscpy(roots[n], root);
         AppendMenuW(m, MF_STRING, (UINT_PTR)(ID_MENU_DRIVE_BASE + n), text);
@@ -16498,7 +16580,17 @@ static int id_missing_candidates(const char *root8, const char *vlabel, int64_t 
         }
     }
     free(dl.items);
-    return n;
+    /* Only drives whose copies are on the disk: a few of each one's
+     * recorded copies are looked for at their place (encrypted and hidden
+     * names make their own), and a drive none of whose copies are there is
+     * not offered (critique 0.23.0, U173). */
+    int kept = 0;
+    for (int i = 0; i < n; i++) {
+        int64_t looked = 0, there = bd_media_copies_present(g_cat, ids[i], root8, 8, &looked);
+        if (looked > 0 && there == 0) continue;
+        ids[kept++] = ids[i];
+    }
+    return kept;
 }
 
 /* Drive id is the disk at root8 with its copies: its ID file is written
@@ -16756,6 +16848,17 @@ static int same_volume_cb(void *ctx, const bd_source_info *info)
     return 0;
 }
 
+/* Does the volume at root8 hold a backup root? */
+static int volume_holds_root(const char *root8)
+{
+    same_volume_find f;
+    memset(&f, 0, sizeof(f));
+    f.serial = volume_serial_of(root8);
+    if (!f.serial) return 0;
+    bd_list_sources(g_cat, same_volume_cb, &f);
+    return f.name[0] != 0;
+}
+
 /* Before a new drive is set up (UX review 5): one on the same volume as
  * a backup root, such as a folder on the PC's own disk, is no backup, as
  * one disk failure would lose both. Said, with the choice to pick another
@@ -16787,7 +16890,14 @@ static int same_volume_ok(const char *root8)
 static int same_disk_drive_ok(const char *root8)
 {
     char other[256];
-    if (!bd_media_same_disk(g_cat, root8, other, sizeof(other))) return 1;
+    int64_t sid = bd_media_same_disk(g_cat, root8, other, sizeof(other));
+    if (!sid) return 1;
+    /* Not the drive the disk may be, wiped: that is asked next, and a disk
+     * is not on the same disk as itself (critique 0.23.0, U09). */
+    int64_t maybe[4];
+    int nm = bd_media_maybe_erased(g_cat, root8, NULL, maybe, 4);
+    for (int i = 0; i < nm; i++)
+        if (maybe[i] == sid) return 1;
     wchar_t *w = widen(root8), *o = widen(other), msg[1800];
     swprintf(msg, 1800,
              T(L"Set up %ls on the same disk as your drive %ls?\n\nOne disk failure would lose both, so copies on the two count as one: "
@@ -22898,6 +23008,24 @@ static void cmd_add_place(void)
         free(folder);
         return;
     }
+    /* On the same physical disk as a drive or place already set up: asked,
+     * as for a drive (critique 0.23.0, U192). */
+    char other[256] = "";
+    if (label && bd_media_same_disk(g_cat, folder, other, sizeof(other))) {
+        wchar_t *wo = widen(other), q[1400];
+        swprintf(q, 1400,
+                 T(L"Add the extra place on the same disk as your drive %ls?\n\nOne disk failure would lose both, so the starred files' copies "
+                   L"there would be no safer than those on %ls. A folder on another disk, or one a sync app copies elsewhere, keeps "
+                   L"them safer."),
+                 wo ? wo : L"", wo ? wo : L"");
+        int yes = ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Add it anyway"), T(L"Not now")) == IDYES;
+        free(wo);
+        if (!yes) {
+            free(label);
+            free(folder);
+            return;
+        }
+    }
     bd_status s = label ? bd_place_add(g_cat, folder, label, g_place_limit, flags, &id) : BD_ERR_NOMEM;
     free(label);
     int ok = save_or_say(s, T(L"Could not add the extra place."));
@@ -22907,6 +23035,12 @@ static void cmd_add_place(void)
                  g_place_label, wf ? wf : L"");
         free(wf);
         log_append(line);
+        if (other[0]) {
+            wchar_t *wo = widen(other);
+            swprintf(line, 1400, T(L"The extra place %ls was added on the same disk as the drive %ls."), g_place_label, wo ? wo : L"");
+            free(wo);
+            log_append(line);
+        }
     }
     free(folder);
     update_drives_label();
@@ -26106,6 +26240,12 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
                                           L"Scan finished, but %d backup roots cannot be found"), g_figs->n_missing);
         g_jp_act[0] = JA_REPORTS;
         SetWindowTextW(g_jp_btn[0], T(L"Show what went wrong"));
+    } else if (j->kind == JOB_TEST && j->set_up_full) {
+        /* Set up, but nothing fits on it, so nothing was tested: a
+         * warning, not "Drive test finished" with a green tick (critique
+         * 0.23.0, U14). */
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", T(L"The drive was not tested: nothing fits on it"));
     } else if (j->kind == JOB_TEST && j->test.data_gone) {
         /* No failure, but not a test done either: the summary says so. */
         g_jp_state = JP_PROBLEM;

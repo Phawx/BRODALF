@@ -184,6 +184,9 @@ long bd_source_read(bd_source *k, void *buf, size_t cap);
 extern int64_t bd_test_free_bytes;
 /* Tests only: a drive test writes test files of this many bytes (0: 1 GiB). */
 extern int64_t bd_test_drive_test_file_bytes;
+/* Tests only: one more folder whose folders bd_media_find_any looks in,
+ * as it looks in /mnt (POSIX). */
+extern const char *bd_test_mounts;
 /* Tests only: every drive's allocation unit is this many bytes (0: ask
  * the file system). */
 extern int64_t bd_test_cluster_bytes;
@@ -237,9 +240,12 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * would lose together: its physical disk when the disk's serial number
  * can be read; else the volume it is on, by the volume's serial number (two
  * folders on one volume, the case where the disk says nothing about itself,
- * UX review 5). NULL when neither can be told. */
+ * UX review 5). Between the two, a disk that says no serial number but was
+ * seen plugged in with another drive (disk_tag): one tag for one disk, two
+ * for two disks that share a volume serial (critique 0.23.0, U104, U223).
+ * NULL when none can be told. */
 #define BD_SQL_VOL_KEY(h)                                                                                     \
-    "COALESCE(" BD_SQL_HW_KEY(h) ", CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4"              \
+    "COALESCE(" BD_SQL_HW_KEY(h) ", " h ".disk_tag, CASE WHEN length(trim(COALESCE(" h ".volume_serial,'')))>=4" \
     " AND trim(" h ".volume_serial,'0- ')<>'' THEN 'v:'||upper(trim(" h ".volume_serial)) END)"
 #define BD_SQL_DISK(mid) \
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
@@ -439,8 +445,11 @@ typedef struct {
 int bd_media_file_read(const char *path, bd_media_file *mf);
 /* The ID file at path: 0 read (into mf), 1 not there, -1 there but not an
  * ID file that reads (torn or garbled: cut short as it was written, or
- * spoiled), -2 cannot be told (it cannot be opened or read: no access, an
- * I/O error, the drive gone; or a folder has its name). */
+ * spoiled; or naming another catalog than the folder it is in, one field
+ * spoiled: critique 0.23.0, U159), -2 cannot be told (it cannot be opened
+ * or read: no access, an I/O error, the drive gone), -3 a folder or a link
+ * has its name (critique 0.23.0, U177). -1 and -3 are moved aside on a yes
+ * (bd_media_id_set_aside). */
 int bd_media_file_state(const char *path, bd_media_file *mf);
 int bd_media_file_write(const char *path, const bd_media_file *mf);
 

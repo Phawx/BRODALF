@@ -375,6 +375,17 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_critique_023c
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023c.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023c)
+            # Family A of the 0.23.0 full pass: drive identity and setup.
+            # brodalf-cli-hw is brodalf-cli with a test hook
+            # (tests/hw_hook.c) that says what each folder's disk says about
+            # itself; it is built for this test only and never shipped.
+            add_executable(brodalf-cli-hw cli/main.c tests/hw_hook.c)
+            target_link_libraries(brodalf-cli-hw PRIVATE brodalf_core)
+            target_include_directories(brodalf-cli-hw PRIVATE src)
+            add_test(NAME cli_fixes_023a
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023a.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023a)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

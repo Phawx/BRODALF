@@ -338,17 +338,102 @@ static int disk_number(const wchar_t *volume_path, DWORD *number)
     return rc;
 }
 
+/* The volume path ("E:\" or a mount folder) that holds root, also for a
+ * root longer than MAX_PATH, read through its \\?\ form (critique 0.23.0,
+ * U186). volume holds MAX_PATH + 1. 0, or -1. */
+static int volume_of(const char *root, wchar_t *volume)
+{
+    int n = MultiByteToWideChar(CP_UTF8, 0, root, -1, NULL, 0);
+    if (n <= 0) return -1;
+    wchar_t *w = malloc(((size_t)n + 2) * sizeof(wchar_t));
+    if (!w) return -1;
+    MultiByteToWideChar(CP_UTF8, 0, root, -1, w, n);
+    for (wchar_t *p = w; *p; p++) if (*p == L'/') *p = L'\\';
+    size_t len = wcslen(w);
+    if (len && w[len - 1] != L'\\') { w[len] = L'\\'; w[len + 1] = 0; }
+    wchar_t *use = w, *longp = NULL;
+    if (wcslen(w) >= MAX_PATH - 1 && wcsncmp(w, L"\\\\?\\", 4) != 0) {
+        DWORD need = GetFullPathNameW(w, 0, NULL, NULL);
+        wchar_t *full = need ? malloc(((size_t)need + 1) * sizeof(wchar_t)) : NULL;
+        if (full && GetFullPathNameW(w, need + 1, full, NULL)) {
+            size_t fl = wcslen(full);
+            longp = malloc((fl + 16) * sizeof(wchar_t));
+            if (longp) {
+                if (full[0] == L'\\' && full[1] == L'\\') swprintf(longp, fl + 16, L"\\\\?\\UNC\\%ls", full + 2);
+                else swprintf(longp, fl + 16, L"\\\\?\\%ls", full);
+                use = longp;
+            }
+        }
+        free(full);
+    }
+    BOOL ok = GetVolumePathNameW(use, volume, MAX_PATH);
+    free(longp);
+    free(w);
+    if (!ok) return -1;
+    /* Back to the short form the other calls take. */
+    if (wcsncmp(volume, L"\\\\?\\UNC\\", 8) == 0) {
+        memmove(volume + 2, volume + 8, (wcslen(volume + 8) + 1) * sizeof(wchar_t));
+    } else if (wcsncmp(volume, L"\\\\?\\", 4) == 0 && volume[4] && volume[5] == L':') {
+        memmove(volume, volume + 4, (wcslen(volume + 4) + 1) * sizeof(wchar_t));
+    }
+    return 0;
+}
+
+/* A disk that is a virtual disk file (VHD, VHDX) mounted as a drive: the
+ * number of the physical disk its file is stored on, and that volume's
+ * serial, so that a drive kept in a file on the disk of your files is
+ * told to be on that disk (critique 0.23.0, U166). 0, or -1. */
+typedef DWORD(WINAPI *dependency_fn)(HANDLE, DWORD, ULONG, void *, PULONG);
+static int host_of_virtual(HANDLE disk, DWORD *host, char *host_volume_serial, size_t cap)
+{
+    HMODULE m = LoadLibraryW(L"virtdisk.dll");
+    if (!m) return -1;
+    dependency_fn get = (dependency_fn)(void (*)(void))GetProcAddress(m, "GetStorageDependencyInformation");
+    int rc = -1;
+    /* STORAGE_DEPENDENCY_INFO version 2: a version, a count, then entries
+     * whose HostVolumeName names the volume the file is on. */
+    typedef struct {
+        DWORD DependencyTypeFlags, ProviderSpecificFlags;
+        struct { DWORD DeviceId; GUID VendorId; } VirtualStorageType;
+        DWORD AncestorLevel;
+        PWSTR DependencyDeviceName, HostVolumeName, DependentVolumeName, DependentVolumeRelativePath;
+    } dep_v2;
+    typedef struct { DWORD Version, NumberEntries; dep_v2 Entries[1]; } dep_info;
+    union { dep_info info; unsigned char raw[8192]; } buf;
+    memset(&buf, 0, sizeof(buf));
+    buf.info.Version = 2;
+    ULONG used = 0;
+    /* GET_STORAGE_DEPENDENCY_FLAG_DISK_HANDLE (2): the handle is a disk's. */
+    if (get && get(disk, 2, (ULONG)sizeof(buf), &buf, &used) == ERROR_SUCCESS && buf.info.NumberEntries > 0 &&
+        buf.info.Entries[0].HostVolumeName) {
+        wchar_t vol[MAX_PATH + 1];
+        _snwprintf(vol, MAX_PATH, L"%ls", buf.info.Entries[0].HostVolumeName);
+        vol[MAX_PATH] = 0;
+        DWORD vserial = 0;
+        if (GetVolumeInformationW(vol, NULL, 0, &vserial, NULL, NULL, NULL, 0))
+            snprintf(host_volume_serial, cap, "%04lX-%04lX", (unsigned long)(vserial >> 16), (unsigned long)(vserial & 0xFFFF));
+        size_t n = wcslen(vol);
+        if (n && vol[n - 1] == L'\\') vol[n - 1] = 0;
+        HANDLE v = CreateFileW(vol, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (v != INVALID_HANDLE_VALUE) {
+            STORAGE_DEVICE_NUMBER dn;
+            DWORD got = 0;
+            if (DeviceIoControl(v, IOCTL_STORAGE_GET_DEVICE_NUMBER, NULL, 0, &dn, sizeof(dn), &got, NULL)) {
+                *host = dn.DeviceNumber;
+                rc = 0;
+            }
+            CloseHandle(v);
+        }
+    }
+    FreeLibrary(m);
+    return rc;
+}
+
 static int hw_read(const char *root, bd_drive_hw *hw, int health)
 {
     hw_clear(hw);
-    int n = MultiByteToWideChar(CP_UTF8, 0, root, -1, NULL, 0);
-    if (n <= 0 || n > MAX_PATH) return -1;
-    wchar_t wroot[MAX_PATH + 2], volume[MAX_PATH + 1];
-    MultiByteToWideChar(CP_UTF8, 0, root, -1, wroot, MAX_PATH);
-    for (wchar_t *p = wroot; *p; p++) if (*p == L'/') *p = L'\\';
-    size_t len = wcslen(wroot);
-    if (len && wroot[len - 1] != L'\\') { wroot[len] = L'\\'; wroot[len + 1] = 0; }
-    if (!GetVolumePathNameW(wroot, volume, MAX_PATH)) return -1;
+    wchar_t volume[MAX_PATH + 1];
+    if (volume_of(root, volume) != 0) return -1;
 
     int known = 0;
     wchar_t vname[MAX_PATH + 1], fs[MAX_PATH + 1];
@@ -379,11 +464,30 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     }
     int bus = 0;
     read_identity(h, hw, &bus);
+    /* A virtual disk file: the disk that holds the file is the one it
+     * fails with. Read that one instead. */
+    DWORD host;
+    char host_vol[40] = "";
+    if (bus == 15 && host_of_virtual(h, &host, host_vol, sizeof(host_vol)) == 0) {
+        CloseHandle(h);
+        disk = host;
+        swprintf(dev_path, 64, L"\\\\.\\PhysicalDrive%lu", (unsigned long)disk);
+        h = CreateFileW(dev_path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+        if (h == INVALID_HANDLE_VALUE) {
+            snprintf(hw->note, sizeof(hw->note), "a virtual disk file stored on disk %lu, which cannot be opened", (unsigned long)disk);
+            return known ? 0 : -1;
+        }
+        hw->vendor[0] = hw->model[0] = hw->serial[0] = hw->firmware[0] = '\0';
+        read_identity(h, hw, &bus);
+        if (host_vol[0]) snprintf(hw->volume_serial, sizeof(hw->volume_serial), "%s", host_vol);
+        snprintf(hw->note, sizeof(hw->note), "a virtual disk file; the disk named is the one that holds it");
+    }
     if (hw->model[0] || hw->serial[0]) known = 1;
     DISK_GEOMETRY_EX geo;
     DWORD got = 0;
     if (DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, NULL, 0, &geo, sizeof(geo), &got, NULL))
         hw->disk_bytes = geo.DiskSize.QuadPart;
+    snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu:%lld", (unsigned long)disk, (long long)hw->disk_bytes);
     if (!health) {
         CloseHandle(h);
         return known ? 0 : -1;
@@ -431,14 +535,8 @@ int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
 int bd_drive_volume_key(const char *root, char *out, size_t cap)
 {
     if (cap) out[0] = '\0';
-    int n = MultiByteToWideChar(CP_UTF8, 0, root, -1, NULL, 0);
-    if (n <= 0 || n > MAX_PATH) return -1;
-    wchar_t wroot[MAX_PATH + 2], volume[MAX_PATH + 1], guid[MAX_PATH + 1];
-    MultiByteToWideChar(CP_UTF8, 0, root, -1, wroot, MAX_PATH);
-    for (wchar_t *p = wroot; *p; p++) if (*p == L'/') *p = L'\\';
-    size_t len = wcslen(wroot);
-    if (len && wroot[len - 1] != L'\\') { wroot[len] = L'\\'; wroot[len + 1] = 0; }
-    if (!GetVolumePathNameW(wroot, volume, MAX_PATH)) return -1;
+    wchar_t volume[MAX_PATH + 1], guid[MAX_PATH + 1];
+    if (volume_of(root, volume) != 0) return -1;
     DWORD vserial = 0;
     if (!GetVolumeInformationW(volume, NULL, 0, &vserial, NULL, NULL, NULL, 0)) return -1;
     if (!GetVolumeNameForVolumeMountPointW(volume, guid, MAX_PATH)) guid[0] = 0;
@@ -509,7 +607,9 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     snprintf(probe, sizeof(probe), "%s/partition", dev);
     struct stat ps;
     if (stat(probe, &ps) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
-    char device[PATH_MAX + 16], size[32];
+    char device[PATH_MAX + 16], size[32], devno[32];
+    /* The whole disk as plugged in now: its block device number. */
+    if (read_sys(dev, "dev", devno, sizeof(devno)) == 0) snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s", devno);
     snprintf(device, sizeof(device), "%s/device", dev);
     read_sys(device, "vendor", hw->vendor, sizeof(hw->vendor));
     read_sys(device, "model", hw->model, sizeof(hw->model));

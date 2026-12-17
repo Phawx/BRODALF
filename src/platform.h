@@ -130,6 +130,13 @@ FILE *bd_fopen(const char *path, const char *mode);
  * tell (one is not there, or the system did not say). */
 int bd_same_file(const char *a, const char *b);
 
+/* Are a and b one folder reached by two paths (a link, a second mount of
+ * the same file system, a share of a local folder)? As bd_same_file, and
+ * on Windows on the same volume as the system names it (its volume GUID
+ * path), so that two disks with one volume serial number (a sector clone)
+ * are two (critique 0.23.0, U211). 1 yes, 0 no, -1 cannot tell. */
+int bd_same_folder(const char *a, const char *b);
+
 /* A file made new for writing ("wb"), never one already there: NULL with
  * errno EEXIST when something has the name (on a drive that ignores
  * letter case, also a name that differs only in case). */

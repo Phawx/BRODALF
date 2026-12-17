@@ -60,6 +60,7 @@ bd_status bd_source_relocate(bd_catalog *cat, int64_t source_id, const char *new
     int64_t same = 0;
     if (s == BD_OK) s = bd_root_check(cat, path, source_id, active ? 2 : 0, &same);
     if (s == BD_OK && same) s = bd_fail(cat, BD_ERR_EXISTS, "%s is already a backup root", path);
+    if (s == BD_OK) s = bd_root_drive_check(cat, path);
 
     if (s == BD_OK) {
         sqlite3_stmt *u;

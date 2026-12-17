@@ -103,7 +103,12 @@ static const char *SCHEMA_SQL =
     "  vendor TEXT, model TEXT, serial TEXT, firmware TEXT, bus TEXT, disk_bytes INTEGER,"
     "  volume_name TEXT, volume_serial TEXT, filesystem TEXT,"
     "  smart INTEGER, health TEXT, temperature_c INTEGER, power_on_hours INTEGER, power_cycles INTEGER,"
-    "  reallocated INTEGER, pending INTEGER, uncorrectable INTEGER, percent_used INTEGER, note TEXT);"
+    "  reallocated INTEGER, pending INTEGER, uncorrectable INTEGER, percent_used INTEGER, note TEXT,"
+    /* A disk that says no serial number: the same tag for drives found on
+     * one physical disk while plugged in together, another for drives
+     * found on two disks that share a volume serial (as a clone does).
+     * NULL when not known (BD_SQL_VOL_KEY). */
+    "  disk_tag TEXT);"
     "CREATE TABLE IF NOT EXISTS copies("
     "  id INTEGER PRIMARY KEY,"
     "  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,"
@@ -234,7 +239,7 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS root_disks("
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
-    "  read_ms INTEGER NOT NULL, volume_serial TEXT);"
+    "  read_ms INTEGER NOT NULL, volume_serial TEXT, disk_tag TEXT);"
     /* Files whose contents changed while a backup copied them, and how
      * often, across runs: twice is a file another program keeps writing
      * (backup.c). Earlier versions of BRODALF do not know this table and
@@ -693,6 +698,10 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* Before 0.19.0 a root's disk was told only by its serial number.
          * An older BRODALF leaves the column be (it names its columns). */
         {"SELECT volume_serial FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN volume_serial TEXT"},
+        /* Before 0.24.0 two drives on one disk that says no serial number
+         * were not told apart from two disks (media_hardware.disk_tag). */
+        {"SELECT disk_tag FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_tag TEXT"},
+        {"SELECT disk_tag FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN disk_tag TEXT"},
         /* Before 0.22.0 what BRODALF's own files take on a drive was not
          * kept (bd_media_own_get). */
         {"SELECT own_ms FROM media_catalog LIMIT 0",

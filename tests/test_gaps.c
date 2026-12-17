@@ -661,6 +661,11 @@ static void test_wiped_drive(void)
     CHECK(bd_media_match_disk(cat, at("wipe/disk-WIPE-b"), &id) == BD_OK && id == green);
     CHECK(bd_media_match_disk(cat, at("wipe/disk-OTHER-c"), &id) == BD_ERR_NOT_FOUND && id == 0);
     CHECK(at_risk(cat).n == 0); /* nothing changes until the user says so */
+    /* Never while the drive's ID file reads at its last place: that disk
+     * is the drive (critique 0.23.0, U01). Wiped, it reads nowhere. */
+    CHECK(bd_media_erased(cat, green, at("wipe/disk-WIPE-b")) == BD_ERR_EXISTS);
+    CHECK(at_risk(cat).n == 0);
+    CHECK(bd_rename_noreplace(at("wipe/disk-WIPE-a"), at("wipe/was-a")) == 0);
     REQUIRE_OK(bd_media_erased(cat, green, at("wipe/disk-WIPE-b")), cat);
     CHECK(at_risk(cat).n == 3);
     CHECK(bd_media_erased(cat, green, at("wipe/disk-WIPE-b")) == BD_ERR_EXISTS);

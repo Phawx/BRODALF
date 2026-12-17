@@ -217,11 +217,12 @@ static const char g_usage_text[] =
          "                                             half-written files that copies which stopped partway (as at a\n"
          "                                             power cut) left on the drive: BRODALF's own, ending in\n"
          "                                             .brodalf-tmp. --remove removes them, and nothing else\n"
-         "  drive-test     <database> <drive> write [--yes]\n"
+         "  drive-test     <database> <drive> write [--yes] [--anyway]\n"
          "                                             test whether the drive holds what it says: fill its free space\n"
          "                                             (less what BRODALF keeps free) with test data, BRODALF's own\n"
          "                                             files in their own folder. Then unplug it, plug it in again and\n"
-         "                                             run read. Nothing is backed up to it until then\n"
+         "                                             run read. Nothing is backed up to it until then. Not on the\n"
+         "                                             disk of your files or a RAM disk unless --anyway\n"
          "  drive-test     <database> <drive> read     read the test data back, then remove it. A drive that fails holds\n"
          "                                             less than it says: its copies stop counting and nothing is backed\n"
          "                                             up to it\n"
@@ -484,7 +485,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help"};
+                                       "--scan", "--help", "--anyway"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -507,7 +508,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"drive-lost", "--yes --id"},
     {"drive-found", "--id"},
     {"leftovers", "--remove --yes --id"},
-    {"drive-test", "--yes --id"},
+    {"drive-test", "--yes --id --anyway"},
     {"preview", "--id"},
     {"changed", "--id"},
     {"backup", "--plugged --parallel --shadow-copy --accept-changes --scan --id"},
@@ -2047,7 +2048,7 @@ typedef struct { const char *label; int64_t id; int n; int want_named; } find_me
 static int find_any_media_cb(void *ctx, const bd_media_info *info)
 {
     find_media_ctx *f = ctx;
-    if (strcmp(info->label, f->label) != 0) return 0;
+    if (!bd_same_name(info->label, f->label)) return 0; /* accents typed either way (critique 0.23.0, U51) */
     if (f->n++ == 0) f->id = info->media_id;
     if (g_drive_id && info->media_id == g_drive_id) f->want_named = 1;
     return 0;
@@ -2094,7 +2095,7 @@ static const char *drive_name_near(bd_catalog *cat, const char *word, char *out,
 /* One of the drives that share a name, as a line to pick it by. */
 static int print_namesake(void *ctx, const bd_media_info *m)
 {
-    if (strcmp(m->label, (const char *)ctx) != 0) return 0;
+    if (!bd_same_name(m->label, (const char *)ctx)) return 0;
     char seen[32];
     format_day(m->last_seen_ms, seen, sizeof(seen));
     fprintf(stderr, "  --id %lld: last plugged in %s%s%s%s%s, %s%s\n", (long long)m->media_id,
@@ -2174,7 +2175,13 @@ static void format_day(int64_t ms, char *out, size_t cap)
     if (!tm || !strftime(out, cap, "%Y-%m-%d %H:%M", tm)) snprintf(out, cap, "?");
 }
 
-typedef struct { int64_t id; char label[256]; int64_t last_seen_ms, total_bytes, copies; int encrypted, secondary, lost, found; } wiped_ctx;
+typedef struct {
+    int64_t id;
+    char label[256];
+    int64_t last_seen_ms, total_bytes, copies;
+    int encrypted, secondary, lost, found, hide, uncounted;
+    char last_root[1024];
+} wiped_ctx;
 
 static int wiped_cb(void *ctx, const bd_media_info *m)
 {
@@ -2185,10 +2192,32 @@ static int wiped_cb(void *ctx, const bd_media_info *m)
     w->total_bytes = m->total_bytes;
     w->copies = m->copies;
     w->encrypted = m->encrypted;
+    w->hide = m->hide_names;
     w->secondary = m->secondary;
     w->lost = m->lost_ms > 0;
+    w->uncounted = m->uncounted;
+    snprintf(w->last_root, sizeof(w->last_root), "%s", m->last_root ? m->last_root : "");
     w->found = 1;
     return 1;
+}
+
+/* Why a drive test on the drive is no use, or puts the files' disk at risk
+ * (critique 0.23.0, U14): it is on the same disk as the files (the test
+ * would fill their disk), or on a RAM disk (nothing in it outlasts a
+ * restart, and memory is not what the test looks for). NULL when a test
+ * makes sense. */
+static const char *drive_test_pointless(bd_catalog *cat, int64_t id)
+{
+    wiped_ctx w;
+    memset(&w, 0, sizeof(w));
+    w.id = id;
+    bd_list_media(cat, wiped_cb, &w);
+    if (w.uncounted == 1)
+        return "it is on the same disk as your files: the test would fill that disk's free space, and a drive there does not "
+               "count anyway";
+    if (w.last_root[0] && on_ram_disk(w.last_root))
+        return "it is on a RAM disk, whose memory is not what the test looks for, and nothing on it outlasts a restart";
+    return NULL;
 }
 
 /* Before the disk at root is set up as a new drive: the known drives it
@@ -2293,19 +2322,23 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
  * count again once a check reads every copy on it. */
 static void note_drive_suspect(bd_catalog *cat, int64_t id, const char *target)
 {
-    char *other = NULL;
-    int why = bd_media_suspect(cat, id, NULL, &other);
+    char *other = NULL, *second = NULL;
+    int why = bd_media_suspect(cat, id, &second, &other);
+    /* Both folders, the one its ID was seen at first named so, whichever
+     * was given (critique 0.23.0, U178). */
     if (why == 1)
-        fprintf(msg_out(), CATF("note: drive \"%s\" is also plugged in at %s: one of the two disks is most likely a copy of the "
-                           "other, made by cloning it. Its copies do not count until a check reads every copy on it: unplug the "
-                           "one you do not keep as \"%s\", then run brodalf-cli check <database> %s\n"),
-                label_of(cat, id), other ? other : "?", label_of(cat, id), target);
+        fprintf(msg_out(), CATF("note: drive \"%s\" is plugged in at two places at once: %s, where it was seen first, and %s.\n"
+                           "One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not\n"
+                           "count until a check reads every copy on it: unplug the one you do not keep as \"%s\", then run\n"
+                           "  brodalf-cli check <database> <the folder you keep>\n"),
+                label_of(cat, id), other ? other : "?", second ? second : target, label_of(cat, id));
     else if (why == 2)
         fprintf(msg_out(), CATF("note: drive \"%s\" is on a different disk than before: is it a copy made by cloning it, or the "
                            "same disk in another case? Its copies do not count until a check reads every copy on it: "
                            "brodalf-cli check <database> %s\n"),
                 label_of(cat, id), target);
     free(other);
+    free(second);
 }
 
 /* connect_target: the drive could not be used because BitLocker keeps it
@@ -2341,7 +2374,7 @@ typedef struct {
 static int seen_at_cb(void *ctx, const bd_media_info *m)
 {
     seen_at *a = ctx;
-    if (strcmp(m->label, a->label) == 0 && (!g_drive_id || m->media_id == g_drive_id)) {
+    if (bd_same_name(m->label, a->label) && (!g_drive_id || m->media_id == g_drive_id)) {
         a->n++;
         a->id = m->media_id;
         snprintf(a->seen, sizeof(a->seen), "%s", m->last_root ? m->last_root : "");
@@ -2374,14 +2407,17 @@ static int same_folder(const char *a, const char *b)
 /* A backup drive of this database, not plugged in, last seen at folder:
  * the disk there now may be that drive wiped, or (on Linux) not mounted,
  * leaving its empty mount point (critique 0.21.0, 16). */
-typedef struct { const char *folder; char label[256]; int n; } seen_here;
+typedef struct { const char *folder; char label[256]; int n; int64_t id; } seen_here;
 
 static int seen_here_cb(void *ctx, const bd_media_info *m)
 {
     seen_here *h = ctx;
     if (m->secondary || m->lost_ms || m->connected || strcmp(m->kind, "drive") != 0) return 0;
     if (!same_folder(m->last_root, h->folder)) return 0;
-    if (!h->n++) snprintf(h->label, sizeof(h->label), "%s", m->label);
+    if (!h->n++) {
+        snprintf(h->label, sizeof(h->label), "%s", m->label);
+        h->id = m->media_id;
+    }
     return 0;
 }
 
@@ -2434,11 +2470,35 @@ static void target_classify(bd_catalog *cat, const char *target)
     free(folder);
     if (ours) {
         g_target_kind = TARGET_OURS_NO_ID;
+        int backed_up = 0;
+        char *f = catalog_folder(cat, target);
+        if (f) bd_find_catalog_copies(f, found_copy_cb, &backed_up);
+        free(f);
+        /* Backed up to before: not --new, which would make a second drive
+         * of the one disk (critique 0.23.0, U201). */
+        if (backed_up)
+            snprintf(g_target_what, sizeof(g_target_what),
+                     CATF("%s holds this database's BRODALF folder, with copies of the database, but no drive ID file, so it\n"
+                          "cannot be told which drive it is; nothing was done. Set it up again as the drive it is, its copies\n"
+                          "still on it:  brodalf-cli drive <database> %s --same NAME"),
+                     target, target);
+        else
+            snprintf(g_target_what, sizeof(g_target_what),
+                     CATF("%s holds this database's BRODALF folder but no drive ID file, so it cannot be told which drive it is;\n"
+                     "nothing was done. Set it up again with  brodalf-cli drive <database> %s <name>  and --same NAME if it is\n"
+                     "that drive with its copies still on it, or --new to set it up as a new drive"),
+                     target, target);
+        return;
+    }
+    /* This database's folder, renamed (critique 0.23.0, U161). */
+    char renamed[512];
+    if (bd_media_renamed_folder(cat, target, renamed, sizeof(renamed))) {
+        g_target_kind = TARGET_OURS_NO_ID;
         snprintf(g_target_what, sizeof(g_target_what),
-                 CATF("%s holds this database's BRODALF folder but no drive ID file, so it cannot be told which drive it is;\n"
-                 "nothing was done. Set it up again with  brodalf-cli drive <database> %s <name>  and --same NAME if it is\n"
-                 "that drive with its copies still on it, or --new to set it up as a new drive"),
-                 target, target);
+                 CATF("%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder\n"
+                      "BRODALF/%s: its copies are most likely in it. Rename it back to BRODALF/%s and try again;\n"
+                      "nothing was done"),
+                 target, renamed, bd_catalog_uuid(cat), bd_catalog_uuid(cat));
         return;
     }
     other_copies o = {bd_catalog_uuid(cat), 0};
@@ -2454,6 +2514,16 @@ static void target_classify(bd_catalog *cat, const char *target)
     memset(&h, 0, sizeof(h));
     h.folder = target;
     bd_list_media(cat, seen_here_cb, &h);
+    /* Plugged in elsewhere, it was not wiped (critique 0.23.0, U01). */
+    char *elsewhere = h.n == 1 ? bd_media_find_any(cat, h.id, target) : NULL;
+    if (elsewhere) {
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s is not a backup drive of this database; nothing was done. (Drive \"%s\", last seen there, is\n"
+                      "plugged in at %s.) To make this one a drive:  brodalf-cli drive <database> %s <name>"),
+                 target, h.label, elsewhere, target);
+        free(elsewhere);
+        return;
+    }
     if (h.n == 1) {
         snprintf(g_target_what, sizeof(g_target_what),
                  CATF("%s is not a backup drive of this database, but drive \"%s\" was last seen there; nothing was done.\n"
@@ -2474,13 +2544,76 @@ static const char *target_refused_tail(void)
 {
     if (g_target_locked) return "; nothing was done";
     if (g_target_damaged)
-        return CATT("; nothing was done. To set it up again: brodalf-cli drive <database> <drive folder> <name> --new, --same NAME"
-               " if it is that drive with its copies still on it, or --wiped NAME if it is that drive wiped");
+        return CATT("; nothing was done. If it is a drive of this database with its copies still on it, set it up again"
+               " with  brodalf-cli drive <database> <that folder> --same NAME");
     return ": nothing was done (is the drive plugged in?)";
 }
 
 static void tell_drive_needs_check(bd_catalog *cat, int64_t id, const char *target);
 static void tell_drive_does_not_count(bd_catalog *cat, int64_t id);
+
+/* root holds this database's BRODALF folder, but no drive ID file that
+ * reads (none; damaged; a folder or link in its place; naming another
+ * database): said with the command that puts it right, for the drive
+ * named (name; NULL: the one last seen at root, or NAME), and refused as a
+ * mistake to put right, not a drive to wait for (critique 0.23.0, U47,
+ * U158, U159, U177). 1 if so (g_target_what and g_target_kind set). */
+static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
+{
+    int damaged = bd_media_id_damaged(cat, root) == 1;
+    if (!damaged) {
+        char *f = catalog_folder(cat, root);
+        int ours = f && is_folder(f);
+        free(f);
+        int64_t at = 0;
+        if (!ours || bd_media_at(cat, root, &at) != 0) return 0;
+    }
+    char named[300] = "NAME";
+    if (name) snprintf(named, sizeof(named), "\"%s\"", name);
+    else {
+        seen_here h;
+        memset(&h, 0, sizeof(h));
+        h.folder = root;
+        bd_list_media(cat, seen_here_cb, &h);
+        if (h.n == 1) snprintf(named, sizeof(named), "\"%s\"", h.label);
+    }
+    int backed_up = 0;
+    char *f = catalog_folder(cat, root);
+    if (f) bd_find_catalog_copies(f, found_copy_cb, &backed_up);
+    free(f);
+    g_target_kind = TARGET_OURS_NO_ID;
+    if (damaged)
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder, but its drive ID file is damaged (or a folder or link has\n"
+                      "its name), so it cannot be told which drive it is; nothing was done. If it is %s%s with its copies\n"
+                      "still on it, what is in the way is moved aside (kept, as BRODALF.media.damaged) and the ID file written\n"
+                      "back:  brodalf-cli drive <database> %s --same %s"),
+                 root, strcmp(named, "NAME") ? "the drive " : "a drive of this database", strcmp(named, "NAME") ? named : "",
+                 root, named);
+    else if (backed_up || strcmp(named, "NAME") != 0)
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder%s, but no drive ID file, so it cannot be told which drive\n"
+                      "it is; nothing was done. Set it up again as the drive it is, its copies still on it:\n"
+                      "  brodalf-cli drive <database> %s --same %s"),
+                 root, backed_up ? ", with copies of the database" : "", root, named);
+    else
+        snprintf(g_target_what, sizeof(g_target_what),
+                 CATF("%s holds this database's BRODALF folder but no drive ID file, so it cannot be told which drive it is;\n"
+                      "nothing was done. Set it up again with  brodalf-cli drive <database> %s <name>  and --same NAME if it is\n"
+                      "that drive with its copies still on it, or --new to set it up as a new drive"),
+                 root, root);
+    return 1;
+}
+
+/* Connected as the drive asked for: what to say of it. */
+static void connected_target(bd_catalog *cat, int64_t id, const char *root)
+{
+    g_target_locked = g_target_damaged = g_target_kind = 0;
+    note_drive_database(cat, id, root);
+    note_drive_suspect(cat, id, root);
+    tell_drive_needs_check(cat, id, root);
+    tell_drive_does_not_count(cat, id);
+}
 
 static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id)
 {
@@ -2492,16 +2625,39 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
         a.label = target;
         bd_list_media(cat, seen_at_cb, &a);
     }
-    if (a.n == 1 && a.seen[0] && path_exists(a.seen)) {
-        bd_status s = bd_media_connect(cat, a.seen, id, log_line, NULL);
-        if (s == BD_OK && *id == a.id) {
-            g_target_locked = g_target_damaged = g_target_kind = 0;
-            note_drive_database(cat, *id, a.seen);
-            note_drive_suspect(cat, *id, a.seen);
-            tell_drive_needs_check(cat, *id, a.seen);
-            tell_drive_does_not_count(cat, *id);
-            return s;
+    if (a.n == 1) {
+        bd_status s = BD_ERR_NOT_FOUND;
+        int there = a.seen[0] && path_exists(a.seen);
+        if (there) {
+            s = bd_media_connect(cat, a.seen, id, log_line, NULL);
+            if (s == BD_OK && *id == a.id) {
+                connected_target(cat, *id, a.seen);
+                return s;
+            }
+            /* Plugged in where it was, its ID file gone or damaged
+             * (critique 0.23.0, U47). */
+            if (s != BD_OK && !bd_media_locked(cat, a.seen, NULL) && unidentified_at(cat, a.seen, target)) {
+                g_target_locked = g_target_damaged = 0;
+                return BD_ERR_NOT_FOUND;
+            }
         }
+        /* Not where it was last seen: where a drive may be plugged in now,
+         * as --plugged looks (critique 0.23.0, U105). */
+        char *now = bd_media_find_any(cat, a.id, a.seen[0] ? a.seen : NULL);
+        if (now) {
+            int64_t got = 0;
+            bd_status t = bd_media_connect(cat, now, &got, log_line, NULL);
+            if (t == BD_OK && got == a.id) {
+                *id = got;
+                fprintf(msg_out(), "\"%s\" is not at %s, where it was last, but at %s: using it there\n", target,
+                        a.seen[0] ? a.seen : "(unknown)", now);
+                free(now);
+                connected_target(cat, *id, a.seen);
+                return BD_OK;
+            }
+            free(now);
+        }
+        if (!there) goto by_folder;
         g_target_locked = g_target_damaged = 0;
         g_target_kind = TARGET_NOT_THERE;
         if (s == BD_OK)
@@ -2514,10 +2670,17 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
                      bd_catalog_error(cat));
         return BD_ERR_NOT_FOUND;
     }
+by_folder:;
     bd_status s = bd_media_connect(cat, target, id, log_line, NULL);
     g_target_locked = s != BD_OK && bd_media_locked(cat, target, NULL);
     g_target_damaged = s != BD_OK && !g_target_locked && bd_media_id_damaged(cat, target) == 1;
     g_target_kind = 0;
+    /* This database's folder with no ID that reads: the command that puts
+     * it right, with the real folder (critique 0.23.0, U47, U159, U177). */
+    if (s != BD_OK && !g_target_locked && path_exists(target) && unidentified_at(cat, target, NULL)) {
+        g_target_damaged = 0;
+        return BD_ERR_NOT_FOUND;
+    }
     if (s == BD_ERR_NOT_FOUND && !g_target_locked && !g_target_damaged) target_classify(cat, target);
     if (s == BD_OK) note_drive_database(cat, *id, target);
     if (s == BD_OK) note_drive_suspect(cat, *id, target);
@@ -2541,7 +2704,7 @@ static int connect_drives_ids(bd_catalog *cat, int argc, char **argv, int64_t *i
         int64_t id;
         if (connect_target(cat, argv[i + 1], &id) != BD_OK) {
             fprintf(stderr, "brodalf: %s\n", g_target_kind ? g_target_what : bd_catalog_error(cat));
-            if (bd_media_id_damaged(cat, argv[i + 1]) == 1)
+            if (!g_target_kind && bd_media_id_damaged(cat, argv[i + 1]) == 1)
                 fprintf(stderr, CATF("To set it up again: brodalf-cli drive <database> %s <name> --new, --same NAME if it is that\n"
                                 "drive with its copies still on it (they keep counting), or --wiped NAME if it is that drive\n"
                                 "wiped (its copies are marked missing).\n"), argv[i + 1]);
@@ -2835,7 +2998,7 @@ static int g_n_count_told;
 static char g_pair_told[32][2][128];
 static int g_n_pair_told;
 
-typedef struct { char line[600]; char label[128], other[128]; } count_info;
+typedef struct { char line[900]; char label[128], other[128]; } count_info;
 
 static int read_count_info(void *ctx, const bd_media_info *m)
 {
@@ -2846,7 +3009,16 @@ static int read_count_info(void *ctx, const bd_media_info *m)
     if (m->uncounted == 1)
         snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as your files, so one disk failure would "
                             "lose both: its copies do not count as a backup. Use a drive on another disk.", m->label);
-    else if (m->same_disk_as && m->same_disk_as[0]) {
+    else if (m->same_disk_as && m->same_disk_as[0] && m->same_disk_volume_only) {
+        /* Told by a volume serial alone: one disk, or a clone of it
+         * (critique 0.23.0, U223). */
+        snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" shares a volume serial number with the drive \"%s\", and "
+                            "neither disk says a serial number of its own, so they are taken to be one disk: copies on the two "
+                            "count as one. If they are two disks (one a copy of the other), plug both in at once and back up to "
+                            "one of them, so they are told apart.", m->label, m->same_disk_as);
+        snprintf(c->label, sizeof(c->label), "%s", m->label);
+        snprintf(c->other, sizeof(c->other), "%s", m->same_disk_as);
+    } else if (m->same_disk_as && m->same_disk_as[0]) {
         snprintf(c->line, sizeof(c->line), "brodalf: warning: drive \"%s\" is on the same disk as the drive \"%s\", so one disk failure "
                             "would lose both: copies on the two count as one.", m->label, m->same_disk_as);
         snprintf(c->label, sizeof(c->label), "%s", m->label);
@@ -5069,6 +5241,9 @@ static void plug_gather(bd_catalog *cat, plug_roots *r)
  * when quiet. */
 static int64_t g_plug_told[64];
 static int g_n_plug_told;
+/* Folders holding this database's BRODALF folder, plugged in, whose drive
+ * cannot be told (no ID file that reads): said, and a backup ends with 2. */
+static int g_plug_unidentified;
 
 /* As connect_plugged_as, after the n0 drives already in ids (given with
  * --drive): those are not said again. Returns how many are in ids. */
@@ -5105,6 +5280,14 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         } else if (bd_media_locked(cat, r.roots[i], &id) && id && !quiet) {
             fprintf(stderr, "note: \"%s\" is plugged in at %s but locked by BitLocker: unlock it in Explorer to back up to it\n",
                     label_of(cat, id), r.roots[i]);
+        } else if (!quiet && unidentified_at(cat, r.roots[i], NULL)) {
+            /* Plugged in, but which drive it is cannot be told: named, not
+             * left out without a word (critique 0.23.0, U158). */
+            clear_progress();
+            fprintf(stderr, "brodalf: not backed up: %s\n", g_target_what);
+            bd_applog("not backed up: %s", g_target_what);
+            g_target_kind = 0;
+            g_plug_unidentified++;
         }
         free(r.roots[i]);
     }
@@ -5799,7 +5982,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     int n = 0;
     if (plugged) {
         n = connect_plugged(cat, ids, 16);
+        if (!n && g_plug_unidentified) {
+            fail_kind("refused");
+            close_cat(cat);
+            return 2;
+        }
         if (!n) return not_available(cat, "no backup drive of this database is plugged in, so nothing was backed up");
+        if (g_plug_unidentified) *problems = 1;
     } else {
         int missing = 0;
         for (int i = 0; i < npos; i++) {
@@ -5810,7 +5999,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (g_target_kind) fprintf(stderr, "brodalf: %s; not backed up\n", g_target_what);
                 else
                     fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
-                            g_target_damaged ? " (set it up again: brodalf-cli drive ... --new, or --wiped NAME)" : " (is the drive plugged in?)");
+                            g_target_damaged ? " (set it up again: brodalf-cli drive ... --same NAME)" : " (is the drive plugged in?)");
                 missing++;
                 continue;
             }
@@ -6264,6 +6453,14 @@ static int run(int argc, char **argv)
             return rc;
         }
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+        /* On a backup drive the database is lost with the drive: said, as
+         * the window app asks (critique 0.23.0, U12). */
+        char *on_drive = bd_backup_drive_holding(path);
+        if (on_drive)
+            fprintf(stderr, "brodalf: warning: %s is a BRODALF backup drive. A database kept there is lost with the drive, and it\n"
+                            "cannot be opened while the drive is not plugged in. Keep it on this computer instead: every backup\n"
+                            "puts a copy of the database on the drive anyway\n", on_drive);
+        free(on_drive);
         if (g_json) { J_OBJ(NULL); j_str("catalog", path); j_str("id", bd_catalog_uuid(cat)); J_END(); }
         else {
             /* The next step as a command to paste (critique 0.21.0, 35). */
@@ -6591,15 +6788,81 @@ static int run(int argc, char **argv)
                              pos[0], what, a.label, CATT("<database>"), a.label, wanted);
                 return refuse(cat, m);
             }
+            /* --encrypt and --hide-names are not taken by a drive already
+             * set up: said, not passed over (critique 0.23.0, U17). */
+            if ((encrypt && !a.encrypted) || (hide && !a.hide)) {
+                snprintf(m, sizeof(m), "%s already is %s \"%s\", which is %s; nothing was changed. A drive stays as it was set "
+                                       "up: to back up encrypted, set up another drive with --encrypt%s",
+                         pos[0], what, a.label, a.encrypted ? "encrypted, with names not hidden" : "not encrypted",
+                         hide ? " --hide-names" : "");
+                return refuse(cat, m);
+            }
             if (g_json) { J_OBJ(NULL); j_int("id", already); j_str("label", a.label); j_bool("changed", 0); J_END(); }
             else printf("%s already is %s \"%s\"; nothing to do\n", pos[0], what, a.label);
             close_cat(cat);
             return 0;
         }
         if (known_here == 1) {
-            char m[800];
-            snprintf(m, sizeof(m), "%s is already set up for this database, as a drive this copy of it does not know (set up\n"
-                                   "with another copy of the database, say); nothing was changed", pos[0]);
+            /* An ID file of this database's for a drive it does not know.
+             * With no copy of the database beside it, nothing was ever
+             * backed up to it: a setup cut short after the ID file was
+             * written (the save failed, or it was stopped). It is finished
+             * here, under the name given (critique 0.23.0, U103, U157). */
+            int backed_up = 0;
+            char *folder = catalog_folder(cat, pos[0]);
+            if (folder) bd_find_catalog_copies(folder, found_copy_cb, &backed_up);
+            free(folder);
+            char m[1200];
+            if (backed_up || same_label || wiped_label || npos < 2) {
+                snprintf(m, sizeof(m),
+                         backed_up ? "%s is already set up for this database, as a drive this copy of it does not know (set up\n"
+                                     "with another copy of the database, say), with copies of the database on it; nothing was\n"
+                                     "changed. To take it into this copy of the database, back up to it:  brodalf-cli backup %s %s"
+                                   : "%s holds a drive ID of this database for a drive it does not know, and nothing was backed up\n"
+                                     "to it: a setup cut short. Nothing was changed; to finish it, give the drive's name:\n"
+                                     "  brodalf-cli drive %s %s <name>",
+                         pos[0], CATT("<database>"), pos[0]);
+                return refuse(cat, m);
+            }
+            if (bd_media_named(cat, pos[1], 0)) {
+                snprintf(m, sizeof(m), "a drive is already called \"%s\": give this one another name; nothing was changed", pos[1]);
+                return refuse(cat, m);
+            }
+            if (bd_media_connect(cat, pos[0], &id, log_line, NULL) != BD_OK) return refuse(cat, bd_catalog_error(cat));
+            wiped_ctx got;
+            memset(&got, 0, sizeof(got));
+            got.id = id;
+            bd_list_media(cat, wiped_cb, &got);
+            if (strcmp(got.label, pos[1]) != 0 && bd_media_rename(cat, id, pos[1]) != BD_OK) return die(cat, "cannot name the drive");
+            tell_drive_does_not_count(cat, id);
+            const char *location = opt(argc, argv, "--location");
+            if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
+            if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so the drive was not set up");
+            if (g_json) { J_OBJ(NULL); j_int("id", id); j_str("label", pos[1]); j_bool("finished", 1); J_END(); }
+            else {
+                printf("set up %s as \"%s\" (finishing a setup that was cut short)\n", pos[0], pos[1]);
+                tell_nothing_fits(cat, id);
+                int64_t room = 0;
+                if (!drive_test_pointless(cat, id) && bd_drive_test_room(cat, id, &room) == BD_OK && room > 0)
+                    printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
+                           "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
+            }
+            save = 1;
+            goto drive_done;
+        }
+        /* Not in or holding a backup root, nor in another drive's copies,
+         * said before any question (critique 0.23.0, U12, U224). */
+        if (bd_drive_root_check(cat, pos[0]) != BD_OK || bd_drive_nest_check(cat, pos[0]) != BD_OK)
+            return refuse(cat, bd_catalog_error(cat));
+        /* This database's folder renamed: renamed back, not set up again
+         * (critique 0.23.0, U161). */
+        char renamed[512];
+        if (!damaged && bd_media_renamed_folder(cat, pos[0], renamed, sizeof(renamed))) {
+            char m[1600];
+            snprintf(m, sizeof(m), "%s holds this database's BRODALF folder under another name, BRODALF/%s, and no folder\n"
+                                   "BRODALF/%s: its copies are most likely in it. Rename it back to BRODALF/%s, then run this\n"
+                                   "again (or back up to it); nothing was set up",
+                     pos[0], renamed, bd_catalog_uuid(cat), bd_catalog_uuid(cat));
             return refuse(cat, m);
         }
         char *folder = catalog_folder(cat, pos[0]);
@@ -6609,21 +6872,31 @@ static int run(int argc, char **argv)
          * file went, is not taken for a new disk unasked (its copies would
          * count twice). A folder with none, as a setup cut short leaves,
          * is set up as before. */
-        if (!damaged && !wiped_label && !same_label && !is_new && path_exists(folder)) {
+        if (!wiped_label && !same_label && path_exists(folder)) {
             char *idf = malloc(strlen(folder) + 16);
-            int none = idf && (sprintf(idf, "%s/BRODALF.media", folder), !path_exists(idf));
+            int none = damaged || (idf && (sprintf(idf, "%s/BRODALF.media", folder), !path_exists(idf)));
             free(idf);
             int backed_up = 0;
             if (none) bd_find_catalog_copies(folder, found_copy_cb, &backed_up);
-            if (backed_up) {
+            /* A drive backed up to before: --new would make a second drive
+             * of the one disk, whose copies would count for both (critique
+             * 0.23.0, U201). Only --same NAME takes it. */
+            if (backed_up && (!damaged || is_new)) {
                 free(folder);
                 char m[1600];
-                snprintf(m, sizeof(m),
-                         "%s holds this database's BRODALF folder, with copies of the database, but no drive ID file, so it\n"
-                         "cannot be told which drive it is; nothing was set up. Add --same NAME if it is that drive with its\n"
-                         "copies still on it (they keep counting, and are read back to be sure), or --new to set it up as a\n"
-                         "new drive",
-                         pos[0]);
+                if (is_new)
+                    snprintf(m, sizeof(m),
+                             "%s holds this database's BRODALF folder, with copies of the database: it is a drive of this\n"
+                             "database backed up to before, so it is not set up as a new one (it would hold copies for two\n"
+                             "drives); nothing was set up. Add --same NAME with the drive it is. To start it afresh, first move\n"
+                             "its BRODALF folder off the disk",
+                             pos[0]);
+                else
+                    snprintf(m, sizeof(m),
+                             "%s holds this database's BRODALF folder, with copies of the database, but no drive ID file, so it\n"
+                             "cannot be told which drive it is; nothing was set up. Add --same NAME with the drive it is: its\n"
+                             "copies keep counting, and are read back to be sure",
+                             pos[0]);
                 return refuse(cat, m);
             }
         }
@@ -6640,6 +6913,18 @@ static int run(int argc, char **argv)
                 char m[700];
                 snprintf(m, sizeof(m), "\"%s\" is marked lost or broken: first, if it turned up again,  brodalf-cli drive-found %s \"%s\"",
                          w.label, CATT("<database>"), w.label);
+                return refuse(cat, m);
+            }
+            /* One drive, one disk: with its ID file read at another place,
+             * the disk here is another one (critique 0.23.0, U02). */
+            char *at = bd_media_find_any(cat, same, pos[0]);
+            if (at) {
+                free(folder);
+                char m[1600];
+                snprintf(m, sizeof(m), "\"%s\" is plugged in at %s, with its drive ID file, so the disk at %s is another one;\n"
+                                       "nothing was changed. Set this one up as a new drive under another name",
+                         w.label, at, pos[0]);
+                free(at);
                 return refuse(cat, m);
             }
             /* Asked before anything is moved: without this catalog's folder
@@ -6697,6 +6982,27 @@ static int run(int argc, char **argv)
                 return refuse(cat, m);
             }
             if (wiped_label) {
+                /* Never while it is plugged in elsewhere (critique 0.23.0,
+                 * U01), nor while its copies are on this disk: it was not
+                 * wiped (U225). Said before the question. */
+                char *at = bd_media_find_any(cat, wiped, pos[0]);
+                if (at) {
+                    char m[1600];
+                    snprintf(m, sizeof(m), "\"%s\" is plugged in at %s, with its drive ID file, so the disk at %s is not that drive\n"
+                                           "wiped; nothing was changed. Set this one up as a new drive under another name",
+                             w.label, at, pos[0]);
+                    free(at);
+                    return refuse(cat, m);
+                }
+                int64_t looked = 0, there = bd_media_copies_present(cat, wiped, pos[0], 20, &looked);
+                if (there > 0) {
+                    char m[1600];
+                    snprintf(m, sizeof(m), "the disk at %s still holds the copies of \"%s\" (%lld of the %lld looked for are there),\n"
+                                           "so it was not wiped; nothing was changed. If it is that drive, set it up again with its\n"
+                                           "copies still on it:  brodalf-cli drive %s %s --same \"%s\"",
+                             pos[0], w.label, (long long)there, (long long)looked, CATT("<database>"), pos[0], w.label);
+                    return refuse(cat, m);
+                }
                 char q[1200];
                 snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", wiped? The %lld copies recorded on it are marked missing:\n"
                                        "they stop counting, and the next backup copies those files to it again. %s",
@@ -6725,7 +7031,20 @@ static int run(int argc, char **argv)
             memset(&w, 0, sizeof(w));
             w.id = bd_media_named(cat, pos[1], 0);
             bd_list_media(cat, wiped_cb, &w);
-            if (w.found && !w.secondary && !w.lost && known_here == 0)
+            char *at = w.found && !w.secondary && !w.lost ? bd_media_find_any(cat, w.id, pos[0]) : NULL;
+            int64_t looked = 0, there = w.found ? bd_media_copies_present(cat, w.id, pos[0], 20, &looked) : 0;
+            if (at)
+                /* Plugged in elsewhere: this disk is another one, never
+                 * that drive wiped (critique 0.23.0, U01). */
+                snprintf(m, sizeof(m), "a drive is already called \"%s\", and it is plugged in at %s: give this one another name\n"
+                                       "(drives lists them)",
+                         w.label, at);
+            else if (w.found && !w.secondary && !w.lost && known_here == 0 && there > 0)
+                snprintf(m, sizeof(m), "a drive is already called \"%s\", and the disk at %s holds its copies: if it is that drive,\n"
+                                       "set it up again with its copies still on it:  brodalf-cli drive %s %s --same \"%s\"\n"
+                                       "Otherwise give this one another name (drives lists them)",
+                         w.label, pos[0], CATT("<database>"), pos[0], w.label);
+            else if (w.found && !w.secondary && !w.lost && known_here == 0)
                 /* The disk may be that drive, wiped (critique 0.21.0, 16):
                  * only a folder with no drive ID file can be (critique
                  * 0.22.0, 5). */
@@ -6736,6 +7055,7 @@ static int run(int argc, char **argv)
             else
                 snprintf(m, sizeof(m), "a drive or place is already called \"%s\": give this one another name (drives lists them)",
                          label_of(cat, bd_media_named(cat, pos[1], 0)));
+            free(at);
             return refuse(cat, m);
         }
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
@@ -6767,8 +7087,12 @@ static int run(int argc, char **argv)
         else {
             printf("set up %s as \"%s\"%s\n", pos[0], pos[1], hide ? ", encrypted, with file and folder names hidden" : encrypt ? ", encrypted" : "");
             tell_nothing_fits(cat, id);
-            printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
-                   "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
+            /* Offered only where a test makes sense and has room (critique
+             * 0.23.0, U14). */
+            int64_t room = 0;
+            if (!drive_test_pointless(cat, id) && bd_drive_test_room(cat, id, &room) == BD_OK && room > 0)
+                printf(CATF("Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one\n"
+                       "before its first backup: brodalf-cli drive-test <database> %s write\n"), pos[0]);
         }
         save = 1;
     drive_done:;
@@ -7062,11 +7386,29 @@ static int run(int argc, char **argv)
              * check it with as it can be pasted (UX review 0.19.0, 35). */
             char when[32];
             format_day(ms.last_check_ms, when, sizeof(when));
-            printf(CATF("\"%s\" counts again, its copies as they were when it went. %s%s%s\n"
-                        "To be sure they are still good, check every copy on it:\n"
-                        "  brodalf-cli check <database> \"%s\"\n"),
-                   was.label, ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
-                   ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+            /* Back, but still not counted for another reason: said, with
+             * what makes it count (critique 0.23.0, U13). */
+            wiped_ctx now;
+            memset(&now, 0, sizeof(now));
+            now.id = id;
+            bd_list_media(cat, wiped_cb, &now);
+            if (now.uncounted == 4) {
+                printf(CATF("\"%s\" is no longer marked lost, but it failed its drive test, so its copies still do not count and\n"
+                            "nothing is backed up to it. Test it again; once it passes, they count:\n"
+                            "  brodalf-cli drive-test <database> \"%s\" write\n"),
+                       was.label, was.label);
+            } else {
+                printf(CATF("\"%s\" %s, its copies as they were when it went. %s%s%s\n"
+                            "To be sure they are still good, check every copy on it:\n"
+                            "  brodalf-cli check <database> \"%s\"\n"),
+                       was.label, now.uncounted ? "is no longer marked lost" : "counts again",
+                       ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
+                       ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+                if (now.uncounted == 1)
+                    printf("Its copies still do not count: it is on the same disk as your files (drives says why).\n");
+                else if (now.uncounted == 2)
+                    printf("Its copies still do not count: its health data says its disk is failing (drives says why).\n");
+            }
         }
         save = 1;
     } else if (strcmp(cmd, "passphrase") == 0) {
@@ -7353,6 +7695,15 @@ static int run(int argc, char **argv)
             return refuse(cat, strcmp(step, "write") == 0 ? "the drive was not tested: " BD_WHY_NEEDS_CHECK
                                                          : "no test data was removed: " BD_WHY_NEEDS_CHECK);
         if (strcmp(step, "write") == 0) {
+            /* Not on the files' disk or a RAM disk unless asked for in so
+             * many words (critique 0.23.0, U14). */
+            const char *pointless = drive_test_pointless(cat, id);
+            if (pointless && !has_flag(argc, argv, "--anyway")) {
+                fprintf(stderr, "brodalf: \"%s\" was not tested: %s. Add --anyway to test it all the same\n", label, pointless);
+                fail_kind("refused");
+                close_cat(cat);
+                return 1;
+            }
             /* No room to test is said before yes is asked for (critique
              * 0.21.0, 32). */
             int64_t room = 0;
@@ -8287,6 +8638,12 @@ static int run(int argc, char **argv)
         bd_status st = BD_OK;
         const char *add = opt(argc, argv, "--add"), *file = opt(argc, argv, "--set");
         int reset = has_flag(argc, argv, "--reset");
+        /* One change at a time: --add with --reset would add to a list it
+         * also clears (critique 0.23.0, U51). */
+        if ((add != NULL) + (file != NULL) + reset > 1) {
+            free(list);
+            return refuse(cat, "use one of --add, --set and --reset at a time; nothing was changed");
+        }
         if (reset) {
             st = root ? bd_source_skip_set(cat, root, NULL) : bd_skip_list_set(cat, NULL);
         } else if (add && list) {
@@ -8311,7 +8668,9 @@ static int run(int argc, char **argv)
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;
-            fprintf(msg_out(), "files already in the database that this leaves out are marked deleted at the next scan\n");
+            /* As the scan says it (critique 0.23.0, U51). */
+            fprintf(msg_out(), "files already in the database that this leaves out stay in their folders, but are no longer backed up\n"
+                               "from the next scan; the database keeps them with their copies (deleted lists them)\n");
         }
         if (g_json) { J_OBJ(NULL); j_str("patterns", list ? list : ""); J_END(); }
         else fputs(list ? list : "", stdout);
@@ -8330,7 +8689,7 @@ static int run(int argc, char **argv)
     if (added > 0)
         fprintf(msg_out(),
                 "the skip list has %d more line%s that BRODALF now leaves out by default (brodalf-cli skip shows it); "
-                "files already in the database that %s leaves out are marked deleted at the next scan\n",
+                "files already in the database that %s leaves out stay in their folders, but are no longer backed up from the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save == 1) forget_cut(cat);
     set_cat(NULL);

@@ -10734,6 +10734,10 @@ static int run(int argc, char **argv)
                             "so v%d is only the newest of them; another one:  brodalf-cli restore-version <database> %s \"%s\" <version> "
                             "<folder>\n"),
                        vf.no, pos[0], pos[1]);
+            char away[256];
+            if (order_unknown && bd_order_drive_away(cat, away, sizeof(away)))
+                printf("drive \"%s\" got a newer copy of the database than the drives plugged in: plug it in, and its copies\n"
+                       "tell which was current last\n", away);
         }
         /* Its good copies only on drives marked lost or broken: what to do (U29). */
         retired_names rn;

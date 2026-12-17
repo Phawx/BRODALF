@@ -2233,13 +2233,50 @@ typedef struct {
     size_t n;
     int read;   /* copies read so far */
     int left;   /* nodes not told yet */
+    int64_t away_rev; /* the newest copy on a drive not plugged in: one older than it may not be the last word */
 } order_ctx;
+
+/* The copies of the database on the drives plugged in, of every line,
+ * gathered to be read newest first over all of them. */
+typedef struct {
+    struct order_copy { char *path; int64_t revision, saved_ms; } *c;
+    size_t n, cap;
+} order_copies;
+
+static int order_gather_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    order_copies *g = ctx;
+    if (g->n == g->cap) {
+        size_t nc = g->cap ? g->cap * 2 : 16;
+        struct order_copy *m = realloc(g->c, nc * sizeof(*m));
+        if (!m) return 1;
+        g->c = m;
+        g->cap = nc;
+    }
+    g->c[g->n].path = bd_strdup(info->path);
+    if (!g->c[g->n].path) return 1;
+    g->c[g->n].revision = info->revision;
+    g->c[g->n].saved_ms = info->saved_ms;
+    g->n++;
+    return 0;
+}
+
+static int order_copy_newest_first(const void *a, const void *b)
+{
+    const struct order_copy *x = a, *y = b;
+    if (x->revision != y->revision) return x->revision > y->revision ? -1 : 1;
+    return x->saved_ms > y->saved_ms ? -1 : x->saved_ms < y->saved_ms;
+}
 
 /* The copies newest first: each tells for the files not told yet. */
 static int order_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 {
     order_ctx *o = ctx;
     if (++o->read > 50 || !o->left) return 1; /* enough: a copy is the whole database */
+    /* A drive not plugged in holds a newer copy: what was current last may
+     * be in it, so an older copy here is not the last word (U40). Left
+     * not known until that drive is plugged in, with these or alone. */
+    if (info->revision < o->away_rev) return 1;
     bd_catalog *cat = o->cat;
     char keep[sizeof(cat->err)];
     memcpy(keep, cat->err, sizeof(keep));
@@ -2288,7 +2325,7 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
         cat->order_known = 1;
         return;
     }
-    order_ctx o = {cat, NULL, 0, 0, 0};
+    order_ctx o = {cat, NULL, 0, 0, 0, 0};
     size_t cap = 0;
     if (sqlite3_prepare_v2(cat->db, "SELECT v.node_id, v.id FROM versions v JOIN nodes n ON n.id=v.node_id"
                                     " WHERE v.id IS NOT n.current_version_id AND " BD_SQL_ORDER_UNKNOWN("v", "n")
@@ -2311,9 +2348,36 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
         o.n++;
     }
     sqlite3_finalize(q);
-    char *folder = o.n ? bd_media_catalog_dir(cat, root) : NULL;
-    if (folder) bd_find_catalog_revisions(folder, order_copy_cb, &o);
-    free(folder);
+    /* Every drive plugged in, newest copy first over all of them, so which
+     * drive was plugged in first makes no difference (U40). */
+    order_copies g = {NULL, 0, 0};
+    sqlite3_stmt *dq = NULL;
+    if (o.n && sqlite3_prepare_v2(cat->db, "SELECT root FROM temp.connected ORDER BY media_id", -1, &dq, NULL) == SQLITE_OK) {
+        while (sqlite3_step(dq) == SQLITE_ROW) {
+            char *folder = bd_media_catalog_dir(cat, (const char *)sqlite3_column_text(dq, 0));
+            if (folder) bd_find_catalog_revisions(folder, order_gather_cb, &g);
+            free(folder);
+        }
+        sqlite3_finalize(dq);
+    }
+    if (o.n && sqlite3_prepare_v2(cat->db, "SELECT COALESCE(MAX(mc.revision),0) FROM media_catalog mc JOIN media m ON m.id=mc.media_id"
+                                           " WHERE m.retired_ms IS NULL"
+                                           " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)",
+                                  -1, &dq, NULL) == SQLITE_OK) {
+        if (sqlite3_step(dq) == SQLITE_ROW) o.away_rev = sqlite3_column_int64(dq, 0);
+        sqlite3_finalize(dq);
+    }
+    if (g.n) qsort(g.c, g.n, sizeof(*g.c), order_copy_newest_first);
+    for (size_t i = 0; i < g.n; i++) {
+        bd_catalog_copy_info info;
+        memset(&info, 0, sizeof(info));
+        info.path = g.c[i].path;
+        info.revision = g.c[i].revision;
+        info.saved_ms = g.c[i].saved_ms;
+        if (order_copy_cb(&o, &info)) break;
+    }
+    for (size_t i = 0; i < g.n; i++) free(g.c[i].path);
+    free(g.c);
     /* The one found was current after the others and before the version
      * current now: it goes below the versions already in order. */
     sqlite3_stmt *up = NULL, *set = NULL;
@@ -2334,6 +2398,27 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
     sqlite3_finalize(up);
     sqlite3_finalize(set);
     free(o.v);
+}
+
+int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len)
+{
+    if (label_len) label[0] = '\0';
+    sqlite3_stmt *q;
+    int found = 0;
+    if (!cat || !cat->db ||
+        sqlite3_prepare_v2(cat->db, "SELECT m.label FROM media_catalog mc JOIN media m ON m.id=mc.media_id"
+                                    " WHERE m.retired_ms IS NULL AND mc.revision IS NOT NULL"
+                                    " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+                                    " AND mc.revision>(SELECT COALESCE(MAX(c2.revision),0) FROM media_catalog c2"
+                                    "  JOIN temp.connected k2 ON k2.media_id=c2.media_id)"
+                                    " ORDER BY mc.revision DESC, m.label LIMIT 1", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        snprintf(label, label_len, "%s", (const char *)sqlite3_column_text(q, 0));
+        found = 1;
+    }
+    sqlite3_finalize(q);
+    return found;
 }
 
 int bd_catalog_own_save(bd_catalog *cat, const char *save_id, int64_t revision)

@@ -1174,7 +1174,7 @@ static void test_csv_paths(void)
     REQUIRE_OK(bd_media_rename(u.cat, u.drive, "Disk 1/2"), u.cat);
     REQUIRE_OK(bd_media_set_location(u.cat, u.drive, "shelf 2/3"), u.cat);
     int64_t rows = 0;
-    REQUIRE_OK(bd_export_csv(u.cat, at("files.csv"), &rows), u.cat);
+    REQUIRE_OK(bd_export_csv(u.cat, at("files.csv"), 0, &rows), u.cat);
     CHECK(rows == 1);
     const char *csv = read_all(at("files.csv"));
     CHECK(csv != NULL);

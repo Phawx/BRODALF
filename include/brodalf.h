@@ -2383,8 +2383,11 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
 /* Export every file in the catalog as a CSV file to open in a spreadsheet: its
  * folder, path, size, modified time (UTC), whether it was deleted from its
  * folder, how many versions BRODALF has seen, and which drives hold it as
- * it is now. UTF-8 with a byte order mark. *rows may be NULL. */
-bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *rows);
+ * it is now. UTF-8 with a byte order mark. *rows may be NULL. A file at
+ * path is written over only with replace (else BD_ERR_EXISTS), and then
+ * only once the new list is written whole; the database's own files, and
+ * any name ending in .brodalf, are refused (BD_ERR_INVALID). */
+bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t *rows);
 
 /* "2026-11-25 14:03:00" in UTC; "" for 0. */
 void bd_format_utc(int64_t ms, char *out, size_t cap);

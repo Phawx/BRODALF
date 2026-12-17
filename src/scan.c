@@ -65,6 +65,16 @@ static int name_taken(bd_catalog *cat, const char *name)
     sqlite3_bind_text(st, 1, name, -1, SQLITE_STATIC);
     taken = sqlite3_step(st) == SQLITE_ROW;
     sqlite3_finalize(st);
+    if (taken) return 1;
+    /* Past ASCII, letter case and the Unicode form do not count either:
+     * on a drive, "Über" and "über" are one folder (U184). */
+    int high = 0;
+    for (const char *c = name; *c && !high; c++) high = (unsigned char)*c >= 0x80;
+    if (!high) return 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT name FROM sources", -1, &st, NULL) != SQLITE_OK) return 1;
+    while (!taken && sqlite3_step(st) == SQLITE_ROW)
+        taken = bd_same_name_nocase((const char *)sqlite3_column_text(st, 0), name);
+    sqlite3_finalize(st);
     return taken;
 }
 

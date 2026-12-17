@@ -977,7 +977,7 @@ static void test_moves_guard_and_progress(void)
 
     /* The whole list as CSV. */
     int64_t rows = 0;
-    REQUIRE_OK(bd_export_csv(cat, at("g/files.csv"), &rows), cat);
+    REQUIRE_OK(bd_export_csv(cat, at("g/files.csv"), 0, &rows), cat);
     CHECK(rows == 61); /* 60 live, mail.pst */
     FILE *csv = fopen(at("g/files.csv"), "rb");
     char line[512] = "";
@@ -3645,8 +3645,11 @@ static void test_restore_older_version(void)
 static void test_unsafe_paths(void)
 {
     const char *both_ok[] = {"a.txt", "sub/b.txt", ".versions/Src/a.v2.txt", "a b/c d", "x..y", ".hidden"};
-    const char *both_bad[] = {"", "/etc/passwd", "../x", "a/../b", "a/./b", "./a", "a//b", "a/", "..", ".", "a/.."};
-    const char *win_bad[] = {"a:b", "C:/x", "a\\b", "..\\x", "sub/.. /x", "...", "a/ . /b"};
+    /* A backslash ends a part everywhere: "..\\x" steps out on Windows,
+     * where a copy may be restored (full pass 0.23.0, U165). */
+    const char *both_bad[] = {"", "/etc/passwd", "../x", "a/../b", "a/./b", "./a", "a//b", "a/", "..", ".", "a/..",
+                              "..\\x", "a\\..\\..\\x", "a\\.\\b", "a\\"};
+    const char *win_bad[] = {"a:b", "C:/x", "a\\b", "sub/.. /x", "...", "a/ . /b"};
     for (size_t i = 0; i < sizeof(both_ok) / sizeof(both_ok[0]); i++)
         CHECK(bd_stored_path_safe_as(both_ok[i], 0) && bd_stored_path_safe_as(both_ok[i], 1));
     for (size_t i = 0; i < sizeof(both_bad) / sizeof(both_bad[0]); i++)

@@ -548,7 +548,7 @@ static void test_refused(void)
     write_file(at("rf/out/list.csv"), "the user's own list");
     write_file(at("rf/out/sheet.html"), "the user's own page");
     int64_t rows = -1;
-    CHECK(bd_export_csv(cat, at("rf/out/list.csv"), &rows) == BD_ERR_IO);
+    CHECK(bd_export_csv(cat, at("rf/out/list.csv"), 1, &rows) == BD_ERR_IO);
     CHECK(strstr(bd_catalog_error(cat), "does not write over it") != NULL);
     CHECK(file_is(at("rf/out/list.csv"), "the user's own list"));
     CHECK(bd_write_recovery_sheet(cat, at("rf/out/sheet.html"), NULL) == BD_ERR_IO);
@@ -556,7 +556,7 @@ static void test_refused(void)
     CHECK(file_is(at("rf/out/sheet.html"), "the user's own page"));
     CHECK(files_ending(at("rf/out"), BD_TMP_MARKER) == 0);
     /* Under a new name they are written. */
-    REQUIRE_OK(bd_export_csv(cat, at("rf/out/list2.csv"), &rows), cat);
+    REQUIRE_OK(bd_export_csv(cat, at("rf/out/list2.csv"), 1, &rows), cat);
     CHECK(rows == 1);
     REQUIRE_OK(bd_write_recovery_sheet(cat, at("rf/out/sheet2.html"), NULL), cat);
     CHECK(there(at("rf/out/sheet2.html")));
@@ -567,7 +567,7 @@ static void test_refused(void)
     CHECK(fake_calls > 0);
     REQUIRE_OK(bd_drive_test_remove(cat, drive, &removed), cat);
     CHECK(removed == files && !there(test_dir));
-    REQUIRE_OK(bd_export_csv(cat, at("rf/out/list.csv"), &rows), cat);
+    REQUIRE_OK(bd_export_csv(cat, at("rf/out/list.csv"), 1, &rows), cat);
     CHECK(!file_is(at("rf/out/list.csv"), "the user's own list"));
     bd_test_fs_compressed = NULL;
     bd_test_fs_set_compressed = NULL;

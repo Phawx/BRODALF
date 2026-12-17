@@ -514,6 +514,15 @@ void bd_tmp_names_free(char **names, size_t n);
  * x.v2-3.brodalf-tmp). */
 int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
 
+/* A name of a backup root or a drive as such names are compared: in either
+ * Unicode form (bd_nfd), and letter case folded past ASCII too, as Windows,
+ * NTFS and exFAT fold the European scripts, on every system: "Über" and
+ * "über" are one folder on such a drive (full pass 0.23.0, U184).
+ * malloc'd; NULL when out of memory. bd_same_name_nocase: a and b are the
+ * same name so. */
+char *bd_name_key(const char *s);
+int bd_same_name_nocase(const char *a, const char *b);
+
 /* A path the way names are compared where letter case does not count:
  * bd_fold_case (the platform's own folding: Windows' file system mapping,
  * ASCII elsewhere), then ASCII to upper case. Two paths with the same key

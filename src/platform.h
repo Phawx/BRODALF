@@ -130,6 +130,11 @@ FILE *bd_fopen(const char *path, const char *mode);
  * tell (one is not there, or the system did not say). */
 int bd_same_file(const char *a, const char *b);
 
+/* How many names (hard links) the file at path has: 1 for most files, 0
+ * when the system does not say (a share may not), -1 when it cannot be
+ * looked at. A link at path is followed. */
+int bd_file_names(const char *path);
+
 /* Are a and b one folder reached by two paths (a link, a second mount of
  * the same file system, a share of a local folder)? As bd_same_file, and
  * on Windows on the same volume as the system names it (its volume GUID

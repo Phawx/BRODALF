@@ -271,9 +271,61 @@ static int put_number(FILE *f, int64_t v, int last)
     return fprintf(f, "%lld%s", (long long)v, last ? "\r\n" : ",") < 0 ? -1 : 0;
 }
 
-bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
+static int ends_with_ci(const char *s, const char *end)
+{
+    size_t n = strlen(s), e = strlen(end);
+    if (n < e) return 0;
+    for (size_t i = 0; i < e; i++) {
+        char a = s[n - e + i], b = end[i];
+        if (a >= 'A' && a <= 'Z') a = (char)(a - 'A' + 'a');
+        if (a != b) return 0;
+    }
+    return 1;
+}
+
+/* 1 when path is the catalog's own file or one of the files it keeps
+ * beside it (its save under way, lock, marker of jobs, working copy), by
+ * name or as the same file under another name (a link): an export there
+ * would spoil the database (full pass 0.23.0, U04). A name ending in
+ * .brodalf is refused too: it is some database, never a file list. */
+static int export_target_refused(bd_catalog *cat, const char *path)
+{
+    static const char *const ends[] = {".brodalf", ".brodalf.saving", ".brodalf.lock", ".brodalf.job"};
+    for (size_t i = 0; i < sizeof(ends) / sizeof(ends[0]); i++)
+        if (ends_with_ci(path, ends[i])) return 1;
+    char *saving = cat->path ? bd_sprintf("%s.saving", cat->path) : NULL;
+    const char *own[] = {cat->path, saving, cat->lock_path, cat->job_path, cat->work_path, cat->owner_path};
+    int hit = 0;
+    for (size_t i = 0; i < sizeof(own) / sizeof(own[0]) && !hit; i++) {
+        if (!own[i]) continue;
+        if (strcmp(own[i], path) == 0 || bd_same_file(own[i], path) == 1) hit = 1;
+    }
+    free(saving);
+    return hit;
+}
+
+#define EXPORT_TMP_MAX 100
+
+bd_status bd_export_csv(bd_catalog *cat, const char *path, int replace, int64_t *out_rows)
 {
     if (out_rows) *out_rows = 0;
+    if (export_target_refused(cat, path))
+        return bd_fail(cat, BD_ERR_INVALID, "%s is the database or one of its own files: give the file list another name", path);
+    bd_stat_t pst;
+    int there = bd_stat_ex(path, &pst);
+    if (there == 0 && pst.is_dir) return bd_fail(cat, BD_ERR_INVALID, "%s is a folder: give the file list a file name", path);
+    /* On a drive that needs a check (bd_needs_check) nothing there is
+     * written over: on FAT and exFAT a file there may share its space on
+     * the disk with another name, which writing over it would spoil. */
+    int check = bd_needs_check(path) == 1;
+    if (check && there != 1)
+        return bd_fail(cat, BD_ERR_IO,
+                       "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name "
+                       "or place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
+                       path);
+    /* A file there is written over only when the person said so (U04). */
+    if (there == 0 && !replace)
+        return bd_fail(cat, BD_ERR_EXISTS, "%s is already there: give another file name (nothing was written)", path);
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.path, n.rel_path, n.size, n.mtime_ns, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out THEN 2 ELSE 1 END,"
@@ -296,20 +348,27 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
                            " ORDER BY s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files");
-    /* On a drive that needs a check (bd_needs_check) nothing there is
-     * written over: on FAT and exFAT a file there may share its space on
-     * the disk with another name, which writing over it would spoil. */
-    int check = bd_needs_check(path) == 1;
-    errno = 0;
-    FILE *f = check ? bd_fopen_new(path) : bd_fopen(path, "wb");
+    /* Written whole to a file of its own beside path, then renamed over
+     * it: a disk that fills part way, or a power cut, leaves a file that
+     * was there as it was (U04). */
+    char *tmp = NULL;
+    FILE *f = NULL;
+    for (int k = 0; k < EXPORT_TMP_MAX && !f; k++) {
+        free(tmp);
+        tmp = k ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, k) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        if (!tmp) {
+            sqlite3_finalize(q);
+            return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+        }
+        errno = 0;
+        f = bd_fopen_new(tmp);
+        if (!f && errno != EEXIST) break;
+    }
     if (!f) {
+        int e = errno;
+        free(tmp);
         sqlite3_finalize(q);
-        if (check && errno == EEXIST)
-            return bd_fail(cat, BD_ERR_IO,
-                           "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name "
-                           "or place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
-                           path);
-        return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+        return bd_fail_io(cat, BD_ERR_IO, e, "cannot write %s", path);
     }
     /* A byte order mark, so Excel reads the names as UTF-8. */
     int rc = fputs("\xEF\xBB\xBF", f) == EOF ? -1 : 0;
@@ -336,11 +395,15 @@ bd_status bd_export_csv(bd_catalog *cat, const char *path, int64_t *out_rows)
         rows++;
     }
     sqlite3_finalize(q);
-    if (fclose(f) != 0) rc = -1;
-    if (rc != 0) {
-        bd_remove(path);
-        return bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
-    }
+    int e = rc != 0 || ferror(f) ? (errno ? errno : EIO) : 0;
+    if (!e && bd_fsync(f) != 0) e = errno ? errno : EIO;
+    if (fclose(f) != 0 && !e) e = errno ? errno : EIO;
+    int placed = e ? -1 : check ? bd_rename_noreplace(tmp, path) : bd_rename_replace(tmp, path);
+    if (placed == -1 && !e) e = errno ? errno : EIO;
+    if (placed == -1) bd_remove(tmp); /* only BRODALF's own file: path is as it was */
+    free(tmp);
+    if (placed == -2) return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
+    if (placed != 0) return bd_fail_io(cat, BD_ERR_IO, e, "cannot write %s", path);
     if (out_rows) *out_rows = rows;
     return BD_OK;
 }

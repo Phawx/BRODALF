@@ -313,7 +313,8 @@ static const char g_usage_text[] =
          "                                             restore one version of one file\n"
          "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted] [--keep-both] [--drive DRIVE]...\n"
          "                                             which drives a restore needs, in order\n"
-         "  export   <database> <file.csv>             every file and the drives holding it, for a spreadsheet\n"
+         "  export   <database> <file.csv> [--replace] every file and the drives holding it, for a spreadsheet; a file\n"
+         "                                             there is written over only with --replace\n"
          "\n"
          "A lost database, passphrases and settings\n"
          "  recover  <drive folder>... <new database> [--id ID] [--recovery-key]\n"
@@ -493,7 +494,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help", "--anyway", "--changed"};
+                                       "--scan", "--help", "--anyway", "--changed", "--replace"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -536,6 +537,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes"},
     {"sheet", "--yes"},
+    {"export", "--replace"},
     {"passphrase", "--drive"},
 };
 
@@ -6348,6 +6350,9 @@ static int g_n_plug_told;
 /* Folders holding this database's BRODALF folder, plugged in, whose drive
  * cannot be told (no ID file that reads): said, and a backup ends with 2. */
 static int g_plug_unidentified;
+/* Drives found plugged in past the most a command takes (cap): named, and a
+ * backup ends with 2 (full pass 0.23.0, U24). */
+static int g_plug_left_out;
 
 /* As connect_plugged_as, after the n0 drives already in ids (given with
  * --drive): those are not said again. Returns how many are in ids. */
@@ -6362,13 +6367,22 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
     int said = 0;
     for (int i = 0; i < r.n; i++) {
         int64_t id;
-        if (n < cap && has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
+        if (has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
             lost_ctx l = {id, 0, 0};
             bd_list_media(cat, lost_cb, &l);
             int seen = l.lost;
             for (int k = 0; k < n; k++)
                 if (ids[k] == id) seen = 1;
-            if (!seen) {
+            if (!seen && n >= cap) {
+                /* Never left out without a word (U24). */
+                if (!quiet) {
+                    clear_progress();
+                    fprintf(stderr, "brodalf: \"%s\" at %s was left out: at most %d drives at a time; give it on its own\n",
+                            label_of(cat, id), r.roots[i], cap);
+                    bd_applog("\"%s\" at %s was left out: at most %d drives at a time", label_of(cat, id), r.roots[i], cap);
+                }
+                g_plug_left_out++;
+            } else if (!seen) {
                 ids[n++] = id;
                 int told = 0;
                 for (int k = 0; k < g_n_plug_told; k++)
@@ -7140,23 +7154,30 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     return -1;
 }
 
+/* The most drives one backup takes, and the most bd_backup_many writes to
+ * at once. */
+#define BACKUP_DRIVES_MAX 64
+#define BACKUP_AT_ONCE 16
+
 static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, int npos, int *problems)
 {
     int plugged = has_flag(argc, argv, "--plugged");
     if (plugged && npos) return refuse(cat, "give the drives, or --plugged, not both");
     if (!plugged && npos < 1) { usage(); close_cat(cat); return 1; }
-    if (npos > 16) return refuse(cat, "back up to at most 16 drives at once");
-    int64_t ids[16];
+    /* Any number of drives, one after another (answer 86): with
+     * --parallel, BACKUP_AT_ONCE at a time (full pass 0.23.0, U24). */
+    if (npos > BACKUP_DRIVES_MAX) return refuse(cat, "back up to at most 64 drives in one run");
+    int64_t ids[BACKUP_DRIVES_MAX];
     int n = 0;
     if (plugged) {
-        n = connect_plugged(cat, ids, 16);
+        n = connect_plugged(cat, ids, BACKUP_DRIVES_MAX);
         if (!n && g_plug_unidentified) {
             fail_kind("refused");
             close_cat(cat);
             return 2;
         }
         if (!n) return not_available(cat, "no backup drive of this database is plugged in, so nothing was backed up");
-        if (g_plug_unidentified) *problems = 1;
+        if (g_plug_unidentified || g_plug_left_out) *problems = 1;
     } else {
         int missing = 0;
         for (int i = 0; i < npos; i++) {
@@ -7195,7 +7216,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     /* The passphrase: an encrypted drive needs it, and folders set to be
      * encrypted do on any drive. Without it (none at hand, or wrong), the
      * encrypted drives are left out and the rest is backed up. */
-    bd_backup_preview_info pv[16];
+    static bd_backup_preview_info pv[BACKUP_DRIVES_MAX];
     for (int i = 0; i < n; i++)
         if (bd_backup_preview(cat, ids[i], 0, &pv[i]) != BD_OK) return die(cat, "cannot work out what the backup copies");
     /* A drive a backup refuses (failed drive test, test data waiting, lost
@@ -7404,7 +7425,8 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     bd_list_roots_left_out(cat, 0, left_out_problem, &bad_roots, NULL);
     if (bad_roots) *problems = 1;
 
-    bd_backup_stats bs[16];
+    static bd_backup_stats bs[BACKUP_DRIVES_MAX];
+    memset(bs, 0, sizeof(bs));
     int named = n > 1 || plugged;
     shadow_state sh = {has_flag(argc, argv, "--shadow-copy"), 0, NULL};
     if (n == 1) {
@@ -7428,13 +7450,31 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     }
     /* Several drives: all at once, or one after another. */
     if (has_flag(argc, argv, "--parallel") || bd_option_get(cat, "parallel_copies") == 1) {
-        snprintf(g_progress_drive, sizeof(g_progress_drive), "%d drives at once", n);
-        bd_status s = bd_backup_many(cat, ids, n, 0, bs, log_line, NULL);
-        g_progress_drive[0] = '\0';
-        if (s == BD_OK) s = backup_many_retry(cat, ids, n, &sh, bs);
+        /* bd_backup_many takes BACKUP_AT_ONCE drives: more go in turns of
+         * that many, each turn saved (U24). A drive gone in one turn
+         * leaves the next turns to go on, as within a turn. */
+        bd_status s = BD_OK;
+        int any_gone = 0, started = 0;
+        for (int at = 0; at < n && s == BD_OK; at += BACKUP_AT_ONCE) {
+            int m = n - at < BACKUP_AT_ONCE ? n - at : BACKUP_AT_ONCE;
+            started = at + m;
+            snprintf(g_progress_drive, sizeof(g_progress_drive), "%d drives at once", m);
+            s = bd_backup_many(cat, ids + at, m, 0, bs + at, log_line, NULL);
+            g_progress_drive[0] = '\0';
+            if (s == BD_OK) s = backup_many_retry(cat, ids + at, m, &sh, bs + at);
+            if (s == BD_ERR_DRIVE_GONE) {
+                any_gone = 1;
+                s = BD_OK;
+            }
+            if (s == BD_OK && at + m < n && save_catalog(cat) != BD_OK) {
+                shadow_done(cat, &sh);
+                return die_save(cat, BACKUP_NOT_SAVED);
+            }
+        }
+        if (s == BD_OK && any_gone) s = BD_ERR_DRIVE_GONE;
         shadow_done(cat, &sh);
         if (s == BD_ERR_CANCELLED) {
-            for (int i = 0; i < n; i++) bd_catalog_copy_to_media(cat, ids[i]);
+            for (int i = 0; i < started; i++) bd_catalog_copy_to_media(cat, ids[i]);
             say_backup_stopped(cat, ids, n, bs, pv);
             return stopped(cat, "backup");
         }
@@ -7849,6 +7889,8 @@ static int run(int argc, char **argv)
     /* Its JSON kind as the README gives it (critique 0.22.0, 24). */
     if (os == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
     if (os == BD_ERR_PASSPHRASE || os == BD_ERR_FORMAT) return refuse(NULL, bd_open_error());
+    /* A database with a second name (U102). */
+    if (os == BD_ERR_INVALID) return refuse(NULL, bd_open_error());
     /* A save cut short that is not whole: left as it is, said why. */
     if (os == BD_ERR_NOT_FOUND && cut_save) {
         clear_progress();
@@ -10459,7 +10501,17 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;
-        if (bd_export_csv(cat, pos[0], &rows) != BD_OK) return die(cat, "cannot export the file list");
+        /* A file there is written over only with --replace (full pass
+         * 0.23.0, U04). */
+        bd_status es = bd_export_csv(cat, pos[0], has_flag(argc, argv, "--replace"), &rows);
+        if (es == BD_ERR_EXISTS) {
+            fprintf(stderr, "brodalf: %s is already there: give another file name, or add --replace to write over it "
+                            "(nothing was written)\n", pos[0]);
+            close_cat(cat);
+            return 1;
+        }
+        if (es == BD_ERR_INVALID) return refuse(cat, bd_catalog_error(cat));
+        if (es != BD_OK) return die(cat, "cannot export the file list");
         if (g_json) { J_OBJ(NULL); j_str("file", pos[0]); j_int("rows", rows); J_END(); }
         else printf("wrote %lld file%s to %s\n", (long long)rows, PL(rows), pos[0]);
     } else if (strcmp(cmd, "skip") == 0) {

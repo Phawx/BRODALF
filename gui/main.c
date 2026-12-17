@@ -4542,6 +4542,15 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
      N_(L"%ls is on a drive that needs a check, so BRODALF does not write over it. Choose another name or place, "
         L"or check the drive first (in File Explorer: right-click it, Properties, Tools, Check).")},
+    {"%p has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of "
+     "its own and open that one; nothing was changed",
+     N_(L"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file "
+        L"of its own and open that one. Nothing was changed."), 0},
+    {"%p is the database or one of its own files: give the file list another name",
+     N_(L"%ls is the database or one of its own files. Give the file list another name."), 0},
+    {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name."), 0},
+    {"%p is already there: give another file name (nothing was written)",
+     N_(L"%ls is already there. Give another file name. Nothing was written."), 0},
     {"the disk did not confirm that %p was written, so it was removed",
      N_(L"The disk did not confirm that %ls was written, so it was removed.")},
     {"the disk did not confirm that %p was written", N_(L"The disk did not confirm that %ls was written.")},
@@ -10130,6 +10139,29 @@ static void drive_form(HWND lv, const drive_snap *d)
     free(vendor); free(model); free(bus); free(serial); free(fw); free(vname); free(vser); free(fs); free(health); free(note);
 }
 
+/* Can the drive (or extra place) take this new name? If not, say why in a
+ * box over the dialog and answer 1. The old name, or the same one, is fine. */
+static int drive_name_refused(HWND dlg, const drive_snap *d, const wchar_t *typed)
+{
+    char *name = narrow(typed);
+    int refused = 0;
+    if (name && *name && strcmp(name, d->label) != 0) {
+        if (d->secondary && !good_description(typed)) {
+            MessageBoxW(dlg, T(L"Describe the extra place in at least two words, saying what it is and where it lives, like "
+                               L"\"Dropbox folder on the laptop\"."), APP_NAME, MB_ICONINFORMATION);
+            refused = 1;
+        } else if (bd_media_named(g_cat, name, d->id)) {
+            wchar_t msg[900];
+            swprintf(msg, 900, T(L"Another drive or extra place is already called \"%ls\". Give %ls another name."), typed,
+                     d->secondary ? T(L"this place") : T(L"this drive"));
+            MessageBoxW(dlg, msg, APP_NAME, MB_ICONINFORMATION);
+            refused = 1;
+        }
+    }
+    free(name);
+    return refused;
+}
+
 static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CTLCOLORSTATIC && !g_hc && g_drive_note_warn && GetDlgCtrlID((HWND)lp) == IDC_DRIVE_NOTE) {
@@ -10225,6 +10257,13 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                 SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
                 return TRUE;
             }
+            /* A name that cannot be taken is said here, with the dialog
+             * still open and what was typed kept (U147). */
+            if (drive_name_refused(dlg, g_edit_drive, g_edit_name)) {
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                SendDlgItemMessageW(dlg, IDC_DRIVE_NAME, EM_SETSEL, 0, -1);
+                return TRUE;
+            }
             EndDialog(dlg, IDOK);
             return TRUE;
         }
@@ -10232,6 +10271,11 @@ static INT_PTR CALLBACK drive_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         if (LOWORD(wp) == IDC_DRIVE_LOST || LOWORD(wp) == IDC_DRIVE_CHECK) {
             GetDlgItemTextW(dlg, IDC_DRIVE_NAME, g_edit_name, 256);
             GetDlgItemTextW(dlg, IDC_DRIVE_LOCATION, g_edit_location, 256);
+            if (drive_name_refused(dlg, g_edit_drive, g_edit_name)) { /* U147 */
+                SetFocus(GetDlgItem(dlg, IDC_DRIVE_NAME));
+                SendDlgItemMessageW(dlg, IDC_DRIVE_NAME, EM_SETSEL, 0, -1);
+                return TRUE;
+            }
             EndDialog(dlg, LOWORD(wp));
             return TRUE;
         }
@@ -12045,12 +12089,14 @@ static void cmd_export(void)
     of.nMaxFile = MAX_PATH * 2;
     of.lpstrDefExt = L"csv";
     of.lpstrTitle = T(L"Export the file list");
-    of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     if (!GetSaveFileNameW(&of)) return;
     char *u = narrow(path);
     int64_t rows = 0;
     HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
-    bd_status s = u ? bd_export_csv(g_cat, u, &rows) : BD_ERR_NOMEM;
+    /* The dialog asked before a file there is replaced (OFN_OVERWRITEPROMPT);
+     * the database's own files are refused all the same (U04). */
+    bd_status s = u ? bd_export_csv(g_cat, u, 1, &rows) : BD_ERR_NOMEM;
     SetCursor(old);
     free(u);
     if (s != BD_OK) {
@@ -14890,6 +14936,23 @@ static wchar_t *skip_text_for_edit(const char *list)
 /* The list being edited: 0 the one for every backup root, else one root's own. */
 static int64_t g_skip_source;
 static wchar_t g_skip_root_name[300];
+/* The list as the dialog showed it: Save with nothing changed is Cancel
+ * (full pass 0.23.0, U235). */
+static wchar_t *g_skip_shown;
+
+/* Are two texts of the edit box the same, line ends aside? */
+static int skip_same_text(const wchar_t *a, const wchar_t *b)
+{
+    if (!a || !b) return 0;
+    for (;;) {
+        while (*a == L'\r') a++;
+        while (*b == L'\r') b++;
+        if (*a != *b) return 0;
+        if (!*a) return 1;
+        a++;
+        b++;
+    }
+}
 
 static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -14901,7 +14964,8 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         char *list = g_skip_source ? bd_source_skip_get(g_cat, g_skip_source) : bd_skip_list_get(g_cat);
         wchar_t *w = skip_text_for_edit(list ? list : "");
         SetDlgItemTextW(dlg, IDC_SKIP_EDIT, w);
-        free(w);
+        free(g_skip_shown);
+        g_skip_shown = w;
         free(list);
         if (g_skip_source) {
             wchar_t title[400], text[900];
@@ -14935,6 +14999,12 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             wchar_t *w = calloc((size_t)n + 1, sizeof(wchar_t));
             if (!w) return TRUE;
             GetDlgItemTextW(dlg, IDC_SKIP_EDIT, w, n + 1);
+            /* Nothing changed: nothing to save, and no scan (U235). */
+            if (skip_same_text(w, g_skip_shown)) {
+                free(w);
+                EndDialog(dlg, IDCANCEL);
+                return TRUE;
+            }
             char *u = narrow(w);
             free(w);
             if (u) {
@@ -14965,7 +15035,10 @@ static void cmd_skip(int64_t source_id, const wchar_t *root_name)
 {
     g_skip_source = source_id;
     swprintf(g_skip_root_name, 300, L"%ls", root_name ? root_name : L"");
-    if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SKIP), g_main, skip_proc) == IDOK) {
+    INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SKIP), g_main, skip_proc);
+    free(g_skip_shown);
+    g_skip_shown = NULL;
+    if (r == IDOK) {
         log_append(T(L"The skip list changed. Scanning your backup roots again."));
         enqueue(new_job(JOB_SCAN));
     }
@@ -15770,7 +15843,7 @@ static void cmd_sheet(int with_key)
         of.nMaxFile = MAX_PATH * 2;
         of.lpstrDefExt = L"html";
         of.lpstrTitle = T(L"Save the recovery sheet to print");
-        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
         if (!GetSaveFileNameW(&of)) {
             SecureZeroMemory(key, sizeof(key));
             return;
@@ -19201,7 +19274,9 @@ static int fill_menu_cb(void *ctx, const bd_media_info *m)
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 2, T(L"Check every copy on it"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 1, T(L"Check copies not checked lately"));
     AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 6, T(L"Open in Explorer"));
-    AppendMenuW(sub, MF_STRING | (m->connected ? 0 : MF_GRAYED), base + 4, T(L"Compress the copies on it..."));
+    /* Not on a drive marked lost or broken: its copies are not to be
+     * trusted, and compressing rewrites every one (full pass 0.23.0, U187). */
+    AppendMenuW(sub, MF_STRING | (m->connected && !lost ? 0 : MF_GRAYED), base + 4, T(L"Compress the copies on it..."));
     /* Slot 7: the drive test while it is plugged in, else finding it. */
     if (m->connected && !lost && !m->secondary)
         AppendMenuW(sub, MF_STRING, base + 7,
@@ -19719,6 +19794,21 @@ static void show_in_explorer(const wchar_t *path)
     free(args);
 }
 
+static int lost_cb(void *ctx, const bd_media_info *m)
+{
+    int64_t *id = ctx;
+    if (m->media_id == *id) *id = m->lost_ms ? -1 : 0;
+    return 0;
+}
+
+/* Is the drive marked lost or broken? */
+static int drive_marked_lost(int64_t id)
+{
+    int64_t v = id;
+    bd_list_media(g_cat, lost_cb, &v);
+    return v == -1;
+}
+
 /* Windows' own file compression for a backup drive, when the person asks:
  * say what it does and costs, and turn it on or off. */
 static void compress_drive_ui(int64_t id)
@@ -19726,6 +19816,12 @@ static void compress_drive_ui(int64_t id)
     int can = 0, on = 0;
     const char *why = NULL;
     if (g_busy) return;
+    /* Its copies are not to be trusted: none is rewritten (U187). */
+    if (drive_marked_lost(id)) {
+        MessageBoxW(g_main, T(L"This drive is marked lost or broken, so its copies are left as they are. If it turned up "
+                              L"again and works, mark it found first."), APP_NAME, MB_ICONINFORMATION);
+        return;
+    }
     if (bd_media_compression(g_cat, id, &can, &on, &why) != BD_OK) {
         MessageBoxW(g_main, T(L"Plug the drive in first."), APP_NAME, MB_ICONINFORMATION);
         return;
@@ -21377,6 +21473,24 @@ static int flow(const int *ids, int n, int x, int y, int w)
  * it all; otherwise the list gets a header and up to five rows, between a
  * third and half of it. */
 static RECT g_detail_area;
+/* How tall a list must be to show its header and three rows, with a
+ * scroll bar under them (U82). */
+static int list_three_rows(HWND lv)
+{
+    int row = font_h(g_font) + S(10), head = row;
+    RECT r;
+    if (lv && ListView_GetItemCount(lv) > 0 && ListView_GetItemRect(lv, 0, &r, LVIR_BOUNDS) && r.bottom > r.top) row = r.bottom - r.top;
+    HWND hd = lv ? ListView_GetHeader(lv) : NULL;
+    if (hd && GetWindowRect(hd, &r) && r.bottom > r.top) head = r.bottom - r.top;
+    return head + row * 3 + GetSystemMetrics(SM_CYHSCROLL) + S(4);
+}
+
+/* Three lines of the details. */
+static int detail_three_lines(void)
+{
+    return font_h(g_font) * 3 + S(10);
+}
+
 static void layout_detail(void)
 {
     if (!g_detail || !g_list || IsRectEmpty(&g_detail_area)) return;
@@ -21390,6 +21504,10 @@ static void layout_detail(void)
         int list_h = row * (2 + (n < 5 ? n : 5));
         if (list_h < body / 3) list_h = body / 3;
         if (list_h > body / 2) list_h = body / 2;
+        /* Three rows of versions at least, while the details keep three
+         * lines (U82). */
+        int three = list_three_rows(g_list);
+        if (list_h < three && body - three - gap >= detail_three_lines()) list_h = three;
         int detail_h = body - list_h - gap;
         mv(g_detail, rx, y, rw, detail_h);
         mv(g_list, rx, y + detail_h + gap, rw, list_h);
@@ -21420,12 +21538,19 @@ static void layout_pages(void)
         int body = h - y - pad, tree_w = iw * 18 / 100, info_h = font_h(g_font) + S(6);
         if (tree_w < S(170)) tree_w = S(170);
         if (tree_w > S(280)) tree_w = S(280);
+        /* Narrow, the details and versions go under the list; but in a window
+         * too low for the three of them to show three rows each, they stay
+         * beside it, and the folders give up some width (U82). */
+        int three = list_three_rows(g_files);
+        int low = iw < S(980) && body < three + info_h + gap + detail_three_lines() + gap + three;
+        if (low) tree_w = iw * 22 / 100 < S(130) ? S(130) : iw * 22 / 100 > S(170) ? S(170) : iw * 22 / 100;
         int mid_x = pad + tree_w + gap, mid_w = iw - tree_w - gap, mid_h = body;
         mv(g_tree, pad, y, tree_w, body);
-        if (iw >= S(980)) {
+        if (iw >= S(980) || low) {
             int det_w = iw * 25 / 100;
             if (det_w < S(270)) det_w = S(270);
             if (det_w > S(420)) det_w = S(420);
+            if (low) det_w = (mid_w - gap) / 2;
             mid_w -= det_w + gap;
             SetRect(&g_detail_area, mid_x + mid_w + gap, y, pad + iw, y + body);
         } else {
@@ -24083,7 +24208,7 @@ static void local_more(void)
     AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_CHANGED, T(L"Changed since its last backup..."));
     AppendMenuW(m, MF_STRING | LM_ON(d && (d->connected || d->test_waiting) && !d->secondary && !d->lost), ID_LOCAL_TEST,
                 T(L"Test the drive..."));
-    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected && !d->secondary), ID_LOCAL_COMPRESS, T(L"Compress copies..."));
+    AppendMenuW(m, MF_STRING | LM_ON(d && d->connected && !d->secondary && !d->lost), ID_LOCAL_COMPRESS, T(L"Compress copies..."));
     AppendMenuW(m, MF_STRING | (d ? 0 : MF_GRAYED), ID_LOCAL_EDIT, T(L"Name and where it is kept..."));
     AppendMenuW(m, MF_STRING | LM_ON(d != NULL), ID_LOCAL_LOST, d && d->lost ? T(L"Found it") : T(L"Mark lost or broken..."));
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -29225,7 +29350,10 @@ static int open_dialog_in(wchar_t *out, DWORD cap, const wchar_t *dir)
     out[0] = 0;
     of.lpstrTitle = T(L"Open a BRODALF database");
     of.lpstrInitialDir = dir && dir[0] ? dir : NULL;
-    of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    /* No "Open as read-only" box: a database is always opened to be
+     * worked on, and the box was shown and then ignored (full pass 0.23.0,
+     * U146). */
+    of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
     return GetOpenFileNameW(&of);
 }
 
@@ -29254,7 +29382,7 @@ static int save_dialog(wchar_t *out, DWORD cap, const wchar_t *title)
         of.nMaxFile = cap;
         of.lpstrDefExt = L"brodalf";
         of.lpstrTitle = title;
-        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_HIDEREADONLY;
         if (!GetSaveFileNameW(&of)) return 0;
         if (GetFileAttributesW(out) == INVALID_FILE_ATTRIBUTES) {
             /* On a backup drive the database is lost with the drive. */

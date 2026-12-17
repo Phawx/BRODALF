@@ -93,6 +93,22 @@ translated("It waits for its disk, but the disk or share it is on is there: its 
 translated("They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
            "folder above it, was renamed or moved. Say where it is now with Change where a backup root is.", "U205")
 
+# U164: a star that matches nothing is said with what to do on Starred
+# files and extra places, an extra place's details, and after a backup to a
+# place, which counts it as a problem.
+has(body("star_row_cb"), "Renamed or moved? Star it where it is \"\n", "star_row_cb", "U164")
+lacks(body("star_row_cb"), "Not in the last scan: renamed, moved or deleted?", "star_row_cb", "U164")
+has(body("fill_starred"), "bd_list_stars_lost(g_cat, NULL, NULL, &lost);", "fill_starred", "U164")
+has(body("fill_starred"), 'T(L"None: what you starred is gone")', "fill_starred", "U164")
+has(main, 'T(L"Starred, but gone")', "an extra place's details", "U164")
+has(main, "j->n_problems += bs.stars_lost; /* U164 */", "a backup's problems", "U164")
+has(main, "j->n_problems += stars_lost; /* U164 */", "a backup to several drives", "U164")
+for m in ("Starred, but gone", "None: what you starred is gone",
+          "Nothing is here now, so it goes to no extra place. Renamed or moved? Star it where it is now, or unstar it.",
+          " %lld star matches nothing now, so its files go to no extra place: see its note above.",
+          " %lld star matches nothing now, so its files did not come here: see Starred files and extra places."):
+    translated(m, "U164")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

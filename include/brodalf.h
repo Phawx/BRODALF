@@ -1232,6 +1232,9 @@ typedef struct {
     int64_t files_over_limit;
     int64_t bytes_over_limit;
     int64_t limit_bytes;
+    /* To an extra place: stars that match nothing now (bd_list_stars_lost),
+     * each named in the log; their files go to no extra place (U164). */
+    int64_t stars_lost;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -2277,6 +2280,12 @@ typedef struct {
 } bd_mark_info;
 typedef int (*bd_mark_fn)(void *ctx, const bd_mark_info *info);
 bd_status bd_list_stars(bd_catalog *cat, bd_mark_fn fn, void *ctx);
+/* The stars that match nothing now (U164): a starred file or folder that
+ * is no longer in the catalog, in a backup root still backed up and found
+ * at the last scan; renamed or moved where the star could not follow it,
+ * or deleted. Its files go to no extra place. found is 0, files and bytes
+ * are 0; *count (may be NULL) gets how many there are. */
+bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t *count);
 /* Live starred files in all. */
 bd_status bd_starred_totals(bd_catalog *cat, int64_t *files, int64_t *bytes);
 

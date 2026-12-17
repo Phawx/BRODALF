@@ -5689,7 +5689,7 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0;
+            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
     int all_full = done > 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
@@ -5699,6 +5699,7 @@ static bd_status run_backup_many(job *j)
         j->many_copied[i] = bs[i].files_copied;
         no_catalog += bs[i].catalog_copy_failed;
         no_list += bs[i].newest_list_failed;
+        if (bs[i].stars_lost > stars_lost) stars_lost = bs[i].stars_lost;
         damaged |= bs[i].catalog_damaged;
         copied += bs[i].files_copied;
         bytes += bs[i].bytes_copied;
@@ -5737,6 +5738,14 @@ static bd_status run_backup_many(job *j)
                                   L"misses this backup. Back up to it again to put one there."), name);
             post_text(WM_APP_LOG, line);
         }
+        if (bs[i].stars_lost) {
+            swprintf(line, 700, TN(bs[i].stars_lost, L"%ls: %lld star matches nothing now, so its files did not go there. See Starred "
+                                                     L"files and extra places.",
+                                   L"%ls: %lld stars match nothing now, so their files did not go there. See Starred files and "
+                                   L"extra places."),
+                     name, (long long)bs[i].stars_lost);
+            post_text(WM_APP_LOG, line);
+        }
         if (bs[i].files_over_limit) {
             /* A note, not a problem: the limit is the user's own (critique 0.21.0, 4). */
             over_limit_note(bs[i].files_over_limit, bs[i].bytes_over_limit, bs[i].limit_bytes, name, line, 700);
@@ -5767,6 +5776,7 @@ static bd_status run_backup_many(job *j)
     int64_t room_problems = no_room;
     if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
     j->n_problems = j->n_tell = failed + room_problems + no_catalog + no_list;
+    j->n_problems += stars_lost; /* U164 */
     if (damaged)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
@@ -6148,11 +6158,19 @@ static DWORD WINAPI worker(LPVOID arg)
                 over_limit_note(bs.files_over_limit, bs.bytes_over_limit, bs.limit_bytes, pname, note, 1400);
                 say(j, L"%ls", note);
             }
+            /* A star that matches nothing sends nothing here: a problem,
+             * not "done" (U164). */
+            if (bs.stars_lost)
+                say(j, TN(bs.stars_lost, L" %lld star matches nothing now, so its files did not come here: see Starred files and "
+                                         L"extra places.",
+                          L" %lld stars match nothing now, so their files did not come here: see Starred files and extra places."),
+                    (long long)bs.stars_lost);
             /* Starred files over an extra place's limit are no problem: the
              * limit is yours (critique 0.21.0, 4). */
             int64_t room_problems = bs.files_no_room;
             if (j->short_after >= 0 && j->short_after < room_problems) room_problems = j->short_after;
             j->n_problems = bs.files_failed + room_problems + bs.catalog_copy_failed + bs.newest_list_failed + bs.files_unread;
+            j->n_problems += bs.stars_lost; /* U164 */
             j->n_tell = bs.files_failed + bs.catalog_copy_failed + bs.newest_list_failed;
         }
         break;
@@ -10418,6 +10436,15 @@ static void drive_form(HWND lv, const drive_snap *d)
                     kv_row(lv, KV_FACT, T(L"Starred files"), TN(pst.starred_files, L"%lld of %lld there as it is now (%ls)",
                                                                  L"%lld of %lld there as they are now (%ls)"),
                            (long long)pst.have_files, (long long)pst.starred_files, a);
+                int64_t lost = 0;
+                if (g_cat && !g_busy) bd_list_stars_lost(g_cat, NULL, NULL, &lost);
+                if (lost > 0) /* U164 */
+                    kv_row(lv, KV_FACT, T(L"Starred, but gone"),
+                           TN(lost, L"%lld star matches nothing now, so its files do not come here: renamed or moved? See "
+                                    L"Starred files and extra places.",
+                              L"%lld stars match nothing now, so their files do not come here: renamed or moved? See "
+                              L"Starred files and extra places."),
+                           (long long)lost);
                 int64_t left = ms.files_current - pst.have_files, left_b = ms.bytes_current - pst.have_bytes;
                 if (left > 0) {
                     format_bytes(left_b > 0 ? left_b : 0, a, 64);
@@ -23962,7 +23989,10 @@ static int star_row_cb(void *ctx, const bd_mark_info *m)
     format_bytes(m->bytes, size, 64);
     format_time_ms(m->added_ms, when, 64);
     const wchar_t *cells[] = {what, src ? src : L"", files, size, when,
-                              m->found ? L"" : T(L"Not in the last scan: renamed, moved or deleted?")};
+                              /* What to do about it, too (U164). */
+                              m->found ? L""
+                                       : T(L"Nothing is here now, so it goes to no extra place. Renamed or moved? Star it where it is "
+                                           L"now, or unstar it.")};
     lv_row(f->lv, cells, 6);
     free(src);
     return 0;
@@ -23995,8 +24025,9 @@ static void fill_starred(void)
         bd_list_stars(g_cat, star_row_cb, &f);
         if (keep.rel) sel = row_of(g_star_rows, g_star_nrows, keep.source_id, keep.rel);
 
-        int64_t files = 0, bytes = 0;
+        int64_t files = 0, bytes = 0, lost = 0;
         bd_starred_totals(g_cat, &files, &bytes);
+        bd_list_stars_lost(g_cat, NULL, NULL, &lost); /* stars that match nothing now (U164) */
         wchar_t size[64], label[400];
         format_bytes(bytes, size, 64);
         drive_list dl = load_drives();
@@ -24015,6 +24046,7 @@ static void fill_starred(void)
             else wcscpy(limit, T(L"No limit"));
             format_bytes(ps.have_bytes, a, 64);
             if (ps.starred_files > 0) swprintf(there, 96, T(L"%lld of %lld (%ls)"), (long long)ps.have_files, (long long)ps.starred_files, a);
+            else if (lost > 0) swprintf(there, 96, L"%ls", T(L"None: what you starred is gone")); /* U164 */
             else wcscpy(there, T(L"No starred files")); /* U81 */
             /* waiting_files leaves out the files over the limit already
              * (critique 0.21.0, 1). */
@@ -24056,6 +24088,15 @@ static void fill_starred(void)
         else /* no "0 starred files (0 bytes)" (critique 0.23.0, U81) */
             swprintf(label, 400, T(L"Extra places: a second, secondary backup of the files you star; no file is starred yet%ls"),
                      g_place_n ? L"" : T(L". No extra place yet: Add an extra place... sets one up."));
+        if (lost > 0) {
+            /* Not "done": a star matches nothing, and its note says what to
+             * do (U164). */
+            size_t len = wcslen(label);
+            swprintf(label + len, 400 - len,
+                     TN(lost, L" %lld star matches nothing now, so its files go to no extra place: see its note above.",
+                        L" %lld stars match nothing now, so their files go to no extra place: see their notes above."),
+                     (long long)lost);
+        }
         int changed = 0;
         set_text_if(ID_PLACE_LABEL, label, &changed);
         if (changed) layout_pages();

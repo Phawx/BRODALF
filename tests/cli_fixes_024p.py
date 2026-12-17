@@ -154,6 +154,56 @@ if want("U205"):
     expect(0, "u205-top: unplugged waits", "scan", cat, env=V, hw=True, out="waits for its disk")
 
 
+# ---- U164: a star that matches nothing, in places and the backup -----------
+if want("U164"):
+    base = os.path.join(WORK, "u164")
+    src = os.path.join(base, "R")
+    write(os.path.join(src, "Taxes", "t.txt"), "t")
+    write(os.path.join(src, "Taxes", "t2.txt"), "t2")
+    write(os.path.join(src, "other.txt"), "o")
+    place = os.path.join(base, "place")
+    os.makedirs(place)
+    cat = os.path.join(base, "c.brodalf")
+    expect(0, "U164: new", "new", cat, src)
+    expect(0, "U164: scan", "scan", cat)
+    expect(0, "U164: star", "star", cat, "R", "Taxes")
+    expect(0, "U164: place", "place", cat, place, "Cloud folder on this PC")
+    expect(0, "U164: backup to the place", "backup", cat, place)
+    expect(0, "U164: places, all there", "places", cat, out="2 of 2 starred files", no_out="not here")
+    # Its files moved to two folders: no one place for the star to follow.
+    for f, d in (("t.txt", "A"), ("t2.txt", "B")):
+        os.makedirs(os.path.join(src, d))
+        os.rename(os.path.join(src, "Taxes", f), os.path.join(src, d, f))
+    os.rmdir(os.path.join(src, "Taxes"))
+    expect(2, "U164: scan", "scan", cat, out="R/Taxes is starred, but nothing is there now")
+    expect(0, "U164: places names the lost star", "places", cat,
+           out=["not here: R/Taxes is starred, but nothing is there now", "star", "unstar"])
+    o, _ = expect(0, "U164: places --json", "places", cat, "--json")
+    try:
+        if json.loads(o)[0].get("stars_lost") != [{"root": "R", "path": "Taxes"}]:
+            bad("U164: places --json stars_lost: " + o)
+    except (ValueError, IndexError):
+        bad("U164: places --json: " + o)
+    expect(2, "U164: backup to the place names it", "backup", cat, place,
+           any_="R/Taxes is starred, but nothing is there now")
+    expect(2, "U164: backup --scan to the place names it", "backup", cat, place, "--scan",
+           any_="R/Taxes is starred, but nothing is there now")
+    # A backup to a drive is not about stars.
+    red = os.path.join(base, "Red")
+    os.makedirs(red)
+    expect(0, "U164: drive", "drive", cat, red, "Red")
+    expect(0, "U164: backup to a drive", "backup", cat, red, no_any="is starred")
+    # Starred where they are now and the old star taken off: nothing said.
+    expect(0, "U164: star A", "star", cat, "R", "A")
+    expect(0, "U164: unstar Taxes", "unstar", cat, "R", "Taxes")
+    expect(0, "U164: places after", "places", cat, no_out="not here")
+    expect(0, "U164: backup after", "backup", cat, place, no_any="is starred, but")
+    # A starred folder renamed: the star follows it, nothing is lost.
+    os.rename(os.path.join(src, "A"), os.path.join(src, "A-2025"))
+    expect(0, "U164: scan after a rename", "scan", cat, no_out="nothing is there now")
+    expect(0, "U164: places after a rename", "places", cat, no_out="not here")
+
+
 if failures:
     print("%d check(s) failed" % len(failures))
     sys.exit(1)

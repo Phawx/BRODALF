@@ -6372,6 +6372,24 @@ static int print_mark(void *ctx, const bd_mark_info *m)
 
 typedef struct { bd_catalog *cat; int shown; } places_ctx;
 
+/* A star that matches nothing now, under each extra place (U164). */
+static int print_star_lost(void *ctx, const bd_mark_info *m)
+{
+    (void)ctx;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", m->source_name);
+        j_str("path", m->rel_path);
+        J_END();
+        return 0;
+    }
+    printf("  not here: %s/%s is starred, but nothing is there now, so nothing of it comes here; if it was\n"
+           "            renamed or moved, star it where it is now (brodalf-cli star %s %s <its path now>),\n"
+           "            or else unstar it\n",
+           m->source_name, m->rel_path, sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(m->source_name));
+    return 0;
+}
+
 static int print_place(void *ctx, const bd_media_info *m)
 {
     places_ctx *pc = ctx;
@@ -6399,6 +6417,9 @@ static int print_place(void *ctx, const bd_media_info *m)
         j_int("no_room_bytes", st.no_room_bytes);
         j_int("free_bytes", st.free_bytes);
         j_int("kept_free_bytes", st.keep_free_bytes);
+        J_ARR("stars_lost");
+        bd_list_stars_lost(pc->cat, print_star_lost, NULL, NULL);
+        J_END_ARR();
         J_END();
         return 0;
     }
@@ -6421,6 +6442,7 @@ static int print_place(void *ctx, const bd_media_info *m)
     }
     printf("  starred:  %lld of %s there as %s now\n", (long long)st.have_files,
            count_of(st.starred_files, "starred file is", "starred files are"), st.starred_files == 1 ? "it is" : "they are");
+    bd_list_stars_lost(pc->cat, print_star_lost, NULL, NULL);
     if (st.waiting_files) {
         human_bytes(st.waiting_bytes, a, sizeof(a));
         printf("  waiting:  %lld file%s (%s) go there at its next backup\n", (long long)st.waiting_files,
@@ -6721,7 +6743,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
 static int backup_problems(const bd_backup_stats *bs)
 {
     return bs->files_failed > 0 || bs->files_no_room > 0 || bs->files_need_passphrase > 0 || bs->catalog_copy_failed ||
-           bs->newest_list_failed || bs->files_unread > 0;
+           bs->newest_list_failed || bs->files_unread > 0 || bs->stars_lost > 0;
 }
 
 /* Roots left out that are a problem to look at: not those set to wait for

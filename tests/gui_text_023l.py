@@ -103,6 +103,12 @@ has(main, 'wcscpy(there, T(L"No starred files"));', "the extra places list", "U8
 has(main, 'if (ps.starred_files > 0) /* none: said below (U81) */', "the Next backup tab", "U81")
 has(main, 'if (pst.starred_files == 0) kv_row(lv, KV_FACT, T(L"Starred files")', "the place details", "U81")
 
+# U88: a restore that leaves files alone logs its count once, in the job's
+# own summary, not the engine's line too.
+has(body("job_log"), 'alone_tail[] = " left alone because something else was already there";', "job_log", "U88")
+has(body("job_log"), "!strcmp(message + ml - al, alone_tail)) return;", "job_log", "U88")
+has(main, 'L" %lld files left alone because another file was already there: nothing was overwritten."', "the restore's summary", "U88")
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

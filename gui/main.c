@@ -4850,6 +4850,11 @@ static void job_log(void *ctx, const char *message)
      * name, and it is no problem (full pass 0.23.0, U88). */
     static const char passed_line[] = "the drive passed the test: all ";
     if (!strncmp(message, passed_line, sizeof(passed_line) - 1)) return;
+    /* A restore's count of files left alone: the job's own summary says it
+     * (full pass 0.23.0, U88); each file's own line stays. */
+    static const char alone_tail[] = " left alone because something else was already there";
+    size_t ml = strlen(message), al = sizeof(alone_tail) - 1;
+    if (ml > al && message[0] >= '0' && message[0] <= '9' && !strcmp(message + ml - al, alone_tail)) return;
     j->problems++;
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */

@@ -4545,12 +4545,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p has a second name (a hard link): a save would give each name a database of its own. Copy it to a file of "
      "its own and open that one; nothing was changed",
      N_(L"%ls has a second name (a hard link): a save would give each name a database of its own. Copy it to a file "
-        L"of its own and open that one. Nothing was changed.")},
+        L"of its own and open that one. Nothing was changed."), 0},
     {"%p is the database or one of its own files: give the file list another name",
-     N_(L"%ls is the database or one of its own files. Give the file list another name.")},
-    {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name.")},
+     N_(L"%ls is the database or one of its own files. Give the file list another name."), 0},
+    {"%p is a folder: give the file list a file name", N_(L"%ls is a folder. Give the file list a file name."), 0},
     {"%p is already there: give another file name (nothing was written)",
-     N_(L"%ls is already there. Give another file name. Nothing was written.")},
+     N_(L"%ls is already there. Give another file name. Nothing was written."), 0},
     {"the disk did not confirm that %p was written, so it was removed",
      N_(L"The disk did not confirm that %ls was written, so it was removed.")},
     {"the disk did not confirm that %p was written", N_(L"The disk did not confirm that %ls was written.")},

@@ -1275,6 +1275,44 @@ static void test_room_for_copies(void)
     CHECK(bd_room_for_copies(10 * mb, 512 * mb, 30 * mb, &left) == BD_ROOM_NO_FILES && left == 0);
 }
 
+/* Names typed in either Unicode form compare equal beyond the Latin letters:
+ * Vietnamese stacked marks, Greek, Cyrillic, kana, Hangul, and marks typed
+ * in another order (critique 0.23.0, U51). */
+static void test_nfd_scripts(void)
+{
+    static const char *const same[][2] = {
+        {"Ti\xE1\xBA\xBFng Vi\xE1\xBB\x87t", "Tie\xCC\x82\xCC\x81ng Vie\xCC\xA3\xCC\x82t"}, /* Tiếng Việt */
+        {"Vi\xE1\xBB\x87t", "Vie\xCC\x82\xCC\xA3t"},       /* the marks of ệ typed the other way round */
+        {"\xCE\x86\xCE\xB8\xCE\xAE\xCE\xBD\xCE\xB1", "\xCE\x91\xCC\x81\xCE\xB8\xCE\xB7\xCC\x81\xCE\xBD\xCE\xB1"}, /* Αθήνα */
+        {"\xE1\xBC\x84", "\xCE\xB1\xCC\x93\xCC\x81"},       /* ἄ */
+        {"\xD0\x99\xD1\x91\xD0\xB6", "\xD0\x98\xCC\x86\xD0\xB5\xCC\x88\xD0\xB6"}, /* Йёж */
+        {"\xE3\x81\x8C\xE3\x83\x91", "\xE3\x81\x8B\xE3\x82\x99\xE3\x83\x8F\xE3\x82\x9A"}, /* がパ */
+        {"\xED\x95\x9C\xEA\xB8\x80", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF"}, /* 한글 */
+        {"\xEA\xB0\x80", "\xE1\x84\x80\xE1\x85\xA1"},      /* 가, no last letter */
+    };
+    begin("nfd_scripts");
+    for (size_t i = 0; i < sizeof(same) / sizeof(same[0]); i++) {
+        if (!bd_same_name(same[i][0], same[i][1])) {
+            fprintf(stderr, "  not the same name: case %d\n", (int)i);
+            failures++;
+        }
+    }
+    CHECK(!bd_same_name("\xEA\xB0\x80", "\xEA\xB0\x81")); /* 가 and 각 differ */
+    CHECK(!bd_same_name("Viet", "Vi\xE1\xBB\x87t"));
+    /* Bytes that are not UTF-8 are kept as they are. */
+    char *k = bd_nfd("a\xFF\xC3" "b\xF0\x9F\x98\x80");
+    CHECK(k && strcmp(k, "a\xFF\xC3" "b\xF0\x9F\x98\x80") == 0);
+    free(k);
+    CHECK(bd_combining_class(0x0301) == 230 && bd_combining_class(0x0323) == 220 && bd_combining_class('a') == 0);
+    /* A skip rule typed one way leaves out a name written the other way;
+     * ? takes a whole syllable or accented letter. */
+    CHECK(bd_skip_match("\xED\x95\x9C\xEA\xB8\x80*", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+    CHECK(bd_skip_match("??.txt", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+    CHECK(bd_skip_match("Vi?t*", "Vie\xCC\x82\xCC\xA3t Nam", 0));
+    CHECK(bd_skip_match("\xD0\x99*", "\xD0\x98\xCC\x86\xD0\xBE\xD0\xB3\xD0\xB0", 0));
+    CHECK(!bd_skip_match("?.txt", "\xE1\x84\x92\xE1\x85\xA1\xE1\x86\xAB\xE1\x84\x80\xE1\x85\xB3\xE1\x86\xAF.txt", 0));
+}
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -1309,6 +1347,7 @@ int main(int argc, char **argv)
     test_walk_error();
     test_walk_error_disk_top();
     test_stale_work_files();
+    test_nfd_scripts();
 
     remove_tree(top);
     CHECK(!exists(top));

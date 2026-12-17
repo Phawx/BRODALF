@@ -1245,16 +1245,27 @@ static int lower_c(int c)
     return c >= 'A' && c <= 'Z' ? c + 32 : c;
 }
 
+/* The code point s starts with if it is a combining mark or the vowel or
+ * last letter of a Hangul syllable, written decomposed (bd_nfd); else 0. */
+static unsigned joining_cp(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    unsigned cp;
+    if (p[0] >= 0xC2 && p[0] < 0xE0 && (p[1] & 0xC0) == 0x80) cp = ((unsigned)(p[0] & 0x1F) << 6) | (p[1] & 0x3F);
+    else if (p[0] >= 0xE0 && p[0] < 0xF0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80)
+        cp = ((unsigned)(p[0] & 0x0F) << 12) | ((unsigned)(p[1] & 0x3F) << 6) | (p[2] & 0x3F);
+    else return 0;
+    return bd_combining_class(cp) || (cp >= 0x1160 && cp <= 0x11FF) ? cp : 0;
+}
+
 /* The character after the one s starts (UTF-8), with the combining marks
- * (U+0300..U+036F) after it, so that ? takes an accented letter whole
+ * after it, so that ? takes an accented letter or a Hangul syllable whole
  * however it is written (bd_nfd). */
 static const char *next_char(const char *s)
 {
     s++;
     while ((*s & 0xC0) == 0x80) s++;
-    while (((unsigned char)s[0] == 0xCC && ((unsigned char)s[1] & 0xC0) == 0x80) ||
-           ((unsigned char)s[0] == 0xCD && (unsigned char)s[1] >= 0x80 && (unsigned char)s[1] <= 0xAF))
-        s += 2;
+    for (unsigned cp; (cp = joining_cp(s)) != 0;) s += cp < 0x800 ? 2 : 3;
     return s;
 }
 

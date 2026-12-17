@@ -419,6 +419,12 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023b.py
                              $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
                              ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023b)
+            # Family H of the 0.23.0 full pass: the window app's views, as
+            # the engine gives them (the window app's side was checked under Wine).
+            add_test(NAME cli_fixes_023h
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023h.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023h)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

@@ -4169,6 +4169,7 @@ static const char *marker(bd_node_state s)
     case BD_STATE_PARTIAL: return " + ";
     case BD_STATE_OFFLINE: return " . ";
     case BD_STATE_NO_COPY: return " . ";
+    case BD_STATE_PLACE_ONLY: return " . ";
     case BD_STATE_BAD: return " ! ";
     case BD_STATE_DELETED: return " x ";
     }

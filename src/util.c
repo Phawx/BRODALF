@@ -474,6 +474,7 @@ const char *bd_node_state_name(bd_node_state s)
     case BD_STATE_BAD: return "copy missing or damaged";
     case BD_STATE_DELETED: return "deleted from source";
     case BD_STATE_PARTIAL: return "partly available";
+    case BD_STATE_PLACE_ONLY: return "only in an extra place, no drive has it";
     }
     return "unknown";
 }

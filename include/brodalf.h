@@ -1908,7 +1908,11 @@ typedef enum {
     BD_STATE_NO_COPY,          /* never backed up */
     BD_STATE_BAD,              /* the copy on connected storage is missing or damaged */
     BD_STATE_DELETED,          /* gone from the source folder, copies still tracked */
-    BD_STATE_PARTIAL           /* folders only: some files inside are available */
+    BD_STATE_PARTIAL,          /* folders only: some files inside are available */
+    /* No drive holds a copy of the current version (nor, with no copy of
+     * it, of any version); an extra place does. Copies there never count
+     * (critique 0.23.0, U42). Folders: no file inside is on a drive. */
+    BD_STATE_PLACE_ONLY
 } bd_node_state;
 
 const char *bd_node_state_name(bd_node_state state);
@@ -1917,7 +1921,7 @@ typedef struct {
     int64_t source_id;
     const char *name;
     const char *path;
-    bd_node_state state;     /* AVAILABLE, PARTIAL, OFFLINE or NO_COPY, as for folders */
+    bd_node_state state;     /* AVAILABLE, PARTIAL, AVAILABLE_OLDER, OFFLINE, PLACE_ONLY or NO_COPY, as for folders */
     int64_t files_total;     /* live files in the source */
     int64_t files_available;
     const char *offline_media_label; /* OFFLINE: a drive to plug in */
@@ -1948,7 +1952,8 @@ typedef struct {
     const char *name;
     const char *rel_path;
     int64_t size;
-    bd_node_state state;     /* folders: AVAILABLE, PARTIAL, OFFLINE or NO_COPY from the files inside */
+    bd_node_state state;     /* folders: AVAILABLE, PARTIAL, AVAILABLE_OLDER (no file inside on a plugged-in
+                                drive, some with an older version there), OFFLINE, PLACE_ONLY or NO_COPY */
     int version_no;          /* 1-based number of the current version */
     int version_count;
     int64_t files_total;     /* folders only: live files inside, at any depth */
@@ -2186,6 +2191,7 @@ typedef struct {
     const char *drives;      /* names of the drives holding a good copy, ", " between them; "" if none.
                                 Drives marked lost or broken are left out: nothing comes back from them */
     int connected;           /* one of them is plugged in */
+    const char *drives_plugged; /* those of them plugged in now, the same way; "" if none */
     int backed_up;           /* its last version has a good copy on a drive that counts */
     int acknowledged;        /* the user has seen it (bd_deleted_ack) */
     /* When no drive holds its last version (drives ""): the drives holding

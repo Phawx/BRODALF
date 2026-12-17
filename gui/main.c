@@ -14936,6 +14936,23 @@ static wchar_t *skip_text_for_edit(const char *list)
 /* The list being edited: 0 the one for every backup root, else one root's own. */
 static int64_t g_skip_source;
 static wchar_t g_skip_root_name[300];
+/* The list as the dialog showed it: Save with nothing changed is Cancel
+ * (full pass 0.23.0, U235). */
+static wchar_t *g_skip_shown;
+
+/* Are two texts of the edit box the same, line ends aside? */
+static int skip_same_text(const wchar_t *a, const wchar_t *b)
+{
+    if (!a || !b) return 0;
+    for (;;) {
+        while (*a == L'\r') a++;
+        while (*b == L'\r') b++;
+        if (*a != *b) return 0;
+        if (!*a) return 1;
+        a++;
+        b++;
+    }
+}
 
 static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -14947,7 +14964,8 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         char *list = g_skip_source ? bd_source_skip_get(g_cat, g_skip_source) : bd_skip_list_get(g_cat);
         wchar_t *w = skip_text_for_edit(list ? list : "");
         SetDlgItemTextW(dlg, IDC_SKIP_EDIT, w);
-        free(w);
+        free(g_skip_shown);
+        g_skip_shown = w;
         free(list);
         if (g_skip_source) {
             wchar_t title[400], text[900];
@@ -14981,6 +14999,12 @@ static INT_PTR CALLBACK skip_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             wchar_t *w = calloc((size_t)n + 1, sizeof(wchar_t));
             if (!w) return TRUE;
             GetDlgItemTextW(dlg, IDC_SKIP_EDIT, w, n + 1);
+            /* Nothing changed: nothing to save, and no scan (U235). */
+            if (skip_same_text(w, g_skip_shown)) {
+                free(w);
+                EndDialog(dlg, IDCANCEL);
+                return TRUE;
+            }
             char *u = narrow(w);
             free(w);
             if (u) {
@@ -15011,7 +15035,10 @@ static void cmd_skip(int64_t source_id, const wchar_t *root_name)
 {
     g_skip_source = source_id;
     swprintf(g_skip_root_name, 300, L"%ls", root_name ? root_name : L"");
-    if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SKIP), g_main, skip_proc) == IDOK) {
+    INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_SKIP), g_main, skip_proc);
+    free(g_skip_shown);
+    g_skip_shown = NULL;
+    if (r == IDOK) {
         log_append(T(L"The skip list changed. Scanning your backup roots again."));
         enqueue(new_job(JOB_SCAN));
     }

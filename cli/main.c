@@ -7713,6 +7713,14 @@ static int run(int argc, char **argv)
         } else if (remove) {
             printf(removed == 1 ? "Removed %lld half-written file from the drive.\n" : "Removed %lld half-written files from the drive.\n",
                    (long long)removed);
+            /* Those written to in the last minutes stay: a copy may still
+             * be writing them (critique 0.23.0, U08). */
+            int64_t left = 0;
+            if (removed < n && bd_media_leftovers(cat, media_id, &left, NULL) == BD_OK && left > 0)
+                printf(left == 1 ? "%lld more was written to in the last minutes, so it stays for now: a copy may still be writing it.\n"
+                                 : "%lld more were written to in the last minutes, so they stay for now: a copy may still be writing "
+                                   "them.\n",
+                       (long long)left);
         } else {
             /* On a drive that needs a check (said as it was connected),
              * they stay until it is checked. */

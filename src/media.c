@@ -2309,13 +2309,27 @@ static int leftover_cb(void *ctx, const char *rel, const bd_stat_t *st)
     return 0;
 }
 
-static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n, int64_t *bytes)
+/* Which half-written files count: those last written before before_ms.
+ * Holding the database's lock, no other job of it can be writing one now,
+ * so the young ones are reported too, and a backup short of room clears
+ * them (critique 0.23.0, U08); a removal asked for leaves those written in
+ * the last minutes. Opened read-only, beside the one holding the lock,
+ * only those over an hour old count. */
+#define LEFT_ALL 0
+#define LEFT_QUIET 1
+static int64_t left_before_ms(const bd_catalog *cat, int which)
+{
+    if (cat->read_only) return bd_now_ms() - 3600 * 1000;
+    return which == LEFT_QUIET ? bd_now_ms() - 120 * 1000 : bd_now_ms() + 1000;
+}
+
+static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t before_ms, int64_t *n, int64_t *bytes)
 {
     *n = *bytes = 0;
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
     if (dir) {
-        leftover_walk w = {dir, 0, 0, (bd_now_ms() - 3600 * 1000) * 1000000, remove, media_id, NULL, NULL, NULL, 0};
+        leftover_walk w = {dir, 0, 0, before_ms * 1000000, remove, media_id, NULL, NULL, NULL, 0};
         int ok = sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &w.claimed,
                                     NULL) == SQLITE_OK;
         if (ok && !(w.folds = bd_copy_folds_new(cat, media_id, 0))) ok = 0;
@@ -2332,11 +2346,16 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t *n,
     free(root);
 }
 
+void bd_media_leftovers_clear(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes)
+{
+    leftovers(cat, media_id, 1, left_before_ms(cat, LEFT_ALL), n, bytes);
+}
+
 bd_status bd_media_leftovers(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes)
 {
     int64_t cn = 0, cb = 0;
     if (!bd_media_present(cat, media_id)) return bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not connected");
-    leftovers(cat, media_id, 0, &cn, &cb);
+    leftovers(cat, media_id, 0, left_before_ms(cat, LEFT_ALL), &cn, &cb);
     if (n) *n = cn;
     if (bytes) *bytes = cb;
     return BD_OK;
@@ -2351,7 +2370,7 @@ bd_status bd_media_remove_leftovers(bd_catalog *cat, int64_t media_id, int64_t *
      * copy it was being renamed to: removing it would spoil that copy. */
     if (bd_media_needs_check(cat, media_id) == 1)
         return bd_fail(cat, BD_ERR_INVALID, "nothing was removed: " BD_WHY_NEEDS_CHECK);
-    leftovers(cat, media_id, 1, &n, &bytes);
+    leftovers(cat, media_id, 1, left_before_ms(cat, LEFT_QUIET), &n, &bytes);
     if (removed) *removed = n;
     return BD_OK;
 }
@@ -2477,7 +2496,7 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(nr.path);
     free(dir);
     free(root);
-    leftovers(cat, media_id, 0, &stats->leftovers, &stats->leftover_bytes);
+    leftovers(cat, media_id, 0, left_before_ms(cat, LEFT_ALL), &stats->leftovers, &stats->leftover_bytes);
     if (stats->leftovers && bd_media_needs_check(cat, media_id) == 1)
         bd_logf(log, log_ctx,
                 "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they stay until the drive "

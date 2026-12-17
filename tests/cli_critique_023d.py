@@ -424,6 +424,28 @@ if want("U78"):
     if os.path.isdir(d78 + "-away"):
         os.rename(d78 + "-away", d78)
 
+# ---- U08: a half-written copy left by a kill is found, and makes room -----------------
+def temps_in(d):
+    return [os.path.join(r, f) for r, _, fs in os.walk(d) for f in fs if f.endswith(".brodalf-tmp")]
+
+
+if want("U08"):
+    src08, c08, (d08,) = new_db("u08", drives=("Owl",), n=3)
+    with open(os.path.join(src08, "docs", "big.bin"), "wb") as f:
+        f.write(os.urandom(3 << 20))
+    expect(0, "U08: scan", "scan", c08)
+    killed("U08: backup killed as big.bin takes its name", "docs/big.bin", "backup", c08, "Owl")
+    if not temps_in(d08):
+        bad("U08: the kill left no half-written file")
+    o, e = expect(0, "U08: leftovers finds the young one", "leftovers", c08, "Owl", any_="1 half-written file")
+    # As if the half-written file took the room: 1 MB free, and big.bin is 3 MB.
+    o, e = expect(0, "U08: back up again", "backup", c08, "Owl", env={"BRODALF_TEST_FREE": str(1 << 20)},
+                  any_="half-written", no_any="did not fit")
+    if temps_in(d08):
+        bad("U08: a half-written file is still on the drive: %s" % temps_in(d08))
+    if not any(f.endswith("big.bin") for _, _, fs in os.walk(d08) for f in fs):
+        bad("U08: big.bin was not copied\n%s%s" % (o, e))
+
 # ---- end ---------------------------------------------------------------------------
 if failures:
     print("%d failure(s)" % len(failures))

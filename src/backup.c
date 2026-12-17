@@ -1891,6 +1891,7 @@ typedef struct {
     int too_big_said;
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
     int no_room;         /* at the start its free space was no more than what is kept free on it: nothing fits */
+    int left_cleared;    /* its half-written files from copies that stopped were looked for, as room ran short (U08) */
 } backup_dest;
 
 /* Why the database could not be copied to a drive, when it was the
@@ -2082,6 +2083,35 @@ static void dest_flush(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, voi
     }
     d->ng = 0;
     d->group_bytes = 0;
+}
+
+/* The drive is short of room: half-written files of copies that stopped
+ * there before (an unplug, a kill) may hold it. Once a backup, with none
+ * of this backup's copies waiting there, they are removed and the room
+ * read again (critique 0.23.0, U08). Only BRODALF's own temp files, as
+ * leftovers removes them (owner's answer 67). 1 if room was made. */
+static int room_from_leftovers(backup_sql *sq, backup_dest *d, int n, bd_log_fn log, void *log_ctx)
+{
+    bd_catalog *cat = sq->cat;
+    if (d->left_cleared || d->gone) return 0;
+    d->left_cleared = 1;
+    if (bd_media_needs_check(cat, d->media_id) == 1) return 0;
+    if (d->ng || d->found.n) dest_flush(sq, d, n, log, log_ctx);
+    if (d->gone) return 0;
+    int64_t nrem = 0, bytes = 0;
+    bd_media_leftovers_clear(cat, d->media_id, &nrem, &bytes);
+    if (nrem <= 0) return 0;
+    if (n > 1)
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from \"%s\" (%lld bytes), to make room",
+                (long long)nrem, d->label, (long long)bytes);
+    else
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from the drive (%lld bytes), to make room",
+                (long long)nrem, (long long)bytes);
+    int64_t total = 0, freeb = 0;
+    if (bd_test_free_bytes >= 0) d->space_free += bytes;
+    else if (d->store->ops->space(d->store, &total, &freeb) == 0) d->space_free = freeb;
+    if (d->space_free > d->reserve) d->no_room = 0;
+    return 1;
 }
 
 static void dest_close(backup_dest *d)
@@ -2434,7 +2464,12 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             int fits_one = 0;
             for (int k = 0; k < n && !fits_one; k++) {
                 int sealed = dests[k].encrypted || it->encrypt;
-                if (want[k]) fits_one = dest_fit(&dests[k], copy_need(it, sealed), copy_room(&dests[k], it, sealed)) == FITS;
+                if (!want[k]) continue;
+                int fit = dest_fit(&dests[k], copy_need(it, sealed), copy_room(&dests[k], it, sealed));
+                if (fit == DRIVE_FULL && !dests[k].store->disk_full && room_from_leftovers(&sql, &dests[k], n, log, log_ctx))
+                    fit = dest_fit(&dests[k], copy_need(it, sealed), copy_room(&dests[k], it, sealed));
+                if (dests[k].gone) gone = 1;
+                fits_one = fit == FITS;
             }
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);

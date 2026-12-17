@@ -3787,6 +3787,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "its disk in, then back up again",
      N_(L"The folder of backup root %ls, %ls, is not there now (was its disk unplugged?), so its files were not backed up. Plug its "
         L"disk in, then back up again.")},
+    {"removed %n half-written files of copies that stopped from \"%s\" (%n bytes), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from %ls (%ls bytes), to make room.")},
+    {"removed %n half-written files of copies that stopped from the drive (%n bytes), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from the drive (%ls bytes), to make room.")},
     {"source file missing, scan again: %p", N_(L"Gone from its folder while backing up; scan again: %ls")},
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
     {"the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %p",
@@ -14109,6 +14113,15 @@ static void offer_leftovers(job *j)
         swprintf(line, 300, TN(removed, L"Removed %lld half-written file from the drive.", L"Removed %lld half-written files from the drive."),
                  (long long)removed);
         log_append(line);
+        /* Those written to in the last minutes stay (critique 0.23.0, U08). */
+        int64_t left = 0;
+        if (removed < j->leftovers && bd_media_leftovers(g_cat, j->media_id, &left, NULL) == BD_OK && left > 0) {
+            swprintf(line, 300,
+                     TN(left, L"%lld more was written to in the last minutes, so it stays for now: a copy may still be writing it.",
+                        L"%lld more were written to in the last minutes, so they stay for now: a copy may still be writing them."),
+                     (long long)left);
+            log_append(line);
+        }
     }
 }
 

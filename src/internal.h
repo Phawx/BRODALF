@@ -303,6 +303,11 @@ int bd_needs_check(const char *path);
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */
 int bd_remove_left(const char *path);
+/* Remove the half-written files of copies that stopped from a drive's
+ * folder, young ones too (bd_media_remove_leftovers without its checks):
+ * for a backup that finds the drive short of room, with none of its own
+ * copies waiting there (critique 0.23.0, U08). */
+void bd_media_leftovers_clear(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
 /* A temp file of Brodalf's own for path, made new: the first of
  * path.brodalf-tmp, path.1.brodalf-tmp, ... not already there (what is
  * there is left as it is). *tmp_out gets its name; NULL when none could be

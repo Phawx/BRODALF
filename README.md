@@ -1000,8 +1000,11 @@ files and which cloud files changed on another device, so `need`,
 `at-risk` and `status` count as the scan did, in a later command too. So is
 which files another program kept writing while a backup copied them. Ctrl+C stops a long one
 between files and keeps what it finished. `--json` prints a command's result
-as JSON; when a command fails, the object holds `"error"` with the exit
-code, the kind of failure (such as `wrong_passphrase`) and the message.
+as one JSON value: a list (an array) for a command that lists things, like
+`roots` or `drives`, and an object for the others. When a command fails, it
+prints an object holding `"error"` with the exit code, the kind of failure
+(such as `wrong_passphrase`) and the message. A question the command asks
+at a terminal is not part of that message, and no answer (Ctrl+D) is a no.
 In JSON, the drives holding a file (`search`, `deleted`) are a list of
 names.
 

@@ -336,6 +336,75 @@ if want("U123"):
         bad("U123: test data gone said twice\n" + o + e)
     HW.clear()
 
+# ---- U56: a folder holding several roots names them all ----------------------------------------
+if want("U56"):
+    base = os.path.join(WORK, "u56")
+    home = folder(base, "home")
+    for n in ("Documents", "Pictures", "Music"):
+        write(os.path.join(home, n, "a.txt"), "x" * 100)
+    db = os.path.join(base, "c.brodalf")
+    expect(0, "U56: new", "new", db, os.path.join(home, "Documents"))
+    expect(0, "U56: add Pictures", "add", db, os.path.join(home, "Pictures"))
+    expect(0, "U56: add Music", "add", db, os.path.join(home, "Music"))
+    expect(1, "U56: add the folder holding them", "add", db, home, err=["Documents", "Pictures", "Music", "--take-in"])
+
+# ---- U57: JSON is one value as the help says; no prompt text in the error; no answer is said --------
+if want("U57"):
+    import json, pty, select
+    db, base = fresh("u57")
+    d = folder(base, "d")
+    disks(d)
+    expect(0, "U57: drive", "drive", db, d, "One")
+    o, e = expect(0, "U57: help", "help", out="array")
+    for args in (("roots", db), ("drives", db), ("status", db), ("need", db)):
+        rc, o, e = run(*args, "--json")
+        try:
+            v = json.loads(o)
+            if not isinstance(v, (list, dict)):
+                bad("U57: %s --json is neither a list nor an object" % args[0])
+        except ValueError:
+            bad("U57: %s --json does not parse\n%s" % (args[0], o))
+
+    def at_terminal(*args):
+        """Run at a terminal, answer nothing (Ctrl+D): (exit code, what was printed)."""
+        env = dict(ENV)
+        env["BRODALF_TEST_HW"] = ";".join("%s=%s" % (k, "|".join(str(x) for x in v)) for k, v in HW.items())
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execve(CLI_HW, [CLI_HW] + list(args), env)
+        said = b""
+        sent = False
+        while True:
+            r, _, _ = select.select([fd], [], [], 10)
+            if not r:
+                break
+            try:
+                chunk = os.read(fd, 4096)
+            except OSError:
+                break
+            if not chunk:
+                break
+            said += chunk
+            if not sent and b"Type yes" in said:
+                os.write(fd, b"\x04")
+                sent = True
+        _, status = os.waitpid(pid, 0)
+        return os.waitstatus_to_exitcode(status), said.decode("utf-8", "replace")
+
+    rc, said = at_terminal("drive-lost", db, "One", "lost")
+    if rc != 1 or "nothing was changed" not in said:
+        bad("U57: Ctrl+D at a yes prompt says nothing (exit %d)\n%s" % (rc, said))
+    rc, said = at_terminal("drive-lost", db, "One", "lost", "--json")
+    j = said[said.find("{"):] if "{" in said else ""
+    try:
+        v = json.loads(j)
+        m = v["error"]["message"]
+        if "Type yes" in m or "nothing was changed" not in m:
+            bad("U57: the JSON error holds the prompt\n" + m)
+    except (ValueError, KeyError, TypeError):
+        bad("U57: --json at a prompt gave no error object\n" + said)
+    HW.clear()
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

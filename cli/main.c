@@ -1,6 +1,6 @@
 /* brodalf-cli: everything the window app does, from the command line. Each
  * command runs once, when you run it; nothing starts by itself. --json
- * prints the result as one JSON object for scripts. */
+ * prints the result as one JSON value for scripts. */
 #include "brodalf.h"
 
 #include <signal.h>
@@ -86,9 +86,12 @@ static const char *db_words(const char *msg)
 static char g_err_said[4096];
 static size_t g_err_len;
 
+/* While a prompt is printed: a question is not the error (U57). */
+static int g_no_note;
+
 static void err_note(const char *text)
 {
-    if (!text[0] || text[0] == '\r') return; /* the progress line */
+    if (g_no_note || !text[0] || text[0] == '\r') return; /* the progress line */
     if (!strncmp(text, "brodalf: ", 9)) g_err_len = 0;
     size_t n = strlen(text);
     if (g_err_len + n >= sizeof(g_err_said)) n = sizeof(g_err_said) - 1 - g_err_len;
@@ -373,9 +376,10 @@ static const char g_usage_text[] =
          "only when a correct copy is on a connected drive. A root is named as `roots`\n"
          "lists it. Where a command takes <root> <path>, the file as the lists print it\n"
          "(ROOT/PATH, one argument) works too.\n"
-         "--json prints the result as one JSON object (messages go to stderr); when the\n"
-         "command fails, the object has \"error\", with the exit code, what kind of\n"
-         "failure and the message.\n"
+         "--json prints the result as one JSON value (messages go to stderr): a list\n"
+         "(an array) for a command that lists things, like roots or drives, and an\n"
+         "object for the others. When the command fails, it is an object with \"error\",\n"
+         "with the exit code, what kind of failure and the message.\n"
          "Two drives may share a name from before names had to differ: drives then shows\n"
          "their IDs, and --id ID with the name says which one. While two share the name,\n"
          "a command that changes a drive (drive-lost, drive-found, drive-rename,\n"
@@ -1614,7 +1618,8 @@ static int restore_choices(bd_catalog *cat, int argc, char **argv, bd_restore_op
  * is saved, and the catalog is let go (UX review 11). */
 static void prompt_cancelled(void)
 {
-    fprintf(stderr, "\nbrodalf: cancelled\n");
+    fputc('\n', stderr);
+    fprintf(stderr, "brodalf: cancelled\n");
     fflush(stderr);
     fail_kind("cancelled");
     json_finish(130);
@@ -1745,7 +1750,9 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
         buf[strcspn(buf, "\r\n")] = '\0';
         return buf[0] ? 0 : -1;
     }
+    g_no_note = 1;
     fprintf(stderr, "%s", prompt);
+    g_no_note = 0;
     fflush(stderr);
 #ifdef _WIN32
     HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
@@ -1807,12 +1814,17 @@ static int confirm_typed(int argc, char **argv, const char *question)
         return 0;
     }
     char buf[512];
+    g_no_note = 1;
     fprintf(stderr, "%s\nType yes to go ahead: ", question);
+    g_no_note = 0;
     fflush(stderr);
     if (!prompt_read(buf, (int)sizeof(buf))) {
 #ifndef _WIN32
         if (g_prompt_cut) prompt_cancelled();
 #endif
+        /* The end of input (Ctrl+D): no answer is no (U57). */
+        fputc('\n', stderr);
+        fprintf(stderr, "brodalf: nothing was changed (no answer came)\n");
         return 0;
     }
     buf[strcspn(buf, "\r\n")] = '\0';
@@ -2224,6 +2236,19 @@ static void say_added(void)
     g_added_said = NULL;
 }
 
+/* The roots inside a folder, as "a, b and c". */
+typedef struct { char list[3000]; int n, of; } roots_named;
+
+static int name_roots_cb(void *ctx, int64_t source_id, const char *path)
+{
+    (void)source_id;
+    roots_named *r = ctx;
+    size_t len = strlen(r->list);
+    snprintf(r->list + len, sizeof(r->list) - len, "%s%s", r->n == 0 ? "" : r->n + 1 == r->of ? " and " : ", ", path);
+    r->n++;
+    return 0;
+}
+
 static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
 {
     for (int i = 0; i < n; i++) {
@@ -2247,10 +2272,17 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
             /* Not a fault: this folder cannot be a root (it is not a
              * folder, a link, or inside a root or holding one). */
             const char *why = bd_catalog_error(cat);
-            const char *hint = !take_in && inside > 0
-                                   ? ". Or add it with --take-in: the backup roots inside it become part of it, and"
-                                     " nothing is copied again"
-                                   : "";
+            /* Every root inside it, not only the first (full pass 0.23.0,
+             * U56). */
+            char hint[4096] = "";
+            if (!take_in && inside > 1) {
+                roots_named rn = {"", 0, inside};
+                bd_roots_inside(cat, folders[i], name_roots_cb, &rn);
+                snprintf(hint, sizeof(hint), ". It holds %d backup roots: %s. Or add it with --take-in: they all become part"
+                                             " of it, and nothing is copied again", inside, rn.list);
+            } else if (!take_in && inside > 0)
+                snprintf(hint, sizeof(hint), ". Or add it with --take-in: the backup root inside it becomes part of it, and"
+                                             " nothing is copied again");
             char *msg = malloc(strlen(why) + strlen(hint) + 32);
             if (msg) sprintf(msg, "cannot add the folder: %s%s", why, hint);
             int rc = refuse(cat, msg ? msg : why);
@@ -2517,13 +2549,17 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         return 1;
     }
     char buf[512];
+    g_no_note = 1;
     fprintf(stderr, "Type the name of the drive it is, to mark its copies missing and back up to it again as that drive,\n"
                     "or press Enter to set it up as a new drive: ");
+    g_no_note = 0;
     fflush(stderr);
     if (!prompt_read(buf, (int)sizeof(buf))) {
 #ifndef _WIN32
         if (g_prompt_cut) prompt_cancelled();
 #endif
+        fputc('\n', stderr);
+        fprintf(stderr, "brodalf: nothing was set up (no answer came)\n");
         return 1;
     }
     buf[strcspn(buf, "\r\n")] = '\0';

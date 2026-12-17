@@ -600,6 +600,12 @@ class Case:
         if drive_fs != self.fs:
             raise Fail("the record says the drive is %s, not %s" % (drive_fs, self.fs))
         self.problems += self.complete(watched)
+        # The drive as the recorded run left it is moved out of the way: its
+        # ID file at the folder the catalog last saw the drive in would make
+        # every state's copy of the drive another disk with the same ID (a
+        # clone, which BRODALF refuses to take for the drive since 0.24.0).
+        # One disk is never at two places in a real power cut.
+        os.rename(self.drive, self.drive + "-as-recorded")
 
     def complete(self, watched):
         """The record accounts for everything the run did: the model's state
@@ -858,9 +864,14 @@ def check_state(case, wpc, wdr, k, variant, st, shown):
             if rc2 != 0 and variant == "noflush":
                 # A drive that ignored flushes may have lost or torn its ID
                 # file though the catalog was saved knowing it: as BRODALF
-                # tells the person, set it up again as that drive, wiped,
-                # or (cut before the catalog knew it) as a new drive.
-                rc3, out3 = run(["drive", CAT, drive, "D", "--wiped", "D", "--yes"])
+                # tells the person, set it up again as that drive with its
+                # copies still on it, wiped, or (cut before the catalog knew
+                # it) as a new drive. Since 0.24.0, --wiped is refused while
+                # the drive's copies are still on the disk, and --same is
+                # what BRODALF names first.
+                rc3, out3 = run(["drive", CAT, drive, "--same", "D", "--yes"])
+                if rc3 != 0:
+                    rc3, out3 = run(["drive", CAT, drive, "D", "--wiped", "D", "--yes"])
                 if rc3 != 0:
                     rc3, out3 = run(["drive", CAT, drive, "D", "--new"])
                 if rc3 != 0:

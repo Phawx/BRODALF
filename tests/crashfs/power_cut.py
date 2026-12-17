@@ -994,7 +994,13 @@ class DriveSetup(Scenario):
         if is_liar(ctx["variant"]) or self.wiped:
             # A drive that ignored flushes may have lost its ID file though
             # the catalog was saved knowing it: the person is told to set it
-            # up again as that drive, wiped, as for a disk reformatted.
+            # up again as that drive with its copies still on it (since
+            # 0.24.0 --wiped is refused while they are on the disk), or
+            # wiped, as for a disk reformatted.
+            if not self.wiped:
+                rc3, out3 = case.main(base, ["drive", CAT, "drive", "--same", "D", "--yes"])
+                if rc3 == 0:
+                    return
             rc3, out3 = case.main(base, ["drive", CAT, "drive", "D", "--wiped", "D", "--yes"])
             if rc3 == 0:
                 return
@@ -1542,6 +1548,14 @@ class Case(Run):
             self.keys = [key]
         self.take_record(rec, self.snap)
         self.problems += self.scen.record_checks(self)
+        # The drive as the recorded run left it is moved out of the way: its
+        # ID file at the folder the catalog last saw the drive in would make
+        # every state's copy of the drive another disk with the same ID (a
+        # clone, which BRODALF refuses to take for the drive since 0.24.0).
+        # One disk is never at two places in a real power cut.
+        drive = os.path.join(self.run, "drive")
+        if os.path.isdir(drive):
+            os.rename(drive, drive + "-as-recorded")
 
     def points(self, budget, rnd):
         """Every point (budget 0), or: the start, the end and the barriers
@@ -1767,6 +1781,12 @@ def record_again(case, base1, variant):
         return None, bad
     rr.take_record(rec, rr.snap)
     rr.keys = [ctx["new_key"]] if ctx.get("new_key") else []
+    # As for the recorded run: the drive the run again left is moved out of
+    # the way, so the second cut's states hold the only copy of the drive.
+    drive = os.path.join(base1, "drive")
+    if os.path.isdir(drive):
+        shutil.rmtree(drive + "-as-recorded", ignore_errors=True)
+        os.rename(drive, drive + "-as-recorded")
     return rr, bad + rr.problems
 
 

@@ -5660,6 +5660,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_failed", rs->files_failed);
         j_int("files_conflict", rs->files_conflict);
         j_int("files_older_version", rs->files_older_version);
+        j_int("files_older_damaged", rs->files_older_damaged);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_not_confirmed", rs->files_not_confirmed);
@@ -5685,10 +5686,17 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
     if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
     printf("%lld failed\n", (long long)rs->files_failed);
-    if (rs->files_older_version)
+    /* Its newest contents were backed up, but no copy of them is good:
+     * not "never backed up" (U71). */
+    int64_t older_never = rs->files_older_version - rs->files_older_damaged;
+    if (older_never > 0)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
-               " (each is named above)\n", (long long)rs->files_older_version, rs->files_older_version == 1 ? " came" : "s came",
-               rs->files_older_version == 1 ? "its" : "their");
+               " (each is named above)\n", (long long)older_never, older_never == 1 ? " came" : "s came",
+               older_never == 1 ? "its" : "their");
+    if (rs->files_older_damaged)
+        printf("%lld file%s back as an older version: every copy of %s newest contents was found damaged or missing"
+               " (each is named above)\n", (long long)rs->files_older_damaged, rs->files_older_damaged == 1 ? " came" : "s came",
+               rs->files_older_damaged == 1 ? "its" : "their");
     if (rs->files_before_burst)
         /* Not their latest backed-up contents: those came from an earlier
          * burst of the same change (U111). */
@@ -10970,6 +10978,7 @@ static int run(int argc, char **argv)
                     more.bytes_restored += rs.bytes_restored;
                     more.files_beside += rs.files_beside;
                     more.files_older_version += rs.files_older_version;
+                    more.files_older_damaged += rs.files_older_damaged;
                     rs = more;
                 }
             }
@@ -11042,6 +11051,7 @@ static int run(int argc, char **argv)
             j_int("files", total);
             j_int("files_no_copy", none - counts.files_retired);
             j_int("files_retired", counts.files_retired);
+            j_int("files_no_good_copy", counts.files_no_good_copy);
             if (opt(argc, argv, "--dest")) {
                 j_int("files_to_compare", counts.files_to_compare);
                 j_int("files_in_the_way", counts.files_in_the_way);
@@ -11054,8 +11064,14 @@ static int run(int argc, char **argv)
         if (s != BD_OK) return die(cat, "cannot plan the restore");
         if (!g_json) {
             if (!steps) puts("  (nothing to plug in)");
-            printf("%lld file%s to restore, %lld with no copy anywhere\n", (long long)total, PL(total),
-                   (long long)(none - counts.files_retired));
+            /* Backed up, but every copy damaged or missing: not "no copy
+             * anywhere" (U71). */
+            printf("%lld file%s to restore, %lld with no copy anywhere", (long long)total, PL(total),
+                   (long long)(none - counts.files_retired - counts.files_no_good_copy));
+            if (counts.files_no_good_copy)
+                printf(", %lld with no good copy left (each copy was found damaged or missing)",
+                       (long long)counts.files_no_good_copy);
+            putchar('\n');
             retired_names rn;
             char rw[1400];
             if (counts.files_retired && retired_find(cat, source_id, rel, 0, &rn)) {

@@ -4071,6 +4071,7 @@ static void restore_count(restore_run *r, const restore_pending *p, bd_restore_s
     if (p->label) bd_logf(log, log_ctx, "restored %s from the copy on \"%s\"", p->target, p->label);
     if (p->older) {
         stats->files_older_version++;
+        if (p->newer_had_copies) stats->files_older_damaged++;
         bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", p->dest, p->when ? p->when : "before",
                 p->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
         if (p->older == 2)
@@ -5330,7 +5331,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
 
     bd_status s = BD_OK;
-    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL, *aq = NULL;
+    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL, *aq = NULL, *wq = NULL;
     plan_media *media = NULL;
     size_t nm = 0;
     int64_t *fsize = NULL;
@@ -5394,6 +5395,10 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         if (same && sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &kq, NULL) != SQLITE_OK) kq = NULL;
         if (sqlite3_prepare_v2(cat->db, ANY_COPY_SQL, -1, &aq, NULL) != SQLITE_OK) aq = NULL;
     }
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies c WHERE c.version_id=?1"
+                                    " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
+                           -1, &wq, NULL) != SQLITE_OK)
+        wq = NULL;
     sqlite3_bind_int64(fq, 1, source_id);
     sqlite3_bind_text(fq, 2, prefix, -1, SQLITE_STATIC);
     sqlite3_bind_int64(fq, 3, 0);
@@ -5490,6 +5495,14 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         }
         if (!any) counts->files_no_copy++;
         if (!any && retired) counts->files_retired++;
+        else if (!any && wq) {
+            /* Backed up once, but no copy is good now (U71). */
+            sqlite3_reset(wq);
+            sqlite3_bind_int64(wq, 1, sqlite3_column_int64(fq, 4));
+            sqlite3_bind_int64(wq, 2, sqlite3_column_int64(fq, 0));
+            if (sqlite3_step(wq) == SQLITE_ROW) counts->files_no_good_copy++;
+            sqlite3_reset(wq);
+        }
         nf++;
     }
 
@@ -5561,6 +5574,7 @@ done:
     sqlite3_finalize(cq);
     sqlite3_finalize(kq);
     sqlite3_finalize(aq);
+    sqlite3_finalize(wq);
     for (size_t i = 0; i < nm; i++) {
         free(media[i].label);
         free(media[i].kind);

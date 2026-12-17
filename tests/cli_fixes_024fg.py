@@ -303,6 +303,39 @@ if want("U33"):
     expect(0, "U33: recover the newest copy", "recover", red, blue, cat,
            any_=["A check of each drive finds them again", 'check %s "Red"' % cat, 'check %s "Blue"' % cat])
 
+# ---- U71: a damaged newest copy is not "never backed up" ---------------------
+if want("U71"):
+    base, src, cat, (red,) = setup("u71", {"a.txt": "version one", "b.txt": "bee"})
+    expect(0, "U71: back up v1", "backup", cat, red)
+    write(os.path.join(src, "a.txt"), "version two!")
+    expect(0, "U71: back up v2", "backup", cat, red, "--scan")
+    # The copies of a.txt's newest contents and of b.txt, wherever they are.
+    hits = [os.path.join(d, n) for d, _, ns in os.walk(os.path.join(red, "BRODALF")) for n in ns
+            if (n.startswith("a.") or n.startswith("b.")) and n.endswith(".txt")
+            and read(os.path.join(d, n)) in ("version two!", "bee")]
+    if len(hits) != 2:
+        bad("U71: found %r to damage" % hits)
+    for h in hits:
+        with open(h, "r+b") as f:
+            f.write(b"XX")
+    write(os.path.join(src, "new.txt"), "never backed up")
+    expect(0, "U71: scan the new file", "scan", cat)
+    expect(None, "U71: restore finds them damaged", "restore", cat, os.path.join(base, "o1"))
+    o, e = expect(None, "U71: restore again", "restore", cat, os.path.join(base, "o2"),
+                  out=["1 file came back as an older version: every copy of its newest contents was found damaged or missing",
+                       "1 never backed up", "1 with no good copy left"],
+                  no_out="newest contents were never backed up")
+    if read(os.path.join(base, "o2", "a.txt")) != "version one":
+        bad("U71: a.txt is not version one")
+    o, _ = expect(None, "U71: restore --json", "restore", cat, os.path.join(base, "o3"), "--json")
+    if '"files_older_damaged":1' not in o.replace(" ", ""):
+        bad("U71: JSON has no files_older_damaged 1\n" + o)
+    expect(None, "U71: restore-plan tells them apart", "restore-plan", cat,
+           out="1 with no copy anywhere, 1 with no good copy left")
+    o, _ = expect(None, "U71: restore-plan --json", "restore-plan", cat, "--json")
+    if '"files_no_good_copy":1' not in o.replace(" ", ""):
+        bad("U71: restore-plan JSON has no files_no_good_copy 1\n" + o)
+
 
 # ---- (new blocks above this line) ----
 if failures:

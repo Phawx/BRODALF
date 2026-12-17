@@ -6444,6 +6444,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_already_there += one.files_already_there;
             rs.files_conflict += one.files_conflict;
             rs.files_older_version += one.files_older_version;
+            rs.files_older_damaged += one.files_older_damaged;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
             rs.files_not_confirmed += one.files_not_confirmed;
@@ -6513,11 +6514,20 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(rs.files_conflict, L" %lld file left alone because another file was already there: nothing was overwritten.",
                       L" %lld files left alone because another file was already there: nothing was overwritten."),
                 (long long)rs.files_conflict);
-        if (rs.files_older_version)
-            say(j, TN(rs.files_older_version,
+        /* Its newest contents were backed up, but no copy of them is good:
+         * not "never backed up" (U71). */
+        if (rs.files_older_version > rs.files_older_damaged)
+            say(j, TN(rs.files_older_version - rs.files_older_damaged,
                       L" %lld file came back as an older version, because its newest contents were never backed up (the log names it).",
                       L" %lld files came back as an older version, because their newest contents were never backed up (the log names them)."),
-                (long long)rs.files_older_version);
+                (long long)(rs.files_older_version - rs.files_older_damaged));
+        if (rs.files_older_damaged)
+            say(j, TN(rs.files_older_damaged,
+                      L" %lld file came back as an older version, because every copy of its newest contents was found damaged or "
+                      L"missing (the log names it).",
+                      L" %lld files came back as an older version, because every copy of their newest contents was found damaged or "
+                      L"missing (the log names them)."),
+                (long long)rs.files_older_damaged);
         j->offline = rs.files_offline;
         if (rs.files_need_passphrase) say(j, T(L" %lld need the passphrase."), (long long)rs.files_need_passphrase);
         /* Files on drives that are not plugged in wait for them: not a problem. */
@@ -18642,7 +18652,15 @@ static void restore_selection(int whole, int64_t source_id)
             wadd(&msg, L"%ls\n", T(L"No drive is needed as things are: each file already has a file where it would go, as below. "
                                    L"Keep both would copy them from the drives the Restore tab lists."));
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
-        if (none) wadd(&msg, TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n"), (long long)none);
+        /* Backed up, but every copy damaged or missing: not "no copy" (U71). */
+        if (none > rc.files_no_good_copy)
+            wadd(&msg, TN(none - rc.files_no_good_copy, L"\n%lld file has no copy on any drive.\n",
+                          L"\n%lld files have no copy on any drive.\n"),
+                 (long long)(none - rc.files_no_good_copy));
+        if (rc.files_no_good_copy)
+            wadd(&msg, TN(rc.files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged or missing.\n",
+                          L"\n%lld files have no good copy left: each copy was found damaged or missing.\n"),
+                 (long long)rc.files_no_good_copy);
         if (rc.files_in_the_way)
             wadd(&msg, TN(rc.files_in_the_way, L"\n%lld other file is already where a restored file would go. BRODALF never overwrites it: "
                                                L"unless you tick Keep both, it is left alone and listed on the Restore tab, to compare.\n",

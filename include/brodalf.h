@@ -1746,6 +1746,8 @@ typedef struct {
                                    were never backed up (U71) */
     int64_t files_not_confirmed; /* of files_failed: back where they go, but the disk did not confirm that they
                                     last; the next run of the same restore compares them (U84) */
+    int64_t files_older_damaged; /* of files_older_version: the newest was backed up, but no copy of it is good
+                                    (U71) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
 } bd_restore_stats;
@@ -1884,6 +1886,8 @@ typedef struct {
                                  modified time are the same since */
     int64_t files_retired;    /* of files_no_copy: good copies only on drives marked lost or broken (and not plugged
                                  in); bd_list_retired_holding names them */
+    int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest (but
+                                   files_retired) were never backed up (U71) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);

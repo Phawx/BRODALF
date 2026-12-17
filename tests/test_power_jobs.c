@@ -450,7 +450,8 @@ static void test_restore_there_flushed(void)
         write_file(at(p), texts[i]);
     }
     CHECK(restore_into(at("fd/c.brodalf"), at("fd/out1"), EIO, &rs) == BD_OK);
-    CHECK(rs.files_already_there == 0 && rs.files_failed == 3 && rs.files_cannot_write == 3);
+    /* Not confirmed: not "could not be written" (critique 0.23.0, U84). */
+    CHECK(rs.files_already_there == 0 && rs.files_failed == 3 && rs.files_not_confirmed == 3 && rs.files_cannot_write == 0);
     CHECK(restore_into(at("fd/c.brodalf"), at("fd/out1"), 0, &rs) == BD_OK);
     CHECK(rs.files_already_there == 3 && rs.files_failed == 0);
     CHECK(restore_into(at("fd/c.brodalf"), at("fd/out2"), EACCES, &rs) == BD_OK);

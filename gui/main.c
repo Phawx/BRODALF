@@ -4135,8 +4135,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"and nothing on it was marked missing. Plug it in again and back up again.")},
     {"another file is already at %p, so it was restored beside it as %p",
      N_(L"Another file is already at %ls, so it was restored beside it as %ls")},
-    {"the disk did not confirm that %p was written; restore again to check it",
-     N_(L"The disk did not confirm that %ls was written. Restore it again to make sure.")},
+    {"%p is already there, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure",
+     N_(L"%ls is already there, but the disk did not confirm that it lasts: a power cut soon could undo it. Restore it again to make "
+        L"sure."), 0},
+    {"%p is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure",
+     N_(L"%ls is back, but the disk did not confirm that it lasts: a power cut soon could undo it. Restore it again to make sure.")},
     {"%p is already there, but there is not enough memory to make sure it is on the disk; restore again",
      N_(L"%ls is already there, but there is not enough memory to make sure it is on the disk. Restore it again.")},
     {"cannot write %p: %e. It was not restored", N_(L"Could not write %ls (%ls), so it was not restored.")},
@@ -6261,6 +6264,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_older_version += one.files_older_version;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
+            rs.files_not_confirmed += one.files_not_confirmed;
             rs.files_link += one.files_link;
         }
         g_job_dest[0] = 0;
@@ -6296,6 +6300,11 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(rs.files_cannot_write, L" %lld of them could not be written where it goes (the log says why).",
                       L" %lld of them could not be written where they go (the log says why)."),
                 (long long)rs.files_cannot_write);
+        if (rs.files_not_confirmed)
+            /* Back, but not confirmed: not "could not be written" (U84). */
+            say(j, TN(rs.files_not_confirmed, L" %lld of them is back, but the disk did not confirm that it lasts: restore again to make sure.",
+                      L" %lld of them are back, but the disk did not confirm that they last: restore again to make sure."),
+                (long long)rs.files_not_confirmed);
         if (rs.files_link)
             say(j, TN(rs.files_link, L" %lld file left alone: on the way to where it goes, a folder is a link or junction to another folder, "
                                      L"or a file is where a folder must go (the log names it).",

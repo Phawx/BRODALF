@@ -1726,6 +1726,8 @@ typedef struct {
                                  nothing is written through it. The log names each one */
     int64_t files_no_good_copy; /* of files_no_copy: backed up, but every copy is damaged or missing; the rest
                                    were never backed up (U71) */
+    int64_t files_not_confirmed; /* of files_failed: back where they go, but the disk did not confirm that they
+                                    last; the next run of the same restore compares them (U84) */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:

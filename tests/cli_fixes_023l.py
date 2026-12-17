@@ -14,7 +14,8 @@ import sys
 CLI = os.path.abspath(sys.argv[1])
 CLI_HW = os.path.abspath(sys.argv[2])
 WORK = os.path.abspath(sys.argv[3])
-ONLY = sys.argv[4:]  # run only these blocks (U numbers), for working on one
+SHIM = next((a.split("=", 1)[1] for a in sys.argv[4:] if a.startswith("--shim=")), None)  # tests/no_dir_flush.c
+ONLY = [a for a in sys.argv[4:] if not a.startswith("--")]  # run only these blocks (U numbers), for working on one
 failures = []
 
 
@@ -210,6 +211,23 @@ if want("U61"):
     marks = {f["path"]: f.get("over_limit") for f in (j or {}).get("files", [])}
     if marks.get("c.raw") is not True or marks.get("a.raw") is not False:
         bad("U61: JSON over_limit marks %r" % marks)
+
+
+
+# ---- U84: a restored file the disk did not confirm is said to be back, not "could not be written" --
+if want("U84") and SHIM:
+    db, base = fresh("u84", files=2)
+    d = folder(base, "D")
+    expect(0, "U84: drive", "drive", db, d, "Dee")
+    expect(0, "U84: back up", "backup", db, "Dee")
+    dest = folder(base, "back")
+    o, e = expect(2, "U84: restore where the disk does not confirm", "restore", db, dest, "--drive", "Dee",
+                  env={"LD_PRELOAD": SHIM, "NO_DIR_FLUSH": dest},
+                  any_=["is back, but the disk did not confirm that it lasts", "2 files are back, but the disk did not confirm"],
+                  no_any=["could not be written", "not be written where"])
+    j = json_out("restore", db, folder(base, "back2"), "--drive", "Dee")
+    if j is not None and j.get("files_not_confirmed") != 0:
+        bad("U84: files_not_confirmed %r with a disk that confirms" % j.get("files_not_confirmed"))
 
 
 if failures:

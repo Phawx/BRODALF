@@ -5606,6 +5606,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_older_version", rs->files_older_version);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
+        j_int("files_not_confirmed", rs->files_not_confirmed);
         j_int("files_retired", rs->files_retired);
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
@@ -5636,6 +5637,11 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s not be written where %s (each is named above, with why); no other drive"
                " would help\n", (long long)rs->files_cannot_write, rs->files_cannot_write == 1 ? " could" : "s could",
                rs->files_cannot_write == 1 ? "it goes" : "they go");
+    if (rs->files_not_confirmed)
+        /* Back, but not confirmed: not "could not be written" (U84). */
+        printf("%lld file%s back, but the disk did not confirm that %s: restore again to make sure\n",
+               (long long)rs->files_not_confirmed, rs->files_not_confirmed == 1 ? " is" : "s are",
+               rs->files_not_confirmed == 1 ? "it lasts" : "they last");
     if (rs->files_link)
         printf("%lld file%s left alone: on the way to where %s, a folder is a link or junction to another folder, or a"
                " file is where a folder must go (named above); nothing is restored through it\n", (long long)rs->files_link,

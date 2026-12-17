@@ -4049,8 +4049,8 @@ static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pend
          * (failed, said), and the next run of the same restore finds it
          * there and compares it. Nothing more to do here. */
         stats->files_failed++;
-        stats->files_cannot_write++;
-        bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+        stats->files_not_confirmed++;
+        bd_logf(log, log_ctx, "%s is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure", p->target);
         return 2;
     }
     if (rc != 0) {
@@ -4187,8 +4187,9 @@ static void there_settle(restore_run *r, bd_restore_stats *stats, bd_log_fn log,
             }
         } else {
             stats->files_failed++;
-            stats->files_cannot_write++;
-            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", t->path);
+            stats->files_not_confirmed++;
+            bd_logf(log, log_ctx, "%s is already there, but the disk did not confirm that it lasts: a power cut soon could undo it; "
+                    "restore again to make sure", t->path);
         }
         free(t->path);
         t->path = NULL;
@@ -4259,8 +4260,8 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
              * stays, and is not counted: the next run of the same restore
              * compares it. */
             stats->files_failed++;
-            stats->files_cannot_write++;
-            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+            stats->files_not_confirmed++;
+            bd_logf(log, log_ctx, "%s is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure", p->target);
             w = EIO;
             rc = 3;
         } else {

@@ -80,6 +80,12 @@ if main.count("ShowWindow(g_next_btn, next_btn_live() ? SW_SHOWNA : SW_HIDE);") 
     bad("U83: the header's button is not shown by next_btn_live in set_busy and the header")
 has(body("header_next"), "if (!next_btn_live()) return;", "header_next", "U83")
 
+# U84: a restored file the disk did not confirm is back, not "could not be written".
+has(main, '"%p is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure"',
+    "core lines", "U84")
+lacks(main, '"the disk did not confirm that %p was written; restore again to check it"', "core lines", "U84")
+has(main, "rs.files_not_confirmed += one.files_not_confirmed;", "the restore's summary", "U84")
+
 
 if failures:
     print("%d failure(s)" % len(failures))

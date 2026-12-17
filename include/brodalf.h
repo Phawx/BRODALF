@@ -268,6 +268,23 @@ bd_status bd_catalog_keep_recovery_key(bd_catalog *cat, const char *recovery_key
  * any, still works. out gets the key, to show. Put a copy of the database
  * on the drives afterwards (bd_catalog_copy_to_media), so they get it. */
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE]);
+/* The same, with the sheet left under a name of its own beside path
+ * (*staged, to free) until bd_recovery_sheet_place puts it at path, once
+ * the database keeping its key is saved: a run cut short before then
+ * leaves no sheet at path whose key opens nothing (full pass 0.23.0,
+ * U200). bd_recovery_sheet_drop removes a staged sheet that is not to be
+ * placed. */
+bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
+                                               char **staged);
+bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path);
+void bd_recovery_sheet_drop(const char *staged);
+/* A recovery key made and kept but not shown yet: set (shown 0) in the
+ * save that keeps it, cleared (shown 1) once it is on the screen or on its
+ * sheet. bd_catalog_recovery_key_unshown: 1 when the recovery key the
+ * database has now was never shown, as when the run that made it was cut
+ * off between the save and showing it: nobody has it (U152). */
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown);
+int bd_catalog_recovery_key_unshown(bd_catalog *cat);
 int bd_catalog_has_recovery_key(bd_catalog *cat);
 /* While the database file itself is encrypted (bd_catalog_set_file_encrypted),
  * the recovery key is kept in it too, sealed with the encryption key, so a

@@ -525,6 +525,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes"},
+    {"sheet", "--yes"},
     {"passphrase", "--drive"},
 };
 
@@ -2531,6 +2532,85 @@ static int copy_db_to_drives(bd_catalog *cat, const char *with, int *copied)
         }
     }
     return failed;
+}
+
+/* The drives and places not plugged in now, and not marked lost or broken,
+ * by name into out ("\"Red\", \"Vault\""): their copies of the database
+ * keep the keys they had until their next backup (full pass 0.23.0, U109).
+ * How many. */
+typedef struct { char *out; size_t cap; int n; } not_plugged_ctx;
+
+static int not_plugged_cb(void *ctx, const bd_media_info *m)
+{
+    not_plugged_ctx *u = ctx;
+    if (m->connected || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    size_t len = strlen(u->out);
+    if (u->n < 10) snprintf(u->out + len, u->cap - len, "%s\"%s\"", u->n ? ", " : "", m->label);
+    else if (u->n == 10) snprintf(u->out + len, u->cap - len, " and more (drives lists them)");
+    u->n++;
+    return 0;
+}
+
+static int not_plugged_names(bd_catalog *cat, char *out, size_t cap)
+{
+    not_plugged_ctx u = {out, cap, 0};
+    out[0] = '\0';
+    bd_list_media(cat, not_plugged_cb, &u);
+    return u.n;
+}
+
+/* Where a sheet with a recovery key on it would give the key away: inside
+ * a backup root, where the next backup copies it to the drives for good,
+ * or on a backup drive or extra place, where whoever has the drive reads
+ * it (full pass 0.23.0, U35). 1 a root, 2 a drive, with the question in q;
+ * 0 neither. */
+typedef struct { const char *dir; char label[256]; } drive_holding_ctx;
+
+static int drive_holding_cb(void *ctx, const bd_media_info *m)
+{
+    drive_holding_ctx *d = ctx;
+    if (strcmp(m->kind, "drive") != 0 || m->lost_ms || !m->last_root || !m->last_root[0]) return 0;
+    int how = bd_folders_overlap(d->dir, m->last_root);
+    if (how != 1 && how != 2) return 0;
+    snprintf(d->label, sizeof(d->label), "%s", m->label);
+    return 1;
+}
+
+static int sheet_gives_key_away(bd_catalog *cat, const char *sheet, char *q, size_t cap)
+{
+    char *holder = bd_root_holding(cat, sheet);
+    if (holder) {
+        snprintf(q, cap, "%s is inside the backup root %s. The next backup would copy the sheet, recovery key and all, to your "
+                         "drives, and a drive that is not encrypted keeps it as a plain file for good. Save it there anyway?",
+                 sheet, holder);
+        free(holder);
+        return 1;
+    }
+    char dir[4096];
+    snprintf(dir, sizeof(dir), "%s", sheet);
+    char *slash = NULL;
+    for (char *p = dir; *p; p++)
+        if (*p == '/' || *p == '\\') slash = p;
+    if (slash) slash[slash == dir ? 1 : 0] = '\0';
+    else snprintf(dir, sizeof(dir), ".");
+    drive_holding_ctx d = {dir, ""};
+    bd_list_media(cat, drive_holding_cb, &d);
+    if (!d.label[0]) return 0;
+    snprintf(q, cap, "%s is on the backup drive \"%s\": anyone who has the drive could read the recovery key on the sheet and "
+                     "open your encrypted backups. Save it there anyway?", sheet, d.label);
+    return 2;
+}
+
+/* A recovery key just made, said: a first key has no old one to keep (UX
+ * review 0.20.0, 3). */
+static void say_new_recovery_key(const char *key, int first_key)
+{
+    if (first_key)
+        printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC.\n", key);
+    else
+        printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
+               "with this key; copies saved on your drives before now still open with the old one, so keep the old "
+               "sheet until every drive has had a backup since.\n", key);
 }
 
 /* What a drive marked lost or broken takes from the older versions and
@@ -4541,13 +4621,19 @@ static int cmd_recover(int argc, char **argv)
     memset(secret, 0, sizeof(secret));
     if (!cat) {
         if (g_json) J_END();
-        free(f.tries);
         if (s == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
+        /* The recovery key is offered only when the newest copy has one: a
+         * copy from before the key was made opens only with a passphrase
+         * (full pass 0.23.0, U109). */
+        int key_too = !g_recovery && f.ntries > 0 && bd_catalog_file_has_recovery_key(f.tries[0].path);
+        free(f.tries);
         if (s == BD_ERR_PASSPHRASE)
             return refuse(NULL, g_recovery ? "the recovery key does not open the database copies"
-                                           : "the passphrase does not open the database copies. A copy keeps the passphrase the"
+                                : key_too  ? "the passphrase does not open the database copies. A copy keeps the passphrase the"
                                              " database had when it was made, so it may open with an earlier one;"
-                                             " --recovery-key unlocks with the recovery key instead");
+                                             " --recovery-key unlocks with the recovery key instead"
+                                           : "the passphrase does not open the database copies. A copy keeps the passphrase the"
+                                             " database had when it was made, so it may open with an earlier one");
         return refuse(NULL, "none of the database copies opens: they may all be damaged. Nothing was made");
     }
     if (g_recovery && bd_catalog_has_passphrase(cat)) said_recovery_key();
@@ -7034,7 +7120,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0, kept = 0, first_key = 0;
+        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -7050,10 +7136,17 @@ static int run(int argc, char **argv)
                 return 1;
             }
             /* The key there now may be written down or printed: replaced
-             * only when the user says so (UX review D). */
+             * only when the user says so (UX review D). One that was never
+             * shown, because the run that made it was cut off after its
+             * save, nobody has: it is replaced without asking (full pass
+             * 0.23.0, U152). */
             int had_key = bd_catalog_has_recovery_key(cat);
+            unshown = had_key && bd_catalog_recovery_key_unshown(cat);
             first_key = !had_key;
-            if (had_key &&
+            if (unshown)
+                fprintf(msg_out(), "note: the recovery key made last time may never have been shown: the command that made it "
+                                   "was cut off. A new one is made now, without asking.\n");
+            if (had_key && !unshown &&
                 !confirm_typed(argc, argv,
                                "this database has a recovery key already. A new one replaces it: new copies of the database "
                                "open only with the new key, while copies saved on your drives before now still open with the "
@@ -7067,25 +7160,31 @@ static int run(int argc, char **argv)
             /* Inside a backup root the next backup would copy the sheet, key
              * and all, to the drives, where nothing is ever deleted. Asked
              * before the key is made, so a no leaves the old key working. */
-            char *holder = sheet ? bd_root_holding(cat, sheet) : NULL;
-            if (holder) {
-                char q[1400];
-                snprintf(q, sizeof(q), "%s is inside the backup root %s. The next backup would copy the sheet, recovery key and "
-                                       "all, to your drives, and a drive that is not encrypted keeps it as a plain file for good. "
-                                       "Save it there anyway?", sheet, holder);
-                free(holder);
-                if (!confirm_typed(argc, argv, q)) {
-                    fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file outside your backup roots\n");
-                    close_cat(cat);
-                    return 1;
-                }
+            char q[1400];
+            int away = sheet ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
+            if (away && !confirm_typed(argc, argv, q)) {
+                fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file %s\n",
+                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                close_cat(cat);
+                return 1;
+            }
+            /* The drives plugged in get a copy with the key below, so a
+             * recovery from them takes it (UX review 0.20.0, 3). Found
+             * before the sheet is written, which says which drives get the
+             * key (full pass 0.23.0, U108). */
+            if (!opt(argc, argv, "--drive")) {
+                int64_t plugged[64];
+                connect_plugged(cat, plugged, 64);
             }
             /* With --sheet the sheet is written first, and the key replaces
              * the old one only once it is on it: a sheet that cannot be
-             * written changes nothing. */
+             * written changes nothing. The sheet keeps a name of its own
+             * until the database keeping its key is saved, so a run cut
+             * short before leaves no sheet whose key opens nothing (U200). */
             bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
             if (!snap) return die(cat, "cannot read the database's keys, so no recovery key was made (an earlier one still works)");
-            if (sheet && bd_catalog_new_recovery_sheet(cat, sheet, key) != BD_OK) {
+            char *staged = NULL;
+            if (sheet && bd_catalog_new_recovery_sheet_staged(cat, sheet, key, &staged) != BD_OK) {
                 bd_catalog_keys_free(snap);
                 return die(cat, "cannot write the recovery sheet, so no recovery key was made (an earlier one still works)");
             }
@@ -7093,11 +7192,17 @@ static int run(int argc, char **argv)
                 bd_catalog_keys_free(snap);
                 return die(cat, "cannot make a recovery key");
             }
+            /* Saved as not shown yet, until it is (U152). */
+            bd_catalog_set_recovery_key_shown(cat, 0);
             /* The key is said only once the catalog keeping it is saved: a
              * key said and then not kept would open nothing. */
             if (save_catalog(cat) == BD_ERR_NOT_CONFIRMED) {
                 /* The catalog file holds the new key: it is said, and its
                  * sheet stays. */
+                if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK)
+                    fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
+                free(staged);
+                bd_catalog_set_recovery_key_shown(cat, 1);
                 if (g_json) {
                     J_OBJ(NULL);
                     j_str("recovery_key", key);
@@ -7119,7 +7224,8 @@ static int run(int argc, char **argv)
             if (g_saved != BD_OK) {
                 memset(key, 0, sizeof(key));
                 /* The sheet just written holds that key: it opens nothing. */
-                if (sheet) remove_made(sheet);
+                bd_recovery_sheet_drop(staged);
+                free(staged);
                 return die_keys_not_saved(cat, snap,
                                           sheet ? "cannot save database, so no recovery key was made and nothing changed (an earlier "
                                                   "one still works); the sheet just written, whose key opens nothing, was removed"
@@ -7127,23 +7233,55 @@ static int run(int argc, char **argv)
                                                   "one still works)");
             }
             bd_catalog_keys_free(snap);
-            /* The drives plugged in get a copy with the key now, so a
-             * recovery from them takes it (UX review 0.20.0, 3). */
-            if (!opt(argc, argv, "--drive")) {
-                int64_t plugged[64];
-                connect_plugged(cat, plugged, 64);
+            /* Kept: the sheet takes its name, and the key is said before
+             * anything else is done (the copies to the drives), so a run cut
+             * short after this has shown it (U152). Then it is saved as
+             * shown. */
+            if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK) {
+                fprintf(stderr, "brodalf: %s: note the key below\n", bd_catalog_error(cat));
+                problems = 1;
             }
+            free(staged);
+            if (!g_json) {
+                say_new_recovery_key(key, first_key);
+                fflush(stdout);
+            }
+            bd_catalog_set_recovery_key_shown(cat, 1);
+            save_catalog(cat);
             failed = copy_db_to_drives(cat, "the new recovery key", &copied);
             if (failed) problems = 1;
             save = 1;
         } else if (sheet) {
+            /* A file there may be the only sheet with the recovery key that
+             * works now: never written over (full pass 0.23.0, U05). */
+            if (path_exists(sheet)) {
+                fprintf(stderr, "brodalf: %s is already there, and may be the sheet of the recovery key that works now: "
+                                "give the sheet a file name that is not there yet (no sheet was written)\n", sheet);
+                close_cat(cat);
+                return 1;
+            }
             /* An encrypted catalog keeps its recovery key: the sheet gets
              * the same key again, and nothing changes. */
             kept = bd_catalog_has_kept_recovery_key(cat) && bd_catalog_is_unlocked(cat) &&
                    bd_catalog_kept_recovery_key(cat, key) == BD_OK;
+            /* With the key on it, asked as recovery-key --sheet asks (U35). */
+            char q[1400];
+            int away = kept ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
+            if (away && !confirm_typed(argc, argv, q)) {
+                memset(key, 0, sizeof(key));
+                fprintf(stderr, "brodalf: no sheet was written; give it a file %s\n",
+                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                close_cat(cat);
+                return 1;
+            }
             if (bd_write_recovery_sheet(cat, sheet, kept ? key : NULL) != BD_OK) {
                 memset(key, 0, sizeof(key));
                 return die(cat, "cannot write the recovery sheet");
+            }
+            /* A key never shown is on a sheet now (U152). */
+            if (kept && bd_catalog_recovery_key_unshown(cat)) {
+                bd_catalog_set_recovery_key_shown(cat, 1);
+                save = 1;
             }
         }
         if (g_json) {
@@ -7157,16 +7295,14 @@ static int run(int argc, char **argv)
             if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
             J_END();
         } else {
-            /* A first key has no old one to keep (UX review 0.20.0, 3). */
-            if (make && first_key)
-                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC.\n", key);
-            else if (make)
-                printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
-                       "with this key; copies saved on your drives before now still open with the old one, so keep the old "
-                       "sheet until every drive has had a backup since.\n", key);
-            if (make && !copied && !failed)
-                fprintf(msg_out(), "note: your drives get this key at their next backup; until then their copies of the database "
-                                   "open only with %s.\n", first_key ? "your passphrase" : "your passphrase or the old key");
+            /* The drives and places not plugged in, by name (U109). */
+            if (make) {
+                char names[1200];
+                if (not_plugged_names(cat, names, sizeof(names)))
+                    fprintf(msg_out(), "note: not plugged in now: %s. They get this key at their next backup; until then their "
+                                       "copies of the database open only with %s.\n",
+                            names, first_key ? "your passphrase" : "your passphrase or the old key");
+            }
             if (sheet && make)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
@@ -7179,7 +7315,10 @@ static int run(int argc, char **argv)
                  * (UX review 0.19.0, 6): a key is put on a sheet only when
                  * it is made, or when the encrypted catalog keeps it. */
                 printf("wrote the recovery sheet to %s.\nThis sheet has NO recovery key on it. ", sheet);
-                if (bd_catalog_has_recovery_key(cat))
+                if (bd_catalog_recovery_key_unshown(cat))
+                    printf("The database's recovery key was never shown: the command that made it was cut off. Make a new one:  "
+                           "brodalf-cli recovery-key %s --sheet <new file>\n", path);
+                else if (bd_catalog_has_recovery_key(cat))
                     printf("The database's recovery key is only on the sheet printed when the key was made: keep that one.\n"
                            "To get a sheet with a key on it, make a new key:  brodalf-cli recovery-key %s --sheet <new file>\n",
                            path);

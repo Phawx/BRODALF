@@ -166,13 +166,57 @@ static const char STYLE[] =
     ".foot{color:#666;font-size:12px;margin-top:24px}"
     "@media print{body{margin:0;max-width:none}h2{break-after:avoid}tr{break-inside:avoid}}";
 
+#define SHEET_TMP_MAX 100
+
+static char *sheet_tmp_name(const char *path, int n)
+{
+    return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
+}
+
+#define SHEET_START "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+
+/* 1 when the file at path starts as every sheet does: one BRODALF wrote,
+ * never someone's own file that happens to have such a name. */
+static int is_sheet_file(const char *path)
+{
+    FILE *f = bd_fopen(path, "rb");
+    if (!f) return 0;
+    char head[sizeof(SHEET_START) - 1];
+    size_t n = fread(head, 1, sizeof(head), f);
+    fclose(f);
+    return n == sizeof(head) && memcmp(head, SHEET_START, sizeof(head)) == 0;
+}
+
+/* BRODALF's own temporary sheets beside path, left by a write cut short (a
+ * power cut, a closed console): each may hold a recovery key, and inside a
+ * backup root a scan would take it for a file to back up. A new sheet to
+ * the same name removes them first (full pass 0.23.0, U208). */
+static void remove_sheet_leftovers(const char *path)
+{
+    for (int n = 0; n < SHEET_TMP_MAX; n++) {
+        char *tmp = sheet_tmp_name(path, n);
+        if (!tmp) return;
+        if (is_sheet_file(tmp)) bd_remove(tmp);
+        free(tmp);
+    }
+}
+
+/* Put a sheet written whole under tmp at path: over a file there, unless
+ * path is on a drive that needs a check. 0, -2 when it has its name but
+ * the disk did not confirm it, or -1. */
+static int place_sheet(const char *tmp, const char *path)
+{
+    return bd_needs_check(path) == 1 ? bd_rename_noreplace(tmp, path) : bd_rename_replace(tmp, path);
+}
+
 /* The sheet is written whole to a file of its own beside path,
  * "<path>.brodalf-tmp" (or "<path>.1.brodalf-tmp" and on when a file has
  * that name: never one already there), flushed to the disk, and only then
  * renamed over path. A power cut or a crash part way leaves path as it was
  * (a sheet printed before, or nothing), never half a sheet, and a sheet
- * that could not be written whole is never there. */
-static bd_status write_sheet(bd_catalog *cat, const char *path, const char *recovery_key, int key_new)
+ * that could not be written whole is never there. With staged, it is not
+ * renamed: *staged gets its name (bd_recovery_sheet_place). */
+static bd_status write_sheet(bd_catalog *cat, const char *path, const char *recovery_key, int key_new, char **staged)
 {
     /* On a drive that needs a check (bd_needs_check) nothing there is
      * replaced: on FAT and exFAT the file at path may share its space on
@@ -184,11 +228,12 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                        "%s is on a drive that needs a check, so BRODALF does not write over it: choose another name or "
                        "place, or check the drive first (File Explorer: right-click it, Properties, Tools, Check)",
                        path);
+    remove_sheet_leftovers(path);
     char *tmp = NULL;
     FILE *f = NULL;
-    for (int n = 0; n < 100 && !f; n++) {
+    for (int n = 0; n < SHEET_TMP_MAX && !f; n++) {
         free(tmp);
-        tmp = n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
+        tmp = sheet_tmp_name(path, n);
         if (!tmp) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
         errno = 0;
         f = bd_fopen_new(tmp);
@@ -208,8 +253,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     sqlite3_prepare_v2(cat->db, "SELECT MAX(finished_ms) FROM jobs WHERE media_id=? AND kind='backup' AND finished_ms IS NOT NULL",
                        -1, &c.last, NULL);
 
-    fputs("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
-          "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    fputs(SHEET_START "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
           "<title>BRODALF recovery sheet</title><style>", f);
     fputs(STYLE, f);
     fputs("</style></head><body>\n<h1>BRODALF recovery sheet</h1>\n<p class=\"meta\">Database <b>", f);
@@ -293,7 +337,10 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
                   "<p>This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
                   "read. ",
                   f);
-            fputs(bd_catalog_has_recovery_key(cat)
+            fputs(bd_catalog_recovery_key_unshown(cat)
+                      ? "Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "
+                        "(Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>).</p>\n"
+                  : bd_catalog_has_recovery_key(cat)
                       ? "Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a "
                         "sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or "
                         "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>).</p>\n"
@@ -326,6 +373,10 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     if (!bad && bd_fsync(f) != 0) bad = 1;
     if (fclose(f) != 0) bad = 1;
     if (s == BD_OK && bad) s = bd_fail(cat, BD_ERR_IO, "cannot write %s", path);
+    if (s == BD_OK && staged) {
+        *staged = tmp;
+        return BD_OK;
+    }
     int rc = s != BD_OK ? -1 : check ? bd_rename_noreplace(tmp, path) : bd_rename_replace(tmp, path);
     if (s == BD_OK && rc == -2) {
         /* It has its name, but the disk did not confirm it: a key kept on
@@ -343,7 +394,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
 
 bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key)
 {
-    return write_sheet(cat, path, recovery_key, 0);
+    return write_sheet(cat, path, recovery_key, 0, NULL);
 }
 
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE])
@@ -354,8 +405,36 @@ bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char 
      * written. The key is kept in the catalog only now; the catalog's next
      * save is what makes it last. */
     bd_status s = bd_catalog_new_recovery_key(cat, out);
-    if (s == BD_OK) s = write_sheet(cat, path, out, 1);
+    if (s == BD_OK) s = write_sheet(cat, path, out, 1, NULL);
     if (s == BD_OK && (s = bd_catalog_keep_recovery_key(cat, out)) != BD_OK) bd_remove(path); /* its key opens nothing */
     if (s != BD_OK) memset(out, 0, BD_RECOVERY_KEY_SIZE);
     return s;
+}
+
+bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
+                                               char **staged)
+{
+    *staged = NULL;
+    bd_status s = bd_catalog_new_recovery_key(cat, out);
+    if (s == BD_OK) s = write_sheet(cat, path, out, 1, staged);
+    if (s == BD_OK && (s = bd_catalog_keep_recovery_key(cat, out)) != BD_OK) {
+        bd_recovery_sheet_drop(*staged); /* its key opens nothing */
+        *staged = NULL;
+    }
+    if (s != BD_OK) memset(out, 0, BD_RECOVERY_KEY_SIZE);
+    return s;
+}
+
+bd_status bd_recovery_sheet_place(bd_catalog *cat, const char *staged, const char *path)
+{
+    int rc = place_sheet(staged, path);
+    /* Its key is kept now: the sheet stays, under one name or the other. */
+    if (rc == -2) return bd_fail(cat, BD_ERR_IO, "the disk did not confirm that %s was written", path);
+    if (rc != 0) return bd_fail(cat, BD_ERR_IO, "cannot put the recovery sheet at %s; it is at %s", path, staged);
+    return BD_OK;
+}
+
+void bd_recovery_sheet_drop(const char *staged)
+{
+    if (staged) bd_remove(staged);
 }

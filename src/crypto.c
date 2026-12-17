@@ -972,6 +972,33 @@ int bd_catalog_has_recovery_key(bd_catalog *cat)
     return bd_catalog_recovery_block(cat, block) == 0;
 }
 
+/* "recovery_key_unshown" holds the start of the recovery block of the key
+ * not shown yet: a key made since (by the window app too) has another
+ * block, so the mark speaks only of the key it was set for. */
+#define UNSHOWN_CHARS 32
+
+void bd_catalog_set_recovery_key_shown(bd_catalog *cat, int shown)
+{
+    char hex[BD_KEY_BLOCK * 2 + 1];
+    if (!shown && bd_setting_get(cat, "recovery_block", hex, sizeof(hex)) && strlen(hex) > UNSHOWN_CHARS) {
+        hex[UNSHOWN_CHARS] = '\0';
+        bd_setting_set(cat, "recovery_key_unshown", hex);
+        return;
+    }
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key='recovery_key_unshown'", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+int bd_catalog_recovery_key_unshown(bd_catalog *cat)
+{
+    char hex[BD_KEY_BLOCK * 2 + 1], mark[UNSHOWN_CHARS + 8];
+    return bd_setting_get(cat, "recovery_key_unshown", mark, sizeof(mark)) &&
+           bd_setting_get(cat, "recovery_block", hex, sizeof(hex)) && strlen(mark) == UNSHOWN_CHARS &&
+           strncmp(hex, mark, UNSHOWN_CHARS) == 0;
+}
+
 bd_status bd_catalog_new_recovery_key(bd_catalog *cat, char out[BD_RECOVERY_KEY_SIZE])
 {
     out[0] = '\0';
@@ -1133,7 +1160,7 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
  * whole. */
 
 static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
-                                            "recovery_key_kept"};
+                                            "recovery_key_kept", "recovery_key_unshown"};
 #define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
 
 struct bd_keys_snapshot {

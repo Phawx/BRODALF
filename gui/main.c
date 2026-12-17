@@ -4358,6 +4358,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"stopped; what was done until then is kept", N_(L"Stopped. What was done until then is kept.")},
     /* The most general lines, after every line they could be taken for. */
     {"cannot open %p", N_(L"Could not open %ls.")},
+    {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
@@ -14786,44 +14787,6 @@ static void cmd_settings(void)
  * handle, and deleted through the same handle, so what is deleted is what
  * was checked, whatever happens to the path meanwhile. */
 
-/* Which file a handle is: the volume's serial number and the file's index
- * on it, as Windows gives them for that handle. */
-typedef struct {
-    int known;
-    DWORD volume, index_hi, index_lo;
-} file_ident;
-
-/* What h is (0 if Windows does not say): with plain, 1 when it is a file
- * that is neither a folder nor a link. */
-static int file_ident_of(HANDLE h, file_ident *id, int *plain)
-{
-    BY_HANDLE_FILE_INFORMATION fi;
-    memset(id, 0, sizeof(*id));
-    if (plain) *plain = 0;
-    if (!GetFileInformationByHandle(h, &fi)) return 0;
-    id->known = 1;
-    id->volume = fi.dwVolumeSerialNumber;
-    id->index_hi = fi.nFileIndexHigh;
-    id->index_lo = fi.nFileIndexLow;
-    if (plain) *plain = !(fi.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
-    return 1;
-}
-
-/* The file at path now, opened as itself (not what a link there leads
- * to). known is 0 when it cannot be opened or is not a plain file. */
-static file_ident file_ident_at(const wchar_t *path)
-{
-    file_ident id;
-    memset(&id, 0, sizeof(id));
-    HANDLE h = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
-                           FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-    if (h == INVALID_HANDLE_VALUE) return id;
-    int plain = 0;
-    if (!file_ident_of(h, &id, &plain) || !plain) memset(&id, 0, sizeof(id));
-    CloseHandle(h);
-    return id;
-}
-
 /* Marks the file or empty folder h (opened with DELETE access) to be
  * deleted as its last handle closes. A read-only file loses that mark
  * first, through the same handle (opened with FILE_WRITE_ATTRIBUTES). */
@@ -14841,30 +14804,6 @@ static int delete_by_handle(HANDLE h)
     bi.CreationTime.QuadPart = bi.LastAccessTime.QuadPart = bi.LastWriteTime.QuadPart = bi.ChangeTime.QuadPart = 0;
     if (!SetFileInformationByHandle(h, FileBasicInfo, &bi, sizeof(bi))) return 0;
     return SetFileInformationByHandle(h, FileDispositionInfo, &di, sizeof(di)) != 0;
-}
-
-/* Deletes the file at path only if it is still the very file id names (a
- * plain file, not a link): 1 deleted, 0 left as it is because it is not
- * that file any more (or not there), -1 left as it is because Windows did
- * not let it be deleted. */
-static int delete_if_same_file(const wchar_t *path, const file_ident *id)
-{
-    if (!id->known) return 0;
-    HANDLE h = CreateFileW(path, DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                           OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-    if (h == INVALID_HANDLE_VALUE) {
-        DWORD err = GetLastError();
-        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? 0 : -1;
-    }
-    file_ident now;
-    int plain = 0, r;
-    if (!file_ident_of(h, &now, &plain) || !plain || now.volume != id->volume || now.index_hi != id->index_hi ||
-        now.index_lo != id->index_lo)
-        r = 0;
-    else
-        r = delete_by_handle(h) ? 1 : -1;
-    CloseHandle(h);
-    return r;
 }
 
 /* NtCreateFile, to open a name inside a folder that is already open (by
@@ -15158,6 +15097,10 @@ static void cmd_sheet(int with_key)
     if (docs[0]) swprintf(path, MAX_PATH * 2, L"%ls\\%ls", docs, T(L"BRODALF recovery sheet.html"));
     else wcscpy(path, T(L"BRODALF recovery sheet.html"));
     free_file_name(path, MAX_PATH * 2);
+    /* Where it starts, and starts again after "Choose another folder": not
+     * in the folder just turned down (full pass 0.23.0, U35). */
+    wchar_t start[MAX_PATH * 2];
+    wcscpy(start, path);
     for (;;) {
         OPENFILENAMEW of;
         memset(&of, 0, sizeof(of));
@@ -15169,10 +15112,18 @@ static void cmd_sheet(int with_key)
         of.nMaxFile = MAX_PATH * 2;
         of.lpstrDefExt = L"html";
         of.lpstrTitle = T(L"Save the recovery sheet to print");
-        of.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+        of.Flags = OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
         if (!GetSaveFileNameW(&of)) {
             SecureZeroMemory(key, sizeof(key));
             return;
+        }
+        /* A file there may be the only sheet with the recovery key that
+         * works now: never written over (U05). */
+        if (GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
+            MessageBoxW(g_main, T(L"That file is already there, and may be the sheet of the recovery key that works now. Choose a "
+                                  L"name that is not there yet."),
+                        APP_NAME, MB_ICONWARNING);
+            continue;
         }
         if (!with_key && !same_key) break;
         const wchar_t *service = synced_service(path);
@@ -15183,8 +15134,10 @@ static void cmd_sheet(int with_key)
                        L"history even after you delete the file. Anyone who gets into that account could read your encrypted "
                        L"backups.\n\nSave the sheet there anyway?"),
                      service);
-            if (ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Save it there"), T(L"Choose another folder")) != IDYES)
+            if (ask_verbs(g_main, q, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Save it there"), T(L"Choose another folder")) != IDYES) {
+                wcscpy(path, start);
                 continue;
+            }
         }
         char *p8 = narrow(path);
         char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
@@ -15197,6 +15150,7 @@ static void cmd_sheet(int with_key)
             return;
         }
         if (choice == 2) break;
+        wcscpy(path, start);
     }
 
     int had_key = with_key && bd_catalog_has_recovery_key(g_cat);
@@ -15212,15 +15166,19 @@ static void cmd_sheet(int with_key)
     if (with_key) SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
     /* With a new key, the sheet is written first and the key replaces the
      * old one only once it is on the sheet: a sheet that cannot be written
-     * changes nothing. */
-    char *p8 = narrow(path);
+     * changes nothing. It keeps a name of its own until the database
+     * keeping its key is saved, so a power cut before leaves no sheet whose
+     * key opens nothing (full pass 0.23.0, U200). */
+    char *p8 = narrow(path), *staged = NULL;
     bd_status s = !p8                ? BD_ERR_NOMEM
                   : with_key && !snap ? BD_ERR_DB
-                  : with_key         ? bd_catalog_new_recovery_sheet(g_cat, p8, key)
+                  : with_key         ? bd_catalog_new_recovery_sheet_staged(g_cat, p8, key, &staged)
                                      : bd_write_recovery_sheet(g_cat, p8, same_key ? key : NULL);
     if (same_key) SecureZeroMemory(key, sizeof(key));
-    free(p8);
+    /* Saved as not shown yet until its sheet has its name (U152). */
+    if (with_key && s == BD_OK) bd_catalog_set_recovery_key_shown(g_cat, 0);
     if (s != BD_OK) {
+        free(p8);
         SecureZeroMemory(key, sizeof(key));
         bd_catalog_keys_free(snap);
         wchar_t *e = engine_words(g_cat);
@@ -15235,9 +15193,6 @@ static void cmd_sheet(int with_key)
     }
     if (with_key) {
         SecureZeroMemory(key, sizeof(key));
-        /* Which file the sheet is, read now it is written: if the key is
-         * taken back, it is removed only if it is still that file. */
-        file_ident sheet = file_ident_at(path);
         int saved = keys_save_after(
             snap, had_key ? T(L"Made a new recovery key. Drives that are not plugged in learn it at their next backup.")
                           : T(L"Made a recovery key. Drives that are not plugged in get it at their next backup; until then "
@@ -15260,35 +15215,34 @@ static void cmd_sheet(int with_key)
                         L"that it lasts: a power cut soon could bring back the file without it. Keep the sheet. BRODALF tries "
                         L"again with your next change and when it closes."));
         if (saved == KEYS_BACK) {
-            /* Taken back: the sheet just written holds a key that opens
-             * nothing, so it does not stay looking like a recovery sheet;
-             * removed only if it is still the very file written (the
-             * question above waited for the person). */
-            wchar_t msg[MAX_PATH * 2 + 600];
-            int gone = delete_if_same_file(path, &sheet);
-            if (gone > 0)
-                wcscpy(msg, had_key ? T(L"No new recovery key was made: the database could not be saved, so nothing was changed. The "
-                                        L"key on your last sheet still works. The sheet just written, whose key would open nothing, "
-                                        L"was removed.")
-                                    : T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet "
-                                        L"just written, whose key would open nothing, was removed."));
-            else if (gone == 0)
-                swprintf(msg, MAX_PATH * 2 + 600,
-                         T(L"No recovery key was made: the database could not be saved, so nothing was changed. The file at %ls is "
-                           L"no longer the sheet BRODALF just wrote, so it was left as it is. If you find that sheet, its key opens "
-                           L"nothing: delete it, and do not keep it as a recovery sheet."),
-                         path);
-            else
-                swprintf(msg, MAX_PATH * 2 + 600,
-                         T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet just written "
-                           L"at %ls holds a key that opens nothing, and it could not be removed: delete it, and do not keep it as a "
-                           L"recovery sheet."),
-                         path);
-            msg[MAX_PATH * 2 + 599] = 0;
+            /* Taken back: the sheet just written, never given its name,
+             * holds a key that opens nothing. */
+            bd_recovery_sheet_drop(staged);
+            free(staged);
+            free(p8);
+            const wchar_t *msg =
+                had_key ? T(L"No new recovery key was made: the database could not be saved, so nothing was changed. The "
+                            L"key on your last sheet still works. The sheet just written, whose key would open nothing, "
+                            L"was removed.")
+                        : T(L"No recovery key was made: the database could not be saved, so nothing was changed. The sheet "
+                            L"just written, whose key would open nothing, was removed.");
             log_append(msg);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
             return;
         }
+        /* The key is kept: the sheet takes its name, and the key counts as
+         * shown from then on. */
+        if (bd_recovery_sheet_place(g_cat, staged, p8) != BD_OK) {
+            wchar_t *e = engine_words(g_cat);
+            report_status(g_main, BD_ERR_IO, 0, e && e[0] ? e : T(L"Could not write the recovery sheet."));
+            free(e);
+            free(staged);
+            free(p8);
+            return;
+        }
+        free(staged);
+        bd_catalog_set_recovery_key_shown(g_cat, 1);
+        bd_catalog_mark_changed(g_cat);
         if (saved == KEYS_UNCONFIRMED) {
             /* In the file: the sheet stays, and is the one to keep. */
             wchar_t msg[MAX_PATH * 2 + 600];
@@ -15301,6 +15255,7 @@ static void cmd_sheet(int with_key)
             msg[MAX_PATH * 2 + 599] = 0;
             log_append(msg);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            free(p8);
             return;
         }
         if (saved < 0) {
@@ -15312,6 +15267,7 @@ static void cmd_sheet(int with_key)
                      path);
             log_append(msg);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            free(p8);
             return;
         }
         /* The database copies on the drives plugged in now get the key too;
@@ -15319,6 +15275,7 @@ static void cmd_sheet(int with_key)
         int failed = 0;
         copy_db_to_plugged(&failed);
     }
+    free(p8);
     ShellExecuteW(g_main, L"open", path, NULL, NULL, SW_SHOWNORMAL);
     if (with_key || same_key) {
         /* The file holds the key: once it is printed, it goes (UX review

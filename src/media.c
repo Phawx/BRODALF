@@ -3105,13 +3105,30 @@ static int compare_cb(void *ctx, const bd_catalog_copy_info *info)
 
 static int64_t recorded_copy_revision(bd_catalog *cat, int64_t media_id);
 
+/* When the open database's own save of that revision was made, from the
+ * saves it remembers (save_ids); 0 when it does not remember one. */
+static int64_t own_save_ms(bd_catalog *cat, int64_t revision)
+{
+    sqlite3_stmt *q;
+    int64_t ms = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(saved_ms) FROM save_ids WHERE revision=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, revision);
+    if (sqlite3_step(q) == SQLITE_ROW) ms = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return ms;
+}
+
 /* Who saved the drive's newest copy of the database, dc: 1 the open
  * database or one it was saved from, 0 another copy of it, -1 it cannot be
- * told. What the database records says first: it put a copy of that
- * revision or a later one there (records travel with the database, so its
- * earlier saves' are there too). Past that, the copy's save id is read
- * (once a session for each copy) and looked for among the database's own
- * saves. */
+ * told, -3 it is encrypted and the passphrase is not entered, and the open
+ * database has no record of putting it there. What the database records
+ * says first: it put a copy of that revision or a later one there (records
+ * travel with the database, so its earlier saves' are there too). Past
+ * that, the copy's save id is read (once a session for each copy) and
+ * looked for among the database's own saves. A locked copy written to the
+ * drive before the open database made its own save of that revision is
+ * another copy's too: that much is told without the passphrase (full pass
+ * 0.23.0, U99). */
 static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate)
 {
     /* Two copies of that revision: the records cannot say which is whose. */
@@ -3133,11 +3150,15 @@ static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_
     memcpy(keep, cat->err, sizeof(keep)); /* a copy that cannot be read is no error of the caller's */
     bd_status s = bd_catalog_copy_meta(cat, dc->path, "save_id", theirs, sizeof(theirs));
     memcpy(cat->err, keep, sizeof(keep));
-    if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, encrypted and locked, or unreadable */
+    if (s == BD_ERR_PASSPHRASE) {
+        /* Some leeway for a drive's coarse file times (FAT keeps 2 s). */
+        int64_t mine_ms = own_save_ms(cat, dc->revision);
+        own = mine_ms > 0 && dc->written_ms > 0 && dc->written_ms + 5000 < mine_ms ? 0 : -3;
+    } else if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, or unreadable */
     else if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, theirs) == 0) own = 1;
     else own = bd_catalog_own_save(cat, theirs, dc->revision);
     /* Locked: the answer may change once the passphrase is entered. */
-    if (s != BD_ERR_PASSPHRASE &&
+    if (own != -3 &&
         sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own) VALUES(?,?,?)", -1, &q, NULL) ==
             SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
@@ -3174,7 +3195,11 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
         /* Not the open database's own, whatever its number: a copy recovered
          * from an older drive passes a newer drive's revision after a few
          * saves, and its number no longer tells. */
-        if (origin) out->other_copy = newest_copy_origin(cat, media_id, out, out->separate) == 0;
+        if (origin) {
+            int own = newest_copy_origin(cat, media_id, out, out->separate);
+            out->other_copy = own == 0;
+            out->other_copy_locked = own == -3;
+        }
     }
     return BD_OK;
 }

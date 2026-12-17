@@ -95,6 +95,118 @@ def copies_on(drive):
     return sorted(names)
 
 
+# ---- U99: a database on the dropped line, an encrypted drive alone ------------------------------
+# Two lines of one database: the file copied aside (line B) is backed up
+# to an encrypted drive, Vault; the one kept (line A) saves past it. With
+# only Vault plugged in, line A is told Vault's copy is another line's in
+# every command that tells it for a plain drive. b_first: line B's copy was
+# written before line A's own save of that revision (told without the
+# passphrase); else after it (told once the passphrase is given).
+def u99_case(tag, enc_args, b_first, more_drives=()):
+    base = folder("u99" + tag)
+    src = folder("u99" + tag, "R")
+    for i in range(4):
+        write(os.path.join(src, "ch%02d.txt" % i), "chapter %d\n" % i * 30)
+    db = os.path.join(base, "a.brodalf")
+    expect(0, "U99%s: new" % tag, "new", db, src)
+    expect(0, "U99%s: passphrase" % tag, "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    expect(0, "U99%s: scan" % tag, "scan", db)
+    amber, vault = folder("u99" + tag, "Amber"), folder("u99" + tag, "Vault")
+    expect(0, "U99%s: Amber" % tag, "drive", db, amber, "Amber")
+    expect(0, "U99%s: Vault" % tag, "drive", db, vault, "Vault", *enc_args, env=P)
+    others = []
+    for name in more_drives:
+        p = folder("u99" + tag, name)
+        expect(0, "U99%s: %s" % (tag, name), "drive", db, p, name)
+        others.append(p)
+    expect(0, "U99%s: first backup to Amber" % tag, "backup", db, amber, env=P)
+    # Line B: the database file copied aside and used apart.
+    dbb = os.path.join(base, "b.brodalf")
+    shutil.copyfile(db, dbb)
+
+    def line_b():
+        write(os.path.join(src, "ch07.txt"), "only line B knows me\n")
+        expect(0, "U99%s: line B scans" % tag, "scan", dbb)
+        expect(0, "U99%s: line B backs up to Vault" % tag, "backup", dbb, vault, *others, env=P)
+        os.remove(os.path.join(src, "ch07.txt"))
+        if b_first:  # an hour before line A goes on
+            for d, _, names in os.walk(os.path.join(vault, "BRODALF")):
+                for n in names:
+                    if n.startswith("catalog-r"):
+                        t = os.stat(os.path.join(d, n)).st_mtime - 3600
+                        os.utime(os.path.join(d, n), (t, t))
+
+    if b_first:
+        line_b()
+    # Line A saves on, past line B's revision, to Amber only.
+    for i in range(6):
+        write(os.path.join(src, "a%d.txt" % i), "line A %d\n" % i)
+        expect(0, "U99%s: line A scans" % tag, "scan", db)
+    expect(0, "U99%s: line A backs up to Amber" % tag, "backup", db, amber, env=P)
+    if not b_first:
+        line_b()
+    os.rename(amber, amber + ".away")
+    for p in others:
+        os.rename(p, p + ".away")
+    return db, vault, others
+
+
+NOTE = 'drive "Vault" has a copy of this database that the open one did not save'
+MAYBE = 'drive "Vault" has an encrypted copy of this database that the open one has no record of saving'
+
+
+def commands(db, vault):
+    return (["status", db, "Vault"], ["check", db, "Vault"], ["search", db, "ch01"], ["restore-plan", db, "--drive", vault],
+            ["versions", db, os.path.join(os.path.dirname(db), "R"), "ch01.txt"])
+
+
+if want("U99"):
+    for tag, enc, b_first in (("", ["--encrypt", "--hide-names"], False), ("e", ["--encrypt"], False),
+                              ("t", ["--encrypt", "--hide-names"], True)):
+        db, vault, _ = u99_case(tag, enc, b_first)
+        before = copies_on(vault)
+        # No passphrase at hand: what can be told without it is said.
+        for cmd in commands(db, vault):
+            expect(None, "U99%s: %s, no passphrase" % (tag, cmd[0]), *cmd,
+                   any_=[NOTE if b_first else MAYBE, "brodalf-cli recover " + vault],
+                   no_any=MAYBE if b_first else None)
+        # With the passphrase given: it is told for sure.
+        for cmd in commands(db, vault):
+            expect(None, "U99%s: %s, passphrase given" % (tag, cmd[0]), *cmd, env=P,
+                   any_=[NOTE, "brodalf-cli recover " + vault], no_any=MAYBE)
+        # A backup is told before it writes the stale line's copy there,
+        # and leaves line B's copies where they are.
+        expect(None, "U99%s: backup to Vault" % tag, "backup", db, vault, env=P, any_=NOTE, no_any=MAYBE)
+        after = copies_on(vault)
+        if not set(before) <= set(after):
+            bad("U99%s: the backup took line B's copies off Vault: %s -> %s" % (tag, before, after))
+
+    # Vault plus a plain drive of line B: both are named.
+    db, vault, others = u99_case("p", ["--encrypt", "--hide-names"], False, more_drives=("Blue",))
+    blue = others[0]
+    os.rename(blue + ".away", blue)
+    expect(None, "U99p: status, Vault and Blue, no passphrase", "status", db,
+           any_=[MAYBE, 'drive "Blue" has a copy of this database that the open one did not save'])
+    expect(None, "U99p: status, Vault and Blue, passphrase", "status", db, env=P,
+           any_=[NOTE, 'drive "Blue" has a copy of this database that the open one did not save'], no_any=MAYBE)
+
+    # The open database's own encrypted copy: no note, with or without it.
+    base = folder("u99own")
+    src = folder("u99own", "R")
+    write(os.path.join(src, "x.txt"), "x\n")
+    db = os.path.join(base, "o.brodalf")
+    expect(0, "U99own: new", "new", db, src)
+    expect(0, "U99own: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": PASS})
+    expect(0, "U99own: scan", "scan", db)
+    v = folder("u99own", "Vault")
+    expect(0, "U99own: Vault", "drive", db, v, "Vault", "--encrypt", env=P)
+    expect(0, "U99own: backup", "backup", db, v, env=P)
+    write(os.path.join(src, "y.txt"), "y\n")
+    expect(0, "U99own: scan again", "scan", db)
+    for e in (None, P):
+        expect(None, "U99own: status", "status", db, "Vault", env=e, no_any=["no record of saving", "did not save"])
+
+
 # ---- A made-up /sys and /dev/disk/by-uuid (U104, U223) --------------------------------------------
 FAKE = os.path.join(WORK, "fakesys")
 

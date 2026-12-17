@@ -2730,10 +2730,37 @@ static void print_when(const char *what, int64_t ms)
  * database: a later revision (the open one may be an older copy, for
  * example recovered from a drive that missed the last backups), or two
  * copies of it used separately. Said only; nothing changes. */
+/* Drives whose encrypted copy of the database could not be told to be
+ * the open one's own or another's, as the passphrase was not entered:
+ * told again once it is (full pass 0.23.0, U99). */
+static struct { int64_t id; char root[1024]; } g_locked_noted[32];
+static int g_n_locked_noted;
+
+/* Unlocked with BRODALF_PASSPHRASE (or with --recovery-key, the recovery
+ * key) when it is set, saying nothing: a wrong one is said by the command
+ * when it needs the key. 1 if the key is at hand now. */
+static int unlock_quietly(bd_catalog *cat)
+{
+    if (!bd_catalog_has_passphrase(cat) || bd_catalog_is_unlocked(cat)) return bd_catalog_is_unlocked(cat);
+    char secret[512];
+    if (env_secret(g_recovery ? "BRODALF_RECOVERY_KEY" : "BRODALF_PASSPHRASE", secret, sizeof(secret)) != 0) return 0;
+    bd_status s = g_recovery ? bd_catalog_unlock_recovery(cat, secret) : bd_catalog_unlock(cat, secret);
+    memset(secret, 0, sizeof(secret));
+    if (s != BD_OK) return 0;
+    if (g_recovery) said_recovery_key();
+    return 1;
+}
+
 static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
 {
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
+    /* An encrypted copy the open database has no record of putting there:
+     * with the passphrase at hand, read who saved it. */
+    if (dc.other_copy_locked && !dc.newer && unlock_quietly(cat)) {
+        free(dc.path);
+        if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
+    }
     char written[32], saved[32];
     format_day(dc.written_ms, written, sizeof(written));
     format_day(dc.open_saved_ms, saved, sizeof(saved));
@@ -2744,7 +2771,22 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "instead: brodalf-cli recover %s <new database>\n",
                 label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
                 target);
-    else if (dc.newer)
+    else if (dc.other_copy_locked && !dc.newer) {
+        /* What can be told without the passphrase (full pass 0.23.0, U99). */
+        fprintf(msg_out(), "note: drive \"%s\" has an encrypted copy of this database that the open one has no record of "
+                           "saving: revision %lld, written %s; the open one is revision %lld, saved %s. It may be from another "
+                           "copy of this database, used and backed up to that drive apart from this one: then backups made with "
+                           "it are only in the drive's copy. The passphrase tells (give it in a terminal, or with "
+                           "BRODALF_PASSPHRASE). To use that copy instead: brodalf-cli recover %s <new database>\n",
+                label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
+                target);
+        int seen = 0;
+        for (int i = 0; i < g_n_locked_noted; i++) seen |= g_locked_noted[i].id == id;
+        if (!seen && g_n_locked_noted < (int)(sizeof(g_locked_noted) / sizeof(g_locked_noted[0]))) {
+            g_locked_noted[g_n_locked_noted].id = id;
+            snprintf(g_locked_noted[g_n_locked_noted++].root, sizeof(g_locked_noted[0].root), "%s", target);
+        }
+    } else if (dc.newer)
         fprintf(msg_out(), "note: drive \"%s\" has a newer copy of this database: revision %lld, written %s; the open one is "
                            "revision %lld, saved %s. If the open one is an older copy, recover from the drive instead: "
                            "brodalf-cli recover %s <new database>\n",
@@ -2755,6 +2797,26 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "were used separately, and each holds backups the other does not know of. Both stay on the drive.\n",
                 label_of(cat, id), (long long)dc.revision);
     free(dc.path);
+}
+
+/* The passphrase was entered after the drives were connected: what their
+ * encrypted copies of the database could not tell before is told now. */
+static void note_locked_drive_databases(bd_catalog *cat)
+{
+    if (!bd_catalog_is_unlocked(cat)) return;
+    int n = g_n_locked_noted;
+    g_n_locked_noted = 0;
+    for (int i = 0; i < n; i++) {
+        bd_drive_catalog dc;
+        int64_t id = g_locked_noted[i].id;
+        if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) continue;
+        int other = dc.other_copy;
+        free(dc.path);
+        if (other) note_drive_database(cat, id, g_locked_noted[i].root);
+        else
+            fprintf(msg_out(), "note: drive \"%s\": with the passphrase, its copy of the database turns out to be the open one's "
+                               "own; nothing to do.\n", label_of(cat, id));
+    }
 }
 
 /* Connect a drive by its root. Nothing on it is read but its BRODALF.media
@@ -7792,6 +7854,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 close_cat(cat);
                 return 1;
             }
+            note_locked_drive_databases(cat); /* before the stale copy goes there (U99) */
             for (int i = 0; i < n; i++) bd_backup_preview(cat, ids[i], 0, &pv[i]);
         } else if (encrypted) {
             int kept = 0;

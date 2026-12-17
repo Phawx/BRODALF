@@ -4003,8 +4003,16 @@ static int failed_test_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+static void mark_failed_test_sep(const char *where, const char *sep, char *out, size_t cap);
 static void mark_failed_test(const char *where, char *out, size_t cap)
 {
+    mark_failed_test_sep(where, "; ", out, cap);
+}
+
+/* The same for a list joined by sep (", " in the deleted list). */
+static void mark_failed_test_sep(const char *where, const char *sep, char *out, size_t cap)
+{
+    size_t sl = strlen(sep);
     snprintf(out, cap, "%s", where);
     failed_test_names f;
     f.n = 0;
@@ -4013,7 +4021,7 @@ static void mark_failed_test(const char *where, char *out, size_t cap)
     size_t len = 0;
     out[0] = 0;
     for (const char *p = where; *p;) {
-        const char *end = strstr(p, "; ");
+        const char *end = strstr(p, sep);
         size_t piece = end ? (size_t)(end - p) : strlen(p);
         int failed = 0;
         for (int i = 0; i < f.n && !failed; i++) {
@@ -4021,9 +4029,9 @@ static void mark_failed_test(const char *where, char *out, size_t cap)
             failed = piece >= l && strncmp(p, f.names[i], l) == 0 && (piece == l || strncmp(p + l, " (", 2) == 0);
         }
         len += (size_t)snprintf(out + len, len < cap ? cap - len : 0, "%.*s%s%s", (int)piece, p,
-                                failed ? " (failed the drive test)" : "", end ? "; " : "");
+                                failed ? " (failed the drive test)" : "", end ? sep : "");
         if (len >= cap) break;
-        p += piece + (end ? 2 : 0);
+        p += piece + (end ? sl : 0);
     }
 }
 
@@ -5277,6 +5285,24 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         j_bool("backed_up", d->backed_up);
         j_bool("seen", d->acknowledged);
         j_bool("left_out", d->left_out);
+        /* The drives of it that failed the drive test: their copies do not
+         * count (U113). */
+        failed_test_names f;
+        f.n = 0;
+        if (g_list_cat) bd_list_media(g_list_cat, failed_test_cb, &f);
+        char m1[2048], m2[2048];
+        mark_failed_test_sep(d->drives, ", ", m1, sizeof(m1));
+        mark_failed_test_sep(d->older_drives, ", ", m2, sizeof(m2));
+        J_ARR("failed_drive_test");
+        for (int i = 0; i < f.n; i++) {
+            char one[300];
+            snprintf(one, sizeof(one), "%s (failed the drive test)", f.names[i]);
+            if (strstr(m1, one) || strstr(m2, one)) {
+                j_key(NULL);
+                j_text(f.names[i]);
+            }
+        }
+        J_END_ARR();
         if (retired) {
             J_ARR("only_on_drives_marked_lost_or_broken");
             bd_list_retired_holding(g_list_cat, 0, NULL, d->node_id, retired_json_cb, NULL);
@@ -5290,24 +5316,29 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     format_day(d->last_seen_ms, when, sizeof(when));
     /* Not deleted: a skip rule leaves it out, and it is still in its
      * folder (U142). */
+    /* A drive that failed the drive test is marked, as search marks it
+     * (U113). */
+    char drives[2048], older[2048];
+    mark_failed_test_sep(d->drives, ", ", drives, sizeof(drives));
+    mark_failed_test_sep(d->older_drives, ", ", older, sizeof(older));
     if (d->left_out) {
         printf("%s %s/%s (%s): left out by a skip rule, still in its folder, no longer backed up; %s\n",
                d->acknowledged ? " " : "*", d->source_name, d->rel_path, size,
-               d->drives[0] ? d->drives : d->older_drives[0] ? d->older_drives : "on no drive");
+               d->drives[0] ? drives : d->older_drives[0] ? older : "on no drive");
         return 0;
     }
     /* Its last contents were never backed up, but an older version was
      * (U163): a restore brings that back, so it is not "on no drive". */
     if (!d->drives[0] && d->older_drives[0])
         printf("%s %s/%s (%s), last seen %s: an older version is on %s (its last contents were never backed up)\n",
-               d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, d->older_drives);
+               d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, older);
     else if (retired) {
         char rw[1400];
         retired_words(&rn, rw, sizeof(rw));
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, rw);
     } else
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when,
-               d->drives[0] ? d->drives : "on no drive (it was never backed up)");
+               d->drives[0] ? drives : "on no drive (it was never backed up)");
     return 0;
 }
 

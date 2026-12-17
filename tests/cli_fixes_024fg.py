@@ -368,6 +368,29 @@ if want("U112"):
     if os.listdir(os.path.join(base, "elsewhere")):
         bad("U112: something was written through the link")
 
+# ---- U113: deleted marks a drive that failed the drive test -----------------
+if want("U113") and HW:
+    T = {"BRODALF_TEST_FREE": "262144"}
+    base, src, cat, (dog, alder) = setup("u113", {"p%d.jpg" % i: "pic %d " % i * 30 for i in range(3)},
+                                         drives=("Dogwood", "Alder"), cli=HW)
+    expect(0, "U113: back up to Dogwood", "backup", cat, dog, cli=HW)
+    expect(0, "U113: back up to Alder", "backup", cat, alder, cli=HW)
+    expect(None, "U113: test write", "drive-test", cat, "Dogwood", "write", "--yes", "--anyway", env=T, cli=HW)
+    tdirs = [os.path.join(dog, "BRODALF", n) for n in os.listdir(os.path.join(dog, "BRODALF")) if n.endswith("-drive-test")]
+    if not tdirs:
+        bad("U113: no test data written")
+    else:
+        tf = sorted(os.listdir(tdirs[0]))[0]
+        with open(os.path.join(tdirs[0], tf), "r+b") as f:
+            f.write(b"\0" * 4096)
+        expect(None, "U113: test read fails", "drive-test", cat, "Dogwood", "read", env=T, cli=HW, any_="fail")
+        os.remove(os.path.join(src, "p1.jpg"))
+        expect(0, "U113: scan", "scan", cat, cli=HW)
+        expect(0, "U113: deleted", "deleted", cat, cli=HW, out="Dogwood (failed the drive test)")
+        o, _ = expect(0, "U113: deleted --json", "deleted", cat, "--json", cli=HW)
+        if json.loads(o)[0].get("failed_drive_test") != ["Dogwood"]:
+            bad("U113: deleted --json does not mark Dogwood\n" + o)
+
 
 # ---- (new blocks above this line) ----
 if failures:

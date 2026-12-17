@@ -6996,7 +6996,9 @@ static int unplugged_cb(void *ctx, const bd_media_info *m)
 
 /* A copy older than the newest knows nothing of the checks done after it
  * was saved: copies found damaged since count as good again. A check of
- * each drive finds them again (full pass 0.23.0, U33). */
+ * each drive finds them again (full pass 0.23.0, U33). Nor does the newest:
+ * a check writes no copy of the database to the drive, so one done after
+ * the last backup is in no copy (fix check 0.24.0, U33). */
 static int check_hint_cb(void *ctx, const bd_media_info *m)
 {
     const char *dest = ctx;
@@ -7005,11 +7007,15 @@ static int check_hint_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-static void say_check_hint(bd_catalog *cat, const char *dest)
+static void say_check_hint(bd_catalog *cat, const char *dest, int newest)
 {
     if (g_json) return;
-    fprintf(msg_out(), "Checks of copies done after it was saved are not in it either: copies found damaged since count as\n"
-                       "good again. A check of each drive finds them again:\n");
+    if (newest)
+        fprintf(msg_out(), "A check of copies done after the last backup is in no copy of the database (a check writes none to\n"
+                           "the drive): copies it found damaged count as good again. A check of each drive finds them again:\n");
+    else
+        fprintf(msg_out(), "Checks of copies done after it was saved are not in it either: copies found damaged since count as\n"
+                           "good again. A check of each drive finds them again:\n");
     bd_list_media(cat, check_hint_cb, (void *)dest);
 }
 
@@ -7080,7 +7086,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
                                "  brodalf-cli recover %s %s\n",
                     at, (long long)new_rev, when, (long long)rev, then, dest, sh_word(at), sh_word(dest));
         }
-        say_check_hint(cat, dest);
+        say_check_hint(cat, dest, 0);
         return 1;
     }
     unplugged_names u;
@@ -7091,7 +7097,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
                            "copy of the database: plug it in and recover from it instead.\n",
                 u.n == 1 ? "it is" : "they are", u.names, u.n == 1 ? "it was" : "one was", then);
-    if (u.n || older) say_check_hint(cat, dest);
+    say_check_hint(cat, dest, !u.n && !older);
     return 0;
 }
 

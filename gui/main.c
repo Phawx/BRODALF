@@ -32070,6 +32070,11 @@ try_from:
             }
         }
         free(uf);
+        /* A check writes no copy of the database to the drive: one done
+         * after the copy opened was saved is in no copy, and the copies it
+         * found damaged count as good again (U33). */
+        log_append(T(L"Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as "
+                     L"good again. Check every copy on each drive to find them again."));
         if (switched || other_lines) {
             wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
             copy_where(rp.paths[used], where, COUNT_OF(where));

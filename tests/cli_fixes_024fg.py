@@ -293,6 +293,16 @@ if want("U29"):
         bad("U29: deleted --json does not name Red\n" + o)
     expect(0, "U29: deleted-ack", "deleted-ack", cat, "R", "gone.txt", no_out="never backed up")
 
+# ---- U33: a check after the last backup: recovering the newest copy says to check
+if want("U33"):
+    base, src, cat, (red, blue) = setup("u33", {"a.txt": "alpha " * 40, "b.txt": "beta " * 40}, drives=("Red", "Blue"))
+    expect(0, "U33: back up", "backup", cat, "--plugged")
+    damage_copy(red, "a.txt")
+    expect(None, "U33: check Red finds it", "check", cat, "Red", any_="damaged")
+    lose(cat)
+    expect(0, "U33: recover the newest copy", "recover", red, blue, cat,
+           any_=["A check of each drive finds them again", 'check %s "Red"' % cat, 'check %s "Blue"' % cat])
+
 
 # ---- (new blocks above this line) ----
 if failures:

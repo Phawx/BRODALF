@@ -853,6 +853,10 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id);
  * BD_ERR_DRIVE_GONE, keeps the copies it found good, and marks nothing
  * missing or damaged. */
 bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stats, bd_log_fn log, void *log_ctx);
+/* How many copies on the drive are encrypted (sealed one by one on a
+ * plain drive, or every copy on an encrypted drive): a check reads them
+ * only with the passphrase. */
+int64_t bd_media_sealed_copies(bd_catalog *cat, int64_t media_id);
 /* Good copies on the drive whose full path at root (NULL: where it is
  * plugged in, or was last), BRODALF\<database id>\ included, has more
  * than BD_LONG_PATH characters as Windows counts them. BRODALF writes and
@@ -2078,7 +2082,8 @@ typedef struct {
     int64_t last_backup_failed;
     int64_t last_check_ms;      /* when the last check of its copies finished; 0: never */
     char last_check_kind[16];   /* "check" or "read back" */
-    char last_check_status[16];
+    char last_check_status[16]; /* as last_backup_status, and "locked": nothing found wrong, but encrypted
+                                   copies were not read for want of the passphrase */
     /* The newest copy of the database put on it: its revision and when
      * (0: none known; a drive plugged in now is looked at). When the last
      * try to put one there failed: when, and the revision it was to be. */

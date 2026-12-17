@@ -228,5 +228,26 @@ _, e = expect(1, "U109: recover from Hare with a wrong passphrase", "recover", h
 _, e = expect(1, "U109: recover from Kite with a wrong passphrase", "recover", kite, os.path.join(WORK, "u109k.brodalf"),
               env={"BRODALF_PASSPHRASE": "not the passphrase"}, err="--recovery-key")
 
+# ---- U100: check reads back the sealed copies of an encrypted folder ------------
+src100, c100, _ = new_db("u100")
+expect(0, "U100: encrypt a folder", "encrypt-folder", c100, os.path.basename(src100), "docs", env=P)
+d100 = os.path.join(WORK, "u100-Plain")
+os.makedirs(d100)
+expect(0, "U100: drive", "drive", c100, d100, "Plain", env=P)
+expect(None, "U100: back up", "backup", c100, "Plain", env=P)
+sealed = sorted(glob.glob(os.path.join(d100, "**", "*.bdenc"), recursive=True))
+if not sealed:
+    bad("U100: no sealed copies on the drive")
+else:
+    with open(sealed[0], "r+b") as f:
+        f.seek(60)
+        f.write(b"XXXXXX")
+    expect(2, "U100: verify --unread without the passphrase", "verify", c100, d100, "--unread",
+           out="not checked (passphrase needed)")
+    expect(2, "U100: check without the passphrase", "check", c100, d100, out="not checked (passphrase needed)")
+    expect(None, "U100: status", "status", c100, no_out="every copy: nothing wrong found")
+    o, _ = expect(2, "U100: check with the passphrase", "check", c100, d100, env=P, out="1 damaged",
+                  no_out="not checked")
+
 print("%d failure(s)" % len(failures))
 sys.exit(1 if failures else 0)

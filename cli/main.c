@@ -3955,6 +3955,8 @@ static int print_status(void *ctx, const bd_media_info *m)
          * "partial" is a check that found copies damaged or missing. */
         const char *found = strcmp(st.last_check_status, "done") == 0      ? "nothing wrong found"
                             : strcmp(st.last_check_status, "partial") == 0 ? "found damaged or missing copies"
+                            : strcmp(st.last_check_status, "locked") == 0
+                                ? "nothing wrong in what it read, but encrypted copies were not checked (passphrase needed)"
                             : strcmp(st.last_check_status, "stopped") == 0 ? "stopped partway"
                                                                             : "did not finish";
         printf(" (%s: %s)\n", strcmp(st.last_check_kind, "read back") == 0 ? "the copies not read back lately" : "every copy",
@@ -7660,6 +7662,14 @@ static int run(int argc, char **argv)
                 return 1;
             }
             int days = d ? (int)dv : bd_option_get(cat, "verify_days");
+            /* Encrypted copies on a plain drive are read back too when the
+             * passphrase or recovery key can be had: given, or asked for on
+             * a terminal (full pass 0.23.0, U100). */
+            if (bd_catalog_has_passphrase(cat) && !bd_catalog_is_unlocked(cat) && bd_media_sealed_copies(cat, media_id) > 0 &&
+                (g_recovery || env_set("BRODALF_PASSPHRASE") || isatty(fileno(stdin))) && ensure_unlocked(cat) != 0) {
+                close_cat(cat);
+                return 1;
+            }
             bd_check_stats cs;
             bd_status s = unread   ? bd_media_verify_unread(cat, media_id, &cs, log_line, NULL)
                           : verify ? bd_media_verify(cat, media_id, days, &cs, log_line, NULL)
@@ -7685,6 +7695,7 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("long_paths", cs.long_paths);
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
+                j_int("not_checked", cs.skipped);
                 J_END();
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
@@ -7693,6 +7704,9 @@ static int run(int argc, char **argv)
                 if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
                 printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
                        count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                if (cs.skipped)
+                    printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
+                           "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
                 if (cs.missing || cs.bad)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",
                            cs.missing + cs.bad == 1 ? "that copy" : "those copies", cs.missing + cs.bad == 1 ? "s" : "",
@@ -7714,7 +7728,7 @@ static int run(int argc, char **argv)
                                (long long)cs.leftovers, size, pos[0]);
                 }
             }
-            if (cs.missing || cs.bad) problems = 1;
+            if (cs.missing || cs.bad || cs.skipped) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
             bd_backup_preview_info pv;
             if (bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot preview the backup");

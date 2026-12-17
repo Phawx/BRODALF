@@ -2441,7 +2441,15 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     if (s == BD_OK && cancelled) s = bd_fail_cancelled(cat);
     bd_report(cat, stats->copies, NULL, 1);
     bd_progress_end(cat);
-    bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->bad || stats->missing ? "partial" : "done",
+    /* "locked": nothing found wrong, but encrypted copies were left
+     * unread for want of the passphrase, so not "done" (full pass 0.23.0,
+     * U100). */
+    bd_job_finish(cat, job,
+                  s == BD_ERR_CANCELLED       ? "stopped"
+                  : s != BD_OK                ? "failed"
+                  : stats->bad || stats->missing ? "partial"
+                  : stats->skipped           ? "locked"
+                                              : "done",
                   stats->copies, stats->bad + stats->missing, 0);
 done:
     sqlite3_finalize(q);
@@ -2459,6 +2467,21 @@ int bd_media_encrypted(bd_catalog *cat, int64_t media_id)
     if (sqlite3_step(q) == SQLITE_ROW) enc = sqlite3_column_int(q, 0);
     sqlite3_finalize(q);
     return enc;
+}
+
+int64_t bd_media_sealed_copies(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*) FROM copies c JOIN media m ON m.id=c.media_id WHERE c.media_id=?"
+                           " AND (c.encrypted=1 OR m.encrypted=1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n;
 }
 
 /* The catalog's copy on an encrypted drive is always encrypted. */

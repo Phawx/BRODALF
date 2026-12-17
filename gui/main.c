@@ -9313,6 +9313,8 @@ static const wchar_t *job_end_words(const char *status, int64_t finished_ms)
     if (!finished_ms || strcmp(status, "running") == 0) return T(L"did not finish (BRODALF was closed during it)");
     if (strcmp(status, "done") == 0) return T(L"finished");
     if (strcmp(status, "partial") == 0) return T(L"finished with problems");
+    /* A check that left encrypted copies unread (full pass 0.23.0, U100). */
+    if (strcmp(status, "locked") == 0) return T(L"finished, but encrypted copies were not checked: enter the passphrase");
     if (strcmp(status, "stopped") == 0) return T(L"stopped");
     return T(L"failed");
 }

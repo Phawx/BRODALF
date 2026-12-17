@@ -14169,7 +14169,7 @@ msgstr "Zustandswarnung"
 
 #: gui/main.c:25897
 msgid "Same disk as your files"
-msgstr "Selber Datenträger wie Ihre Dateien"
+msgstr "Selbe Platte wie Ihre Dateien"
 
 #: gui/main.c:25897
 msgid "Copies do not count"
@@ -14185,7 +14185,7 @@ msgstr[1] "%lld fehlerhafte Kopien"
 #: gui/main.c:25923
 #, c-format
 msgid "Same disk as %ls"
-msgstr "Selber Datenträger wie %ls"
+msgstr "Selbe Platte wie %ls"
 
 #: gui/main.c:25927
 #, c-format
@@ -16601,7 +16601,7 @@ msgstr "Zusatzort für Dateien mit Stern"
 msgid ""
 "Describe it, so you can tell later what it is and where it lives (at least two words), like \"Dropbox folder on the laptop\":"
 msgstr ""
-"Beschreiben Sie ihn, damit Sie später wissen, was und wo er ist (mindestens zwei Wörter), etwa „Dropbox-Ordner auf dem Laptop“:"
+"Beschreiben Sie, was er ist und wo er liegt (mindestens zwei Wörter), etwa „Dropbox-Ordner auf dem Laptop“:"
 
 #: gui/brodalf.rc:203
 msgid ""

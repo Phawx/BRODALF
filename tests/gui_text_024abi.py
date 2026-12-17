@@ -218,6 +218,58 @@ if e and e.msgstr.get(0) != "%lld fehlt":
 has(body("check_counts"), 'TN(bad, L"%lld damaged", L"%lld damaged")', "check_counts", "U81")
 has(main, 'T(L" Also kept: %ls and %ls."), del, old);', "the files-at-risk summary", "U81")
 
+# U92: German text the app's own widths cut. Measured in a stand-in font
+# (Liberation Sans, Arial's widths): the extra-place dialog's label (254
+# dialog units, two lines, 8 pt) keeps every word on its two lines with
+# room to spare, and the card's "Same disk as" chip with a drive's name is
+# no wider in German than in Spanish, which is seen to fit.
+rc = read("gui", "brodalf.rc")
+m = re.search(r'LTEXT "((?:[^"]|"")*)", IDC_PLACE_LABEL_TEXT, \d+, \d+, (\d+), (\d+)', rc)
+if not m:
+    bad("U92: the extra place dialog's label is not found in brodalf.rc")
+else:
+    label = m.group(1).replace('""', '"')
+    try:
+        from PIL import ImageFont
+        sans = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+        f11, f12 = ImageFont.truetype(sans, 11), ImageFont.truetype(sans, 12)
+    except Exception as e:
+        f11 = None
+        print("U92: not measured (%s)" % e)
+    if f11:
+        def lines(text, width):
+            out, cur = [], ""
+            for word in text.split(" "):
+                c = (cur + " " + word).strip()
+                if f11.getlength(c) > width and cur:
+                    out.append(cur)
+                    cur = word
+                else:
+                    cur = c
+            return out + [cur]
+        # 254 dialog units are about 381 pixels; 15% less for the fonts that
+        # run wider (the old German label, seen cut, takes three lines here).
+        width = int(m.group(2)) * 1.5 * 0.85
+        for code in ("en", "de", "es"):
+            e = PO[code].get(label) if code != "en" else None
+            text = e.msgstr.get(0) if e else label
+            if code != "en" and not e:
+                bad("U92: %s.po lacks the extra place label" % code)
+                continue
+            got = lines(text, width)
+            if len(got) > 2:
+                bad("U92: %s: the extra place label takes %d lines in its two: %r" % (code, len(got), got))
+        chips = {}
+        for code in ("de", "es"):
+            e = PO[code].get("Same disk as %ls")
+            chips[code] = f12.getlength((e.msgstr.get(0) if e else "Same disk as %ls").replace("%ls", "Blau Seagate"))
+        if chips["de"] > chips["es"] + 2:
+            bad("U92: the German chip \"Same disk as Blau Seagate\" is %d pixels, the Spanish one (which fits) %d" %
+                (chips["de"], chips["es"]))
+        e = PO["de"].get("Same disk as your files")
+        if e and f12.getlength(e.msgstr.get(0)) > f12.getlength(PO["es"]["Same disk as your files"].msgstr.get(0)) + 2:
+            bad("U92: the German chip \"Same disk as your files\" is wider than the Spanish one")
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

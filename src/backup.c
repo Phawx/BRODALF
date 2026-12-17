@@ -3864,6 +3864,18 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             }
             char have[BD_HASH_HEX_LEN + 1];
             if (bd_hash_file(dest, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0) {
+                /* Never backed up: the file there is left as it is, and
+                 * counted so, not as restored already (U139). */
+                sqlite3_reset(r->any);
+                sqlite3_bind_int64(r->any, 1, it->version_id);
+                sqlite3_bind_int64(r->any, 2, it->node_id);
+                int none = sqlite3_step(r->any) != SQLITE_ROW;
+                sqlite3_reset(r->any);
+                if (none) {
+                    stats->files_no_copy++;
+                    bd_logf(log, log_ctx, "%s was never backed up: the file there is left as it is", dest);
+                    return 0;
+                }
                 restore_found_there(r, it, dest, 1, stats, log, log_ctx);
                 return 0;
             }
@@ -4590,7 +4602,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
 
     bd_status s = BD_OK;
-    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL;
+    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL, *aq = NULL;
     plan_media *media = NULL;
     size_t nm = 0;
     int64_t *fsize = NULL;
@@ -4644,6 +4656,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         }
         free(place);
         if (same && sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &kq, NULL) != SQLITE_OK) kq = NULL;
+        if (sqlite3_prepare_v2(cat->db, ANY_COPY_SQL, -1, &aq, NULL) != SQLITE_OK) aq = NULL;
     }
     sqlite3_bind_int64(fq, 1, source_id);
     sqlite3_bind_text(fq, 2, prefix, -1, SQLITE_STATIC);
@@ -4674,6 +4687,19 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                     sqlite3_reset(kq);
                     if (known) {
                         counts->files_checked++;
+                        continue;
+                    }
+                }
+                /* No copy anywhere: never backed up, whatever is there (U139). */
+                if (same_size && aq) {
+                    sqlite3_reset(aq);
+                    sqlite3_bind_int64(aq, 1, sqlite3_column_int64(fq, 4));
+                    sqlite3_bind_int64(aq, 2, sqlite3_column_int64(fq, 0));
+                    int none = sqlite3_step(aq) != SQLITE_ROW;
+                    sqlite3_reset(aq);
+                    if (none) {
+                        counts->files++;
+                        counts->files_no_copy++;
                         continue;
                     }
                 }
@@ -4797,6 +4823,7 @@ done:
     sqlite3_finalize(fq);
     sqlite3_finalize(cq);
     sqlite3_finalize(kq);
+    sqlite3_finalize(aq);
     for (size_t i = 0; i < nm; i++) {
         free(media[i].label);
         free(media[i].kind);

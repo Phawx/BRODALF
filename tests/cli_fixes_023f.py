@@ -472,6 +472,23 @@ if want("U226"):
     expect(0, "U226: recover --id from a renamed folder", "recover", red, cat, "--id", dbid)
 
 
+if want("U139"):
+    # Restoring into its own folder: a file never backed up is said so, not
+    # "already there" or "to compare".
+    base, src, cat, (red,) = setup("u139", {"a.txt": "alpha"})
+    expect(0, "U139: back up", "backup", cat, red)
+    write(os.path.join(src, "NOTE.txt"), "pay us")
+    expect(0, "U139: scan", "scan", cat)
+    o, _ = expect(0, "U139: plan", "restore-plan", cat, "--dest", src, "--json")
+    pj = json.loads(o)
+    if pj.get("files_to_compare") != 1 or pj.get("files_no_copy") != 1:
+        bad("U139: plan compares %s, %s never backed up\n%s" % (pj.get("files_to_compare"), pj.get("files_no_copy"), o))
+    expect(None, "U139: restore into its own folder", "restore", cat, src, "--drive", "Red",
+           out=["1 already there", "1 never backed up", "NOTE.txt was never backed up: the file there is left as it is"])
+    if read(os.path.join(src, "NOTE.txt")) != "pay us":
+        bad("U139: the file there was changed")
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

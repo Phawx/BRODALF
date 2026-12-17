@@ -4419,6 +4419,13 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {
                 count_same_contents(cat, stats);
                 say_lost_marks(cat, stats, log, log_ctx);
+                /* Many files changed at once: remembered until the user
+                 * accepts it (U162), so a backup to a drive that holds none
+                 * of them does not take them in without a word. */
+                if (s == BD_OK && bd_exec(cat, "BEGIN") == 0) {
+                    if (bd_mass_change_hold(cat) == BD_OK) bd_exec(cat, "COMMIT");
+                    else bd_exec(cat, "ROLLBACK");
+                }
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,

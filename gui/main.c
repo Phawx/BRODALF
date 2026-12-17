@@ -3473,6 +3473,7 @@ enum { WA_NONE, WA_CHANGED, WA_DAMAGED, WA_NEXT_TAB, WA_CHECK, WA_RELOCATE, WA_R
        WA_CUT_READ_BACK, WA_CUT_CHECK, WA_CUT_VERIFY, WA_CUT_TEST, WA_CUT_CONTINUE, WA_SHADOW_LEFT, WA_DISK_PROPS,
        WA_IN_USE_SHADOW, WA_IN_USE_QUIET, WA_LINKS_ADD, WA_LINKS_DECLINE, WA_TOO_BIG };
 static int64_t g_gone_new; /* files gone from the backup roots since the user last looked */
+static int64_t g_gone_no_copy; /* of those, files no drive or extra place holds any version of (never backed up) */
 
 /* A job the database's last session left cut short by a power cut, a
  * crash or a forced end (bd_catalog_job_cut), as found when the database
@@ -10230,11 +10231,25 @@ static void update_drives_label(void)
             swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
-                long long n = (long long)g_gone_new;
+                long long n = (long long)g_gone_new, none = (long long)g_gone_no_copy;
+                if (none > n) none = n;
                 swprintf(w->title, 200, TN(n, L"%lld file was deleted from your backup roots", L"%lld files were deleted from your backup roots"), n);
-                swprintf(w->text, 900, L"%ls",
-                         TN(n, L"Its copies are still on your drives. You can restore it, keep tracking it, or forget it.",
-                            L"Their copies are still on your drives. You can restore them, keep tracking them, or forget them."));
+                /* Copies on the drives only for those that have some (U101). */
+                if (!none)
+                    swprintf(w->text, 900, L"%ls",
+                             TN(n, L"Its copies are still on your drives. You can restore it, keep tracking it, or forget it.",
+                                L"Their copies are still on your drives. You can restore them, keep tracking them, or forget them."));
+                else if (none == n)
+                    swprintf(w->text, 900, L"%ls",
+                             TN(n, L"It was never backed up, so it cannot be brought back. You can keep tracking it, or forget it.",
+                                L"They were never backed up, so they cannot be brought back. You can keep tracking them, or forget them."));
+                else
+                    swprintf(w->text, 900,
+                             TN(none, L"%lld of them was never backed up and cannot be brought back. The copies of the others are still on "
+                                      L"your drives: you can restore them, keep tracking them, or forget them.",
+                                L"%lld of them were never backed up and cannot be brought back. The copies of the others are still on "
+                                L"your drives: you can restore them, keep tracking them, or forget them."),
+                             none);
                 warn_button(w, 0, WA_DELETED, 0, L"%ls", TN(n, L"Review it...", L"Review them..."));
             }
         }
@@ -11504,6 +11519,15 @@ static int show_changed(int64_t media_id)
 /* Back up to a drive after the user said its changed files are theirs:
  * the question about many changes at once is not asked again. */
 static int64_t g_changes_ok;
+
+/* A mass change is remembered from the moment it is asked about until the
+ * user backs it up anyway (U162): a drive that holds none of the changed
+ * files then asks too, and does not take them in as new files. */
+static void mass_change_said(int accepted)
+{
+    if (!g_cat) return;
+    if ((accepted ? bd_mass_change_accept(g_cat) : bd_mass_change_hold(g_cat)) == BD_OK) ui_save();
+}
 
 static void back_up_changes(int64_t media_id)
 {
@@ -13115,9 +13139,13 @@ static void backup_previewed(job *p)
                      (long long)pv.files_need_passphrase);
             if (unlock_ui(why)) continue; /* what it copies, with the key */
         }
-        if (pr->changes_ok) pv.mass_change = 0;
+        if (pr->changes_ok && pv.mass_change) {
+            pv.mass_change = 0;
+            mass_change_said(1);
+        }
         int unscanned = !pv.last_scan_ms && offer_scan;
         if (!pv.mass_change && !unscanned) { enqueue(b); return; }
+        if (pv.mass_change) mass_change_said(0);
         wtext t = {NULL, 0, 0};
         TASKDIALOG_BUTTON btn[2];
         wchar_t title[700];
@@ -13188,7 +13216,11 @@ static void backup_previewed(job *p)
         int pressed = IDCANCEL;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(t.p);
-        if (pressed == 620) { enqueue(b); return; }
+        if (pressed == 620) {
+            if (pv.mass_change) mass_change_said(1);
+            enqueue(b);
+            return;
+        }
         if (pressed == 621) {
             job *s = new_job(JOB_SCAN);
             if (s) {
@@ -17760,7 +17792,7 @@ static void cmd_deleted(void)
     g_del_n = 0;
     rebuild_tree();
     /* They have been looked at: the warning about them goes. */
-    g_gone_new = 0;
+    g_gone_new = g_gone_no_copy = 0;
     update_drives_label();
     del_row *picks = g_del_pick;
     int n = g_del_npick;
@@ -19957,6 +19989,14 @@ static void later_action(int act)
     update_drives_label();
 }
 
+/* A deleted file no drive or extra place holds any version of: it was
+ * never backed up, and cannot be brought back (U101). */
+static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
+{
+    if (!d->drives[0] && !d->older_drives[0]) (*(int64_t *)ctx)++;
+    return 0;
+}
+
 static void after_scan(job *j)
 {
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
@@ -19984,9 +20024,10 @@ static void after_scan(job *j)
     }
     /* Files gone from the backup roots: a warning above the tabs says so,
      * with a button to look at them (it does not stop everything else). */
-    int64_t gone = 0;
-    if ((j->found_deleted || j->after_open) && bd_list_deleted(g_cat, 0, 1, NULL, NULL, &gone) == BD_OK) {
+    int64_t gone = 0, no_copy = 0;
+    if ((j->found_deleted || j->after_open) && bd_list_deleted(g_cat, 0, 1, gone_no_copy_cb, &no_copy, &gone) == BD_OK) {
         g_gone_new = gone;
+        g_gone_no_copy = no_copy;
         update_drives_label();
     }
     if (j->then_backup) {
@@ -23288,7 +23329,17 @@ static void backup_all_previewed(job *p)
             if (!first_changed) first_changed = ids[i];
             /* One line each, at the margin: a line that wraps goes on at
              * the margin too, so an indent would set the first line apart. */
-            if (pv.held_deleted > 0)
+            /* A drive or place that holds few or none of the files is
+             * counted over every drive, and said so (U46): its line does
+             * not claim it holds them all. */
+            if (pv.held_everywhere && pv.held_deleted > 0)
+                wadd(&changed, TN(pv.held_deleted, L"%ls holds few of your files yet; over all your drives, of %lld files, %lld changed and %lld was deleted\n",
+                                  L"%ls holds few of your files yet; over all your drives, of %lld files, %lld changed and %lld were deleted\n"),
+                     name, (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
+            else if (pv.held_everywhere)
+                wadd(&changed, T(L"%ls holds few of your files yet; over all your drives, %lld of %lld files changed\n"), name,
+                     (long long)pv.held_changed, (long long)pv.files_held);
+            else if (pv.held_deleted > 0)
                 wadd(&changed, TN(pv.held_deleted, L"%ls: of %lld files, %lld changed and %lld was deleted\n",
                                   L"%ls: of %lld files, %lld changed and %lld were deleted\n"),
                      name, (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
@@ -23329,6 +23380,8 @@ static void backup_all_previewed(job *p)
     }
     /* The same question a backup to one drive asks, with the same way to
      * look at the changed files before anything is copied. */
+    if (changed.p) mass_change_said(0);
+    int accepted = 0;
     while (changed.p) {
         wtext q = {NULL, 0, 0};
         wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many at once can mean ransomware encrypted your files. Backing up "
@@ -23360,14 +23413,17 @@ static void backup_all_previewed(job *p)
         if (pressed == 622) {
             if (show_changed_as(first_changed, T(L"Back up to every plugged-in drive"))) {
                 free(changed.p);
+                accepted = 1;
                 break;
             }
             continue;
         }
         free(changed.p);
         if (pressed != 620) return;
+        accepted = 1;
         break;
     }
+    if (accepted) mass_change_said(1);
     job *j = new_job(JOB_BACKUP);
     if (!j) return;
     memcpy(j->many, ids, sizeof(int64_t) * (size_t)n);
@@ -28728,7 +28784,7 @@ static void close_database(void)
     for (int i = 0; i < g_n_damaged_told; i++) free(g_damaged_told[i]);
     g_n_damaged_told = 0;
     g_n_found_check = 0;
-    g_gone_new = 0;
+    g_gone_new = g_gone_no_copy = 0;
     /* How the last database's job ended is not the next one's to show
      * (critique 0.21.0, 27). */
     KillTimer(g_jobpanel, JP_TIMER);

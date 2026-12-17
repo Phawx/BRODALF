@@ -239,7 +239,7 @@ if not os.path.isfile(os.path.join(dest, "R", "Other", "thing")) and not os.path
 expect(0, "u03: backup again has nothing new", "backup", cat, drive, out="nothing new", no_out="a file appeared")
 expect(0, "u03: scan again", "scan", cat, no_out="a file is a folder now")
 # Forgetting the old file keeps the folder and what is in it.
-expect(0, "u03: forget the old file", "deleted-forget", cat, "R/Other/thing")
+expect(0, "u03: forget the old file", "deleted-forget", cat, "R/Other/thing", "--yes")
 expect(0, "u03: versions of the folder's file", "versions", cat, "R/Other/thing/in.txt", out="v1   current")
 expect(0, "u03: scan after forgetting", "scan", cat, out="0 new", no_out="a file is a folder now")
 

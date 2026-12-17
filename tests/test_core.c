@@ -2495,7 +2495,7 @@ static void test_deleted_files(void)
     ro.deleted_only = 1;
     int64_t total = 0, none = 0;
     REQUIRE_OK(bd_restore_plan_ex(cat, src, "", NULL, &ro, NULL, NULL, &total, &none), cat);
-    CHECK(total == 4 && none == 1); /* never.txt has no copy */
+    CHECK(total == 3 && none == 0); /* never.txt has no copy: nothing can bring it back, so it is left out (U180) */
     bd_restore_stats rs;
     REQUIRE_OK(bd_restore_ex(cat, src, "sub", at("del/out"), &ro, &rs, quiet, NULL), cat);
     CHECK(rs.files_restored == 2 && rs.files_failed == 0);
@@ -2504,7 +2504,7 @@ static void test_deleted_files(void)
     REQUIRE_OK(bd_restore_ex(cat, src, "a.txt", at("del/out"), &ro, &rs, quiet, NULL), cat);
     CHECK(rs.files_restored == 1 && file_equals(at("del/out/a.txt"), "a"));
     REQUIRE_OK(bd_restore_ex(cat, src, "", at("del/out"), &ro, &rs, quiet, NULL), cat);
-    CHECK(rs.files_restored == 0 && rs.files_already_there == 3 && rs.files_no_copy == 1 && !exists(at("del/out/keep.txt")));
+    CHECK(rs.files_restored == 0 && rs.files_already_there == 3 && rs.files_no_copy == 0 && !exists(at("del/out/keep.txt")));
 
     /* Back in its folder, it is no longer deleted. */
     write_file(at("del/D/a.txt"), "a");

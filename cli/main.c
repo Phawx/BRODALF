@@ -181,8 +181,9 @@ static const char g_usage_text[] =
          "  deleted-ack    <database> <root> <path> | --all\n"
          "                                             mark deleted files as seen; they stay in the database\n"
          "  deleted-forget <database> <root> <path> | --all [--yes]\n"
-         "                                             stop tracking deleted files (their copies stay on the drives, but\n"
-         "                                             on an encrypted drive BRODALF can no longer restore them)\n"
+         "                                             stop tracking deleted files: that file, or those in that folder\n"
+         "                                             (their copies stay on the drives, but on an encrypted drive\n"
+         "                                             BRODALF can no longer restore them). It asks first\n"
          "  skip     <database> [--root NAME] [--add PATTERN | --set FILE | --reset]\n"
          "                                             show or change what scans leave out (the database's list, or one\n"
          "                                             root's own list); a line in double quotes keeps the spaces at\n"
@@ -243,10 +244,12 @@ static const char g_usage_text[] =
          "                                             another, or all at once with --parallel or the parallel_copies\n"
          "                                             option (each file is read once); a drive not plugged in is left\n"
          "                                             out and the others are backed up. When many of the files a drive\n"
-         "                                             holds changed and no drive holds them yet (what ransomware looks\n"
-         "                                             like), nothing is copied to it unless --accept-changes is given:\n"
-         "                                             the other drives are backed up (exit 2), exit 5 when it is every\n"
-         "                                             drive. A backup root that cannot be\n"
+         "                                             holds, or of one root's files, changed and no drive holds them\n"
+         "                                             yet (what ransomware looks like), nothing is copied to it unless\n"
+         "                                             --accept-changes is given: the other drives are backed up (exit\n"
+         "                                             2), exit 5 when it is every drive. Until you accept it, the change\n"
+         "                                             holds for any drive that would take the changed files, also one\n"
+         "                                             that holds none of them yet. A backup root that cannot be\n"
          "                                             found, or that the last scan held back, is left out. Without the\n"
          "                                             passphrase, files in folders set to be encrypted, and encrypted\n"
          "                                             drives, wait for it; the rest is backed up. --shadow-copy: as for\n"
@@ -3381,7 +3384,13 @@ static int drive_names_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+static void j_drive_names_as(bd_catalog *cat, const char *key, const char *list, const char *sep, int with_place);
 static void j_drive_names(bd_catalog *cat, const char *list, const char *sep, int with_place)
+{
+    j_drive_names_as(cat, "drives", list, sep, with_place);
+}
+
+static void j_drive_names_as(bd_catalog *cat, const char *key, const char *list, const char *sep, int with_place)
 {
     drive_names d;
     memset(&d, 0, sizeof(d));
@@ -3389,7 +3398,7 @@ static void j_drive_names(bd_catalog *cat, const char *list, const char *sep, in
     d.sep = sep;
     d.with_place = with_place;
     if (d.list[0]) bd_list_media(cat, drive_names_cb, &d);
-    J_ARR("drives");
+    J_ARR(key);
     for (size_t pos = 0, done = 0; done < (size_t)d.n; pos++)
         for (int i = 0; i < d.n; i++)
             if (d.at[i] == pos) {
@@ -4288,9 +4297,15 @@ static int most_copies_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* What the deleted list showed: for its footer. */
+typedef struct { int starred; int64_t with_copy, no_copy; } deleted_seen;
+
 static int print_deleted(void *ctx, const bd_deleted_info *d)
 {
-    if (ctx && !d->acknowledged) (*(int *)ctx)++;
+    deleted_seen *ds = ctx;
+    if (ds && !d->acknowledged) ds->starred++;
+    if (ds && (d->drives[0] || d->older_drives[0])) ds->with_copy++;
+    else if (ds) ds->no_copy++;
     if (g_json) {
         J_OBJ(NULL);
         j_str("root", d->source_name);
@@ -4298,6 +4313,7 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         j_int("bytes", d->size);
         j_int("last_seen_ms", d->last_seen_ms);
         j_drive_names(g_list_cat, d->drives, ", ", 0);
+        j_drive_names_as(g_list_cat, "older_version_drives", d->older_drives, ", ", 0);
         j_bool("connected", d->connected);
         j_bool("backed_up", d->backed_up);
         j_bool("seen", d->acknowledged);
@@ -4307,9 +4323,59 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     char size[32], when[32];
     human_bytes(d->size, size, sizeof(size));
     format_day(d->last_seen_ms, when, sizeof(when));
-    printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when,
-           d->drives[0] ? d->drives : "on no drive (it was never backed up)");
+    /* Its last contents were never backed up, but an older version was
+     * (U163): a restore brings that back, so it is not "on no drive". */
+    if (!d->drives[0] && d->older_drives[0])
+        printf("%s %s/%s (%s), last seen %s: an older version is on %s (its last contents were never backed up)\n",
+               d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when, d->older_drives);
+    else
+        printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, d->rel_path, size, when,
+               d->drives[0] ? d->drives : "on no drive (it was never backed up)");
     return 0;
+}
+
+static int count_deleted_copies(void *ctx, const bd_deleted_info *d)
+{
+    deleted_seen *ds = ctx;
+    if (d->drives[0] || d->older_drives[0]) ds->with_copy++;
+    else ds->no_copy++;
+    return 0;
+}
+
+/* The deleted files that are path (a file) or under it (a folder), in one
+ * root: for deleted-forget and deleted-ack. */
+typedef struct {
+    char *path;
+    char source[512];
+    char first[2048]; /* the first one's path */
+    int64_t *ids, n, cap, with_copy;
+} deleted_under;
+
+static int deleted_under_cb(void *ctx, const bd_deleted_info *d)
+{
+    deleted_under *u = ctx;
+    size_t len = strlen(u->path);
+    if (!u->source[0]) snprintf(u->source, sizeof(u->source), "%s", d->source_name);
+    if (strcmp(d->rel_path, u->path) != 0 && !(len == 0 || (strncmp(d->rel_path, u->path, len) == 0 && d->rel_path[len] == '/')))
+        return 0;
+    if (u->n == u->cap) {
+        int64_t cap = u->cap ? u->cap * 2 : 16, *more = realloc(u->ids, (size_t)cap * sizeof(*more));
+        if (!more) return 1;
+        u->ids = more;
+        u->cap = cap;
+    }
+    if (!u->n) snprintf(u->first, sizeof(u->first), "%s", d->rel_path);
+    snprintf(u->source, sizeof(u->source), "%s", d->source_name);
+    u->ids[u->n++] = d->node_id;
+    if (d->drives[0] || d->older_drives[0]) u->with_copy++;
+    return 0;
+}
+
+static void deleted_under_free(deleted_under *u)
+{
+    free(u->path);
+    free(u->ids);
+    memset(u, 0, sizeof(*u));
 }
 
 static int print_changed(void *ctx, const bd_changed_info *c)
@@ -5319,7 +5385,7 @@ static int has_drive_id(bd_catalog *cat, const char *root)
     return path_exists(path);
 }
 
-typedef struct { int64_t id; int lost, encrypted; } lost_ctx;
+typedef struct { int64_t id; int lost, encrypted, secondary; } lost_ctx;
 
 static int lost_cb(void *ctx, const bd_media_info *m)
 {
@@ -5327,14 +5393,23 @@ static int lost_cb(void *ctx, const bd_media_info *m)
     if (m->media_id != l->id) return 0;
     l->lost = m->lost_ms != 0;
     l->encrypted = m->encrypted;
+    l->secondary = m->secondary;
     return 1;
 }
 
 static int media_encrypted(bd_catalog *cat, int64_t id)
 {
-    lost_ctx l = {id, 0, 0};
+    lost_ctx l = {id, 0, 0, 0};
     bd_list_media(cat, lost_cb, &l);
     return l.encrypted;
+}
+
+/* An extra place, not a backup drive. */
+static int media_is_place(bd_catalog *cat, int64_t id)
+{
+    lost_ctx l = {id, 0, 0, 0};
+    bd_list_media(cat, lost_cb, &l);
+    return l.secondary;
 }
 
 /* Connect every drive of the catalog that is plugged in (not those marked
@@ -6216,9 +6291,36 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
 
     /* Many files changed at once is what ransomware looks like: nothing is
      * copied until the user says so. */
-    if (!has_flag(argc, argv, "--accept-changes")) {
+    if (has_flag(argc, argv, "--accept-changes")) {
+        /* The user expected it: the change is no longer held back. */
+        for (int i = 0; i < n; i++)
+            if (pv[i].mass_change) {
+                if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
+                break;
+            }
+    } else {
         int changed = 0;
         for (int i = 0; i < n; i++) changed += pv[i].mass_change != 0;
+        /* Remembered until the user accepts it (U162): the drives it did
+         * not trip for, which hold none of the changed files, would take
+         * them in as new files, and then they would count as backed up. */
+        if (changed) {
+            if (bd_mass_change_hold(cat) != BD_OK) return die(cat, "cannot remember the files changed at once");
+            for (int i = 0; i < n; i++)
+                if (!pv[i].mass_change && bd_backup_preview(cat, ids[i], 0, &pv[i]) != BD_OK)
+                    return die(cat, "cannot work out what the backup copies");
+            changed = 0;
+            for (int i = 0; i < n; i++) changed += pv[i].mass_change != 0;
+        }
+        /* Every drive held back is "nothing was backed up" (exit 5), even
+         * when an extra place would take a starred file (U107). */
+        int drives = 0, drives_changed = 0;
+        for (int i = 0; i < n; i++)
+            if (!media_is_place(cat, ids[i])) {
+                drives++;
+                drives_changed += pv[i].mass_change != 0;
+            }
+        if (drives && drives_changed == drives) changed = n;
         /* With several drives, only those it trips for are left out, each
          * said with why; the others are backed up (critique 0.21.0, 6). */
         if (changed && changed < n) {
@@ -6263,6 +6365,8 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
                             "backup again with --accept-changes to back them up\n");
             fail_kind("many_files_changed");
+            /* What bd_mass_change_hold remembered. */
+            save_catalog_changes(cat);
             set_cat(NULL);
             close_cat(cat);
             return 5;
@@ -6780,10 +6884,10 @@ static int run(int argc, char **argv)
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t count = 0;
-        int starred = 0;
+        deleted_seen ds = {0, 0, 0};
         if (g_json) J_ARR(NULL);
         g_list_cat = cat;
-        bd_status s = bd_list_deleted(cat, source_id, has_flag(argc, argv, "--new"), print_deleted, &starred, &count);
+        bd_status s = bd_list_deleted(cat, source_id, has_flag(argc, argv, "--new"), print_deleted, &ds, &count);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list deleted files");
         if (!g_json) {
@@ -6798,20 +6902,70 @@ static int run(int argc, char **argv)
             else if (!count) puts("no deleted files");
             else {
                 /* The star is explained only when one is shown. */
-                if (starred) puts("(* not marked as seen yet)");
-                puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget;\n"
-                     "restore them with restore --deleted");
+                if (ds.starred) puts("(* not marked as seen yet)");
+                /* A restore only for those it can bring back (U180). */
+                if (!ds.no_copy)
+                    puts("keep them listed with deleted-ack, or stop tracking them with deleted-forget;\n"
+                         "restore them with restore --deleted");
+                else if (!ds.with_copy)
+                    printf("%s never backed up, so BRODALF cannot bring %s back: keep %s listed with deleted-ack,\n"
+                           "or stop tracking %s with deleted-forget\n",
+                           ds.no_copy == 1 ? "it was" : "they were", ds.no_copy == 1 ? "it" : "them",
+                           ds.no_copy == 1 ? "it" : "them", ds.no_copy == 1 ? "it" : "them");
+                else
+                    printf("restore the %lld that %s a copy with restore --deleted; the %lld never backed up cannot be\n"
+                           "brought back. Keep them listed with deleted-ack, or stop tracking them with deleted-forget\n",
+                           (long long)ds.with_copy, ds.with_copy == 1 ? "has" : "have", (long long)ds.no_copy);
             }
         }
     } else if (strcmp(cmd, "deleted-ack") == 0 || strcmp(cmd, "deleted-forget") == 0) {
         int forget = strcmp(cmd, "deleted-forget") == 0, all = has_flag(argc, argv, "--all");
         int64_t node = 0;
+        /* --all with a file too would forget everything (U26). */
+        if (all && npos > 0) return refuse(cat, "give --all or one file or folder, not both; nothing was changed");
+        deleted_under du;
+        memset(&du, 0, sizeof(du));
         if (!all) {
             if (npos < 2) { usage(); close_cat(cat); return 1; }
             int64_t sid = root_arg(cat, &pos[0]);
             if (!sid) { close_cat(cat); return 1; }
             bd_status fs = bd_find_node(cat, sid, pos[1], &node);
             if (fs != BD_OK) return fail(cat, fs, "cannot find the file");
+            /* The deleted files it is, or holds: a folder that is still
+             * there may hold some (U132). */
+            char *spelt = bd_node_spelling(cat, sid, pos[1]);
+            if (!spelt && (spelt = malloc(strlen(pos[1]) + 1)) != NULL) memcpy(spelt, pos[1], strlen(pos[1]) + 1);
+            du.path = spelt;
+            if (bd_list_deleted(cat, sid, 0, deleted_under_cb, &du, NULL) != BD_OK || !du.path) {
+                deleted_under_free(&du);
+                return die(cat, "cannot list deleted files");
+            }
+            if (!du.n) {
+                char m[1200];
+                snprintf(m, sizeof(m), "%s/%s is not deleted, and holds no deleted files; nothing was changed", du.source[0] ? du.source : pos[0],
+                         du.path);
+                deleted_under_free(&du);
+                return refuse(cat, m);
+            }
+            if (forget) {
+                /* Every forget is asked about, naming what goes (U26). */
+                char q[1600];
+                if (du.n == 1)
+                    snprintf(q, sizeof(q),
+                             "Stop tracking the deleted file %s/%s? Its copies stay on the drives, but on an encrypted drive,\n"
+                             "or one that hides names, BRODALF can no longer find or restore it.",
+                             du.source, du.first);
+                else
+                    snprintf(q, sizeof(q),
+                             "Stop tracking the %lld deleted files in %s/%s? Their copies stay on the drives, but on an encrypted\n"
+                             "drive, or one that hides names, BRODALF can no longer find or restore them.",
+                             (long long)du.n, du.source, du.path);
+                if (!confirm_typed(argc, argv, q)) {
+                    deleted_under_free(&du);
+                    close_cat(cat);
+                    return 1;
+                }
+            }
         }
         if (forget && all) {
             int64_t count = 0;
@@ -6830,16 +6984,49 @@ static int run(int argc, char **argv)
                      count == 1 ? "Its copies stay" : "Their copies stay", count == 1 ? "it" : "them");
             if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
         }
-        int64_t forgotten = 0;
+        int64_t forgotten = 0, marked = 1;
         bd_status s = forget ? bd_deleted_forget(cat, node, &forgotten) : bd_deleted_ack(cat, node);
-        if (s == BD_ERR_INVALID) return refuse(cat, "that file is not deleted");
-        if (s != BD_OK) return die(cat, forget ? "cannot forget the deleted files" : "cannot mark the deleted files");
-        if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : 1); J_END(); }
+        /* A folder still there: the deleted files under it, one by one. */
+        if (s == BD_ERR_INVALID && du.n) {
+            s = BD_OK;
+            forgotten = marked = 0;
+            for (int64_t i = 0; i < du.n && s == BD_OK; i++) {
+                int64_t one = 0;
+                s = forget ? bd_deleted_forget(cat, du.ids[i], &one) : bd_deleted_ack(cat, du.ids[i]);
+                forgotten += one;
+                marked++;
+            }
+        }
+        if (s == BD_ERR_INVALID) {
+            deleted_under_free(&du);
+            return refuse(cat, "that file is not deleted");
+        }
+        if (s != BD_OK) {
+            deleted_under_free(&du);
+            return die(cat, forget ? "cannot forget the deleted files" : "cannot mark the deleted files");
+        }
+        if (g_json) { J_OBJ(NULL); j_int(forget ? "forgotten" : "marked", forget ? forgotten : marked); J_END(); }
         else if (forget)
             printf("stopped tracking %lld deleted file%s; %s on the drives (but not restorable with BRODALF from an\n"
                    "encrypted drive)\n",
                    (long long)forgotten, forgotten == 1 ? "" : "s", forgotten == 1 ? "its copies stay" : "their copies stay");
-        else printf("marked as seen; they stay in the database with the drives that hold them\n");
+        else {
+            /* Only files with a copy stay "with the drives that hold them" (U180). */
+            deleted_seen ds = {0, 0, 0};
+            if (all) bd_list_deleted(cat, 0, 0, count_deleted_copies, &ds, NULL);
+            else {
+                ds.with_copy = du.with_copy;
+                ds.no_copy = du.n - du.with_copy;
+            }
+            if (!ds.no_copy) printf("marked as seen; they stay in the database with the drives that hold them\n");
+            else if (!ds.with_copy)
+                printf("marked as seen; %s in the database, though no drive holds %s (never backed up)\n",
+                       ds.no_copy == 1 ? "it stays" : "they stay", ds.no_copy == 1 ? "it" : "them");
+            else
+                printf("marked as seen; they stay in the database, with the drives that hold them (%lld of them\n"
+                       "were never backed up, and no drive holds those)\n", (long long)ds.no_copy);
+        }
+        deleted_under_free(&du);
         save = 1;
     } else if (strcmp(cmd, "drive") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }

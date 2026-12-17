@@ -78,6 +78,7 @@ static const char *SCHEMA_SQL =
     "  mtime_ns INTEGER NOT NULL,"
     "  first_seen_ms INTEGER NOT NULL,"
     "  current_seq INTEGER,"            /* the file's Nth change of current version (trigger versions_current) */
+    "  held_ms INTEGER,"                /* found in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(node_id, hash), UNIQUE(node_id, version_no));"
     "CREATE TABLE IF NOT EXISTS media("
     "  id INTEGER PRIMARY KEY,"
@@ -702,6 +703,10 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * were not told apart from two disks (media_hardware.disk_tag). */
         {"SELECT disk_tag FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_tag TEXT"},
         {"SELECT disk_tag FROM root_disks LIMIT 0", "ALTER TABLE root_disks ADD COLUMN disk_tag TEXT"},
+        /* Before 0.24.0 a mass change was not remembered: a backup to a
+         * drive that held none of the changed files took them in, and from
+         * then on they counted as backed up (bd_mass_change_hold). */
+        {"SELECT held_ms FROM versions LIMIT 0", "ALTER TABLE versions ADD COLUMN held_ms INTEGER"},
         /* Before 0.22.0 what BRODALF's own files take on a drive was not
          * kept (bd_media_own_get). */
         {"SELECT own_ms FROM media_catalog LIMIT 0",

@@ -18172,6 +18172,18 @@ static void restore_selection(int whole, int64_t source_id)
     enqueue(j);
 }
 
+/* Continue the restore that waits, or start another: the screenshot
+ * driver knows the question by its "BrodalfRestoreWaits" property. */
+static HRESULT CALLBACK restore_waits_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp, LONG_PTR ref)
+{
+    (void)wp;
+    (void)lp;
+    (void)ref;
+    if (msg == TDN_CREATED) SetPropW(h, L"BrodalfRestoreWaits", (HANDLE)1);
+    else if (msg == TDN_DESTROYED) RemovePropW(h, L"BrodalfRestoreWaits");
+    return S_OK;
+}
+
 static void cmd_restore(void)
 {
     if (g_pending.active) {
@@ -18200,6 +18212,7 @@ static void cmd_restore(void)
         tc.pszContent = content;
         tc.cButtons = 2;
         tc.pButtons = b;
+        tc.pfCallback = restore_waits_cb;
         int pressed = IDCANCEL;
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
         if (pressed == 630) { continue_restore(); return; }

@@ -260,6 +260,23 @@ static class Shots {
         throw new AppGone("BRODALF stopped responding");
     }
 
+    // What BRODALF's log gained since at: shown in this tool's log, so a
+    // restore's own words (what it restored, what waits) can be read from
+    // the run without its pictures.
+    static void LogAppLogSince(string name, long at) {
+        if (appLog == null || !File.Exists(appLog)) return;
+        try {
+            using (FileStream f = new FileStream(appLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+                if (f.Length < at) at = 0;
+                f.Seek(at, SeekOrigin.Begin);
+                string text = new StreamReader(f, Encoding.UTF8).ReadToEnd();
+                if (text.Length > 3000) text = text.Substring(text.Length - 3000);
+                foreach (string line in text.Split('\n'))
+                    if (line.Trim().Length > 0) Log(name + " log: " + line.Trim());
+            }
+        } catch (IOException e) { Log("could not read BRODALF's log: " + e.Message); }
+    }
+
     // An error in BRODALF's log since it started: a crash, or a fault it
     // reports to its developers (report_error in gui/main.c writes "ERROR:").
     static void CheckAppLog() {
@@ -2105,7 +2122,10 @@ static class Shots {
                     Dismiss(d);
                     return;
                 }
-                if (IsPassphrase(d)) {
+                if (N.GetProp(d, "BrodalfRestoreWaits") != IntPtr.Zero) {
+                    Shot(d, name + "-a-restore-waits");
+                    ClickTask(d, 631);
+                } else if (IsPassphrase(d)) {
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
                     Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
                 } else if (!offered && IsTaskDialog(d) && !IsMessage(d)) {
@@ -2140,7 +2160,13 @@ static class Shots {
             bool picked = false, planned = false;
             for (int i = 1; i <= 6 && d != IntPtr.Zero; i++) {
                 bool picker = IsFolderPicker(d);
-                if (IsPassphrase(d)) {
+                if (N.GetProp(d, "BrodalfRestoreWaits") != IntPtr.Zero) {
+                    // An earlier restore waits for a drive that is not
+                    // plugged in: this one is something else.
+                    Shot(d, name + "-a-restore-waits");
+                    Log(name + ": a restore waits: " + DialogWords(d).Replace("\r", " ").Replace("\n", " / "));
+                    ClickTask(d, 631);
+                } else if (IsPassphrase(d)) {
                     Shot(d, name + "-passphrase");
                     SetText(N.GetDlgItem(d, Id("IDC_PASS_EDIT")), pass);
                     Post(d, WM_COMMAND, IDOK, IntPtr.Zero);
@@ -2161,7 +2187,7 @@ static class Shots {
                     // buttons say what they do (UX review 0.19.0, 27):
                     // "Restore ... to ..." is IDYES, "Don't restore" IDNO.
                     // It marks itself.
-                    if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { ClickTask(d, IDYES); planned = true; }
+                    if (N.GetProp(d, "BrodalfRestorePlan") != IntPtr.Zero) { Log(name + " plan: " + DialogWords(d).Replace("\r", " ").Replace("\n", " / ")); ClickTask(d, IDYES); planned = true; }
                     else if (picked && IsTaskDialog(d) && !IsMessage(d) && DialogWords(d).Contains("would go")) {
                         Fail(name + ": files in the way are asked about apart from the restore's own question");
                         Dismiss(d);
@@ -2181,6 +2207,7 @@ static class Shots {
             Running(name);
             WaitIdle(name + "-finished", 240000);
             Shot(main, name + "-finished-restore-tab");
+            LogAppLogSince(name, logAt);
             if (picked && !JobRan(logAt)) Fail("no restore ran for " + name);
         });
     }
@@ -2391,6 +2418,7 @@ static class Shots {
             }
             WaitIdle("backup-finished", 240000);
             Shot(main, "backup-finished");
+            LogAppLogSince("back-up-to-every-drive", logAt);
             if (!JobRan(logAt)) Fail("no backup ran after Back up to every drive");
             Tab(1);
             Shot(main, "backup-finished-tab-2-next-backup");

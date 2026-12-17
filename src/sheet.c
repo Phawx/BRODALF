@@ -296,7 +296,7 @@ static void sheet_list_add(const bd_catalog *cat, const char *tmp)
     if (line && (!cut || bd_mkdirs(dir) == 0)) {
         sheet_list l;
         sheet_list_load(file, &l);
-        int k = 0, have = 0;
+        int k = 0, have = 0, was = l.n;
         for (int i = 0; i < l.n; i++) {
             bd_stat_t st;
             if (strcmp(l.line[i], line) == 0) have = 1;
@@ -304,12 +304,17 @@ static void sheet_list_add(const bd_catalog *cat, const char *tmp)
             else l.line[k++] = l.line[i];
         }
         l.n = k;
+        /* Already listed, and nothing gone: no write (a scan that meets the
+         * same leftover each time does not rewrite the list). */
+        int same = have && k == was;
         if (!have && l.n == SHEET_LIST_MAX) {
             free(l.line[0]);
             memmove(l.line, l.line + 1, (size_t)(--l.n) * sizeof(l.line[0]));
         }
         if (!have) l.line[l.n++] = line, line = NULL;
-        sheet_list_save(file, &l);
+        if (!same) sheet_list_save(file, &l);
+        else
+            for (int i = 0; i < l.n; i++) free(l.line[i]);
     }
     free(dir);
     free(line);

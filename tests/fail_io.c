@@ -17,6 +17,9 @@
  * little room; opening and making files still works. FAIL_RENAME=<path's
  * part> fails a rename onto a name with that part in it with FAIL_ERRNO
  * (EPERM by default), as onto a file locked against changes (chattr +i).
+ * SLOW_AT_OPEN=<path's part> sleeps SLOW_MS milliseconds (300 if not
+ * given) at each opening of a path with that part, as a slow disk: so a
+ * job's progress line is shown as each such file goes.
  * Everything else is as usual. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -86,6 +89,14 @@ static void maybe_interrupt(const char *path)
     raise(SIGINT);
 }
 
+static void maybe_slow(const char *path)
+{
+    const char *want = getenv("SLOW_AT_OPEN"), *ms = getenv("SLOW_MS");
+    if (!want || !*want || !path || !strstr(path, want)) return;
+    long n = ms && *ms ? atol(ms) : 300;
+    if (n > 0) usleep((useconds_t)n * 1000);
+}
+
 static void maybe_change(const char *path, int flags)
 {
     static int done;
@@ -149,6 +160,7 @@ static int writes(int flags)
             va_end(ap);                                                         \
         }                                                                       \
         maybe_interrupt(path);                                                  \
+        maybe_slow(path);                                                       \
         maybe_change(path, flags);                                              \
         maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
@@ -170,6 +182,7 @@ OPEN_LIKE(open64)
             va_end(ap);                                                         \
         }                                                                       \
         maybe_interrupt(path);                                                  \
+        maybe_slow(path);                                                       \
         maybe_change(path, flags);                                              \
         maybe_gone(path);                                                       \
         if (writes(flags) && refused(path)) return -1;                          \
@@ -184,6 +197,7 @@ OPENAT_LIKE(openat64)
         static FILE *(*real)(const char *, const char *);                       \
         if (!real) real = (FILE * (*)(const char *, const char *)) dlsym(RTLD_NEXT, #name); \
         maybe_interrupt(path);                                                  \
+        maybe_slow(path);                                                       \
         maybe_gone(path);                                                       \
         if (mode && !strchr(mode, 'w') && !strchr(mode, 'a') && !strchr(mode, '+')) maybe_change(path, O_RDONLY); \
         if (mode && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')) && refused(path)) return NULL; \

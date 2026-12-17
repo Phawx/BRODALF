@@ -3560,9 +3560,15 @@ void bd_media_note_cut_copies(bd_catalog *cat)
             }
             sqlite3_finalize(q);
         }
-        if (strcmp(j->detail, "list") == 0) {
-            /* The copy got its name on the drive; its list did not. */
-            if (on < rev && sqlite3_prepare_v2(cat->db,
+        if (strncmp(j->detail, "list", 4) == 0 && (j->detail[4] == '\0' || j->detail[4] == ' ')) {
+            /* The copy got its name on the drive; its list did not. The
+             * revision that copy is of ("list <revision>"; a bare "list"
+             * from before it was named: the database's own). A copy put
+             * there later, with its list, leaves nothing to note. */
+            int64_t cut_rev = j->detail[4] == ' ' ? atoll(j->detail + 5) : rev;
+            if (cut_rev <= 0 || cut_rev > rev) cut_rev = rev;
+            if (on > cut_rev) continue;
+            if (on < cut_rev && sqlite3_prepare_v2(cat->db,
                                                "INSERT OR IGNORE INTO media_catalog(media_id) SELECT id FROM media WHERE id=?1;", -1,
                                                &q, NULL) == SQLITE_OK) {
                 sqlite3_bind_int64(q, 1, j->media_id);
@@ -3573,13 +3579,13 @@ void bd_media_note_cut_copies(bd_catalog *cat)
                                        " WHERE media_id=?1",
                                        -1, &q, NULL) == SQLITE_OK) {
                     sqlite3_bind_int64(q, 1, j->media_id);
-                    sqlite3_bind_int64(q, 2, rev);
+                    sqlite3_bind_int64(q, 2, cut_rev);
                     sqlite3_bind_int64(q, 3, j->started_ms);
                     sqlite3_step(q);
                     sqlite3_finalize(q);
                 }
             }
-            keep_list_missing(cat, j->media_id, rev);
+            keep_list_missing(cat, j->media_id, cut_rev);
             continue;
         }
         /* The copy itself was cut: what the drive holds is an older one,
@@ -3832,7 +3838,13 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     }
     /* The copy is there: from here on a cut leaves only its list behind
      * (critique 0.24.0, U206). */
-    if (s == BD_OK) bd_jobs_running_detail(cat, mark, "list");
+    if (s == BD_OK) {
+        /* With the revision the copy is of, so that a later open goes by
+         * it and not by whatever the database's revision is by then. */
+        char det[48];
+        snprintf(det, sizeof(det), "list %lld", (long long)bd_catalog_revision(cat));
+        bd_jobs_running_detail(cat, mark, det);
+    }
     note_copy_result(cat, media_id, bd_catalog_revision(cat), s == BD_OK);
     if (s == BD_OK) {
         /* Beside it, the plain list of where each file's newest copy is on

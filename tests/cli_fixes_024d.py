@@ -381,6 +381,48 @@ if want("U83"):
     if "backup: 5 copied" not in out + err:
         bad("U83: the backup did not copy the five small files\n%s%s" % (out, err))
 
+    # Files that do not fit met first, and many of them: the count never
+    # runs past its total, nor counts them (the bar not full early).
+    files = {"a%03d.bin" % i: "b" * 300000 for i in range(40)}
+    files.update({"s%d.txt" % i: "%d" % i * 1000 for i in range(5)})
+    base, src, cat, (red,) = setup("u83b", files)
+    space = {"BRODALF_TEST_SPACE": "%s=%d" % (red, held_under(red) + keep + 40000)}
+    if FAIL:
+        # Each small file read slowly, so a progress line shows as each goes.
+        space.update({"LD_PRELOAD": FAIL, "SLOW_AT_OPEN": os.path.join(src, "s"), "SLOW_MS": "300"})
+    rc, out, err = tty_run("backup", cat, "Red", cli=HW, env=space)
+    totals = re.findall(r"backup to [^:]*: (\d+) of (\d+) files?", err)
+    if FAIL and len(totals) < 3:
+        bad("U83b: too few progress lines to tell (%d)\n%s" % (len(totals), err))
+    if rc != 2 or not totals:
+        bad("U83b: no progress line on the terminal (exit %d)\n%s%s" % (rc, out, err))
+    for done, total in totals:
+        if int(done) > 5 or int(total) > 45 or int(done) > int(total):
+            bad("U83b: the progress counts files that do not fit: %s of %s files" % (done, total))
+    if "backup: 5 copied" not in out + err:
+        bad("U83b: the backup did not copy the five small files\n%s%s" % (out, err))
+
+    # The same backup to two drives at once: there the files that fit
+    # neither are taken out of the total as they come, not ahead, and the
+    # count must not count them as read either (U83c). Starred, the big
+    # files come first, so the slow small ones show what was counted.
+    base, src, cat, (red, blue) = setup("u83c", files, drives=("Red", "Blue"))
+    for i in range(40):
+        expect(0, "U83c: star", "star", cat, "R/a%03d.bin" % i)
+    room = held_under(red) + keep + 40000
+    space = {"BRODALF_TEST_SPACE": "%s=%d;%s=%d" % (red, room, blue, room)}
+    if FAIL:
+        space.update({"LD_PRELOAD": FAIL, "SLOW_AT_OPEN": os.path.join(src, "s"), "SLOW_MS": "300"})
+    rc, out, err = tty_run("backup", cat, "Red", "Blue", cli=HW, env=space)
+    totals = re.findall(r"backup to [^:]*: (\d+) of (\d+) files?", err)
+    if FAIL and len(totals) < 3:
+        bad("U83c: too few progress lines to tell (%d)\n%s" % (len(totals), err))
+    if not totals:
+        bad("U83c: no progress line on the terminal (exit %d)\n%s%s" % (rc, out, err))
+    for done, total in totals:
+        if int(done) > 5 or int(done) > int(total):
+            bad("U83c: the progress counts files that do not fit: %s of %s files" % (done, total))
+
 # ---- end ----------------------------------------------------------------------
 if failures:
     print("\n%d failure(s)" % len(failures))

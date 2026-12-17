@@ -198,6 +198,31 @@ if want("U164"):
     expect(0, "U164: unstar Taxes", "unstar", cat, "R", "Taxes")
     expect(0, "U164: places after", "places", cat, no_out="not here")
     expect(0, "U164: backup after", "backup", cat, place, no_any="is starred, but")
+
+    # A star set aside by a root-move down (outside the root now, kept to
+    # come back if the root is moved back up) is not a lost star.
+    b_b = os.path.join(WORK, "u164b")
+    s_b = os.path.join(b_b, "R")
+    write(os.path.join(s_b, "Keep", "k.txt"), "k")
+    write(os.path.join(s_b, "Out", "o.txt"), "o")
+    p_b = os.path.join(b_b, "place")
+    os.makedirs(p_b)
+    c_b = os.path.join(b_b, "c.brodalf")
+    expect(0, "U164b: new", "new", c_b, s_b)
+    expect(0, "U164b: scan", "scan", c_b)
+    expect(0, "U164b: star Out", "star", c_b, "R", "Out")
+    expect(0, "U164b: place", "place", c_b, p_b, "Cloud folder on this PC")
+    expect(0, "U164b: backup", "backup", c_b, p_b)
+    expect(0, "U164b: root-move down", "root-move", c_b, "R", os.path.join(s_b, "Keep"))
+    expect(None, "U164b: scan", "scan", c_b)
+    expect(0, "U164b: places", "places", c_b, no_out=["not here", "../Out"])
+    o, _ = expect(0, "U164b: places --json", "places", c_b, "--json")
+    try:
+        if json.loads(o)[0].get("stars_lost"):
+            bad("U164b: a set-aside star is listed as lost: " + o)
+    except (ValueError, IndexError):
+        bad("U164b: places --json: " + o)
+    expect(None, "U164b: backup", "backup", c_b, p_b, no_any="is starred, but")
     # A starred folder renamed: the star follows it, nothing is lost.
     os.rename(os.path.join(src, "A"), os.path.join(src, "A-2025"))
     expect(0, "U164: scan after a rename", "scan", cat, no_out="nothing is there now")

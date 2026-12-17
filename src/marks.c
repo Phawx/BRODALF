@@ -152,7 +152,8 @@ bd_status bd_list_stars_lost(bd_catalog *cat, bd_mark_fn fn, void *ctx, int64_t 
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT k.source_id, s.name, k.rel_path, k.added_ms FROM stars k"
                            " JOIN sources s ON s.id=k.source_id AND s.active=1"
-                           " WHERE k.rel_path<>'' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
+                           " WHERE k.rel_path<>'' AND substr(k.rel_path,1,3)<>'../'" /* set aside by a root-move (U197) */
+                           " AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
                            " AND (n.rel_path=k.rel_path OR (n.rel_path>k.rel_path||'/' AND n.rel_path<k.rel_path||'0')))"
                            " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=k.source_id)"
                            " ORDER BY s.name COLLATE NOCASE, k.rel_path COLLATE NOCASE",

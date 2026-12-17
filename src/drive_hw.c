@@ -429,6 +429,16 @@ static int host_of_virtual(HANDLE disk, DWORD *host, char *host_volume_serial, s
     return rc;
 }
 
+/* "disk:<number>@<volume>": the physical disk, then the volume on it, as
+ * media.c's same_disk_now and same_volume_now read it (the Linux reader's
+ * "blk:<disk>@<volume>"), the same whether or not the disk itself opened. */
+static void disk_now_of(bd_drive_hw *hw, DWORD disk, const wchar_t *volume)
+{
+    char vol[MAX_PATH + 1];
+    narrow_into(volume, vol, sizeof(vol));
+    snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu@%s", (unsigned long)disk, vol);
+}
+
 static int hw_read(const char *root, bd_drive_hw *hw, int health)
 {
     hw_clear(hw);
@@ -462,7 +472,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
         snprintf(hw->note, sizeof(hw->note), "cannot open disk %lu", (unsigned long)disk);
         /* Which disk it is, all the same: two volumes of disk N plugged in
          * together are on one disk (fix check 0.24.0, U104). */
-        snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu:-1", (unsigned long)disk);
+        disk_now_of(hw, disk, volume);
         return known ? 0 : -1;
     }
     int bus = 0;
@@ -493,7 +503,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     /* Kept also when the disk tells nothing else (known 0): the callers
      * then tell two volumes of one disk by it while both are plugged in
      * (fix check 0.24.0, U104). */
-    snprintf(hw->disk_now, sizeof(hw->disk_now), "disk:%lu:%lld", (unsigned long)disk, (long long)hw->disk_bytes);
+    disk_now_of(hw, disk, volume);
     if (!health) {
         CloseHandle(h);
         return known ? 0 : -1;

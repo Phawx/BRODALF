@@ -6582,6 +6582,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_conflict += one.files_conflict;
             rs.files_older_version += one.files_older_version;
             rs.files_older_damaged += one.files_older_damaged;
+            rs.files_before_burst += one.files_before_burst;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
             rs.files_not_confirmed += one.files_not_confirmed;
@@ -6665,6 +6666,13 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files came back as an older version, because every copy of their newest contents was found damaged or "
                       L"missing (the log names them)."),
                 (long long)rs.files_older_damaged);
+        if (rs.files_before_burst) /* fix check 0.24.0, U111 */
+            say(j, TN(rs.files_before_burst,
+                      L" %lld file went back to how it was before an earlier burst of the same change (the log names it); what "
+                      L"that burst wrote is kept as an older version.",
+                      L" %lld files went back to how they were before an earlier burst of the same change (the log names them); "
+                      L"what that burst wrote is kept as an older version."),
+                (long long)rs.files_before_burst);
         j->offline = rs.files_offline;
         if (rs.files_need_passphrase)
             say(j, TN(rs.files_need_passphrase, L" %lld needs the passphrase.", L" %lld need the passphrase."),

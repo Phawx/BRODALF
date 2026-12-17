@@ -2676,7 +2676,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             }
             /* The count the bar shows is of the files read to be copied,
              * as its total is: not those passed over (U83). */
-            bd_report_file(cat, files_read++, it->rel, it->version_size);
+            if (fits_one) bd_report_file(cat, files_read++, it->rel, it->version_size);
 
             /* Room on each drive, then where the copy goes there. */
             FILE *outs[MAX_DESTS];

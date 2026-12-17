@@ -885,6 +885,11 @@ static const char *sh_word(const char *w)
     if (!w) w = "";
     int plain = *w != 0, special = 0;
     for (const unsigned char *c = (const unsigned char *)w; *c; c++) {
+#ifdef _WIN32
+        /* A backslash needs no quotes in cmd or PowerShell, and a drive's
+         * root (E:\) is then printed as it is typed (U48). */
+        if (*c == '\\') continue;
+#endif
         if (!(isalnum(*c) || *c >= 0x80 || strchr("_-./:@+=,%", *c))) plain = 0;
         if (strchr("$`\"\\!", *c)) special = 1;
     }
@@ -908,6 +913,11 @@ static const char *sh_word(const char *w)
     (void)special;
     out[n++] = '"';
     for (const char *c = w; *c && n < cap; c++) out[n++] = *c;
+    /* A backslash before the closing quote would make Windows read the
+     * quote as part of the word ("D:\My Backups\" is broken in cmd and in
+     * PowerShell): a folder's trailing backslash gets a "." after it, which
+     * names the same folder (U48). */
+    if (n > 1 && out[n - 1] == '\\') out[n++] = '.';
     out[n++] = '"';
     out[n] = 0;
     return out;
@@ -5476,8 +5486,10 @@ static int print_damaged_restore(void *ctx, const bd_damaged_info *d)
     root_by_id r = {0};
     r.id = d->source_id;
     bd_list_sources(cat, root_by_id_cb, &r);
-    printf(CATF("  brodalf-cli restore <database> \"%s\" --root \"%s\" --path \"%s\"\n"), r.found ? r.path : "<root folder>",
-           d->source_name, d->rel_path);
+    /* The root folder quoted as every hint quotes a path: a drive's root
+     * (E:\) in double quotes would not run in cmd (U48). */
+    printf(CATF("  brodalf-cli restore <database> %s --root %s --path %s\n"), r.found ? sh_word(r.path) : "<root folder>",
+           sh_word(d->source_name), sh_word(d->rel_path));
     return 0;
 }
 
@@ -8267,6 +8279,9 @@ static int run(int argc, char **argv)
         fprintf(msg_out(), "note: --shadow-copy works only on Windows; here it is left out, and files in use are read as they are\n");
 #endif
     g_recovery = has_flag(argc, argv, "--recovery-key");
+    /* Set before the database file is opened: an encrypted file is unlocked
+     * there, and passphrase does not tell the user to run passphrase (U48). */
+    g_setting_passphrase = strcmp(cmd, "passphrase") == 0;
 
     if (strcmp(cmd, "recover") == 0) return cmd_recover(argc, argv);
     /* What a command needs after the catalog is checked before the catalog

@@ -285,6 +285,92 @@ if want("U176"):
     expect(None, "U176: places says why", "places", db, out="no room")
     SPACE.clear()
 
+# ---- U48: printed hints run as printed --------------------------------------------------------
+if want("U48"):
+    # passphrase --recovery-key on an encrypted database file does not tell
+    # the user to run passphrase --recovery-key.
+    db, base = fresh("u48", files=1)
+    PW = "password 48 long"
+    expect(0, "U48: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": PW})
+    o, e = expect(0, "U48: recovery key", "recovery-key", db, "--yes", env={"BRODALF_PASSPHRASE": PW})
+    key = [l.split(":", 1)[1].strip() for l in (o + e).splitlines() if l.startswith("recovery key:")]
+    if not key:
+        bad("U48: no recovery key printed\n" + o + e)
+    else:
+        expect(0, "U48: encrypt the database file", "encrypt-database", db, "on", env={"BRODALF_PASSPHRASE": PW})
+        expect(0, "U48: new passphrase with the recovery key", "passphrase", db, "--recovery-key",
+               env={"BRODALF_RECOVERY_KEY": key[0], "BRODALF_NEW_PASSPHRASE": PW + " new"},
+               any_="passphrase set", no_any="brodalf-cli passphrase")
+        # Another command still says how to set a new passphrase.
+        expect(0, "U48: status with the recovery key", "status", db, "--recovery-key",
+               env={"BRODALF_RECOVERY_KEY": key[0]}, any_="brodalf-cli passphrase")
+
+    # On Windows a path is quoted for cmd and PowerShell: sh_word built as
+    # for Windows, each word read back as a Windows program reads its
+    # command line (CommandLineToArgvW's rules).
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cli", "main.c")
+    cc = shutil.which("cc") or shutil.which("gcc")
+    with open(src, encoding="utf-8") as f:
+        text = f.read()
+    i = text.find("static const char *sh_word(const char *w)")
+    j = text.find("\n}\n", i)
+    if i < 0 or j < 0:
+        bad("U48: sh_word not found in cli/main.c")
+    elif not cc:
+        print("U48: no C compiler here; sh_word's Windows quoting not checked")
+    else:
+        d = os.path.join(WORK, "u48w")
+        os.makedirs(d)
+        write(os.path.join(d, "w.c"), "#include <ctype.h>\n#include <stdio.h>\n#include <string.h>\n" + text[i:j + 3] +
+              "int main(int argc, char **argv) { for (int i = 1; i < argc; i++) printf(\"%s\\n\", sh_word(argv[i])); return 0; }\n")
+        p = subprocess.run([cc, "-D_WIN32", "-o", os.path.join(d, "w"), os.path.join(d, "w.c")], capture_output=True, text=True)
+        if p.returncode:
+            bad("U48: sh_word does not build for Windows:\n" + p.stderr)
+        else:
+            def win_args(line):
+                """A command line split as the Microsoft C runtime splits it."""
+                out, cur, quoted, have, k = [], "", False, False, 0
+                while k < len(line):
+                    c = line[k]
+                    if c == "\\":
+                        n = 0
+                        while k < len(line) and line[k] == "\\":
+                            n, k = n + 1, k + 1
+                        if k < len(line) and line[k] == '"':
+                            cur += "\\" * (n // 2)
+                            if n % 2:
+                                cur, k = cur + '"', k + 1
+                        else:
+                            cur += "\\" * n
+                        have = True
+                        continue
+                    if c == '"':
+                        quoted, have = not quoted, True
+                    elif c in " \t" and not quoted:
+                        if have:
+                            out.append(cur)
+                        cur, have = "", False
+                    else:
+                        cur, have = cur + c, True
+                    k += 1
+                if have:
+                    out.append(cur)
+                return out
+
+            words = ["E:\\", "C:\\db\\home.brodalf", "D:\\My Backups\\", "D:\\My Backups\\home.brodalf", "Blau Seagate",
+                     "Clé 日本 🎒", "F:\\a b\\\\"]
+            got = subprocess.run([os.path.join(d, "w")] + words, capture_output=True, text=True).stdout.splitlines()
+            line = "brodalf-cli drive-test " + " ".join(got) + " write"
+            back = win_args(line)[2:-1]
+            for w, g, b in zip(words, got, back):
+                same = b == w or (w.endswith("\\") and b == w + ".")
+                if not same:
+                    bad("U48: on Windows %r is printed as %s, which a Windows program reads as %r" % (w, g, b))
+            if got and got[0] != "E:\\":
+                bad("U48: on Windows a drive's root is printed as %s, not E:\\ as typed" % got[0])
+            if len(back) != len(words):
+                bad("U48: on Windows the words run into each other: %s -> %r" % (line, back))
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

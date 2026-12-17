@@ -1798,6 +1798,13 @@ static int ensure_unlocked(bd_catalog *cat)
     return 0;
 }
 
+/* Unlocked with what was given (BRODALF_PASSPHRASE, or --recovery-key),
+ * asking nothing when nothing was. 0, or -1 when it does not unlock. */
+static int unlock_if_given(bd_catalog *cat)
+{
+    return (g_recovery || env_set("BRODALF_PASSPHRASE")) ? ensure_unlocked(cat) : 0;
+}
+
 /* ---- Looking things up ---------------------------------------------------- */
 
 /* The name of the root the last source_id_by_name found, for what is said
@@ -2551,12 +2558,46 @@ static int not_plugged_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+static int plain_drive_cb(void *ctx, const bd_media_info *m)
+{
+    not_plugged_ctx *u = ctx;
+    if (m->encrypted || m->lost_ms || strcmp(m->kind, "drive") != 0) return 0;
+    size_t len = strlen(u->out);
+    if (u->n < 10)
+        snprintf(u->out + len, u->cap - len, "%s\"%s\"%s", u->n ? ", " : "", m->label, m->secondary ? " (extra place)" : "");
+    else if (u->n == 10) snprintf(u->out + len, u->cap - len, " and more (drives lists them)");
+    u->n++;
+    return 0;
+}
+
+/* The drives and places that are not encrypted, by name, as above. */
+static int plain_drive_names(bd_catalog *cat, char *out, size_t cap)
+{
+    not_plugged_ctx u = {out, cap, 0};
+    out[0] = '\0';
+    bd_list_media(cat, plain_drive_cb, &u);
+    return u.n;
+}
+
 static int not_plugged_names(bd_catalog *cat, char *out, size_t cap)
 {
     not_plugged_ctx u = {out, cap, 0};
     out[0] = '\0';
     bd_list_media(cat, not_plugged_cb, &u);
     return u.n;
+}
+
+/* star, encrypt-folder and the like given a path the database does not
+ * have: a typo is likelier than a file the scan has not seen yet. */
+static int refuse_no_such_path(bd_catalog *cat, const char *rel, const char *root)
+{
+    char m[1500];
+    const char *base = strrchr(rel, '/');
+    snprintf(m, sizeof(m),
+             "there is no \"%s\" in %s in the database: check the spelling (search %s \"%s\" finds it by name),\n"
+             "or if it is new, scan first",
+             rel, root, CATT("<database>"), base ? base + 1 : rel);
+    return refuse(cat, m);
 }
 
 /* Where a sheet with a recovery key on it would give the key away: inside
@@ -6872,6 +6913,10 @@ static int run(int argc, char **argv)
             print_sets(sets, n < 16 ? n : 16);
         }
     } else if (strcmp(cmd, "at-risk") == 0) {
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
@@ -7376,6 +7421,13 @@ static int run(int argc, char **argv)
                        "terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain\n"
                        "drives.\n");
             if (on) report_earlier_copies(cat, 0);
+            /* Turned off: where the copies are readable from now on (full
+             * pass 0.23.0, U69). */
+            char names[1200];
+            if (!on && plain_drive_names(cat, names, sizeof(names)))
+                printf("From now on the copies of the database put on the drives and extra places that are not encrypted are\n"
+                       "not encrypted either: anyone who has one can read every file name in your backup roots. They are: %s.\n",
+                       names);
         }
         save = 1;
     } else if (strcmp(cmd, "drive-test") == 0) {
@@ -7730,6 +7782,9 @@ static int run(int argc, char **argv)
             }
             if (cs.missing || cs.bad || cs.skipped) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
+            /* As restore: with BRODALF_PASSPHRASE the files that need it
+             * are not counted as waiting for it (U124). */
+            if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
             bd_backup_preview_info pv;
             if (bd_backup_preview(cat, media_id, 0, &pv) != BD_OK) return die(cat, "cannot preview the backup");
             print_preview(cat, g_json ? NULL : label_of(cat, media_id), &pv);
@@ -7754,6 +7809,19 @@ static int run(int argc, char **argv)
         int64_t source_id = root_arg(cat, &pos[0]);
         if (!source_id) { close_cat(cat); return 1; }
         const char *rel = npos > 1 ? pos[1] : "";
+        /* A path that is not there is said before a passphrase is asked
+         * for: one set up for nothing is not kept (full pass 0.23.0, U133). */
+        if (!star && on && !bd_catalog_has_passphrase(cat) && rel[0]) {
+            char clean[4096];
+            snprintf(clean, sizeof(clean), "%s", rel);
+            for (char *c = clean; *c; c++)
+                if (*c == '\\') *c = '/';
+            size_t cn = strlen(clean);
+            while (cn > 0 && clean[cn - 1] == '/') clean[--cn] = '\0';
+            const char *cr = clean + strspn(clean, "/");
+            int64_t node = 0;
+            if (*cr && bd_find_node(cat, source_id, cr, &node) != BD_OK) return refuse_no_such_path(cat, rel, pos[0]);
+        }
         if (!star && on && !bd_catalog_has_passphrase(cat)) {
             fprintf(msg_out(), "encrypted copies are locked with a passphrase: set one now\n");
             char pass[512];
@@ -7764,16 +7832,7 @@ static int run(int argc, char **argv)
             suggest_recovery_key(cat);
         }
         bd_status s = star ? bd_star_set(cat, source_id, rel, on) : bd_encrypt_path_set(cat, source_id, rel, on);
-        if (s == BD_ERR_NOT_FOUND && rel[0]) {
-            /* A typo is likelier than a file the scan has not seen yet. */
-            char m[1500];
-            const char *base = strrchr(rel, '/');
-            snprintf(m, sizeof(m),
-                     "there is no \"%s\" in %s in the database: check the spelling (search %s \"%s\" finds it by name),\n"
-                     "or if it is new, scan first",
-                     rel, pos[0], CATT("<database>"), base ? base + 1 : rel);
-            return refuse(cat, m);
-        }
+        if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
         if (s == BD_ERR_NOT_FOUND || s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return refuse(cat, bd_catalog_error(cat));
         if (s != BD_OK) return die(cat, "cannot change it");
         if (g_json) {
@@ -7944,7 +8003,7 @@ static int run(int argc, char **argv)
         /* BRODALF_PASSPHRASE or --recovery-key unlocks from the start; on a
          * terminal the passphrase is asked for before the restore starts,
          * when files need it (UX review 0.19.0, 35a). */
-        if ((g_recovery || env_set("BRODALF_PASSPHRASE")) && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.deleted_only = has_flag(argc, argv, "--deleted");
@@ -8115,6 +8174,10 @@ static int run(int argc, char **argv)
         save = 1;
     } else if (strcmp(cmd, "restore-plan") == 0) {
         if (connect_reading(cat, argc, argv) != 0) { close_cat(cat); return 1; }
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         int64_t source_id = root_opt(cat, argc, argv);
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t total = 0, none = 0;
@@ -8177,6 +8240,10 @@ static int run(int argc, char **argv)
         }
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "need") == 0) {
+        /* BRODALF_PASSPHRASE or --recovery-key unlocks first, as for
+         * restore: what needs the passphrase is counted as it is then
+         * (full pass 0.23.0, U124). */
+        if (unlock_if_given(cat) != 0) { close_cat(cat); return 1; }
         /* Which drives are plugged in, as backup finds them, so one that is
          * is not told to be plugged in (UX review 0.20.0, 10). */
         int64_t plugged[64];

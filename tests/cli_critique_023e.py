@@ -270,5 +270,46 @@ expect(0, "U128: another change", "passphrase", c34,
 expect(0, "U128: drives", "drives", c34, env={"BRODALF_PASSPHRASE": "a third passphrase"},
        out="with an earlier passphrase", no_out="before the last change")
 
+# ---- U133: encrypt-folder with a path that is not there asks for nothing -------
+src133 = files("u133")
+c133 = os.path.join(WORK, "u133.brodalf")
+expect(0, "U133: new", "new", c133, src133)
+expect(0, "U133: scan", "scan", c133)
+expect(1, "U133: a mistyped path", "encrypt-folder", c133, os.path.basename(src133), "Nope",
+       env={"BRODALF_NEW_PASSPHRASE": PASS}, err='there is no "Nope"', no_any=["passphrase", "write it down"])
+expect(0, "U133: the right path", "encrypt-folder", c133, os.path.basename(src133), "docs",
+       env={"BRODALF_NEW_PASSPHRASE": PASS}, out="encrypted on every drive")
+
+# ---- U124: with BRODALF_PASSPHRASE nothing waits for the passphrase -------------
+src124, c124, _ = new_db("u124")
+expect(0, "U124: encrypt a folder", "encrypt-folder", c124, os.path.basename(src124), "docs", env=P)
+d124 = os.path.join(WORK, "u124-Drive")
+os.makedirs(d124)
+expect(0, "U124: drive", "drive", c124, d124, "Drive", env=P)
+for args in (("preview", c124, d124, "--json"), ("need", c124, "--json")):
+    o, _ = expect(None, "U124: " + args[0], *args, env=P)
+    try:
+        j = json.loads(o)
+    except ValueError:
+        bad("U124: %s: not JSON\n%s" % (args[0], o))
+        continue
+    found = [v for k, v in (j.items() if isinstance(j, dict) else []) if k == "files_need_passphrase"]
+    if found != [0]:
+        bad("U124: %s gives files_need_passphrase %r\n%s" % (args[0], found, o))
+    o, _ = expect(None, "U124: %s without it" % args[0], *args)
+    if '"files_need_passphrase": 0' in o.replace(" ", "").replace(":", ": "):
+        bad("U124: %s without the passphrase says none need it (the test does not test)\n%s" % (args[0], o))
+expect(None, "U124: back up", "backup", c124, "Drive", env=P)
+expect(None, "U124: restore-plan without it", "restore-plan", c124, out="need the passphrase")
+expect(None, "U124: restore-plan", "restore-plan", c124, env=P, no_out="need the passphrase")
+
+# ---- U69: encrypt-database off names where copies are readable from now on -----
+_, c69, _ = new_db("u69", drives=("Plain69",), encrypt_file=True)
+box = os.path.join(WORK, "u69-box")
+os.makedirs(box)
+expect(0, "U69: a place", "place", c69, box, "Box folder", env=P)
+expect(0, "U69: encrypt-database off", "encrypt-database", c69, "off", env=P,
+       out=['"Plain69"', '"Box folder" (extra place)', "not encrypted either"])
+
 print("%d failure(s)" % len(failures))
 sys.exit(1 if failures else 0)

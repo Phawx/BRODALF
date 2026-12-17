@@ -4054,6 +4054,22 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         } else if (tried) {
             stats->files_failed++;
             bd_logf(log, log_ctx, "no copy of %s could be read back right, so it was not restored", target);
+            /* The copies found damaged are marked at the end of this run:
+             * the next restore gives the version before (U72). */
+            if (it->node_id) {
+                sqlite3_stmt *ov = NULL;
+                if (sqlite3_prepare_v2(cat->db,
+                                       "SELECT v.version_no FROM versions v WHERE v.node_id=?1 AND v.id<>?2 AND "
+                                       BD_SQL_RESTORABLE("v.id") " ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1",
+                                       -1, &ov, NULL) == SQLITE_OK) {
+                    sqlite3_bind_int64(ov, 1, it->node_id);
+                    sqlite3_bind_int64(ov, 2, it->version_id);
+                    if (sqlite3_step(ov) == SQLITE_ROW)
+                        bd_logf(log, log_ctx, "an older version of %s (version %lld) has a good copy: run the same restore"
+                                " again to get it", target, (long long)sqlite3_column_int64(ov, 0));
+                }
+                sqlite3_finalize(ov);
+            }
         }
     }
     for (size_t i = 0; i < nc; i++) {

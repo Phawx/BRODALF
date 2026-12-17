@@ -416,6 +416,29 @@ if want("U73"):
     p, _ = expect(None, "U73: restore-plan", "restore-plan", cat, out="1. Blue")
 
 
+if want("U72"):
+    # A damaged only copy of the newest version: the restore names the older
+    # version with a good copy, and the same restore again gives it.
+    base, src, cat, (red,) = setup("u72", {"a.txt": "version one"})
+    expect(0, "U72: back up v1", "backup", cat, red)
+    write(os.path.join(src, "a.txt"), "version two!")
+    expect(0, "U72: scan", "scan", cat)
+    expect(0, "U72: back up v2", "backup", cat, red)
+    hits = [os.path.join(d, n) for d, _, ns in os.walk(os.path.join(red, "BRODALF")) for n in ns
+            if n.startswith("a.") and open(os.path.join(d, n), "rb").read() == b"version two!"]
+    if len(hits) != 1:
+        bad("U72: the copy of v2 is not found: %s" % hits)
+    else:
+        with open(hits[0], "r+b") as f:
+            f.write(b"XXXX")
+        out = os.path.join(base, "out")
+        expect(None, "U72: restore", "restore", cat, out, "--drive", "Red",
+               any_="an older version of")
+        o, e = expect(None, "U72: restore again", "restore", cat, out, "--drive", "Red")
+        if read(os.path.join(out, "a.txt")) != "version one":
+            bad("U72: the second restore did not give version one\n" + o + e)
+
+
 if failures:
     print("%d failure(s)" % len(failures))
     sys.exit(1)

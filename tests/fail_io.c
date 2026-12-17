@@ -11,6 +11,12 @@
  * open of a matching path. CHANGE_AT_OPEN=<path's part> changes the first
  * byte of such a file, once, as it is first opened for reading, and
  * keeps its size and times: as a program writing it while it is copied.
+ * FULL_DIR=<folder> with FULL_BYTES=N makes that folder a disk of N
+ * bytes: a write (write, pwrite, fwrite) to a file in it that would grow
+ * what the folder holds past N fails with ENOSPC, as on a disk with that
+ * little room; opening and making files still works. FAIL_RENAME=<path's
+ * part> fails a rename onto a name with that part in it with FAIL_ERRNO
+ * (EPERM by default), as onto a file locked against changes (chattr +i).
  * Everything else is as usual. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -22,6 +28,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <dirent.h>
 #include <sys/stat.h>
 
 static int one_matches(const char *path, const char *want, size_t lw)
@@ -42,6 +49,7 @@ static int fail_errno(void)
     if (!e || !*e || !strcmp(e, "ENOSPC")) return ENOSPC;
     if (!strcmp(e, "EROFS")) return EROFS;
     if (!strcmp(e, "EACCES")) return EACCES;
+    if (!strcmp(e, "EPERM")) return EPERM;
     return atoi(e);
 }
 
@@ -190,4 +198,103 @@ int mkdir(const char *path, mode_t mode)
     if (!real) real = (int (*)(const char *, mode_t))dlsym(RTLD_NEXT, "mkdir");
     if (refused(path)) return -1;
     return real(path, mode);
+}
+
+/* ---- FULL_DIR: a small disk -------------------------------------------- */
+
+static long long held_under(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    long long sum = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char sub[4096];
+        snprintf(sub, sizeof(sub), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (lstat(sub, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) sum += held_under(sub);
+        else sum += (long long)st.st_size;
+    }
+    closedir(d);
+    return sum;
+}
+
+/* 1 when a write to fd ending at end would need more room than the small
+ * disk has left (errno set). */
+static int no_room(int fd, long long end)
+{
+    const char *dir = getenv("FULL_DIR"), *bytes = getenv("FULL_BYTES");
+    if (!dir || !*dir || !bytes || !*bytes || fd < 0) return 0;
+    char link[64], at[4096];
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, at, sizeof(at) - 1);
+    if (n <= 0) return 0;
+    at[n] = 0;
+    size_t dl = strlen(dir);
+    while (dl > 1 && dir[dl - 1] == '/') dl--;
+    if (strncmp(at, dir, dl) != 0 || (at[dl] != '/' && at[dl] != 0)) return 0;
+    struct stat st;
+    if (fstat(fd, &st) != 0 || end <= (long long)st.st_size) return 0;
+    char top[4096];
+    snprintf(top, sizeof(top), "%.*s", (int)dl, dir);
+    if (held_under(top) + (end - (long long)st.st_size) <= atoll(bytes)) return 0;
+    errno = ENOSPC;
+    return 1;
+}
+
+ssize_t write(int fd, const void *buf, size_t len)
+{
+    static ssize_t (*real)(int, const void *, size_t);
+    if (!real) real = (ssize_t (*)(int, const void *, size_t))dlsym(RTLD_NEXT, "write");
+    if (getenv("FULL_DIR") && len) {
+        int fl = fcntl(fd, F_GETFL);
+        off_t at = fl >= 0 && (fl & O_APPEND) ? lseek(fd, 0, SEEK_END) : lseek(fd, 0, SEEK_CUR);
+        if (at >= 0 && no_room(fd, (long long)at + (long long)len)) return -1;
+    }
+    return real(fd, buf, len);
+}
+
+ssize_t pwrite(int fd, const void *buf, size_t len, off_t off)
+{
+    static ssize_t (*real)(int, const void *, size_t, off_t);
+    if (!real) real = (ssize_t (*)(int, const void *, size_t, off_t))dlsym(RTLD_NEXT, "pwrite");
+    if (len && no_room(fd, (long long)off + (long long)len)) return -1;
+    return real(fd, buf, len, off);
+}
+
+ssize_t pwrite64(int fd, const void *buf, size_t len, off_t off)
+{
+    static ssize_t (*real)(int, const void *, size_t, off_t);
+    if (!real) real = (ssize_t (*)(int, const void *, size_t, off_t))dlsym(RTLD_NEXT, "pwrite64");
+    if (len && no_room(fd, (long long)off + (long long)len)) return -1;
+    return real(fd, buf, len, off);
+}
+
+/* What a stream holds in its buffer counts too: its position is past it. */
+size_t fwrite(const void *buf, size_t size, size_t count, FILE *f)
+{
+    static size_t (*real)(const void *, size_t, size_t, FILE *);
+    if (!real) real = (size_t (*)(const void *, size_t, size_t, FILE *))dlsym(RTLD_NEXT, "fwrite");
+    if (getenv("FULL_DIR") && size && count) {
+        off_t at = ftello(f);
+        if (at >= 0 && no_room(fileno(f), (long long)at + (long long)(size * count))) return 0;
+    }
+    return real(buf, size, count, f);
+}
+
+/* ---- FAIL_RENAME: a file that will not be replaced ----------------------- */
+
+int rename(const char *a, const char *b)
+{
+    static int (*real)(const char *, const char *);
+    if (!real) real = (int (*)(const char *, const char *))dlsym(RTLD_NEXT, "rename");
+    const char *want = getenv("FAIL_RENAME");
+    if (want && *want && b && strstr(b, want)) {
+        const char *e = getenv("FAIL_ERRNO");
+        errno = e && *e ? fail_errno() : EPERM;
+        return -1;
+    }
+    return real(a, b);
 }

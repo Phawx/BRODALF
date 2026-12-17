@@ -4033,14 +4033,22 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the files of backup root %p are in %p (%n of %n checked): if that is where it is now, point the root there",
      N_(L"The files of backup root %ls are in %ls (%ls of the %ls BRODALF checked). If that is where it is now, point the backup "
         L"root there.")},
+    {"the folder of backup root \"%s\", %p, is empty now (its disk unplugged?), so the files in it were not backed up: plug "
+     "its disk in, then back up again",
+     N_(L"The folder of backup root %ls, %ls, is empty now (was its disk unplugged?), so its files were not backed up. Plug its "
+        L"disk in, then back up again.")},
     {"the folder of backup root \"%s\", %p, is not there now (its disk unplugged?), so the files in it were not backed up: plug "
      "its disk in, then back up again",
      N_(L"The folder of backup root %ls, %ls, is not there now (was its disk unplugged?), so its files were not backed up. Plug its "
         L"disk in, then back up again.")},
-    {"removed %n half-written files of copies that stopped from \"%s\" (%n bytes), to make room",
-     N_(L"Removed %ls half-written files of copies that stopped from %ls (%ls bytes), to make room.")},
-    {"removed %n half-written files of copies that stopped from the drive (%n bytes), to make room",
-     N_(L"Removed %ls half-written files of copies that stopped from the drive (%ls bytes), to make room.")},
+    {"removed a half-written file of a copy that stopped from \"%s\" (%s), to make room",
+     N_(L"Removed a half-written file of a copy that stopped from %ls (%ls), to make room.")},
+    {"removed %n half-written files of copies that stopped from \"%s\" (%s), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from %ls (%ls), to make room.")},
+    {"removed a half-written file of a copy that stopped from the drive (%s), to make room",
+     N_(L"Removed a half-written file of a copy that stopped from the drive (%ls), to make room.")},
+    {"removed %n half-written files of copies that stopped from the drive (%s), to make room",
+     N_(L"Removed %ls half-written files of copies that stopped from the drive (%ls), to make room.")},
     {"source file missing, scan again: %p", N_(L"Gone from its folder while backing up; scan again: %ls")},
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
     {"the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %p",
@@ -4379,6 +4387,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
         L"wait for the command to finish, and try again.")},
     /* Why a write failed, named (critique 0.23.0, U37, U38, U207). */
+    {"cannot write the recovered database at %p: it needs about %s free there (the copy, and room to save it), and only %s is. "
+     "The database copies on the drive are not damaged: recover to a place with room",
+     N_(L"Could not write the recovered database at %ls: it needs about %ls free there (the copy, and room to save it), and only "
+        L"%ls is. The database copies on the drive are not damaged: recover to a place with room.")},
     {"cannot write the recovered database at %p: %e. The database copies on the drive are not damaged: recover to a place with "
      "room that can be written",
      N_(L"Could not write the recovered database at %ls: %ls. The database copies on the drive are not damaged: recover to a place "
@@ -4787,6 +4799,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
     {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
+    {"cannot replace %p: no permission to change it. The file is set read-only or locked against changes, or another program "
+     "holds it: allow changes to it, then try again",
+     N_(L"Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another "
+        L"program holds it: allow changes to it, then try again.")},
+    {"cannot replace %p: %e", N_(L"Could not replace %ls: %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
     {"cannot read %p", N_(L"Could not read %ls")},
@@ -6609,10 +6626,28 @@ static DWORD WINAPI worker(LPVOID arg)
             copied = 0;
             for (int i = 0; i < j->n_many && i < 16; i++) copied += j->many_copied[i];
         }
-        swprintf(j->summary, SUMMARY_LEN,
-                 TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
-                    L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
-                 (long long)copied);
+        /* And what is not copied yet, as the preview counts it now, as the
+         * command line says it (fix check 0.24.0, U83). */
+        int64_t left = 0;
+        int known = 0;
+        for (int i = 0; i < (j->n_many ? j->n_many : 1) && i < 16; i++) {
+            int64_t id = j->n_many ? j->many[i] : j->copied_to;
+            bd_backup_preview_info pv;
+            if (id > 0 && bd_backup_preview(g_cat, id, 0, &pv) == BD_OK) {
+                left += pv.files_to_copy;
+                known = 1;
+            }
+        }
+        if (known && left > 0) {
+            swprintf(j->summary, SUMMARY_LEN, TN(copied, L"Stopped after %lld file was copied.", L"Stopped after %lld files were copied."),
+                     (long long)copied);
+            say(j, TN(left, L" %lld file is not copied yet.", L" %lld files are not copied yet."), (long long)left);
+            say(j, L" %ls", T(L"What was done until then is kept, and the next backup copies the rest."));
+        } else
+            swprintf(j->summary, SUMMARY_LEN,
+                     TN(copied, L"Stopped after %lld file was copied. What was done until then is kept, and the next backup copies the rest.",
+                        L"Stopped after %lld files were copied. What was done until then is kept, and the next backup copies the rest."),
+                     (long long)copied);
     } else if (s == BD_ERR_CANCELLED) {
         swprintf(j->summary, SUMMARY_LEN, T(L"Stopped. What was done until then is kept."));
     } else if (s != BD_OK && j->id_damaged) {
@@ -7089,7 +7124,8 @@ static void report_status(HWND owner, bd_status s, int drive_gone, const wchar_t
      * NOT_FOUND error while the drive's folder is gone. */
     switch (s) {
     case BD_ERR_DRIVE_GONE:
-        drive_gone = 1;
+        /* 2 (a check, from the caller) stays 2 (fix check 0.24.0, U189). */
+        if (!drive_gone) drive_gone = 1;
         break;
     case BD_ERR_IO:
         title = T(L"BRODALF could not read or write a file or a drive.");
@@ -17642,6 +17678,8 @@ static int64_t now_unix_ms(void)
 /* One drive in the Back up or Check menu, saying what choosing it does:
  * how much a backup would copy, or how many copies a check reads and when
  * they were last checked. The drive's folder goes on the right. */
+static int roots_unread_now(void);
+
 static int drive_menu_cb(void *ctx, const bd_media_info *m)
 {
     menu_ctx *c = ctx;
@@ -17728,7 +17766,10 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     } else if (g && g->has_pv && g->pv.last_scan_ms > 0) {
         wchar_t when[96];
         friendly_time(g->pv.last_scan_ms, when, 96);
-        if (g_figs && g_figs->not_read > 0) /* not what the scan could not read (U25) */
+        /* Not what the scan could not read (U25), nor a backup root that
+         * was not there or waits for its disk, as the cards say (U174;
+         * fix check 0.24.0, U214). */
+        if ((g_figs && g_figs->not_read > 0) || roots_unread_now())
             swprintf(what, 400, T(L"up to date with what the scan %ls could read (%ls free)"), when, freeb);
         else
             swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
@@ -23335,7 +23376,21 @@ static void fill_next(void)
                                 L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
                                 L"%lld files could not be read (in use, or no permission), so they have no copies."),
                          when, (long long)g_figs->not_read);
-                else
+                else if (roots_unread_now()) {
+                    /* A backup root not there, or waiting for its disk:
+                     * not "up to date", as the cards say (U214). */
+                    const figures *f = g_figs;
+                    wadd(&t, T(L"This drive holds everything the scan %ls could read: the next backup to it copies nothing."), when);
+                    wadd(&t, L" ");
+                    if (f && f->n_missing > 0)
+                        wadd(&t, TN(f->n_missing, L"%d backup root could not be found at the last scan, so its new and changed files are not counted.",
+                                    L"%d backup roots could not be found at the last scan, so their new and changed files are not counted."),
+                             f->n_missing);
+                    else if (f && f->away_files > 0)
+                        wadd(&t, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
+                    else
+                        wadd(&t, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
+                } else
                     wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
             } else if (pv.files_to_copy == 0)
                 wadd(&t, T(L"This drive is up to date: the next backup to it copies nothing."));
@@ -28059,6 +28114,19 @@ static void cut_check(void)
             log_append(line);
         }
     }
+    /* What the cut left behind on a drive (a copy of the database or its
+     * list of newest copies that did not get there) is kept with that
+     * drive as the database opened: saved now, before the cut is
+     * forgotten, so it stays said until a backup to it puts one there
+     * (critique 0.24.0, U36, U206). */
+    if (!bd_catalog_read_only(g_cat) && bd_catalog_unsaved(g_cat)) {
+        bd_status ks = bd_catalog_save(g_cat);
+        if (ks != BD_OK) {
+            /* Not forgotten then: the next open says it again. */
+            bd_applog("the database could not be saved as it opened (%s): %s", bd_status_name(ks), bd_catalog_error(g_cat));
+            return;
+        }
+    }
     bd_catalog_job_cut_seen(g_cat);
 }
 
@@ -30843,7 +30911,10 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 /* 2: a job that reads the drive, which a backup does not
                  * set right (full pass 0.23.0, U189). */
                 report_status(hwnd, j->status,
-                              job_drive_gone(j) ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1) : 0, j->summary);
+                              job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE
+                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1)
+                                  : 0,
+                              j->summary);
             } else if (j->status == BD_OK && j->n_tell > 0) {
                 show_job_problems(j, headline);
             }

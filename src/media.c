@@ -3433,6 +3433,68 @@ int64_t bd_media_list_missing(bd_catalog *cat, int64_t media_id)
     return rev;
 }
 
+void bd_media_note_cut_copies(bd_catalog *cat)
+{
+    if (!cat || !cat->db || !cat->n_jobs_cut) return;
+    int64_t rev = bd_catalog_revision(cat), before = cat->changes;
+    for (size_t i = 0; i < cat->n_jobs_cut; i++) {
+        const bd_job_cut *j = &cat->jobs_cut[i];
+        if (strcmp(j->kind, "database copy") != 0 || j->media_id <= 0 || rev <= 0) continue;
+        int64_t on = 0, failed = 0;
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(revision,0), COALESCE(failed_revision,0) FROM media_catalog WHERE media_id=?",
+                               -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, j->media_id);
+            if (sqlite3_step(q) == SQLITE_ROW) {
+                on = sqlite3_column_int64(q, 0);
+                failed = sqlite3_column_int64(q, 1);
+            }
+            sqlite3_finalize(q);
+        }
+        if (strcmp(j->detail, "list") == 0) {
+            /* The copy got its name on the drive; its list did not. */
+            if (on < rev && sqlite3_prepare_v2(cat->db,
+                                               "INSERT OR IGNORE INTO media_catalog(media_id) SELECT id FROM media WHERE id=?1;", -1,
+                                               &q, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(q, 1, j->media_id);
+                sqlite3_step(q);
+                sqlite3_finalize(q);
+                if (sqlite3_prepare_v2(cat->db,
+                                       "UPDATE media_catalog SET revision=?2, written_ms=?3, failed_ms=NULL, failed_revision=NULL"
+                                       " WHERE media_id=?1",
+                                       -1, &q, NULL) == SQLITE_OK) {
+                    sqlite3_bind_int64(q, 1, j->media_id);
+                    sqlite3_bind_int64(q, 2, rev);
+                    sqlite3_bind_int64(q, 3, j->started_ms);
+                    sqlite3_step(q);
+                    sqlite3_finalize(q);
+                }
+            }
+            keep_list_missing(cat, j->media_id, rev);
+            continue;
+        }
+        /* The copy itself was cut: what the drive holds is an older one,
+         * as when its copy fails. A copy of this revision there already
+         * (the cut came before the save) leaves nothing behind. */
+        if (on >= rev || failed == rev) continue;
+        if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO media_catalog(media_id) SELECT id FROM media WHERE id=?1;", -1, &q,
+                               NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, j->media_id);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media_catalog SET failed_ms=?2, failed_revision=?3 WHERE media_id=?1", -1, &q,
+                               NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, j->media_id);
+            sqlite3_bind_int64(q, 2, j->started_ms > 0 ? j->started_ms : bd_now_ms());
+            sqlite3_bind_int64(q, 3, rev);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+        }
+    }
+    bd_catalog_noted(cat, before);
+}
+
 /* ---- What BRODALF's own files take on a drive -------------------------- */
 
 /* The revision at which the passphrase was last set or changed: an
@@ -3659,6 +3721,9 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         s = bd_catalog_save(cat);
         if (s == BD_OK) s = put_catalog_copy(cat, media_id, name, sizeof(name));
     }
+    /* The copy is there: from here on a cut leaves only its list behind
+     * (critique 0.24.0, U206). */
+    if (s == BD_OK) bd_jobs_running_detail(cat, mark, "list");
     note_copy_result(cat, media_id, bd_catalog_revision(cat), s == BD_OK);
     if (s == BD_OK) {
         /* Beside it, the plain list of where each file's newest copy is on

@@ -1287,8 +1287,14 @@ int bd_catalog_lock_take(const char *catalog_path, const char *lock_path, void *
         char line[300];
         int len = snprintf(line, sizeof(line), "%ld %s\n", (long)getpid(), me);
         if (ftruncate(fd, 0) != 0 || pwrite(fd, line, (size_t)len, 0) != (ssize_t)len) {
+            /* A disk with no room for the line (or one that took part of
+             * it): the lock file is held by nobody, and is not left behind
+             * (critique 0.23.0, U210). */
+            int e = errno ? errno : EIO;
+            unlink(p);
             close(fd);
             free(p);
+            errno = e;
             return -1;
         }
         posix_lock *h = malloc(sizeof(*h));

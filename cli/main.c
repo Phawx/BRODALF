@@ -943,6 +943,36 @@ static const char *cat_sub(const char *text, int fmt)
 #define CATF(text) cat_sub(text, 1)
 #define CATT(text) cat_sub(text, 0)
 
+/* need: the drives whose copy of the database, or its list of newest
+ * copies, is behind (a failed or cut copy), as status says it (critique
+ * 0.24.0, U36, U206). */
+typedef struct { bd_catalog *cat; int n; } copy_behind;
+
+static int copy_behind_cb(void *ctx, const bd_media_info *m)
+{
+    copy_behind *c = ctx;
+    bd_media_status ws;
+    if (m->lost_ms || bd_media_status_get(c->cat, m->media_id, &ws) != BD_OK) return 0;
+    if (!ws.catalog_failed_ms && !ws.list_missing_rev) return 0;
+    c->n++;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("drive", m->label);
+        j_bool("database_copy_failed", ws.catalog_failed_ms != 0);
+        j_int("list_missing_revision", ws.catalog_failed_ms ? 0 : ws.list_missing_rev);
+        J_END();
+    } else if (ws.catalog_failed_ms) {
+        printf(CATF("\"%s\": the database could not be copied to it at its last backup, so no copy there knows what that "
+                    "backup copied: back up to it again\n  brodalf-cli backup <database> \"%s\"\n"),
+               m->label, m->label);
+    } else {
+        printf(CATF("\"%s\": its list of where each file's newest copy is misses revision %lld of the database: back up to "
+                    "it again\n  brodalf-cli backup <database> \"%s\"\n"),
+               m->label, (long long)ws.list_missing_rev, m->label);
+    }
+    return 0;
+}
+
 #ifdef _WIN32
 /* A UTF-8 path as Windows takes it; free it. */
 static wchar_t *wide_path(const char *path)
@@ -4588,6 +4618,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
         else if (ws.write_refused && ws.write_refused != ENOSPC)
             printf("  problem:   %s at its last backup (%s): nothing could be written to it; make it writable\n",
                    ws.write_refused == EROFS ? "read-only" : "no permission to write", when);
+        else if (ws.catalog_failed_ms)
+            /* A copy that failed or was cut short (critique 0.24.0, U36). */
+            printf("  problem:   the database could not be copied to it at its last backup: back up to it again\n");
         if (ws.list_missing_rev && !ws.catalog_failed_ms)
             printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
                    (long long)ws.list_missing_rev);
@@ -4972,6 +5005,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         j_int("files_changed", p->files_changed);
         j_int("files_again", p->files_again);
         j_int("free_bytes", p->free_bytes);
+        j_int("leftover_bytes", p->leftover_bytes);
         j_bool("free_is_current", p->free_is_current);
         j_int("reserve_bytes", p->reserve_bytes);
         j_int("reserve_setting_bytes", p->reserve_setting);
@@ -5035,6 +5069,12 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         else
             printf("free on the drive: %s%s, of which BRODALF keeps free %s\n", free_s,
                    p->free_is_current ? "" : " (as last seen)", res);
+        if (p->leftover_bytes > 0) {
+            /* Counted as free: the backup removes them first (U08). */
+            char lb[32];
+            human_bytes(p->leftover_bytes, lb, sizeof(lb));
+            printf("that counts %s of half-written files of copies that stopped, which the backup removes first to make room\n", lb);
+        }
     }
     if (p->bytes_short > 0 && !p->nothing_fits) {
         /* As the backup says what did not fit (critique 0.23.0, U61). */
@@ -6174,6 +6214,17 @@ retry:
             break;
         }
         cat = NULL;
+        /* The database made would not open as the disk there would not
+         * take its lock file (or the like): the destination's failure, and
+         * an older copy fares no better (critique 0.23.0, U210). */
+        if (s != BD_ERR_PASSPHRASE && bd_recover_write_failed()) {
+            if (made) remove_made(dest);
+            if (g_json) J_END();
+            free(f.tries);
+            int we = bd_recover_write_failed();
+            if (we == ENOSPC || we == EROFS || we == EACCES || we == EPERM) return refuse(NULL, bd_open_error());
+            return die(NULL, bd_open_error());
+        }
         /* Said of the copy, not of the file being made from it, which is
          * not there any more. */
         char said[4200], why[4600];
@@ -6390,7 +6441,18 @@ retry:
     int missing = 0;
     bd_list_sources(cat, missing_root_cb, &missing);
     if (missing) fprintf(msg_out(), "point those at where they are now with root-move, or restore them from the drives\n");
-    if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+    if (save_catalog(cat) != BD_OK && g_saved != BD_ERR_NOT_CONFIRMED && bd_catalog_failed_on_disk(cat)) {
+        /* The disk there took the copy but not its first save: the
+         * recovered database is there as the copy was, and a scan once
+         * there is room finishes it (U210). No error report: the disk's. */
+        char m[2400];
+        snprintf(m, sizeof(m), "the recovered database is at %s, but it could not be saved after its scan: %s. Free some room "
+                               "there (or make it writable), then a scan finishes it:  brodalf-cli scan \"%s\"",
+                 dest, bd_catalog_error(cat), dest);
+        close_cat(cat);
+        return refuse(NULL, m);
+    }
+    if (g_saved != BD_OK) return die_save(cat, "cannot save database");
     close_cat(cat);
     return 0;
 }
@@ -11185,6 +11247,10 @@ static int run(int argc, char **argv)
             j_int("drives_that_count", un.drives_that_count);
             j_int("drives_more_needed", un.drives_more);
             if (have) risk_help_json("plug_in", &h);
+            copy_behind cb = {cat, 0};
+            J_ARR("drives_copy_behind");
+            bd_list_media(cat, copy_behind_cb, &cb);
+            J_END_ARR();
             J_END();
         } else {
             char size[32];
@@ -11274,6 +11340,10 @@ static int run(int argc, char **argv)
                             "  brodalf-cli drive <database> <drive folder> <name>\n"),
                        un.copies_wanted, counted, count_of(un.drives_more, "drive", "drives"));
             }
+        }
+        if (!g_json) {
+            copy_behind cb = {cat, 0};
+            bd_list_media(cat, copy_behind_cb, &cb);
         }
         /* A root that never finished a scan has files no one has counted;
          * files that only wait for their root's disk need no drive. */

@@ -681,16 +681,40 @@ enum { PREP_OK, PREP_MISSING, PREP_ONLINE, PREP_FAILED, PREP_IN_USE };
  * 0.23.0, U121). */
 typedef struct { char *paths[16]; int n; } roots_gone;
 
+/* bd_walk: anything at all in the folder. */
+static int any_entry_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    (void)rel;
+    (void)st;
+    *(int *)ctx = 1;
+    return 1;
+}
+
 static int root_gone(roots_gone *rg, const backup_item *it, bd_log_fn log, void *log_ctx)
 {
     for (int i = 0; i < rg->n; i++)
         if (strcmp(rg->paths[i], it->source_path) == 0) return 1;
     bd_stat_t st;
-    if (bd_stat(it->source_path, &st) == 0 && st.is_dir) return 0;
+    int there = bd_stat(it->source_path, &st) == 0 && st.is_dir, empty = 0;
+    /* A root that is a disk's mount point stays as an empty folder once
+     * the disk is unplugged (/media/USER/STICK): with a file of it missing,
+     * an empty folder is its disk gone too, as the scan takes it (fix check
+     * 0.24.0, U121). */
+    if (there) {
+        int any = 0;
+        bd_walk(it->source_path, any_entry_cb, NULL, &any);
+        if (any) return 0;
+        empty = 1;
+    }
     if (rg->n < 16) rg->paths[rg->n++] = bd_strdup(it->source_path);
-    bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is not there now (its disk unplugged?), so the files in it were "
-                          "not backed up: plug its disk in, then back up again",
-            it->source_name ? it->source_name : "", it->source_path);
+    if (empty)
+        bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is empty now (its disk unplugged?), so the files in it were "
+                              "not backed up: plug its disk in, then back up again",
+                it->source_name ? it->source_name : "", it->source_path);
+    else
+        bd_logf(log, log_ctx, "the folder of backup root \"%s\", %s, is not there now (its disk unplugged?), so the files in it were "
+                              "not backed up: plug its disk in, then back up again",
+                it->source_name ? it->source_name : "", it->source_path);
     return 1;
 }
 
@@ -2187,12 +2211,18 @@ static int room_from_leftovers(backup_sql *sq, backup_dest *d, int n, bd_log_fn 
     int64_t nrem = 0, bytes = 0;
     bd_media_leftovers_clear(cat, d->media_id, &nrem, &bytes);
     if (nrem <= 0) return 0;
-    if (n > 1)
-        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from \"%s\" (%lld bytes), to make room",
-                (long long)nrem, d->label, (long long)bytes);
+    char sz[32];
+    bd_size_text(bytes, sz, sizeof(sz));
+    if (n > 1 && nrem == 1)
+        bd_logf(log, log_ctx, "removed a half-written file of a copy that stopped from \"%s\" (%s), to make room", d->label, sz);
+    else if (n > 1)
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from \"%s\" (%s), to make room",
+                (long long)nrem, d->label, sz);
+    else if (nrem == 1)
+        bd_logf(log, log_ctx, "removed a half-written file of a copy that stopped from the drive (%s), to make room", sz);
     else
-        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from the drive (%lld bytes), to make room",
-                (long long)nrem, (long long)bytes);
+        bd_logf(log, log_ctx, "removed %lld half-written files of copies that stopped from the drive (%s), to make room",
+                (long long)nrem, sz);
     int64_t total = 0, freeb = 0;
     if (bd_test_free_bytes >= 0) d->space_free += bytes;
     else if (d->store->ops->space(d->store, &total, &freeb) == 0) d->space_free = freeb;
@@ -2493,10 +2523,33 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         }
         sqlite3_finalize(t);
     }
-    bd_progress_begin(cat, "backup", todo_files, todo_bytes);
+    /* Files known now not to fit the drive (no room, too big for its file
+     * system), as the preview counts them for it, taken in the same order:
+     * not part of what the bar waits for from the start, so the percent
+     * does not count them (fix check 0.24.0, U83). With several drives a
+     * file is read once for all of them: those are taken out as they come. */
+    int64_t ahead_files = 0, ahead_bytes = 0;
+    const backup_dest *d0 = &dests[0];
+    int64_t unit = d0->cluster > 0 ? d0->cluster : 4096;
+    if (n == 1 && todo_files > 0 &&
+        (d0->max_file >= 0 || d0->budget >= 0 ||
+         (d0->space_free >= 0 && todo_bytes + todo_files * unit > d0->space_free - d0->reserve))) {
+        bd_backup_preview_info fpv;
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        bd_status ps = bd_backup_preview(cat, dests[0].media_id, source_id, &fpv);
+        if (ps == BD_OK && fpv.files_wont_fit > 0 && (cat->have_key || fpv.files_need_passphrase == 0)) {
+            ahead_files = fpv.files_wont_fit < todo_files ? fpv.files_wont_fit : todo_files;
+            ahead_bytes = fpv.bytes_wont_fit < todo_bytes ? fpv.bytes_wont_fit : todo_bytes;
+        }
+        memcpy(cat->err, err, sizeof(err)); /* the preview leaves the last error as it was */
+        cat->fail_errno = fe;
+    }
+    bd_progress_begin(cat, "backup", todo_files - ahead_files, todo_bytes - ahead_bytes);
 
     backup_item items[BATCH];
-    int64_t last_id = 0, items_done = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
+    int64_t last_id = 0, files_read = 0, rehashed_total = 0, last_save_ms = bd_now_ms();
     int cancelled = 0, gone = 0, left = n;
     roots_gone gone_roots = {{0}, 0};
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
@@ -2537,7 +2590,6 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* Stopping: what is written so far is still finished below. */
             if (bd_cancelled(cat)) { cancelled = 1; break; }
             backup_item *it = &items[i];
-            items_done++;
             if (!it->rel || !it->source_path || !it->source_name || !it->hash) {
                 for (int k = 0; k < n; k++) stats[k].files_failed++;
                 continue;
@@ -2588,7 +2640,15 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 fits_one = fit == FITS;
             }
             /* Not read at all: not part of what the bar waits for (U83). */
-            if (!fits_one) bd_progress_skip(cat, it->version_size);
+            if (!fits_one) {
+                if (ahead_files > 0) {
+                    /* One of those counted out at the start. */
+                    ahead_files--;
+                    ahead_bytes -= it->version_size;
+                } else {
+                    bd_progress_skip(cat, it->version_size);
+                }
+            }
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             if (prep != PREP_OK) {
@@ -2614,7 +2674,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     }
                 }
             }
-            bd_report_file(cat, items_done - 1, it->rel, it->version_size);
+            /* The count the bar shows is of the files read to be copied,
+             * as its total is: not those passed over (U83). */
+            bd_report_file(cat, files_read++, it->rel, it->version_size);
 
             /* Room on each drive, then where the copy goes there. */
             FILE *outs[MAX_DESTS];
@@ -2837,7 +2899,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             bd_media_note_space(cat, d->media_id, total_bytes, free_bytes, "after backup");
         dest_close(d);
     }
-    bd_report(cat, n == 1 ? stats[0].files_copied : items_done, NULL, 1);
+    bd_report(cat, n == 1 ? stats[0].files_copied : files_read, NULL, 1);
     bd_progress_end(cat);
     for (int k = 0; k < n; k++)
         bd_job_finish(cat, dests[k].job,
@@ -3123,6 +3185,30 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current)
     return free_bytes;
 }
 
+/* The room BRODALF's own half-written files take on a plugged-in drive
+ * (what bd_media_leftovers counts; 0 on a drive that needs a check, where
+ * a backup leaves them). Counted again only when the drive's free room
+ * changed, as reading a drive's folders takes a while. */
+int64_t bd_leftover_room(bd_catalog *cat, int64_t media_id, int64_t free_bytes)
+{
+    for (int i = 0; i < (int)(sizeof(cat->left_seen) / sizeof(cat->left_seen[0])); i++)
+        if (cat->left_seen[i].media_id == media_id && cat->left_seen[i].free_bytes == free_bytes) return cat->left_seen[i].bytes;
+    int64_t n = 0, bytes = 0;
+    if (bd_media_needs_check(cat, media_id) != 1) {
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        if (bd_media_leftovers(cat, media_id, &n, &bytes) != BD_OK) bytes = 0;
+        memcpy(cat->err, err, sizeof(err)); /* a preview leaves the last error as it was */
+        cat->fail_errno = fe;
+    }
+    int k = cat->left_seen_next++ % (int)(sizeof(cat->left_seen) / sizeof(cat->left_seen[0]));
+    cat->left_seen[k].media_id = media_id;
+    cat->left_seen[k].free_bytes = free_bytes;
+    cat->left_seen[k].bytes = bytes;
+    return bytes;
+}
+
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out)
 {
     memset(out, 0, sizeof(*out));
@@ -3278,6 +3364,19 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         if (drive_sealed) need += need / 1024 + (out->files_to_copy - out->files_too_big) * 4096;
         else need += (sealed_bytes - big_sealed_bytes) / 1024 + (sealed_files - big_sealed_files) * 4096;
         need -= holes;
+        /* Half-written files of copies that stopped there (an unplug, a
+         * kill) hold room that a backup short of it frees first
+         * (room_from_leftovers): counted as free, so the preview, the Back
+         * up menu and the drive's card say what the backup will do (fix
+         * check 0.24.0, U08). */
+        if (need > free_bytes - out->reserve_bytes && out->free_is_current && media_id) {
+            int64_t left = bd_leftover_room(cat, media_id, free_bytes);
+            if (left > 0) {
+                out->leftover_bytes = left;
+                free_bytes += left;
+                out->free_bytes = free_bytes;
+            }
+        }
         int64_t room = free_bytes - out->reserve_bytes;
         /* Never more than there is to copy (UX review 2): with no room at
          * all, all of it does not fit. */

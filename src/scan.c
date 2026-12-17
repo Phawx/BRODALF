@@ -511,6 +511,20 @@ int bd_roots_inside(bd_catalog *cat, const char *folder, bd_root_fn fn, void *ct
     return n;
 }
 
+/* A skip list line's text, from *a to *b: spaces at either end are not part
+ * of it, unless the line is in double quotes ("/notes "), as Leave out
+ * writes a name that ends in a space (U227). *quoted says which. */
+static void skip_line_text(const char **a, const char **b, int *quoted)
+{
+    while (*a < *b && (**a == ' ' || **a == '\t')) (*a)++;
+    while (*b > *a && ((*b)[-1] == ' ' || (*b)[-1] == '\t' || (*b)[-1] == '\r')) (*b)--;
+    *quoted = *b - *a >= 2 && **a == '"' && (*b)[-1] == '"';
+    if (*quoted) {
+        (*a)++;
+        (*b)--;
+    }
+}
+
 /* A root's own skip list for the root it is now part of, at rel in it: a
  * path from the root's top gets rel in front, and a name anywhere in it
  * becomes that name anywhere under rel. (A * in such a name may then also
@@ -526,11 +540,12 @@ static char *skip_moved(const char *list, const char *rel)
         const char *end = p;
         while (*end && *end != '\n') end++;
         const char *a = p, *b = end;
-        while (a < b && (*a == ' ' || *a == '\t')) a++;
-        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        int quoted;
+        skip_line_text(&a, &b, &quoted);
         p = *end ? end + 1 : end;
         char *line;
-        if (a == b || *a == '#') {
+        const char *q = quoted ? "\"" : "";
+        if (a == b || (*a == '#' && !quoted)) {
             line = bd_sprintf("%.*s\n", (int)(b - a), a);
         } else {
             int anchored = *a == '/' || *a == '\\';
@@ -540,8 +555,9 @@ static char *skip_moved(const char *list, const char *rel)
             int has_slash = 0;
             for (const char *c = a; c < body_end; c++) has_slash |= *c == '/' || *c == '\\';
             if (a == b) line = bd_strdup("");
-            else if (anchored || has_slash) line = bd_sprintf("/%s/%.*s\n", rel, (int)(b - a), a);
-            else line = bd_sprintf("/%s/%.*s\n/%s/*/%.*s\n", rel, (int)(b - a), a, rel, (int)(b - a), a);
+            else if (anchored || has_slash) line = bd_sprintf("%s/%s/%.*s%s\n", q, rel, (int)(b - a), a, q);
+            else
+                line = bd_sprintf("%s/%s/%.*s%s\n%s/%s/*/%.*s%s\n", q, rel, (int)(b - a), a, q, q, rel, (int)(b - a), a, q);
         }
         if (!line) { free(out); return NULL; }
         size_t ln = strlen(line);
@@ -952,12 +968,18 @@ bd_status bd_leave_out(bd_catalog *cat, int64_t node_id)
         return bd_fail(cat, BD_ERR_NOT_FOUND, "no such file in the catalog");
     }
     int64_t source_id = sqlite3_column_int64(q, 0);
-    char *line = bd_sprintf("/%s%s", (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2) ? "/" : "");
+    const char *rel = (const char *)sqlite3_column_text(q, 1);
+    int is_dir = sqlite3_column_int(q, 2);
+    size_t rl = rel ? strlen(rel) : 0;
+    /* A name that ends in a space keeps it: the line goes in quotes (U227). */
+    const char *qt = rl && (rel[rl - 1] == ' ' || rel[rl - 1] == '\t') ? "\"" : "";
+    char *line = bd_sprintf("%s/%s%s%s", qt, rel ? rel : "", is_dir ? "/" : "", qt);
+    char *key = bd_strdup(rel ? rel : "");
     sqlite3_finalize(q);
     char *list = bd_source_skip_get(cat, source_id);
     bd_status s = BD_OK;
-    if (!line || !list) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
-    else if (bd_skip_match(list, line + 1, line[strlen(line) - 1] == '/')) s = BD_OK; /* left out already */
+    if (!line || !list || !key) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    else if (bd_skip_match(list, key, is_dir)) s = BD_OK; /* left out already */
     else {
         size_t len = strlen(list);
         char *more = bd_sprintf("%s%s%s\n", list, len && list[len - 1] != '\n' ? "\n" : "", line);
@@ -965,6 +987,7 @@ bd_status bd_leave_out(bd_catalog *cat, int64_t node_id)
         free(more);
     }
     free(line);
+    free(key);
     free(list);
     return s;
 }
@@ -1047,10 +1070,10 @@ static void skip_parse(const char *text, skip_list *l)
         const char *end = p;
         while (*end && *end != '\n') end++;
         const char *a = p, *b = end;
-        while (a < b && (*a == ' ' || *a == '\t')) a++;
-        while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+        int quoted;
+        skip_line_text(&a, &b, &quoted);
         p = *end ? end + 1 : end;
-        if (a == b || *a == '#') continue;
+        if (a == b || (*a == '#' && !quoted)) continue;
         skip_rule r = {0};
         int anchored = *a == '/' || *a == '\\'; /* a path from the top of the root */
         size_t n = (size_t)(b - a);
@@ -3416,11 +3439,12 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
             const char *line_start = p;
             p = *end ? end + 1 : end;
             const char *a = line_start, *b = end;
-            while (a < b && (*a == ' ' || *a == '\t')) a++;
-            while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+            int quoted;
+            skip_line_text(&a, &b, &quoted);
+            const char *q = quoted ? "\"" : "";
             char *body = NULL, *line = NULL;
             int dir_only = 0;
-            if (a < b && *a != '#') {
+            if (a < b && (*a != '#' || quoted)) {
                 body = bd_sprintf("%.*s", (int)(b - a), a);
                 if (body) {
                     for (char *c = body; *c; c++) if (*c == '\\') *c = '/';
@@ -3438,9 +3462,9 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
                             if (folder_went(pairs, src, g, &to_src, &to)) {
                                 const char *rest = path + strlen(g); /* "" or "/..." */
                                 if (to_src == src && *to)
-                                    line = bd_sprintf("/%s%s%s", to, rest, dir_only ? "/" : "");
+                                    line = bd_sprintf("%s/%s%s%s%s", q, to, rest, dir_only ? "/" : "", q);
                                 else if (to_src == src && *rest)
-                                    line = bd_sprintf("/%s%s", rest + 1, dir_only ? "/" : "");
+                                    line = bd_sprintf("%s/%s%s%s", q, rest + 1, dir_only ? "/" : "", q);
                                 free(to);
                                 break;
                             }
@@ -3452,7 +3476,7 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_st
                     }
                 }
             }
-            if (line && strcmp(line, "/") != 0) {
+            if (line && strcmp(line, "/") != 0 && strcmp(line, "\"/\"") != 0) {
                 changed++;
                 char *was = bd_sprintf("%.*s", (int)(b - a), a);
                 if (was) bd_logf(log, log_ctx, "left out still, where it is now: %s (was %s)", line, was);

@@ -1082,6 +1082,39 @@ static void test_bitrot_renamed(void)
     bd_test_no_change_time = 0;
 }
 
+/* U227: Leave out on a name that ends in a space leaves out that file,
+ * not the one without the space, and a second time changes nothing. */
+static void test_leave_out_space(void)
+{
+#ifndef _WIN32
+    begin("leave-out-space");
+    write_file(at("src/a"), "without");
+    write_file(at("src/a "), "with a space");
+    write_file(at("src/b /c "), "in a folder with a space");
+    setup u = make_setup();
+    scan(u.cat);
+    int64_t node = 0, dir = 0;
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "a ", &node), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, node), u.cat);
+    char *list = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && bd_skip_match(list, "a ", 0) && !bd_skip_match(list, "a", 0));
+    REQUIRE_OK(bd_leave_out(u.cat, node), u.cat);
+    char *again = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && again && strcmp(list, again) == 0);
+    free(list);
+    free(again);
+    REQUIRE_OK(bd_find_node(u.cat, u.src, "b ", &dir), u.cat);
+    REQUIRE_OK(bd_leave_out(u.cat, dir), u.cat);
+    list = bd_source_skip_get(u.cat, u.src);
+    CHECK(list && bd_skip_match(list, "b /c ", 0) && !bd_skip_match(list, "b/c", 0));
+    free(list);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(u.cat, &ss, quiet, NULL), u.cat);
+    CHECK(ss.files_left_out == 2 && ss.files_deleted == 0);
+    bd_catalog_close(u.cat);
+#endif
+}
+
 static char *read_all(const char *path)
 {
     FILE *f = bd_fopen(path, "rb");
@@ -1233,6 +1266,7 @@ int main(int argc, char **argv)
     test_fat32();
     test_bitrot_kept();
     test_bitrot_renamed();
+    test_leave_out_space();
     test_csv_paths();
     test_walk_error();
     test_stale_work_files();

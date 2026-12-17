@@ -864,10 +864,14 @@ bd_status bd_catalog_set_passphrase(bd_catalog *cat, const char *passphrase)
         return rc == -4 ? bd_fail(cat, BD_ERR_IO, "cannot make a key: the system gave no random numbers; nothing was changed")
                         : bd_fail(cat, BD_ERR_NOMEM, "not enough memory to derive the key");
     }
+    int first = !bd_catalog_has_passphrase(cat);
     bd_status s = store_block(cat, block);
     if (s == BD_OK) {
         bd_catalog_set_key(cat, key);
         note_key_change(cat, "passphrase_rev");
+        /* From this revision on every copy of the database holds the key,
+         * wrapped by the passphrase of its time (bd_media_own). */
+        if (first) note_key_change(cat, "passphrase_first_rev");
     }
     crypto_wipe(key, sizeof(key));
     return s;
@@ -1160,7 +1164,7 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
  * whole. */
 
 static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
-                                            "recovery_key_kept", "recovery_key_unshown"};
+                                            "recovery_key_kept", "recovery_key_unshown", "passphrase_first_rev"};
 #define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
 
 struct bd_keys_snapshot {

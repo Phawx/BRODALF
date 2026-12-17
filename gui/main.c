@@ -9425,8 +9425,8 @@ static int own_facts(const drive_snap *d, own_fact *f)
     }
     if (o.db_old_key > 0) {
         f[n].label = T(L"Earlier passphrase");
-        swprintf(f[n].text, 400, TN(o.db_old_key, L"%lld of the database copies opens with the passphrase you had before the last change",
-                                    L"%lld of the database copies open with the passphrase you had before the last change"),
+        swprintf(f[n].text, 400, TN(o.db_old_key, L"%lld of the database copies still unlocks your encrypted copies with an earlier passphrase",
+                                    L"%lld of the database copies still unlock your encrypted copies with an earlier passphrase"),
                  (long long)o.db_old_key);
         n++;
     }
@@ -12105,9 +12105,9 @@ static int earlier_section(wtext *t, int old_key, int with_unknown)
     }
     if (t->p) wadd(t, L"\n\n");
     if (old_key)
-        wadd(t, L"%ls", T(L"Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
-                          L"passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file name "
-                          L"in your backup roots and the drives that hold them."));
+        wadd(t, L"%ls", T(L"Earlier copies of the database on your drives and extra places still unlock your encrypted copies with "
+                          L"an earlier passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every "
+                          L"file name in your backup roots and the drives that hold them."));
     else
         wadd(t, L"%ls", T(L"Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF "
                           L"never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open "

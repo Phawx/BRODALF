@@ -249,5 +249,26 @@ else:
     o, _ = expect(2, "U100: check with the passphrase", "check", c100, d100, env=P, out="1 damaged",
                   no_out="not checked")
 
+# ---- U34, U128: the database copies that an earlier passphrase still unlocks ----
+src34, c34, (plain34,) = new_db("u34", drives=("Plain",))
+enc34 = os.path.join(WORK, "u34-Enc")
+os.makedirs(enc34)
+expect(0, "U34: encrypted drive", "drive", c34, enc34, "Enc", "--encrypt", env=P)
+expect(None, "U34: back up Enc", "backup", c34, "Enc", env=P)
+shutil.move(enc34, enc34 + "-away")
+P2 = {"BRODALF_PASSPHRASE": PASS, "BRODALF_NEW_PASSPHRASE": "a second passphrase"}
+o, e = expect(0, "U34: passphrase change", "passphrase", c34, env=P2)
+for want in ("Plain: ", "Enc: ", "with an earlier passphrase"):
+    if want not in o + e:
+        bad("U34: the earlier copies do not name %r\n%s%s" % (want, o, e))
+shutil.move(enc34 + "-away", enc34)
+# U128: copies from two passphrases back are not said to open with the one
+# before the last change.
+expect(None, "U128: back up Plain", "backup", c34, "Plain", env={"BRODALF_PASSPHRASE": "a second passphrase"})
+expect(0, "U128: another change", "passphrase", c34,
+       env={"BRODALF_PASSPHRASE": "a second passphrase", "BRODALF_NEW_PASSPHRASE": "a third passphrase"})
+expect(0, "U128: drives", "drives", c34, env={"BRODALF_PASSPHRASE": "a third passphrase"},
+       out="with an earlier passphrase", no_out="before the last change")
+
 print("%d failure(s)" % len(failures))
 sys.exit(1 if failures else 0)

@@ -1385,7 +1385,8 @@ typedef struct {
     int64_t db_bytes;         /* what they take in all */
     int64_t db_newest_bytes;  /* the newest one */
     int64_t db_plain;         /* of those, not encrypted: anyone who finds the drive can open them, every file name in them */
-    int64_t db_old_key;       /* encrypted, but they open with the passphrase the database had before its last change */
+    int64_t db_old_key;       /* from before the passphrase's last change, encrypted or not: each holds the encryption key,
+                                 which an earlier passphrase unlocks */
     int64_t other_bytes;      /* BRODALF's other files there: the lists beside the copies, the program, READ ME.txt */
     int64_t measured_ms;      /* when it was counted; 0 never */
     int live;                 /* 1: counted just now on the plugged-in drive */

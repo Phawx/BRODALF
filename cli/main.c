@@ -3300,8 +3300,8 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
                (long long)o.db_plain, o.db_plain == 1 ? "is" : "are", m->secondary ? "this folder" : "this drive",
                o.db_plain == 1 ? "it" : "them", o.db_plain == 1 ? "it" : "them");
     if (o.db_old_key)
-        printf("  %-*s%lld of them open%s with the passphrase you had before the last change\n", w, "", (long long)o.db_old_key,
-               o.db_old_key == 1 ? "s" : "");
+        printf("  %-*s%lld of them still unlock%s your encrypted copies with an earlier passphrase\n", w, "",
+               (long long)o.db_old_key, o.db_old_key == 1 ? "s" : "");
     /* Files stop going to a drive once its free space is down to what is
      * kept for the database; from then on each new copy of the database
      * takes from that. Said before that, and with what it means: no file
@@ -3375,9 +3375,9 @@ static void report_earlier_copies(bd_catalog *cat, int old_key)
     }
     if (!e.copies && !e.unknown) return;
     if (old_key)
-        fprintf(msg_out(), "Earlier encrypted copies of the database on your drives and extra places still open with the earlier "
-                           "passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each lists every file "
-                           "name in your backup roots and the drives that hold them.%s\n",
+        fprintf(msg_out(), "Earlier copies of the database on your drives and extra places still unlock your encrypted copies "
+                           "with an earlier passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each "
+                           "lists every file name in your backup roots and the drives that hold them.%s\n",
                 e.copies ? " They are:" : "");
     else
         fprintf(msg_out(), "Earlier copies of the database on your drives and extra places stay as they were, not encrypted: "

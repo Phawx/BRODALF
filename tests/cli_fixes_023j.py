@@ -142,5 +142,42 @@ if want("U04"):
     expect(1, "U04: export to a folder", "export", db, src, err="is a folder")
 
 
+def holds(drive, name):
+    for top, dirs, files in os.walk(os.path.join(drive, "BRODALF")):
+        dirs[:] = [d for d in dirs if d != ".versions"]
+        if name in files:
+            return True
+    return False
+
+
+# ---- U24: backup --plugged backs up every drive plugged in, past 16 too ---------------
+if want("U24"):
+    b = base_of("u24")
+    src, db = new_db(b)
+    drives = []
+    for i in range(17):
+        d = os.path.join(b, "d%02d" % i)
+        os.makedirs(d)
+        expect(0, "U24: drive %d" % i, "drive", db, d, "D%02d" % i)
+        drives.append(d)
+    o, e = expect(0, "U24: backup --plugged", "backup", db, "--plugged")
+    for i, d in enumerate(drives):
+        if not holds(d, "f1.txt"):
+            bad("U24: --plugged: D%02d got no copy\n%s%s" % (i, o, e))
+    # One after another and all at once, past 16 drives each way.
+    write(os.path.join(src, "new.txt"), "new\n")
+    expect(0, "U24: scan", "scan", db)
+    o, e = expect(0, "U24: backup --plugged --parallel", "backup", db, "--plugged", "--parallel")
+    for i, d in enumerate(drives):
+        if not holds(d, "new.txt"):
+            bad("U24: --parallel: D%02d got no copy\n%s%s" % (i, o, e))
+    write(os.path.join(src, "newer.txt"), "newer\n")
+    expect(0, "U24: scan again", "scan", db)
+    o, e = expect(0, "U24: backup to 17 drives named", "backup", db, *drives)
+    for i, d in enumerate(drives):
+        if not holds(d, "newer.txt"):
+            bad("U24: named: D%02d got no copy\n%s%s" % (i, o, e))
+
+
 print("%d failure(s)" % len(failures) if failures else "all passed")
 sys.exit(1 if failures else 0)

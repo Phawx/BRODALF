@@ -493,7 +493,9 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     if (rc == -3) rc = 1;
     /* The original's modified and created times; a file that cannot take
      * them is still restored. */
-    if (rc == 0 && mtime_ns > 0) bd_set_times(out, mtime_ns, btime_ns);
+    /* A time on or before 1970-01-01 (0 or less) is a time too (critique
+     * 0.23.0, U185). */
+    if (rc == 0) bd_set_times(out, mtime_ns, btime_ns);
     errno = 0;
     if (rc == 0 && sync && bd_fsync(out) != 0) { rc = -2; *werr = errno; }
     errno = 0;
@@ -1459,7 +1461,7 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
     /* After the last write. The copy's own time on the drive is recorded
      * after the rename (record_copy), so the quick check compares like with
      * like whether this worked or not. */
-    if (rc == 0 && !failed && it->node_mtime > 0) bd_set_mtime(p->out, it->node_mtime);
+    if (rc == 0 && !failed) bd_set_mtime(p->out, it->node_mtime);
     errno = 0;
     int closed = fclose(p->out) == 0;
     int close_err = closed ? 0 : errno;

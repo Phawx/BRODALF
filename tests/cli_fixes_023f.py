@@ -92,7 +92,7 @@ def lose(cat):
                 os.remove(p)
 
 
-def setup(name, files, drives=("Red",), encrypt=False):
+def setup(name, files, drives=("Red",), encrypt=False, scan=True):
     """A database with one root R holding files (path -> text), scanned, and drives."""
     base = os.path.join(WORK, name)
     src = os.path.join(base, "R")
@@ -101,7 +101,8 @@ def setup(name, files, drives=("Red",), encrypt=False):
         write(os.path.join(src, rel), text)
     cat = os.path.join(base, "c.brodalf")
     expect(0, name + ": new", "new", cat, src)
-    expect(0, name + ": scan", "scan", cat)
+    if scan:
+        expect(0, name + ": scan", "scan", cat)
     if encrypt:
         expect(0, name + ": passphrase", "passphrase", cat, env={"BRODALF_NEW_PASSPHRASE": PASS})
     paths = []
@@ -344,6 +345,34 @@ if want("U113"):
                out="Dogwood (failed the drive test)")
         expect(0, "U113: versions", "versions", cat, "R/p1.jpg", "--drive", "Dogwood", "--drive", "Alder",
                out="drive failed the drive test")
+
+if want("U185"):
+    # Files dated on or before 1970-01-01 keep their times when restored.
+    times = {"moon.txt": -14182940, "epoch.txt": 0, "y2001.txt": 978307200}
+    base, src, cat, (red,) = setup("u185", {n: n * 3 for n in times}, scan=False)
+    for n, t in times.items():
+        os.utime(os.path.join(src, n), (t, t))
+    expect(0, "U185: scan", "scan", cat)
+    expect(0, "U185: back up", "backup", cat, red)
+    out = os.path.join(base, "out")
+    expect(0, "U185: restore", "restore", cat, out, "--drive", "Red")
+    for n, t in times.items():
+        got = os.stat(os.path.join(out, n)).st_mtime
+        if int(got) != t:
+            bad("U185: %s restored with time %d, not %d" % (n, int(got), t))
+
+if want("U181"):
+    # A whole root given as ROOT/, as stars prints it, and "." are taken.
+    base, src, cat, (red,) = setup("u181", {"docs/a.txt": "a", "docs/proj05/b.txt": "b"})
+    expect(0, "U181: back up", "backup", cat, red)
+    o1, _ = expect(0, "U181: plan --root", "restore-plan", cat, "--root", "R", "--json")
+    for p in ("R/", "R", ".", "/"):
+        o2, _ = expect(0, "U181: plan --path " + p, "restore-plan", cat, "--path", p, "--json")
+        if json.loads(o2).get("files") != json.loads(o1).get("files"):
+            bad("U181: --path %s plans %s files, --root %s" % (p, json.loads(o2).get("files"), json.loads(o1).get("files")))
+    o3, _ = expect(0, "U181: plan --root R --path /docs/proj05/", "restore-plan", cat, "--root", "R", "--path", "/docs/proj05/", "--json")
+    if json.loads(o3).get("files") != 1:
+        bad("U181: --path /docs/proj05/ plans %s files" % json.loads(o3).get("files"))
 
 
 if failures:

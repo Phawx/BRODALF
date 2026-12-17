@@ -6050,6 +6050,19 @@ static const char *spelled_path(bd_catalog *cat, int64_t source_id, const char *
 static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, const bd_restore_opts *ro, const char *verb)
 {
     if (!*rel || !(*rel)[0]) return 0;
+    /* "ROOT/" as stars prints it, "/sub", "sub/" and "." (all of it) are
+     * paths too (critique 0.23.0, U181). */
+    static char trimmed[4096];
+    const char *from = *rel;
+    while (*from == '/' || *from == '\\') from++;
+    snprintf(trimmed, sizeof(trimmed), "%s", from);
+    size_t tl = strlen(trimmed);
+    while (tl && (trimmed[tl - 1] == '/' || trimmed[tl - 1] == '\\')) trimmed[--tl] = '\0';
+    if (!tl || !strcmp(trimmed, ".")) {
+        *rel = NULL;
+        return 0;
+    }
+    *rel = trimmed;
     root_names r;
     memset(&r, 0, sizeof(r));
     bd_list_sources(cat, root_names_cb, &r);

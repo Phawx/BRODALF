@@ -463,6 +463,12 @@ void bd_progress_begin(bd_catalog *cat, const char *phase, int64_t files_total, 
     if (cat->progress) emit(cat, 0);
 }
 
+void bd_progress_skip(bd_catalog *cat, int64_t bytes)
+{
+    cat->prog_bytes_total -= bytes > 0 ? bytes : 0;
+    if (cat->prog_bytes_total < cat->prog_bytes) cat->prog_bytes_total = cat->prog_bytes;
+}
+
 void bd_report(bd_catalog *cat, int64_t files_done, const char *current, int force)
 {
     cat->prog_files = files_done;

@@ -5620,6 +5620,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_older_version", rs->files_older_version);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
+        j_int("files_not_confirmed", rs->files_not_confirmed);
         j_int("files_retired", rs->files_retired);
         j_int("files_link", rs->files_link);
         j_int("files_no_good_copy", rs->files_no_good_copy);
@@ -5650,6 +5651,11 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s not be written where %s (each is named above, with why); no other drive"
                " would help\n", (long long)rs->files_cannot_write, rs->files_cannot_write == 1 ? " could" : "s could",
                rs->files_cannot_write == 1 ? "it goes" : "they go");
+    if (rs->files_not_confirmed)
+        /* Back, but not confirmed: not "could not be written" (U84). */
+        printf("%lld file%s back, but the disk did not confirm that %s: restore again to make sure\n",
+               (long long)rs->files_not_confirmed, rs->files_not_confirmed == 1 ? " is" : "s are",
+               rs->files_not_confirmed == 1 ? "it lasts" : "they last");
     if (rs->files_link)
         printf("%lld file%s left alone: on the way to where %s, a folder is a link or junction to another folder, or a"
                " file is where a folder must go (named above); nothing is restored through it\n", (long long)rs->files_link,
@@ -6414,9 +6420,50 @@ static int print_place(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* The files of a `pending` list a backup to the drive will not copy, by
+ * node id, and whether past an extra place's limit (critique 0.23.0, U61). */
+typedef struct { int64_t id; int over; } wont_one;
+typedef struct { wont_one *v; size_t n, cap; } wont_list;
+
+static int wont_add(void *ctx, int64_t node_id, int over)
+{
+    wont_list *w = ctx;
+    if (w->n == w->cap) {
+        size_t cap = w->cap ? w->cap * 2 : 64;
+        wont_one *grown = realloc(w->v, cap * sizeof(*grown));
+        if (!grown) return 1;
+        w->v = grown;
+        w->cap = cap;
+    }
+    w->v[w->n].id = node_id;
+    w->v[w->n].over = over;
+    w->n++;
+    return 0;
+}
+
+static int wont_cmp(const void *a, const void *b)
+{
+    const wont_one *x = a, *y = b;
+    if (x->id != y->id) return x->id < y->id ? -1 : 1;
+    return y->over - x->over; /* past the limit before no room, for the same file */
+}
+
+/* 0 copied; 1 will not fit; 2 past the limit. */
+static int wont_why(const wont_list *w, int64_t node_id)
+{
+    if (!w || !w->n) return 0;
+    size_t lo = 0, hi = w->n;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (w->v[mid].id < node_id) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo < w->n && w->v[lo].id == node_id ? (w->v[lo].over ? 2 : 1) : 0;
+}
+
 static int print_pending(void *ctx, const bd_pending_info *p)
 {
-    (void)ctx;
+    int why = wont_why(ctx, p->node_id);
     char size[32];
     human_bytes(p->size, size, sizeof(size));
     if (g_json) {
@@ -6430,12 +6477,15 @@ static int print_pending(void *ctx, const bd_pending_info *p)
         j_bool("new", p->is_new);
         j_bool("starred", p->starred);
         j_bool("encrypt", p->encrypt);
+        j_bool("wont_fit", why == 1);
+        j_bool("over_limit", why == 2);
         J_END();
         return 0;
     }
-    printf("  %s/%s  %s, %d cop%s in %d place%s%s%s\n", p->source_name, p->rel_path, size, p->copies,
+    printf("  %s/%s  %s, %d cop%s in %d place%s%s%s%s\n", p->source_name, p->rel_path, size, p->copies,
            p->copies == 1 ? "y" : "ies", p->places, p->places == 1 ? "" : "s", p->starred ? ", starred" : "",
-           p->encrypt ? ", encrypted" : "");
+           p->encrypt ? ", encrypted" : "",
+           why == 2 ? ", over the limit: not copied" : why == 1 ? ", will not fit: not copied" : "");
     return 0;
 }
 
@@ -6873,12 +6923,17 @@ static int newer_copy_cb(void *ctx, const bd_catalog_copy_info *c)
     return 0;
 }
 
-typedef struct { char names[1200]; int n; } unplugged_names;
+typedef struct { char names[1200]; int n; bd_catalog *cat; } unplugged_names;
 
 static int unplugged_cb(void *ctx, const bd_media_info *m)
 {
     unplugged_names *u = ctx;
-    if (strcmp(m->kind, "drive") != 0 || m->lost_ms || (m->last_root && m->last_root[0] && path_exists(m->last_root))) return 0;
+    /* Its folder may be there, empty, with the drive gone (a mount folder,
+     * a letter another disk took): plugged in only with its ID file there
+     * (critique 0.23.0, U74). */
+    if (strcmp(m->kind, "drive") != 0 || m->lost_ms ||
+        (m->last_root && m->last_root[0] && path_exists(m->last_root) && has_drive_id(u->cat, m->last_root)))
+        return 0;
     size_t len = strlen(u->names);
     if (u->n < 8) snprintf(u->names + len, sizeof(u->names) - len, "%s\"%s\"", u->n ? ", " : "", m->label);
     else if (u->n == 8) snprintf(u->names + len, sizeof(u->names) - len, ", ...");
@@ -6977,6 +7032,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
     }
     unplugged_names u;
     memset(&u, 0, sizeof(u));
+    u.cat = cat;
     bd_list_media(cat, unplugged_cb, &u);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
@@ -10555,7 +10611,14 @@ static int run(int argc, char **argv)
             if (g_json) { J_OBJ(NULL); J_ARR("files"); }
             else if (media_id) printf("The next backup to \"%s\" copies:\n", dl);
             else puts("Files short of the copies you want:");
-            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, print_pending, NULL, &total);
+            /* Each file that will not be copied is marked (U61). */
+            wont_list wont = {NULL, 0, 0};
+            if (media_id && (pv.files_wont_fit > 0 || pv.files_over_limit > 0)) {
+                bd_backup_wont_fit(cat, media_id, &pv, wont_add, &wont);
+                if (wont.n) qsort(wont.v, wont.n, sizeof(*wont.v), wont_cmp);
+            }
+            s = bd_list_pending(cat, media_id, all ? 2000000000 : 50, print_pending, &wont, &total);
+            free(wont.v);
             if (g_json) {
                 J_END_ARR();
                 j_int("total", total);

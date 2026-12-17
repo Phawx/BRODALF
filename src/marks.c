@@ -347,6 +347,11 @@ bd_status bd_place_set_limit(bd_catalog *cat, int64_t media_id, int64_t limit_by
 
 bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status *out)
 {
+    return bd_place_status_each(cat, media_id, out, NULL, NULL);
+}
+
+bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_status *out, bd_wont_fit_fn fn, void *ctx)
+{
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     int encrypted = 0;
@@ -371,7 +376,7 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
      * same way (critique 0.22.0, 9: it went by node id). */
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.size, EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'),"
-                           " " BD_SQL_MARKED("encrypt_paths", "n")
+                           " " BD_SQL_MARKED("encrypt_paths", "n") ", n.id"
                            " FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("stars", "n") " ORDER BY"
                            " EXISTS(SELECT 1 FROM copies oc WHERE oc.version_id=v.id AND oc.state='ok' AND " BD_SQL_COUNTS("oc") "),"
@@ -412,6 +417,7 @@ bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status
         if (budget >= 0 && need > budget) {
             out->over_limit_files++;
             out->over_limit_bytes += size;
+            if (fn && fn(ctx, sqlite3_column_int64(q, 3), 1)) fn = NULL;
             continue;
         }
         if (room >= 0 && need > room) {

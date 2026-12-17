@@ -443,6 +443,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023m.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023m
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            # Family L of the 0.23.0 full pass (round 2): counts and wording.
+            add_test(NAME cli_fixes_023l
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_023l.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-023l --shim=$<TARGET_FILE:no_dir_flush>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -451,6 +456,10 @@ if(BRODALF_BUILD_TESTS)
             # translations that family I of the 0.23.0 pass fixed.
             add_test(NAME gui_text_023i
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_023i.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's counts and words that family L of the 0.23.0
+            # pass (round 2) fixed.
+            add_test(NAME gui_text_023l
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_023l.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

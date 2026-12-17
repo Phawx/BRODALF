@@ -1132,6 +1132,30 @@ static void test_one_copy_name_and_seen(void)
     name = bd_catalog_copy_drive_name(cat, at("c7/nowhere/catalog-r00000001.brodalf"));
     CHECK(name == NULL);
     free(name);
+    /* With no database open, the name is the ID file's: its new one once
+     * the database is next copied there (critique 0.23.0, U74). */
+    name = bd_catalog_copy_drive_name(NULL, copy);
+    CHECK(name && strcmp(name, "Green") == 0);
+    free(name);
+    REQUIRE_OK(bd_catalog_copy_to_media(cat, green), cat);
+    name = bd_catalog_copy_drive_name(NULL, copy);
+    CHECK(name && strcmp(name, "Lime") == 0);
+    free(name);
+    char idf[2300];
+    snprintf(idf, sizeof(idf), "%s/BRODALF.media", folder);
+    FILE *f = fopen(idf, "rb");
+    char text[2048] = "";
+    if (f) {
+        size_t got = fread(text, 1, sizeof(text) - 1, f);
+        text[got] = 0;
+        fclose(f);
+    }
+    CHECK(strstr(text, "label=Lime\n") && !strstr(text, "Green") && strstr(text, "created_ms="));
+    char tmpf[2400];
+    snprintf(tmpf, sizeof(tmpf), "%s.brodalf-tmp", idf);
+    FILE *t = fopen(tmpf, "rb");
+    CHECK(t == NULL);
+    if (t) fclose(t);
 
     /* Last seen moves on for the drives plugged in (17), with no save of
      * its own, and the next save keeps it. */
@@ -1148,6 +1172,97 @@ static void test_one_copy_name_and_seen(void)
     CHECK(seen_ms(cat, grey) == grey_was);
     CHECK(seen_ms(cat, green) > after);
     REQUIRE_OK(bd_catalog_save(cat), cat);
+    bd_catalog_close(cat);
+}
+
+/* The backup's bar counts only what is copied: a file that does not fit is
+ * taken out of the total, so the bar ends full (critique 0.23.0, U83). */
+typedef struct { int64_t done, total; int ended; } last_progress;
+
+static void keep_progress(void *ctx, const bd_progress *p)
+{
+    last_progress *l = ctx;
+    if (strcmp(p->phase, "backup") != 0) return;
+    l->done = p->bytes_done;
+    l->total = p->bytes_total;
+    if (p->done) l->ended = 1;
+}
+
+static void test_percent_counts_what_fits(void)
+{
+    make_files("u83-src/Docs", 10, "u83");
+    bd_mkdirs(at("u83/A"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("u83/db.brodalf"), &cat), NULL);
+    int64_t src, a;
+    REQUIRE_OK(bd_source_add(cat, at("u83-src/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    REQUIRE_OK(bd_media_init(cat, at("u83/A"), "A", 0, &a), cat);
+    bd_test_free_bytes = 4 * 4096; /* four of the ten fit */
+    bd_test_cluster_bytes = 4096;
+    last_progress lp = {0, 0, 0};
+    bd_catalog_set_progress(cat, keep_progress, &lp);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    bd_catalog_set_progress(cat, NULL, NULL);
+    bd_test_free_bytes = -1;
+    bd_test_cluster_bytes = 0;
+    CHECK(bs.files_copied == 4 && bs.files_no_room == 6);
+    CHECK(lp.ended && lp.total > 0 && lp.done == lp.total); /* 0.23.0: 40% at the end */
+    bd_catalog_close(cat);
+}
+
+/* READ ME.txt and the recovery sheet in the window app's language: each
+ * piece of their English goes through bd_set_words (full pass 0.23.0, U45). */
+static const char *bracket_words(const char *one, const char *many, long long n)
+{
+    static char said[64][1024];
+    static int next;
+    const char *e = many && n != 1 ? many : one;
+    char *o = said[next++ % 64];
+    snprintf(o, 1024, "[%s]", e);
+    return o;
+}
+
+static void test_words_in_window_language(void)
+{
+    make_files("u45-src/Docs", 2, "u45");
+    bd_mkdirs(at("u45/A"));
+    bd_catalog *cat;
+    REQUIRE_OK(bd_catalog_create(at("u45/db.brodalf"), &cat), NULL);
+    int64_t src, a;
+    REQUIRE_OK(bd_source_add(cat, at("u45-src/Docs"), &src), cat);
+    bd_scan_stats ss;
+    REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
+    bd_set_words(bracket_words, "de");
+    REQUIRE_OK(bd_media_init(cat, at("u45/A"), "A", 0, &a), cat);
+    bd_backup_stats bs;
+    REQUIRE_OK(bd_backup(cat, a, 0, &bs, quiet, NULL), cat);
+    REQUIRE_OK(bd_write_recovery_sheet(cat, at("u45/sheet.html"), NULL), cat);
+    bd_set_words(NULL, NULL);
+    char *rm = slurp(at("u45/A/BRODALF/READ ME.txt")), *sh = slurp(at("u45/sheet.html"));
+    CHECK(rm && strncmp(rm, "[This drive holds backups made by BRODALF.", 42) == 0);
+    CHECK(rm && strstr(rm, "[Without BRODALF: your files are in <database id>"));
+    CHECK(sh && strncmp(sh, "<!DOCTYPE html>\n<html lang=\"de\"><head>", 38) == 0);
+    CHECK(sh && strstr(sh, "<h1>[BRODALF recovery sheet]</h1>"));
+    CHECK(sh && strstr(sh, "<th>[Where it is kept]</th>"));
+    CHECK(sh && strstr(sh, ": 2 [files] ("));
+    CHECK(sh && !strstr(sh, "If the database file is lost</h2>")); /* only as "[...]" */
+    free(rm);
+    free(sh);
+    /* A sheet in another language is still BRODALF's own: one left under
+     * its temporary name goes once the sheet is in place. */
+    write_file(at("u45/sheet.html.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">x");
+    write_file(at("u45/sheet.html.1.brodalf-tmp"), "<!DOCTYPE html>\n<html lang=\"es\"><head><title>mine</title>");
+    bd_recovery_sheet_tidy(at("u45/sheet.html"));
+    CHECK(!exists(at("u45/sheet.html.brodalf-tmp")));
+    CHECK(exists(at("u45/sheet.html.1.brodalf-tmp"))); /* not a sheet: someone's own */
+    /* Back in English. */
+    REQUIRE_OK(bd_write_recovery_sheet(cat, at("u45/sheet2.html"), NULL), cat);
+    sh = slurp(at("u45/sheet2.html"));
+    CHECK(sh && strncmp(sh, "<!DOCTYPE html>\n<html lang=\"en\"><head>", 38) == 0 && strstr(sh, "<h1>BRODALF recovery sheet</h1>"));
+    free(sh);
     bd_catalog_close(cat);
 }
 
@@ -1176,6 +1291,8 @@ int main(void)
     test_drive_found_elsewhere();
     test_drive_names_not_shared();
     test_one_copy_name_and_seen();
+    test_percent_counts_what_fits();
+    test_words_in_window_language();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

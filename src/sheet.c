@@ -25,6 +25,10 @@ static void put_html(FILE *f, const char *s)
     }
 }
 
+/* A piece of the sheet's words in the window app's language, when it
+ * writes the sheet (full pass 0.23.0, U45). */
+#define W(s) bd_words((s), NULL, 0)
+
 #ifdef _WIN32
 #define SEP_STR "\\"
 #else
@@ -41,13 +45,13 @@ static void put_bytes(FILE *f, int64_t b)
 
 static void put_time(FILE *f, int64_t ms)
 {
-    if (ms <= 0) { fputs("never", f); return; }
+    if (ms <= 0) { fputs(W("never"), f); return; }
     time_t t = (time_t)(ms / 1000);
     struct tm tm;
 #ifdef _WIN32
-    if (localtime_s(&tm, &t) != 0) { fputs("unknown", f); return; }
+    if (localtime_s(&tm, &t) != 0) { fputs(W("unknown"), f); return; }
 #else
-    if (!localtime_r(&t, &tm)) { fputs("unknown", f); return; }
+    if (!localtime_r(&t, &tm)) { fputs(W("unknown"), f); return; }
 #endif
     char buf[32];
     strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
@@ -79,10 +83,19 @@ static int drive_row(void *ctx, const bd_media_info *m)
     fputs("<tr><td><b>", f);
     put_html(f, m->label);
     fputs("</b>", f);
-    if (m->encrypted) fputs("<br><small>encrypted</small>", f);
+    if (m->encrypted) {
+        fputs("<br><small>", f);
+        fputs(W("encrypted"), f);
+        fputs("</small>", f);
+    }
     if (m->lost_ms) {
-        fputs("<br><small>marked ", f);
-        put_html(f, m->lost_why);
+        fputs("<br><small>", f);
+        if (strcmp(m->lost_why, "broken") == 0) fputs(W("marked broken"), f);
+        else if (strcmp(m->lost_why, "lost") == 0) fputs(W("marked lost"), f);
+        else {
+            fputs("marked ", f);
+            put_html(f, m->lost_why);
+        }
         fputs("</small>", f);
     }
     /* Which drives' copies of the database open with the key on this sheet:
@@ -92,26 +105,36 @@ static int drive_row(void *ctx, const bd_media_info *m)
     /* A new key, not kept yet: the drives plugged in now get it as soon as
      * it is (bd_catalog_new_recovery_sheet's callers copy the database to
      * them), the others at their next backup. */
-    if (c->key_cat && c->key_new)
-        fputs(m->connected ? "<br><small>its database copy gets this key as this sheet is made</small>"
-                           : "<br><small>its database copy does not have this key yet: back up to it once</small>",
-              f);
-    else if (has == 1) fputs("<br><small>its database copy has this key</small>", f);
-    else if (has == 0) fputs("<br><small>its database copy does not have this key yet: back up to it once</small>", f);
+    const char *key_note = c->key_cat && c->key_new ? (m->connected ? "its database copy gets this key as this sheet is made"
+                                                                    : "its database copy does not have this key yet: back up to it once")
+                         : has == 1 ? "its database copy has this key"
+                         : has == 0 ? "its database copy does not have this key yet: back up to it once"
+                                    : NULL;
+    if (key_note) {
+        fputs("<br><small>", f);
+        fputs(W(key_note), f);
+        fputs("</small>", f);
+    }
     fputs("</td><td>", f);
     if (m->location && *m->location) put_html(f, m->location);
-    else fputs("<i>not set</i>", f);
+    else {
+        fputs("<i>", f);
+        fputs(W("not set"), f);
+        fputs("</i>", f);
+    }
     fputs("</td><td>", f);
     if (m->total_bytes > 0) put_bytes(f, m->total_bytes);
-    else fputs("unknown", f);
+    else fputs(W("unknown"), f);
     fputs("</td><td>", f);
     if (m->space_ms > 0) {
         put_bytes(f, m->free_bytes);
-        fputs("<br><small>on ", f);
+        fputs("<br><small>", f);
+        fputs(W("on"), f);
+        fputs(" ", f);
         put_time(f, m->space_ms);
         fputs("</small>", f);
     } else {
-        fputs("unknown", f);
+        fputs(W("unknown"), f);
     }
     fputs("</td><td>", f);
     int any = 0;
@@ -122,12 +145,18 @@ static int drive_row(void *ctx, const bd_media_info *m)
             if (any++) fputs("<br>", f);
             put_html(f, (const char *)sqlite3_column_text(c->held, 0));
             int64_t n = sqlite3_column_int64(c->held, 1);
-            fprintf(f, ": %lld file%s (", (long long)n, n == 1 ? "" : "s");
+            fprintf(f, ": %lld ", (long long)n);
+            fputs(bd_words("file", "files", n), f);
+            fputs(" (", f);
             put_bytes(f, sqlite3_column_int64(c->held, 2));
             fputs(")", f);
         }
     }
-    if (!any) fputs("<i>nothing yet</i>", f);
+    if (!any) {
+        fputs("<i>", f);
+        fputs(W("nothing yet"), f);
+        fputs("</i>", f);
+    }
     fputs("</td><td>", f);
     int64_t last = 0;
     if (c->last) {
@@ -173,7 +202,9 @@ static char *sheet_tmp_name(const char *path, int n)
     return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, path, n) : bd_sprintf("%s" BD_TMP_MARKER, path);
 }
 
-#define SHEET_START "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+/* A sheet starts with these two, its language's code between them (U45). */
+#define SHEET_START "<!DOCTYPE html>\n<html lang=\""
+#define SHEET_HEAD "\"><head><meta charset=\"utf-8\">"
 
 /* 1 when the file at path starts as every sheet does: one BRODALF wrote,
  * never someone's own file that happens to have such a name. */
@@ -181,10 +212,15 @@ static int is_sheet_file(const char *path)
 {
     FILE *f = bd_fopen(path, "rb");
     if (!f) return 0;
-    char head[sizeof(SHEET_START) - 1];
+    char head[sizeof(SHEET_START) + 16 + sizeof(SHEET_HEAD)];
     size_t n = fread(head, 1, sizeof(head), f);
     fclose(f);
-    return n == sizeof(head) && memcmp(head, SHEET_START, sizeof(head)) == 0;
+    if (n < sizeof(SHEET_START) - 1 || memcmp(head, SHEET_START, sizeof(SHEET_START) - 1) != 0) return 0;
+    size_t at = sizeof(SHEET_START) - 1;
+    while (at < n && at < sizeof(SHEET_START) - 1 + 16 &&
+           ((head[at] >= 'a' && head[at] <= 'z') || (head[at] >= 'A' && head[at] <= 'Z') || head[at] == '-'))
+        at++;
+    return at > sizeof(SHEET_START) - 1 && n - at >= sizeof(SHEET_HEAD) - 1 && memcmp(head + at, SHEET_HEAD, sizeof(SHEET_HEAD) - 1) == 0;
 }
 
 /* BRODALF's own temporary sheets beside path, left by a write cut short (a
@@ -255,119 +291,187 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     sqlite3_prepare_v2(cat->db, "SELECT MAX(finished_ms) FROM jobs WHERE media_id=? AND kind='backup' AND finished_ms IS NOT NULL",
                        -1, &c.last, NULL);
 
-    fputs(SHEET_START "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-          "<title>BRODALF recovery sheet</title><style>", f);
+    fputs(SHEET_START, f);
+    fputs(bd_words_lang(), f);
+    fputs(SHEET_HEAD "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>", f);
+    fputs(W("BRODALF recovery sheet"), f);
+    fputs("</title><style>", f);
     fputs(STYLE, f);
-    fputs("</style></head><body>\n<h1>BRODALF recovery sheet</h1>\n<p class=\"meta\">Database <b>", f);
+    fputs("</style></head><body>\n<h1>", f);
+    fputs(W("BRODALF recovery sheet"), f);
+    fputs("</h1>\n<p class=\"meta\">", f);
+    fputs(W("Database"), f);
+    fputs(" <b>", f);
     put_html(f, base_name(cat->path));
-    fputs("</b>, kept at ", f);
+    fputs("</b>, ", f);
+    fputs(W("kept at"), f);
+    fputs(" ", f);
     /* The whole path: the one given on a command line may be relative,
      * which says nothing on paper (UX review D). */
     char *full = bd_full_path(cat->path);
     put_html(f, full ? full : cat->path);
     free(full);
-    fputs("<br>Database ID ", f);
+    fputs("<br>", f);
+    fputs(W("Database ID"), f);
+    fputs(" ", f);
     put_html(f, cat->uuid);
-    fputs(". Printed ", f);
+    fputs(". ", f);
+    fputs(W("Printed"), f);
+    fputs(" ", f);
     put_time(f, bd_now_ms());
     fputs(".</p>\n", f);
 
     int encrypted = bd_catalog_has_passphrase(cat);
-    fputs("<h2>If the database file is lost</h2>\n<ol>"
-          "<li>Install BRODALF on any computer: BRODALF ", f);
+    fputs("<h2>", f);
+    fputs(W("If the database file is lost"), f);
+    fputs("</h2>\n<ol><li>", f);
+    fputs(W("Install BRODALF on any computer: BRODALF"), f);
+    fputs(" ", f);
     put_html(f, bd_version());
-    fputs(" or newer, from https://github.com/Phawx/BRODALF/releases</li>"
-          "<li>Plug in one of the drives below. The one backed up to most recently is best.</li>"
-          "<li>On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> (in German "
+    fputs(" ", f);
+    fputs(W("or newer, from"), f);
+    fputs(" https://github.com/Phawx/BRODALF/releases</li><li>", f);
+    fputs(W("Plug in one of the drives below. The one backed up to most recently is best."), f);
+    fputs("</li><li>", f);
+    fputs(W("On Windows, start BRODALF and choose <b>File &gt; Recover the database from a backup drive...</b> (in German "
           "<b>Datei &gt; Datenbank von einem Sicherungslaufwerk zur&uuml;ckholen...</b>, in Spanish <b>Archivo &gt; Recuperar "
           "la base de datos de una unidad de copia de seguridad...</b>). It copies the "
           "database from the drive, then finds your files on every drive you plug in. On any computer, the command "
           "line does the same: <b>brodalf-cli recover &lt;the drive's folder&gt; &lt;new database file&gt;</b>, then "
-          "<b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; --drive &lt;the drive's folder&gt;</b>.</li>",
+          "<b>brodalf-cli restore &lt;new database file&gt; &lt;folder to restore to&gt; --drive &lt;the drive's folder&gt;</b>."),
           f);
-    if (encrypted)
-        fputs("<li>When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key "
-              "below.</li>",
-              f);
-    fputs("<li>BRODALF looks for each backup root by its files. One it does not find you can restore with "
-          "<b>Restore</b>, or point at where it is now with <b>Change where a backup root is...</b></li></ol>\n"
-          "<p>Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in "
-          "<b>BRODALF" SEP_STR, f);
+    fputs("</li>", f);
+    if (encrypted) {
+        fputs("<li>", f);
+        fputs(W("When it asks for the passphrase, type it, or choose <b>Use the recovery key</b> and type the key below."), f);
+        fputs("</li>", f);
+    }
+    fputs("<li>", f);
+    fputs(W("BRODALF looks for each backup root by its files. One it does not find you can restore with <b>Restore</b>, or "
+            "point at where it is now with <b>Change where a backup root is...</b>"),
+          f);
+    fputs("</li></ol>\n<p>", f);
+    fputs(W("Without BRODALF: a drive that is not encrypted holds your files as plain files and folders, in"), f);
+    fputs(" <b>BRODALF" SEP_STR, f);
     put_html(f, cat->uuid);
-    fputs("</b> on the drive, one folder per backup root. Those folders hold the first copy made of each file:</p>\n<ul>"
-          "<li>Newer versions of a file that changed are in the <b>.versions</b> folder there, named like "
-          "report.v3.docx.</li>"
-          "<li>A file that was moved or renamed keeps its old name on the drive.</li>"
-          "<li>Files deleted from this PC are still there, mixed in with the rest.</li>"
-          "<li>A copy ending in <b>.bdenc</b> is sealed: only BRODALF can open it, with the passphrase or the "
-          "recovery key.</li></ul>\n"
-          "<p>So copy the folders off as they are, then open the list next to them with the highest number that is "
-          "not above that of the newest copy of the database there: <b>newest-copies-r&lt;number&gt;.txt</b> beside "
-          "<b>catalog-r&lt;number&gt;.brodalf</b> (a backup writes a new list only when what it says changed). It "
-          "names every file whose newest copy on that drive is somewhere else, and where that copy is: take that copy "
-          "instead. <b>checksums-r&lt;number&gt;.txt</b>, the one with the highest number in the same way, has the "
-          "checksum of every copy that is not sealed: <b>b3sum --check checksums-r&lt;number&gt;.txt</b>, run in that "
-          "folder, checks them.</p>\n"
-          "<p>An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy of "
-          "BRODALF itself in its <b>BRODALF</b> folder, named for its version: "
-#ifdef _WIN32
-          "<b>brodalf-&lt;version&gt;.exe</b> and <b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from the drive, "
-          "or copy it to any Windows PC, to recover the database and restore without installing anything.</p>\n",
-#else
-          "<b>brodalf-cli-&lt;version&gt;</b>, as built for the computer that printed this sheet. Run it from the "
-          "drive, or copy it to a computer like that one, to recover the database and restore without installing "
-          "anything; on another kind of computer, install BRODALF as in step 1.</p>\n",
-#endif
+    fputs("</b> ", f);
+    fputs(W("on the drive, one folder per backup root. Those folders hold the first copy made of each file:"), f);
+    fputs("</p>\n<ul><li>", f);
+    fputs(W("Newer versions of a file that changed are in the <b>.versions</b> folder there, named like report.v3.docx."), f);
+    fputs("</li><li>", f);
+    fputs(W("A file that was moved or renamed keeps its old name on the drive."), f);
+    fputs("</li><li>", f);
+    fputs(W("Files deleted from this PC are still there, mixed in with the rest."), f);
+    fputs("</li><li>", f);
+    fputs(W("A copy ending in <b>.bdenc</b> is sealed: only BRODALF can open it, with the passphrase or the recovery key."), f);
+    fputs("</li></ul>\n<p>", f);
+    fputs(W("So copy the folders off as they are, then open the list next to them with the highest number that is "
+            "not above that of the newest copy of the database there: <b>newest-copies-r&lt;number&gt;.txt</b> beside "
+            "<b>catalog-r&lt;number&gt;.brodalf</b> (a backup writes a new list only when what it says changed). It "
+            "names every file whose newest copy on that drive is somewhere else, and where that copy is: take that copy "
+            "instead. <b>checksums-r&lt;number&gt;.txt</b>, the one with the highest number in the same way, has the "
+            "checksum of every copy that is not sealed: <b>b3sum --check checksums-r&lt;number&gt;.txt</b>, run in that "
+            "folder, checks them."),
           f);
+    fputs("</p>\n<p>", f);
+#ifdef _WIN32
+    fputs(W("An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy of "
+            "BRODALF itself in its <b>BRODALF</b> folder, named for its version: <b>brodalf-&lt;version&gt;.exe</b> and "
+            "<b>brodalf-cli-&lt;version&gt;.exe</b>. Run one of them from the drive, or copy it to any Windows PC, to "
+            "recover the database and restore without installing anything."),
+          f);
+#else
+    /* Not the window app's: in English. */
+    fputs("An encrypted drive, or one that hides names, can be read only with BRODALF. Every drive keeps a copy of "
+          "BRODALF itself in its <b>BRODALF</b> folder, named for its version: <b>brodalf-cli-&lt;version&gt;</b>, as "
+          "built for the computer that printed this sheet. Run it from the drive, or copy it to a computer like that "
+          "one, to recover the database and restore without installing anything; on another kind of computer, install "
+          "BRODALF as in step 1.",
+          f);
+#endif
+    fputs("</p>\n", f);
 
     if (encrypted) {
-        fputs("<h2>Recovery key</h2>\n", f);
+        fputs("<h2>", f);
+        fputs(W("Recovery key"), f);
+        fputs("</h2>\n", f);
         if (recovery_key && *recovery_key) {
             fputs("<p class=\"key\">", f);
             put_html(f, recovery_key);
-            fputs("</p>\n<p>This key opens the database and every encrypted drive, like the passphrase. Anyone who has it can "
-                  "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC. ", f);
-            fputs((key_new ? bd_catalog_file_encrypted(cat) : bd_catalog_has_kept_recovery_key(cat))
-                      ? "The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
-                        "Making a new recovery key replaces it.</p>\n"
-                      : "Making a new recovery key replaces this key.</p>\n",
+            fputs("</p>\n<p>", f);
+            fputs(W("This key opens the database and every encrypted drive, like the passphrase. Anyone who has it can "
+                    "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC."),
                   f);
-            fputs("<p>To recover with this key, use a drive whose database copy has it: the list of drives below says "
-                  "which. Each drive gets one at its next backup. A copy written before this key opens with the "
-                  "passphrase or key the database had then.</p>\n",
+            fputs(" ", f);
+            fputs(W((key_new ? bd_catalog_file_encrypted(cat) : bd_catalog_has_kept_recovery_key(cat))
+                        ? "The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
+                          "Making a new recovery key replaces it."
+                        : "Making a new recovery key replaces this key."),
                   f);
+            fputs("</p>\n<p>", f);
+            fputs(W("To recover with this key, use a drive whose database copy has it: the list of drives below says "
+                    "which. Each drive gets one at its next backup. A copy written before this key opens with the "
+                    "passphrase or key the database had then."),
+                  f);
+            fputs("</p>\n", f);
         } else {
-            fputs("<p class=\"key\">This sheet has NO recovery key on it.</p>\n"
-                  "<p>This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be "
-                  "read. ",
+            fputs("<p class=\"key\">", f);
+            fputs(W("This sheet has NO recovery key on it."), f);
+            fputs("</p>\n<p>", f);
+            fputs(W("This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be read."), f);
+            fputs(" ", f);
+            fputs(W(bd_catalog_recovery_key_unshown(cat)
+                        ? "Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "
+                          "(Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>)."
+                    : bd_catalog_has_recovery_key(cat)
+                        ? "Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a "
+                          "sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or "
+                          "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>)."
+                        : "It has no recovery key yet: make one (Encryption tab: Make a new recovery key..., or "
+                          "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>), so that a forgotten passphrase is not the end of "
+                          "your backups."),
                   f);
-            fputs(bd_catalog_recovery_key_unshown(cat)
-                      ? "Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "
-                        "(Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>).</p>\n"
-                  : bd_catalog_has_recovery_key(cat)
-                      ? "Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a "
-                        "sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or "
-                        "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>).</p>\n"
-                      : "It has no recovery key yet: make one (Encryption tab: Make a new recovery key..., or "
-                        "<b>brodalf-cli recovery-key</b> with <b>--sheet</b>), so that a forgotten passphrase is not the end of "
-                        "your backups.</p>\n",
-                  f);
+            fputs("</p>\n", f);
         }
     }
 
-    fputs("<h2>Backup drives</h2>\n<table><tr><th>Drive</th><th>Where it is kept</th><th>Size</th><th>Free</th>"
-          "<th>What is on it</th><th>Last backup</th></tr>\n",
-          f);
+    static const char *const drive_cols[] = {"Drive", "Where it is kept", "Size", "Free", "What is on it", "Last backup"};
+    static const char *const root_cols[] = {"Name on the drives", "Folder on this PC", "Files", "Size"};
+    fputs("<h2>", f);
+    fputs(W("Backup drives"), f);
+    fputs("</h2>\n<table><tr>", f);
+    for (size_t i = 0; i < sizeof(drive_cols) / sizeof(drive_cols[0]); i++) {
+        fputs("<th>", f);
+        fputs(W(drive_cols[i]), f);
+        fputs("</th>", f);
+    }
+    fputs("</tr>\n", f);
     c.rows = 0;
     bd_status s = bd_list_media(cat, drive_row, &c);
-    if (s == BD_OK && !c.rows) fputs("<tr><td colspan=\"6\"><i>No backup drives yet.</i></td></tr>\n", f);
-    fputs("</table>\n<h2>Backup roots</h2>\n<table><tr><th>Name on the drives</th><th>Folder on this PC</th>"
-          "<th>Files</th><th>Size</th></tr>\n",
-          f);
+    if (s == BD_OK && !c.rows) {
+        fputs("<tr><td colspan=\"6\"><i>", f);
+        fputs(W("No backup drives yet."), f);
+        fputs("</i></td></tr>\n", f);
+    }
+    fputs("</table>\n<h2>", f);
+    fputs(W("Backup roots"), f);
+    fputs("</h2>\n<table><tr>", f);
+    for (size_t i = 0; i < sizeof(root_cols) / sizeof(root_cols[0]); i++) {
+        fputs("<th>", f);
+        fputs(W(root_cols[i]), f);
+        fputs("</th>", f);
+    }
+    fputs("</tr>\n", f);
     c.rows = 0;
     if (s == BD_OK) s = bd_list_sources(cat, source_row, &c);
-    if (s == BD_OK && !c.rows) fputs("<tr><td colspan=\"4\"><i>No backup roots yet.</i></td></tr>\n", f);
-    fputs("</table>\n<p class=\"foot\">Made by BRODALF ", f);
+    if (s == BD_OK && !c.rows) {
+        fputs("<tr><td colspan=\"4\"><i>", f);
+        fputs(W("No backup roots yet."), f);
+        fputs("</i></td></tr>\n", f);
+    }
+    fputs("</table>\n<p class=\"foot\">", f);
+    fputs(W("Made by BRODALF"), f);
+    fputs(" ", f);
     put_html(f, bd_version());
     fputs(".</p>\n</body></html>\n", f);
 

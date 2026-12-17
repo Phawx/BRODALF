@@ -3476,6 +3476,57 @@ bd_status bd_media_own_get(bd_catalog *cat, int64_t media_id, bd_media_own *out)
     return BD_OK;
 }
 
+/* After a rename the drive's ID file still names it by its old name, which
+ * is what recovery with no database open shows. Written again under a temp
+ * name with only its label line changed, it then takes the old one's
+ * place; every other line stays as it was. Not on a drive that needs a
+ * check. 0 done or nothing to do, -1 not done (critique 0.23.0, U74). */
+static int media_file_relabel(bd_catalog *cat, int64_t media_id)
+{
+    char *root = bd_connected_root(cat, media_id), *path = NULL, *label = NULL;
+    if (!root) return 0;
+    int rc = 0;
+    bd_media_file mf;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0)) label = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    if (!label || !*label || bd_media_file_path(cat, root, &path) != BD_OK || bd_media_file_read(path, &mf) != 0 ||
+        strcmp(mf.label, label) == 0 || bd_needs_check(path) == 1 || strpbrk(label, "\r\n")) {
+        free(root);
+        free(path);
+        free(label);
+        return 0;
+    }
+    char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
+    FILE *in = bd_fopen(path, "rb"), *out = NULL;
+    if (tmp && in) {
+        bd_remove(tmp);
+        out = bd_fopen_new(tmp);
+    }
+    if (!out) rc = -1;
+    char line[1024];
+    while (out && fgets(line, sizeof(line), in)) {
+        if (strncmp(line, "label=", 6) == 0) fprintf(out, "label=%s\n", label);
+        else fputs(line, out);
+    }
+    if (in) fclose(in);
+    if (out) {
+        if (bd_fsync(out) != 0) rc = -1;
+        if (fclose(out) != 0) rc = -1;
+        if (rc == 0 && bd_rename_replace(tmp, path) == -1) rc = -1;
+        if (rc == -1) bd_remove(tmp);
+    }
+    if (rc != 0) bd_applog("could not write the drive's new name \"%s\" into its ID file %s", label, path);
+    free(tmp);
+    free(root);
+    free(path);
+    free(label);
+    return rc;
+}
+
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
     /* Named in "<catalog file>.job" from before the save until the copy
@@ -3531,6 +3582,8 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         if (ls == BD_OK && bd_checksum_list_to_media(cat, media_id, name[0] ? name : NULL) != BD_OK)
             bd_applog("%s", bd_catalog_error(cat));
         if (bd_app_to_media(cat, media_id) != BD_OK) bd_applog("%s", bd_catalog_error(cat));
+        /* Its name now, in its ID file too (U74). */
+        media_file_relabel(cat, media_id);
         memcpy(cat->err, keep, sizeof(keep));
     }
     /* What BRODALF's own files now take there, kept with the record of

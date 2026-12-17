@@ -2547,7 +2547,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 }
                 if (want[k]) { nw++; stats[k].files_considered++; }
             }
-            if (!nw) continue;
+            if (!nw) {
+                bd_progress_skip(cat, it->version_size);
+                continue;
+            }
             /* Where it cannot fit anywhere it is wanted (the drive full, the
              * file too big for it), it is not even read. */
             int fits_one = 0;
@@ -2560,9 +2563,12 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (dests[k].gone) gone = 1;
                 fits_one = fit == FITS;
             }
+            /* Not read at all: not part of what the bar waits for (U83). */
+            if (!fits_one) bd_progress_skip(cat, it->version_size);
             int prep = PREP_OK, rehashed = 0;
             if (fits_one) prep = item_prepare(cat, it, &rehashed, &gone_roots, log, log_ctx);
             if (prep != PREP_OK) {
+                bd_progress_skip(cat, it->version_size);
                 for (int k = 0; k < n; k++) {
                     if (!want[k]) continue;
                     if (prep == PREP_ONLINE) stats[k].files_online_only++;
@@ -3291,7 +3297,30 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     return BD_OK;
 }
 
+static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out,
+                          bd_wont_fit_fn fn, void *ctx);
+
 bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out)
+{
+    return fit_walk(cat, media_id, pv, out, NULL, NULL);
+}
+
+bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_wont_fit_fn fn, void *ctx)
+{
+    if (!pv || pv->files_to_copy <= 0) return BD_OK;
+    /* Past an extra place's limit first, as the backup weighs it. */
+    if (pv->files_over_limit > 0) {
+        bd_place_status ps;
+        bd_status s = bd_place_status_each(cat, media_id, &ps, fn, ctx);
+        if (s != BD_OK) return s;
+    }
+    if (pv->bytes_short <= 0) return BD_OK;
+    bd_backup_fit_info fi;
+    return fit_walk(cat, media_id, pv, &fi, fn, ctx);
+}
+
+static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out,
+                          bd_wont_fit_fn fn, void *ctx)
 {
     memset(out, 0, sizeof(*out));
     if (!pv || pv->files_to_copy <= 0) return BD_OK;
@@ -3331,7 +3360,7 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
                            "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
                            "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
                            " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk, size FROM ("
+                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk, size, nid FROM ("
                            " SELECT n.id AS nid,"
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_MARKED("stars", "n") " AS star,"
@@ -3363,7 +3392,10 @@ bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_previ
         int big = sqlite3_column_int(q, 1), is_short = sqlite3_column_int(q, 2);
         if (need < 0) need = 0;
         out->files_short += is_short;
-        if (big || (room >= 0 && need > room)) continue;
+        if (big || (room >= 0 && need > room)) {
+            if (fn && fn(ctx, sqlite3_column_int64(q, 4), 0)) break;
+            continue;
+        }
         if (room >= 0) room -= need;
         out->files_fit++;
         out->bytes_fit += size;
@@ -4019,8 +4051,8 @@ static int restore_take_name(bd_catalog *cat, restore_run *r, const restore_pend
          * (failed, said), and the next run of the same restore finds it
          * there and compares it. Nothing more to do here. */
         stats->files_failed++;
-        stats->files_cannot_write++;
-        bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+        stats->files_not_confirmed++;
+        bd_logf(log, log_ctx, "%s is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure", p->target);
         return 2;
     }
     if (rc != 0) {
@@ -4157,8 +4189,9 @@ static void there_settle(restore_run *r, bd_restore_stats *stats, bd_log_fn log,
             }
         } else {
             stats->files_failed++;
-            stats->files_cannot_write++;
-            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", t->path);
+            stats->files_not_confirmed++;
+            bd_logf(log, log_ctx, "%s is already there, but the disk did not confirm that it lasts: a power cut soon could undo it; "
+                    "restore again to make sure", t->path);
         }
         free(t->path);
         t->path = NULL;
@@ -4229,8 +4262,8 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
              * stays, and is not counted: the next run of the same restore
              * compares it. */
             stats->files_failed++;
-            stats->files_cannot_write++;
-            bd_logf(log, log_ctx, "the disk did not confirm that %s was written; restore again to check it", p->target);
+            stats->files_not_confirmed++;
+            bd_logf(log, log_ctx, "%s is back, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure", p->target);
             w = EIO;
             rc = 3;
         } else {

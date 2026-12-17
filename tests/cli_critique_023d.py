@@ -384,6 +384,46 @@ if want("U121"):
         bad("U121: want one line naming the root, not one per file\n%s%s" % (o, e))
     os.rename(src121 + "-away", src121)
 
+# ---- U78: a drive that goes away during a job is said gone once ------------------------
+def u78(tag, parallel, b_has_files):
+    src, c, (da, db_) = new_db(tag, drives=("A", "B"), n=12)
+    for i in range(12):
+        write(os.path.join(src, "docs", "f%d.txt" % i), "changed %s %d " % (tag, i) * 40)
+    expect(0, tag + ": scan", "scan", c)
+    if not b_has_files:
+        expect(None, tag + ": back up B alone", "backup", c, "B")
+    at = (tag + "-B/BRODALF&brodalf-tmp") if b_has_files else (tag + "-B/BRODALF&catalog-r")
+    args = ["backup", c, "A", "B"] + (["--parallel"] if parallel else [])
+    o, e = expect(2, tag + ": backup, B goes away", *args, env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": at, "GONE_DIR": db_},
+                  no_any="error report")
+    out = o + e
+    # "went on" is true only of a drive that went in a backup to several at once with files still to copy
+    went_on_ok = parallel and b_has_files
+    if out.count("went away") != 1 or '"B" went away' not in out or ("went on" in out) != went_on_ok or \
+            "could not be copied" in out or "cannot copy" in out:
+        bad("%s: want one went-away line naming B, with no went on\n%s" % (tag, out))
+    if not os.path.isdir(db_ + "-away"):
+        bad("%s: B was not taken away" % tag)
+        return c, db_
+    os.rename(db_ + "-away", db_)
+    o, e = expect(0, tag + ": status of B", "status", c, "B")
+    if "went away" not in o:
+        bad("%s: status does not say B went away\n%s" % (tag, o))
+    return c, db_
+
+
+if want("U78"):
+    u78("u78a", False, True)
+    u78("u78b", False, False)
+    u78("u78c", True, True)
+    c78, d78 = u78("u78d", True, False)
+    o, e = expect(4, "U78: verify, the drive goes away", "verify", c78, "B",
+                  env={"LD_PRELOAD": FAIL, "GONE_AT_OPEN": "u78d-B/BRODALF&src-u78d", "GONE_DIR": d78})
+    if (o + e).count("unplugged") != 1 or "brodalf-cli verify" not in o + e or "run the read-back" in o + e:
+        bad("U78: verify cut by an unplug: want one line naming brodalf-cli verify\n%s%s" % (o, e))
+    if os.path.isdir(d78 + "-away"):
+        os.rename(d78 + "-away", d78)
+
 # ---- end ---------------------------------------------------------------------------
 if failures:
     print("%d failure(s)" % len(failures))

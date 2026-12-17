@@ -1430,7 +1430,9 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         stats->files_failed++;
         char wb[64];
         const char *why = copy_fail_why(store, open_err == EEXIST ? 0 : open_err, wb, sizeof(wb));
-        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, why[0] ? ": " : "", why);
+        /* A drive that went away is said gone once (critique 0.23.0, U78). */
+        if (bd_media_present(sq->cat, store->media_id))
+            bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", src, why[0] ? ": " : "", why);
         /* Kept for the drive, unless something is written there after all
          * (critique 0.23.0, U160). */
         if (open_err == EROFS || open_err == EACCES || open_err == EPERM) stats->drive_read_only = open_err;
@@ -1521,7 +1523,10 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
         stats->files_failed++;
         char wb[64];
         const char *why = copy_fail_why(store, close_err, wb, sizeof(wb));
-        bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", p->orig, why[0] ? ": " : "", why);
+        /* A drive that went away is said gone once, by the caller, not as a
+         * file it could not take (critique 0.23.0, U78). */
+        if (bd_media_present(cat, store->media_id))
+            bd_logf(log, log_ctx, "cannot copy %s to the drive%s%s", p->orig, why[0] ? ": " : "", why);
     } else if (strcmp(hash, it->hash) != 0) {
         stats->files_failed++;
         /* Once is a file saved during the backup. Again and again is a file
@@ -2677,6 +2682,19 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         if (d->gone) continue;
         if (bd_catalog_copy_to_media(cat, d->media_id) == BD_OK) {
             stats[k].catalog_revision = bd_catalog_revision(cat);
+        } else if (!bd_media_present(cat, d->media_id)) {
+            /* It went away after its last copy, or had nothing to copy: it
+             * is said gone like a drive that went mid-copy, not as a
+             * database copy that failed (critique 0.23.0, U78). */
+            say_gone(d, n, log, log_ctx);
+            gone = 1;
+            sqlite3_stmt *u;
+            if (d->job && sqlite3_prepare_v2(cat->db, "UPDATE jobs SET status='failed' WHERE id=?", -1, &u, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(u, 1, d->job);
+                sqlite3_step(u);
+                sqlite3_finalize(u);
+            }
+            continue;
         } else if (bd_media_list_failed(cat, d->media_id)) {
             /* The copy is there, its list of newest copies is not. */
             stats[k].catalog_revision = bd_catalog_revision(cat);

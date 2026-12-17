@@ -1076,6 +1076,8 @@ static void log_line(void *ctx, const char *msg)
     /* A drive that went away during a backup: the command says it once at
      * the end, with how far the backup got (UX review 0.19.0, 20). */
     if (!strcmp(msg, "the drive stopped answering or was unplugged: the backup stops")) return;
+    /* The same for a check or read-back: said once, by check_gone (U78). */
+    if (!strcmp(msg, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
     if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) {
         if (g_n_gone < 16) {
             size_t len = strlen(msg) - strlen("\" stopped answering or was unplugged: nothing more is copied to it") - 1;
@@ -3043,6 +3045,26 @@ static int drive_gone(bd_catalog *cat)
     return 4;
 }
 
+/* A check or read-back cut by its drive going away: one line, naming the
+ * command to run again (critique 0.23.0, U78). */
+static int check_gone(bd_catalog *cat, int verify)
+{
+    clear_progress();
+    fail_kind("drive_gone");
+    char line[400];
+    snprintf(line, sizeof(line),
+             "the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
+             "plug it in again and run brodalf-cli %s again",
+             verify ? "read-back" : "check", verify ? "verify" : "check");
+    fprintf(stderr, "brodalf: %s\n", line);
+    bd_applog("%s", line);
+    set_cat(NULL);
+    if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
+    forget_cut(cat);
+    close_cat(cat);
+    return 4;
+}
+
 /* The one line for a drive that went away during its backup, said once
  * instead of a line for each file it could not take (UX review 0.19.0, 20). */
 static void say_went_away(const char *label, const bd_backup_stats *bs, int64_t to_copy, int others)
@@ -4333,6 +4355,8 @@ static int print_status(void *ctx, const bd_media_info *m)
         if (!st.last_backup_end_ms) printf(", did not finish (BRODALF closed during it)");
         else if (strcmp(st.last_backup_status, "stopped") == 0) printf(", stopped partway");
         else if (strcmp(st.last_backup_status, "partial") == 0) printf(", some files failed");
+        /* A drive that went away during the backup (critique 0.23.0, U78). */
+        else if (strcmp(st.last_backup_status, "failed") == 0) printf(", the drive went away during it");
         printf(": %lld copied\n", (long long)st.last_backup_files);
     } else {
         puts("  last backup:   never");
@@ -6556,7 +6580,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (!went_away(label_of(cat, ids[i])) && (stayed || !g_json)) print_backup_result(cat, label_of(cat, ids[i]), &bs[i]);
             for (int i = 0; i < n; i++)
                 if (went_away(label_of(cat, ids[i]))) {
-                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, stayed);
+                    /* "went on" only when it went with files still to copy
+                     * (critique 0.23.0, U78). */
+                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy,
+                                  stayed && bs[i].files_copied < pv[i].files_to_copy);
                     if (g_json && stayed) {
                         J_OBJ(NULL);
                         j_str("drive", label_of(cat, ids[i]));
@@ -6603,7 +6630,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         }
         if (s == BD_ERR_DRIVE_GONE) {
             /* That drive only: the next ones are still backed up. */
-            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, n > 1);
+            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, i < n - 1);
             gone++;
             if (g_json) {
                 J_OBJ(NULL);
@@ -8481,7 +8508,7 @@ static int run(int argc, char **argv)
                              : bd_media_check(cat, media_id, &cs, log_line, NULL);
             }
             if (s == BD_ERR_CANCELLED) return stopped(cat, verify ? "read-back" : "check");
-            if (s == BD_ERR_DRIVE_GONE) return drive_gone(cat);
+            if (s == BD_ERR_DRIVE_GONE) return check_gone(cat, verify);
             if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so what the check found was not kept");
             if (g_json) {

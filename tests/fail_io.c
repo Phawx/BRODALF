@@ -6,8 +6,9 @@
  * several are separated by ':'. FAIL_OPEN_SKIP=N lets the first N such
  * openings happen. Reading is never refused. INT_AT_OPEN=<path's part>
  * sends the process SIGINT (as Ctrl+C) once, as a file whose path has that
- * part is opened in any way. GONE_AT_OPEN with GONE_DIR moves a folder
- * away at the first open of a matching path. CHANGE_AT_OPEN=<path's part> changes the
+ * part is opened in any way. GONE_AT_OPEN (parts joined by '&', each in
+ * the path) with GONE_DIR moves a folder away at the first open of a
+ * matching path. CHANGE_AT_OPEN=<path's part> changes the
  * first byte of such a file, once, as it is first opened for reading, and
  * keeps its size and times: as a program writing it while it is copied.
  * Everything else is as usual. */
@@ -101,7 +102,16 @@ static void maybe_gone(const char *path)
 {
     static int done;
     const char *want = getenv("GONE_AT_OPEN"), *dir = getenv("GONE_DIR");
-    if (done || !want || !dir || !strstr(path, want)) return;
+    if (done || !want || !dir) return;
+    /* Parts separated by '&': each is in the path. */
+    for (const char *w = want; *w;) {
+        const char *e = strchr(w, '&');
+        size_t l = e ? (size_t)(e - w) : strlen(w);
+        char part[1024];
+        snprintf(part, sizeof(part), "%.*s", (int)l, w);
+        if (!strstr(path, part)) return;
+        w += l + (e ? 1 : 0);
+    }
     done = 1;
     char to[4096];
     snprintf(to, sizeof(to), "%s-away", dir);

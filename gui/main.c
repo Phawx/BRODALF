@@ -18829,6 +18829,57 @@ static void del_rows_free(del_row *r, int n)
     free(r);
 }
 
+/* Drives that failed the drive test, by name: marked so wherever a list of
+ * drives holding a file is shown, as the command line marks them (fix
+ * check 0.24.0, U113). Loaded before a list is filled. */
+static char g_failed_labels[16][256];
+static int g_failed_n;
+
+static int failed_label_cb(void *ctx, const bd_media_info *m)
+{
+    (void)ctx;
+    if (m->drive_test == BD_DRIVE_TEST_FAILED && g_failed_n < 16)
+        snprintf(g_failed_labels[g_failed_n++], sizeof(g_failed_labels[0]), "%s", m->label ? m->label : "");
+    return 0;
+}
+
+static void failed_labels_load(void)
+{
+    g_failed_n = 0;
+    if (g_cat) bd_list_media(g_cat, failed_label_cb, NULL);
+}
+
+/* The name at p (piece bytes, maybe "Label (kept in)") is of one. */
+static int label_failed(const char *p, size_t piece)
+{
+    for (int i = 0; i < g_failed_n; i++) {
+        size_t l = strlen(g_failed_labels[i]);
+        if (l && piece >= l && strncmp(p, g_failed_labels[i], l) == 0 && (piece == l || strncmp(p + l, " (", 2) == 0)) return 1;
+    }
+    return 0;
+}
+
+/* A list of drives joined by sep, each that failed the drive test marked. */
+static void mark_failed_w(const char *where, const char *sep, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    size_t sl = strlen(sep);
+    for (const char *p = where ? where : ""; *p;) {
+        const char *end = strstr(p, sep);
+        size_t piece = end ? (size_t)(end - p) : strlen(p);
+        char name[600];
+        snprintf(name, sizeof(name), "%.*s", (int)(piece < 599 ? piece : 599), p);
+        wchar_t *w = widen(name), *ws = widen(sep);
+        size_t n = wcslen(out);
+        if (n < cap)
+            swprintf(out + n, cap - n, L"%ls%ls%ls", n ? (ws ? ws : L", ") : L"", w ? w : L"",
+                     label_failed(p, piece) ? T(L" (failed the drive test)") : L"");
+        free(w);
+        free(ws);
+        p += piece + (end ? sl : 0);
+    }
+}
+
 /* The drives holding a deleted file, each one plugged in marked so, not
  * the list as a whole (critique 0.23.0, U90). Both lists are names with
  * ", " between them. */
@@ -18850,7 +18901,8 @@ static void deleted_on_text(const char *drives, const char *plugged, wchar_t *ou
         }
         wchar_t *w = widen(name);
         size_t n = wcslen(out);
-        swprintf(out + n, cap - n, L"%ls%ls%ls", n ? L", " : L"", w ? w : L"", here ? T(L" (plugged in)") : L"");
+        swprintf(out + n, cap - n, L"%ls%ls%ls%ls", n ? L", " : L"", w ? w : L"", here ? T(L" (plugged in)") : L"",
+                 label_failed(p, len) ? T(L" (failed the drive test)") : L""); /* U113 */
         free(w);
         p += len + (end ? 2 : 0);
     }
@@ -19034,6 +19086,7 @@ static void deleted_fill(HWND dlg)
     del_rows_free(g_del, g_del_n);
     g_del_n = 0;
     g_del_left_out = 0;
+    failed_labels_load();
     int64_t total = 0, fresh = 0;
     bd_list_deleted(g_cat, 0, 0, NULL, NULL, &total);
     bd_list_deleted(g_cat, 0, 1, NULL, NULL, &fresh);
@@ -21791,7 +21844,10 @@ static int search_cb(void *ctx, const bd_search_info *r)
     g_hits[g_hit_n].is_dir = r->is_dir;
     g_hit_n++;
 
-    wchar_t *name = widen(r->name), *src = widen(r->source_name), *rel = widen(r->rel_path), *where = widen(r->where);
+    wchar_t *name = widen(r->name), *src = widen(r->source_name), *rel = widen(r->rel_path);
+    /* A drive that failed the drive test, marked (U113). */
+    wchar_t *where = malloc(1400 * sizeof(wchar_t));
+    if (where) mark_failed_w(r->where, "; ", where, 1400);
     wchar_t shown[600], folder[1200], when[64] = L"", size[64] = L"";
     swprintf(shown, 600, L"%ls%ls", name ? name : L"", r->is_dir ? L"\\" : L"");
     /* The folder it is in: the source, then the path without the name. */
@@ -22068,6 +22124,7 @@ static void run_search(void)
         return;
     }
     /* No thread could be made: search here. */
+    failed_labels_load(); /* U113 */
     if (u) bd_search(g_cat, u, 500, search_cb, NULL);
     free(u);
     search_show(p);

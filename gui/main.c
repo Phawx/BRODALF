@@ -5675,6 +5675,18 @@ static void say_not_read(job *j, int64_t n)
         (long long)n);
 }
 
+/* "%lld already there, %lld failed", each count with its own singular or
+ * plural (U81). Kept until the next call. */
+static const wchar_t *backup_counts(long long there, long long failed)
+{
+    static wchar_t out[160];
+    wchar_t a[64], b[64];
+    swprintf(a, 64, TN(there, L"%lld already there", L"%lld already there"), there);
+    swprintf(b, 64, TN(failed, L"%lld failed", L"%lld failed"), failed);
+    swprintf(out, 160, L"%ls, %ls", a, b);
+    return out;
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -5742,10 +5754,8 @@ static bd_status run_backup_many(job *j)
         media_name(j->many[i], name, 600);
         format_bytes(bs[i].bytes_copied, size, 64);
         swprintf(line, 700,
-                 TN(bs[i].files_copied, L"%ls: %lld file copied (%ls), %lld already there, %lld failed%ls.",
-                    L"%ls: %lld files copied (%ls), %lld already there, %lld failed%ls."),
-                 name, (long long)bs[i].files_copied,
-                 size, (long long)bs[i].files_already_there, (long long)bs[i].files_failed,
+                 TN(bs[i].files_copied, L"%ls: %lld file copied (%ls), %ls%ls.", L"%ls: %lld files copied (%ls), %ls%ls."),
+                 name, (long long)bs[i].files_copied, size, backup_counts(bs[i].files_already_there, bs[i].files_failed),
                  bs[i].files_no_room ? T(L", some did not fit") : L"");
         post_text(WM_APP_LOG, line);
         if (bs[i].catalog_copy_failed) {
@@ -5785,12 +5795,14 @@ static bd_status run_backup_many(job *j)
     if (drives && j->many_places) swprintf(what, 160, T(L"%ls and %ls"), some_drives, some_places);
     else wcscpy(what, drives ? some_drives : some_places);
     format_bytes(bytes, size, 64);
+    wchar_t failed_count[64];
+    swprintf(failed_count, 64, TN(failed, L"%lld failed", L"%lld failed"), (long long)failed);
     swprintf(j->summary, SUMMARY_LEN,
-             TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %lld failed.",
-                L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %lld failed."),
+             TN(copied, L"Backup to %ls %ls, %ls: %lld file copied (%ls) in all, %ls.",
+                L"Backup to %ls %ls, %ls: %lld files copied (%ls) in all, %ls."),
              what,
              s == BD_ERR_CANCELLED ? T(L"stopped") : T(L"done"), parallel ? T(L"all at once") : T(L"one after another"), (long long)copied, size,
-             (long long)failed);
+             failed_count); /* U81 */
     /* Copies that did not fit count as problems only for files still
      * short of the goal: not when every file has its copies elsewhere. */
     j->short_after = no_room ? files_short_now() : -1;
@@ -5811,7 +5823,9 @@ static bd_status run_backup_many(job *j)
                   L"to put one there."),
             (long long)no_list);
     if (alongside)
-        say(j, T(L" %lld went alongside an older copy (under .versions): nothing there was overwritten."), (long long)alongside);
+        say(j, TN(alongside, L" %lld went alongside an older copy (under .versions): nothing there was overwritten.",
+                  L" %lld went alongside older copies (under .versions): nothing there was overwritten."),
+            (long long)alongside); /* U81 */
     if (repaired)
         say(j, TN(repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
                   L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
@@ -5869,6 +5883,20 @@ static int lost_ms_cb(void *ctx, const bd_media_info *m)
 {
     *(int64_t *)ctx = m->lost_ms;
     return 1;
+}
+
+/* "%lld good, %lld damaged, %lld missing", each count with its own
+ * singular or plural (in Spanish the words agree with each count; fix check
+ * 0.24.0, U81). Kept until the next call. */
+static const wchar_t *check_counts(long long ok, long long bad, long long missing)
+{
+    static wchar_t out[200];
+    wchar_t a[64], b[64], c[64];
+    swprintf(a, 64, TN(ok, L"%lld good", L"%lld good"), ok);
+    swprintf(b, 64, TN(bad, L"%lld damaged", L"%lld damaged"), bad);
+    swprintf(c, 64, TN(missing, L"%lld missing", L"%lld missing"), missing);
+    swprintf(out, 200, L"%ls, %ls, %ls", a, b, c);
+    return out;
 }
 
 static DWORD WINAPI worker(LPVOID arg)
@@ -6063,12 +6091,12 @@ static DWORD WINAPI worker(LPVOID arg)
             j->copied_to = id;
             format_bytes(bs.bytes_copied, size, 64);
             swprintf(j->summary, SUMMARY_LEN,
-                     TN(bs.files_copied, L"Backup done: %lld file copied (%ls), %lld already there, %lld failed.",
-                        L"Backup done: %lld files copied (%ls), %lld already there, %lld failed."),
-                     (long long)bs.files_copied, size, (long long)bs.files_already_there, (long long)bs.files_failed);
+                     TN(bs.files_copied, L"Backup done: %lld file copied (%ls), %ls.", L"Backup done: %lld files copied (%ls), %ls."),
+                     (long long)bs.files_copied, size, backup_counts(bs.files_already_there, bs.files_failed));
             say_not_counted(j, id);
             if (bs.copies_alongside)
-                say(j, T(L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten."),
+                say(j, TN(bs.copies_alongside, L" %lld went alongside an older copy (under .versions on the drive): nothing there was overwritten.",
+                          L" %lld went alongside older copies (under .versions on the drive): nothing there was overwritten."), /* U81 */
                     (long long)bs.copies_alongside);
             if (bs.copies_repaired)
                 say(j, TN(bs.copies_repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
@@ -6211,9 +6239,9 @@ static DWORD WINAPI worker(LPVOID arg)
             /* After its ID file was written back: every copy on it was due. */
             wchar_t name[600];
             media_name(j->media_id, name, 600);
-            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
-                                           L"Read back the copies on %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
-                     name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Read back the copies on %ls: %lld copy, %ls.%ls",
+                                           L"Read back the copies on %ls: %lld copies, %ls.%ls"),
+                     name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                      rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (j->just_written) {
             /* After a backup: what it wrote (read_back_new). */
@@ -6222,16 +6250,16 @@ static DWORD WINAPI worker(LPVOID arg)
             if (cs.rehashed == 0 && s == BD_OK)
                 swprintf(j->summary, SUMMARY_LEN, T(L"Checked what was just written to %ls: every copy on it had been checked already."), name);
             else
-                swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %lld good, %lld damaged, %lld missing.%ls",
-                                               L"Checked what was just written to %ls: %lld copies, %lld good, %lld damaged, %lld missing.%ls"),
-                         name, (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+                swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Checked what was just written to %ls: %lld copy, %ls.%ls",
+                                               L"Checked what was just written to %ls: %lld copies, %ls.%ls"),
+                         name, (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                          rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         } else if (cs.rehashed == 0 && s == BD_OK)
             swprintf(j->summary, SUMMARY_LEN, T(L"Check done: every copy there was checked within the last %d days."), days);
         else
-            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
-                                           L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
-                     (long long)cs.rehashed, (long long)cs.ok, (long long)cs.bad, (long long)cs.missing,
+            swprintf(j->summary, SUMMARY_LEN, TN(cs.rehashed, L"Check done: %lld copy checked, %ls.%ls",
+                                           L"Check done: %lld copies checked, %ls.%ls"),
+                     (long long)cs.rehashed, check_counts(cs.ok, cs.bad, cs.missing),
                      rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
@@ -6246,10 +6274,9 @@ static DWORD WINAPI worker(LPVOID arg)
         job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
         g_job_dest[0] = 0;
-        swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %lld good, %lld damaged, %lld missing.%ls",
-                                     L"Check done: %lld copies checked, %lld good, %lld damaged, %lld missing.%ls"),
-                 (long long)cs.copies, (long long)cs.ok, (long long)cs.bad,
-                 (long long)cs.missing, rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
+        swprintf(j->summary, SUMMARY_LEN, TN(cs.copies, L"Check done: %lld copy checked, %ls.%ls",
+                                     L"Check done: %lld copies checked, %ls.%ls"),
+                 (long long)cs.copies, check_counts(cs.ok, cs.bad, cs.missing), rewrite_note(j->media_id, cs.bad + cs.missing, note, 600));
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
@@ -6550,7 +6577,9 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files came back as an older version, because their newest contents were never backed up (the log names them)."),
                 (long long)rs.files_older_version);
         j->offline = rs.files_offline;
-        if (rs.files_need_passphrase) say(j, T(L" %lld need the passphrase."), (long long)rs.files_need_passphrase);
+        if (rs.files_need_passphrase)
+            say(j, TN(rs.files_need_passphrase, L" %lld needs the passphrase.", L" %lld need the passphrase."),
+                (long long)rs.files_need_passphrase); /* U81 */
         /* Files on drives that are not plugged in wait for them: not a problem. */
         j->n_problems = j->n_tell = rs.files_failed + rs.files_no_copy + rs.files_need_passphrase + rs.files_link;
         j->need_pass = rs.files_need_passphrase;
@@ -10216,10 +10245,13 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         wadd(t, T(L"%ls    %lld in backup roots you stopped, not backed up any more (%ls)\r\n"), indent, (long long)ms.files_stopped, a);
     }
     if (ms.deleted_kept)
-        wadd(t, T(L"%ls    %lld deleted from their folders, still kept on it\r\n"), indent, (long long)ms.deleted_kept);
+        wadd(t, TN(ms.deleted_kept, L"%ls    %lld deleted from its folder, still kept on it\r\n",
+                   L"%ls    %lld deleted from their folders, still kept on it\r\n"),
+             indent, (long long)ms.deleted_kept); /* U81 */
     if (ms.old_versions) {
         format_bytes(ms.old_bytes, a, 64);
-        wadd(t, T(L"%ls    %lld older versions kept on it (%ls)\r\n"), indent, (long long)ms.old_versions, a);
+        wadd(t, TN(ms.old_versions, L"%ls    %lld older version kept on it (%ls)\r\n", L"%ls    %lld older versions kept on it (%ls)\r\n"),
+             indent, (long long)ms.old_versions, a); /* U81 */
     }
     if (ms.last_backup_ms) {
         format_time_ms(ms.last_backup_ms, when, 64);
@@ -11619,8 +11651,13 @@ static void risk_fill(HWND dlg)
     }
     if (st.deleted_kept || st.old_versions_kept) {
         size_t len = wcslen(text);
-        swprintf(text + len, 1024 - len, T(L" Also kept: %lld deleted files (%lld short of the goal) and %lld older versions (%lld short)."),
-                 (long long)st.deleted_kept, (long long)st.deleted_short, (long long)st.old_versions_kept, (long long)st.old_versions_short);
+        /* Each count with its own singular or plural (U81). */
+        wchar_t del[200], old[200];
+        swprintf(del, 200, TN(st.deleted_kept, L"%lld deleted file (%lld short of the goal)", L"%lld deleted files (%lld short of the goal)"),
+                 (long long)st.deleted_kept, (long long)st.deleted_short);
+        swprintf(old, 200, TN(st.old_versions_kept, L"%lld older version (%lld short)", L"%lld older versions (%lld short)"),
+                 (long long)st.old_versions_kept, (long long)st.old_versions_short);
+        swprintf(text + len, 1024 - len, T(L" Also kept: %ls and %ls."), del, old);
     }
     if (g_risk_readonly && g_figs && g_figs->has_risk) {
         size_t len = wcslen(text);
@@ -21690,10 +21727,15 @@ static void after_scan(job *j)
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
         /* What the recovered copy did not know, said where it stays in view. */
         g_recover_scan = 0;
+        /* Each count with its own singular or plural (U81). */
+        wchar_t n_new[64], n_changed[64], n_deleted[64];
+        swprintf(n_new, 64, TN(j->scan_new, L"%lld new file", L"%lld new files"), (long long)j->scan_new);
+        swprintf(n_changed, 64, TN(j->scan_changed, L"%lld changed file", L"%lld changed files"), (long long)j->scan_changed);
+        swprintf(n_deleted, 64, TN(j->scan_deleted, L"%lld deleted file", L"%lld deleted files"), (long long)j->scan_deleted);
         swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                 T(L"It came from %ls. Since that copy was saved, the scan found %lld new, %lld changed and %lld deleted files. "
+                 T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. "
                    L"Back up to bring your drives up to date."),
-                 g_recovered_from, (long long)j->scan_new, (long long)j->scan_changed, (long long)j->scan_deleted);
+                 g_recovered_from, n_new, n_changed, n_deleted);
         update_drives_label();
     }
     if (j->roots_missing) ask_missing_roots();

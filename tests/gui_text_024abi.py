@@ -186,6 +186,38 @@ lacks(main, "It changes nothing on the drive, and starts only", "the read-back t
 media = read("src", "media.c")
 has(media, 'place ? "damaged on the extra place: %s" : "damaged on drive: %s"', "src/media.c check_copies", "U64")
 
+# U81: every count says its own singular or plural. A sentence with several
+# counts is put together from pieces, one TN each, so "1 dañadas",
+# "1 ya estaban", "1 gelöschte Dateien" and "1 older versions" are gone; and
+# no T() (one form for every count) has a count before a plural word.
+for old in ('T(L" Also kept: %lld deleted files', 'T(L" %lld went alongside', 'L"Check done: %lld copy checked, %lld good',
+            'L"%ls: %lld file copied (%ls), %lld already there', 'in all, %lld failed', 'T(L" %lld need the passphrase.")',
+            'T(L"%ls    %lld older versions kept on it', 'T(L"%ls    %lld deleted from their folders'):
+    lacks(main, old, "gui/main.c", "U81")
+for m in re.finditer(r'(?<![A-Za-z_])T\(L"((?:[^"\\]|\\.)*)"', main):
+    t = m.group(1)
+    if re.search(r'%lld (?:\w+ )?(deleted files|older versions|copies|went|need|were|have)\b', t) and "%lld of" not in t:
+        bad("U81: one form for every count: T(L\"%s\")" % t[:90])
+piece_forms = {
+    "%lld good": ("es", "%lld buena", "%lld buenas"),
+    "%lld damaged": ("es", "%lld dañada", "%lld dañadas"),
+    "%lld missing": ("es", "%lld ausente", "%lld ausentes"),
+    "%lld already there": ("es", "%lld ya estaba", "%lld ya estaban"),
+    "%lld failed": ("es", "%lld fallido", "%lld fallidos"),
+    "%lld deleted file (%lld short of the goal)": ("de", "%lld gelöschte Datei (", "%lld gelöschte Dateien ("),
+    " %lld went alongside an older copy (under .versions): nothing there was overwritten.": ("es", " %lld se guardó", " %lld se guardaron"),
+}
+for msgid, (code, one, many) in piece_forms.items():
+    translated(msgid, "U81", plural=True)
+    e = PO.get(code, {}).get(msgid)
+    if e and not (e.msgstr.get(0, "").startswith(one) and e.msgstr.get(1, "").startswith(many)):
+        bad("U81: %s.po %r: %r / %r" % (code, msgid[:40], e.msgstr.get(0), e.msgstr.get(1)))
+e = PO.get("de", {}).get("%lld missing")
+if e and e.msgstr.get(0) != "%lld fehlt":
+    bad("U81: de.po '%%lld missing' for one is %r" % e.msgstr.get(0))
+has(body("check_counts"), 'TN(bad, L"%lld damaged", L"%lld damaged")', "check_counts", "U81")
+has(main, 'T(L" Also kept: %ls and %ls."), del, old);', "the files-at-risk summary", "U81")
+
 # ---- (new checks above this line) ----
 if failures:
     print("%d check(s) failed" % len(failures))

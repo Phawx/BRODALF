@@ -1194,11 +1194,12 @@ static bd_status rename_failed(bd_catalog *cat, const char *saving, const char *
         /* The folder took the save, the file would not be replaced: it is
          * set read-only or locked against changes (chattr +i), or held. Said
          * with its cause, as no fault in BRODALF (critique 0.23.0, U37). */
-        if (e == EPERM || e == EACCES || e == EROFS) {
+        if (e == EROFS) return bd_fail_io(cat, BD_ERR_IO, e, "cannot replace %s", dest);
+        if (e == EPERM || e == EACCES) {
             bd_fail(cat, BD_ERR_IO,
-                    "cannot replace %s: %s. The file is set read-only or locked against changes, or another program "
-                    "holds it: allow changes to it, then try again",
-                    dest, e == EROFS ? "the disk is read-only" : "no permission to change it");
+                    "cannot replace %s: no permission to change it. The file is set read-only or locked against changes, or "
+                    "another program holds it: allow changes to it, then try again",
+                    dest);
             cat->fail_errno = e;
             return BD_ERR_IO;
         }

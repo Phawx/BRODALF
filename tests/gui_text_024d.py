@@ -67,6 +67,25 @@ has(main, "job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE\n                
 has(rs, 'drive_gone == 2 ? T(L"What was read back until then is kept. Plug the drive back in and run the check again.")',
     "report_status", "U189")
 
+# U214: with a backup root waiting for its disk (or not there), the Back up
+# menu and the Next backup tab say "up to date with what the scan could
+# read", as the cards and the verdict do, not "up to date as of the scan".
+menu = body("drive_menu_cb")
+has(menu, "if ((g_figs && g_figs->not_read > 0) || roots_unread_now())", "drive_menu_cb", "U214")
+m = re.search(r"if \(\(g_figs && g_figs->not_read > 0\) \|\| roots_unread_now\(\)\)\s*swprintf\(what, 400, T\(L\"up to date with what the scan %ls could read", menu)
+if not m:
+    bad("U214: the Back up menu's line for a waiting root is not 'up to date with what the scan could read'")
+nb = body("fill_next")
+has(nb, "else if (roots_unread_now()) {", "fill_next", "U214")
+has(nb, 'T(L"This drive holds everything the scan %ls could read: the next backup to it copies nothing."), when);', "fill_next", "U214")
+i, j = nb.find("else if (roots_unread_now()) {"), nb.find('T(L"This drive is up to date as of the scan %ls')
+if i < 0 or j < 0 or j < i:
+    bad("U214: the Next backup tab says 'up to date as of the scan' before looking at the roots not read")
+for po in ("de", "es"):
+    text = read("gui", "lang", po + ".po")
+    if 'msgid ""\n"This drive holds everything the scan %ls could read: the next backup to it copies nothing."\nmsgstr ""\n"' not in text:
+        bad("U214: gui/lang/%s.po does not translate the Next backup tab's line" % po)
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

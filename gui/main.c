@@ -4351,6 +4351,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is already open in BRODALF on another computer, or in another window or command. Close it there, or "
         L"wait for the command to finish, and try again.")},
     /* Why a write failed, named (critique 0.23.0, U37, U38, U207). */
+    {"cannot write the recovered database at %p: it needs about %s free there (the copy, and room to save it), and only %s is. "
+     "The database copies on the drive are not damaged: recover to a place with room",
+     N_(L"Could not write the recovered database at %ls: it needs about %ls free there (the copy, and room to save it), and only "
+        L"%ls is. The database copies on the drive are not damaged: recover to a place with room.")},
     {"cannot write the recovered database at %p: %e. The database copies on the drive are not damaged: recover to a place with "
      "room that can be written",
      N_(L"Could not write the recovered database at %ls: %ls. The database copies on the drive are not damaged: recover to a place "
@@ -4759,6 +4763,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
     {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
+    {"cannot replace %p: no permission to change it. The file is set read-only or locked against changes, or another program "
+     "holds it: allow changes to it, then try again",
+     N_(L"Could not replace %ls: no permission to change it. The file is set read-only or locked against changes, or another "
+        L"program holds it: allow changes to it, then try again.")},
+    {"cannot replace %p: %e", N_(L"Could not replace %ls: %ls.")},
     {"cannot replace %p", N_(L"Could not replace %ls.")},
     {"cannot copy %p to %p", N_(L"Could not copy %ls to %ls.")},
     {"cannot read %p", N_(L"Could not read %ls")},
@@ -17499,6 +17508,8 @@ static int64_t now_unix_ms(void)
 /* One drive in the Back up or Check menu, saying what choosing it does:
  * how much a backup would copy, or how many copies a check reads and when
  * they were last checked. The drive's folder goes on the right. */
+static int roots_unread_now(void);
+
 static int drive_menu_cb(void *ctx, const bd_media_info *m)
 {
     menu_ctx *c = ctx;
@@ -17585,7 +17596,10 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
     } else if (g && g->has_pv && g->pv.last_scan_ms > 0) {
         wchar_t when[96];
         friendly_time(g->pv.last_scan_ms, when, 96);
-        if (g_figs && g_figs->not_read > 0) /* not what the scan could not read (U25) */
+        /* Not what the scan could not read (U25), nor a backup root that
+         * was not there or waits for its disk, as the cards say (U174;
+         * fix check 0.24.0, U214). */
+        if ((g_figs && g_figs->not_read > 0) || roots_unread_now())
             swprintf(what, 400, T(L"up to date with what the scan %ls could read (%ls free)"), when, freeb);
         else
             swprintf(what, 400, T(L"up to date as of the scan %ls (%ls free)"), when, freeb);
@@ -23190,7 +23204,21 @@ static void fill_next(void)
                                 L"This drive holds everything the scan %ls could read: the next backup to it copies nothing. "
                                 L"%lld files could not be read (in use, or no permission), so they have no copies."),
                          when, (long long)g_figs->not_read);
-                else
+                else if (roots_unread_now()) {
+                    /* A backup root not there, or waiting for its disk:
+                     * not "up to date", as the cards say (U214). */
+                    const figures *f = g_figs;
+                    wadd(&t, T(L"This drive holds everything the scan %ls could read: the next backup to it copies nothing."), when);
+                    wadd(&t, L" ");
+                    if (f && f->n_missing > 0)
+                        wadd(&t, TN(f->n_missing, L"%d backup root could not be found at the last scan, so its new and changed files are not counted.",
+                                    L"%d backup roots could not be found at the last scan, so their new and changed files are not counted."),
+                             f->n_missing);
+                    else if (f && f->away_files > 0)
+                        wadd(&t, T(L"%ls is left out of backups until it is back, so its files are not counted."), f->away_name);
+                    else
+                        wadd(&t, L"%ls", T(L"A backup root is not scanned yet, so not all its files are counted."));
+                } else
                     wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
             } else if (pv.files_to_copy == 0)
                 wadd(&t, T(L"This drive is up to date: the next backup to it copies nothing."));

@@ -3796,6 +3796,29 @@ static bd_root_out_why left_why(int64_t source_id)
     return 0;
 }
 
+/* status: the roots a backup leaves out that are a problem to look at
+ * (not those waiting for a disk that is unplugged): g_left (U205). */
+static int status_left_out(void *ctx, const bd_source_info *s)
+{
+    (void)ctx;
+    bd_root_out_why why = s->active ? left_why(s->source_id) : 0;
+    if (!why || why == BD_ROOT_WAITING || why == BD_ROOT_NOT_SCANNED) return 0;
+    const char *db = sh_word(g_cat_path ? g_cat_path : "<database>");
+    if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk)
+        printf("backup root %s (%s) cannot be found, though the disk or share it is on is there: it is left out of\n"
+               "backups. If its folder, or one above it, was renamed or moved, say where it is now:\n"
+               "  brodalf-cli root-move %s %s <its folder now>\n",
+               s->name, s->path, db, sh_word(s->name));
+    else if (why == BD_ROOT_NOT_FOUND)
+        printf("backup root %s (%s) cannot be found: it is left out of backups. Plug in its drive, or say where\n"
+               "it is now:  brodalf-cli root-move %s %s <its folder now>\n",
+               s->name, s->path, db, sh_word(s->name));
+    else
+        printf("backup root %s (%s) is left out of backups: %s (roots says more)\n", s->name, s->path,
+               bd_root_out_text(why));
+    return 0;
+}
+
 /* ctx: the catalog, to say where a missing root's files are. */
 static int count_sources_cb(void *ctx, const bd_source_info *s)
 {
@@ -3824,6 +3847,7 @@ static int print_source(void *ctx, const bd_source_info *s)
         j_bool("missing", missing);
         if (why) j_str("left_out", bd_root_out_text(why));
         j_bool("wait_for_disk", s->wait_for_disk);
+        if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
         if (there) j_str("files_found_in", there);
         j_int("last_scan_ms", s->last_scan_ms);
         J_END();
@@ -3837,6 +3861,9 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : why == BD_ROOT_HELD        ? "  [its folder holds other files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
+                      /* Set to wait, but its disk is there (U205). */
+                      : why == BD_ROOT_NOT_FOUND && s->wait_for_disk
+                          ? "  [not found, though its disk or share is there: renamed or moved? root-move says where it is now]"
                       : why == BD_ROOT_NOT_FOUND   ? "  [not found: left out of backups]"
                       : s->files_gone > 0          ? "  [its folder holds other files]"
                                                    : "  [not found at the last scan]";
@@ -11177,6 +11204,10 @@ static int run(int argc, char **argv)
         if (!g_json && !only && sc.shown && bd_backup_sets(cat, sets, 16, &n) == BD_OK) {
             puts("Full copies");
             print_sets(sets, n < 16 ? n : 16);
+        }
+        if (!g_json && !only) {
+            bd_list_roots_left_out(cat, 0, collect_left, &g_left, NULL);
+            bd_list_sources(cat, status_left_out, NULL);
         }
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }

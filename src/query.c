@@ -183,6 +183,10 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.files_backed_up = sqlite3_column_int64(q, 11);
         info.files_gone = sqlite3_column_int64(q, 12);
         info.wait_for_disk = sqlite3_column_int(q, 13);
+        if (info.missing && info.wait_for_disk && info.path) {
+            bd_stat_t st;
+            info.disk_there = !(bd_stat(info.path, &st) == 0 && st.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
+        }
         info.stopped_ms = sqlite3_column_int64(q, 16);
         char *all = NULL, *plugged = NULL;
         drives_under(dq, info.source_id, "", 0, &all, &plugged);

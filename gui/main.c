@@ -8092,7 +8092,8 @@ static void rebuild_tree(void)
             r->name = widen(l.names[i]);
             r->missing = l.items[i].missing;
             r->emptied = l.items[i].missing && l.items[i].files_gone > 0;
-            r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone;
+            /* Not waiting when its disk is there: renamed or moved (U205). */
+            r->waiting = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].files_gone && !l.items[i].disk_there;
             r->inactive = !l.items[i].active;
             r->size = l.items[i].bytes_total;
             r->files_total = l.items[i].files_total;
@@ -8120,11 +8121,14 @@ static void rebuild_tree(void)
         wchar_t *wp = widen(l.paths[i]);
         wchar_t bytes[64], share[MAX_PATH * 2 + 16];
         format_bytes(l.items[i].bytes_total, bytes, 64);
-        int on_net = l.items[i].missing && l.items[i].wait_for_disk && wp && network_place(wp, share, COUNT_OF(share));
+        int waits = l.items[i].missing && l.items[i].wait_for_disk && !l.items[i].disk_there;
+        int on_net = waits && wp && network_place(wp, share, COUNT_OF(share));
         swprintf(text, COUNT_OF(text), L"%ls   %ls   [%ls]%ls", counts, bytes, wp,
                  l.items[i].missing && l.items[i].files_gone > 0 ? T(L"   - its folder holds other files, or none")
                  : on_net ? T(L"   - waits until its network share can be reached")
-                 : l.items[i].missing && l.items[i].wait_for_disk ? T(L"   - waits for its disk to be plugged in")
+                 : waits ? T(L"   - waits for its disk to be plugged in")
+                 : l.items[i].missing && l.items[i].disk_there
+                     ? T(L"   - not found, though its disk or share is there: renamed or moved?")
                  : l.items[i].missing ? T(L"   - not found: unplugged, moved or renamed?")
                  : !l.items[i].active ? T(L"   - no longer backed up") : L"");
         add_marks(text, COUNT_OF(text), l.items[i].source_id, "", 1);
@@ -8885,6 +8889,7 @@ typedef struct figures {
     int n_waiting;                     /* of those, roots waiting for their disk (not in missing_id) */
     int64_t missing_id[4];
     int64_t missing_gone[4];           /* the folder is there, but this many of its files are not */
+    int missing_disk_there[4];         /* set to wait, but its disk or share is there (U205) */
     wchar_t missing_name[4][200];
     wchar_t missing_path[4][600];      /* its folder: looked for again when a disk is plugged in (U191) */
     int64_t last_scan_ms;
@@ -8895,6 +8900,8 @@ typedef struct figures {
      * back (bd_risk_roots_away); the first such root, its path and why. */
     int64_t away_files;
     int away_roots, away_why;
+    int64_t away_id;
+    int away_disk_there; /* away_why BD_ROOT_NOT_FOUND for a root set to wait: its disk is there (U205) */
     wchar_t away_name[200], away_path[400];
     int keyless; /* a passphrase and no recovery key: encrypted copies have only the passphrase */
     int file_enc; /* the database file itself is encrypted */
@@ -8941,6 +8948,7 @@ static int fig_away_cb(void *ctx, const bd_root_left_out *r, int64_t files, int6
         swprintf(f->away_name, 200, L"%ls", w ? w : L"");
         swprintf(f->away_path, 400, L"%ls", p ? p : L"");
         f->away_why = (int)r->why;
+        f->away_id = r->source_id;
         free(w);
         free(p);
     }
@@ -8963,12 +8971,14 @@ static int fig_source_cb(void *ctx, const bd_source_info *s)
         free(p);
     }
     if (back) {
-    } else if (s->missing && s->wait_for_disk && !s->files_gone) f->n_waiting++;
+    } else if (s->missing && s->wait_for_disk && !s->files_gone && !s->disk_there) f->n_waiting++;
     else if (s->missing) {
+        if (s->disk_there && s->source_id == f->away_id) f->away_disk_there = 1;
         if (f->n_missing < 4) {
             wchar_t *w = widen(s->name ? s->name : "");
             f->missing_id[f->n_missing] = s->source_id;
             f->missing_gone[f->n_missing] = s->files_gone;
+            f->missing_disk_there[f->n_missing] = s->disk_there;
             swprintf(f->missing_name[f->n_missing], 200, L"%ls", w ? w : L"");
             free(w);
             w = widen(s->path ? s->path : "");
@@ -11158,8 +11168,11 @@ static void update_drives_label(void)
             }
             swprintf(w->title, 200, T(L"%ls cannot be found"), g_figs->missing_name[i]);
             swprintf(w->text, 900, L"%ls",
-                     T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
-                       L"it from your backup drives."));
+                     g_figs->missing_disk_there[i]
+                         ? T(L"It waits for its disk, but the disk or share it is on is there: its folder, or one above it, was "
+                             L"renamed or moved, and its new files are not backed up. Say where it is now.")
+                         : T(L"The last scan could not find this backup root, so its files are not marked deleted. Say where it is now, or restore "
+                             L"it from your backup drives."));
             warn_button(w, 0, WA_RELOCATE, g_figs->missing_id[i], L"%ls", T(L"Where is it now?..."));
             warn_button(w, 1, WA_RESTORE_ROOT, g_figs->missing_id[i], L"%ls", T(L"Restore it..."));
         }
@@ -26375,6 +26388,11 @@ static void header_refresh(void)
                 else if (f->away_why == BD_ROOT_NOT_SCANNED)
                     swprintf(g_verdict_sub, 600, T(L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
                              f->away_path);
+                else if (f->away_disk_there)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "
+                               L"folder above it, was renamed or moved. Say where it is now with Change where a backup root is."),
+                             f->away_name, f->away_path);
                 else
                     swprintf(g_verdict_sub, 600,
                              T(L"They are in %ls (%ls), which cannot be found: no drive can take them until then. Plug in "

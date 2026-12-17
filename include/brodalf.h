@@ -1971,6 +1971,10 @@ typedef struct {
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;
+    /* wait_for_disk and missing, but the disk or share it is on is there:
+     * its folder was renamed or moved, so it does not wait and the user is
+     * asked where it is now (U205). */
+    int disk_there;
     /* Not active: when it was stopped; 0 if that is not known (stopped
      * before 0.24.0) (critique 0.23.0, U148). */
     int64_t stopped_ms;

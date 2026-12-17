@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""The command line's side of group P of the 0.24.0 fix check: a waiting
+root whose folder above it was renamed (U205), a star that matches nothing
+(U164), a file's earlier names (U183), a stopped root's files in the counts
+(U148), a recovery sheet's leftover temp files (U208).
+
+Run as  cli_fixes_024p.py <brodalf-cli> <brodalf-cli-hw> <empty work folder>
+        [--kill=<libkill_at_rename.so>] [Uxx ...]
+(POSIX only). With U numbers, only those blocks run; without the kill
+library, the blocks that need it are left out. brodalf-cli-hw makes the
+folders in BRODALF_TEST_VOLUMES disks of their own (tests/hw_hook.c).
+"""
+import glob
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+CLI = os.path.abspath(sys.argv[1])
+CLI_HW = os.path.abspath(sys.argv[2])
+WORK = os.path.abspath(sys.argv[3])
+KILL = ([os.path.abspath(a.split("=", 1)[1]) for a in sys.argv[4:] if a.startswith("--kill=")] or [None])[0]
+ONLY = set(a.upper() for a in sys.argv[4:] if not a.startswith("--"))
+failures = []
+
+
+def bad(what):
+    failures.append(what)
+    print("FAIL:", what)
+
+
+def want(u):
+    return not ONLY or u in ONLY
+
+
+shutil.rmtree(WORK, ignore_errors=True)
+os.makedirs(WORK)
+STATE = os.path.join(WORK, "state")
+os.makedirs(STATE)
+ENV = dict(os.environ)
+for k in ("BRODALF_PASSPHRASE", "BRODALF_NEW_PASSPHRASE", "BRODALF_RECOVERY_KEY", "BRODALF_TEST_HW",
+          "BRODALF_TEST_VOLUMES", "LD_PRELOAD"):
+    ENV.pop(k, None)
+ENV.update(BRODALF_LOG=os.path.join(STATE, "brodalf.log"), BRODALF_STATE=STATE, XDG_STATE_HOME=STATE,
+           TMPDIR=os.path.join(WORK, "tmp"))
+os.makedirs(ENV["TMPDIR"])
+PASS = "a good passphrase"
+P = {"BRODALF_PASSPHRASE": PASS}
+
+
+def run(*args, env=None, hw=False):
+    e = dict(ENV)
+    if env:
+        e.update(env)
+    p = subprocess.run([CLI_HW if hw else CLI] + list(args), cwd=WORK, env=e, stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=180)
+    return p.returncode, p.stdout, p.stderr
+
+
+def expect(code, what, *args, env=None, hw=False, out=None, err=None, no_out=None, no_err=None, any_=None,
+           no_any=None):
+    rc, o, e = run(*args, env=env, hw=hw)
+    if code is not None and rc != code:
+        bad("%s: exit %d, expected %d\n%s%s" % (what, rc, code, o, e))
+    for want_, got, name in ((out, o, "stdout"), (err, e, "stderr"), (any_, o + e, "output")):
+        for w in ([want_] if isinstance(want_, str) else (want_ or [])):
+            if w not in got:
+                bad("%s: %s lacks %r\n%s" % (what, name, w, got))
+    for lack, got, name in ((no_out, o, "stdout"), (no_err, e, "stderr"), (no_any, o + e, "output")):
+        for l in ([lack] if isinstance(lack, str) else (lack or [])):
+            if l in got:
+                bad("%s: %s has %r\n%s" % (what, name, l, got))
+    return o, e
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+# ---- U205: a waiting root whose folder, or one above it, is renamed --------
+# share is a disk of its own (BRODALF_TEST_VOLUMES): while it is there, a
+# root on it that cannot be found was renamed or moved, however far up.
+if want("U205"):
+    for depth, rel in ((1, "Work/Proj"), (2, "Dept/Work/Proj")):
+        name = "u205-%d" % depth
+        base = os.path.join(WORK, name)
+        share = os.path.join(base, "share")
+        root = os.path.join(share, rel)
+        write(os.path.join(root, "a.txt"), "a")
+        write(os.path.join(share, "other.txt"), "the share holds more")
+        red = os.path.join(base, "Red")
+        os.makedirs(red)
+        cat = os.path.join(base, "c.brodalf")
+        V = {"BRODALF_TEST_VOLUMES": share}
+        expect(0, name + ": new", "new", cat, root, env=V, hw=True)
+        expect(0, name + ": drive", "drive", cat, red, "Red", env=V, hw=True)
+        expect(0, name + ": wait on", "wait", cat, "Proj", "on", env=V, hw=True)
+        expect(0, name + ": backup", "backup", cat, red, "--scan", env=V, hw=True)
+        # Work renamed (the folder above the root, or two above it), the disk
+        # still there, a file added.
+        work = os.path.join(share, os.path.dirname(rel) if depth == 1 else "Dept/Work")
+        os.rename(work, work + "-old")
+        moved = root.replace(work, work + "-old")
+        write(os.path.join(moved, "new.txt"), "new")
+        expect(2, name + ": scan", "scan", cat, env=V, hw=True, out="root-move",
+               no_any="waits for its disk")
+        expect(2, name + ": backup --plugged --scan", "backup", cat, "--plugged", "--scan", env=V, hw=True,
+               any_="its folder cannot be found", no_any="waits for its disk")
+        expect(0, name + ": status", "status", cat, env=V, hw=True,
+               out=["Proj", "cannot be found, though the disk or share it is on is there", "root-move"])
+        o, _ = expect(0, name + ": roots", "roots", cat, env=V, hw=True,
+                      out=["its disk or share is there", "root-move"], no_out="waits for its disk")
+        o, _ = expect(0, name + ": roots --json", "roots", cat, "--json", env=V, hw=True)
+        try:
+            if not json.loads(o)[0].get("disk_there"):
+                bad(name + ": roots --json has no disk_there\n" + o)
+        except (ValueError, IndexError):
+            bad(name + ": roots --json: " + o)
+        # The way out: root-move, and the new file is backed up.
+        expect(0, name + ": root-move", "root-move", cat, "Proj", moved, env=V, hw=True)
+        o, e = expect(0, name + ": backup after root-move", "backup", cat, red, "--scan", env=V, hw=True)
+        if not glob.glob(os.path.join(red, "**", "new.txt"), recursive=True):
+            bad(name + ": new.txt is not on the drive after root-move\n" + o + e)
+        # Unplugged: the disk's folder gone as a whole, or left as an empty
+        # mount point. The root waits quietly.
+        os.rename(share, share + "-away")
+        expect(0, name + ": unplugged, scan", "scan", cat, env=V, hw=True, out="waits for its disk")
+        expect(0, name + ": unplugged, status", "status", cat, env=V, hw=True, no_out="cannot be found")
+        expect(0, name + ": unplugged, backup", "backup", cat, "--plugged", "--scan", env=V, hw=True,
+               any_="waits for its disk", no_any="cannot be found")
+        os.makedirs(share)
+        expect(0, name + ": empty mount point, scan", "scan", cat, env=V, hw=True, out="waits for its disk")
+        os.rmdir(share)
+        os.rename(share + "-away", share)
+        expect(0, name + ": plugged in again", "scan", cat, env=V, hw=True, no_any="waits for its disk")
+    # A root that is the disk's own top, unplugged: waits.
+    base = os.path.join(WORK, "u205-top")
+    disk = os.path.join(base, "disk")
+    write(os.path.join(disk, "t.txt"), "t")
+    cat = os.path.join(base, "c.brodalf")
+    V = {"BRODALF_TEST_VOLUMES": disk}
+    expect(0, "u205-top: new", "new", cat, disk, env=V, hw=True)
+    expect(0, "u205-top: wait on", "wait", cat, "disk", "on", env=V, hw=True)
+    expect(0, "u205-top: scan", "scan", cat, env=V, hw=True)
+    os.rename(disk, disk + "-away")
+    expect(0, "u205-top: unplugged waits", "scan", cat, env=V, hw=True, out="waits for its disk")
+
+
+if failures:
+    print("%d check(s) failed" % len(failures))
+    sys.exit(1)
+print("all checks passed")

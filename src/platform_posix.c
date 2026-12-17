@@ -139,6 +139,54 @@ char *bd_full_path(const char *path)
 
 char *bd_real_path(const char *path) { return path ? realpath(path, NULL) : NULL; }
 
+static char *parent_of(const char *path);
+
+int bd_volume_top(const char *path, char **top, int *detachable)
+{
+    *top = NULL;
+    *detachable = 0;
+    char *cur = path ? realpath(path, NULL) : NULL;
+    struct stat sb;
+    if (!cur || stat(cur, &sb) != 0) {
+        free(cur);
+        return -1;
+    }
+    /* Up while the folder above is on the same device. */
+    while (strcmp(cur, "/") != 0) {
+        char *up = parent_of(cur);
+        struct stat ub;
+        if (!up || stat(up, &ub) != 0 || ub.st_dev != sb.st_dev) {
+            free(up);
+            break;
+        }
+        free(cur);
+        cur = up;
+    }
+    static const char *const places[] = {"/media/", "/run/media/", "/mnt/", "/Volumes/"};
+    for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); i++)
+        if (strncmp(cur, places[i], strlen(places[i])) == 0 && cur[strlen(places[i])]) *detachable = 1;
+#ifdef __linux__
+    struct statfs sf;
+    if (!*detachable && statfs(cur, &sf) == 0) {
+        static const unsigned long net[] = {
+            0x6969ul,     /* NFS */
+            0x517Bul,     /* SMB */
+            0xFF534D42ul, /* CIFS */
+            0xFE534D42ul, /* SMB2 */
+            0x65735546ul, /* FUSE: sshfs, ntfs-3g on a USB disk, ... */
+            0x01021997ul, /* 9P: WSL's Windows drives, shares into a VM */
+            0x5346414Ful, /* AFS */
+            0x00C36400ul, /* Ceph */
+            0x73757245ul, /* Coda */
+        };
+        for (size_t i = 0; i < sizeof(net) / sizeof(net[0]); i++)
+            if ((unsigned long)sf.f_type == net[i]) *detachable = 1;
+    }
+#endif
+    *top = cur;
+    return 0;
+}
+
 int bd_stat(const char *path, bd_stat_t *st)
 {
     return bd_stat_ex(path, st) == 0 ? 0 : -1;

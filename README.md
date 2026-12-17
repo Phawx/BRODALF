@@ -22,7 +22,17 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.24.0** (2026-12-17) fixes what one full review pass of
+Version **0.25.0** (2026-12-17) fixes the 50 findings that a check of
+0.24.0's fixes found had held only in part or not at all: every per-path
+setting follows a `root-move` and a renamed left-out file stays left out;
+a file keeps its earlier names; two volumes of a disk with no serial are
+told apart by their parent disk; a database copy cut short stays named
+with its drive; `restore --before` brings back deleted files too, and
+`restore --changed` passes over an earlier burst; and the window keeps
+its lists' rows in German and Spanish. None of it has been tried on a
+real Windows PC yet.
+
+0.24.0 (2026-12-17) fixes what one full review pass of
 0.23.0 found (235 findings: 233 fixed, 2 as far as the owner
 decided): a drive is
 told apart by its disk too, so a wiped disk, a clone or a drive at
@@ -1599,6 +1609,19 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.25.0 (2026-12-17): the fixes for the 50 findings of the 0.24.0 fix
+  check (48 partly held, U189 and U210 not fixed; U166 needs a real
+  Windows PC and U175 stays as the owner decided). Root-move rebasing of
+  skip lines and marks (scan.c root_shift, rebase_marks; settings
+  root_moved.<id>, skip_there.<id>); earlier names kept in node_names
+  (first and latest 31); nodes.gone_ms for `restore --before`; parent-disk
+  tags (drive_hw.c bd_drive_hw_read_dev, "blk:<disk>@<volume>"); cut
+  database copies kept per drive (bd_media_note_cut_copies, job detail
+  "list <revision>"); recovery-sheets.txt in the state folder. Tests:
+  cli_fixes_024h1, h2, p, d, fg, abi and gui_text_024*, with the hooks
+  tests/hw_hook.c (BRODALF_TEST_SYSFS, SYSDEV), fail_io.c (SLOW_AT_OPEN)
+  and kill_at_rename.c. 0.24.0's command line was seen scanning, backing
+  up, searching and restoring a database 0.25.0 had used.
 - v0.24.0 (2026-12-17): the fixes from one full review pass of 0.23.0
   (five rounds, 235 findings in families A to M: 233 fixed, U142 and
   U175 as far as the owner decided). Drive identity by disk tag

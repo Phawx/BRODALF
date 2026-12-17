@@ -1,68 +1,64 @@
-Run the installer (`brodalf-v0.24.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
+Run the installer (`brodalf-v0.25.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
-**Nothing new in this build has been tried on a real Windows PC or on real USB drives yet.** It was built and tested on Linux and by Windows CI, where a test run drives the window app as a person would. Many window-app changes were checked only by building them or by running the app under Wine. Please try it on a test folder first.
+**Nothing new in this build has been tried on a real Windows PC or on real USB drives yet.** It was built and tested on Linux and by Windows CI, where a test run drives the window app as a person would. The window-app changes in this build were checked by building them, by tests that read the app's source and by that CI run, not under Wine. Please try it on a test folder first.
 
-This build fixes what one full review pass of 0.23.0 found: 235 findings, of which 233 are fixed in full and 2 are fixed as far as the owner decided (listed at the end). Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files and BRODALF's own half-written files, and the only thing ever moved is a damaged copy, set aside whole; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
-
-**Drives: which drive is which**
-- A drive is told apart by its disk as well as its volume, so a wiped or re-formatted disk, a clone plugged in beside the drive, a drive found at another folder and a setup that was cut short are each named and handled, and nothing is changed until it is clear which drive it is. `--wiped` is refused while the drive's ID file or its copies are still on the disk.
-- A folder cannot be a backup root if it is, holds or sits inside a backup drive or an extra place, and a drive cannot sit inside BRODALF's own folder on another drive.
-- Letters compare equal however they are stored (Latin, Greek, Cyrillic, Korean and other scripts), in drive names, file lookups and skip rules.
-- The drive test is not offered on the disk that holds your files or on a RAM disk (`drive-test ... --anyway` runs it all the same), and a drive that takes no test data is reported as read-only or write-protected, not as failed.
-
-**Counting copies and room**
-- A copy on a drive that sits on the same disk as a file's backup root does not count for that file, root by root.
-- `need`, `preview`, `pending` and the window's best-drive button weigh each drive in the order a backup fills it, read its free space at the time, never pick a RAM disk, and say when nothing fits because the room left is too small for any file.
-- An extra place no longer keeps the `reserve_mb` setting free; it keeps room only for BRODALF's own files there. A database copy is not written past a place's size limit, and starred files that do not fit a place are said not to.
-- Files the scan could not read (in use, or no permission) count as never backed up, and `backup` and `pending` list them.
-- A drive that failed its drive test is left out of a backup with its reason, and the other drives are still backed up.
-- `pending` marks each file the next backup will not copy (too big for any drive, or over a place's limit).
+This build fixes the 50 findings that a check of 0.24.0's fixes found had held only in part (48) or not at all (2). Each fix has a test that fails on 0.24.0. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files and BRODALF's own half-written files, and the only thing ever moved is a damaged copy, set aside whole; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
 
 **Moves, renames and per-folder settings**
-- A star, an encrypted folder or a skip rule moves with its files when they move. A file that turned into a folder, a root that turned into a link and a root whose disk is there but whose folder is gone are each reported, with nothing marked deleted.
-- `versions`, `search` and `restore --path` find a file by the name it had before its last move, and show when it moved. A stopped root shows when it was stopped.
-- A file renamed since the last backup restores from a copy of the same contents.
-- Adding a folder inside, or holding, a stopped backup root is refused.
+- After `root-move` one folder up or down, every per-path setting follows the files: skip lines at the root's top, lines for a folder that holds only left-out files, stars and encrypted folders. What falls outside the new root is set aside, said, and comes back if the root is moved back.
+- A left-out file or folder renamed, or a folder above it that holds only left-out files, stays left out, or the scan says so. A renamed folder of empty files is one move, whatever order the scan meets them in.
+- A path that changed kind (file to folder) does not count toward the emptied-root guard.
+- A file keeps its earlier names (its first one and the latest 31), so `versions`, `search` and `restore --path` find it after more than one move.
+- A root whose folder, or a folder above it, was renamed on a disk that is there is named with `root-move`, instead of waiting for the disk.
+- A star that matches nothing is named in `places`, in the backup to a place (exit 2) and in the window app.
+- A file left out by a skip rule is shown as left out, not deleted, in the Files tab too.
 
-**Cut-short jobs and failed writes**
-- A save that fails says why (disk full, read-only, no permission). A database whose folder cannot be written opens read-only.
-- Ctrl+C or an unplugged drive during a backup, check, verify or restore gives counts per drive, and the next command says the job was cut short. A backup short of room removes BRODALF's own half-written files and reads the room again.
-- A restore into very deep folders on Windows now confirms its writes.
-
-**Encryption and the recovery key**
-- Saving a recovery sheet never replaces a file already there. A recovery key whose making was cut off is made again, and the sheet says so.
-- A check that cannot read encrypted copies, as no passphrase was given, is recorded as such and exits 2.
-- After a new passphrase, the drives plugged in get a database copy under it, and the window names the drives that were not plugged in.
+**Drives and the database copy**
+- `recover` takes the later-saved line of a database and names the other one, also when the only drive plugged in holds an encrypted copy.
+- Two volumes of one disk that names no model or serial are told apart by their parent disk, also under LVM, LUKS and RAID.
+- A database copy, or its list of newest copies, cut short stays named with that drive until a backup to it, also after other changing commands.
+- `recover` stops at once when the folder it recovers into has no room.
+- A backup makes its lists on the drive when the temporary folder has no room.
+- A drive's folder renamed by hand, under any name, is read for its real database ID and is not taken for another database or a wiped drive; `need` names a plugged-in drive with a damaged ID file as plugged in, with the fix.
+- A drive or extra place cannot be another drive's BRODALF folder itself.
+- A drive plugged in at two folders names the folder it was on before as seen first.
+- A drive that failed its drive test is marked in `deleted` and in the window app.
 
 **Restore**
-- Restore writes nothing through a link or junction inside the folder chosen.
-- Files with no good copy left are counted apart from files never backed up. Restore names a drive with a good older version. A database made by 0.22.0 learns from a drive's database copies which version was current last.
-- The tree and search count only the version a restore would give.
-- A file the disk did not confirm after a restore is said to be back but not confirmed.
-- Put the good copy back keeps the damaged file beside it as "name (damaged YYYY-MM-DD).ext".
-- After many files changed at once, `restore --changed` and `restore --before "YYYY-MM-DD HH:MM"` bring back what was there before, and the window's warning opens a review of the changed files.
-- A deleted file no drive ever held is left out of `restore --deleted`.
-- Deleted files has a Back it up again button that takes away the skip rule that left a file out.
+- `restore --before` brings back the files deleted in the change too.
+- `restore --changed` takes a file back past an earlier, smaller burst of the same change, keeps what that burst wrote as an older version, and says so.
+- Which earlier version was current last no longer depends on which drive is plugged in first.
+- A restore into a link that leads into a backup root or a drive warns as a restore into the root does.
+- A file only on a drive marked broken reads the same in `restore`, `tree` and `deleted`; a damaged newest copy is told apart from one never backed up.
+- `recover` says to check each drive also when it opens the newest copy.
+- A folder where a restored file must go is named as a folder.
+
+**Cut-short jobs and failed writes**
+- A check cut short by an unplug says to run the check again.
+- A database file that will not be replaced is said with its cause, with no error report.
+- A root left as an empty folder by an unplug is said once, as a gone root.
+- `preview`, the Back up menu and the cards count the room half-written files take.
+- The backup's progress leaves out files that fit no drive, also with several drives, and Stop says what is not copied yet.
+- A recovery sheet's leftover temporary file goes once a sheet with that key is saved under any name, and is never backed up. The first encrypted drive or extra place asks for the recovery sheet once it is set up, so the sheet lists it.
 
 **The window**
-- Drive cards, tooltips and the Local backups list say when a drive's copies do not count and why (same disk, failed or waiting drive test, failing health, read-only, full), and a backup that left drives out ends in amber naming them.
-- The verdict names a root that waits, is held, was not scanned or was not found, with Scan now.
-- The Files tab shows more rows at the smallest window size; menus grey out what a lost or broken drive cannot do; renaming a drive to another drive's name says so and keeps the dialog open; Save and scan with no edit does nothing.
-- Lists on Starred files, Encryption and Restore keep three rows at the smallest window size (now 730 pixels high, or the screen's height if smaller); long texts fold, with a tooltip.
-- Buttons and labels fit their German and Spanish text.
-- Several roots on one unplugged disk are asked about in one dialog, and "cannot be found" goes as soon as the disk is plugged in.
-- The summary and log count files the scan could not read; a place limit below what it uses is said; Damaged files and place details speak of an extra place in its own words.
-- READ ME.txt and the recovery sheet follow the window app's language.
-- Many texts, plurals and German and Spanish labels are fixed.
+- The window's least height is what the tabs' lists need in the language shown, so German and Spanish keep three rows.
+- The recovery sheet's Save dialog opens outside every backup root, also when Documents is one.
+- With no database open, View's tab items are greyed and Ctrl+Tab and Ctrl+1 to 6 do nothing.
+- Every count has its own singular and plural; an extra place is not called a drive; the German extra-place label and the "Same disk as" chip fit.
+- The Back up menu and Next backup tab do not call a drive up to date while a root waits for its disk, and say why nothing goes to an extra place; an extra place where no starred file fits gets no database copy.
+- The header, `status` and `need` name a stopped root's files where the counts leave them out.
 
-**Changes for scripts:** `export` needs `--replace` to write over a file; `sheet` takes `--yes`; `check` and `verify` exit 2 when encrypted copies were left unread; `preview`, `need`, `at-risk` and `restore-plan` exit 1 on a wrong `BRODALF_PASSPHRASE`; `scan` and `backup` exit 2 when files could not be read or a star or encryption setting was lost; `backup --plugged` exits 2 for a BRODALF folder it cannot tell which drive it is; `target` takes one number (places always equal copies); a place limit of 0 is refused; new `restore --changed`, `restore --before`, `drive-test --anyway`; scan JSON has `settings_moved` and `settings_lost`; restore JSON has `files_no_good_copy`; search JSON has `older_version_on`.
+**Hints that run as printed:** a typed drive name holding `"`, `` ` `` or `$` gets no command, only the reason; `passphrase --recovery-key` no longer prints a hint to run itself; on Windows a drive root is quoted so cmd takes it; `compress`, `wait` and `encrypt-database` name a wrong word where on or off goes; `deleted-ack` of a folder marks each deleted file under it.
 
-**Left as decided:** the mass-change warning still counts a newly left-out file among the deleted ones, and a full-copy bar is still one full copy that may be spread over several drives.
+**Changes for scripts:** a backup to an extra place exits 2 when a star matches nothing (`stars_lost` in `places --json`); `need --json` has `drives_copy_behind`; search JSON has `left_out`.
 
-German and Spanish for the new texts are machine-translated and have not been checked by a speaker; some button labels may not fit.
+**Known limits:** a file left out by a skip line and renamed before any scan has seen it is warned about (exit 2) but still backed up; a drive on the same disk as your files, when that disk names no model or serial, is not yet told apart on macOS or when its disk cannot be read.
 
-0.24.0 opens databases made by 0.23.0 and older. It adds a few columns, which 0.23.0 ignores: on Linux, 0.23.0's command line was seen scanning, checking, setting up a drive and backing up a database 0.24.0 made, and both 0.23.0 and 0.24.0 then restoring every file as it was.
+German and Spanish for the new texts are machine-translated and have not been checked by a speaker.
+
+0.25.0 opens databases made by 0.24.0 and older. It adds a column, a table and a few settings, which 0.24.0 ignores: on Linux, 0.24.0's command line was seen scanning, backing up, searching and restoring a database 0.25.0 had used, and 0.25.0 then going on with it.
 
 `brodalf-cli.exe` is the command-line version; run it with no arguments for its main commands, or `brodalf-cli help` for all of them.

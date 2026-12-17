@@ -370,6 +370,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_critique_022d
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_022d.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-022d)
+            # Family C of the 0.23.0 full pass: paths that change and the
+            # settings tied to a path.
+            add_test(NAME cli_critique_023c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_critique_023c.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-critique-023c)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

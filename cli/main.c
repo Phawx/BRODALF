@@ -5556,6 +5556,8 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         j_int("roots_stopped", st.roots_stopped);
         j_int("files_cloud_changed", st.files_cloud_changed);
         j_int("links_not_followed", st.links_not_followed);
+        j_int("settings_moved", st.marks_moved);
+        j_int("settings_lost", st.marks_lost);
         j_int("files_encrypted_by_windows", efs);
         j_int("files_encrypted_by_windows_not_by_brodalf", efs_plain);
         j_bool("mass_change", mass);
@@ -5698,7 +5700,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     /* Also 2: cloud files changed elsewhere and links not followed
      * leave files the scan could not bring in for backup. */
     if (st.errors || st.files_in_use || st.roots_missing - st.roots_waiting > 0 || dc.shown || st.files_cloud_changed ||
-        st.links_not_followed)
+        st.links_not_followed || st.marks_lost)
         *problems = 1;
     return -1;
 }

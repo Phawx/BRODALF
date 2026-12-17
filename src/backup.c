@@ -1740,6 +1740,17 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
     return n < 0 ? bd_fail_db(cat, "list the backup roots left out") : BD_OK;
 }
 
+/* SQL: copy c of node n's version is not enough on its drive: it is plain,
+ * and n is in a folder that was already set to be encrypted when c was
+ * written (moved into it since: U203). The next backup to that drive
+ * writes an encrypted copy, which takes the plain one's place in the
+ * catalog; the plain file stays on the drive. Plain copies made before the
+ * folder was set stay as they are. */
+#define SQL_PLAIN_NOT_ENOUGH(c, n)                                                                       \
+    "(" c ".encrypted=0 AND EXISTS(SELECT 1 FROM encrypt_paths ek WHERE ek.source_id=" n ".source_id"     \
+    " AND (ek.rel_path='' OR ek.rel_path=" n ".rel_path OR substr(" n ".rel_path,1,length(ek.rel_path)+1)=ek.rel_path||'/')" \
+    " AND ek.added_ms<=" c ".written_ms))"
+
 /* The files a backup to one drive copies (nodes n, their current versions
  * v): no good copy on this drive (?1), and for an extra place only starred
  * files. ?2 backup root (0: all), ?3 after this node id. Roots no longer
@@ -1747,7 +1758,8 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
 #define TODO_WHERE                                                                                      \
     " n.is_dir=0 AND n.deleted=0 AND (?2=0 OR n.source_id=?2) AND n.id>?3 AND " BD_SQL_ACTIVE("n")      \
     " AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=n.source_id)"                       \
-    " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')" \
+    " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'"     \
+    "  AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") ")"                                                      \
     " AND (NOT EXISTS(SELECT 1 FROM media sm WHERE sm.id=?1 AND sm.secondary<>0) OR " BD_SQL_MARKED("stars", "n") ")"
 
 /* The same for the drives in temp.bk_dests: what at least one of them
@@ -1756,7 +1768,8 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
     " n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n")                  \
     " AND NOT EXISTS(SELECT 1 FROM temp.bk_out lo WHERE lo.source_id=n.source_id)"                       \
     " AND EXISTS(SELECT 1 FROM temp.bk_dests d WHERE (d.secondary=0 OR " BD_SQL_MARKED("stars", "n") ")" \
-    "  AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=d.media_id AND c.state='ok'))"
+    "  AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=d.media_id AND c.state='ok'" \
+    "   AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") "))"
 
 int64_t bd_reserve_bytes(bd_catalog *cat)
 {
@@ -2099,7 +2112,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                                " WHERE n.is_dir=0 AND n.deleted=0 AND (?1=0 OR n.source_id=?1) AND " BD_SQL_ACTIVE("n")
                                " AND NOT EXISTS(SELECT 1 FROM temp.bk_out lo WHERE lo.source_id=n.source_id)"
                                " AND (d.secondary=0 OR " BD_SQL_MARKED("stars", "n") ")"
-                               " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=d.media_id AND c.state='ok')"
+                               " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=d.media_id AND c.state='ok'"
+                               " AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") ")"
                                " AND " BD_SQL_MARKED("encrypt_paths", "n") " GROUP BY d.media_id",
                                -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, source_id);

@@ -3074,11 +3074,432 @@ static void count_same_contents(bd_catalog *cat, bd_scan_stats *stats)
     sqlite3_finalize(q);
 }
 
+/* ---- Settings that follow a moved folder -----------------------------------
+ *
+ * A star, a folder set to be encrypted and a line of a root's own skip list
+ * name a path. When the folder at that path was renamed or moved (to
+ * another root too: a root pointed one folder up or down, or a folder moved
+ * to another disk and added as a root of its own), the setting goes where
+ * its files went, so the files keep going encrypted, to the extra places,
+ * or not at all (U154, U164, U197, U198, U202). The new place of a folder
+ * is worked out from the files moved out of it in this scan: every one of
+ * them must have gone to the same new folder, under the same path inside
+ * it, and nothing may be left at the old place. */
+typedef struct { int64_t fs, ts; char *fr, *tr; int enc; } mv_pair;
+typedef struct { mv_pair *v; size_t n, cap; } mv_pairs;
+
+static void pairs_add(mv_pairs *l, int64_t fs, const char *fr, int64_t ts, const char *tr)
+{
+    if (!fr || !tr) return;
+    if (l->n == l->cap) {
+        size_t nc = l->cap ? l->cap * 2 : 64;
+        mv_pair *nv = realloc(l->v, nc * sizeof(*nv));
+        if (!nv) return;
+        l->v = nv;
+        l->cap = nc;
+    }
+    mv_pair *p = &l->v[l->n];
+    p->fs = fs;
+    p->ts = ts;
+    p->fr = bd_strdup(fr);
+    p->tr = bd_strdup(tr);
+    p->enc = 0;
+    if (!p->fr || !p->tr) { free(p->fr); free(p->tr); return; }
+    l->n++;
+}
+
+static void pairs_free(mv_pairs *l)
+{
+    for (size_t i = 0; i < l->n; i++) {
+        free(l->v[i].fr);
+        free(l->v[i].tr);
+    }
+    free(l->v);
+    memset(l, 0, sizeof(*l));
+}
+
+/* Where folder g of root src went: 1 with *to_src and *to (malloc'd, ""
+ * for the top of a root) when every pair moved out of it went to one new
+ * folder; 0 when none did, or they went to different places, or nowhere
+ * new. */
+static int folder_went(const mv_pairs *l, int64_t src, const char *g, int64_t *to_src, char **to)
+{
+    size_t gl = strlen(g);
+    int found = 0;
+    int64_t ts = 0;
+    const char *t = NULL;
+    size_t tl = 0;
+    for (size_t i = 0; i < l->n; i++) {
+        const mv_pair *p = &l->v[i];
+        if (p->fs != src || strncmp(p->fr, g, gl) != 0 || p->fr[gl] != '/') continue;
+        const char *rest = p->fr + gl + 1;
+        size_t rl = strlen(rest), pl = strlen(p->tr), cl;
+        if (pl == rl && strcmp(p->tr, rest) == 0) cl = 0;
+        else if (pl > rl && p->tr[pl - rl - 1] == '/' && strcmp(p->tr + pl - rl, rest) == 0) cl = pl - rl - 1;
+        else return 0; /* a file of it went somewhere else, or was renamed too */
+        if (!found) {
+            found = 1;
+            ts = p->ts;
+            t = p->tr;
+            tl = cl;
+        } else if (ts != p->ts || tl != cl || strncmp(t, p->tr, cl) != 0) {
+            return 0;
+        }
+    }
+    if (!found || (ts == src && tl == gl && strncmp(t, g, gl) == 0)) return 0;
+    char *out = bd_sprintf("%.*s", (int)tl, t);
+    if (!out) return 0;
+    *to_src = ts;
+    *to = out;
+    return 1;
+}
+
+/* 1 when nothing of root src is at rel, or in it, now. */
+static int nothing_at(bd_catalog *cat, int64_t src, const char *rel)
+{
+    sqlite3_stmt *q;
+    int any = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes WHERE source_id=?1 AND deleted=0 AND (rel_path=?2"
+                                    " OR (rel_path>?2||'/' AND rel_path<?2||'0')) LIMIT 1", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, src);
+    sqlite3_bind_text(q, 2, rel, -1, SQLITE_STATIC);
+    any = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return !any;
+}
+
+static char *root_name(bd_catalog *cat, int64_t src)
+{
+    sqlite3_stmt *q;
+    char *name = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT name FROM sources WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, src);
+        if (sqlite3_step(q) == SQLITE_ROW) name = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    return name ? name : bd_strdup("?");
+}
+
+/* "Root/path", or "Root" for the whole root. malloc'd. */
+static char *mark_name(bd_catalog *cat, int64_t src, const char *rel)
+{
+    char *root = root_name(cat, src);
+    char *out = root ? (rel && *rel ? bd_sprintf("%s/%s", root, rel) : bd_strdup(root)) : NULL;
+    free(root);
+    return out;
+}
+
+/* Files new in this scan whose contents are those of exactly one file
+ * marked deleted under folder g of root src, at any time: a folder moved
+ * away (left as a link, say) and added later as a root of its own. */
+static void pairs_from_deleted(bd_catalog *cat, int64_t src, const char *g, mv_pairs *out)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
+                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
+                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
+                           " WHERE o.source_id=?1 AND o.deleted=1 AND o.is_dir=0 AND o.rel_path>?2||'/' AND o.rel_path<?2||'0'"
+                           " AND n.deleted=0 AND n.is_dir=0",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, src);
+    sqlite3_bind_text(q, 2, g, -1, SQLITE_STATIC);
+    while (sqlite3_step(q) == SQLITE_ROW)
+        if (sqlite3_column_int(q, 3) == 1 && sqlite3_column_int(q, 4) == 1)
+            pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
+                      (const char *)sqlite3_column_text(q, 2));
+    sqlite3_finalize(q);
+}
+
+static int move_mark(bd_catalog *cat, const char *tbl, int64_t src, const char *rel, int64_t to_src, const char *to)
+{
+    char sql[256];
+    sqlite3_stmt *u;
+    snprintf(sql, sizeof(sql), "INSERT OR IGNORE INTO %s(source_id, rel_path, added_ms) SELECT ?3, ?4, added_ms FROM %s"
+                               " WHERE source_id=?1 AND rel_path=?2", tbl, tbl);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(u, 1, src);
+    sqlite3_bind_text(u, 2, rel, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(u, 3, to_src);
+    sqlite3_bind_text(u, 4, to, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(u);
+    sqlite3_finalize(u);
+    if (rc != SQLITE_DONE) return -1;
+    snprintf(sql, sizeof(sql), "DELETE FROM %s WHERE source_id=?1 AND rel_path=?2", tbl);
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) return -1;
+    sqlite3_bind_int64(u, 1, src);
+    sqlite3_bind_text(u, 2, rel, -1, SQLITE_STATIC);
+    rc = sqlite3_step(u);
+    sqlite3_finalize(u);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* Where names ignore case (Windows), a folder renamed only in its letter
+ * case keeps its node (scan_entry): its marks take the new spelling. */
+static char *same_but_case(bd_catalog *cat, int64_t src, const char *rel)
+{
+    char *key = bd_path_key(rel);
+    if (!key) return NULL;
+    sqlite3_stmt *q;
+    char *out = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT rel_path FROM nodes WHERE source_id=? AND rel_fold=? AND deleted=0 LIMIT 1", -1, &q,
+                           NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, src);
+        sqlite3_bind_text(q, 2, key, -1, SQLITE_STATIC);
+        if (sqlite3_step(q) == SQLITE_ROW) out = bd_strdup((const char *)sqlite3_column_text(q, 0));
+        sqlite3_finalize(q);
+    }
+    free(key);
+    return out;
+}
+
+static void follow_marks(bd_catalog *cat, const mv_pairs *pairs, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    static const char *const tbls[] = {"stars", "encrypt_paths"};
+    for (int t = 0; t < 2; t++) {
+        char sql[128];
+        snprintf(sql, sizeof(sql), "SELECT source_id, rel_path FROM %s WHERE rel_path<>''", tbls[t]);
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) continue;
+        mv_pairs marks = {NULL, 0, 0};
+        while (sqlite3_step(q) == SQLITE_ROW)
+            pairs_add(&marks, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), 0, "");
+        sqlite3_finalize(q);
+        for (size_t i = 0; i < marks.n; i++) {
+            int64_t src = marks.v[i].fs, to_src = src;
+            const char *rel = marks.v[i].fr;
+            if (!nothing_at(cat, src, rel)) continue;
+            char *to = same_but_case(cat, src, rel);
+            int went = to != NULL;
+            if (!went) went = folder_went(pairs, src, rel, &to_src, &to);
+            if (!went) {
+                mv_pairs old = {NULL, 0, 0};
+                pairs_from_deleted(cat, src, rel, &old);
+                went = folder_went(&old, src, rel, &to_src, &to);
+                pairs_free(&old);
+            }
+            if (!went) continue;
+            if (move_mark(cat, tbls[t], src, rel, to_src, to) == 0) {
+                char *a = mark_name(cat, src, rel), *b = mark_name(cat, to_src, to);
+                stats->marks_moved++;
+                if (t == 0) bd_logf(log, log_ctx, "the star on %s moved with its files to %s", a ? a : rel, b ? b : to);
+                else bd_logf(log, log_ctx, "%s moved, and is still encrypted where its files are now: %s", a ? a : rel, b ? b : to);
+                free(a);
+                free(b);
+            }
+            free(to);
+        }
+        pairs_free(&marks);
+    }
+}
+
+/* The files new in this scan of root src that its own skip list now
+ * leaves out, never copied: taken out of the catalog again, as if the scan
+ * had left them out. Then the folders it leaves out that hold nothing. */
+static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own)
+{
+    sqlite3_stmt *q, *d;
+    int64_t dropped = 0;
+    if (sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &d, NULL) != SQLITE_OK) return 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, n.rel_path FROM temp.scan_new w CROSS JOIN nodes n ON n.id=w.node_id"
+                           " WHERE n.source_id=? AND n.is_dir=0 AND n.deleted=0"
+                           " AND NOT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=n.id)",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, src);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            if (!skip_any(own, (const char *)sqlite3_column_text(q, 1), 0)) continue;
+            sqlite3_reset(d);
+            sqlite3_bind_int64(d, 1, sqlite3_column_int64(q, 0));
+            if (sqlite3_step(d) == SQLITE_DONE) dropped++;
+        }
+        sqlite3_finalize(q);
+    }
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, n.rel_path FROM nodes n WHERE n.source_id=?1 AND n.is_dir=1 AND n.deleted=0"
+                           " ORDER BY length(n.rel_path) DESC",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_stmt *kids = NULL;
+        sqlite3_prepare_v2(cat->db, "SELECT 1 FROM nodes WHERE parent_id=? LIMIT 1", -1, &kids, NULL);
+        sqlite3_bind_int64(q, 1, src);
+        while (kids && sqlite3_step(q) == SQLITE_ROW) {
+            if (!skip_any(own, (const char *)sqlite3_column_text(q, 1), 1)) continue;
+            sqlite3_reset(kids);
+            sqlite3_bind_int64(kids, 1, sqlite3_column_int64(q, 0));
+            if (sqlite3_step(kids) == SQLITE_ROW) continue;
+            sqlite3_reset(d);
+            sqlite3_bind_int64(d, 1, sqlite3_column_int64(q, 0));
+            sqlite3_step(d);
+        }
+        sqlite3_finalize(kids);
+        sqlite3_finalize(q);
+    }
+    sqlite3_finalize(d);
+    return dropped;
+}
+
+/* A root's own skip lines that name a path (bd_leave_out writes them)
+ * follow the folder they are in when it moved inside the root. */
+static void follow_skip_lines(bd_catalog *cat, const mv_pairs *pairs, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id FROM sources WHERE active=1", -1, &q, NULL) != SQLITE_OK) return;
+    int64_t ids[512];
+    int nid = 0;
+    while (nid < 512 && sqlite3_step(q) == SQLITE_ROW) ids[nid++] = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    for (int k = 0; k < nid; k++) {
+        int64_t src = ids[k];
+        char *list = bd_source_skip_get(cat, src);
+        if (!list || !*list) { free(list); continue; }
+        size_t cap = strlen(list) * 2 + 64, used = 0;
+        char *out = malloc(cap);
+        int changed = 0;
+        if (!out) { free(list); continue; }
+        out[0] = '\0';
+        for (const char *p = list; *p;) {
+            const char *end = p;
+            while (*end && *end != '\n') end++;
+            const char *line_start = p;
+            p = *end ? end + 1 : end;
+            const char *a = line_start, *b = end;
+            while (a < b && (*a == ' ' || *a == '\t')) a++;
+            while (b > a && (b[-1] == ' ' || b[-1] == '\t' || b[-1] == '\r')) b--;
+            char *body = NULL, *line = NULL;
+            int dir_only = 0;
+            if (a < b && *a != '#') {
+                body = bd_sprintf("%.*s", (int)(b - a), a);
+                if (body) {
+                    for (char *c = body; *c; c++) if (*c == '\\') *c = '/';
+                    int anchored = body[0] == '/';
+                    size_t bl = strlen(body);
+                    if (bl > 1 && body[bl - 1] == '/') { dir_only = 1; body[--bl] = '\0'; }
+                    char *path = body + strspn(body, "/");
+                    if ((anchored || strchr(path, '/')) && *path && !strpbrk(path, "*?")) {
+                        /* The deepest folder above (or at) the path that is no
+                         * longer there and whose files all went to one place. */
+                        char *g = bd_strdup(path);
+                        while (g && *g && nothing_at(cat, src, g)) {
+                            int64_t to_src = src;
+                            char *to = NULL;
+                            if (folder_went(pairs, src, g, &to_src, &to)) {
+                                const char *rest = path + strlen(g); /* "" or "/..." */
+                                if (to_src == src && *to)
+                                    line = bd_sprintf("/%s%s%s", to, rest, dir_only ? "/" : "");
+                                else if (to_src == src && *rest)
+                                    line = bd_sprintf("/%s%s", rest + 1, dir_only ? "/" : "");
+                                free(to);
+                                break;
+                            }
+                            char *slash = strrchr(g, '/');
+                            if (!slash) break;
+                            *slash = '\0';
+                        }
+                        free(g);
+                    }
+                }
+            }
+            if (line && strcmp(line, "/") != 0) {
+                changed++;
+                char *was = bd_sprintf("%.*s", (int)(b - a), a);
+                if (was) bd_logf(log, log_ctx, "left out still, where it is now: %s (was %s)", line, was);
+                free(was);
+            } else {
+                free(line);
+                line = bd_sprintf("%.*s", (int)(end - line_start), line_start);
+            }
+            free(body);
+            if (!line) continue;
+            size_t ln = strlen(line);
+            if (used + ln + 2 > cap) {
+                cap = (used + ln + 2) * 2;
+                char *more = realloc(out, cap);
+                if (!more) { free(line); break; }
+                out = more;
+            }
+            memcpy(out + used, line, ln);
+            used += ln;
+            if (*end) out[used++] = '\n';
+            out[used] = '\0';
+            free(line);
+        }
+        if (changed && bd_source_skip_set(cat, src, out) == BD_OK) {
+            skip_list own;
+            skip_parse(out, &own);
+            int64_t dropped = drop_left_out(cat, src, &own);
+            skip_free(&own);
+            stats->files_new -= dropped;
+            if (stats->files_new < 0) stats->files_new = 0;
+            stats->skipped += dropped;
+            stats->marks_moved += changed;
+        }
+        free(out);
+        free(list);
+    }
+}
+
+/* Stars and folders set to be encrypted that match nothing now: said at
+ * every scan, as new files where the folder went are not covered. */
+static void say_lost_marks(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    static const char *const tbls[] = {"stars", "encrypt_paths"};
+    for (int t = 0; t < 2; t++) {
+        char sql[400];
+        snprintf(sql, sizeof(sql),
+                 "SELECT k.source_id, k.rel_path FROM %s k JOIN sources s ON s.id=k.source_id AND s.active=1"
+                 " WHERE k.rel_path<>'' AND NOT EXISTS(SELECT 1 FROM nodes n WHERE n.source_id=k.source_id AND n.deleted=0"
+                 " AND (n.rel_path=k.rel_path OR (n.rel_path>k.rel_path||'/' AND n.rel_path<k.rel_path||'0')))"
+                 " AND NOT EXISTS(SELECT 1 FROM temp.missing_sources m WHERE m.source_id=k.source_id)",
+                 tbls[t]);
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) continue;
+        sqlite3_stmt *lk = NULL;
+        sqlite3_prepare_v2(cat->db, "SELECT target FROM temp.links WHERE source_id=?1 AND (rel_path=?2"
+                                    " OR substr(?2,1,length(rel_path)+1)=rel_path||'/') LIMIT 1", -1, &lk, NULL);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            char *name = mark_name(cat, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1));
+            const char *nm = name ? name : (const char *)sqlite3_column_text(q, 1);
+            stats->marks_lost++;
+            /* Moved away with a link left in its place (U198). */
+            char *target = NULL;
+            if (lk) {
+                sqlite3_reset(lk);
+                sqlite3_bind_int64(lk, 1, sqlite3_column_int64(q, 0));
+                sqlite3_bind_text(lk, 2, (const char *)sqlite3_column_text(q, 1), -1, SQLITE_TRANSIENT);
+                if (sqlite3_step(lk) == SQLITE_ROW) target = bd_strdup((const char *)sqlite3_column_text(lk, 0));
+            }
+            if (target) {
+                if (t == 0)
+                    bd_logf(log, log_ctx, "%s is starred, but it is a link now, to %s: add that folder as a backup root and "
+                                          "it is starred there too", nm, target);
+                else
+                    bd_logf(log, log_ctx, "%s is set to be encrypted, but it is a link now, to %s: add that folder as a backup "
+                                          "root and it is encrypted there too", nm, target);
+                free(target);
+            } else if (t == 0)
+                bd_logf(log, log_ctx, "%s is starred, but nothing is there now: if it was renamed or moved, star it where it "
+                                      "is now, or its files no longer go to the extra places", nm);
+            else
+                bd_logf(log, log_ctx, "%s is set to be encrypted, but nothing is there now: if it was renamed or moved, set it "
+                                      "again where it is now, or new copies of its files are not encrypted", nm);
+            free(name);
+        }
+        sqlite3_finalize(lk);
+        sqlite3_finalize(q);
+    }
+}
+
 static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     if (bd_exec(cat, "DELETE FROM temp.mv_gone; DELETE FROM temp.mv_new; DELETE FROM temp.mv_dirs;"
-                     "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, v.hash, v.size FROM temp.scan_gone g"
-                     " CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
+                     /* A file a bit-rot scan found damaged is known by the
+                      * damaged contents it has now (U199): renamed before it
+                      * was put right, it keeps its history and the warning. */
+                     "INSERT INTO temp.mv_gone(node_id,hash,size) SELECT n.id, COALESCE(d.found_hash, v.hash), v.size"
+                     " FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id JOIN versions v ON v.id=n.current_version_id"
+                     " LEFT JOIN damaged_files d ON d.node_id=n.id AND d.version_id=n.current_version_id"
                      " WHERE n.is_dir=0 AND n.deleted=1 AND v.size>0;"
                      /* A file new to the catalog has one version, never copied. One
                       * a stopped scan found (resumed scans count it new) may have
@@ -3090,7 +3511,7 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
                      " AND NOT EXISTS(SELECT 1 FROM versions o WHERE o.node_id=n.id AND o.id<>v.id)"
                      " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id);") != 0)
         return bd_fail_db(cat, "find moved files");
-    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL;
+    sqlite3_stmt *q = NULL, *get = NULL, *dv = NULL, *mv = NULL, *setb = NULL, *dirs = NULL, *drop = NULL, *dmg = NULL;
     bd_status s = BD_OK;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT w.node_id, g.node_id FROM temp.mv_new w JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size"
@@ -3104,12 +3525,14 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         sqlite3_prepare_v2(cat->db, "UPDATE versions SET node_id=?1 WHERE node_id=?2", -1, &mv, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "UPDATE nodes SET current_version_id=?, moved_from=? WHERE id=?", -1, &setb, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_dirs(node_id) VALUES(?)", -1, &dirs, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "DELETE FROM nodes WHERE id=?", -1, &drop, NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db, "UPDATE OR REPLACE damaged_files SET node_id=?1 WHERE node_id=?2", -1, &dmg, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "find moved files");
         goto done;
     }
     typedef struct { int64_t to, from; } pair;
     moved_list said = {NULL, 0, 0};
+    mv_pairs went = {NULL, 0, 0};
     pair *pairs = NULL;
     size_t np = 0, cap = 0;
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -3138,7 +3561,11 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         /* Where it is now, for the log: old -> new. */
         char *to_path = NULL;
         sqlite3_bind_int64(get, 1, pairs[i].to);
-        if (sqlite3_step(get) == SQLITE_ROW) to_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
+        if (sqlite3_step(get) == SQLITE_ROW) {
+            to_path = bd_strdup((const char *)sqlite3_column_text(get, 1));
+            pairs_add(&went, from_source, from_rel, sqlite3_column_int64(get, 3), (const char *)sqlite3_column_text(get, 4));
+            if (went.n && from_rel) went.v[went.n - 1].enc = bd_encrypt_marked(cat, from_source, from_rel) != 0;
+        }
         sqlite3_reset(get);
         /* A star or an encrypt mark on the file itself moves with it. */
         for (int t = 0; t < 2 && from_rel; t++) {
@@ -3170,6 +3597,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
         else sqlite3_bind_null(setb, 2);
         sqlite3_bind_int64(setb, 3, pairs[i].to);
         ok = ok && sqlite3_step(setb) == SQLITE_DONE;
+        sqlite3_reset(dmg);
+        sqlite3_bind_int64(dmg, 1, pairs[i].to);
+        sqlite3_bind_int64(dmg, 2, pairs[i].from);
+        ok = ok && sqlite3_step(dmg) == SQLITE_DONE;
         sqlite3_reset(drop);
         sqlite3_bind_int64(drop, 1, pairs[i].from);
         ok = ok && sqlite3_step(drop) == SQLITE_DONE;
@@ -3190,6 +3621,24 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
     }
     free(pairs);
     moved_say(&said, log, log_ctx);
+    if (s == BD_OK) {
+        follow_marks(cat, &went, stats, log, log_ctx);
+        follow_skip_lines(cat, &went, stats, log, log_ctx);
+        /* A file moved into a folder set to be encrypted, or out of one
+         * (U203): its copies so far are as they were. */
+        for (size_t i = 0; i < went.n; i++) {
+            int enc = bd_encrypt_marked(cat, went.v[i].ts, went.v[i].tr) != 0;
+            if (enc == went.v[i].enc) continue;
+            char *name = mark_name(cat, went.v[i].ts, went.v[i].tr);
+            if (enc)
+                bd_logf(log, log_ctx, "moved into a folder set to be encrypted: %s; the next backup to each drive that has "
+                                      "only a plain copy of it adds an encrypted one", name ? name : went.v[i].tr);
+            else
+                bd_logf(log, log_ctx, "moved out of a folder set to be encrypted: %s; its new copies are plain", name ? name : went.v[i].tr);
+            free(name);
+        }
+    }
+    pairs_free(&went);
     /* Folders left empty by moves were moved too: drop them, and then any
      * folder above them left empty the same way. */
     for (int round = 0; s == BD_OK && round < 256; round++) {
@@ -3232,6 +3681,7 @@ done:
     sqlite3_finalize(setb);
     sqlite3_finalize(dirs);
     sqlite3_finalize(drop);
+    sqlite3_finalize(dmg);
     return s;
 }
 
@@ -3576,6 +4026,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
             bd_status m = merge_moves(cat, stats, log, log_ctx);
             if (m == BD_OK && bd_exec(cat, "COMMIT") == 0) {
                 count_same_contents(cat, stats);
+                say_lost_marks(cat, stats, log, log_ctx);
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,

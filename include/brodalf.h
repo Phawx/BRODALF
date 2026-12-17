@@ -543,6 +543,13 @@ typedef struct {
      * in files_new either. Each still gets a copy of its own under its own
      * name at the next backup. */
     int64_t files_same;
+    /* Stars, folders set to be encrypted and lines of a root's own skip
+     * list that went with the folder they name when it was renamed or
+     * moved (U154, U164, U197, U202). */
+    int64_t marks_moved;
+    /* Stars and folders set to be encrypted that match no file now: the
+     * scan names each (renamed or moved where it could not follow). */
+    int64_t marks_lost;
 } bd_scan_stats;
 
 /* The skip lists: files and folders a scan leaves out. One list for the

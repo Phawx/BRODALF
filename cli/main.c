@@ -11678,14 +11678,46 @@ static int run(int argc, char **argv)
                 free(more);
             }
         } else if (file) {
+            /* Read whole: a list too long for the database is refused with
+             * its size, never cut (critique 0.25.0, 5). Past 1 MB the rest
+             * is only counted. */
             FILE *f = fopen(file, "rb");
-            char buf[16384];
-            size_t n = f ? fread(buf, 1, sizeof(buf) - 1, f) : 0;
-            if (f) fclose(f);
             if (!f) { free(list); return refuse(cat, "cannot read that file"); }
+            size_t cap = 1 << 20, n = 0;
+            char *buf = malloc(cap + 1);
+            int read_err = 0;
+            long long total = 0;
+            if (buf) {
+                n = fread(buf, 1, cap, f);
+                total = (long long)n;
+                char scrap[8192];
+                size_t k;
+                while (n == cap && (k = fread(scrap, 1, sizeof(scrap), f)) > 0) total += (long long)k;
+                read_err = ferror(f);
+            }
+            fclose(f);
+            if (!buf) { free(list); return die(cat, "out of memory"); }
+            if (read_err) { free(buf); free(list); return refuse(cat, "cannot read that file to the end; nothing was changed"); }
             buf[n] = '\0';
+            char m[300];
+            if (memchr(buf, '\0', n)) {
+                snprintf(m, sizeof(m), "%s holds a zero byte, so it is not a text file of patterns; nothing was changed", file);
+                free(buf);
+                free(list);
+                return refuse(cat, m);
+            }
+            if ((size_t)total > n) {
+                snprintf(m, sizeof(m), "the skip list is %lld bytes, and one can be at most 16383 bytes (16 KB); nothing was "
+                                       "changed", total);
+                free(buf);
+                free(list);
+                return refuse(cat, m);
+            }
             st = root ? bd_source_skip_set(cat, root, buf) : bd_skip_list_set(cat, buf);
+            free(buf);
         }
+        /* Too long (the engine says by how much): nothing was changed. */
+        if (st == BD_ERR_INVALID) { free(list); return refuse(cat, bd_catalog_error(cat)); }
         if (st != BD_OK) { free(list); return die(cat, "cannot change the skip list"); }
         if (add || file || reset) {
             if (save_first(cat)) { free(list); return 1; }

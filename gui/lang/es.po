@@ -704,6 +704,13 @@ msgid ""
 msgstr ""
 "Excluido, pero ahora fuera de la carpeta de origen: %ls. Su línea se aparta en la lista de lo que se deja fuera, por si vuelve a la carpeta de origen."
 
+#: gui/main.c:3968
+#, c-format
+msgid ""
+"Backup root %ls was pointed at %ls, but its files are not there as they were in %ls, nor in a folder inside it, so %ls of the lines in its list of what to leave out cannot follow them. It is not scanned or backed up until they can. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out for it (right-click it) so that they are left out where they are now."
+msgstr ""
+"La carpeta de origen %ls se apuntó a %ls, pero sus archivos no están allí como estaban en %ls, ni en ninguna carpeta dentro, así que %ls de las líneas de su lista de lo que se deja fuera no pueden seguirlos. No se analiza ni se copia hasta que puedan. Apúntala a la carpeta que tiene sus archivos con Cambiar la ubicación de una carpeta de origen, o cambia Qué excluir para ella (clic derecho sobre ella) para que se dejen fuera donde están ahora."
+
 #: gui/main.c:3971
 #, c-format
 msgid ""
@@ -3033,8 +3040,11 @@ msgid "The path of the backup root %ls cannot be read."
 msgstr "No se puede leer la ruta de la carpeta de origen %ls."
 
 #: gui/main.c:4812
-msgid "The list of what to leave out is too long."
-msgstr "La lista de lo que se deja fuera es demasiado larga."
+#, c-format
+msgid ""
+"The list of what to leave out is %ls bytes long, and it can be at most %ls bytes (16 KB). Nothing was changed."
+msgstr ""
+"La lista de lo que se deja fuera ocupa %ls bytes, y puede ocupar como mucho %ls bytes (16 KB). No se cambió nada."
 
 #: gui/main.c:4813
 #, c-format

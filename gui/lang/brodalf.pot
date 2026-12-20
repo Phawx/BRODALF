@@ -646,6 +646,12 @@ msgid ""
 "Left out, but outside the backup root now: %ls. Its line is set aside in the list of what to leave out, in case it comes back into the backup root."
 msgstr ""
 
+#: gui/main.c:3968
+#, c-format
+msgid ""
+"Backup root %ls was pointed at %ls, but its files are not there as they were in %ls, nor in a folder inside it, so %ls of the lines in its list of what to leave out cannot follow them. It is not scanned or backed up until they can. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out for it (right-click it) so that they are left out where they are now."
+msgstr ""
+
 #: gui/main.c:3971
 #, c-format
 msgid ""
@@ -2716,7 +2722,9 @@ msgid "The path of the backup root %ls cannot be read."
 msgstr ""
 
 #: gui/main.c:4812
-msgid "The list of what to leave out is too long."
+#, c-format
+msgid ""
+"The list of what to leave out is %ls bytes long, and it can be at most %ls bytes (16 KB). Nothing was changed."
 msgstr ""
 
 #: gui/main.c:4813

@@ -3967,6 +3967,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "the root",
      N_(L"Left out, but outside the backup root now: %ls. Its line is set aside in the list of what to leave out, in case "
         L"it comes back into the backup root."), 0},
+    /* Pointed somewhere its files are not found (critique 0.25.0, 1). */
+    {"backup root %s was pointed at %p, but its files are not there as they were in %p, nor in a folder inside it, so %n of "
+     "the lines in its skip list cannot follow them: it is not scanned or backed up until they can. Point it at the folder "
+     "that holds its files, or change its skip list to leave them out where they are now",
+     N_(L"Backup root %ls was pointed at %ls, but its files are not there as they were in %ls, nor in a folder inside it, "
+        L"so %ls of the lines in its list of what to leave out cannot follow them. It is not scanned or backed up until they "
+        L"can. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out "
+        L"for it (right-click it) so that they are left out where they are now."), 0},
     {"the star on %p is outside the backup root now: set aside, in case it comes back into the root",
      N_(L"The star on %ls is outside the backup root now. It is set aside, in case it comes back into the backup root."), 0},
     {"%p is set to be encrypted and is outside the backup root now: set aside, in case it comes back into the root",
@@ -4809,7 +4817,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is a link to %ls. BRODALF does not follow links: add %ls instead.")},
     {"%p is a link that leads nowhere", N_(L"%ls is a link that leads nowhere.")},
     {"the path of the backup root %p cannot be read", N_(L"The path of the backup root %ls cannot be read.")},
-    {"the skip list is too long", N_(L"The list of what to leave out is too long.")},
+    {"the skip list is %n bytes, and one can be at most %n bytes (16 KB); nothing was changed",
+     N_(L"The list of what to leave out is %ls bytes long, and it can be at most %ls bytes (16 KB). Nothing was changed.")},
     {"out of memory while scanning %p", N_(L"There was not enough memory to scan %ls.")},
     {"that file is not listed as damaged", N_(L"That file is not listed as damaged.")},
     {"%p does not hold the good copy", N_(L"%ls does not hold the good copy.")},

@@ -630,7 +630,12 @@ static void test_roots_taken_in(void)
     CHECK(count_rows(cat, sql) == 1);
     CHECK(bd_starred(cat, home, "Pictures/f001.txt") == 1);
     char *own = bd_source_skip_get(cat, home);
-    CHECK(own && strstr(own, "/Pictures/old/\n") && strstr(own, "/Pictures/*.raw\n") && strstr(own, "/Pictures/*/*.raw\n"));
+    /* A name rule stays a name rule, kept to its folder (critique 0.25.0, 19). */
+    CHECK(own && strstr(own, "/Pictures/old/\n") && strstr(own, "/Pictures/**/*.raw\n") && !strstr(own, "/Pictures/*.raw\n"));
+    CHECK(bd_skip_match("/Notes/**/n*.md\n", "Notes/n1.md", 0) && bd_skip_match("/Notes/**/n*.md\n", "Notes/a/b/n1.md", 0));
+    CHECK(!bd_skip_match("/Notes/**/n*.md\n", "Notes/notes/todo.md", 0) && !bd_skip_match("/Notes/**/n*.md\n", "Other/n1.md", 0));
+    CHECK(bd_skip_match("/Notes/**/cache/\n", "Notes/x/cache/f.bin", 0) && !bd_skip_match("/Notes/**/cache/\n", "Notes/x/cache", 0));
+    CHECK(bd_skip_match("**/n*.md\n", "n1.md", 0) && bd_skip_match("/**/n*.md\n", "a/n1.md", 0) && !bd_skip_match("/**/n*.md\n", "nx/a.md", 0));
     free(own);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM settings WHERE key LIKE 'skip_list.%'") == 1);
     CHECK(root_of(cat, home).last_scan_ms == 0); /* not scanned yet */

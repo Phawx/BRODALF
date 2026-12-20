@@ -4401,6 +4401,13 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"an encrypted copy.")},
     {"no copy of %p on the drives plugged in could be read back right; plug in %s to restore it",
      N_(L"No copy of %ls on the drives plugged in could be read back right. Plug in %ls to restore it.")},
+    /* One version restored (critique 0.25.0, 13, 17). */
+    {"%p is on a drive that is not connected: plug in %s to restore it",
+     N_(L"%ls is on a drive that is not plugged in. Plug in %ls to restore it."), 0},
+    {"%p: v%n was never backed up to any drive, so it cannot be restored",
+     N_(L"%ls: version %ls was never backed up to any drive, so it cannot be restored."), 0},
+    {"%p: v%n has no good copy left on any drive, so it cannot be restored",
+     N_(L"%ls: version %ls has no good copy left on any drive, so it cannot be restored."), 0},
     {"\"%s\" stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
      "the drive was marked missing or damaged; plug it in again and run the same restore again",
      N_(L"%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on "
@@ -12410,7 +12417,7 @@ static void table_conflicts(HWND lv)
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
 }
 
-typedef struct { HWND lv; int rows; int64_t total, deleted, bytes; } changed_rows;
+typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows;
 
 static int table_changed_cb(void *ctx, const bd_changed_info *c)
 {
@@ -12422,6 +12429,10 @@ static int table_changed_cb(void *ctx, const bd_changed_info *c)
     wchar_t *src = widen(c->source_name), *rel = widen(c->rel_path), what[96], when[64], size[64], where[1200];
     format_bytes(c->deleted ? c->size_on_drive : c->size_now, size, 64);
     if (c->deleted) swprintf(what, 96, L"%ls", T(L"Deleted from its folder"));
+    else if (t->burst < 0)
+        /* Rewritten in an earlier, smaller burst (critique 0.25.0, 6). */
+        swprintf(what, 96, T(L"Rewritten in an earlier burst (version %lld, before it %lld)"), (long long)c->version_now,
+                 (long long)c->version_on_drive);
     else swprintf(what, 96, T(L"Changed (version %lld, the drive has %lld)"), (long long)c->version_now, (long long)c->version_on_drive);
     format_time_ms(c->changed_ms, when, 64);
     root_path(src, rel, where, 1200);
@@ -12443,6 +12454,16 @@ static void table_changed(HWND lv)
     memset(&t, 0, sizeof(t));
     t.lv = lv;
     bd_list_changed_on_media(g_cat, g_table_everywhere ? 0 : g_table_media, table_changed_cb, &t);
+    /* Then those of an earlier, smaller burst of a mass change, backed up
+     * as they are now: listed apart, not counted as changed since the
+     * drive's copies were made (critique 0.25.0, 6). */
+    int64_t total = t.total, deleted = t.deleted, bytes = t.bytes, burst = 0;
+    t.burst = -1;
+    bd_list_earlier_burst(g_cat, table_changed_cb, &t, &burst);
+    t.total = total;
+    t.deleted = deleted;
+    t.bytes = bytes;
+    t.burst = burst;
     g_table_n = t.rows;
     lv_fit_all(lv, 0);
     wchar_t name[600], text[2000], size[64];
@@ -12469,11 +12490,22 @@ static void table_changed(HWND lv)
                  (long long)t.deleted, name);
     else
         swprintf(text, 2000, T(L"%lld changed (%ls) and %lld deleted since their copies on %ls were made."), (long long)changed, size, (long long)t.deleted, name);
-    if (t.total > t.rows) {
+    if (t.burst) {
+        size_t len = wcslen(text);
+        swprintf(text + len, 2000 - len, L"%ls", len ? L" " : L"");
+        len = wcslen(text);
+        swprintf(text + len, 2000 - len,
+                 TN(t.burst, L"%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up "
+                             L"as it is now: it is listed too, and its version from before that burst can be restored.",
+                    L"%lld more files were rewritten in an earlier burst in the week before, too small to warn about, and backed up "
+                    L"as they are now: they are listed too, and their versions from before that burst can be restored."),
+                 (long long)t.burst);
+    }
+    if (t.total + t.burst > t.rows) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, T(L" The first %d are listed."), t.rows);
     }
-    if (t.total) {
+    if (t.total + t.burst) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, L" %ls",
                  g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore the "
@@ -12761,11 +12793,14 @@ static int64_t g_changes_ok;
 
 /* A mass change is remembered from the moment it is asked about until the
  * user backs it up anyway (U162): a drive that holds none of the changed
- * files then asks too, and does not take them in as new files. */
-static void mass_change_said(int accepted)
+ * files then asks too, and does not take them in as new files. Asked
+ * about for one drive (media_id; 0 none), also a change large only on that
+ * drive: another drive backed up later does not make it look taken in
+ * (critique 0.25.0, 7). */
+static void mass_change_said(int accepted, int64_t media_id)
 {
     if (!g_cat) return;
-    if ((accepted ? bd_mass_change_accept(g_cat) : bd_mass_change_hold(g_cat)) == BD_OK) ui_save();
+    if ((accepted ? bd_mass_change_accept(g_cat) : bd_mass_change_hold_drive(g_cat, media_id)) == BD_OK) ui_save();
 }
 
 static void back_up_changes(int64_t media_id)
@@ -14452,11 +14487,11 @@ static void backup_previewed(job *p)
         }
         if (pr->changes_ok && pv.mass_change) {
             pv.mass_change = 0;
-            mass_change_said(1);
+            mass_change_said(1, 0);
         }
         int unscanned = !pv.last_scan_ms && offer_scan;
         if (!pv.mass_change && !unscanned) { enqueue(b); return; }
-        if (pv.mass_change) mass_change_said(0);
+        if (pv.mass_change) mass_change_said(0, b->media_id);
         wtext t = {NULL, 0, 0};
         TASKDIALOG_BUTTON btn[2];
         wchar_t title[700];
@@ -14528,7 +14563,7 @@ static void backup_previewed(job *p)
         if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) pressed = IDCANCEL;
         free(t.p);
         if (pressed == 620) {
-            if (pv.mass_change) mass_change_said(1);
+            if (pv.mass_change) mass_change_said(1, 0);
             enqueue(b);
             return;
         }
@@ -25775,7 +25810,9 @@ static void backup_all_previewed(job *p)
     }
     /* The same question a backup to one drive asks, with the same way to
      * look at the changed files before anything is copied. */
-    if (changed.p) mass_change_said(0);
+    if (changed.p)
+        for (int i = 0; i < n; i++)
+            if (pr->st[i] == BD_OK && pr->pv[i].mass_change) mass_change_said(0, ids[i]);
     int accepted = 0;
     while (changed.p) {
         wtext q = {NULL, 0, 0};
@@ -25818,7 +25855,7 @@ static void backup_all_previewed(job *p)
         accepted = 1;
         break;
     }
-    if (accepted) mass_change_said(1);
+    if (accepted) mass_change_said(1, 0);
     job *j = new_job(JOB_BACKUP);
     if (!j) return;
     memcpy(j->many, ids, sizeof(int64_t) * (size_t)n);

@@ -1928,6 +1928,11 @@ msgstr ""
 
 #: gui/main.c:4406
 #, c-format
+msgid "%ls is on a drive that is not plugged in. Plug in %ls to restore it."
+msgstr "%ls está en una unidad que no está conectada. Conecta %ls para restaurarlo."
+
+#: gui/main.c:4406
+#, c-format
 msgid ""
 "%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again."
 msgstr ""
@@ -7585,6 +7590,11 @@ msgstr "Eliminado de su carpeta"
 #, c-format
 msgid "Changed (version %lld, the drive has %lld)"
 msgstr "Cambiado (versión %lld, la unidad tiene la %lld)"
+
+#: gui/main.c:12434
+#, c-format
+msgid "Rewritten in an earlier burst (version %lld, before it %lld)"
+msgstr "Reescrito en una oleada anterior (versión %lld, antes de ella la %lld)"
 
 #: gui/main.c:12439
 msgid "What happened"
@@ -16953,3 +16963,20 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr "Añadir"
+
+#: gui/main.c:4408
+#, c-format
+msgid "%ls: version %ls was never backed up to any drive, so it cannot be restored."
+msgstr "%ls: la versión %ls nunca se copió en ninguna unidad, así que no se puede restaurar."
+
+#: gui/main.c:4410
+#, c-format
+msgid "%ls: version %ls has no good copy left on any drive, so it cannot be restored."
+msgstr "%ls: de la versión %ls no queda ninguna copia buena en ninguna unidad, así que no se puede restaurar."
+
+#: gui/main.c:12498
+#, c-format
+msgid "%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up as it is now: it is listed too, and its version from before that burst can be restored."
+msgid_plural "%lld more files were rewritten in an earlier burst in the week before, too small to warn about, and backed up as they are now: they are listed too, and their versions from before that burst can be restored."
+msgstr[0] "%lld archivo más se reescribió en la semana previa, en una oleada anterior demasiado pequeña para avisar, y se copió tal como está ahora: también aparece en la lista, y se puede restaurar su versión de antes de esa oleada."
+msgstr[1] "%lld archivos más se reescribieron en la semana previa, en una oleada anterior demasiado pequeña para avisar, y se copiaron tal como están ahora: también aparecen en la lista, y se pueden restaurar sus versiones de antes de esa oleada."

@@ -149,6 +149,8 @@ if want("C3"):
     os.rename(a + ".away", a)
     expect(None, "C3 plain: the old DriveA back, by its folder", "backup", db, a,
            any_="set up again", no_any=["there again as they were", "count again"], hw=True)
+    expect(1, "C3 plain: the old DriveA's disk set up again", "drive", db, a, "DriveA", hw=True,
+           err=["older drive ID file", "nothing was changed"], no_any="nothing to do")
     expect(2, "C3 plain: need, old DriveA plugged in", "need", db, out=short(4, 4), hw=True)
     os.rename(a, a + ".away")
     rc, o, e = expect(None, "C3 plain: status DriveA (the blank disk)", "status", db, "DriveA", no_out="up to date:    4 files", hw=True)

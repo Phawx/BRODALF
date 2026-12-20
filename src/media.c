@@ -1499,6 +1499,16 @@ int bd_media_id_damaged(bd_catalog *cat, const char *root)
     return state == -1 || state == -3 ? 1 : state == 0 ? 0 : -1;
 }
 
+int bd_media_id_old(bd_catalog *cat, const char *root)
+{
+    char *path;
+    if (bd_media_file_path(cat, root, &path) != BD_OK) return 0;
+    bd_media_file mf;
+    int old = bd_media_file_state(path, &mf) == 0 && same_text_nocase(mf.catalog_uuid, cat->uuid) && id_file_stale(cat, &mf, NULL);
+    free(path);
+    return old;
+}
+
 int bd_media_at(bd_catalog *cat, const char *root, int64_t *media_id)
 {
     if (media_id) *media_id = 0;

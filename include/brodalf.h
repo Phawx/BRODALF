@@ -1663,6 +1663,10 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
  * between them, into labels: how many. Marking one lost says so (critique
  * 0.25.0, W2). */
 int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size_t cap);
+/* 1 if root holds an older ID file of a drive of this database, written
+ * before the drive was set up again (--wiped, --same) on another disk or
+ * this one: it is never taken for that drive (critique 0.25.0, 3). */
+int bd_media_id_old(bd_catalog *cat, const char *root);
 
 /* A disk at root that is not set up for this catalog, but whose model,
  * serial number and size match a known drive that is not plugged in now

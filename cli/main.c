@@ -9252,6 +9252,15 @@ static int run(int argc, char **argv)
             const char *what = a.secondary ? "the extra place" : "the drive";
             const char *wanted = same_label ? same_label : wiped_label ? wiped_label : npos >= 2 ? pos[1] : NULL;
             char m[1400];
+            /* An old ID file of a drive set up again since: not that drive
+             * (critique 0.25.0, 3). */
+            if (bd_media_id_old(cat, pos[0])) {
+                snprintf(m, sizeof(m), "%s holds an older drive ID file of \"%s\", which was set up again since, on another disk or\n"
+                                       "this one: this disk is not taken for it, and its copies do not count; nothing was changed. To\n"
+                                       "use the disk as a new drive, first move its BRODALF folder off it (nothing is deleted)",
+                         pos[0], a.label);
+                return refuse(cat, m);
+            }
             if (a.lost) {
                 snprintf(m, sizeof(m), "%s already is %s \"%s\", which is marked lost or broken; nothing was changed. If it "
                                        "turned up again:  brodalf-cli drive-found %s %s",

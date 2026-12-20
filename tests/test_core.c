@@ -3628,9 +3628,10 @@ static void test_restore_older_version(void)
     CHECK(!exists(at("ro/out/new.txt")));
     CHECK(strstr(lk.text, "f3.txt: restored the version from ") != NULL);
     CHECK(strstr(lk.text, "the newer one was never backed up") != NULL);
-    /* Again: already there, not counted again. */
+    /* Again: already there, not restored again, and still said to be an
+     * older version (critique 0.25.0, 16). */
     REQUIRE_OK(bd_restore(cat, 0, NULL, at("ro/out"), &rs, quiet, NULL), cat);
-    CHECK(rs.files_restored == 0 && rs.files_already_there == 5 && rs.files_older_version == 0);
+    CHECK(rs.files_restored == 0 && rs.files_already_there == 5 && rs.files_older_version == 5);
 
     /* Unplugged, the old versions are on a drive that is not connected,
      * not never backed up. */

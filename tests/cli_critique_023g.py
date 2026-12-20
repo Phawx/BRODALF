@@ -322,7 +322,9 @@ if want("U111"):
     out = os.path.join(b, "out")
     expect(None, "u111: restore --changed", "restore", db, out, "--changed")
     got = files_in(out)
-    if sorted(got) != sorted(names(44)[14:]) or any("BURST" in t for t in got.values()):
+    # The first burst's files come back too, as they were before it
+    # (critique 0.25.0, 6).
+    if sorted(got) != sorted(names(44)) or any("BURST" in t for t in got.values()):
         bad("u111: restore --changed: %r" % {k: v for k, v in list(got.items())[:5]})
 
 # U28: after a change accepted on one drive, --before brings every file

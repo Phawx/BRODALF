@@ -1430,6 +1430,13 @@ bd_status bd_mass_change_ex(bd_catalog *cat, int64_t *files_held, int64_t *held_
  * window or command that refuses a backup for a mass change calls it too.
  * Nothing is marked when there is no mass change. */
 bd_status bd_mass_change_hold(bd_catalog *cat);
+/* The same, and when the change is large on one drive only (over the
+ * files that drive holds, or one root of them), the changed contents that
+ * drive counted are marked too: the other drives may take them in this
+ * time, and the change still stops the drive it tripped for, and is still
+ * listed (changed) and undone (restore --changed), until it is accepted
+ * (critique 0.25.0, 7). For a backup refused for that drive. */
+bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id);
 /* The user expected the change: back it up (clears every mark). */
 bd_status bd_mass_change_accept(bd_catalog *cat);
 
@@ -1508,6 +1515,15 @@ typedef struct {
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx); /* media_id 0: every drive */
+/* While a mass change is found, or waits for the user's word: the files
+ * whose contents now came from an earlier, smaller burst of it (a scan in
+ * the week before that rewrote many files at once, too few to warn about)
+ * and were backed up as they are now, so bd_list_changed_on_media does not
+ * list them. A restore of the changed files (bd_restore_opts.changed_only)
+ * brings them back as they were before the burst: version_on_drive and
+ * size_on_drive are that version, changed_ms when the burst was found.
+ * fn may be NULL; *count (may be NULL) gets how many (critique 0.25.0, 6). */
+bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count);
 
 /* Save the catalog and put a copy of it on the drive as
  * BRODALF/<catalog-uuid>/catalog-r<revision>.brodalf, unless that revision

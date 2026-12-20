@@ -792,6 +792,11 @@ bd_status bd_damaged_accept(bd_catalog *cat, int64_t node_id);
  * listing it. BD_ERR_NOT_FOUND if it is not listed, BD_ERR_INVALID if the
  * file there is not that version (critique 0.23.0, U44). */
 bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path);
+/* Only whether the file at path holds the version on record of the file
+ * listed as damaged (node_id), as bd_damaged_put_back reads it; it stays
+ * listed. For a good copy restored under another name, checked before it
+ * takes the damaged file's place (critique 0.25.0, W6). */
+bd_status bd_damaged_good_at(bd_catalog *cat, int64_t node_id, const char *path);
 
 /* ---- Files in use ------------------------------------------------------ */
 

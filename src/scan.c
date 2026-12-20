@@ -5565,7 +5565,7 @@ bd_status bd_last_bitrot_scan(bd_catalog *cat, int64_t *finished_ms, int64_t *fi
     return BD_OK;
 }
 
-bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path)
+bd_status bd_damaged_good_at(bd_catalog *cat, int64_t node_id, const char *path)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT v.hash FROM damaged_files d JOIN versions v ON v.id=d.version_id WHERE d.node_id=?", -1, &q,
@@ -5581,6 +5581,13 @@ bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path
     sqlite3_finalize(q);
     if (bd_hash_file(path, NULL, have, NULL) != 0 || strcmp(have, want) != 0)
         return bd_fail(cat, BD_ERR_INVALID, "%s does not hold the good copy", path);
+    return BD_OK;
+}
+
+bd_status bd_damaged_put_back(bd_catalog *cat, int64_t node_id, const char *path)
+{
+    bd_status s = bd_damaged_good_at(cat, node_id, path);
+    if (s != BD_OK) return s;
     sqlite3_stmt *d;
     if (sqlite3_prepare_v2(cat->db, "DELETE FROM damaged_files WHERE node_id=?", -1, &d, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "stop listing a damaged file");

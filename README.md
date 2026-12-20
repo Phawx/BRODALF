@@ -775,7 +775,11 @@ name at the next backup.
 size and time did not change. A file whose checksum changed anyway is
 usually damage on this PC's disk, and the copies on your drives are the good
 ones. **View > Damaged files** lists them, to restore from a drive or to
-keep as they are now.
+keep as they are now. **Put the good copy back in its place** restores the
+good copy beside the damaged file first and checks it; only then is the
+damaged file renamed (to "name (damaged date).ext", in the same folder) and
+the good copy put where it was. If the restore fails, the damaged file stays
+where it was, and the end of the restore says so.
 
 A file another program holds open cannot be read, so a scan or backup skips
 it, and a line in the warning bar above the tabs names it, with a button to

@@ -2138,6 +2138,9 @@ static int dest_fit(const backup_dest *d, int64_t need, int64_t room)
 {
     if (d->max_file >= 0 && need > d->max_file) return TOO_BIG_FOR_FS;
     if (d->space_free >= 0 && room_taken(d, room) > d->space_free - d->reserve) return DRIVE_FULL;
+    /* Nothing past what is kept free: not even an empty file, as the
+     * preview and need say (critique 0.25.0, 9). */
+    if (d->space_free >= 0 && d->reserve > 0 && d->space_free <= d->reserve) return DRIVE_FULL;
     if (d->budget >= 0 && need > d->budget) return OVER_LIMIT;
     return FITS;
 }
@@ -3476,7 +3479,10 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
     /* The room past what is kept free; -1 unknown (then only files too
      * big for the file system are left out). */
     int64_t room = pv->free_bytes < 0 ? -1 : pv->free_bytes - pv->reserve_bytes;
-    if (pv->nothing_fits || (room >= 0 && room <= 0)) room = 0;
+    /* No room past what is kept free: the backup copies nothing there, not
+     * even an empty file, so none counts as fitting (critique 0.25.0, 9). */
+    int none = pv->nothing_fits || (pv->free_bytes >= 0 && room < 0);
+    if (room < 0 && pv->free_bytes >= 0) room = 0;
     /* Whether a copy here counts at all (not an extra place, not lost or
      * broken, not on a backup root's disk), and its disk. */
     int counts = 0;
@@ -3534,7 +3540,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
         int big = sqlite3_column_int(q, 1), is_short = sqlite3_column_int(q, 2);
         if (need < 0) need = 0;
         out->files_short += is_short;
-        if (big || (room >= 0 && need > room)) {
+        if (none || big || (room >= 0 && need > room)) {
             if (fn && fn(ctx, sqlite3_column_int64(q, 4), 0)) break;
             continue;
         }

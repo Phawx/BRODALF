@@ -219,7 +219,7 @@ if want("12"):
     expect(0, "12: new", "new", db, r)
     drive(b, db, "E1")
     expect(0, "12: back up", "backup", db, "E1", "--scan")
-    time.sleep(1.2)
+    when1 = when_now()
     write(os.path.join(r, "f1.txt"), "BBBBBB")
     expect(0, "12: scan v2", "scan", db)
     when = when_now()
@@ -230,8 +230,10 @@ if want("12"):
     if json_of(o).get("files_older_version") != 1:
         bad("12: files_older_version is not 1\n" + o)
     # The version current then is restored: no older-version line.
-    expect(0, "12: --before v2 was there: as it was", "restore", db, os.path.join(b, "out3"), "--before",
-           time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400 * 400)), no_any="older version")
+    expect(0, "12: --before v1 was current: as it was", "restore", db, os.path.join(b, "out3"), "--before", when1,
+           any_="2 restored", no_any="older version")
+    if read(os.path.join(b, "out3", "f1.txt")) != "A":
+        bad("12: --before when v1 was current did not give v1")
 
 # ---- 13: restore-version of a version on an unplugged drive -------------------
 if want("13"):

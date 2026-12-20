@@ -3768,6 +3768,37 @@ static int64_t restore_before(const bd_restore_opts *opts)
     "EXISTS(SELECT 1 FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms"               \
     " WHERE bx.node_id=" ov ".node_id AND bx.held_ms IS NULL AND bx.first_seen_ms<=" ov ".first_seen_ms)"
 
+/* SQL: with ?7 (before_ms), the version of node n current then: of those
+ * first seen before then, the one current most recently. */
+#define THEN_VERSION(n)                                                                                 \
+    "(SELECT tv.id FROM versions tv WHERE tv.node_id=" n ".id AND tv.first_seen_ms<?7 ORDER BY "         \
+    BD_SQL_RECENT_FIRST("tv") " LIMIT 1)"
+
+/* SQL: with ?7 (before_ms), the name node n had then, "<root name>/<path>",
+ * if it was moved or renamed since (node_names); else NULL. A restore to
+ * a date puts it there (critique 0.25.0, 15). */
+#define THEN_PATH                                                                                       \
+    "CASE WHEN ?7>0 THEN (SELECT nn.path FROM node_names nn WHERE nn.node_id=n.id AND nn.moved_ms>=?7"     \
+    " ORDER BY nn.moved_ms LIMIT 1) END"
+
+/* A THEN_PATH (NULL: none) in place of the root name and path, each a
+ * string of its own to free. */
+static void then_path_take(const char *then, char **root_name, char **rel)
+{
+    const char *slash = then ? strchr(then, '/') : NULL;
+    if (!slash || slash == then || !slash[1]) return;
+    char *r = bd_sprintf("%.*s", (int)(slash - then), then), *p = bd_strdup(slash + 1);
+    if (!r || !p) {
+        free(r);
+        free(p);
+        return;
+    }
+    free(*root_name);
+    free(*rel);
+    *root_name = r;
+    *rel = p;
+}
+
 /* SQL: the version of node n a restore brings back (BD_SQL_RESTORE_VERSION,
  * which search shows the drives of too). With ?7 (before_ms), the one
  * current most recently of those first seen before then, one with a copy
@@ -3794,8 +3825,13 @@ static int64_t restore_before(const bd_restore_opts *opts)
  * through an index: one query with OR across the two tables read every
  * copy for each file that has none, so a restore with its drives away
  * took four times as long each time the files doubled. */
+/* The value: one of those copies is on a drive not marked lost or broken
+ * (0: only on such drives, U29), the version's own copies included, also
+ * when only the version counts (?2 0, restore-version: critique 0.25.0,
+ * 13). */
 #define ANY_COPY_SQL                                                                                    \
-    "SELECT EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok'"   \
+    "SELECT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=?1 AND c.state='ok' AND " BD_SQL_USABLE("c") ")" \
+    " OR EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok'"   \
     " AND " BD_SQL_USABLE("c") ")"                                                                     \
     " WHERE EXISTS(SELECT 1 FROM copies c WHERE c.version_id=?1 AND c.state='ok')"                     \
     " OR EXISTS(SELECT 1 FROM versions v JOIN copies c ON c.version_id=v.id WHERE v.node_id=?2 AND c.state='ok')"
@@ -3891,6 +3927,7 @@ typedef struct {
     int64_t node_id; /* 0: only this version counts in telling offline from never backed up */
     int older, newer_had_copies; /* an older version stands in for the newest (bd_restore_ex) */
     const char *when;            /* when that older version was seen, or NULL */
+    int64_t version_no;          /* restore-version: the version asked for (named when none has a copy), else 0 */
 } restore_file_item;
 
 /* A file written and checked under its temp name, waiting for the flush
@@ -3928,6 +3965,7 @@ typedef struct {
     char gone[128];            /* the drive that went, if one did */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
+    int name_offline;          /* one version: a file on drives not plugged in says which (restore-version) */
     char day[16];              /* the day the restore started, for a name beside another file */
     int64_t max_file;          /* the biggest file the file system there holds, or -1 */
     int stop_errno;            /* the restore stopped, nothing can be written there: why */
@@ -4196,6 +4234,23 @@ static char *find_beside(const restore_run *r, const restore_file_item *it, cons
     return NULL;
 }
 
+/* A file that comes back as an older version (restored now, or found
+ * already there by a run before): counted and said, every run (critique
+ * 0.25.0, 16). */
+static void restore_say_older(int older, int newer_had_copies, const char *dest, const char *when, bd_restore_stats *stats,
+                              bd_log_fn log, void *log_ctx)
+{
+    if (!older) return;
+    stats->files_older_version++;
+    if (newer_had_copies) stats->files_older_damaged++;
+    bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, when ? when : "before",
+            newer_had_copies ? "has no good copy to restore from" : "was never backed up");
+    if (older == 2)
+        bd_logf(log, log_ctx, "%s: which of its earlier versions was current last is not known (the database is from before "
+                "BRODALF 0.23.0), so this is the newest of them; if you wanted another, restore that version (restore-version)",
+                dest);
+}
+
 /* Count a file restored: it has its own name now, on the disk. */
 static void restore_count(restore_run *r, const restore_pending *p, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -4212,16 +4267,7 @@ static void restore_count(restore_run *r, const restore_pending *p, bd_restore_s
         note_checked(r, &it, p->target);
     }
     if (p->label) bd_logf(log, log_ctx, "restored %s from the copy on \"%s\"", p->target, p->label);
-    if (p->older) {
-        stats->files_older_version++;
-        if (p->newer_had_copies) stats->files_older_damaged++;
-        bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", p->dest, p->when ? p->when : "before",
-                p->newer_had_copies ? "has no good copy to restore from" : "was never backed up");
-        if (p->older == 2)
-            bd_logf(log, log_ctx, "%s: which of its earlier versions was current last is not known (the database is from before "
-                    "BRODALF 0.23.0), so this is the newest of them; if you wanted another, restore that version (restore-version)",
-                    p->dest);
-    }
+    restore_say_older(p->older, p->newer_had_copies, p->dest, p->when, stats, log, log_ctx);
 }
 
 /* Something else turned up at the file's name while it was written: the
@@ -4526,6 +4572,42 @@ typedef struct {
  * restore stops. */
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r);
 
+/* No drive holds a good copy of the file's version, plugged in or not (nor
+ * of any version of it, for a file restored as a whole): counted as never
+ * backed up, or backed up once with no good copy left (U71), and 1. Looked
+ * at before a file in the way is named: moving it aside or --keep-both
+ * would not help (critique 0.25.0, 17). 0: a copy is somewhere. */
+static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *target,
+                                 bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    sqlite3_reset(r->any);
+    sqlite3_bind_int64(r->any, 1, it->version_id);
+    sqlite3_bind_int64(r->any, 2, it->node_id);
+    int some = sqlite3_step(r->any) == SQLITE_ROW;
+    sqlite3_reset(r->any);
+    if (some) return 0;
+    stats->files_no_copy++;
+    /* Backed up once, but no copy is good now (U71). */
+    int was = 0;
+    sqlite3_stmt *q = NULL;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT 1 FROM copies c WHERE c.version_id=?1"
+                           " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, it->version_id);
+        sqlite3_bind_int64(q, 2, it->node_id);
+        was = sqlite3_step(q) == SQLITE_ROW;
+    }
+    sqlite3_finalize(q);
+    if (was) stats->files_no_good_copy++;
+    /* One version asked for by its number: said by that number. */
+    if (it->version_no > 0)
+        bd_logf(log, log_ctx, was ? "%s: v%lld has no good copy left on any drive, so it cannot be restored"
+                                  : "%s: v%lld was never backed up to any drive, so it cannot be restored",
+                target, (long long)it->version_no);
+    return 1;
+}
+
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
                         bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -4539,6 +4621,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
              * it: on the disk already (noted only once flushed). */
             if (checked_has(r, it, dest, &dst)) {
                 stats->files_already_there++;
+                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 return 0;
             }
             char have[BD_HASH_HEX_LEN + 1];
@@ -4555,14 +4638,17 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                     bd_logf(log, log_ctx, "%s was never backed up: the file there is left as it is", dest);
                     return 0;
                 }
+                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 restore_found_there(r, it, dest, 1, stats, log, log_ctx);
                 return 0;
             }
         }
+        if (restore_none_anywhere(cat, r, it, dest, stats, log, log_ctx)) return 0;
         if (r->keep_both) {
             int there = 0;
             beside = find_beside(r, it, dest, &there);
             if (there) {
+                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 restore_found_there(r, it, beside, 0, stats, log, log_ctx);
                 free(beside);
                 return 0;
@@ -4644,28 +4730,32 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         free(from);
     }
     if (nc == 0 && !nomem) {
-        sqlite3_reset(r->any);
-        sqlite3_bind_int64(r->any, 1, it->version_id);
-        sqlite3_bind_int64(r->any, 2, it->node_id);
-        if (sqlite3_step(r->any) == SQLITE_ROW) {
+        if (!restore_none_anywhere(cat, r, it, target, stats, log, log_ctx)) {
+            sqlite3_reset(r->any);
+            sqlite3_bind_int64(r->any, 1, it->version_id);
+            sqlite3_bind_int64(r->any, 2, it->node_id);
             stats->files_offline++;
             /* Only on drives marked lost or broken (U29). */
-            if (!sqlite3_column_int(r->any, 0)) stats->files_retired++;
-        } else {
-            stats->files_no_copy++;
-            /* Backed up once, but no copy is good now (U71). */
-            sqlite3_stmt *was = NULL;
-            if (sqlite3_prepare_v2(cat->db,
-                                   "SELECT 1 FROM copies c WHERE c.version_id=?1"
-                                   " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
-                                   -1, &was, NULL) == SQLITE_OK) {
-                sqlite3_bind_int64(was, 1, it->version_id);
-                sqlite3_bind_int64(was, 2, it->node_id);
-                if (sqlite3_step(was) == SQLITE_ROW) stats->files_no_good_copy++;
+            if (sqlite3_step(r->any) == SQLITE_ROW && !sqlite3_column_int(r->any, 0)) {
+                stats->files_retired++;
+            } else if (r->name_offline) {
+                /* One version asked for: the drives that hold it, by name
+                 * (critique 0.25.0, 13). */
+                char where[400] = "";
+                size_t nw = 0;
+                sqlite3_reset(r->elsewhere);
+                sqlite3_bind_int64(r->elsewhere, 1, it->version_id);
+                while (sqlite3_step(r->elsewhere) == SQLITE_ROW && nw < sizeof(where) - 1) {
+                    const char *label = (const char *)sqlite3_column_text(r->elsewhere, 0);
+                    int k = snprintf(where + nw, sizeof(where) - nw, "%s\"%s\"", nw ? " or " : "", label ? label : "");
+                    if (k < 0) break;
+                    nw = (size_t)k < sizeof(where) - nw ? nw + (size_t)k : sizeof(where) - 1;
+                }
+                sqlite3_reset(r->elsewhere);
+                if (nw) bd_logf(log, log_ctx, "%s is on a drive that is not connected: plug in %s to restore it", target, where);
             }
-            sqlite3_finalize(was);
+            sqlite3_reset(r->any);
         }
-        sqlite3_reset(r->any);
         free(copies);
         free(beside);
         return 0;
@@ -5116,14 +5206,19 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, n.is_dir, s.name, v.id, v.hash, v.size,"
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
-                           " n.btime_ns, CASE WHEN v.id<>n.current_version_id AND ?4<>3 AND ?7=0 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
-                           " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=n.current_version_id),"
+                           /* With ?7 (before_ms), older than the version current then
+                            * (critique 0.25.0, 12), else than the current one. */
+                           " n.btime_ns, CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id"
+                           "  AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
+                           " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
+                           "  ELSE n.current_version_id END),"
                            " strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
                            "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime'),"
                            /* The version given is from before an earlier burst of the change: when that was. */
                            " (SELECT strftime('%Y-%m-%d %H:%M', MIN(bx.first_seen_ms)/1000, 'unixepoch', 'localtime')"
                            "  FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms WHERE bx.node_id=n.id"
-                           "  AND bx.held_ms IS NULL AND bx.first_seen_ms>v.first_seen_ms) FROM nodes n"
+                           "  AND bx.held_ms IS NULL AND bx.first_seen_ms>v.first_seen_ms),"
+                           " " THEN_PATH " FROM nodes n"
                            " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT 256",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -5184,6 +5279,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             it->newer_had_copies = sqlite3_column_int(q, 10);
             it->when = sqlite3_column_type(q, 11) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 11));
             it->burst = sqlite3_column_type(q, 12) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 12));
+            then_path_take((const char *)sqlite3_column_text(q, 13), &it->source_name, &it->rel);
         }
         sqlite3_reset(q);
         if (n == 0) break;
@@ -5221,7 +5317,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                         "other changed files rewritten at once; what it found then is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
             }
             restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
-                                    it->id, it->older, it->newer_had_copies, it->when};
+                                    it->id, it->older, it->newer_had_copies, it->when, 0};
             /* A file named like a temp file may have the name that a file
              * waiting in the group took as its temp: the group is flushed
              * before it, and it is flushed on its own. */
@@ -5291,7 +5387,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.hash, v.size, CASE WHEN v.id=n.current_version_id AND n.deleted=0 THEN n.mtime_ns ELSE v.mtime_ns END,"
-                           " n.btime_ns, n.rel_path, s.name FROM versions v JOIN nodes n ON n.id=v.node_id"
+                           " n.btime_ns, n.rel_path, s.name, v.version_no FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " JOIN sources s ON s.id=n.source_id WHERE v.id=?", -1, &q, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
@@ -5309,6 +5405,8 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     rf.node_id = 0;
     rf.older = rf.newer_had_copies = 0;
     rf.when = NULL;
+    rf.version_no = sqlite3_column_int64(q, 6);
+    run.name_offline = 1;
     if (!rf.rel || !bd_stored_path_safe(rf.rel)) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "not restored: the path stored for \"%s\" could lead outside the folder you chose",
@@ -5494,7 +5592,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            " WHERE m.retired_ms IS NULL OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.rel_path, s.name, v.size, v.id FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",
                            -1, &fq, NULL) != SQLITE_OK ||
@@ -5556,8 +5654,11 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             /* Something already where it goes: known to be this file, or
              * for the restore to compare (or leave be and list); it needs
              * a drive only to be written beside it. */
-            char *dest = restore_dest(dest_root, flat, (const char *)sqlite3_column_text(fq, 2),
-                                      (const char *)sqlite3_column_text(fq, 1));
+            char *tname = bd_strdup((const char *)sqlite3_column_text(fq, 2)), *trel = bd_strdup((const char *)sqlite3_column_text(fq, 1));
+            then_path_take((const char *)sqlite3_column_text(fq, 5), &tname, &trel);
+            char *dest = tname && trel ? restore_dest(dest_root, flat, tname, trel) : NULL;
+            free(tname);
+            free(trel);
             /* A link (or a file) where a folder on its way must go: the
              * restore leaves it alone, so does the plan (U112, U129). */
             int is_file = 0;

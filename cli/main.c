@@ -5963,7 +5963,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s %s\n", (long long)rs->files_retired, rs->files_retired == 1 ? " is" : "s are", rw);
     }
     if (rs->files_offline > rs->files_retired)
-        puts("run the same restore again with the other drives (restore-plan says which); what is there is kept");
+        /* restore-version names the drive itself (critique 0.25.0, 13). */
+        puts(g_rs_node ? "plug in the drive named above and run the same restore-version again"
+                       : "run the same restore again with the other drives (restore-plan says which); what is there is kept");
     if (rs->files_conflict) {
         printf("%lld file%s left alone because another file is already where %s:\n", (long long)rs->files_conflict,
                rs->files_conflict == 1 ? " was" : "s were", rs->files_conflict == 1 ? "it would go" : "they would go");

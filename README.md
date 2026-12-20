@@ -801,7 +801,11 @@ name at the next backup.
 size and time did not change. A file whose checksum changed anyway is
 usually damage on this PC's disk, and the copies on your drives are the good
 ones. **View > Damaged files** lists them, to restore from a drive or to
-keep as they are now.
+keep as they are now. **Put the good copy back in its place** restores the
+good copy beside the damaged file first and checks it; only then is the
+damaged file renamed (to "name (damaged date).ext", in the same folder) and
+the good copy put where it was. If the restore fails, the damaged file stays
+where it was, and the end of the restore says so.
 
 A file another program holds open cannot be read, so a scan or backup skips
 it, and a line in the warning bar above the tabs names it, with a button to
@@ -1128,7 +1132,12 @@ The exit code says how it went, for scripts and the Task Scheduler:
 A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
-yet. `brodalf-cli help` lists every command and these codes; run with no
+yet, or when the last scan held a root back because most of the files it
+knows there were gone from its folder. Nothing in such a root is backed
+up, new files included, until you say what happened: `root-move` if it is
+somewhere else now, or, if its files really were deleted, `scan --gone
+ROOT`, which marks them deleted (their copies stay on the drives) and
+takes in what the folder holds now. `brodalf-cli help` lists every command and these codes; run with no
 arguments, it names only the few commands most people need.
 
 `drive` on a folder that already is a drive of the database says so and

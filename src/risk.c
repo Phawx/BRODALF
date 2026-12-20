@@ -531,7 +531,8 @@ bd_status bd_suggest_drive(bd_catalog *cat, bd_risk_help *out)
 }
 
 /* What a drive's free space is now (plugged in) or was last seen, past what
- * a backup keeps free on it; -1 unknown. -2 on a RAM disk. */
+ * a backup keeps free on it; -1 unknown. -2 on a RAM disk, -3 when there is
+ * none past it (no file fits). */
 static int64_t drive_room(bd_catalog *cat, int64_t media_id, int64_t stored_free, const char *root, const char *last)
 {
     if (bd_on_ram_disk(root ? root : last) == 1) return -2;
@@ -539,6 +540,9 @@ static int64_t drive_room(bd_catalog *cat, int64_t media_id, int64_t stored_free
     if (root && bd_disk_space(root, &total, &freeb) != 0) freeb = stored_free;
     if (freeb < 0) return -1;
     int64_t keep = bd_test_free_bytes >= 0 ? 0 : bd_media_keep_free(cat, media_id);
+    /* No room past what is kept free: no file fits, not even an empty one,
+     * as the backup weighs it (critique 0.25.0, 9). */
+    if (keep > 0 && freeb <= keep) return -3;
     return freeb > keep ? freeb - keep : 0;
 }
 
@@ -582,7 +586,8 @@ bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out)
             if (room == -2) continue;
             sqlite3_reset(ins);
             sqlite3_bind_int64(ins, 1, rows[i].id);
-            if (room < 0) sqlite3_bind_null(ins, 2);
+            if (room == -3) sqlite3_bind_int64(ins, 2, -1); /* no file fits */
+            else if (room < 0) sqlite3_bind_null(ins, 2);
             else sqlite3_bind_int64(ins, 2, room);
             sqlite3_step(ins);
         }

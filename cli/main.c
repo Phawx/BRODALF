@@ -5844,6 +5844,37 @@ static int print_damaged_restore(void *ctx, const bd_damaged_info *d)
     return 0;
 }
 
+static int held_root_cb(void *ctx, const bd_root_left_out *r)
+{
+    if (r->why == BD_ROOT_HELD) ++*(int64_t *)ctx;
+    return 0;
+}
+
+/* How many roots the last scan held back (source_id 0: of all): most of
+ * the files the database knows there were not found in its folder. */
+static int64_t root_is_held(bd_catalog *cat, int64_t source_id)
+{
+    int64_t n = 0;
+    bd_list_roots_left_out(cat, source_id, held_root_cb, &n, NULL);
+    return n;
+}
+
+/* need and at-risk: each root the last scan held back, and the ways on
+ * from there; its files, new ones too, are not backed up until then
+ * (critique 0.25.0, 10). */
+static int print_held_root(void *ctx, const bd_root_left_out *r)
+{
+    (void)ctx;
+    if (r->why != BD_ROOT_HELD) return 0;
+    const char *db = sh_word(g_cat_path ? g_cat_path : "<database>");
+    printf("backup root %s (%s) is left out of backups: the last scan did not find %lld of its files in the folder\n"
+           "there, so nothing in it is backed up, new files included. If they really were deleted:\n"
+           "  brodalf-cli scan %s --gone %s\n"
+           "If it is somewhere else now:  brodalf-cli root-move %s %s <its folder now>\n",
+           r->name, r->path, (long long)r->files_gone, db, sh_word(r->name), db, sh_word(r->name));
+    return 0;
+}
+
 /* 1 if any file is short of the copies you want (exit 2). */
 static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
 {
@@ -5852,6 +5883,9 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
     bd_risk_stats st;
     risk_print rp = {0, all ? 0 : 50};
     bd_list_at_risk(cat, source_id, NULL, NULL, &st);
+    /* A root the last scan held back is a problem to look at, too
+     * (critique 0.25.0, 10). */
+    int64_t held = root_is_held(cat, source_id);
     if (g_json) {
         J_OBJ(NULL);
         j_int("target_copies", t.copies);
@@ -5866,6 +5900,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         j_int("old_versions_kept", st.old_versions_kept);
         j_int("old_versions_short", st.old_versions_short);
         j_int("roots_not_scanned", st.roots_not_scanned);
+        j_int("roots_held", held);
         j_int("files_need_passphrase", st.files_need_passphrase);
         J_ARR("files");
         bd_list_at_risk(cat, source_id, print_risk, &rp, NULL);
@@ -5874,7 +5909,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         bd_list_risk_help(cat, print_risk_help, NULL);
         J_END_ARR();
         J_END();
-        return st.files_at_risk > 0 || st.roots_not_scanned > 0;
+        return st.files_at_risk > 0 || st.roots_not_scanned > 0 || held > 0;
     }
     char size[32];
     human_bytes(st.bytes_at_risk, size, sizeof(size));
@@ -5901,6 +5936,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
     if (st.roots_not_scanned)
         printf("%s not finished a scan yet, so %s files are not all counted here: scan to finish\n",
                count_of(st.roots_not_scanned, "backup root has", "backup roots have"), st.roots_not_scanned == 1 ? "its" : "their");
+    if (held) bd_list_roots_left_out(cat, source_id, print_held_root, NULL, NULL);
     if (st.deleted_kept)
         printf("%s kept on drives, %lld of %s with fewer than %s\n",
                count_of(st.deleted_kept, "deleted file is", "deleted files are"), (long long)st.deleted_short,
@@ -5928,7 +5964,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
                           "  (brodalf-cli drives <database> says why a drive does not count)"));
         }
     }
-    return st.files_at_risk > 0 || st.roots_not_scanned > 0;
+    return st.files_at_risk > 0 || st.roots_not_scanned > 0 || held > 0;
 }
 
 /* --shadow-copy: the files in use the step just met are copied out of a
@@ -8012,7 +8048,10 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         root_by_id r = {0};
         r.id = id;
         bd_list_sources(cat, root_by_id_cb, &r);
-        if (r.found && is_folder(r.path) && !folder_empty(r.path)) {
+        /* A root the last scan held back (emptied and refilled, say) is
+         * what --gone is for, whatever its folder holds now (critique
+         * 0.25.0, 10). */
+        if (r.found && is_folder(r.path) && !folder_empty(r.path) && !root_is_held(cat, id)) {
             fprintf(msg_out(), "note: %s's folder holds its files, so --gone does nothing for it: nothing was marked gone\n",
                     argv[i + 1]);
             continue;
@@ -11723,9 +11762,14 @@ static int run(int argc, char **argv)
         int64_t m_held = 0, m_changed = 0, m_deleted = 0;
         int mass = 0;
         bd_mass_change_ex(cat, &m_held, &m_changed, &m_deleted, &mass);
+        /* Roots the last scan held back: nothing in them is backed up, new
+         * files included, until the user says what happened (critique
+         * 0.25.0, 10). */
+        int64_t roots_held = root_is_held(cat, 0);
         if (g_json) {
             J_OBJ(NULL);
             j_bool("mass_change", mass);
+            j_int("roots_held", roots_held);
             if (mass) j_int("mass_change_files", m_changed);
             j_int("files_total", rs.files_total);
             j_int("files_at_risk", rs.files_at_risk);
@@ -11757,6 +11801,7 @@ static int run(int argc, char **argv)
                        count_of(rs.roots_not_scanned, "backup root has", "backup roots have"),
                        rs.roots_not_scanned == 1 ? "its" : "their");
             if (away) bd_risk_roots_away(cat, print_root_away, NULL, NULL);
+            if (roots_held) bd_list_roots_left_out(cat, 0, print_held_root, NULL, NULL);
             /* Files in folders set to be encrypted wait for the passphrase,
              * not for a drive: plugging one in alone backs none of them up
              * (critique 0.21.0, 12). */
@@ -11841,7 +11886,7 @@ static int run(int argc, char **argv)
         }
         /* A root that never finished a scan has files no one has counted;
          * files that only wait for their root's disk need no drive. */
-        if (helpable > 0 || rs.roots_not_scanned) problems = 1;
+        if (helpable > 0 || rs.roots_not_scanned || roots_held) problems = 1;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);

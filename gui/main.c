@@ -2476,6 +2476,10 @@ typedef struct job {
     int64_t version_id; /* restore: this one version of a file, into dest */
     int64_t damaged_node; /* restore: the good copy of this damaged file, put back in its place at damaged_path (U44) */
     char *damaged_path;
+    char *damaged_aside; /* ... the damaged file renamed to this once the good copy is restored and checked (critique 0.25.0, W6) */
+    int put_back_end;    /* ... how that went (PUT_BACK_*) */
+    wchar_t put_back_where[MAX_PATH * 2]; /* ... the folder the good copy was restored into first */
+    char *put_back_tmp;  /* ... that folder while the restore runs, which the engine's lines name as the file's own folder */
     int with_deleted;   /* restore: the files deleted from it too, as they were last seen */
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
     int64_t offer_root; /* restore: a whole backup root that was not found; once it is all back, offer dest as its place */
@@ -3848,6 +3852,7 @@ static void job_free(job *j)
     free(j->rel);
     free(j->dest);
     free(j->damaged_path);
+    free(j->damaged_aside);
     for (int i = 0; i < j->n_damaged_id; i++) free(j->damaged_id[i]);
     for (int i = 0; i < j->n_picks; i++) {
         free(j->pick_rel[i]);
@@ -5124,6 +5129,8 @@ static int media_label_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+static void report_wide(job *j, wchar_t *w);
+
 static void job_log(void *ctx, const char *message)
 {
     job *j = ctx;
@@ -5150,8 +5157,30 @@ static void job_log(void *ctx, const char *message)
             message = named;
         }
     }
+    /* Putting a damaged file's good copy back: the folder the copy is
+     * restored into first is named as the file's own (critique 0.25.0, W6). */
+    char *own = NULL;
+    const char *at = j->put_back_tmp && j->dest ? strstr(message, j->put_back_tmp) : NULL;
+    if (at) {
+        size_t tl = strlen(j->put_back_tmp), dl = strlen(j->dest), ml = strlen(message);
+        own = malloc(ml - tl + dl + 1);
+        if (own) {
+            memcpy(own, message, (size_t)(at - message));
+            memcpy(own + (at - message), j->dest, dl);
+            strcpy(own + (at - message) + dl, at + tl);
+            message = own;
+        }
+    }
     wchar_t *w = core_line(message);
+    free(own);
     if (!w) return;
+    report_wide(j, w);
+}
+
+/* A line of the job's own for the log and "Show what went wrong" (w is
+ * taken over). */
+static void report_wide(job *j, wchar_t *w)
+{
     post_text(WM_APP_LOG, w);
     AcquireSRWLockExclusive(&g_report_lock);
     if (j->n_report == j->cap_report && j->n_report < REPORT_LINES) {
@@ -5986,6 +6015,130 @@ static const wchar_t *check_counts(long long ok, long long bad, long long missin
     return out;
 }
 
+/* How putting a damaged file's good copy back in its place ended
+ * (critique 0.25.0, W6). */
+enum { PUT_BACK_NONE, PUT_BACK_DONE, PUT_BACK_LEFT, PUT_BACK_NO_MATCH, PUT_BACK_NOT_RENAMED, PUT_BACK_STUCK };
+
+/* The words for it, for the summary and "Show what went wrong". */
+static void put_back_words(const job *j, wchar_t *out, size_t cap)
+{
+    wchar_t *aside = j->damaged_aside ? widen(j->damaged_aside) : NULL;
+    const wchar_t *an = aside ? wcsrchr(aside, L'\\') : NULL;
+    an = an ? an + 1 : aside ? aside : L"";
+    out[0] = 0;
+    switch (j->put_back_end) {
+    case PUT_BACK_DONE: swprintf(out, cap, T(L"The damaged file was kept beside it, renamed to \"%ls\"."), an); break;
+    case PUT_BACK_LEFT:
+        swprintf(out, cap, L"%ls", T(L"The damaged file was left in its place, as it was."));
+        /* What a restore that failed left in its folder stays, and is named. */
+        if (j->put_back_where[0]) {
+            size_t n = wcslen(out);
+            swprintf(out + n, cap - n, L" ");
+            swprintf(out + n + 1, cap - n - 1, T(L"What the restore wrote is in %ls."), j->put_back_where);
+        }
+        break;
+    case PUT_BACK_NO_MATCH:
+        swprintf(out, cap, T(L"The copy restored does not match the good contents, so the damaged file was left in its place; that copy is in %ls."),
+                 j->put_back_where);
+        break;
+    case PUT_BACK_NOT_RENAMED:
+        swprintf(out, cap, T(L"The damaged file could not be renamed, so it was left in its place; the good copy is in %ls."),
+                 j->put_back_where);
+        break;
+    case PUT_BACK_STUCK:
+        swprintf(out, cap, T(L"The damaged file was renamed to \"%ls\", but the good copy could not be put in its place: it is in %ls."),
+                 an, j->put_back_where);
+        break;
+    }
+    out[cap - 1] = 0;
+    free(aside);
+}
+
+static void put_back_say(job *j)
+{
+    if (j->put_back_end == PUT_BACK_NONE) return;
+    wchar_t w[MAX_PATH * 6 + 600];
+    put_back_words(j, w, COUNT_OF(w));
+    if (w[0]) say(j, L" %ls", w);
+}
+
+/* Puts the good copy of a damaged file back in its place: restored into a
+ * folder of its own beside it, checked against the contents on record, and
+ * only then is the damaged file renamed aside and the good copy moved in.
+ * Until then the damaged file stays where it was, so a restore that fails
+ * leaves its place as it was (critique 0.25.0, W6; 0.18.0 #2). Nothing is
+ * deleted: what is left in that folder stays, and is named. */
+static bd_status put_back_good_copy(job *j, const bd_restore_opts *ro, bd_restore_stats *rs)
+{
+    wchar_t *full = widen(j->damaged_path), *aside = widen(j->damaged_aside), *dest = widen(j->dest);
+    bd_status s = BD_ERR_NOMEM;
+    j->put_back_end = PUT_BACK_LEFT;
+    j->put_back_where[0] = 0;
+    if (!full || !aside || !dest) goto out;
+    size_t dl = wcslen(dest);
+    const wchar_t *sep = dl && dest[dl - 1] == L'\\' ? L"" : L"\\";
+    int made = 0;
+    for (int k = 1; k < 100 && !made; k++) {
+        if (k == 1) swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy", dest, sep);
+        else swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy-%d", dest, sep, k);
+        made = CreateDirectoryW(j->put_back_where, NULL) != 0;
+        if (!made && GetLastError() != ERROR_ALREADY_EXISTS) break;
+    }
+    if (!made) {
+        j->put_back_where[0] = 0;
+        rs->files_failed = 1;
+        s = BD_OK;
+        goto said;
+    }
+    SetFileAttributesW(j->put_back_where, FILE_ATTRIBUTE_HIDDEN);
+    char *tmp8 = narrow(j->put_back_where);
+    j->put_back_tmp = tmp8;
+    s = tmp8 ? bd_restore_version_ex(g_cat, j->version_id, tmp8, ro, rs, job_log, j) : BD_ERR_NOMEM;
+    j->put_back_tmp = NULL;
+    free(tmp8);
+    if (s == BD_OK && rs->files_restored == 1) {
+        const wchar_t *name = wcsrchr(full, L'\\');
+        wchar_t good[MAX_PATH * 3];
+        swprintf(good, COUNT_OF(good), L"%ls\\%ls", j->put_back_where, name ? name + 1 : full);
+        char *good8 = narrow(good);
+        if (!good8 || bd_damaged_good_at(g_cat, j->damaged_node, good8) != BD_OK) j->put_back_end = PUT_BACK_NO_MATCH;
+        else if (!MoveFileW(full, aside)) j->put_back_end = PUT_BACK_NOT_RENAMED;
+        else if (!MoveFileW(good, full)) j->put_back_end = MoveFileW(aside, full) ? PUT_BACK_NOT_RENAMED : PUT_BACK_STUCK;
+        else {
+            j->put_back_end = PUT_BACK_DONE;
+            const wchar_t *an = wcsrchr(aside, L'\\');
+            wchar_t line[MAX_PATH * 4 + 200];
+            swprintf(line, COUNT_OF(line), T(L"The damaged file %ls was renamed to %ls, to put the good copy back in its place."), full,
+                     an ? an + 1 : aside);
+            post_text(WM_APP_LOG, line);
+            if (bd_damaged_put_back(g_cat, j->damaged_node, j->damaged_path) == BD_OK) j->damaged_node = -1;
+        }
+        free(good8);
+        /* Not put in its place: not counted as restored. */
+        if (j->put_back_end != PUT_BACK_DONE) {
+            rs->files_restored = 0;
+            rs->bytes_restored = 0;
+            rs->files_failed++;
+        }
+    }
+    /* Empty when the good copy went in its place or nothing was written:
+     * then it goes. Otherwise it stays, no longer hidden. */
+    if (RemoveDirectoryW(j->put_back_where)) j->put_back_where[0] = 0;
+    else SetFileAttributesW(j->put_back_where, FILE_ATTRIBUTE_NORMAL);
+said:
+    if (j->put_back_end != PUT_BACK_DONE) {
+        wchar_t w[MAX_PATH * 6 + 600];
+        put_back_words(j, w, COUNT_OF(w));
+        wchar_t *c = _wcsdup(w);
+        if (c) report_wide(j, c);
+    }
+out:
+    free(full);
+    free(aside);
+    free(dest);
+    return s;
+}
+
 static DWORD WINAPI worker(LPVOID arg)
 {
     job *j = arg;
@@ -6577,14 +6730,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 }
             }
         }
-        if (j->version_id) {
+        if (j->version_id && j->damaged_node && j->damaged_path && j->damaged_aside) {
+            /* The good copy put back in place of the damaged file: restored
+             * beside it first and checked, and only then swapped in; the
+             * damaged file stays where it is until then (critique 0.25.0, W6). */
+            s = put_back_good_copy(j, &ro, &rs);
+        } else if (j->version_id) {
             s = bd_restore_version_ex(g_cat, j->version_id, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
-            /* The good copy put back in place of the damaged file: it is
-             * no longer listed (U44). */
-            if (s == BD_OK && j->damaged_node && j->damaged_path && rs.files_restored == 1 &&
-                bd_damaged_put_back(g_cat, j->damaged_node, j->damaged_path) == BD_OK)
-                j->damaged_node = -1;
         } else if (!j->n_picks) {
             s = bd_restore_ex(g_cat, j->source_id, j->rel, j->dest, &ro, &rs, job_log, j);
             if (s == BD_OK) collect_conflicts(j);
@@ -6630,6 +6783,7 @@ static DWORD WINAPI worker(LPVOID arg)
             j->restored = rs.files_restored;
         }
         if (j->damaged_node < 0) say(j, L"%ls", T(L" The damaged file is no longer listed: the good copy is back in its place."));
+        put_back_say(j);
         if (rs.files_already_there)
             say(j, TN(rs.files_already_there, L" %lld was already there.", L" %lld were already there."), (long long)rs.files_already_there);
         if (rs.files_offline > rs.files_retired)
@@ -20076,27 +20230,21 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
         free(p8);
         return;
     }
-    if (!MoveFileW(full, aside)) {
-        wchar_t msg[MAX_PATH * 2 + 300];
-        swprintf(msg, COUNT_OF(msg), T(L"The damaged file could not be renamed, so nothing was changed: %ls"), full);
-        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
-        free(d);
-        free(p8);
-        return;
-    }
-    wchar_t line[MAX_PATH * 4 + 200];
-    swprintf(line, COUNT_OF(line), T(L"The damaged file %ls was renamed to %ls, to put the good copy back in its place."), full, aside_name);
-    log_append(line);
-    job *j = new_job(JOB_RESTORE);
+    /* The damaged file is renamed only once the good copy is restored and
+     * checked, by the job (critique 0.25.0, W6). */
+    char *a8 = narrow(aside);
+    job *j = a8 ? new_job(JOB_RESTORE) : NULL;
     if (!j) {
         free(d);
         free(p8);
+        free(a8);
         return;
     }
     j->version_id = version_id;
     j->dest = d;
     j->damaged_node = node_id;
     j->damaged_path = p8;
+    j->damaged_aside = a8;
     enqueue(j);
 }
 

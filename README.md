@@ -1088,7 +1088,12 @@ The exit code says how it went, for scripts and the Task Scheduler:
 A scan also ends with 2 when cloud files changed on another device or
 links lead outside the backup roots, and `need` and `at-risk` when a
 backup root has never finished a scan, since their files are not counted
-yet. `brodalf-cli help` lists every command and these codes; run with no
+yet, or when the last scan held a root back because most of the files it
+knows there were gone from its folder. Nothing in such a root is backed
+up, new files included, until you say what happened: `root-move` if it is
+somewhere else now, or, if its files really were deleted, `scan --gone
+ROOT`, which marks them deleted (their copies stay on the drives) and
+takes in what the folder holds now. `brodalf-cli help` lists every command and these codes; run with no
 arguments, it names only the few commands most people need.
 
 `drive` on a folder that already is a drive of the database says so and

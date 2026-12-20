@@ -5197,6 +5197,7 @@ struct disk_seen {
     int rc;
     char model[128], serial[128], volume_serial[64];
     int64_t disk_bytes;
+    bd_drive_hw hw; /* the reading itself, for the disk tag (bd_media_root_disk_tag) */
 };
 
 int (*bd_test_volume_key)(const char *root, char *out, size_t cap) = NULL;
@@ -5219,9 +5220,11 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     typedef struct { int64_t id; char *path; } src;
     const src *list = roots;
     sqlite3_stmt *put = NULL, *get = NULL;
-    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms, volume_serial) VALUES(?,?,?,?,?,?)",
+    if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO root_disks(source_id, model, serial, disk_bytes, read_ms, volume_serial, disk_tag)"
+                                    " VALUES(?,?,?,?,?,?,?)",
                            -1, &put, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes, volume_serial FROM root_disks WHERE source_id=?", -1, &get, NULL) != SQLITE_OK) {
+        sqlite3_prepare_v2(cat->db, "SELECT model, serial, disk_bytes, volume_serial, disk_tag FROM root_disks WHERE source_id=?", -1, &get,
+                           NULL) != SQLITE_OK) {
         sqlite3_finalize(put);
         return;
     }
@@ -5239,6 +5242,7 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
             bd_drive_hw hw;
             memset(&now, 0, sizeof(now));
             now.rc = bd_test_hw_read ? bd_test_hw_read(list[i].path, &hw) : bd_drive_hw_identity(list[i].path, &hw);
+            now.hw = hw;
             if (now.rc == 0 && hw.serial[0]) {
                 snprintf(now.model, sizeof(now.model), "%s", hw.model);
                 snprintf(now.serial, sizeof(now.serial), "%s", hw.serial);
@@ -5255,18 +5259,28 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
             }
         }
         int known = d->rc == 0 && d->serial[0], vol = d->rc == 0 && d->volume_serial[0];
-        /* As the row has it already: nothing to write. */
+        /* As the row has it already: nothing to write. A disk that says no
+         * serial number is tagged as a drive's is: by its partition table's
+         * ID, or by a drive plugged in now on the same disk (critique
+         * 0.25.0, W1). */
+        char tag[128] = "";
+        sqlite3_reset(get);
+        sqlite3_bind_int64(get, 1, list[i].id);
+        int had = sqlite3_step(get) == SQLITE_ROW;
+        bd_media_root_disk_tag(cat, &d->hw, had ? (const char *)sqlite3_column_text(get, 4) : NULL, tag, sizeof(tag));
         sqlite3_reset(get);
         sqlite3_bind_int64(get, 1, list[i].id);
         if (sqlite3_step(get) == SQLITE_ROW) {
             const char *m = (const char *)sqlite3_column_text(get, 0), *sn = (const char *)sqlite3_column_text(get, 1);
             const char *vs = (const char *)sqlite3_column_text(get, 3);
+            const char *tg = (const char *)sqlite3_column_text(get, 4);
             int null_bytes = sqlite3_column_type(get, 2) == SQLITE_NULL;
             int64_t b = sqlite3_column_int64(get, 2);
             int same = known ? m && sn && strcmp(m, d->model) == 0 && strcmp(sn, d->serial) == 0 &&
                                    (d->disk_bytes >= 0 ? !null_bytes && b == d->disk_bytes : null_bytes)
                              : !m && !sn && null_bytes;
             if (same) same = vol ? vs && strcmp(vs, d->volume_serial) == 0 : !vs;
+            if (same) same = tag[0] ? tg && strcmp(tg, tag) == 0 : !tg;
             sqlite3_reset(get);
             if (same) continue;
         }
@@ -5286,6 +5300,8 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
         sqlite3_bind_int64(put, 5, bd_now_ms());
         if (vol) sqlite3_bind_text(put, 6, d->volume_serial, -1, SQLITE_TRANSIENT);
         else sqlite3_bind_null(put, 6);
+        if (tag[0]) sqlite3_bind_text(put, 7, tag, -1, SQLITE_TRANSIENT);
+        else sqlite3_bind_null(put, 7);
         sqlite3_step(put);
     }
     sqlite3_finalize(put);

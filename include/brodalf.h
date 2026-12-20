@@ -1648,6 +1648,26 @@ typedef struct {
 typedef int (*bd_impact_drive_fn)(void *ctx, int64_t media_id, const char *label, int64_t items);
 bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact *out, bd_impact_drive_fn fn, void *ctx);
 
+/* Before a disk is set up again as the drive media_id (wiped 1: --wiped,
+ * its copies gone; 0: --same, its copies still on it): what says it is
+ * another disk (critique 0.25.0, 3). 2 it is not that drive: its serial
+ * number or size is not the drive's as last read, or (--same) its volume's,
+ * or it is another drive's disk (its serial and volume serial numbers, or
+ * the copy of the database last put on that drive); 1 only its place
+ * differs: the drive was last seen elsewhere, or another drive was last
+ * seen there; 0 nothing. why says what, in words. */
+int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *root, int wiped, char *why, size_t cap);
+
+/* The drives, not marked lost or broken, on the same physical disk as the
+ * drive media_id (two partitions of one disk), each in quotes, ", "
+ * between them, into labels: how many. Marking one lost says so (critique
+ * 0.25.0, W2). */
+int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size_t cap);
+/* 1 if root holds an older ID file of a drive of this database, written
+ * before the drive was set up again (--wiped, --same) on another disk or
+ * this one: it is never taken for that drive (critique 0.25.0, 3). */
+int bd_media_id_old(bd_catalog *cat, const char *root);
+
 /* A disk at root that is not set up for this catalog, but whose model,
  * serial number and size match a known drive that is not plugged in now
  * and not marked lost or broken: most likely that drive, wiped or
@@ -2122,6 +2142,13 @@ typedef struct {
      * Read also when the disk says nothing else about itself (the reading
      * then returns -1). */
     char disk_now[96];
+    /* What lasts about the whole disk when it says no serial number: its
+     * partition table's own ID (Windows: the MBR disk signature or the GPT
+     * disk GUID; Linux: udev's ID_PART_TABLE_UUID), with the disk's size,
+     * as "mbr:1A2B3C4D/<bytes>" or "gpt:<guid>/<bytes>". The same for every
+     * partition of one disk, plugged in together or not (critique 0.25.0,
+     * 4). "" when the disk has no partition table or it cannot be read. */
+    char disk_id[96];
 } bd_drive_hw;
 
 typedef struct {
@@ -2180,12 +2207,22 @@ typedef struct {
      * (no disk serial number, and never seen plugged in together): one
      * disk, or a disk and a sector-by-sector copy of it. */
     int same_disk_volume_only;
+    /* A drive marked lost or broken on the same physical disk as this one,
+     * which is not marked: if that disk went, so did this drive, whose
+     * copies still count until it is marked too (critique 0.25.0, W2). By
+     * name; "" none. */
+    const char *same_disk_lost_as;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
      * disk, by name, ", " between them; its copies of their files do not
      * count. same_disk_all_roots is 1 when that is every root, so none of
      * its copies count. "" and 0 otherwise. */
     const char *same_disk_roots;
     int same_disk_all_roots;
+    /* Its disk, as last read, says no serial number and has no partition
+     * table ID (bd_drive_hw.disk_id): a drive on another partition of it
+     * cannot be told from one on another disk unless the two are plugged
+     * in together (critique 0.25.0, 4). */
+    int disk_untold;
     /* On a RAM disk (Linux tmpfs, a Windows RAM disk), as its folder is
      * now: nothing on it outlasts a restart, so it is never suggested to
      * back up to. */

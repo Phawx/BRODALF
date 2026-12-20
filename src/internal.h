@@ -284,6 +284,10 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
 /* How many distinct disks hold the copies c (an aggregate). */
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
+/* The disk tag of a backup root's disk (root_disks.disk_tag) as hw reads
+ * it, old_tag the one it had: "" when its disk tells its serial number or
+ * nothing is known (media.c). */
+void bd_media_root_disk_tag(bd_catalog *cat, const bd_drive_hw *hw, const char *old_tag, char *tag, size_t cap);
 /* Work out again which drives do not count by their disk (temp.uncounted). */
 void bd_refresh_uncounted(bd_catalog *cat);
 /* For tests: stands in for bd_drive_hw_read (and bd_drive_hw_identity) when set. */
@@ -293,9 +297,10 @@ extern int (*bd_test_hw_read)(const char *root, bd_drive_hw *hw);
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw);
 #ifdef __linux__
 /* bd_drive_hw_read for a folder on block device maj:min, from the sysfs at
- * sys and the list of file system UUIDs at uuids (by_name: a made-up list
- * whose links are matched by the device's kernel name). For tests. */
-int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, int by_name, bd_drive_hw *hw);
+ * sys, the list of file system UUIDs at uuids and udev's database at udev
+ * (by_name: a made-up list whose links are matched by the device's kernel
+ * name). For tests. */
+int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, const char *udev, int by_name, bd_drive_hw *hw);
 #endif
 /* A text that names the volume holding root as it is now, so that another
  * volume mounted at the same place since (another disk at the same drive
@@ -512,6 +517,9 @@ typedef struct {
     int encrypted;
     int secondary; /* an extra place for starred files */
     int hide_names; /* file and folder names are hidden (names.c) */
+    /* When the file was written (its created_ms line; 0 if it has none).
+     * Written as given, or the time now when 0. */
+    int64_t created_ms;
 } bd_media_file;
 int bd_media_file_read(const char *path, bd_media_file *mf);
 /* The ID file at path: 0 read (into mf), 1 not there, -1 there but not an

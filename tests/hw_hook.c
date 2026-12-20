@@ -2,9 +2,10 @@
  * cli/main.c, with this file) for tests/cli_fixes_023a.py. What each
  * folder's disk says about itself comes from the variable BRODALF_TEST_HW:
  * entries separated by ';', each
- *     <folder>=<model>|<serial>|<disk bytes>|<volume serial>|<disk now>
- * (the last, the disk as plugged in now, as a parent block device or a
- * Windows disk number). A path in or under the longest folder listed reads
+ *     <folder>=<model>|<serial>|<disk bytes>|<volume serial>|<disk now>[|<disk id>]
+ * (disk now: the disk as plugged in now, as a parent block device or a
+ * Windows disk number; disk id: what lasts about the whole disk, its
+ * partition table's ID, bd_drive_hw.disk_id). A path in or under the longest folder listed reads
  * that entry; any other path says nothing about itself, as on a system
  * with no udev. BRODALF_TEST_FREE, when set, is the free space every
  * drive test sees (bytes, all of it tested), written in files of 64 KB.
@@ -17,7 +18,8 @@
  * separated by ';', each <folder>=<major>:<minor>, the block device the
  * folder is on; what its disk says is then read by the real Linux reader
  * (bd_drive_hw_read_dev) from the made-up tree BRODALF_TEST_SYSFS, its
- * sys folder as /sys and its dev/disk/by-uuid as /dev/disk/by-uuid, so a
+ * sys folder as /sys, its dev/disk/by-uuid as /dev/disk/by-uuid and its
+ * run/udev/data as /run/udev/data, so a
  * folder can be a partition of a disk that says no model, no serial and no
  * volume serial (fix check 0.24.0, U104, U223).
  * BRODALF_TEST_VOLUMES, when set, makes each folder listed (entries
@@ -69,10 +71,11 @@ static int sysdev_hw(const char *path, bd_drive_hw *hw)
     }
     unsigned maj, min;
     if (!best || sscanf(best, "%u:%u", &maj, &min) != 2) return -1;
-    char sys[4096], uuids[4096];
+    char sys[4096], uuids[4096], udev[4096];
     snprintf(sys, sizeof(sys), "%s/sys", tree);
     snprintf(uuids, sizeof(uuids), "%s/dev/disk/by-uuid", tree);
-    return bd_drive_hw_read_dev(maj, min, sys, uuids, 1, hw);
+    snprintf(udev, sizeof(udev), "%s/run/udev/data", tree);
+    return bd_drive_hw_read_dev(maj, min, sys, uuids, udev, 1, hw);
 #else
     (void)path;
     (void)hw;
@@ -115,6 +118,7 @@ static int listed_hw(const char *root, bd_drive_hw *hw)
     field(&best, bytes, sizeof(bytes));
     field(&best, hw->volume_serial, sizeof(hw->volume_serial));
     field(&best, hw->disk_now, sizeof(hw->disk_now));
+    field(&best, hw->disk_id, sizeof(hw->disk_id));
     if (bytes[0]) hw->disk_bytes = strtoll(bytes, NULL, 10);
     return 0;
 }

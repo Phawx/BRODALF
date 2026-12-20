@@ -354,7 +354,7 @@ if want("U208") and KILL:
     s7 = os.path.join(sheets, "key7.html")
     killed("U208: sheet killed before its rename", "key7.html", "sheet", cat, s7, env=P)
     inroot = os.path.join(src, "docs", "in.html")
-    killed("U208: sheet into the root killed", "in.html", "sheet", cat, inroot, "--yes", env=P)
+    killed("U208: sheet into the root killed", "in.html", "sheet", cat, inroot, "--key-in-backups", env=P)
     if not tmps(s7) or not tmps(inroot):
         bad("U208: the kills left no temporary sheet (the test does not test)")
     elif keys_in(tmps(s7)[0]) != [k1]:

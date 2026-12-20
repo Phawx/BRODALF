@@ -1363,7 +1363,10 @@ copies on an encrypted drive.
   `copies.encrypted`; a sealed copy on a plain drive is `<name>.bdenc`
   like one on an encrypted drive. Copies written before a folder was
   chosen stay plain, since nothing on a drive is overwritten; new copies
-  and new versions are sealed. Taking a folder off the list makes the next
+  and new versions are sealed. A file moved or renamed into a chosen folder
+  after it was chosen (`nodes.moved_ms` at or after `encrypt_paths.added_ms`)
+  gets a sealed copy whatever the age of its plain one
+  (`SQL_PLAIN_NOT_ENOUGH`). Taking a folder off the list makes the next
   new copies plain. A backup that would seal a copy needs the passphrase.
 - Hidden names (0.9.0, `src/names.c`): an encrypted drive or extra place
   set up with `BD_MEDIA_HIDE_NAMES` (`media.hide_names`, and
@@ -1439,7 +1442,12 @@ file chosen, so a cut leaves the old file or nothing, never half a sheet;
 a new key is kept in the catalog only once its sheet is in place. The GUI saves
 it where the user chooses, opens it in the browser for printing and says to
 delete the file afterwards; making a key also puts a new database copy
-on every plugged-in drive so they know the new key.
+on every plugged-in drive so they know the new key. Before a sheet with a
+key is written, `bd_key_sheet_risk` says whether the file, taken as the
+one it names (made full, links and another drive letter on the way
+followed), is inside a backup root, on a backup drive or in an extra
+place; the GUI and the CLI ask about it, and the CLI's `--yes` never
+answers it (only `--key-in-backups` does).
 
 ## GUI
 

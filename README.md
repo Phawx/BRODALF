@@ -870,7 +870,9 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   are encrypted on every drive and extra place, also the plain ones, and
   everything else stays plain files. Copies made before stay as they are,
   since nothing on a drive is overwritten; new copies and new versions are
-  encrypted. **Stop encrypting it** makes the next new copies plain again.
+  encrypted. A file moved or renamed into such a folder later gets an
+  encrypted copy at the next backup to each drive, however old its plain
+  copy there. **Stop encrypting it** makes the next new copies plain again.
 - **The database file itself** (**Encrypt the database file**). While
   BRODALF has it open it stays in memory, so nothing of it is written to
   the disk unencrypted, not even by a crash or a power cut.
@@ -889,7 +891,9 @@ recovery sheet (**File > Save a recovery sheet to print**), which lists your dri
 and a recovery key that opens your encrypted copies if the passphrase is
 lost. A new key is written on the sheet first and replaces the old one
 only once the sheet is saved, so a sheet that cannot be written leaves the
-old key working.
+old key working. With a passphrase set but nothing encrypted yet (no
+encrypted drive, extra place or folder, and a plain database file), the
+sheet and the window say just that, not that your backups are encrypted.
 
 Wherever BRODALF asks for the passphrase, it says under the field when it
 is not right, and **Show** shows what you typed. A new passphrase is ticked
@@ -1132,9 +1136,19 @@ that it is the damaged one.
 A number that is not one (`verify_days abc`, `largest 10x`) is refused,
 never saved as another number; `reserve_mb` also takes a size (`2GB`).
 `recovery-key` on a database that has one asks before replacing it
-(`--yes` without a terminal), since the old key stops working.
+(`--yes` without a terminal), since the old key stops working. A sheet
+with a key (`recovery-key --sheet`, or `sheet` for an encrypted database's
+kept key) inside a backup root, on a backup drive or in an extra place
+puts the key where others can read it: that is asked apart, with the file
+taken as the one it names (a relative path, a link or another drive letter
+on the way), and `--yes` does not answer it; without a terminal only
+`--key-in-backups` does. The window app warns the same way.
 `recover` says when a newer copy of the database is on a drive it was not
-given, or which drives it could not look at, and what an older copy lacks;
+given, or which drives it could not look at, and what an older copy lacks.
+When the newest copy does not open with the passphrase (or recovery key)
+given, as after a change, and only an older one does, it makes nothing and
+says which revision needs the newer one; to take the older copy all the
+same, give its file to `recover`;
 given one copy file, it reads that copy's revision and save time from the
 copy, and the passphrase command it prints after `--recovery-key` names the
 new database.
@@ -2230,7 +2244,9 @@ limits of the new work:
   the database to each drive that is plugged in (on the command line, to
   each `--drive ROOT` given). The copies already on the drives, plugged
   in or not, still open with the old passphrase for good, as nothing on a
-  drive is overwritten; BRODALF lists which drives hold them and how many,
+  drive is overwritten, and since they hold the files' key, so does every
+  encrypted copy, those made after the change too (the command line and
+  the window say so); BRODALF lists which drives hold them and how many,
   and leaves removing them to you. In the same way, turning on **Encrypt
   the database file** leaves the earlier plain copies on the drives as they
   were, and BRODALF lists them. A new key for later copies would make the database unreadable

@@ -611,6 +611,12 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
             fputs(W("This key opens the database and every encrypted drive, like the passphrase. Anyone who has it can "
                     "read your encrypted backups, so keep this sheet somewhere safe, away from the drives and the PC."),
                   f);
+            if (!bd_catalog_encrypts_any(cat)) {
+                fputs(" ", f);
+                fputs(W("This database has a passphrase, but nothing is encrypted yet: no drive, extra place or folder is "
+                        "set to be encrypted, and neither is the database file."),
+                      f);
+            }
             fputs(" ", f);
             fputs(W((key_new ? bd_catalog_file_encrypted(cat) : bd_catalog_has_kept_recovery_key(cat))
                         ? "The encrypted database keeps this key too, so this sheet can be printed again with the same key. "
@@ -627,7 +633,14 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
             fputs("<p class=\"key\">", f);
             fputs(W("This sheet has NO recovery key on it."), f);
             fputs("</p>\n<p>", f);
-            fputs(W("This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be read."), f);
+            /* What it says by what is encrypted, not by the passphrase
+             * alone (critique 0.25.0, W3). */
+            fputs(W(bd_catalog_encrypts_any(cat)
+                        ? "This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot "
+                          "be read."
+                        : "This database has a passphrase, but nothing is encrypted yet: no drive, extra place or folder is "
+                          "set to be encrypted, and neither is the database file."),
+                  f);
             fputs(" ", f);
             fputs(W(bd_catalog_recovery_key_unshown(cat)
                         ? "Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "

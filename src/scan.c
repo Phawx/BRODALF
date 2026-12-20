@@ -2117,22 +2117,72 @@ static int is_own_file(const scan_ctx *c, const char *rel)
     return own;
 }
 
+static char *folder_above(const char *p);
+
+/* path with every link on the way followed, also for a file not there yet:
+ * the nearest folder above it that is there resolved (a link, another
+ * drive letter for a folder, a mapped drive: bd_real_path), the rest as
+ * given. NULL when nothing of it resolves. */
+static char *real_of(const char *path)
+{
+    char *r = bd_real_path(path);
+    if (r) return r;
+    char *up = folder_above(path);
+    for (int tries = 0; up && tries < 256; tries++) {
+        char *base = bd_real_path(up);
+        if (base) {
+            const char *rest = path + strlen(up);
+            while (*rest == '/' || *rest == '\\') rest++;
+            char *out = *rest ? bd_path_join(base, rest) : base;
+            if (out != base) free(base);
+            free(up);
+            return out;
+        }
+        char *next = folder_above(up);
+        free(up);
+        up = next;
+    }
+    free(up);
+    return NULL;
+}
+
+/* A path's written key, made full first (a relative path is taken from the
+ * working folder), and its key as the file it names (real_of). */
+static int file_keys_of(const char *path, root_keys *k)
+{
+    char *full = bd_full_path(path);
+    char *r = full ? real_of(full) : NULL;
+    k->key = full ? root_key(full) : NULL;
+    k->real = full ? root_key(r ? r : full) : NULL;
+    free(r);
+    free(full);
+    if (k->key && k->real) return 1;
+    keys_free(k);
+    k->key = k->real = NULL;
+    return 0;
+}
+
 char *bd_root_holding(bd_catalog *cat, const char *path)
 {
-    char *key = cat && path ? root_key(path) : NULL;
-    if (!key) return NULL;
+    /* Compared as the file it names, not as text: a relative path, a link
+     * or another drive letter on the way would otherwise never match
+     * (critique 0.25.0, 2). */
+    root_keys k;
+    if (!cat || !path || !file_keys_of(path, &k)) return NULL;
     sqlite3_stmt *q;
     char *found = NULL;
     if (sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE active=1 ORDER BY id", -1, &q, NULL) == SQLITE_OK) {
         while (!found && sqlite3_step(q) == SQLITE_ROW) {
             const char *root = (const char *)sqlite3_column_text(q, 0);
-            char *okey = root ? root_key(root) : NULL;
-            if (okey && key_inside(key, okey)) found = bd_strdup(root);
-            free(okey);
+            root_keys o;
+            if (root && keys_of(root, &o)) {
+                if (keys_inside(&k, &o)) found = bd_strdup(root);
+                keys_free(&o);
+            }
         }
         sqlite3_finalize(q);
     }
-    free(key);
+    keys_free(&k);
     return found;
 }
 
@@ -2203,6 +2253,53 @@ char *bd_backup_drive_holding(const char *path)
         d = up;
     }
     return NULL;
+}
+
+int bd_key_sheet_risk(bd_catalog *cat, const char *path, char **what)
+{
+    *what = NULL;
+    if (!cat || !path || !*path) return 0;
+    char *holder = bd_root_holding(cat, path);
+    if (holder) {
+        *what = holder;
+        return 1;
+    }
+    root_keys k;
+    if (!file_keys_of(path, &k)) return 0;
+    /* A drive or extra place of this database, where it was last seen;
+     * one marked lost too: the sheet would be on it all the same. */
+    int found = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT label, last_root, secondary FROM media WHERE kind='drive' AND last_root IS NOT NULL"
+                           " AND last_root<>'' ORDER BY secondary, id",
+                           -1, &q, NULL) == SQLITE_OK) {
+        while (!found && sqlite3_step(q) == SQLITE_ROW) {
+            root_keys o;
+            if (!keys_of((const char *)sqlite3_column_text(q, 1), &o)) continue;
+            if (keys_same(&k, &o) || keys_inside(&k, &o)) {
+                found = sqlite3_column_int(q, 2) ? 3 : 2;
+                *what = bd_strdup(sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "");
+            }
+            keys_free(&o);
+        }
+        sqlite3_finalize(q);
+    }
+    /* Any other BRODALF drive (another database's, or one plugged in at
+     * another letter since). */
+    if (!found) {
+        char *full = bd_full_path(path), *r = full ? real_of(full) : NULL;
+        char *top = full ? bd_backup_drive_holding(full) : NULL;
+        if (!top && r) top = bd_backup_drive_holding(r);
+        if (top) {
+            found = 2;
+            *what = top;
+        }
+        free(r);
+        free(full);
+    }
+    keys_free(&k);
+    return found;
 }
 
 /* 1 if path is in an active backup root. */

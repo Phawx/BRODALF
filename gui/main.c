@@ -1013,6 +1013,8 @@ static const wchar_t *const g_drive_words[] = {
        L"passphrase or key the database had then."),
     N_(L"This sheet has NO recovery key on it."),
     N_(L"This database is encrypted. Without the passphrase or a recovery key the encrypted copies cannot be read."),
+    N_(L"This database has a passphrase, but nothing is encrypted yet: no drive, extra place or folder is set to be "
+       L"encrypted, and neither is the database file."),
     N_(L"Its recovery key was never shown: the command that made it was cut off. Make a new recovery key "
        L"(Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with "
        L"<b>--sheet</b>)."),
@@ -13814,6 +13816,24 @@ static int set_passphrase_ui(void)
  * the database already on the drives keep it locked with the old secret. */
 static void warn_old_secret(int recovery)
 {
+    /* With nothing encrypted yet, it says so, and what the old secret
+     * will open once something is (critique 0.25.0, W3). */
+    if (!bd_catalog_encrypts_any(g_cat)) {
+        MessageBoxW(g_main,
+                    recovery ? T(L"New copies of the database open only with the new recovery key. The copies already on your drives "
+                                 L"still open with the old one, so keep the old sheet until every drive has had a backup since.\n\n"
+                                 L"Nothing is encrypted yet. Whatever you encrypt later is encrypted with one key that does not "
+                                 L"change, and every copy of the database BRODALF put on a drive keeps that key locked with the "
+                                 L"passphrase and recovery key it had then. BRODALF never changes or deletes what is on a drive, so "
+                                 L"whoever has the old recovery key and one of those drives could read that too.")
+                             : T(L"New copies of the database open only with the new passphrase. The copies already on your drives "
+                                 L"still open with the old one.\n\nNothing is encrypted yet. Whatever you encrypt later is encrypted "
+                                 L"with one key that does not change, and every copy of the database BRODALF put on a drive keeps "
+                                 L"that key locked with the passphrase it had then. BRODALF never changes or deletes what is on a "
+                                 L"drive, so whoever has the old passphrase and one of those drives could read that too."),
+                    APP_NAME, MB_ICONWARNING);
+        return;
+    }
     MessageBoxW(g_main,
                 recovery ? T(L"New copies of the database open only with the new recovery key. The copies already on your drives still "
                              L"open with the old one, so keep the old sheet until every drive has had a backup since.\n\nYour files are encrypted "
@@ -16568,21 +16588,28 @@ static int list_folder(HANDLE dir, dir_entry **out, int *count)
 
 /* Write the recovery sheet and open it for printing. with_key: 1 always
  * put a new recovery key on it, 0 ask (encrypted catalogs only). */
-/* The sheet with its recovery key inside a backup root: the next backup
- * would copy it to the drives, where nothing is ever deleted. 1 choose
- * another folder, 2 save it there anyway, 0 cancelled. */
-static int ask_sheet_in_root(const char *root)
+/* The sheet with its recovery key inside a backup root (risk 1): the next
+ * backup would copy it to the drives, where nothing is ever deleted; on a
+ * backup drive (2) or in an extra place (3), as bd_key_sheet_risk tells
+ * (critique 0.25.0, 2), whoever has it reads the key. 1 choose another
+ * folder, 2 save it there anyway, 0 cancelled. */
+static int ask_sheet_in_root(int risk, const char *where)
 {
-    wchar_t *r = widen(root), content[MAX_PATH * 2 + 700];
+    wchar_t *r = widen(where), content[MAX_PATH * 2 + 700];
     swprintf(content, MAX_PATH * 2 + 700,
-             T(L"The folder you chose is inside the backup root %ls. The next backup would copy the sheet, recovery key and all, "
-               L"to your drives, and a drive that is not encrypted keeps it as a plain file for good. Anyone with that drive "
-               L"could then read your encrypted ones."),
+             risk == 2 ? T(L"The folder you chose is on the backup drive \"%ls\". Anyone who has the drive could read the recovery key "
+                           L"on the sheet and open your encrypted backups.")
+             : risk == 3 ? T(L"The folder you chose is in the extra place \"%ls\". Anyone who can open that folder could read the "
+                             L"recovery key on the sheet and open your encrypted backups.")
+                         : T(L"The folder you chose is inside the backup root %ls. The next backup would copy the sheet, recovery "
+                             L"key and all, to your drives, and a drive that is not encrypted keeps it as a plain file for good. "
+                             L"Anyone with that drive could then read your encrypted ones."),
              r ? r : L"");
     free(r);
     TASKDIALOG_BUTTON b[2] = {
         {4202, T(L"Choose another folder")},
-        {4203, T(L"Save it here anyway\nMove the file out of the backup root, or delete it, before the next backup.")},
+        {4203, risk == 1 ? T(L"Save it here anyway\nMove the file out of the backup root, or delete it, before the next backup.")
+                         : T(L"Save it here anyway\nDelete the file once the sheet is printed.")},
     };
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
@@ -16593,7 +16620,9 @@ static int ask_sheet_in_root(const char *root)
     tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
-    tc.pszMainInstruction = T(L"Save the recovery key inside a backup root?");
+    tc.pszMainInstruction = risk == 2   ? T(L"Save the recovery key on a backup drive?")
+                            : risk == 3 ? T(L"Save the recovery key in an extra place?")
+                                        : T(L"Save the recovery key inside a backup root?");
     tc.pszContent = content;
     tc.cButtons = 2;
     tc.pButtons = b;
@@ -16699,7 +16728,13 @@ static void cmd_sheet(int with_key)
         tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
         tc.pszWindowTitle = APP_NAME;
         tc.pszMainInstruction = T(L"Put a recovery key on the sheet?");
-        tc.pszContent = T(L"Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the passphrase.");
+        /* By what is encrypted, not by the passphrase alone (critique
+         * 0.25.0, W3). */
+        tc.pszContent = bd_catalog_encrypts_any(g_cat)
+                            ? T(L"Your backups are encrypted. The sheet lists your drives and what is on them. It never shows the "
+                                L"passphrase.")
+                            : T(L"A passphrase is set, but nothing is encrypted yet. The sheet lists your drives and what is on "
+                                L"them. It never shows the passphrase.");
         tc.cButtons = kept ? 3 : 2;
         tc.pButtons = kept ? b : b + 1;
         int pressed = IDCANCEL;
@@ -16793,12 +16828,14 @@ static void cmd_sheet(int with_key)
                 continue;
             }
         }
-        char *p8 = narrow(path);
-        char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
+        /* As the file it names: another drive letter for a root's folder,
+         * a link, a backup drive or an extra place (critique 0.25.0, 2). */
+        char *p8 = narrow(path), *where = NULL;
+        int risk = p8 ? bd_key_sheet_risk(g_cat, p8, &where) : 0;
         free(p8);
-        if (!holder) break;
-        int choice = ask_sheet_in_root(holder);
-        free(holder);
+        if (!risk) break;
+        int choice = ask_sheet_in_root(risk, where);
+        free(where);
         if (choice == 0) {
             SecureZeroMemory(key, sizeof(key));
             return;

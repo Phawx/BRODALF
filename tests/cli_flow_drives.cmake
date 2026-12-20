@@ -93,7 +93,11 @@ if(EXISTS "${WORK}/src/sheet.html")
     message(SEND_ERROR "the sheet was written inside the backup root")
     math(EXPR failures "${failures} + 1")
 endif()
-run(0 "the same with --yes" recovery-key "${cat}" --sheet "${WORK}/src/sheet.html" --yes)
+# --yes answers only the replace question; the flag that names the risk
+# saves it there (critique 0.25.0, 2).
+run(1 "the same with --yes" recovery-key "${cat}" --sheet "${WORK}/src/sheet.html" --yes)
+has("the same with --yes" "--key-in-backups")
+run(0 "the same with --key-in-backups" recovery-key "${cat}" --sheet "${WORK}/src/sheet.html" --yes --key-in-backups)
 file(REMOVE "${WORK}/src/sheet.html")
 run(0 "a sheet with a key, and B plugged in" recovery-key "${cat}" --sheet "${WORK}/away/sheet.html" --drive "${WORK}/B" --yes)
 has("a sheet with a key" "wrote a copy of the database with the new recovery key to \"B\"")

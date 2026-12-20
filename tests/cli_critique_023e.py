@@ -206,7 +206,10 @@ on_drive = os.path.join(d35, "x.html")
 expect(1, "U35: sheet onto a drive", "sheet", c35, on_drive, env=P, err="backup drive")
 if os.path.exists(on_drive):
     bad("U35: the sheet was written onto the drive")
-expect(0, "U35: into a root with --yes", "sheet", c35, in_root, "--yes", env=P)
+# --yes does not answer it; --key-in-backups, which names the risk, does
+# (critique 0.25.0, 2).
+expect(1, "U35: into a root with --yes", "sheet", c35, in_root, "--yes", env=P, err="--key-in-backups")
+expect(0, "U35: into a root with --key-in-backups", "sheet", c35, in_root, "--key-in-backups", env=P)
 os.remove(in_root)
 
 # ---- U108, U109: which drives have the new key -----------------------------------

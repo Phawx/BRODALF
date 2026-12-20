@@ -702,6 +702,13 @@ msgid ""
 msgstr ""
 "Ausgelassen, aber jetzt außerhalb des Quellordners: %ls. Die Zeile wird in der Liste dessen, was ausgelassen wird, beiseitegelegt, falls es wieder in den Quellordner kommt."
 
+#: gui/main.c:3968
+#, c-format
+msgid ""
+"Backup root %ls was pointed at %ls, but its files are not there as they were in %ls, nor in a folder inside it, so %ls of the lines in its list of what to leave out cannot follow them. It is not scanned or backed up until they can. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out for it (right-click it) so that they are left out where they are now."
+msgstr ""
+"Der Quellordner %ls wurde auf %ls umgestellt, aber seine Dateien sind dort nicht so, wie sie in %ls waren, und auch in keinem Ordner darin, daher können %ls der Zeilen in seiner Liste dessen, was ausgelassen wird, ihnen nicht folgen. Er wird nicht durchsucht und nicht gesichert, bis sie es können. Stellen Sie ihn mit „Speicherort eines Quellordners ändern“ auf den Ordner um, der seine Dateien enthält, oder ändern Sie für ihn „Was ausgelassen wird“ (Rechtsklick darauf), sodass sie dort ausgelassen werden, wo sie jetzt sind."
+
 #: gui/main.c:3971
 #, c-format
 msgid ""
@@ -3050,8 +3057,11 @@ msgid "The path of the backup root %ls cannot be read."
 msgstr "Der Pfad des Quellordners %ls kann nicht gelesen werden."
 
 #: gui/main.c:4812
-msgid "The list of what to leave out is too long."
-msgstr "Die Liste dessen, was ausgelassen wird, ist zu lang."
+#, c-format
+msgid ""
+"The list of what to leave out is %ls bytes long, and it can be at most %ls bytes (16 KB). Nothing was changed."
+msgstr ""
+"Die Liste dessen, was ausgelassen wird, ist %ls Byte lang und darf höchstens %ls Byte (16 KB) lang sein. Nichts wurde geändert."
 
 #: gui/main.c:4813
 #, c-format

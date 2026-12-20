@@ -775,7 +775,12 @@ Scans apply two skip lists: the catalog's ("skip_list", default: temp
 files, system files and rebuildable caches such as `node_modules/`) and
 each root's own (`bd_source_skip_set`). Patterns are case-insensitive globs
 matched against each name, or against the path from the backup root when
-they contain a `/`; a trailing `/` means folders. A file that a list newly
+they contain a `/`; a trailing `/` means folders. In a path, `*` also
+stands for folders, except in a line `Folder/**/name`, which is the name
+(its `*` and `?` inside the name) in Folder at any depth, or anywhere in
+the root for `**/name`: `add --take-in` writes a taken-in root's name rules
+that way. A list is at most 16 KB (`SKIP_MAX`); a longer one is refused
+whole. A file that a list newly
 leaves out is marked deleted, for the user to keep tracking or forget.
 
 ## Power cuts and crashes

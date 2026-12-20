@@ -845,7 +845,17 @@ every backup root (**Settings > What to leave out in every backup root**)
 and one per root (right-click it). One pattern per line, `*` and `?` as
 wildcards, a trailing `/` for folders only, and a `/` in the middle (like
 `Photos/Exports/`) or at the start (like `/big.vhdx`) for a path inside a
-backup root. A file that is newly left out is still in its folder, so the
+backup root. A `**` folder stands for any folders, or none: `/Notes/**/n*.md`
+is a name anywhere in Notes, and that is how a root taken in by a folder
+above it (`add --take-in`) keeps its own name rules, to its own files only.
+A list holds up to 16 KB; a longer one is refused whole, never cut. A
+left-out file or folder that is renamed or moved stays left out, again and
+again. If a root is pointed somewhere with **Change where a backup root
+is** (`root-move`) and its files are found in a folder inside the new one,
+at any depth, its skip lines follow them; if its files are not found there
+and its skip lines name things that are gone, the root is not scanned or
+backed up until you point it at the right folder or change its list, so a
+left-out file never reaches a drive under its new name. A file that is newly left out is still in its folder, so the
 scan says it is now left out by a skip rule, not that it was deleted; it
 shows among the deleted files, with its copies, for you to keep or forget. When a newer BRODALF leaves out more by default,
 opening a database adds those lines to its list for every backup root,

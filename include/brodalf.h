@@ -1658,6 +1658,12 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
  * seen there; 0 nothing. why says what, in words. */
 int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *root, int wiped, char *why, size_t cap);
 
+/* The drives, not marked lost or broken, on the same physical disk as the
+ * drive media_id (two partitions of one disk), each in quotes, ", "
+ * between them, into labels: how many. Marking one lost says so (critique
+ * 0.25.0, W2). */
+int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size_t cap);
+
 /* A disk at root that is not set up for this catalog, but whose model,
  * serial number and size match a known drive that is not plugged in now
  * and not marked lost or broken: most likely that drive, wiped or
@@ -2197,6 +2203,11 @@ typedef struct {
      * (no disk serial number, and never seen plugged in together): one
      * disk, or a disk and a sector-by-sector copy of it. */
     int same_disk_volume_only;
+    /* A drive marked lost or broken on the same physical disk as this one,
+     * which is not marked: if that disk went, so did this drive, whose
+     * copies still count until it is marked too (critique 0.25.0, W2). By
+     * name; "" none. */
+    const char *same_disk_lost_as;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
      * disk, by name, ", " between them; its copies of their files do not
      * count. same_disk_all_roots is 1 when that is every root, so none of

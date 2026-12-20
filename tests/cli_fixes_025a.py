@@ -353,7 +353,7 @@ if want("W2"):
     expect(1, "W2: drive-lost asks, naming PartB", "drive-lost", db, "PartA", "lost", hw=True,
            err=['"PartB"', "same disk"])
     expect(0, "W2: drive-lost PartA", "drive-lost", db, "PartA", "lost", "--yes", hw=True,
-           out=['"PartB"', 'drive-lost', 'PartB" lost'])
+           out=['"PartB"', 'drive-lost', 'PartB lost'])
     # The link stays: PartB is told to be on PartA's disk, marked lost.
     expect(None, "W2: drives", "drives", db, hw=True, out=['on the same disk as the drive "PartA"', "marked lost"])
     expect(None, "W2: need warns of PartB", "need", db, hw=True, any_=['"PartB"', '"PartA"', "marked lost"])

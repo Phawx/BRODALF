@@ -3802,6 +3802,26 @@ static int read_count_info(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* Drives on the same disk as a drive marked lost or broken, not marked
+ * themselves: their copies still count, though if that disk went they
+ * went with it. Said, with the command that marks them (critique 0.25.0,
+ * W2). */
+static int lost_partner_cb(void *ctx, const bd_media_info *m)
+{
+    (void)ctx;
+    if (m->lost_ms || m->secondary || !m->same_disk_lost_as || !m->same_disk_lost_as[0]) return 0;
+    fprintf(msg_out(), CATF("note: drive \"%s\" is on the same disk as the drive \"%s\", which is marked lost or broken. If that\n"
+                            "disk is lost or broken, so is \"%s\", and its copies still count until it is marked too:\n"
+                            "  brodalf-cli drive-lost <database> %s lost\n"),
+            m->label, m->same_disk_lost_as, m->label, sh_word(m->label));
+    return 0;
+}
+
+static void tell_lost_partners(bd_catalog *cat)
+{
+    if (!g_json) bd_list_media_light(cat, lost_partner_cb, NULL);
+}
+
 /* 1: the command only reads from the drives (tree, search, versions,
  * restore): whether their copies count is no news then (UX review
  * 0.19.0, 33). */
@@ -4677,6 +4697,11 @@ static int print_drive(void *ctx, const bd_media_info *m)
                                           "two count as one]"
                                         : "  [on the same disk as the drive \"%s\": copies on the two count as one]",
                m->same_disk_as);
+    /* Its disk's other drive was marked lost or broken: the link stays
+     * (critique 0.25.0, W2). */
+    if (!m->lost_ms && !m->secondary && m->same_disk_lost_as && m->same_disk_lost_as[0])
+        printf("  [on the same disk as the drive \"%s\", which is marked lost or broken: if that disk went, so did this drive]",
+               m->same_disk_lost_as);
     printf("\n");
     if (m->location && *m->location) printf("  kept in:   %s\n", m->location);
     printf("  last seen: at %s\n", m->last_root && m->last_root[0] ? m->last_root : "?");
@@ -9707,6 +9732,7 @@ static int run(int argc, char **argv)
         if (source_id < 0) { close_cat(cat); return 1; }
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
+        tell_lost_partners(cat);
         /* A stopped root's files are not counted: said (full pass 0.23.0,
          * U123). */
         root_by_id rs = {0};
@@ -9874,6 +9900,17 @@ static int run(int argc, char **argv)
         /* An extra place's copies never count toward the copies you want:
          * losing it leaves no file a copy fewer (critique 0.22.0, 28). */
         if (!place) lost_impact_line(cat, id, &li, impact, sizeof(impact));
+        /* The drives on its disk: if the disk went, so did they, and their
+         * copies count until they are marked too (critique 0.25.0, W2;
+         * answer 64). */
+        char partners[1200] = "", partner_line[1600] = "";
+        int np = place ? 0 : bd_media_disk_partners(cat, id, partners, sizeof(partners));
+        if (np)
+            snprintf(partner_line, sizeof(partner_line),
+                     "\nIt is on the same disk as %s %s. If the whole disk is %s, %s went with it: %s copies still\n"
+                     "count until %s marked too (drive-lost for %s).",
+                     np == 1 ? "the drive" : "the drives", partners, pos[1], np == 1 ? "that drive" : "those drives",
+                     np == 1 ? "its" : "their", np == 1 ? "it is" : "they are", np == 1 ? "it" : "each");
         if (place)
             snprintf(q, sizeof(q), "Mark the extra place \"%s\" as %s? BRODALF stops copying starred files there. Its copies\n"
                                    "never counted toward the copies you want, so no file is left with fewer copies that count,\n"
@@ -9882,8 +9919,8 @@ static int run(int argc, char **argv)
                      name, pos[1]);
         else
             snprintf(q, sizeof(q), "Mark \"%s\" as %s? Its copies will stop counting, and the current versions of what it held\n"
-                                   "will be backed up again to your other drives.%s%s Nothing is deleted; drive-found undoes this.",
-                     name, pos[1], impact[0] ? "\n" : "", impact);
+                                   "will be backed up again to your other drives.%s%s%s Nothing is deleted; drive-found undoes this.",
+                     name, pos[1], impact[0] ? "\n" : "", impact, partner_line);
         if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
         if (bd_media_mark_lost(cat, id, pos[1]) != BD_OK) return die(cat, "cannot mark the drive");
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so the drive was not marked");
@@ -9903,6 +9940,22 @@ static int run(int argc, char **argv)
                               "fewer copies that count\n", name, pos[1]);
             else printf("\"%s\" is marked %s; sets shows what needs backing up again\n", name, pos[1]);
             if (impact[0]) printf("%s\n", impact);
+            if (np)
+                printf(CATF("It is on the same disk as %s %s, whose copies still count. If the whole disk is %s, mark %s too:\n"),
+                       np == 1 ? "the drive" : "the drives", partners, pos[1], np == 1 ? "it" : "each");
+            if (np) {
+                /* A name never holds a double quote (U120): each is the
+                 * text between a pair of them. */
+                char one[1200];
+                snprintf(one, sizeof(one), "%s", partners);
+                for (char *t = strchr(one, '"'); t;) {
+                    char *e = strchr(t + 1, '"');
+                    if (!e) break;
+                    *e = '\0';
+                    printf(CATF("  brodalf-cli drive-lost <database> %s %s\n"), sh_word(t + 1), pos[1]);
+                    t = strchr(e + 1, '"');
+                }
+            }
         }
         save = 1;
     } else if (strcmp(cmd, "drive-found") == 0) {
@@ -11514,6 +11567,7 @@ static int run(int argc, char **argv)
          * is not told to be plugged in (UX review 0.20.0, 10). */
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
+        tell_lost_partners(cat);
         bd_risk_stats rs;
         if (bd_list_at_risk(cat, 0, NULL, NULL, &rs) != BD_OK) return die(cat, "cannot work out what needs backing up");
         bd_target t;
@@ -11660,6 +11714,7 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "status") == 0) {
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
+        tell_lost_partners(cat);
         int64_t only = 0;
         if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         status_ctx sc = {cat, only, 0, 0};

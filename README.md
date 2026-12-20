@@ -620,7 +620,11 @@ backups** such a drive reads **Same disk as** the other one, in amber, and
 the full-copy bars never name it for a copy its disk already gave: each
 bar names the drive that really holds those copies. Nor is it one of
 **Every plugged-in drive** in the **Back up** menu, nor the drive the main
-button suggests: the menu says why. A disk that says no serial number is
+button suggests: the menu says why. The **Next backup** tab for it says so
+first, and how many of the files a backup would copy gain a copy that
+counts; when none would, it says that instead of the usual count and its
+**Back up to** button is greyed, as for a drive where nothing fits (a
+drive on the same disk as your files is treated the same way). A disk that says no serial number is
 told by its partition table's own ID (the MBR disk signature or GPT disk
 GUID, with the disk's size), so two of its partitions count once also
 when they were never plugged in together, and a drive on the same disk as

@@ -22904,7 +22904,10 @@ static const int g_rest_btns[] = {ID_REST_SEL, ID_REST_ALL, ID_REST_DELETED, ID_
 static const int g_rest_btns2[] = {ID_REST_OPEN, ID_REST_TABLE};
 
 /* What each row of a page's list is. */
-typedef struct { int64_t id; int connected, lost, secondary, test_waiting, held, nothing_fits; } media_row;
+/* adds_nothing: on the Next backup tab, a drive on the disk of a drive set
+ * up before it, or on your files' own disk, where no file a backup would
+ * copy gains a copy that counts (critique 0.25.0, W5). */
+typedef struct { int64_t id; int connected, lost, secondary, test_waiting, held, nothing_fits, adds_nothing; } media_row;
 static media_row g_local_rows[256], g_place_rows[256], g_next_opts[65];
 static int g_local_n, g_place_n, g_next_nopts;
 static mark_key *g_next_rows, *g_star_rows, *g_enc_rows;
@@ -23865,6 +23868,7 @@ static void fill_next(void)
     g_next_nopts = 1;
     int sel = 0;
     const drive_fig *fig = NULL;
+    wchar_t disk_note[400] = L"", disk_buf[400];
     for (int i = 0; i < dl.n && g_next_nopts < 65; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0 || d->lost_ms) continue;
@@ -23894,9 +23898,17 @@ static void fill_next(void)
         o->held = test_holds(d); /* nothing is backed up to it (U215) */
         o->test_waiting = d->drive_test == BD_DRIVE_TEST_WAITING;
         o->nothing_fits = 0;
+        o->adds_nothing = 0;
         if (d->id == g_next_media) {
             sel = g_next_nopts;
             fig = fig_of(d->id);
+            /* Its copies count as one with another drive's, or not at
+             * all: said first, as its card and the Back up menu say it
+             * (critique 0.25.0, W5). */
+            if (!d->secondary && !o->held && (disk_counted_elsewhere(d) || (d->uncounted == 1 && d->same_disk_all_roots))) {
+                const wchar_t *note = count_note(d, disk_buf, 400);
+                if (note) swprintf(disk_note, 400, L"%ls", note);
+            }
         }
         g_next_nopts++;
     }
@@ -23978,11 +23990,25 @@ static void fill_next(void)
             /* What keeps a backup off it comes first, never "copies N
              * files" (critique 0.23.0, U215). */
             g_next_opts[sel].nothing_fits = pv.files_to_copy > 0 && pv.nothing_fits;
+            /* On the disk of a drive set up before it, or of your files: of
+             * the files a backup copies, those that gain a copy that counts
+             * (none of their copies that count on that disk yet). None:
+             * nothing to back up to it for, as when nothing fits
+             * (critique 0.25.0, W5; ux-0.19.0 3). */
+            int64_t gains = -1;
+            if (disk_note[0] && pv.files_to_copy > 0 && !pv.nothing_fits) {
+                bd_backup_fit_info fi;
+                if (fig && fig->has_fit) gains = fig->fit.files_short;
+                else if (bd_backup_fit(g_cat, g_next_media, &pv, &fi) == BD_OK) gains = fi.files_short;
+            }
+            int adds_nothing = gains == 0;
+            g_next_opts[sel].adds_nothing = adds_nothing;
             if (o->held && g_next_opts[sel].test_waiting)
                 wadd(&t, T(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive."));
             else if (o->held)
                 wadd(&t, T(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it."));
             else if (!o->connected) wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
+            if (disk_note[0]) wadd(&t, L"%ls ", disk_note);
             format_bytes(pv.bytes_to_copy, a, 64);
             if (o->held) {
                 if (pv.files_to_copy)
@@ -24021,13 +24047,26 @@ static void fill_next(void)
                     wadd(&t, T(L"This drive is up to date as of the scan %ls: the next backup to it copies nothing."), when);
             } else if (pv.files_to_copy == 0)
                 wadd(&t, T(L"This drive is up to date: the next backup to it copies nothing."));
-            else
+            else if (adds_nothing)
+                /* Not "copies N files" as if that were progress (critique
+                 * 0.25.0, W5). */
+                wadd(&t, TN(pv.files_to_copy, L"A backup to it would copy %lld file (%ls), but it would gain no copy and no place that counts. "
+                                              L"Back up to a drive on another disk instead.",
+                            L"A backup to it would copy %lld files (%ls), but none of them would gain a copy or a place that counts. "
+                            L"Back up to a drive on another disk instead."),
+                     (long long)pv.files_to_copy, a);
+            else {
                 wadd(&t, TN(pv.files_to_copy, L"The next backup to this drive copies %lld file (%ls): %lld new, %lld changed. A changed file goes "
                                               L"alongside its older copy; nothing on the drive is overwritten.",
                             L"The next backup to this drive copies %lld files (%ls): %lld new, %lld changed. A changed file goes "
                             L"alongside its older copy; nothing on the drive is overwritten."),
                      (long long)pv.files_to_copy, a, (long long)pv.files_new, (long long)pv.files_changed);
-            if (pv.files_to_copy && pv.files_again && !o->held && !pv.nothing_fits)
+                if (gains > 0 && gains < pv.files_to_copy)
+                    wadd(&t, TN(gains, L" Of them, only %lld gains a copy that counts: for the others, a copy here adds no copy and no place.",
+                                L" Of them, only %lld gain a copy that counts: for the others, a copy here adds no copy and no place."),
+                         (long long)gains);
+            }
+            if (pv.files_to_copy && pv.files_again && !o->held && !pv.nothing_fits && !adds_nothing)
                 wadd(&t, TN(pv.files_again, L" %lld of them had its copy here found missing or damaged: it is written again at its place, and a damaged file is moved aside first.",
                             L" %lld of them had their copies here found missing or damaged: they are written again at their places, and damaged files are moved aside first."),
                      (long long)pv.files_again);
@@ -24035,7 +24074,7 @@ static void fill_next(void)
                 format_bytes(pv.free_bytes, b, 64);
                 wadd(&t, T(L"\r\nFree on it: %ls%ls."), b, pv.free_is_current ? T(L" (read just now)") : T(L" (when it was last plugged in)"));
             }
-            if (pv.nothing_fits || o->held) {
+            if (pv.nothing_fits || o->held || adds_nothing) {
                 /* Said first, above. */
             } else if (pv.bytes_short > 0) {
                 format_bytes(pv.bytes_short, b, 64);
@@ -24053,7 +24092,7 @@ static void fill_next(void)
             } else if (!pv.roots_left_out)
                 wadd(&t, T(L"\r\nYour backup roots have not been scanned yet, so there is nothing to copy. Press Scan now."));
             if (pv.roots_left_out > 0) bd_list_roots_left_out(g_cat, 0, left_out_line_cb, &t, NULL);
-            if (pv.files_need_passphrase > 0 && !o->held && !pv.nothing_fits && !media_encryption(g_next_media).encrypted)
+            if (pv.files_need_passphrase > 0 && !o->held && !pv.nothing_fits && !adds_nothing && !media_encryption(g_next_media).encrypted)
                 wadd(&t, TN(pv.files_need_passphrase, L"\r\n%lld file is in a folder you chose to encrypt, so it waits for the passphrase. "
                                                       L"Back up asks for it.",
                             L"\r\n%lld files are in folders you chose to encrypt, so they wait for the passphrase. Back up asks for it."),
@@ -25304,7 +25343,7 @@ static void page_buttons_state(void)
         else swprintf(go, 200, L"%ls", T(L"Back up..."));
         set_text_if(ID_NEXT_BACKUP, go, &changed);
     }
-    EnableWindow(CTL(ID_NEXT_BACKUP), !g_next_media || (o && o->connected && !o->lost && !o->held && !o->nothing_fits));
+    EnableWindow(CTL(ID_NEXT_BACKUP), !g_next_media || (o && o->connected && !o->lost && !o->held && !o->nothing_fits && !o->adds_nothing));
     EnableWindow(CTL(ID_NEXT_CHANGED), g_next_media && o && !o->secondary);
 
     int lr = lv_selected(ID_LOCAL_LIST);

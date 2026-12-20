@@ -1190,6 +1190,10 @@ never named for a further full copy (critique 0.22.0, 2).
 `bd_media_info.same_disk_id` names the drive set up first on the same disk;
 the window shows a drive set up after it as "Same disk as ..." in amber,
 and `bd_media_same_disk` lets it ask before a second partition is set up.
+Its Next backup tab takes `bd_backup_fit`'s `files_short` for such a drive
+(and one on your files' own disk): none means a backup there adds no copy
+that counts, said in place of "copies N files", with the button greyed
+(critique 0.25.0, W5).
 
 `bd_backup_fit` takes what `bd_backup_preview` found for one drive and
 works out, in the order a backup copies, about how many of those files fit

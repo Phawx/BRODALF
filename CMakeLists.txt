@@ -566,6 +566,10 @@ if(BRODALF_BUILD_TESTS)
             # file put back in its place (W6).
             add_test(NAME gui_text_025e
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025e.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper f: the Next backup tab for a
+            # drive on the same disk as another drive (W5).
+            add_test(NAME gui_text_025f
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025f.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

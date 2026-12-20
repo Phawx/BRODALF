@@ -12495,10 +12495,8 @@ static void table_changed(HWND lv)
         swprintf(text + len, 2000 - len, L"%ls", len ? L" " : L"");
         len = wcslen(text);
         swprintf(text + len, 2000 - len,
-                 TN(t.burst, L"%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up "
-                             L"as it is now: it is listed too, and its version from before that burst can be restored.",
-                    L"%lld more files were rewritten in an earlier burst in the week before, too small to warn about, and backed up "
-                    L"as they are now: they are listed too, and their versions from before that burst can be restored."),
+                 TN(t.burst, L"%lld more file was rewritten in an earlier, smaller burst and backed up as it is now; it is listed too.",
+                    L"%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."),
                  (long long)t.burst);
     }
     if (t.total + t.burst > t.rows) {

@@ -17015,7 +17015,7 @@ msgstr "%ls: Von Version %ls ist auf keinem Laufwerk mehr eine gute Kopie übrig
 
 #: gui/main.c:12498
 #, c-format
-msgid "%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up as it is now: it is listed too, and its version from before that burst can be restored."
-msgid_plural "%lld more files were rewritten in an earlier burst in the week before, too small to warn about, and backed up as they are now: they are listed too, and their versions from before that burst can be restored."
-msgstr[0] "%lld weitere Datei wurde in der Woche davor in einer früheren Welle neu geschrieben, die zu klein für eine Warnung war, und so gesichert, wie sie jetzt ist; sie ist ebenfalls aufgeführt, und ihre Version von vor dieser Welle lässt sich wiederherstellen."
-msgstr[1] "%lld weitere Dateien wurden in der Woche davor in einer früheren Welle neu geschrieben, die zu klein für eine Warnung war, und so gesichert, wie sie jetzt sind; sie sind ebenfalls aufgeführt, und ihre Versionen von vor dieser Welle lassen sich wiederherstellen."
+msgid "%lld more file was rewritten in an earlier, smaller burst and backed up as it is now; it is listed too."
+msgid_plural "%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."
+msgstr[0] "%lld weitere Datei wurde in einer früheren, kleineren Welle neu geschrieben und so gesichert, wie sie jetzt ist; sie ist ebenfalls aufgeführt."
+msgstr[1] "%lld weitere Dateien wurden in einer früheren, kleineren Welle neu geschrieben und so gesichert, wie sie jetzt sind; sie sind ebenfalls aufgeführt."

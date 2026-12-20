@@ -105,8 +105,7 @@ has(main, "if (pr->st[i] == BD_OK && pr->pv[i].mass_change) mass_change_said(0, 
 # 6: the changed files list names the files of an earlier, smaller burst.
 has(body("table_changed"), "bd_list_earlier_burst(g_cat, table_changed_cb, &t, &burst);", "table_changed", "6")
 said("Rewritten in an earlier burst (version %lld, before it %lld)", "6")
-said("%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up as it is "
-     "now: it is listed too, and its version from before that burst can be restored.", "6")
+said("%lld more file was rewritten in an earlier, smaller burst and backed up as it is now; it is listed too.", "6")
 
 # 13, 17: restoring one version names the unplugged drive that holds it, and
 # says when no drive holds it at all.

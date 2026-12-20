@@ -15143,7 +15143,7 @@ msgstr ""
 
 #: gui/main.c:12498
 #, c-format
-msgid "%lld more file was rewritten in an earlier burst in the week before, too small to warn about, and backed up as it is now: it is listed too, and its version from before that burst can be restored."
-msgid_plural "%lld more files were rewritten in an earlier burst in the week before, too small to warn about, and backed up as they are now: they are listed too, and their versions from before that burst can be restored."
+msgid "%lld more file was rewritten in an earlier, smaller burst and backed up as it is now; it is listed too."
+msgid_plural "%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."
 msgstr[0] ""
 msgstr[1] ""

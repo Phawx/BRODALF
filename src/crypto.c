@@ -902,6 +902,22 @@ int bd_catalog_file_encrypted(bd_catalog *cat)
     return bd_setting_get(cat, "encrypt_catalog", v, sizeof(v)) && strcmp(v, "1") == 0;
 }
 
+int bd_catalog_encrypts_any(bd_catalog *cat)
+{
+    if (!cat || !bd_catalog_has_passphrase(cat)) return 0;
+    if (bd_catalog_file_encrypted(cat)) return 1;
+    sqlite3_stmt *q;
+    int any = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT EXISTS(SELECT 1 FROM media WHERE encrypted<>0) OR EXISTS(SELECT 1 FROM encrypt_paths)"
+                           " OR EXISTS(SELECT 1 FROM copies WHERE encrypted<>0)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 1; /* not known: as before, encrypted */
+    any = sqlite3_step(q) != SQLITE_ROW || sqlite3_column_int(q, 0) != 0;
+    sqlite3_finalize(q);
+    return any;
+}
+
 static void forget_kept_recovery_key(bd_catalog *cat);
 
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)

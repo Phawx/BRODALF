@@ -367,6 +367,11 @@ void bd_catalog_lock_key(bd_catalog *cat);
  * memory until it is closed. */
 bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on);
 int bd_catalog_file_encrypted(bd_catalog *cat);
+/* 1 when the passphrase encrypts something: the database file, a drive
+ * or extra place set up encrypted, a folder set to be encrypted, or a
+ * copy written encrypted. 0 with no passphrase, or a passphrase that
+ * encrypts nothing yet (critique 0.25.0, W3). */
+int bd_catalog_encrypts_any(bd_catalog *cat);
 /* A change of keys taken back whole. Setting or changing the passphrase,
  * making a recovery key (bd_catalog_make_recovery_key,
  * bd_catalog_new_recovery_sheet) and encrypting the catalog file or not
@@ -500,6 +505,17 @@ int bd_folders_overlap(const char *a, const char *b);
  * holds BRODALF/<id>/BRODALF.media; malloc'd, or NULL when it is on none.
  * A database kept there is lost with the drive. */
 char *bd_backup_drive_holding(const char *path);
+
+/* Where a recovery sheet saved at path (a file to be made) would put the
+ * key that opens every encrypted copy within reach of others: 1 inside an
+ * active backup root, so the next backup copies it to the drives, *what
+ * the root; 2 on a backup drive, *what its name (or the drive's top
+ * folder, for a drive this database does not know); 3 in an extra place,
+ * *what its name; 0 none of these (*what NULL). path is compared as the
+ * file it names: a relative path from the working folder, with links,
+ * another drive letter for a folder and a mapped drive on the way
+ * followed (critique 0.25.0, 2). Free *what. */
+int bd_key_sheet_risk(bd_catalog *cat, const char *path, char **what);
 
 /* The BRODALF name of the drive a copy of a database is on (copy_path: a
  * copy as bd_find_catalog_copies gives it, in BRODALF/<id>/ on the drive):

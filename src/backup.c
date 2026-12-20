@@ -1903,14 +1903,16 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
 
 /* SQL: copy c of node n's version is not enough on its drive: it is plain,
  * and n is in a folder that was already set to be encrypted when c was
- * written (moved into it since: U203). The next backup to that drive
- * writes an encrypted copy, which takes the plain one's place in the
- * catalog; the plain file stays on the drive. Plain copies made before the
- * folder was set stay as they are. */
+ * written, or n was moved (or renamed) since the folder was set: moved
+ * into it, whatever the age of its copy (U203; critique 0.25.0, 8). The
+ * next backup to that drive writes an encrypted copy, which takes the
+ * plain one's place in the catalog; the plain file stays on the drive.
+ * Plain copies made before the folder was set, of files in it then, stay
+ * as they are. */
 #define SQL_PLAIN_NOT_ENOUGH(c, n)                                                                       \
     "(" c ".encrypted=0 AND EXISTS(SELECT 1 FROM encrypt_paths ek WHERE ek.source_id=" n ".source_id"     \
     " AND (ek.rel_path='' OR ek.rel_path=" n ".rel_path OR substr(" n ".rel_path,1,length(ek.rel_path)+1)=ek.rel_path||'/')" \
-    " AND ek.added_ms<=" c ".written_ms))"
+    " AND (ek.added_ms<=" c ".written_ms OR " n ".moved_ms>=ek.added_ms)))"
 
 /* The files a backup to one drive copies (nodes n, their current versions
  * v): no good copy on this drive (?1), and for an extra place only starred

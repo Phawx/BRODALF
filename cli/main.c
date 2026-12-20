@@ -327,10 +327,15 @@ static const char g_usage_text[] =
          "                                             start again from the newest database copy on the drives (or give\n"
          "                                             one database copy file instead of drives); when it does not open,\n"
          "                                             the next older one is tried, on any of them\n"
-         "  recovery-key <database> [--sheet FILE.html] [--drive DRIVE]... [--yes]\n"
+         "  recovery-key <database> [--sheet FILE.html] [--drive DRIVE]... [--yes] [--key-in-backups]\n"
          "                                             make a recovery key (and print the recovery sheet); one there\n"
-         "                                             already is replaced only once you say so (--yes)\n"
-         "  sheet    <database> <file.html>            write the recovery sheet to print\n"
+         "                                             already is replaced only once you say so (--yes). A sheet in a\n"
+         "                                             backup root, on a drive or in an extra place would put the key\n"
+         "                                             where others can read it: asked, and without a terminal done only\n"
+         "                                             with --key-in-backups (--yes does not answer it)\n"
+         "  sheet    <database> <file.html> [--key-in-backups]\n"
+         "                                             write the recovery sheet to print (--key-in-backups: as for\n"
+         "                                             recovery-key)\n"
          "  passphrase <database> [--recovery-key] [--drive DRIVE]...\n"
          "                                             set or change the passphrase (forgotten: unlock with the recovery\n"
          "                                             key, then set a new one)\n"
@@ -550,7 +555,7 @@ static const char *const with_value[] = {"--drive", "--root", "--source", "--pat
 static const char *const no_value[] = {"--json", "--yes", "--all", "--bitrot", "--deleted", "--encrypt", "--hide-names",
                                        "--new", "--parallel", "--reset", "--shadow-copy", "--unread", "--plugged",
                                        "--accept-changes", "--recovery-key", "--take-in", "--keep-both", "--remove",
-                                       "--scan", "--help", "--anyway", "--changed", "--replace"};
+                                       "--scan", "--help", "--anyway", "--changed", "--replace", "--key-in-backups"};
 #define N_NO_VALUE (sizeof(no_value) / sizeof(no_value[0]))
 
 /* Every command takes these. */
@@ -591,8 +596,8 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"restore-version", "--keep-both --drive --yes"},
     {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive --changed --before"},
     {"recover", "--id"},
-    {"recovery-key", "--sheet --drive --yes"},
-    {"sheet", "--yes"},
+    {"recovery-key", "--sheet --drive --yes --key-in-backups"},
+    {"sheet", "--yes --key-in-backups"},
     {"export", "--replace"},
     {"passphrase", "--drive"},
 };
@@ -1984,11 +1989,29 @@ static int read_secret(const char *prompt, char *buf, size_t cap)
  * (any letter case), the one word every such question takes (UX review
  * 0.19.0, 34). --yes says it ahead; without a terminal, nothing is done
  * without it. */
+static int ask_typed_yes(const char *question, const char *no_terminal);
+
 static int confirm_typed(int argc, char **argv, const char *question)
 {
     if (has_flag(argc, argv, "--yes")) return 1;
+    return ask_typed_yes(question, "Add --yes to do it without a terminal.");
+}
+
+/* A recovery sheet where others could read its key (in a backup root, on
+ * a drive or in an extra place): --yes, which a replaced key needs, does
+ * not answer it; only --key-in-backups, which names the risk, does
+ * (critique 0.25.0, 2). */
+static int confirm_key_place(int argc, char **argv, const char *question)
+{
+    if (has_flag(argc, argv, "--key-in-backups")) return 1;
+    return ask_typed_yes(question, "--yes does not answer this: add --key-in-backups to save it there all the same, or give "
+                                   "a file somewhere else.");
+}
+
+static int ask_typed_yes(const char *question, const char *no_terminal)
+{
     if (!isatty(fileno(stdin))) {
-        fprintf(stderr, "brodalf: %s\nAdd --yes to do it without a terminal.\n", question);
+        fprintf(stderr, "brodalf: %s\n%s\n", question, no_terminal);
         return 0;
     }
     char buf[512];
@@ -3427,43 +3450,26 @@ static int refuse_no_such_path(bd_catalog *cat, const char *rel, const char *roo
 /* Where a sheet with a recovery key on it would give the key away: inside
  * a backup root, where the next backup copies it to the drives for good,
  * or on a backup drive or extra place, where whoever has the drive reads
- * it (full pass 0.23.0, U35). 1 a root, 2 a drive, with the question in q;
- * 0 neither. */
-typedef struct { const char *dir; char label[256]; } drive_holding_ctx;
-
-static int drive_holding_cb(void *ctx, const bd_media_info *m)
-{
-    drive_holding_ctx *d = ctx;
-    if (strcmp(m->kind, "drive") != 0 || m->lost_ms || !m->last_root || !m->last_root[0]) return 0;
-    int how = bd_folders_overlap(d->dir, m->last_root);
-    if (how != 1 && how != 2) return 0;
-    snprintf(d->label, sizeof(d->label), "%s", m->label);
-    return 1;
-}
-
+ * it (full pass 0.23.0, U35). 1 a root, 2 a drive, 3 an extra place, with
+ * the question in q; 0 none. */
 static int sheet_gives_key_away(bd_catalog *cat, const char *sheet, char *q, size_t cap)
 {
-    char *holder = bd_root_holding(cat, sheet);
-    if (holder) {
+    /* As the file it names: a relative path, a link or another drive
+     * letter on the way, and the extra places too (critique 0.25.0, 2). */
+    char *what = NULL;
+    int risk = bd_key_sheet_risk(cat, sheet, &what);
+    if (risk == 1)
         snprintf(q, cap, "%s is inside the backup root %s. The next backup would copy the sheet, recovery key and all, to your "
                          "drives, and a drive that is not encrypted keeps it as a plain file for good. Save it there anyway?",
-                 sheet, holder);
-        free(holder);
-        return 1;
-    }
-    char dir[4096];
-    snprintf(dir, sizeof(dir), "%s", sheet);
-    char *slash = NULL;
-    for (char *p = dir; *p; p++)
-        if (*p == '/' || *p == '\\') slash = p;
-    if (slash) slash[slash == dir ? 1 : 0] = '\0';
-    else snprintf(dir, sizeof(dir), ".");
-    drive_holding_ctx d = {dir, ""};
-    bd_list_media(cat, drive_holding_cb, &d);
-    if (!d.label[0]) return 0;
-    snprintf(q, cap, "%s is on the backup drive \"%s\": anyone who has the drive could read the recovery key on the sheet and "
-                     "open your encrypted backups. Save it there anyway?", sheet, d.label);
-    return 2;
+                 sheet, what);
+    else if (risk == 2)
+        snprintf(q, cap, "%s is on the backup drive \"%s\": anyone who has the drive could read the recovery key on the sheet and "
+                         "open your encrypted backups. Save it there anyway?", sheet, what);
+    else if (risk == 3)
+        snprintf(q, cap, "%s is in the extra place \"%s\": anyone who can open that folder could read the recovery key on the "
+                         "sheet and open your encrypted backups. Save it there anyway?", sheet, what);
+    free(what);
+    return risk;
 }
 
 /* A recovery key just made, said: a first key has no old one to keep (UX
@@ -3475,7 +3481,9 @@ static void say_new_recovery_key(const char *key, int first_key)
     else
         printf("recovery key: %s\nKeep it somewhere safe, away from the drives and the PC. New copies of the database open only "
                "with this key; copies saved on your drives before now still open with the old one, so keep the old "
-               "sheet until every drive has had a backup since.\n", key);
+               "sheet until every drive has had a backup since. Your files are encrypted with one key that does not "
+               "change, and those copies hold it, so whoever has one of them and the old recovery key can read your "
+               "encrypted copies, those made from now on too.\n", key);
 }
 
 /* What a drive marked lost or broken takes from the older versions and
@@ -4597,9 +4605,13 @@ static void report_earlier_copies(bd_catalog *cat, int old_key)
     }
     if (!e.copies && !e.unknown) return;
     if (old_key)
+        /* The files' key does not change: through those copies the old
+         * passphrase opens new encrypted copies too (critique 0.25.0, 11). */
         fprintf(msg_out(), "Earlier copies of the database on your drives and extra places still unlock your encrypted copies "
-                           "with an earlier passphrase, for good: BRODALF never overwrites or removes anything on a drive. Each "
-                           "lists every file name in your backup roots and the drives that hold them.%s\n",
+                           "with an earlier passphrase, for good: BRODALF never overwrites or removes anything on a drive. Your files are "
+                           "encrypted with one key that does not change, and each of those copies holds it, so whoever has one "
+                           "of them and an earlier passphrase can read your encrypted copies, those made from now on too. Each "
+                           "also lists every file name in your backup roots and the drives that hold them.%s\n",
                 e.copies ? " They are:" : "");
     else
         fprintf(msg_out(), "Earlier copies of the database on your drives and extra places stay as they were, not encrypted: "
@@ -6401,7 +6413,12 @@ static int cmd_recover(int argc, char **argv)
     int ask_again = !g_recovery ? isatty(fileno(stdin)) && !env_set("BRODALF_PASSPHRASE")
                                 : isatty(fileno(stdin)) && !env_set("BRODALF_RECOVERY_KEY");
     int again = 0, passes = 0, tried_unlock = 0;
+    /* The first copy that did not open with the passphrase given (in this
+     * pass): one newer than the copy that opens waits for a newer
+     * passphrase (critique 0.25.0, 18). */
+    int wrong_at = -1;
 retry:
+    wrong_at = -1;
     for (int i = 0; i < f.ntries && !cat; i++) {
         const copy_try *t = &f.tries[i];
         if (i > 0 && !again && !g_json)
@@ -6496,6 +6513,7 @@ retry:
             fprintf(stderr, "brodalf: %s does not open: %s\n", copy_said(t, said, sizeof(said)),
                     open_error_of(t, dest, bd_open_error(), why, sizeof(why)));
         if (s != BD_ERR_PASSPHRASE) f.tries[i].bad = 1;
+        else if (wrong_at < 0) wrong_at = i;
         if (made) remove_made(dest);
         /* The same secret again and again: it is wrong, not the copies. */
         if (s == BD_ERR_PASSPHRASE && ++wrong >= 3) break;
@@ -6557,6 +6575,33 @@ retry:
         }
     }
     memset(secret, 0, sizeof(secret));
+    /* A newer copy waits for a newer passphrase (or recovery key): an older
+     * one that opens with this one would lack what was done since, the
+     * database must have the newest (answer 45). Nothing is made; that
+     * copy can still be given by name (critique 0.25.0, 18). */
+    if (cat && !is_file && wrong_at >= 0 && &f.tries[wrong_at] != used) {
+        const copy_try *w = &f.tries[wrong_at];
+        char m[12000], wday[32], uday[32];
+        format_day(w->saved_ms, wday, sizeof(wday));
+        format_day(used->saved_ms, uday, sizeof(uday));
+        snprintf(m, sizeof(m),
+                 "revision %lld (saved %s) is the newest copy of the database there, and it needs a newer %s than the one "
+                 "given: it was saved after the %s was changed. Revision %lld (saved %s, %s) opens with this one, but it "
+                 "lacks what was done after it was saved. Nothing was made. To recover revision %lld, run recover again with "
+                 "the newer %s%s. To recover the older revision %lld anyway, give that copy:  brodalf-cli recover \"%s\" \"%s\"",
+                 (long long)w->revision, wday, g_recovery ? "recovery key" : "passphrase",
+                 g_recovery ? "recovery key" : "passphrase", (long long)used->revision, uday, used->path,
+                 (long long)w->revision, g_recovery ? "recovery key" : "passphrase",
+                 g_recovery || !bd_catalog_file_has_recovery_key(w->path) ? "" : " (or with --recovery-key)",
+                 (long long)used->revision, used->path, dest);
+        close_cat(cat);
+        cat = NULL;
+        remove_made(dest);
+        if (g_json) J_END();
+        free(f.tries);
+        fail_kind("newer_passphrase");
+        return refuse(NULL, m);
+    }
     if (!cat) {
         if (g_json) J_END();
         if (s == BD_ERR_PASSPHRASE) fail_kind("wrong_passphrase");
@@ -10182,9 +10227,9 @@ static int run(int argc, char **argv)
              * before the key is made, so a no leaves the old key working. */
             char q[1400];
             int away = sheet ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
-            if (away && !confirm_typed(argc, argv, q)) {
+            if (away && !confirm_key_place(argc, argv, q)) {
                 fprintf(stderr, "brodalf: no recovery key was made; give --sheet a file %s\n",
-                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                        away == 1 ? "outside your backup roots" : away == 2 ? "that is not on a backup drive" : "outside your extra places");
                 close_cat(cat);
                 return 1;
             }
@@ -10289,10 +10334,10 @@ static int run(int argc, char **argv)
             /* With the key on it, asked as recovery-key --sheet asks (U35). */
             char q[1400];
             int away = kept ? sheet_gives_key_away(cat, sheet, q, sizeof(q)) : 0;
-            if (away && !confirm_typed(argc, argv, q)) {
+            if (away && !confirm_key_place(argc, argv, q)) {
                 memset(key, 0, sizeof(key));
                 fprintf(stderr, "brodalf: no sheet was written; give it a file %s\n",
-                        away == 1 ? "outside your backup roots" : "that is not on a backup drive");
+                        away == 1 ? "outside your backup roots" : away == 2 ? "that is not on a backup drive" : "outside your extra places");
                 close_cat(cat);
                 return 1;
             }

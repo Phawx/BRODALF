@@ -8858,29 +8858,6 @@ msgid ""
 msgstr ""
 "Si %ls se borró o se ha perdido para siempre, márcala como perdida en Unidades...: hasta entonces sus copias siguen contando."
 
-#: gui/main.c:15150 gui/main.c:18173 gui/main.c:18399
-#, c-format
-msgid ""
-"Mark the %lld copy on %ls missing?\n"
-"\n"
-"It stops counting toward the copies you want, and the next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel."
-msgid_plural ""
-"Mark the %lld copies on %ls missing?\n"
-"\n"
-"They stop counting toward the copies you want, and the next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."
-msgstr[0] ""
-"¿Marcar como ausente %lld copia en %ls?\n"
-"\n"
-"Deja de contar para las copias que quieres, y la próxima copia de seguridad volverá a copiar ese archivo en el disco. Si al final el disco no se borró, elige Cancelar."
-msgstr[1] ""
-"¿Marcar como ausentes las %lld copias en %ls?\n"
-"\n"
-"Dejan de contar para las copias que quieres, y la próxima copia de seguridad volverá a copiar esos archivos en el disco. Si al final el disco no se borró, elige Cancelar."
-
-#: gui/main.c:15155 gui/main.c:18178 gui/main.c:18404
-msgid "Mark them missing"
-msgstr "Marcarlas como ausentes"
-
 #: gui/main.c:15191
 #, c-format
 msgid ""
@@ -16953,3 +16930,163 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr "Añadir"
+
+#: gui/main.c:4260
+#, c-format
+msgid ""
+"%ls is on a different disk than last time (another partition table ID), and the disk says no serial number to tell it by."
+msgstr ""
+"%ls está en un disco distinto al de la última vez (otro identificador de la tabla de particiones), y el disco no da ningún número de serie por el que reconocerlo."
+
+#: gui/main.c:4263
+#, c-format
+msgid ""
+"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done."
+msgstr ""
+"El disco en %ls tiene un archivo de identificación antiguo de %ls, que se volvió a configurar después (%ls), en otro disco o en este. No se toma por %ls, y sus copias no cuentan. No se hizo nada."
+
+#: gui/main.c:9541
+#, c-format
+msgid ""
+"It is on the same disk as %ls, which is marked as lost or broken. If that disk is lost or broken, so is this drive: mark it too, as its copies count until then."
+msgstr ""
+"Está en el mismo disco que %ls, que está marcada como perdida o averiada. Si ese disco está perdido o averiado, también lo está esta unidad: márcala también, porque hasta entonces sus copias cuentan."
+
+#: gui/main.c:10446
+#, c-format
+msgid ""
+"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n"
+msgid_plural ""
+"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"
+msgstr[0] ""
+"%ls    %lld copia antigua se fue con el borrado: la próxima copia de seguridad vuelve a copiar su archivo en ella\r\n"
+msgstr[1] ""
+"%ls    %lld copias antiguas se fueron con el borrado: la próxima copia de seguridad vuelve a copiar sus archivos en ella\r\n"
+
+#: gui/main.c:10734
+msgid "Wiped"
+msgstr "Borrada"
+
+#: gui/main.c:10734
+#, c-format
+msgid ""
+"%lld old copy went with the wipe: the next backup copies its file to it again"
+msgid_plural ""
+"%lld old copies went with the wipe: the next backup copies their files to it again"
+msgstr[0] ""
+"%lld copia antigua se fue con el borrado: la próxima copia de seguridad vuelve a copiar su archivo en ella"
+msgstr[1] ""
+"%lld copias antiguas se fueron con el borrado: la próxima copia de seguridad vuelve a copiar sus archivos en ella"
+
+#: gui/main.c:17818
+#, c-format
+msgid ""
+"it is on the same disk as %ls, so a backup to it adds no copy that counts"
+msgstr ""
+"está en el mismo disco que %ls, así que una copia de seguridad en ella no añade ninguna copia que cuente"
+
+#: gui/main.c:18157
+#, c-format
+msgid ""
+"The disk at %ls does not look like %ls, so it was not set up again as that drive, and nothing was changed.\n"
+"\n"
+"%ls.\n"
+"\n"
+"If it is another disk, set it up as a new drive, under a name of its own."
+msgstr ""
+"El disco en %ls no parece %ls, así que no se volvió a configurar como esa unidad, y no se cambió nada.\n"
+"\n"
+"%ls.\n"
+"\n"
+"Si es otro disco, configúralo como unidad nueva, con un nombre propio."
+
+#: gui/main.c:18162
+#, c-format
+msgid "Note: %ls."
+msgstr "Nota: %ls."
+
+#: gui/main.c:18259 gui/main.c:18491
+#, c-format
+msgid ""
+"Set this disk up again as %ls?\n"
+"\n"
+"Its %lld old copy went with the wipe: it stops counting toward the copies you want, and the next backup copies that file to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"
+msgid_plural ""
+"Set this disk up again as %ls?\n"
+"\n"
+"Its %lld old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"
+msgstr[0] ""
+"¿Volver a configurar este disco como %ls?\n"
+"\n"
+"Su %lld copia antigua se fue con el borrado: deja de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar ese archivo en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige Cancelar.%ls%ls"
+msgstr[1] ""
+"¿Volver a configurar este disco como %ls?\n"
+"\n"
+"Sus %lld copias antiguas se fueron con el borrado: dejan de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar esos archivos en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige Cancelar.%ls%ls"
+
+#: gui/main.c:18266 gui/main.c:18498
+msgid "Set it up again"
+msgstr "Volver a configurarla"
+
+#: gui/main.c:21131
+#, c-format
+msgid ""
+"It is on the same disk as the drive %ls. If the whole disk is lost or broken, that drive went with it: its copies still count until it is marked too, which BRODALF asks next.\n"
+msgid_plural ""
+"It is on the same disk as the drives %ls. If the whole disk is lost or broken, those drives went with it: their copies still count until they are marked too, which BRODALF asks next.\n"
+msgstr[0] ""
+"Está en el mismo disco que la unidad %ls. Si todo el disco está perdido o averiado, esa unidad se fue con él: sus copias siguen contando hasta que también se marque, cosa que BRODALF pregunta a continuación.\n"
+msgstr[1] ""
+"Está en el mismo disco que las unidades %ls. Si todo el disco está perdido o averiado, esas unidades se fueron con él: sus copias siguen contando hasta que también se marquen, cosa que BRODALF pregunta a continuación.\n"
+
+#: gui/main.c:21189
+#, c-format
+msgid ""
+"Mark %ls %ls too?\n"
+"\n"
+"It is on the same disk as %ls. If the whole disk is %ls, so is that drive, and its copies stop counting once it is marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and Found it undoes this."
+msgid_plural ""
+"Mark %ls %ls too?\n"
+"\n"
+"They are on the same disk as %ls. If the whole disk is %ls, so are those drives, and their copies stop counting once they are marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and Found it undoes this."
+msgstr[0] ""
+"¿Marcar %ls también como %ls?\n"
+"\n"
+"Está en el mismo disco que %ls. Si todo el disco está %ls, también lo está esa unidad, y sus copias dejan de contar en cuanto se marque. Si solo %ls está %ls, elige Ahora no. No se elimina nada de ninguna unidad, y Ha aparecido lo deshace."
+msgstr[1] ""
+"¿Marcar %ls también como %ls?\n"
+"\n"
+"Están en el mismo disco que %ls. Si todo el disco está %ls, también lo están esas unidades, y sus copias dejan de contar en cuanto se marquen. Si solo %ls está %ls, elige Ahora no. No se elimina nada de ninguna unidad, y Ha aparecido lo deshace."
+
+#: gui/main.c:21196
+msgid "Mark it too"
+msgid_plural "Mark them too"
+msgstr[0] "Marcarla también"
+msgstr[1] "Marcarlas también"
+
+#: gui/main.c:21206
+#, c-format
+msgid "%ls on the same disk is marked %ls too."
+msgid_plural "%ls on the same disk are marked %ls too."
+msgstr[0] "%ls, en el mismo disco, también está marcada como %ls."
+msgstr[1] "%ls, en el mismo disco, también están marcadas como %ls."
+
+#~ msgid ""
+#~ "Mark the %lld copy on %ls missing?\n"
+#~ "\n"
+#~ "It stops counting toward the copies you want, and the next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel."
+#~ msgid_plural ""
+#~ "Mark the %lld copies on %ls missing?\n"
+#~ "\n"
+#~ "They stop counting toward the copies you want, and the next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."
+#~ msgstr[0] ""
+#~ "¿Marcar como ausente %lld copia en %ls?\n"
+#~ "\n"
+#~ "Deja de contar para las copias que quieres, y la próxima copia de seguridad volverá a copiar ese archivo en el disco. Si al final el disco no se borró, elige Cancelar."
+#~ msgstr[1] ""
+#~ "¿Marcar como ausentes las %lld copias en %ls?\n"
+#~ "\n"
+#~ "Dejan de contar para las copias que quieres, y la próxima copia de seguridad volverá a copiar esos archivos en el disco. Si al final el disco no se borró, elige Cancelar."
+
+#~ msgid "Mark them missing"
+#~ msgstr "Marcarlas como ausentes"

@@ -616,7 +616,21 @@ partition of it) asks first, with **Choose another drive** as the
 default; the command line says so as it sets one up. Under **Local
 backups** such a drive reads **Same disk as** the other one, in amber, and
 the full-copy bars never name it for a copy its disk already gave: each
-bar names the drive that really holds those copies.
+bar names the drive that really holds those copies. Nor is it one of
+**Every plugged-in drive** in the **Back up** menu, nor the drive the main
+button suggests: the menu says why. A disk that says no serial number is
+told by its partition table's own ID (the MBR disk signature or GPT disk
+GUID, with the disk's size), so two of its partitions count once also
+when they were never plugged in together, and a drive on the same disk as
+your files does not count for them. Where a disk tells neither, `drives`
+says that a drive on another partition of it cannot be told apart from one
+on another disk unless the two are plugged in together.
+
+Marking a drive lost or broken names the drives on the same disk: if the
+whole disk went, they went with it, and their copies count until they are
+marked too. The window app asks about marking them next; the command line
+gives the `drive-lost` command for each, and `drives`, `need`, `at-risk`
+and `status` keep saying so until they are marked.
 
 The **Files at risk** button shows how many files fall short, or "none".
 It opens a list of those files, fewest copies first, and the drives that
@@ -681,7 +695,16 @@ BRODALF offers to take it as the same drive, its old copies marked missing
 was lost or damaged, with its copies still on it, is set up again with
 `drive ... --same NAME` on the command line: its ID file is written back
 and its copies keep counting, each due to be read back (`verify ...
---unread`). A drive plugged in while
+--unread`). Neither takes a disk that says it is another one: a serial
+number or size other than the drive's as last read, for `--same` its
+volume's serial number too, or the disk of another drive (its serial
+numbers, or the copy of the database last put on that drive). Those are
+refused, `--yes` or not, with what differs; a drive last seen at another
+folder is only said. Once a drive is set up again, an older ID file of it
+(on the disk it was on before, or on a copy of it) is never taken for it,
+and its copies are not counted again. In the window app the wiped question
+comes before the name, with the drive last seen at that folder as the
+default, and says that the old copies went with the wipe. A drive plugged in while
 BitLocker keeps it locked is not taken for a wiped one, nor for a new disk:
 nothing on it can be read, so the window says "Blue WD is locked by
 BitLocker: unlock it in Explorer", watches for the unlock while that
@@ -696,7 +719,8 @@ Nothing on the drive is overwritten. On the command line, a folder where a
 drive was last seen but that holds no BRODALF folder of this database (a
 wiped or reformatted drive) says which drive that was and gives the
 `drive ... --wiped "NAME"` command, and so does the refusal of a name that
-another drive has.
+another drive has, and a drive named by its name whose last folder is
+there with no drive ID of this database.
 
 On Linux, as on Windows, a drive folder on the same file system as your
 files counts as the same disk (its file system UUID, read from
@@ -2272,6 +2296,14 @@ limits of the new work:
   the link says so without asking the network: `\\localhost\C$` and
   `C:\`, or two names for one server, still count as two folders. A
   backup root inside another stays refused, whichever way it is reached.
+- A disk that says no serial number is told apart by its partition
+  table's ID. A sector-by-sector copy of a partitioned disk has the same
+  one: plugged in together the two are told apart, but each read alone
+  is taken for the other, so their copies count once (never twice). A
+  disk with no partition table (most "superfloppy" sticks) and no serial
+  number is told only while plugged in with another drive, as `drives`
+  says. Windows reads the partition table without administrator rights;
+  on Linux it comes from udev's database (`/run/udev/data`).
 
 ### Backlog: suggested but not yet asked for
 

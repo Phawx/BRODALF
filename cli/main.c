@@ -3810,7 +3810,7 @@ static int lost_partner_cb(void *ctx, const bd_media_info *m)
 {
     (void)ctx;
     if (m->lost_ms || m->secondary || !m->same_disk_lost_as || !m->same_disk_lost_as[0]) return 0;
-    fprintf(msg_out(), CATF("note: drive \"%s\" is on the same disk as the drive \"%s\", which is marked lost or broken. If that\n"
+    fprintf(msg_out(), CATF("note: drive \"%s\" is on the same disk as the drive \"%s\", which is marked as lost or broken. If that\n"
                             "disk is lost or broken, so is \"%s\", and its copies still count until it is marked too:\n"
                             "  brodalf-cli drive-lost <database> %s lost\n"),
             m->label, m->same_disk_lost_as, m->label, sh_word(m->label));
@@ -4700,7 +4700,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     /* Its disk's other drive was marked lost or broken: the link stays
      * (critique 0.25.0, W2). */
     if (!m->lost_ms && !m->secondary && m->same_disk_lost_as && m->same_disk_lost_as[0])
-        printf("  [on the same disk as the drive \"%s\", which is marked lost or broken: if that disk went, so did this drive]",
+        printf("  [on the same disk as the drive \"%s\", which is marked as lost or broken: if that disk went, so did this drive]",
                m->same_disk_lost_as);
     printf("\n");
     if (m->location && *m->location) printf("  kept in:   %s\n", m->location);

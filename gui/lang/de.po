@@ -8893,29 +8893,6 @@ msgid ""
 msgstr ""
 "Wenn %ls geleert wurde oder für immer weg ist, melden Sie es unter „Laufwerke...“ als verloren: Bis dahin zählen seine Kopien weiter."
 
-#: gui/main.c:15150 gui/main.c:18173 gui/main.c:18399
-#, c-format
-msgid ""
-"Mark the %lld copy on %ls missing?\n"
-"\n"
-"It stops counting toward the copies you want, and the next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel."
-msgid_plural ""
-"Mark the %lld copies on %ls missing?\n"
-"\n"
-"They stop counting toward the copies you want, and the next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."
-msgstr[0] ""
-"Die %lld Kopie auf %ls als fehlend markieren?\n"
-"\n"
-"Sie zählt dann nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Datei wieder auf den Datenträger. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“."
-msgstr[1] ""
-"Die %lld Kopien auf %ls als fehlend markieren?\n"
-"\n"
-"Sie zählen dann nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Dateien wieder auf den Datenträger. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“."
-
-#: gui/main.c:15155 gui/main.c:18178 gui/main.c:18404
-msgid "Mark them missing"
-msgstr "Als fehlend markieren"
-
 #: gui/main.c:15191
 #, c-format
 msgid ""
@@ -16992,3 +16969,163 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr "Hinzufügen"
+
+#: gui/main.c:4260
+#, c-format
+msgid ""
+"%ls is on a different disk than last time (another partition table ID), and the disk says no serial number to tell it by."
+msgstr ""
+"%ls ist auf einem anderen Datenträger als beim letzten Mal (andere Kennung der Partitionstabelle), und der Datenträger nennt keine Seriennummer, an der er sich erkennen ließe."
+
+#: gui/main.c:4263
+#, c-format
+msgid ""
+"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is not taken for %ls, and its copies do not count. Nothing was done."
+msgstr ""
+"Der Datenträger unter %ls hat eine ältere Laufwerkskennung von %ls, das seitdem neu eingerichtet wurde (%ls), auf einem anderen Datenträger oder auf diesem. Er wird nicht als %ls genommen, und seine Kopien zählen nicht. Es wurde nichts getan."
+
+#: gui/main.c:9541
+#, c-format
+msgid ""
+"It is on the same disk as %ls, which is marked as lost or broken. If that disk is lost or broken, so is this drive: mark it too, as its copies count until then."
+msgstr ""
+"Es liegt auf demselben Datenträger wie %ls, das als verloren oder defekt gemeldet ist. Ist dieser Datenträger verloren oder defekt, dann auch dieses Laufwerk: Melden Sie es ebenfalls, denn bis dahin zählen seine Kopien."
+
+#: gui/main.c:10446
+#, c-format
+msgid ""
+"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n"
+msgid_plural ""
+"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"
+msgstr[0] ""
+"%ls    %lld alte Kopie ist mit dem Leeren verschwunden: Die nächste Sicherung kopiert ihre Datei wieder darauf\r\n"
+msgstr[1] ""
+"%ls    %lld alte Kopien sind mit dem Leeren verschwunden: Die nächste Sicherung kopiert ihre Dateien wieder darauf\r\n"
+
+#: gui/main.c:10734
+msgid "Wiped"
+msgstr "Geleert"
+
+#: gui/main.c:10734
+#, c-format
+msgid ""
+"%lld old copy went with the wipe: the next backup copies its file to it again"
+msgid_plural ""
+"%lld old copies went with the wipe: the next backup copies their files to it again"
+msgstr[0] ""
+"%lld alte Kopie ist mit dem Leeren verschwunden: Die nächste Sicherung kopiert ihre Datei wieder darauf"
+msgstr[1] ""
+"%lld alte Kopien sind mit dem Leeren verschwunden: Die nächste Sicherung kopiert ihre Dateien wieder darauf"
+
+#: gui/main.c:17818
+#, c-format
+msgid ""
+"it is on the same disk as %ls, so a backup to it adds no copy that counts"
+msgstr ""
+"es liegt auf demselben Datenträger wie %ls, daher bringt eine Sicherung darauf keine Kopie, die zählt"
+
+#: gui/main.c:18157
+#, c-format
+msgid ""
+"The disk at %ls does not look like %ls, so it was not set up again as that drive, and nothing was changed.\n"
+"\n"
+"%ls.\n"
+"\n"
+"If it is another disk, set it up as a new drive, under a name of its own."
+msgstr ""
+"Der Datenträger unter %ls sieht nicht wie %ls aus, daher wurde er nicht als dieses Laufwerk neu eingerichtet, und es wurde nichts geändert.\n"
+"\n"
+"%ls.\n"
+"\n"
+"Ist es ein anderer Datenträger, richten Sie ihn als neues Laufwerk mit eigenem Namen ein."
+
+#: gui/main.c:18162
+#, c-format
+msgid "Note: %ls."
+msgstr "Hinweis: %ls."
+
+#: gui/main.c:18259 gui/main.c:18491
+#, c-format
+msgid ""
+"Set this disk up again as %ls?\n"
+"\n"
+"Its %lld old copy went with the wipe: it stops counting toward the copies you want, and the next backup copies that file to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"
+msgid_plural ""
+"Set this disk up again as %ls?\n"
+"\n"
+"Its %lld old copies went with the wipe: they stop counting toward the copies you want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"
+msgstr[0] ""
+"Diesen Datenträger wieder als %ls einrichten?\n"
+"\n"
+"Seine %lld alte Kopie ist mit dem Leeren verschwunden: Sie zählt nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Datei wieder auf den Datenträger. Ältere Versionen und gelöschte Dateien, die nur er hatte, sind endgültig weg. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“.%ls%ls"
+msgstr[1] ""
+"Diesen Datenträger wieder als %ls einrichten?\n"
+"\n"
+"Seine %lld alten Kopien sind mit dem Leeren verschwunden: Sie zählen nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Dateien wieder auf den Datenträger. Ältere Versionen und gelöschte Dateien, die nur er hatte, sind endgültig weg. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“.%ls%ls"
+
+#: gui/main.c:18266 gui/main.c:18498
+msgid "Set it up again"
+msgstr "Wieder einrichten"
+
+#: gui/main.c:21131
+#, c-format
+msgid ""
+"It is on the same disk as the drive %ls. If the whole disk is lost or broken, that drive went with it: its copies still count until it is marked too, which BRODALF asks next.\n"
+msgid_plural ""
+"It is on the same disk as the drives %ls. If the whole disk is lost or broken, those drives went with it: their copies still count until they are marked too, which BRODALF asks next.\n"
+msgstr[0] ""
+"Es liegt auf demselben Datenträger wie das Laufwerk %ls. Ist der ganze Datenträger verloren oder defekt, ist auch dieses Laufwerk weg: Seine Kopien zählen weiter, bis es ebenfalls gemeldet wird; BRODALF fragt das als Nächstes.\n"
+msgstr[1] ""
+"Es liegt auf demselben Datenträger wie die Laufwerke %ls. Ist der ganze Datenträger verloren oder defekt, sind auch diese Laufwerke weg: Ihre Kopien zählen weiter, bis sie ebenfalls gemeldet werden; BRODALF fragt das als Nächstes.\n"
+
+#: gui/main.c:21189
+#, c-format
+msgid ""
+"Mark %ls %ls too?\n"
+"\n"
+"It is on the same disk as %ls. If the whole disk is %ls, so is that drive, and its copies stop counting once it is marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and Found it undoes this."
+msgid_plural ""
+"Mark %ls %ls too?\n"
+"\n"
+"They are on the same disk as %ls. If the whole disk is %ls, so are those drives, and their copies stop counting once they are marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and Found it undoes this."
+msgstr[0] ""
+"%ls ebenfalls als %ls melden?\n"
+"\n"
+"Es liegt auf demselben Datenträger wie %ls. Ist der ganze Datenträger %ls, dann auch dieses Laufwerk, und seine Kopien zählen nicht mehr, sobald es gemeldet ist. Ist nur %ls %ls, wählen Sie „Jetzt nicht“. Auf keinem Laufwerk wird etwas gelöscht, und „Wiedergefunden“ macht das rückgängig."
+msgstr[1] ""
+"%ls ebenfalls als %ls melden?\n"
+"\n"
+"Sie liegen auf demselben Datenträger wie %ls. Ist der ganze Datenträger %ls, dann auch diese Laufwerke, und ihre Kopien zählen nicht mehr, sobald sie gemeldet sind. Ist nur %ls %ls, wählen Sie „Jetzt nicht“. Auf keinem Laufwerk wird etwas gelöscht, und „Wiedergefunden“ macht das rückgängig."
+
+#: gui/main.c:21196
+msgid "Mark it too"
+msgid_plural "Mark them too"
+msgstr[0] "Es auch melden"
+msgstr[1] "Sie auch melden"
+
+#: gui/main.c:21206
+#, c-format
+msgid "%ls on the same disk is marked %ls too."
+msgid_plural "%ls on the same disk are marked %ls too."
+msgstr[0] "%ls auf demselben Datenträger ist ebenfalls als %ls gemeldet."
+msgstr[1] "%ls auf demselben Datenträger sind ebenfalls als %ls gemeldet."
+
+#~ msgid ""
+#~ "Mark the %lld copy on %ls missing?\n"
+#~ "\n"
+#~ "It stops counting toward the copies you want, and the next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel."
+#~ msgid_plural ""
+#~ "Mark the %lld copies on %ls missing?\n"
+#~ "\n"
+#~ "They stop counting toward the copies you want, and the next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."
+#~ msgstr[0] ""
+#~ "Die %lld Kopie auf %ls als fehlend markieren?\n"
+#~ "\n"
+#~ "Sie zählt dann nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Datei wieder auf den Datenträger. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“."
+#~ msgstr[1] ""
+#~ "Die %lld Kopien auf %ls als fehlend markieren?\n"
+#~ "\n"
+#~ "Sie zählen dann nicht mehr zu den gewünschten Kopien, und die nächste Sicherung kopiert diese Dateien wieder auf den Datenträger. Falls der Datenträger doch nicht geleert wurde, wählen Sie „Abbrechen“."
+
+#~ msgid "Mark them missing"
+#~ msgstr "Als fehlend markieren"

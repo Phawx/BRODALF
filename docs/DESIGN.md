@@ -1318,7 +1318,15 @@ changes under the same UUID is logged. The disk each backup root is on
 as its size (`bd_drive_hw_identity`: no health data), once per volume while
 the catalog is open; a volume that is not as it was then (another disk at
 the same drive letter: its mount point, GUID or serial number differ) is
-read again.
+read again. A disk that says no serial number is known by its partition table's
+ID (`media_hardware.disk_id`: the MBR disk signature or GPT disk GUID from
+`IOCTL_DISK_GET_DRIVE_LAYOUT_EX`, udev's `ID_PART_TABLE_UUID` on Linux,
+with the disk's size), kept as the disk tag `g:<id>` of every drive and
+backup root on it; without one, the tag is learnt while two of them are
+plugged in at once, a root counting as always plugged in. A drive set up
+again (`--wiped`, `--same`) keeps when (`media.setup_ms`, the new ID file's
+`created_ms`): an ID file written before is an old one and is never taken
+for the drive.
 
 ## Cloud (removed in 0.4.0)
 

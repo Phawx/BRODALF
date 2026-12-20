@@ -355,8 +355,8 @@ if want("W2"):
     expect(0, "W2: drive-lost PartA", "drive-lost", db, "PartA", "lost", "--yes", hw=True,
            out=['"PartB"', 'drive-lost', 'PartB lost'])
     # The link stays: PartB is told to be on PartA's disk, marked lost.
-    expect(None, "W2: drives", "drives", db, hw=True, out=['on the same disk as the drive "PartA"', "marked lost"])
-    expect(None, "W2: need warns of PartB", "need", db, hw=True, any_=['"PartB"', '"PartA"', "marked lost"])
+    expect(None, "W2: drives", "drives", db, hw=True, out=['on the same disk as the drive "PartA"', "marked as lost"])
+    expect(None, "W2: need warns of PartB", "need", db, hw=True, any_=['"PartB"', '"PartA"', "marked as lost"])
     # Marking PartB too: it no longer stands in.
     expect(0, "W2: drive-lost PartB", "drive-lost", db, "PartB", "lost", "--yes", hw=True)
     expect(2, "W2: need after both", "need", db, hw=True, out=short(4, 4))

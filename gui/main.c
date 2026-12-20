@@ -4256,6 +4256,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is on a different disk than last time (another size), and the disk says no serial number to tell it by.")},
     {"\"%s\" is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by",
      N_(L"%ls is on a different disk than last time (another volume serial), and the disk says no serial number to tell it by.")},
+    {"\"%s\" is on a different disk than last time (another disk ID), and the disk says no serial number to tell it by",
+     N_(L"%ls is on a different disk than last time (another partition table ID), and the disk says no serial number to tell it by."), 0},
+    {"the disk at %s holds an older drive ID file of \"%s\", which was set up again since (%s), on another disk or this one: it is not "
+     "taken for \"%s\", and its copies do not count; nothing was done",
+     N_(L"The disk at %ls holds an older drive ID file of %ls, which was set up again since (%ls), on another disk or this one. It is "
+        L"not taken for %ls, and its copies do not count. Nothing was done."), 0},
     {"the disk at %p still holds the copies of \"%s\" (%n of the %n looked for are there), so it was not wiped; nothing was changed. Set it up again as that drive with its copies still on it instead",
      N_(L"The disk at %ls still holds the copies of \"%ls\" (%ls of the %ls looked for are there), so it was not wiped. Nothing was changed. Set it up again as that drive, with its copies still on it, instead.")},
     {"none of the %n copies of \"%s\" looked for are on the disk at %p, so it is not that drive; nothing was changed",
@@ -5233,7 +5239,9 @@ static int restore_from_cb(void *ctx, const bd_restore_step *st)
  * file) is never written again (U30). */
 static int64_t bad_now(const bd_media_status *ms)
 {
-    int64_t n = ms->copies_bad - ms->copies_bad_old;
+    /* Nor those that went with a wipe: said as such, in neutral words, as
+     * the command line says them (critique 0.25.0, W4). */
+    int64_t n = ms->copies_bad - ms->copies_bad_old - ms->copies_wiped;
     return n > 0 ? n : 0;
 }
 
@@ -8885,6 +8893,7 @@ typedef struct {
     int uncounted;       /* its copies do not count: 1 on a backup root's disk, 2 its health data says failing, 3 its ID is on two disks, 4 it failed a drive test */
     int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
+    char same_disk_lost[256]; /* a drive marked lost or broken on its disk, it not marked (critique 0.25.0, W2); "" none */
     int64_t same_disk_id; /* its id (the one set up first), 0 none */
     char same_disk_roots[256]; /* with uncounted 1: the backup roots on its disk (bd_media_info) */
     int same_disk_all_roots;   /* 1: every backup root is there, so none of its copies count */
@@ -8935,6 +8944,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->ram_disk = m->ram_disk;
     d->drive_test = m->drive_test;
     snprintf(d->same_disk, sizeof(d->same_disk), "%s", m->same_disk_as ? m->same_disk_as : "");
+    snprintf(d->same_disk_lost, sizeof(d->same_disk_lost), "%s", m->same_disk_lost_as ? m->same_disk_lost_as : "");
     d->same_disk_id = m->same_disk_id;
     d->last_seen_ms = m->last_seen_ms;
     d->total = m->total_bytes;
@@ -9521,6 +9531,16 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     if (*d->same_disk) {
         wchar_t *other = widen(d->same_disk);
         swprintf(buf, n, T(L"It is on the same disk as %ls, so copies on the two count as one."), other);
+        free(other);
+        return buf;
+    }
+    /* The link to a drive on its disk stays once that one is marked lost
+     * (critique 0.25.0, W2). */
+    if (*d->same_disk_lost) {
+        wchar_t *other = widen(d->same_disk_lost);
+        swprintf(buf, n, T(L"It is on the same disk as %ls, which is marked as lost or broken. If that disk is lost or broken, so is this "
+                           L"drive: mark it too, as its copies count until then."),
+                 other);
         free(other);
         return buf;
     }
@@ -10422,6 +10442,10 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
              indent, when, job_end_words(ms.last_check_status, ms.last_check_ms));
     } else
         wadd(t, T(L"%ls    Its copies were never checked (Check drive...)\r\n"), indent);
+    if (ms.copies_wiped)
+        wadd(t, TN(ms.copies_wiped, L"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n",
+                   L"%ls    %lld old copies went with the wipe: the next backup copies their files to it again\r\n"),
+             indent, (long long)ms.copies_wiped);
     if (bad_now(&ms))
         wadd(t, TN(bad_now(&ms), L"%ls    %lld copy was missing or damaged when last checked: the next backup to it writes it again\r\n",
                       L"%ls    %lld copies were missing or damaged when last checked: the next backup to it writes them again\r\n"),
@@ -10706,6 +10730,10 @@ static void drive_form(HWND lv, const drive_snap *d)
                        job_end_words(ms.last_check_status, ms.last_check_ms));
             } else
                 kv_row(lv, KV_FACT, T(L"Last check"), L"%ls", T(L"Never: Check drive... checks its copies"));
+            if (ms.copies_wiped)
+                kv_row(lv, KV_FACT, T(L"Wiped"), TN(ms.copies_wiped, L"%lld old copy went with the wipe: the next backup copies its file to it again",
+                                                    L"%lld old copies went with the wipe: the next backup copies their files to it again"),
+                       (long long)ms.copies_wiped);
             if (bad_now(&ms))
                 kv_row(lv, KV_FACT, T(L"Damaged or missing"), TN(bad_now(&ms), L"%lld copy when last checked: the next backup to it writes it again",
                                                                   L"%lld copies when last checked: the next backup to it writes them again"),
@@ -13881,7 +13909,7 @@ static void cmd_risk(void)
 
 /* ---- Drives: checks, backups, what happens after ---------------------------- */
 
-typedef struct { int64_t id; bd_media_info info; char label[256], location[256]; int found; } media_one;
+typedef struct { int64_t id; bd_media_info info; char label[256], location[256], last_root[1024]; int found; } media_one;
 
 static int media_one_cb(void *ctx, const bd_media_info *m)
 {
@@ -13890,6 +13918,7 @@ static int media_one_cb(void *ctx, const bd_media_info *m)
     o->info = *m;
     snprintf(o->label, sizeof(o->label), "%s", m->label);
     snprintf(o->location, sizeof(o->location), "%s", m->location ? m->location : "");
+    snprintf(o->last_root, sizeof(o->last_root), "%s", m->last_root ? m->last_root : "");
     o->found = 1;
     return 1;
 }
@@ -15094,6 +15123,8 @@ static int damaged_id_ui(const char *root8)
     return 1;
 }
 
+static int setup_again_ok(int64_t id, const char *root8, int wiped, const wchar_t *name, wchar_t *note, size_t cap);
+
 static int offer_erased_drive(const wchar_t *root, const char *root8)
 {
     int64_t id = 0;
@@ -15145,14 +15176,20 @@ static int offer_erased_drive(const wchar_t *root, const char *root8)
         return 0;
     }
     if (pressed != 660) return 1;
-    /* Its copies stop counting: asked twice, like marking a drive lost. */
-    wchar_t msg[1200];
-    swprintf(msg, 1200, TN(o.info.copies, L"Mark the %lld copy on %ls missing?\n\nIt stops counting toward the copies you want, and the "
-                                          L"next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel.",
-                           L"Mark the %lld copies on %ls missing?\n\nThey stop counting toward the copies you want, and the "
-                           L"next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."),
-             (long long)o.info.copies, name);
-    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Mark them missing"), T(L"Cancel")) != IDYES) return 1;
+    wchar_t note[1800];
+    if (!setup_again_ok(id, root8, 1, name, note, 1800)) return 1;
+    /* Asked twice, like marking a drive lost, in the same words as when
+     * setting up a disk (critique 0.25.0, W4). */
+    wchar_t msg[4000];
+    swprintf(msg, 4000,
+             TN(o.info.copies, L"Set this disk up again as %ls?\n\nIts %lld old copy went with the wipe: it stops counting toward the "
+                               L"copies you want, and the next backup copies that file to the disk again. Older versions and deleted "
+                               L"files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls",
+                L"Set this disk up again as %ls?\n\nIts %lld old copies went with the wipe: they stop counting toward the copies you "
+                L"want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held "
+                L"are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"),
+             name, (long long)o.info.copies, note[0] ? L"\n\n" : L"", note);
+    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Set it up again"), T(L"Cancel")) != IDYES) return 1;
     if (o.info.encrypted && !unlock_ui(T(L"Enter the passphrase to back up to an encrypted drive."))) return 1;
     job *j = new_job(JOB_BACKUP);
     if (!j) return 1;
@@ -17781,6 +17818,15 @@ static const wchar_t *left_out_why(const drive_snap *d)
     if (!d->secondary && d->uncounted == 1 && d->same_disk_all_roots)
         return T(L"it is on the same disk as your files, so its copies do not count");
     if (!d->secondary && d->uncounted == 3) return T(L"its ID turned up on another disk too, so its copies do not count");
+    /* On the disk of a drive set up before it: a backup to it adds no copy
+     * that counts for what that drive holds (critique 0.25.0, W5). */
+    if (disk_counted_elsewhere(d)) {
+        static wchar_t why[400];
+        wchar_t *w = widen(d->same_disk);
+        swprintf(why, 400, T(L"it is on the same disk as %ls, so a backup to it adds no copy that counts"), w ? w : L"");
+        free(w);
+        return why;
+    }
     return NULL;
 }
 
@@ -18095,26 +18141,70 @@ static void add_disk(void)
     if (root) add_disk_at(root);
 }
 
+static int same_root8(const char *a, const char *b);
+
+/* The drives already offered as the disk being set up, wiped, and turned
+ * down: not offered again for the name typed after (critique 0.25.0, W4). */
+static int64_t g_wiped_offered[8];
+static int g_n_wiped_offered;
+
+/* Before the disk at root is set up again as the drive id (wiped: its
+ * copies gone; else with them): nothing that says it is another disk
+ * (bd_media_setup_again_check, critique 0.25.0, 3). 0 it is not that drive
+ * (said); 1 go on, with note (cap) holding what to say beside the
+ * question, "" when nothing. */
+static int setup_again_ok(int64_t id, const char *root8, int wiped, const wchar_t *name, wchar_t *note, size_t cap)
+{
+    char why[1600];
+    note[0] = 0;
+    int how = bd_media_setup_again_check(g_cat, id, root8, wiped, why, sizeof(why));
+    if (how == 0) return 1;
+    wchar_t *w = widen(why), *r = widen(root8);
+    if (how == 2) {
+        wchar_t msg[2400];
+        swprintf(msg, 2400, T(L"The disk at %ls does not look like %ls, so it was not set up again as that drive, and nothing was "
+                              L"changed.\n\n%ls.\n\nIf it is another disk, set it up as a new drive, under a name of its own."),
+                 r ? r : L"", name, w ? w : L"");
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+    } else {
+        swprintf(note, cap, T(L"Note: %ls."), w ? w : L"");
+    }
+    free(w);
+    free(r);
+    return how != 2;
+}
+
 /* Before the disk at root is set up as a new drive called label: whether
  * it is a known drive, wiped (bd_media_maybe_erased), as a disk's hardware
- * often says too little to tell. The drive the user picked, with its
- * copies marked missing on a second yes; 0 a new drive; -1 cancelled. */
+ * often says too little to tell. Asked before the disk is named, with the
+ * drive last seen at this folder, or with this disk's model, serial number
+ * and size, as the default (critique 0.25.0, W4). The drive the user
+ * picked, with its copies marked missing on a second yes; 0 a new drive;
+ * -1 cancelled. */
 static int64_t offer_maybe_erased(const char *root8, const char *label8)
 {
     int64_t found[4], ids[3];
     int nf = bd_media_maybe_erased(g_cat, root8, label8, found, 4), n = 0;
-    for (int i = 0; i < nf && n < 3; i++)
-        if (found[i] != g_not_wiped_id) ids[n++] = found[i];
+    for (int i = 0; i < nf && n < 3; i++) {
+        int offered = found[i] == g_not_wiped_id;
+        for (int k = 0; k < g_n_wiped_offered; k++)
+            if (g_wiped_offered[k] == found[i]) offered = 1;
+        if (!offered) ids[n++] = found[i];
+    }
     if (n == 0) return 0;
+    for (int i = 0; i < n && g_n_wiped_offered < (int)COUNT_OF(g_wiped_offered); i++) g_wiped_offered[g_n_wiped_offered++] = ids[i];
     int64_t hw_id = 0;
     if (bd_media_match_disk(g_cat, root8, &hw_id) != BD_OK) hw_id = 0;
     media_one o[3];
     wchar_t name[3][600], text[3][1400], *w = widen(root8);
     TASKDIALOG_BUTTON b[4];
-    int nb = 0;
+    int nb = 0, def = 4209;
     for (int i = 0; i < n; i++) {
         media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
+        /* The drive last seen at this very folder, or with this disk's
+         * own model, serial number and size, is most likely the one. */
+        if (def == 4209 && (ids[i] == hw_id || (o[i].last_root[0] && same_root8(o[i].last_root, root8)))) def = 4206 + i;
         wchar_t seen[96], size[64] = L"", line[400];
         drive_name(o[i].label, o[i].location, name[i], 600);
         format_time_ms(o[i].info.last_seen_ms, seen, 96);
@@ -18160,7 +18250,7 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     tc.pszContent = content;
     tc.cButtons = (UINT)nb;
     tc.pButtons = b;
-    tc.nDefaultButton = 4209;
+    tc.nDefaultButton = def;
     int pressed = IDCANCEL;
     HRESULT shown = task_dialog(&tc, &pressed, NULL, NULL);
     free(content);
@@ -18168,14 +18258,20 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     if (pressed == 4209) return 0;
     int k = pressed - 4206;
     if (k < 0 || k >= n || !o[k].found) return -1;
-    /* Its copies stop counting: asked twice, like marking a drive lost. */
-    wchar_t msg[1200];
-    swprintf(msg, 1200, TN(o[k].info.copies, L"Mark the %lld copy on %ls missing?\n\nIt stops counting toward the copies you want, and the "
-                                             L"next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel.",
-                           L"Mark the %lld copies on %ls missing?\n\nThey stop counting toward the copies you want, and the "
-                           L"next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."),
-             (long long)o[k].info.copies, name[k]);
-    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Mark them missing"), T(L"Cancel")) != IDYES) return -1;
+    wchar_t note[1800];
+    if (!setup_again_ok(ids[k], root8, 1, name[k], note, 1800)) return -1;
+    /* Asked twice, like marking a drive lost; what went with the wipe in
+     * plain words, as the command line says it (critique 0.25.0, W4). */
+    wchar_t msg[4000];
+    swprintf(msg, 4000,
+             TN(o[k].info.copies, L"Set this disk up again as %ls?\n\nIts %lld old copy went with the wipe: it stops counting toward the "
+                                  L"copies you want, and the next backup copies that file to the disk again. Older versions and deleted "
+                                  L"files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls",
+                L"Set this disk up again as %ls?\n\nIts %lld old copies went with the wipe: they stop counting toward the copies you "
+                L"want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held "
+                L"are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"),
+             name[k], (long long)o[k].info.copies, note[0] ? L"\n\n" : L"", note);
+    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Set it up again"), T(L"Cancel")) != IDYES) return -1;
     if (o[k].info.encrypted && !unlock_ui(T(L"Enter the passphrase to back up to an encrypted drive."))) return -1;
     return ids[k];
 }
@@ -18385,6 +18481,8 @@ static int id_missing_choice(job *j, int64_t id, int aside)
     int pressed = IDCANCEL;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL)) || pressed == IDCANCEL) return -1;
     if (pressed == 4362) return 0;
+    wchar_t note[1800];
+    if ((pressed == 4360 || pressed == 4361) && !setup_again_ok(id, j->root, pressed == 4361, name, note, 1800)) return -1;
     if (pressed == 4360) {
         char *root = j->root;
         j->root = NULL;
@@ -18394,14 +18492,18 @@ static int id_missing_choice(job *j, int64_t id, int aside)
         return 1;
     }
     if (pressed != 4361) return -1;
-    /* Its copies stop counting: asked twice, like marking a drive lost. */
-    wchar_t msg[1600];
-    swprintf(msg, 1600, TN(o.info.copies, L"Mark the %lld copy on %ls missing?\n\nIt stops counting toward the copies you want, and the "
-                                          L"next backup copies that file to the disk again. If the disk was not wiped after all, choose Cancel.",
-                           L"Mark the %lld copies on %ls missing?\n\nThey stop counting toward the copies you want, and the "
-                           L"next backup copies those files to the disk again. If the disk was not wiped after all, choose Cancel."),
-             (long long)o.info.copies, name);
-    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Mark them missing"), T(L"Cancel")) != IDYES) return -1;
+    /* Asked twice, like marking a drive lost, in the same words as when
+     * setting up a disk (critique 0.25.0, W4). */
+    wchar_t msg[4000];
+    swprintf(msg, 4000,
+             TN(o.info.copies, L"Set this disk up again as %ls?\n\nIts %lld old copy went with the wipe: it stops counting toward the "
+                               L"copies you want, and the next backup copies that file to the disk again. Older versions and deleted "
+                               L"files that only it held are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls",
+                L"Set this disk up again as %ls?\n\nIts %lld old copies went with the wipe: they stop counting toward the copies you "
+                L"want, and the next backup copies those files to the disk again. Older versions and deleted files that only it held "
+                L"are gone for good. If the disk was not wiped after all, choose Cancel.%ls%ls"),
+             name, (long long)o.info.copies, note[0] ? L"\n\n" : L"", note);
+    if (ask_verbs(g_main, msg, MB_ICONWARNING | MB_YESNO, T(L"Set it up again"), T(L"Cancel")) != IDYES) return -1;
     if (o.info.encrypted && !unlock_ui(T(L"Enter the passphrase to back up to an encrypted drive."))) return -1;
     /* That drive again: it keeps its own name, place and encryption. */
     free(j->label);
@@ -18653,6 +18755,24 @@ static void add_disk_at_ex(char *root, int id_aside)
                 }
             }
             free(w);
+            /* Whether it is a drive of yours, wiped, is asked before it is
+             * named: a name typed first is not dropped, and the drive the
+             * disk most likely is comes first (critique 0.25.0, W4). */
+            g_n_wiped_offered = 0;
+            if (!asked_which) {
+                char *suggested = narrow(g_label_buf);
+                int64_t wiped = offer_maybe_erased(j->root, suggested);
+                free(suggested);
+                if (wiped < 0) { job_free(j); return; }
+                if (wiped > 0) {
+                    free(j->label);
+                    free(j->location);
+                    j->label = j->location = NULL;
+                    j->erased_id = wiped;
+                    enqueue(j);
+                    return;
+                }
+            }
             for (int pass = 0;; pass++) {
                 if (DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_LABEL), g_main, label_proc) != IDOK) { job_free(j); return; }
                 free(j->label);
@@ -18661,6 +18781,7 @@ static void add_disk_at_ex(char *root, int id_aside)
                 /* Setup does not ask where a drive is kept: that is a note in
                  * its details, and never merges drives (critique 0.21.0, 15). */
                 j->location = NULL;
+                /* The name typed may be a drive's not offered yet. */
                 int64_t wiped = pass == 0 && !asked_which ? offer_maybe_erased(j->root, j->label) : 0;
                 if (wiped < 0) { job_free(j); return; }
                 if (wiped > 0) {
@@ -21008,6 +21129,18 @@ static void mark_lost_ui(const drive_snap *d)
         wadd(&t, L"%ls\n", T(L"No full copy changes: every file it held has enough good copies elsewhere."));
     lost_impact_text(d->id, &t);
     bd_media_found(g_cat, d->id);
+    /* The drives on its disk: if the whole disk went, they went with it,
+     * and their copies count until they are marked too (critique 0.25.0,
+     * W2; answer 64). */
+    char partners8[1200];
+    int np = bd_media_disk_partners(g_cat, d->id, partners8, sizeof(partners8));
+    wchar_t *partners = np ? widen(partners8) : NULL;
+    if (np)
+        wadd(&t, TN(np, L"It is on the same disk as the drive %ls. If the whole disk is lost or broken, that drive went with it: "
+                        L"its copies still count until it is marked too, which BRODALF asks next.\n",
+                    L"It is on the same disk as the drives %ls. If the whole disk is lost or broken, those drives went with it: "
+                    L"their copies still count until they are marked too, which BRODALF asks next.\n"),
+             partners ? partners : L"");
     if (t.p) {
         size_t tn = wcslen(t.p);
         while (tn && t.p[tn - 1] == L'\n') t.p[--tn] = 0;
@@ -21032,7 +21165,10 @@ static void mark_lost_ui(const drive_snap *d)
     int pressed = IDCANCEL;
     HRESULT hr = task_dialog(&tc, &pressed, NULL, NULL);
     free(t.p);
-    if (FAILED(hr) || (pressed != 650 && pressed != 651)) return;
+    if (FAILED(hr) || (pressed != 650 && pressed != 651)) {
+        free(partners);
+        return;
+    }
     const char *why = pressed == 651 ? "broken" : "lost";
     const wchar_t *wwhy = pressed == 651 ? T(L"broken") : T(L"lost");
     if (bd_media_mark_lost(g_cat, d->id, why) != BD_OK) {
@@ -21043,7 +21179,8 @@ static void mark_lost_ui(const drive_snap *d)
     }
     wchar_t line[800];
     swprintf(line, 800, T(L"%ls is marked %ls. Its copies no longer count; back up to your other drives to make up for it."), name, wwhy);
-    if (save_decision(line)) {
+    int saved = save_decision(line);
+    if (saved) {
         wtext it = {NULL, 0, 0};
         lost_impact_text(d->id, &it);
         if (it.p) {
@@ -21053,6 +21190,34 @@ static void mark_lost_ui(const drive_snap *d)
         }
         free(it.p);
     }
+    /* The drives on its disk, marked too only on a yes of their own. */
+    if (saved && np) {
+        wchar_t q[1600];
+        swprintf(q, 1600,
+                 TN(np, L"Mark %ls %ls too?\n\nIt is on the same disk as %ls. If the whole disk is %ls, so is that drive, and its copies "
+                        L"stop counting once it is marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and Found "
+                        L"it undoes this.",
+                    L"Mark %ls %ls too?\n\nThey are on the same disk as %ls. If the whole disk is %ls, so are those drives, and their "
+                    L"copies stop counting once they are marked. If only %ls is %ls, choose Not now. Nothing on any drive is deleted, and "
+                    L"Found it undoes this."),
+                 partners ? partners : L"", wwhy, name, wwhy, name, wwhy);
+        if (ask_verbs(g_main, q, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2, TN(np, L"Mark it too", L"Mark them too"), T(L"Not now")) ==
+            IDYES) {
+            drive_list dl = load_drives();
+            int marked = 0;
+            for (int i = 0; i < dl.n; i++)
+                if (!dl.items[i].lost_ms && !dl.items[i].secondary && strcmp(dl.items[i].same_disk_lost, d->label) == 0 &&
+                    bd_media_mark_lost(g_cat, dl.items[i].id, why) == BD_OK)
+                    marked++;
+            free(dl.items);
+            if (marked) {
+                swprintf(line, 800, TN(marked, L"%ls on the same disk is marked %ls too.", L"%ls on the same disk are marked %ls too."),
+                         partners ? partners : L"", wwhy);
+                save_decision(line);
+            }
+        }
+    }
+    free(partners);
 }
 
 static void mark_found_ui(const drive_snap *d)
@@ -26606,8 +26771,10 @@ static void header_refresh(void)
                         swprintf(full_name, 128, L"%ls", w ? w : L"");
                         free(w);
                     }
-                    if (d->connected && !d->lost_ms && !test_holds(d) && !d->ram_disk && g->has_pv && !g->pv.nothing_fits &&
-                        g->pv.files_to_copy > 0) {
+                    /* Nor one on the disk of a drive set up before it: its
+                     * copies add none that count (critique 0.25.0, W5). */
+                    if (d->connected && !d->lost_ms && !test_holds(d) && !d->ram_disk && !disk_counted_elsewhere(d) && g->has_pv &&
+                        !g->pv.nothing_fits && g->pv.files_to_copy > 0) {
                         /* Without the fit read, all of it is taken to fit.
                          * Only a drive that gives a file short of the goal a
                          * copy that counts is named, then on a tie the one

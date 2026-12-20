@@ -103,7 +103,12 @@ static const char *SCHEMA_SQL =
     "  limit_bytes INTEGER,"             /* an extra place: at most this much of starred files; NULL no limit */
     "  hide_names INTEGER NOT NULL DEFAULT 0," /* encrypted drive whose file and folder names are hidden (names.c) */
     "  write_refused INTEGER,"           /* the errno with which the last backup to it was refused (full, read-only); NULL: none */
-    "  write_refused_ms INTEGER);"
+    "  write_refused_ms INTEGER,"
+    /* When its ID file was last written by setting it up again (--wiped,
+     * --same): that file's created_ms. An ID file written before it is an
+     * old one, on another disk or a copy, and is not taken for the drive
+     * (critique 0.25.0, 3). NULL: never set up again. */
+    "  setup_ms INTEGER);"
     "CREATE TABLE IF NOT EXISTS media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  read_ms INTEGER NOT NULL,"
@@ -114,8 +119,10 @@ static const char *SCHEMA_SQL =
     /* A disk that says no serial number: the same tag for drives found on
      * one physical disk while plugged in together, another for drives
      * found on two disks that share a volume serial (as a clone does).
-     * NULL when not known (BD_SQL_VOL_KEY). */
-    "  disk_tag TEXT);"
+     * NULL when not known (BD_SQL_VOL_KEY). A disk with a partition
+     * table's own ID (disk_id, bd_drive_hw) is tagged by it: "g:" and the
+     * ID, the same for each of its partitions whenever it is read. */
+    "  disk_tag TEXT, disk_id TEXT);"
     "CREATE TABLE IF NOT EXISTS copies("
     "  id INTEGER PRIMARY KEY,"
     "  version_id INTEGER NOT NULL REFERENCES versions(id) ON DELETE CASCADE,"
@@ -778,6 +785,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * it whoever marks the file deleted; one deleted before the
          * upgrade has no date. */
         {"SELECT gone_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_ms INTEGER"},
+        /* Before the fixes of the 0.25.0 critique two partitions of a disk that says no serial number
+         * were one disk only once seen plugged in together, and an old ID
+         * file of a drive set up again on another disk was taken for it
+         * (critique 0.25.0, 3, 4). An older BRODALF leaves both be. */
+        {"SELECT disk_id FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_id TEXT"},
+        {"SELECT setup_ms FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN setup_ms INTEGER"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);

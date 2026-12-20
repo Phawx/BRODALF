@@ -636,7 +636,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " (SELECT group_concat(name, ', ') FROM (SELECT s.name AS name FROM temp.same_disk sd JOIN sources s"           \
     "   ON s.id=sd.source_id WHERE sd.media_id=m.id ORDER BY s.name COLLATE NOCASE)),"                             \
     " NOT EXISTS(SELECT 1 FROM sources s WHERE s.active<>0 AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd"         \
-    "   WHERE sd.media_id=m.id AND sd.source_id=s.id))"                                                            \
+    "   WHERE sd.media_id=m.id AND sd.source_id=s.id)),"                                                           \
+    " h.disk_id"                                                                                                  \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -739,7 +740,16 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
             hw.uncorrectable_sectors = col_num(q, 29);
             hw.percent_used = (int)col_num(q, 30);
             col_text(q, 31, hw.note, sizeof(hw.note));
+            col_text(q, 50, hw.disk_id, sizeof(hw.disk_id));
             info.hw = &hw;
+        }
+        {
+            /* A serial number tells the disk when it has 4 characters or
+             * more and not only zeros (BD_SQL_HW_KEY). */
+            const char *sn = info.hw ? hw.serial : "";
+            size_t len = strlen(sn), zeros = strspn(sn, "0 ");
+            info.disk_untold = info.hw && !info.secondary && strcmp(info.kind, "drive") == 0 && !hw.disk_id[0] &&
+                               (len < 4 || zeros == len);
         }
         if (found) *found = 1;
         if (fn(ctx, &info) != 0) break;

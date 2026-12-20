@@ -2017,6 +2017,18 @@ static int confirm_typed(int argc, char **argv, const char *question)
     return 1;
 }
 
+/* Setting a disk up again as a drive (--wiped, --same) when the disk says
+ * it is not that drive (bd_media_setup_again_check's 2): refused, with
+ * why, whatever --yes says (critique 0.25.0, 3). */
+static int refuse_not_that_drive(bd_catalog *cat, const char *why, const char *label, const char *root)
+{
+    char m[2400];
+    snprintf(m, sizeof(m), CATF("%s, so it is not \"%s\"; nothing was changed. If it is another disk, set it up as a new\n"
+                                "drive under a name of its own:  brodalf-cli drive <database> %s <name> --new"),
+             why, label, sh_word(root));
+    return refuse(cat, m);
+}
+
 /* An environment variable's value as UTF-8: 0 if it is set. On Windows it
  * is read as Unicode, so a passphrase with any letters matches the one
  * typed in the window (the narrow environment is in the ANSI code page). */
@@ -3233,6 +3245,18 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
                 target_classify(cat, a.seen);
                 return BD_ERR_NOT_FOUND;
             }
+            /* There with no drive ID of this database at all, and the drive
+             * not plugged in anywhere else: most likely that drive wiped (or
+             * not mounted), said as for the folder, with --wiped (critique
+             * 0.25.0, 20). */
+            char *also = s == BD_ERR_NOT_FOUND ? bd_media_find_any(cat, a.id, a.seen) : NULL;
+            int64_t here_id = 0;
+            if (s == BD_ERR_NOT_FOUND && !also && !bd_media_locked(cat, a.seen, NULL) && bd_media_at(cat, a.seen, &here_id) == 0) {
+                g_target_locked = g_target_damaged = 0;
+                target_classify(cat, a.seen);
+                if (g_target_kind == TARGET_PLAIN) return BD_ERR_NOT_FOUND;
+            }
+            free(also);
         }
         /* Not where it was last seen: where a drive may be plugged in now,
          * as --plugged looks (critique 0.23.0, U105). */
@@ -4447,6 +4471,7 @@ static void hw_json(const bd_drive_hw *h)
     j_int("uncorrectable_sectors", h->uncorrectable_sectors);
     j_int("percent_used", h->percent_used);
     j_str("note", h->note);
+    j_str("disk_id", h->disk_id);
     J_END();
 }
 
@@ -4713,6 +4738,12 @@ static int print_drive(void *ctx, const bd_media_info *m)
         if (h->serial[0]) printf("  serial:    %s%s%s\n", h->serial, h->firmware[0] ? ", firmware " : "", h->firmware);
         if (h->volume_serial[0] || h->volume_name[0])
             printf("  volume:    %s %s %s\n", h->volume_name[0] ? h->volume_name : "(no name)", h->volume_serial, h->filesystem);
+        /* Nothing that lasts tells its disk: said, not left to be found
+         * out (critique 0.25.0, 4). */
+        if (m->disk_untold && !m->lost_ms)
+            printf("  note:      the disk says no serial number and has no partition table ID, so a drive on another\n"
+                   "             partition of it cannot be told apart from one on another disk unless the two are\n"
+                   "             plugged in together\n");
         if (h->smart) {
             printf("  health:    %s", h->health[0] ? h->health : "unknown");
             if (h->temperature_c >= 0) printf(", %d C", h->temperature_c);
@@ -9369,6 +9400,11 @@ static int run(int argc, char **argv)
                          pos[0], w.label, w.label);
                 return refuse(cat, m);
             }
+            /* Not another disk, nor another drive's (critique 0.25.0, 3). */
+            char differs[1600];
+            int how = bd_media_setup_again_check(cat, same, pos[0], 0, differs, sizeof(differs));
+            if (how == 2) return refuse_not_that_drive(cat, differs, w.label, pos[0]);
+            if (how == 1) fprintf(msg_out(), "note: %s\n", differs);
             char q[1200];
             snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", with its copies still on it? Its drive ID file is written\n"
                                    "back, and its %lld copies keep counting; each is due to be read back to be sure it is whole. %s",
@@ -9434,6 +9470,11 @@ static int run(int argc, char **argv)
                              pos[0], w.label, (long long)there, (long long)looked, CATT("<database>"), sh_word(pos[0]), w.label);
                     return refuse(cat, m);
                 }
+                /* Not another disk, nor another drive's (critique 0.25.0, 3). */
+                char differs[1600];
+                int how = bd_media_setup_again_check(cat, wiped, pos[0], 1, differs, sizeof(differs));
+                if (how == 2) return refuse_not_that_drive(cat, differs, w.label, pos[0]);
+                if (how == 1) fprintf(msg_out(), "note: %s\n", differs);
                 char q[1200];
                 snprintf(q, sizeof(q), "Set up the disk at %s again as \"%s\", wiped? The %lld copies recorded on it are marked missing:\n"
                                        "they stop counting, and the next backup copies those files to it again. %s",
@@ -9441,6 +9482,11 @@ static int run(int argc, char **argv)
                          damaged ? "Its damaged drive ID file is moved aside, kept; nothing else on the disk is touched."
                                  : "Nothing else on the disk is touched.");
                 if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
+            } else {
+                /* Picked when asked: not another disk either (critique 0.25.0, 3). */
+                char differs[1600];
+                if (bd_media_setup_again_check(cat, wiped, pos[0], 1, differs, sizeof(differs)) == 2)
+                    return refuse_not_that_drive(cat, differs, w.label, pos[0]);
             }
             if (w.encrypted && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
             if (damaged && bd_media_id_set_aside(cat, pos[0], &aside) != BD_OK) return refuse(cat, bd_catalog_error(cat));

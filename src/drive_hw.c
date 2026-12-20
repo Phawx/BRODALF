@@ -429,6 +429,31 @@ static int host_of_virtual(HANDLE disk, DWORD *host, char *host_volume_serial, s
     return rc;
 }
 
+/* The partition table's own ID with the disk's size (bd_drive_hw.disk_id):
+ * the same for every volume of the disk, whenever it is plugged in, so two
+ * partitions of a disk that says no serial number are told to be one disk
+ * also when never plugged in together (critique 0.25.0, 4). Nothing for a
+ * disk with no partition table, or an MBR one whose signature is 0. */
+static void read_disk_id(HANDLE h, bd_drive_hw *hw)
+{
+    union { DRIVE_LAYOUT_INFORMATION_EX l; unsigned char raw[16384]; } buf;
+    DWORD got = 0;
+    memset(&buf, 0, sizeof(buf));
+    if (hw->disk_bytes <= 0 || !DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_LAYOUT_EX, NULL, 0, &buf, sizeof(buf), &got, NULL) ||
+        got < offsetof(DRIVE_LAYOUT_INFORMATION_EX, PartitionEntry))
+        return;
+    if (buf.l.PartitionStyle == PARTITION_STYLE_MBR && buf.l.Mbr.Signature != 0) {
+        snprintf(hw->disk_id, sizeof(hw->disk_id), "mbr:%08lx/%lld", (unsigned long)buf.l.Mbr.Signature, (long long)hw->disk_bytes);
+    } else if (buf.l.PartitionStyle == PARTITION_STYLE_GPT) {
+        const GUID *g = &buf.l.Gpt.DiskId;
+        static const GUID none;
+        if (memcmp(g, &none, sizeof(none)) == 0) return;
+        snprintf(hw->disk_id, sizeof(hw->disk_id), "gpt:%08lx-%04x-%04x-%02x%02x-%02x%02x%02x%02x%02x%02x/%lld", (unsigned long)g->Data1,
+                 g->Data2, g->Data3, g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6],
+                 g->Data4[7], (long long)hw->disk_bytes);
+    }
+}
+
 /* "disk:<number>@<volume>": the physical disk, then the volume on it, as
  * media.c's same_disk_now and same_volume_now read it (the Linux reader's
  * "blk:<disk>@<volume>"), the same whether or not the disk itself opened. */
@@ -500,6 +525,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
     DWORD got = 0;
     if (DeviceIoControl(h, IOCTL_DISK_GET_DRIVE_GEOMETRY_EX, NULL, 0, &geo, sizeof(geo), &got, NULL))
         hw->disk_bytes = geo.DiskSize.QuadPart;
+    read_disk_id(h, hw);
     /* Kept also when the disk tells nothing else (known 0): the callers
      * then tell two volumes of one disk by it while both are plugged in
      * (fix check 0.24.0, U104). */
@@ -648,11 +674,35 @@ static int first_slave(char *dev)
     return 1;
 }
 
+/* The partition table's ID of the whole disk devno ("major:minor"), as
+ * udev keeps it in its database (udev: "/run/udev/data"), with the disk's
+ * size: bd_drive_hw.disk_id (critique 0.25.0, 4). Nothing when udev has no
+ * record of it or the disk has no partition table. */
+static void read_udev_disk_id(const char *udev, const char *devno, bd_drive_hw *hw)
+{
+    char path[PATH_MAX], line[512], type[32] = "", uuid[80] = "";
+    snprintf(path, sizeof(path), "%s/b%s", udev, devno);
+    FILE *f = fopen(path, "r");
+    if (!f) return;
+    while (fgets(line, sizeof(line), f)) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (strncmp(line, "E:ID_PART_TABLE_TYPE=", 21) == 0) snprintf(type, sizeof(type), "%.31s", line + 21);
+        else if (strncmp(line, "E:ID_PART_TABLE_UUID=", 21) == 0) snprintf(uuid, sizeof(uuid), "%.79s", line + 21);
+    }
+    fclose(f);
+    if (!uuid[0] || hw->disk_bytes <= 0 || strspn(uuid, "0-") == strlen(uuid)) return;
+    for (char *c = uuid; *c; c++)
+        if (*c >= 'A' && *c <= 'Z') *c = (char)(*c - 'A' + 'a');
+    snprintf(hw->disk_id, sizeof(hw->disk_id), "%s:%s/%lld", strcmp(type, "dos") == 0 ? "mbr" : strcmp(type, "gpt") == 0 ? "gpt" : "pt",
+             uuid, (long long)hw->disk_bytes);
+}
+
 /* bd_drive_hw_read for a folder on block device major:minor, read from the
- * sysfs at sys ("/sys") and the list of file system UUIDs at uuids
- * ("/dev/disk/by-uuid"). by_name: see read_fs_uuid. Tests give a made-up
- * sysfs and list (tests/hw_hook.c). */
-int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, int by_name, bd_drive_hw *hw)
+ * sysfs at sys ("/sys"), the list of file system UUIDs at uuids
+ * ("/dev/disk/by-uuid") and udev's database at udev ("/run/udev/data").
+ * by_name: see read_fs_uuid. Tests give a made-up sysfs, list and database
+ * (tests/hw_hook.c). */
+int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char *uuids, const char *udev, int by_name, bd_drive_hw *hw)
 {
     hw_clear(hw);
     char link[PATH_MAX], dev[PATH_MAX];
@@ -673,7 +723,7 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     if (stat(probe, &ps) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
     snprintf(probe, sizeof(probe), "%s/partition", under);
     if (stat(probe, &ps) == 0) { char *slash = strrchr(under, '/'); if (slash) *slash = '\0'; }
-    char device[PATH_MAX + 16], size[32], devno[32];
+    char device[PATH_MAX + 16], size[32], devno[32] = "";
     /* The whole disk as plugged in now: its block device number, then
      * the volume's, so that two partitions of one disk are told to be on
      * one disk even when it says no model, no serial and no volume serial
@@ -687,11 +737,20 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     read_sys(device, "rev", hw->firmware, sizeof(hw->firmware));
     if (read_sys(device, "serial", hw->serial, sizeof(hw->serial)) != 0) read_sys(dev, "serial", hw->serial, sizeof(hw->serial));
     if (read_sys(dev, "size", size, sizeof(size)) == 0) hw->disk_bytes = strtoll(size, NULL, 10) * 512;
+    /* Of the disk under LVM, LUKS or RAID too, as disk_now: what lasts
+     * about the disk the volume is on, with that disk's size. */
+    if (udev && devno[0]) {
+        char under_size[32];
+        int64_t keep = hw->disk_bytes;
+        if (read_sys(under, "size", under_size, sizeof(under_size)) == 0) hw->disk_bytes = strtoll(under_size, NULL, 10) * 512;
+        read_udev_disk_id(udev, devno, hw);
+        hw->disk_bytes = keep;
+    }
     snprintf(hw->bus, sizeof(hw->bus), "%s", strstr(dev, "/usb") ? "USB" : strstr(dev, "/nvme") ? "NVMe" : strstr(dev, "/ata") ? "SATA" : "");
     snprintf(hw->note, sizeof(hw->note), "SMART health is read on Windows");
     /* -1 still when nothing tells the disk for good: disk_now is then all
      * there is, and the callers use it while the disk is plugged in. */
-    return hw->model[0] || hw->serial[0] || hw->volume_serial[0] ? 0 : -1;
+    return hw->model[0] || hw->serial[0] || hw->volume_serial[0] || hw->disk_id[0] ? 0 : -1;
 }
 
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
@@ -699,7 +758,7 @@ int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
     hw_clear(hw);
     struct stat st;
     if (stat(root, &st) != 0) return -1;
-    return bd_drive_hw_read_dev(major(st.st_dev), minor(st.st_dev), "/sys", "/dev/disk/by-uuid", 0, hw);
+    return bd_drive_hw_read_dev(major(st.st_dev), minor(st.st_dev), "/sys", "/dev/disk/by-uuid", "/run/udev/data", 0, hw);
 }
 
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)

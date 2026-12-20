@@ -516,7 +516,9 @@ changed at once, and no drive holds their new contents yet, BRODALF stops
 and asks first (edits already backed up to another drive do not count, so
 a drive kept away from home does not trip it when it comes back), since that is what
 ransomware encrypting your files looks like. **Show the changed files**
-lists each one with what happened to it and when; if the changes are
+lists each one with what happened to it and when, and the files an
+earlier, smaller burst rewrote in the week before (too few to warn about
+then, and backed up as they are); if the changes are
 yours, **Back up these changes** in that list goes ahead. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
@@ -1116,7 +1118,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | 2 | done, with problems to look at: files not read, copied or restored, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
-| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet |
+| 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |
 | 130 | Ctrl+C (or the terminal closed) while a question waited for an answer, such as a yes or a passphrase: nothing more was done |
 
 A scan also ends with 2 when cloud files changed on another device or

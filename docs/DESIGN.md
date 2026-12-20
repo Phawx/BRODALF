@@ -83,7 +83,13 @@ a copy of them made without the user's word never makes them count as
 backed up. The command line's `backup` to several drives leaves out only
 the drives it trips for, says which and why, and backs up the others
 (exit 2); exit 5 when it trips for every drive, whatever extra places
-would take. The GUI also asks before a backup
+would take. A change that trips one drive only (over the files it holds,
+not over every drive) is held for that drive too
+(`bd_mass_change_hold_drive`), once the drives that go ahead are known:
+they take the contents in, and over every drive a copy of held contents
+is not counted as what a drive holds, so the scan still warns, `changed`
+lists them, `restore --changed` brings back what was there before, and
+that drive stops again until the change is accepted. The GUI also asks before a backup
 when nothing has been scanned yet, and says after a stopped scan that a
 backup works from what the scans so far found.
 
@@ -210,7 +216,19 @@ flushed in groups like a backup's copies (`bd_settle_files`, the same 256
 files or 64 MB), so no restored file takes its name before its data is on
 the disk; Stop between files flushes and names what was written, and a full
 or read-only disk found at the flush stops the restore. `bd_restore_version`
-restores one version of one file. A
+restores one version of one file; it looks for a copy of it before it names
+a file in the way, says when no drive holds it, and names the drives not
+plugged in that do. With `before_ms` (`--before`) each file comes back as
+it was then, at the name it had then (`node_names`); one whose version
+current then has no copy comes back as an older one and is counted so
+(`files_older_version`), as in a plain restore. A run again over files
+already there counts them the same way. With `changed_only` (`--changed`)
+the files a mass change counts come back as they were before it, also
+files found deleted while the change waits for the user's word and marked
+as seen since, and files whose contents now came from an earlier, smaller
+burst: a scan in the week before that rewrote at least 10 of the changed
+files, or, while a mass change is found or held, at least 10 other files
+and a twentieth of all of them (`bd_list_earlier_burst` lists those). A
 restore plan orders the drives a restore needs, plugged-in ones first, then
 by how many files each covers; while the passphrase is not entered, copies
 that need none come first at each of those two steps, and each step counts
@@ -220,7 +238,7 @@ restore is checked against what a bit-rot scan read
 (`bd_conflict_info.damaged`), so the list says when it is the damaged one.
 A destination is compared with the backup roots as a full path, so a
 relative one inside a root is warned about too. Restoring as of a date was taken out in
-0.7.0.
+0.7.0 and came back as `before_ms`.
 
 ## Files in use
 

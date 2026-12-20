@@ -496,6 +496,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025b.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025b)
+            # Group c of the fixes to the 0.25.0 critique: the mass-change
+            # guard and restoring (findings 6, 7, 12 to 17).
+            add_test(NAME cli_fixes_025c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025c.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025c)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -539,6 +544,10 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the critique of 0.25.0, helper b.
             add_test(NAME gui_text_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025b.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of group c of the fixes to the 0.25.0
+            # critique (the mass-change guard and restoring).
+            add_test(NAME gui_text_025c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025c.py ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

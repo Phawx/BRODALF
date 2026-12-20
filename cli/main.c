@@ -5095,11 +5095,33 @@ static int earliest_change_cb(void *ctx, const bd_changed_info *c)
     return 0;
 }
 
+typedef struct { int64_t n, first_ms; } burst_seen;
+
+static int burst_seen_cb(void *ctx, const bd_changed_info *c)
+{
+    burst_seen *b = ctx;
+    b->n++;
+    if (c->changed_ms > 0 && (!b->first_ms || c->changed_ms < b->first_ms)) b->first_ms = c->changed_ms;
+    return 0;
+}
+
 /* After a mass-change warning: how to put the files back as they were
  * before it, only those (U27, U111), and, when most of them were deleted,
- * how to say they were meant to go (U63). */
+ * how to say they were meant to go (U63). The files of an earlier, smaller
+ * burst of it are named too (critique 0.25.0, 6). */
 static void mass_change_hint(int64_t changed, int64_t deleted)
 {
+    burst_seen bs = {0, 0};
+    if (g_cat) bd_list_earlier_burst((bd_catalog *)g_cat, burst_seen_cb, &bs, NULL);
+    if (bs.n) {
+        char when[32];
+        format_day(bs.first_ms, when, sizeof(when));
+        printf("%s rewritten %s, in the week before: an earlier burst, too small to warn\n"
+               "about, that was backed up. changed lists %s too, and the restore below puts %s back as\n"
+               "%s before it\n",
+               count_of(bs.n, "more file was", "more files were"), when, bs.n == 1 ? "it" : "them", bs.n == 1 ? "it" : "them",
+               bs.n == 1 ? "it was" : "they were");
+    }
     printf("and put them back as they were before the change (only those files, from the drives that\n"
            "hold their earlier versions) with\n"
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
@@ -5672,6 +5694,33 @@ static int print_changed(void *ctx, const bd_changed_info *c)
     return 0;
 }
 
+/* A file of an earlier, smaller burst of a mass change (bd_list_earlier_burst). */
+static int print_burst(void *ctx, const bd_changed_info *c)
+{
+    (*(int *)ctx)++;
+    if (g_json) {
+        J_OBJ(NULL);
+        j_str("root", c->source_name);
+        j_str("path", c->rel_path);
+        j_int("version_on_drive", c->version_on_drive);
+        j_int("version_now", c->version_now);
+        j_int("bytes_on_drive", c->size_on_drive);
+        j_int("bytes_now", c->size_now);
+        j_int("changed_ms", c->changed_ms);
+        j_int("deleted", 0);
+        j_int("earlier_burst", 1);
+        J_END();
+        return 0;
+    }
+    char when[32], was[32], now[32];
+    format_day(c->changed_ms, when, sizeof(when));
+    human_bytes(c->size_on_drive, was, sizeof(was));
+    human_bytes(c->size_now, now, sizeof(now));
+    printf("  %s/%s: v%lld before, v%lld now (%s -> %s), rewritten %s\n", c->source_name, c->rel_path,
+           (long long)c->version_on_drive, (long long)c->version_now, was, now, when);
+    return 0;
+}
+
 static int print_conflict(void *ctx, const bd_conflict_info *c)
 {
     (*(int *)ctx)++;
@@ -6019,7 +6068,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s %s\n", (long long)rs->files_retired, rs->files_retired == 1 ? " is" : "s are", rw);
     }
     if (rs->files_offline > rs->files_retired)
-        puts("run the same restore again with the other drives (restore-plan says which); what is there is kept");
+        /* restore-version names the drive itself (critique 0.25.0, 13). */
+        puts(g_rs_node ? "plug in the drive named above and run the same restore-version again"
+                       : "run the same restore again with the other drives (restore-plan says which); what is there is kept");
     if (rs->files_conflict) {
         printf("%lld file%s left alone because another file is already where %s:\n", (long long)rs->files_conflict,
                rs->files_conflict == 1 ? " was" : "s were", rs->files_conflict == 1 ? "it would go" : "they would go");
@@ -8066,10 +8117,18 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
             else
                 snprintf(drives, sizeof(drives), "%lld of them %s never backed up", (long long)st.deleted_no_copy,
                          st.deleted_no_copy == 1 ? "was" : "were");
-            printf("%lld file%s deleted from %s folder%s (%s); %s in the database:\n"
-                   "see %s with deleted, then keep %s (deleted-ack) or forget %s (deleted-forget)\n",
-                   (long long)st.files_deleted, one ? " was" : "s were", one ? "its" : "their", one ? "" : "s", drives,
-                   one ? "it stays" : "they stay", one ? "it" : "them", one ? "it" : "them", one ? "it" : "them");
+            /* Above a mass-change warning, no deleted-ack: they are part
+             * of that change (critique 0.25.0, 14). */
+            if (mass)
+                printf("%lld file%s deleted from %s folder%s (%s); %s in the database and %s part of\n"
+                       "the change below (deleted lists %s)\n",
+                       (long long)st.files_deleted, one ? " was" : "s were", one ? "its" : "their", one ? "" : "s", drives,
+                       one ? "it stays" : "they stay", one ? "is" : "are", one ? "it" : "them");
+            else
+                printf("%lld file%s deleted from %s folder%s (%s); %s in the database:\n"
+                       "see %s with deleted, then keep %s (deleted-ack) or forget %s (deleted-forget)\n",
+                       (long long)st.files_deleted, one ? " was" : "s were", one ? "its" : "their", one ? "" : "s", drives,
+                       one ? "it stays" : "they stay", one ? "it" : "them", one ? "it" : "them", one ? "it" : "them");
         }
         /* Still in their folders: a skip rule added since leaves them out
          * (critique 0.22.0, 26). */
@@ -8332,6 +8391,13 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 drives_changed += pv[i].mass_change != 0;
             }
         if (drives && drives_changed == drives) changed = n;
+        /* A change large on a refused drive only is remembered too, once
+         * the drives that go ahead are known (critique 0.25.0, 7): they
+         * take it in this time, as said, and it still stops that drive and
+         * is listed and undone (changed, restore --changed) until accepted. */
+        for (int i = 0; i < n && changed; i++)
+            if (pv[i].mass_change && bd_mass_change_hold_drive(cat, ids[i]) != BD_OK)
+                return die(cat, "cannot remember the files changed at once");
         /* With several drives, only those it trips for are left out, each
          * said with why; the others are backed up (critique 0.21.0, 6). */
         if (changed && changed < n) {
@@ -10643,6 +10709,17 @@ static int run(int argc, char **argv)
         int n = 0;
         if (g_json) J_ARR(NULL);
         bd_status s = bd_list_changed_on_media(cat, id, print_changed, &n);
+        /* And those of an earlier, smaller burst of a mass change, backed
+         * up as they are now (critique 0.25.0, 6). */
+        int64_t burst = 0;
+        if (s == BD_OK) s = bd_list_earlier_burst(cat, NULL, NULL, &burst);
+        if (s == BD_OK && burst) {
+            if (!g_json)
+                printf("%s rewritten in an earlier, smaller burst in the week before and backed up so;\n"
+                       "restore --changed puts %s back as %s before it:\n",
+                       count_of(burst, "file was", "files were"), burst == 1 ? "it" : "them", burst == 1 ? "it was" : "they were");
+            s = bd_list_earlier_burst(cat, print_burst, &n, NULL);
+        }
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list the changed files");
         /* Only changes no drive holds yet are listed: the empty list

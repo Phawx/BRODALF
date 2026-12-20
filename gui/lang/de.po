@@ -1944,6 +1944,11 @@ msgstr ""
 
 #: gui/main.c:4406
 #, c-format
+msgid "%ls is on a drive that is not plugged in. Plug in %ls to restore it."
+msgstr "%ls liegt auf einem Laufwerk, das nicht angeschlossen ist. Schließen Sie %ls an, um die Datei wiederherzustellen."
+
+#: gui/main.c:4406
+#, c-format
 msgid ""
 "%ls stopped answering or was unplugged during the restore. What was restored is kept, and nothing on the drive was marked missing or damaged. Plug it in again and run the same restore again."
 msgstr ""
@@ -7628,6 +7633,11 @@ msgstr "Aus seinem Ordner gelöscht"
 #, c-format
 msgid "Changed (version %lld, the drive has %lld)"
 msgstr "Geändert (Version %lld, das Laufwerk hat %lld)"
+
+#: gui/main.c:12434
+#, c-format
+msgid "Rewritten in an earlier burst (version %lld, before it %lld)"
+msgstr "In einer früheren Welle neu geschrieben (Version %lld, davor %lld)"
 
 #: gui/main.c:12439
 msgid "What happened"
@@ -17139,3 +17149,19 @@ msgstr[1] "%ls auf demselben Datenträger sind ebenfalls als %ls gemeldet."
 
 #~ msgid "Mark them missing"
 #~ msgstr "Als fehlend markieren"
+#: gui/main.c:4408
+#, c-format
+msgid "%ls: version %ls was never backed up to any drive, so it cannot be restored."
+msgstr "%ls: Version %ls wurde nie auf ein Laufwerk gesichert und lässt sich daher nicht wiederherstellen."
+
+#: gui/main.c:4410
+#, c-format
+msgid "%ls: version %ls has no good copy left on any drive, so it cannot be restored."
+msgstr "%ls: Von Version %ls ist auf keinem Laufwerk mehr eine gute Kopie übrig, daher lässt sie sich nicht wiederherstellen."
+
+#: gui/main.c:12498
+#, c-format
+msgid "%lld more file was rewritten in an earlier, smaller burst and backed up as it is now; it is listed too."
+msgid_plural "%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."
+msgstr[0] "%lld weitere Datei wurde in einer früheren, kleineren Welle neu geschrieben und so gesichert, wie sie jetzt ist; sie ist ebenfalls aufgeführt."
+msgstr[1] "%lld weitere Dateien wurden in einer früheren, kleineren Welle neu geschrieben und so gesichert, wie sie jetzt sind; sie sind ebenfalls aufgeführt."

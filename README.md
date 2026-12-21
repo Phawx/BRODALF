@@ -289,7 +289,9 @@ roots: copy 1 is done when every file has at least one good copy, copy 2
 when every file has two, and so on up to the number of copies you want.
 Each bar has two shades: solid for copies already read back from the drive
 by a check, striped and lighter for copies written but not read back yet
-(their checksums were right as they were written). A written copy counts
+(their checksums were right as they were written). As on the command line,
+copies read back fill the first full copies first, so **Check drive** on
+any drive makes copy 1 solid before copy 2. A written copy counts
 toward its full copy either way; pointing at a bar says how many of each
 there are, and **Check drive** turns the striped part solid.
 
@@ -326,14 +328,17 @@ deleted ones are also struck through. A backup root that is not on this PC
 has a red cross on its icon. So a database opened on a PC with none of its
 files and no drive plugged in still shows every file and folder, faded,
 with the drives each one is on: plug one in and what it holds comes back
-to full colour. The status is an amber **Changed since backup** or
+to full colour. A folder's status says how many of its files are on a
+plugged-in drive, and how many of those only as an older version (changed
+since their backup). The status is an amber **Changed since backup** or
 **Not backed up**, a red **Copy damaged**, or nothing when a good copy is
 plugged in. Starred files and folders show a ★ after their name, and ones
 you chose to encrypt a lock. Point at a name to read all of this in words.
 **Help > What the file list shows** draws a sample of each, with what it
 means beside it. Select a file to see every version and where each copy is,
 even when none of those drives are plugged in, so you know which box to go
-and get; its details also say whether it is on this PC and, when it is
+and get (each version with the file's own modified time as it was then, so
+two edits can be told apart); its details also say whether it is on this PC and, when it is
 not, which drive to plug in to get it back. Its details read
 like a form: the name, the folder it is in, its state, size, version and
 checksum, then one row for each drive with a copy, saying whether the copy
@@ -359,8 +364,11 @@ drive to plug in.
 not plugged in, or marked lost or broken: its name, whether it is plugged
 in, its copies, its space, its health (SMART, temperature, hours powered
 on and SSD wear, where the drive passes them through) and when it was last
-checked. The buttons set up a drive, back up to the selected drive or to
-every plugged-in one, check it, open it in Explorer, list what changed
+checked. A drive that is on the same disk as another drive says so under
+its state, even when another state, such as **Nothing fits**, is shown.
+The buttons set up a drive, back up to the selected drive or to
+every plugged-in one (greyed for a drive where nothing fits, whose main
+button is then **Set up a drive...**), check it, open it in Explorer, list what changed
 since its last backup, change its name and where it is kept, mark it lost
 or broken, show the status of every drive and the files at risk. **Back up to several drives at once** is
 here too (see [Backing up](#backing-up)).
@@ -506,7 +514,10 @@ Every drive also gets BRODALF itself, in its `BRODALF` folder:
 `brodalf-<version>.exe` and `brodalf-cli-<version>.exe`, copied from the
 folder BRODALF runs from, once for each version and never over a file
 that is there. With them, a drive can be recovered and restored from on
-any Windows PC without installing anything. Beside them goes a short
+any Windows PC without installing anything. A drive where nothing fits (it
+has less free than the space kept free on it for the database's copies)
+gets the database's copy but not the program, which would only take that
+room; the first backup once there is room puts it there. Beside them goes a short
 `READ ME.txt` saying how to get the files back, with BRODALF or without
 it; one that is there already is never written over. A copy that cannot
 be written does not fail the backup; BRODALF's log says so.
@@ -923,7 +934,11 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   copy there. **Stop encrypting it** makes the next new copies plain again.
 - **The database file itself** (**Encrypt the database file**). While
   BRODALF has it open it stays in memory, so nothing of it is written to
-  the disk unencrypted, not even by a crash or a power cut.
+  the disk unencrypted, not even by a crash or a power cut. BRODALF's log
+  on the PC (see [When something goes wrong](#when-something-goes-wrong))
+  is not encrypted and still names files; **Export the file list (CSV)**
+  into a backup root asks first, since the next backup would copy that
+  list to the drives.
 - **The database copies on the drives**, which are always encrypted on an
   encrypted drive.
 

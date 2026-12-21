@@ -44,22 +44,21 @@ def body(name):
     return ""
 
 
-def c_text(s):
-    """s as it is written in a C wide string, folded the way the source
-    folds long strings across lines ("...", then L"...")."""
-    return s
+def c_escape(s):
+    """s as a C string literal writes it."""
+    return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 
 
 def has_text(code, s):
     """code holds the wide string s, perhaps folded over several lines."""
     flat = re.sub(r'"\s*\n\s*L"', "", code)
-    return s in flat
+    return c_escape(s) in flat
 
 
 def po_has(tag, lang, msgid):
     """The .po for lang translates msgid (not left empty)."""
     po = read("gui", "lang", lang + ".po")
-    e = msgid.replace("\\", "\\\\").replace('"', '\\"')
+    e = c_escape(msgid)
     flat = re.sub(r'"\n"', "", po)
     m = re.search(r'msgid "%s"\n(?:msgid_plural "[^\n]*"\n)?msgstr(?:\[0\])? "([^"\n]|\\")+' % re.escape(e), flat)
     if not m:
@@ -83,8 +82,8 @@ fill_next = body("fill_next")
 # drive.
 if "files_older_only" not in header:
     bad("W7: the verdict does not tell files with an older version on a drive from files with no copy at all")
-translated("W7", "%ls files have no copy of their current version yet",
-           ", and %lld of them have no copy of their current version")
+translated("W7", "%ls file has no copy of its current version yet",
+           ", and %lld of them has no copy of its current version")
 if "files_older_only" not in fill_next:
     bad("W7: Next backup says \"no copy anywhere\" for files whose older versions are on drives")
 ab = body("after_backup")
@@ -93,13 +92,13 @@ if "nothing_fit" not in ab or not has_text(ab, "%ls is too small: nothing fits o
 if "short_after" not in ab.split("TN(", 1)[-1] and "waits_short" not in ab:
     bad("W7: the end of a backup says every file that did not fit waits for another drive, not only those still short")
 translated("W7", "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive.",
-           " %lld files still short of the copies you want wait for another drive.",
-           "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want wait for another drive; "
+           " %lld file still short of the copies you want waits for another drive.",
+           "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want waits for another drive; "
            "the others already have them.")
 
 # W8: a folder's "N of M on a plugged-in drive" says how many of the N are
 # only older versions.
-translated("W8", "%ls of %ls on a plugged-in drive (%ls of them only as older versions)")
+translated("W8", "%ls of %ls on a plugged-in drive (%ls of them only as an older version)")
 for fn in ("item_text", "tree_chip"):
     if "files_older_only" not in body(fn):
         bad("W8: %s counts files with only an older version as on a plugged-in drive, and does not say so" % fn)
@@ -128,7 +127,6 @@ translated("W10", "Same disk as %ls. Plugged in at %ls")
 # Back up to it, and backing up to it is greyed (as in Next backup).
 if not re.search(r"c\.no_room[^;]*\)\s*v->main_btn = LOCAL_MAIN_SETUP", lv) and "nothing_fits" not in lv:
     bad("W12: Back up to it stays the main button on a drive where nothing fits")
-bs = body("update_buttons") if re.search(r"\bupdate_buttons\(", main) else main
 if not re.search(r"local_btn_role\(ID_LOCAL_BACKUP\)\)[^;]*nothing_fits", main):
     bad("W12: Back up to it is not greyed for a drive where nothing fits")
 
@@ -137,8 +135,8 @@ if not re.search(r"local_btn_role\(ID_LOCAL_BACKUP\)\)[^;]*nothing_fits", main):
 jh = body("job_headline")
 if "room_problems" not in jh:
     bad("W13: the backup's headline counts files still short of copies as problems")
-translated("W13", "Backup finished: %lld files did not fit and still lack the copies you want.",
-           "%lld files did not fit and still lack the copies you want: they wait for another drive.")
+translated("W13", "Backup finished: %lld file did not fit and still lacks the copies you want.",
+           "%lld file did not fit and still lacks the copies you want: it waits for another drive.")
 if main.count("j->room_problems") < 3:
     bad("W13: the files that did not fit are not kept apart from the other problems")
 

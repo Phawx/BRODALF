@@ -7943,27 +7943,6 @@ msgid ""
 "Only the database is saved to the drive."
 msgstr ""
 
-#: gui/main.c:14857
-#, c-format
-msgid ""
-"%ls is full: %lld file (%ls) did not fit. It waits for another drive.\n"
-"\n"
-"Back up to %ls now?"
-msgid_plural ""
-"%ls is full: %lld files (%ls) did not fit. They wait for another drive.\n"
-"\n"
-"Back up to %ls now?"
-msgstr[0] ""
-msgstr[1] ""
-
-#: gui/main.c:14873
-#, c-format
-msgid "%ls is full: %lld file (%ls) did not fit. It waits for another drive."
-msgid_plural ""
-"%ls is full: %lld files (%ls) did not fit. They wait for another drive."
-msgstr[0] ""
-msgstr[1] ""
-
 #: gui/main.c:14877
 msgid ""
 "Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing."
@@ -13396,6 +13375,161 @@ msgid "%ls file has no copy yet"
 msgid_plural "%ls files have no copy yet"
 msgstr[0] ""
 msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls file has no copy of its current version yet"
+msgid_plural "%ls files have no copy of their current version yet"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid ", and %lld of them has no copy of its current version"
+msgid_plural ", and %lld of them have no copy of their current version"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid " (%lld of those has no copy anywhere)"
+msgid_plural " (%lld of those have no copy anywhere)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls is full: %lld file (%ls) did not fit."
+msgid_plural "%ls is full: %lld files (%ls) did not fit."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid " %lld file still short of the copies you want waits for another drive."
+msgid_plural " %lld files still short of the copies you want wait for another drive."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls\n\nBack up to %ls now?"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Nothing fits on this drive: %ls No file waits for it: the %lld file to copy already has the copies you want, or a copy here would not count."
+msgid_plural "Nothing fits on this drive: %ls No file waits for it: the %lld files to copy already have the copies you want, or a copy here would not count."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want waits for another drive; the others already have them."
+msgid_plural "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want wait for another drive; the others already have them."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls of %ls on a plugged-in drive (%ls of them only as an older version)"
+msgid_plural "%ls of %ls on a plugged-in drive (%ls of them only as older versions)"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+msgid "Only older versions"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls file changed since its backup: only an older version of it is on a plugged-in drive"
+msgid_plural "%ls files changed since their backup: only older versions of them are on a plugged-in drive"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+msgid "Read back the test data"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "The test data on %ls waits to be read back. Read it back to finish the drive test; then the drive can be backed up to."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Same disk as %ls. Plugged in at %ls"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%lld file did not fit and still lacks the copies you want: it waits for another drive."
+msgid_plural "%lld files did not fit and still lack the copies you want: they wait for another drive."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%lld file did not fit and still lacks the copies you want."
+msgid_plural "%lld files did not fit and still lack the copies you want."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "Backup finished: %lld file did not fit and still lacks the copies you want."
+msgid_plural "Backup finished: %lld files did not fit and still lack the copies you want."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "Backup finished with %lld problem. %ls"
+msgid_plural "Backup finished with %lld problems. %ls"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+msgid "Over its limit"
+msgstr ""
+
+#: gui/main.c
+msgid "Save the file list inside a backup root?"
+msgstr ""
+
+#: gui/main.c
+msgid "The folder you chose is in a backup root, so the next backup copies the list to your drives. It names every file in your backup roots in plain text, those in folders you chose to encrypt too."
+msgstr ""
+
+#: gui/main.c
+msgid "Save it there anyway"
+msgstr ""
+
+#: gui/main.c
+msgid "BRODALF's log on this PC still names your files in plain text: encrypting the database file does not change the log."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Forget %d deleted file?\n\nIt was never backed up, so there is no copy of it. BRODALF stops tracking it. This cannot be undone."
+msgid_plural "Forget %d deleted files?\n\nThey were never backed up, so there are no copies of them. BRODALF stops tracking them. This cannot be undone."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid " It was restored beside another file already there, as \"%ls\"."
+msgstr ""
+
+#: gui/main.c
+msgid "Backup done: the drive was already up to date, so nothing needed copying."
+msgstr ""
 
 #: gui/main.c:27245
 #, c-format

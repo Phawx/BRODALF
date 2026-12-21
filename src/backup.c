@@ -1792,22 +1792,30 @@ static int backup_temp_tables(bd_catalog *cat)
                         "CREATE TEMP TABLE IF NOT EXISTS bk_order(seq INTEGER PRIMARY KEY, node_id INTEGER NOT NULL UNIQUE);");
 }
 
-void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone)
+/* Settings key prefix.<id> holds n while n > 0, and is taken away at 0;
+ * the catalog is not touched when it already says so. */
+static void root_out_note(bd_catalog *cat, const char *prefix, int64_t source_id, int64_t n)
 {
     char key[48], now[24], want[24];
-    snprintf(key, sizeof(key), "held_root.%lld", (long long)source_id);
+    snprintf(key, sizeof(key), "%s.%lld", prefix, (long long)source_id);
     int had = bd_setting_get(cat, key, now, sizeof(now));
-    if (files_gone > 0) {
-        snprintf(want, sizeof(want), "%lld", (long long)files_gone);
+    if (n > 0) {
+        snprintf(want, sizeof(want), "%lld", (long long)n);
         if (!had || strcmp(now, want) != 0) bd_setting_set(cat, key, want);
         return;
     }
-    if (!had) return; /* nothing to change: the catalog is not touched */
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db, "DELETE FROM settings WHERE key=?", -1, &q, NULL) != SQLITE_OK) return;
-    sqlite3_bind_text(q, 1, key, -1, SQLITE_STATIC);
-    sqlite3_step(q);
-    sqlite3_finalize(q);
+    if (!had) return;
+    bd_setting_del(cat, key);
+}
+
+void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone)
+{
+    root_out_note(cat, "held_root", source_id, files_gone);
+}
+
+void bd_root_skip_away_note(bd_catalog *cat, int64_t source_id, int64_t lines_away)
+{
+    root_out_note(cat, "held_move", source_id, lines_away);
 }
 
 const char *bd_root_out_text(bd_root_out_why why)
@@ -1817,6 +1825,8 @@ const char *bd_root_out_text(bd_root_out_why why)
     case BD_ROOT_WAITING: return "it waits for its disk to be plugged in";
     case BD_ROOT_HELD: return "the last scan did not find most of its files in the folder there";
     case BD_ROOT_NOT_SCANNED: return "it was not found at the last scan; scan it first";
+    case BD_ROOT_SKIP_AWAY:
+        return "it was pointed at a folder where its files are not as they were, so its skip list cannot follow them";
     }
     return "";
 }
@@ -1840,7 +1850,8 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.id, s.name, s.path, ms.source_id IS NOT NULL, COALESCE(ms.files_gone,0),"
                            " EXISTS(SELECT 1 FROM settings w WHERE w.key='wait_disk.'||s.id),"
-                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_root.'||s.id),0)"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_root.'||s.id),0),"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_move.'||s.id),0)"
                            " FROM sources s LEFT JOIN temp.missing_sources ms ON ms.source_id=s.id"
                            " WHERE s.active<>0 AND (?1=0 OR s.id=?1) ORDER BY s.name COLLATE NOCASE, s.id",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -1858,12 +1869,17 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         r.path = (const char *)sqlite3_column_text(q, 2);
         int in_session = sqlite3_column_int(q, 3), waits = sqlite3_column_int(q, 5);
         int64_t gone_now = sqlite3_column_int64(q, 4), gone_kept = sqlite3_column_int64(q, 6);
+        int64_t lines_away = sqlite3_column_int64(q, 7);
         bd_stat_t st;
         int there = r.path && bd_stat(r.path, &st) == 0 && st.is_dir;
         /* Its disk is there but not its folder: it does not wait (U205). */
         if (waits && !there && bd_root_disk_there(cat, r.source_id, r.path)) waits = 0;
         if (in_session && gone_now > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_now; }
         else if (in_session) r.why = there ? BD_ROOT_NOT_SCANNED : waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
+        /* Pointed with root-move where its files are not as they were: held
+         * by the scan until its skip list can follow them (critique 0.25.0,
+         * 1), in every session. */
+        else if (lines_away > 0 && there) { r.why = BD_ROOT_SKIP_AWAY; r.lines_away = lines_away; }
         else if (gone_kept > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_kept; }
         else if (!there) r.why = waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         else continue;
@@ -1878,6 +1894,12 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
                 bd_logf(log, log_ctx, "backup root %s is left out of this backup: the last scan did not find %lld of its files "
                                       "in the folder there. Say where it is now, or scan again",
                         r.path ? r.path : "", (long long)r.files_gone);
+            else if (r.why == BD_ROOT_SKIP_AWAY)
+                bd_logf(log, log_ctx, "backup root %s is left out of this backup: it was pointed at a folder where its files are "
+                                      "not as they were, so %lld of the lines in its skip list cannot follow them. Point it at "
+                                      "the folder that holds its files, or change its skip list to leave them out where they are "
+                                      "now, then scan",
+                        r.path ? r.path : "", (long long)r.lines_away);
             else
                 bd_logf(log, log_ctx, "backup root %s is left out of this backup: %s", r.path ? r.path : "", bd_root_out_text(r.why));
         }

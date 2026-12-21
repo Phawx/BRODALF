@@ -5,6 +5,9 @@
  *   cli_fixture pre-023 <catalog>
  *     leaves its versions as an upgrade from 0.22.0 leaves them: only the
  *     version current now has a current_seq (critique 0.23.0, U40)
+ *   cli_fixture sql <catalog> <statements>
+ *     runs SQL in it and saves it; the rows of a query, a line each, their
+ *     values separated by tabs (a trigger that makes a step fail, say)
  *   cli_fixture old-file <path>
  *     writes a small file there, last changed two hours ago (as a
  *     half-written copy left by a backup that stopped) */
@@ -51,6 +54,35 @@ static int pre_023(const char *catalog)
     return ok ? 0 : 1;
 }
 
+static int print_row(void *ctx, int n, char **v, char **names)
+{
+    (void)ctx;
+    (void)names;
+    for (int i = 0; i < n; i++) printf("%s%s", i ? "\t" : "", v[i] ? v[i] : "");
+    putchar('\n');
+    return 0;
+}
+
+static int run_sql(const char *catalog, const char *sql)
+{
+    bd_catalog *cat;
+    if (bd_catalog_open(catalog, &cat) != BD_OK) {
+        fprintf(stderr, "cannot open %s: %s\n", catalog, bd_open_error());
+        return 1;
+    }
+    char *err = NULL;
+    int ok = sqlite3_exec(cat->db, sql, print_row, NULL, &err) == SQLITE_OK;
+    if (!ok) fprintf(stderr, "%s\n", err ? err : "failed");
+    sqlite3_free(err);
+    bd_catalog_mark_changed(cat);
+    if (ok && bd_catalog_save(cat) != BD_OK) {
+        fprintf(stderr, "cannot save it: %s\n", bd_catalog_error(cat));
+        ok = 0;
+    }
+    bd_catalog_close(cat);
+    return ok ? 0 : 1;
+}
+
 static int old_file(const char *path)
 {
     FILE *f = bd_fopen(path, "wb");
@@ -70,8 +102,10 @@ int main(int argc, char **argv)
     if (argc == 5 && strcmp(argv[1], "same-name") == 0) return same_name(argv[2], argv[3], argv[4]);
     if (argc == 3 && strcmp(argv[1], "old-file") == 0) return old_file(argv[2]);
     if (argc == 3 && strcmp(argv[1], "pre-023") == 0) return pre_023(argv[2]);
+    if (argc == 4 && strcmp(argv[1], "sql") == 0) return run_sql(argv[2], argv[3]);
     fprintf(stderr, "usage: cli_fixture same-name <catalog> <label> <other label>\n"
                     "       cli_fixture old-file <path>\n"
-                    "       cli_fixture pre-023 <catalog>\n");
+                    "       cli_fixture pre-023 <catalog>\n"
+                    "       cli_fixture sql <catalog> <statements>\n");
     return 1;
 }

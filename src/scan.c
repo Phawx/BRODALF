@@ -2133,6 +2133,25 @@ static void find_own_files(scan_ctx *c)
     free(rk);
 }
 
+/* The folder the window app restores a damaged file's good copy into,
+ * beside it, before putting it in its place (.brodalf-good-copy, or with
+ * -2 to -99): BRODALF's own, so one left behind is never backed up as
+ * files of the root (critique 0.25.0, W6). */
+static int is_good_copy_folder(const char *rel)
+{
+    static const char want[] = ".brodalf-good-copy";
+    const char *base = bd_rel_basename(rel);
+    size_t m = sizeof(want) - 1;
+    for (size_t i = 0; i < m; i++)
+        if (tolower((unsigned char)base[i]) != want[i]) return 0;
+    base += m;
+    if (!*base) return 1;
+    if (*base++ != '-' || !*base) return 0;
+    for (; *base; base++)
+        if (*base < '0' || *base > '9') return 0;
+    return 1;
+}
+
 /* A recovery sheet a write cut short left under its temporary name: it
  * may hold a recovery key, so it is never backed up (U208). */
 static int is_sheet_leftover(scan_ctx *c, const char *rel)
@@ -2523,7 +2542,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
         c->stats->skipped++;
         return st->is_dir ? BD_WALK_SKIP : 0;
     }
-    if (st->is_dir && is_own_store(c, rel)) return BD_WALK_SKIP;
+    if (st->is_dir && (is_own_store(c, rel) || is_good_copy_folder(rel))) return BD_WALK_SKIP;
     if (st->is_file && is_own_file(c, rel)) return 0;
     if (st->is_file && is_sheet_leftover(c, rel)) return 0;
 
@@ -3303,7 +3322,7 @@ static int folder_left_out(scan_ctx *c, const char *folder)
     char *up = bd_strdup(folder);
     int own = 0;
     while (up && !own) {
-        own = is_own_store(c, up);
+        own = is_own_store(c, up) || is_good_copy_folder(up);
         char *slash = strrchr(up, '/');
         if (!slash) break;
         *slash = '\0';
@@ -3903,6 +3922,7 @@ static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_s
     if (!old) return 0;
     if (!bd_setting_get(cat, key, old, 8192)) {
         free(old);
+        bd_root_skip_away_note(cat, src, 0); /* not held (any more) */
         return 0;
     }
     int up = 0, skip_changed = 0, lost = 0;
@@ -3917,6 +3937,9 @@ static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_s
                 name ? name : "?", root, old, (long long)away);
         free(name);
         stats->marks_lost++;
+        /* Kept in the catalog, so that every backup, need, at-risk and the
+         * window app leave it out and say why, in any session. */
+        bd_root_skip_away_note(cat, src, away);
         sqlite3_stmt *r;
         if (sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.root_shifts(source_id, up, pfx) VALUES(?,-1,'')", -1, &r,
                                NULL) == SQLITE_OK) {
@@ -3960,6 +3983,7 @@ static int follow_root_move(bd_catalog *cat, int64_t src, const char *root, bd_s
     free(pfx);
     free(old);
     bd_setting_del(cat, key);
+    bd_root_skip_away_note(cat, src, 0);
     return skip_changed;
 }
 
@@ -4663,10 +4687,26 @@ static int64_t left_out_partner(bd_catalog *cat, int64_t new_id)
     return o;
 }
 
+/* Root name and path of node id, for a log line (malloc'd), or NULL. */
+static char *node_rel(bd_catalog *cat, int64_t id)
+{
+    sqlite3_stmt *q;
+    char *out = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.name||'/'||n.rel_path FROM nodes n JOIN sources s ON s.id=n.source_id WHERE n.id=?",
+                           -1, &q, NULL) != SQLITE_OK)
+        return NULL;
+    sqlite3_bind_int64(q, 1, id);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0)) out = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    sqlite3_finalize(q);
+    return out;
+}
+
 /* The left-out file old_id is the file new_id now, renamed or moved with
  * its skip line: new_id takes its history and copies, as a moved file
  * does, and stays left out, so that the database's path is the line's and
- * a later rename is followed too (critique 0.25.0, 21). 0 when done. */
+ * a later rename is followed too (critique 0.25.0, 21). 0 when done.
+ * All or nothing, in a savepoint: -1 when a step failed, and then both
+ * files are as they were, the old one with its history and copies. */
 static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
 {
     static const char *const sql[] = {
@@ -4681,16 +4721,19 @@ static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
         "DELETE FROM temp.scan_new WHERE node_id=?2",
         "DELETE FROM temp.mv_new WHERE node_id=?2",
     };
-    for (size_t i = 0; i < sizeof(sql) / sizeof(sql[0]); i++) {
+    if (bd_exec(cat, "SAVEPOINT merge_left_out") != 0) return -1;
+    int ok = 1;
+    for (size_t i = 0; ok && i < sizeof(sql) / sizeof(sql[0]); i++) {
         sqlite3_stmt *q;
-        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &q, NULL) != SQLITE_OK) return -1;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &q, NULL) != SQLITE_OK) { ok = 0; break; }
         sqlite3_bind_int64(q, 1, old_id);
         sqlite3_bind_int64(q, 2, new_id);
-        int rc = sqlite3_step(q);
+        ok = sqlite3_step(q) == SQLITE_DONE;
         sqlite3_finalize(q);
-        if (rc != SQLITE_DONE) return -1;
     }
-    return 0;
+    if (!ok) bd_exec(cat, "ROLLBACK TO merge_left_out");
+    bd_exec(cat, "RELEASE merge_left_out");
+    return ok ? 0 : -1;
 }
 
 /* The files new in this scan of root src that its own skip list now
@@ -4699,7 +4742,7 @@ static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
  * (merge_left_out). Then the folders it leaves out: those that hold nothing
  * are taken out, and those that hold only what is deleted or left out are
  * marked deleted. */
-static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own)
+static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own, bd_log_fn log, void *log_ctx)
 {
     sqlite3_stmt *q, *d;
     int64_t dropped = 0;
@@ -4730,6 +4773,17 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own)
         if (o && merge_left_out(cat, o, ids[i]) == 0) {
             dropped++;
             continue;
+        }
+        /* The merge failed and was undone whole: the left-out file keeps
+         * its history and copies where it was; the new one, never copied,
+         * is left out as any newly left-out file is. */
+        if (o) {
+            char *was = node_rel(cat, o), *now = node_rel(cat, ids[i]);
+            bd_logf(log, log_ctx, "%s is left out, renamed or moved from %s, but the database could not move its history "
+                                  "to it: its copies stay listed under the old name",
+                    now ? now : "?", was ? was : "?");
+            free(was);
+            free(now);
         }
         sqlite3_reset(d);
         sqlite3_bind_int64(d, 1, ids[i]);
@@ -4968,7 +5022,7 @@ static void follow_skip_lines(bd_catalog *cat, const mv_pairs *moved, bd_scan_st
         if (changed && bd_source_skip_set(cat, src, out) == BD_OK) {
             skip_list own;
             skip_parse(out, &own);
-            int64_t dropped = drop_left_out(cat, src, &own);
+            int64_t dropped = drop_left_out(cat, src, &own, log, log_ctx);
             skip_free(&own);
             stats->files_new -= dropped;
             if (stats->files_new < 0) stats->files_new = 0;

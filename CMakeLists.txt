@@ -496,6 +496,13 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025b.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025b)
+            # Helper g of the 0.25.0 critique fixes: the root-move hold kept
+            # in the database (1), a failed left-out merge undone whole (21),
+            # the window app's good-copy folder never backed up (W6).
+            add_test(NAME cli_fixes_025g
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025g.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025g
+                             --fixture=$<TARGET_FILE:cli_fixture>)
             # Group c of the fixes to the 0.25.0 critique: the mass-change
             # guard and restoring (findings 6, 7, 12 to 17).
             add_test(NAME cli_fixes_025c
@@ -549,6 +556,9 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the critique of 0.25.0, helper b.
             add_test(NAME gui_text_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025b.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper g of the 0.25.0 critique fixes.
+            add_test(NAME gui_text_025g
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025g.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of group c of the fixes to the 0.25.0
             # critique (the mass-change guard and restoring).
             add_test(NAME gui_text_025c

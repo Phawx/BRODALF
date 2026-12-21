@@ -469,6 +469,11 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
  * there; settings key held_root.<id>); 0, the scan finished it. Kept in the
  * catalog so a backup in a later session leaves the root out too. */
 void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone);
+/* The scan held a root pointed with root-move where its files are not as
+ * they were: lines_away > 0, that many lines of its skip list cannot
+ * follow them (settings key held_move.<id>); 0, the hold ended (critique
+ * 0.25.0, 1). Kept in the catalog, so every backup leaves it out. */
+void bd_root_skip_away_note(bd_catalog *cat, int64_t source_id, int64_t lines_away);
 
 /* Catalog settings (the settings table). get: 1 if found. set: 0 on success. */
 int bd_setting_get(bd_catalog *cat, const char *key, char *out, size_t cap);

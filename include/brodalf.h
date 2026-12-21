@@ -1473,7 +1473,9 @@ typedef enum {
     BD_ROOT_NOT_FOUND = 1, /* its folder cannot be found */
     BD_ROOT_WAITING,       /* set to wait for its disk (bd_source_wait_for_disk), which is not plugged in */
     BD_ROOT_HELD,          /* the last scan found most of its files gone from the folder there: left as it was */
-    BD_ROOT_NOT_SCANNED    /* it could not be found at the last scan and is there now: scan it first */
+    BD_ROOT_NOT_SCANNED,   /* it could not be found at the last scan and is there now: scan it first */
+    BD_ROOT_SKIP_AWAY      /* pointed with root-move at a folder where its files are not as they were, so lines of its
+                            * skip list cannot follow them: held until it is pointed at them or the list is changed */
 } bd_root_out_why;
 typedef struct {
     int64_t source_id;
@@ -1481,6 +1483,7 @@ typedef struct {
     const char *path;
     bd_root_out_why why;
     int64_t files_gone; /* BD_ROOT_HELD: how many of its files the scan did not find there */
+    int64_t lines_away; /* BD_ROOT_SKIP_AWAY: how many lines of its skip list cannot follow its files */
 } bd_root_left_out;
 typedef int (*bd_root_left_out_fn)(void *ctx, const bd_root_left_out *root);
 /* source_id 0: every root still backed up. fn may be NULL; *count (may be

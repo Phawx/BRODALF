@@ -4067,6 +4067,7 @@ static int print_source(void *ctx, const bd_source_info *s)
                       : why == BD_ROOT_HELD        ? "  [its folder holds other files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
+                      : why == BD_ROOT_SKIP_AWAY   ? "  [pointed where its files are not as they were: left out of backups]"
                       /* Set to wait, but its disk is there (U205). */
                       : why == BD_ROOT_NOT_FOUND && s->wait_for_disk
                           ? "  [not found, though its disk or share is there: renamed or moved? root-move says where it is now]"
@@ -5027,6 +5028,7 @@ static int print_left_out(void *ctx, const bd_root_left_out *r)
         j_str("path", r->path);
         j_str("why", bd_root_out_text(r->why));
         if (r->why == BD_ROOT_HELD) j_int("files_gone", r->files_gone);
+        if (r->why == BD_ROOT_SKIP_AWAY) j_int("skip_lines_away", r->lines_away);
         J_END();
         return 0;
     }
@@ -5846,17 +5848,33 @@ static int print_damaged_restore(void *ctx, const bd_damaged_info *d)
 
 static int held_root_cb(void *ctx, const bd_root_left_out *r)
 {
-    if (r->why == BD_ROOT_HELD) ++*(int64_t *)ctx;
+    if (r->why == BD_ROOT_HELD || r->why == BD_ROOT_SKIP_AWAY) ++*(int64_t *)ctx;
     return 0;
 }
 
 /* How many roots the last scan held back (source_id 0: of all): most of
- * the files the database knows there were not found in its folder. */
+ * the files the database knows there were not found in its folder, or it
+ * was pointed with root-move where its files are not as they were, so its
+ * skip list cannot follow them (critique 0.25.0, 1). */
 static int64_t root_is_held(bd_catalog *cat, int64_t source_id)
 {
     int64_t n = 0;
     bd_list_roots_left_out(cat, source_id, held_root_cb, &n, NULL);
     return n;
+}
+
+static int root_why_cb(void *ctx, const bd_root_left_out *r)
+{
+    *(bd_root_out_why *)ctx = r->why;
+    return 1;
+}
+
+/* Why root source_id is left out of backups; 0 when it is not. */
+static bd_root_out_why root_left_out_why(bd_catalog *cat, int64_t source_id)
+{
+    bd_root_out_why why = 0;
+    bd_list_roots_left_out(cat, source_id, root_why_cb, &why, NULL);
+    return why;
 }
 
 /* need and at-risk: each root the last scan held back, and the ways on
@@ -5865,8 +5883,19 @@ static int64_t root_is_held(bd_catalog *cat, int64_t source_id)
 static int print_held_root(void *ctx, const bd_root_left_out *r)
 {
     (void)ctx;
-    if (r->why != BD_ROOT_HELD) return 0;
     const char *db = sh_word(g_cat_path ? g_cat_path : "<database>");
+    if (r->why == BD_ROOT_SKIP_AWAY) {
+        /* Its files are not gone: the root points where they are not as
+         * they were, so --gone is no way on (critique 0.25.0, 1). */
+        printf("backup root %s (%s) is left out of backups: it was pointed at a folder where its files are not as they\n"
+               "were, so %lld of the lines in its skip list cannot follow them, and nothing in it is backed up, new files\n"
+               "included. Point it at the folder that holds its files:\n"
+               "  brodalf-cli root-move %s %s <its folder>\n"
+               "or change its skip list to leave them out where they are now (brodalf-cli skip %s --root %s), then scan\n",
+               r->name, r->path, (long long)r->lines_away, db, sh_word(r->name), db, sh_word(r->name));
+        return 0;
+    }
+    if (r->why != BD_ROOT_HELD) return 0;
     printf("backup root %s (%s) is left out of backups: the last scan did not find %lld of its files in the folder\n"
            "there, so nothing in it is backed up, new files included. If they really were deleted:\n"
            "  brodalf-cli scan %s --gone %s\n"
@@ -8051,7 +8080,18 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
         /* A root the last scan held back (emptied and refilled, say) is
          * what --gone is for, whatever its folder holds now (critique
          * 0.25.0, 10). */
-        if (r.found && is_folder(r.path) && !folder_empty(r.path) && !root_is_held(cat, id)) {
+        bd_root_out_why why = root_left_out_why(cat, id);
+        /* Held because it points where its files are not as they were:
+         * they are not gone, and --gone would not end the hold (critique
+         * 0.25.0, 1). */
+        if (why == BD_ROOT_SKIP_AWAY) {
+            fprintf(msg_out(), "note: %s's files are not gone: it was pointed at a folder where they are not as they were, so\n"
+                               "--gone does nothing for it: nothing was marked gone. Point it at the folder that holds them\n"
+                               "(root-move), or change its skip list to leave them out where they are now, then scan\n",
+                    argv[i + 1]);
+            continue;
+        }
+        if (r.found && is_folder(r.path) && !folder_empty(r.path) && why != BD_ROOT_HELD) {
             fprintf(msg_out(), "note: %s's folder holds its files, so --gone does nothing for it: nothing was marked gone\n",
                     argv[i + 1]);
             continue;

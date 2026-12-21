@@ -864,8 +864,12 @@ again. If a root is pointed somewhere with **Change where a backup root
 is** (`root-move`) and its files are found in a folder inside the new one,
 at any depth, its skip lines follow them; if its files are not found there
 and its skip lines name things that are gone, the root is not scanned or
-backed up until you point it at the right folder or change its list, so a
-left-out file never reaches a drive under its new name. A file that is newly left out is still in its folder, so the
+backed up until you point it at the right folder or change its list (and
+scan), so a left-out file never reaches a drive under its new name, not
+even one still at its old path in the new folder. Every backup, `need`,
+`at-risk`, `roots` and the **Next backup** tab name the root as left out
+until then; `scan --gone` is not the way on here, since its files are not
+gone. A file that is newly left out is still in its folder, so the
 scan says it is now left out by a skip rule, not that it was deleted; it
 shows among the deleted files, with its copies, for you to keep or forget. When a newer BRODALF leaves out more by default,
 opening a database adds those lines to its list for every backup root,
@@ -1141,7 +1145,10 @@ knows there were gone from its folder. Nothing in such a root is backed
 up, new files included, until you say what happened: `root-move` if it is
 somewhere else now, or, if its files really were deleted, `scan --gone
 ROOT`, which marks them deleted (their copies stay on the drives) and
-takes in what the folder holds now. `brodalf-cli help` lists every command and these codes; run with no
+takes in what the folder holds now. A root held because `root-move`
+pointed it where its files are not as they were (see What to leave out)
+counts the same, but there `root-move` to the right folder, or a changed
+skip list, is the way on. `brodalf-cli help` lists every command and these codes; run with no
 arguments, it names only the few commands most people need.
 
 `drive` on a folder that already is a drive of the database says so and

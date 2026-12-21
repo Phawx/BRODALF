@@ -3957,6 +3957,11 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the star on %p moved with its files to %p", N_(L"The star on %ls moved with its files to %ls"), 0},
     {"%p moved, and is still encrypted where its files are now: %p", N_(L"%ls moved, and is still encrypted where its files are now: %ls"), 0},
     {"left out still, where it is now: %p (was %p)", N_(L"Still left out, where it is now: %ls (was %ls)"), 0},
+    /* A left-out file renamed, whose history could not follow it (critique 0.25.0, 21). */
+    {"%p is left out, renamed or moved from %p, but the database could not move its history to it: its copies stay listed "
+     "under the old name",
+     N_(L"%ls is left out, renamed or moved from %ls, but the database could not move its history to it. Its copies stay "
+        L"listed under the old name."), 0},
     {"%p is left out, but it is no longer there: if it was renamed or moved, it is backed up again where it is now; leave it "
      "out there too",
      N_(L"%ls is left out, but it is no longer there. If it was renamed or moved, it is backed up again where it is now: leave "
@@ -4226,6 +4231,17 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"scan again.")},
     {"backup root %p is left out of this backup: its folder cannot be found",
      N_(L"Backup root %ls is left out of this backup: its folder cannot be found.")},
+    /* Held by the scan after root-move (critique 0.25.0, 1). */
+    {"backup root %p is left out of this backup: it was pointed at a folder where its files are not as they were, so %n of the "
+     "lines in its skip list cannot follow them. Point it at the folder that holds its files, or change its skip list to leave "
+     "them out where they are now, then scan",
+     N_(L"Backup root %ls is left out of this backup: it was pointed at a folder where its files are not as they were, so %ls of "
+        L"the lines in its list of what to leave out cannot follow them. Point it at the folder that holds its files with Change "
+        L"where a backup root is, or change What to leave out for it so that they are left out where they are now, then scan."), 0},
+    {"backup root %p is left out of this backup: it was pointed at a folder where its files are not as they were, so its skip list "
+     "cannot follow them",
+     N_(L"Backup root %ls is left out of this backup: it was pointed at a folder where its files are not as they were, so its list "
+        L"of what to leave out cannot follow them."), 0},
     {"backup root %p is left out of this backup: it waits for its disk to be plugged in",
      N_(L"Backup root %ls is left out of this backup: it waits for its disk to be plugged in.")},
     {"backup root %p is left out of this backup: it was not found at the last scan; scan it first",
@@ -23799,6 +23815,10 @@ static int left_out_line_cb(void *ctx, const bd_root_left_out *r)
         wadd(t, T(L"\r\nLeft out: backup root %ls, which waits for its disk to be plugged in."), name ? name : L"");
     else if (r->why == BD_ROOT_NOT_SCANNED)
         wadd(t, T(L"\r\nLeft out: backup root %ls, which is there again. Scan it first."), name ? name : L"");
+    else if (r->why == BD_ROOT_SKIP_AWAY)
+        wadd(t, T(L"\r\nLeft out: backup root %ls, because it was pointed at a folder where its files are not as they were. Point it "
+                L"at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."),
+             name ? name : L"");
     else
         wadd(t, T(L"\r\nLeft out: backup root %ls, because its folder cannot be found."), name ? name : L"");
     free(name);
@@ -27277,6 +27297,12 @@ static void header_refresh(void)
                 else if (f->away_why == BD_ROOT_NOT_SCANNED)
                     swprintf(g_verdict_sub, 600, T(L"They are in %ls (%ls), which is there again: scan it first."), f->away_name,
                              f->away_path);
+                else if (f->away_why == BD_ROOT_SKIP_AWAY)
+                    swprintf(g_verdict_sub, 600,
+                             T(L"They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Point "
+                               L"it at the folder that holds them with Change where a backup root is, or change What to leave out "
+                               L"for it, then scan."),
+                             f->away_name, f->away_path);
                 else if (f->away_disk_there)
                     swprintf(g_verdict_sub, 600,
                              T(L"They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a "

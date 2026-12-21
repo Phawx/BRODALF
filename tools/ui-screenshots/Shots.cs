@@ -1442,7 +1442,16 @@ static class Shots {
         ComboSelect("ID_NEXT_FOR", "Blue");
         DialogStep("tab-2-files-changed-on-it", "ID_NEXT_CHANGED", true);
         DialogStep("tab-2-short-of-copies", "ID_NEXT_RISK", true);
-        DialogStep("tab-2-back-up-to-blue-the-preview", "ID_NEXT_BACKUP", true);
+        // Blue is a folder on the same disk as the backup roots, so a backup
+        // to it gains no copy that counts: Next backup says so and greys its
+        // button, as for a drive where nothing fits (critique 0.25.0, W5).
+        Step("tab-2-blue-on-the-files-disk", delegate {
+            WaitIdle("before-tab-2-blue-on-the-files-disk", 30000);
+            IntPtr nb = Control(Id("ID_NEXT_BACKUP"), "Button");
+            if (nb != IntPtr.Zero && N.IsWindowVisible(nb) && N.IsWindowEnabled(nb))
+                Fail("tab-2-blue-on-the-files-disk: the ID_NEXT_BACKUP button (" + Text(nb) + ") is on for a drive whose copies do not count");
+            Shot(main, "tab-2-blue-on-the-files-disk");
+        });
         Tab(2);
         if (ListSelect("ID_LOCAL_LIST", "Blue")) {
             // Its own menu on a right click, and Test the drive... under
@@ -1788,6 +1797,10 @@ static class Shots {
                 if (backupOn) Fail(name + ": Back up... is on while a job runs");
             }
             if (!Busy()) { Log(name + ": over before Stop could be pressed"); return; }
+            // The job can end between the look above and the press: then
+            // there is nothing to stop, which is no failure of the app.
+            IntPtr stopButton = Control(Id("ID_BTN_STOP"), "Button");
+            if (stopButton == IntPtr.Zero || !N.IsWindowVisible(stopButton)) { Log(name + ": over before Stop could be pressed"); return; }
             ClickNow("ID_BTN_STOP");
             Thread.Sleep(400);
             Shot(main, name + "-stopping");

@@ -94,7 +94,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
                                          "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=c.media_id)"
                                          "   OR EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id"
                                          "    AND sd.source_id=r.source_id))) ELSE 0 END),0),"
-                                         " COALESCE(SUM(unk),0) FROM r",
+                                         " COALESCE(SUM(unk),0), COALESCE(SUM(cp=0 AND older),0) FROM r",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "count files at risk");
         bind_target(q, &t, source_id);
@@ -105,6 +105,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
             stats->bytes_at_risk = sqlite3_column_int64(q, 3);
             stats->files_uncounted_only = sqlite3_column_int64(q, 4);
             stats->files_place_only = sqlite3_column_int64(q, 5);
+            stats->files_older_only = sqlite3_column_int64(q, 6);
         }
         sqlite3_finalize(q);
         /* Deleted files (their last version) and older versions. */

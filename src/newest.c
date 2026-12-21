@@ -758,7 +758,8 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
     bd_status s = top ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "that drive is not plugged in");
     int read_me_bad = top && read_me_to(top) != 0;
     char *dir = app_dir();
-    for (size_t i = 0; dir && s == BD_OK && i < N_APP_NAMES; i++) {
+    if (dir && cat->app_no_room) bd_applog("BRODALF's own program was not copied to the drive: nothing fits on it past the space kept free there");
+    for (size_t i = 0; dir && s == BD_OK && !cat->app_no_room && i < N_APP_NAMES; i++) {
         char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
         char *from = exe ? bd_path_join(dir, exe) : NULL;
         char *name = app_name_on_drive(i);

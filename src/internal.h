@@ -50,6 +50,11 @@ struct bd_catalog {
      * database (0: not so): while nothing else changed, the database copies
      * on the drives are still of the database as it is. */
     int64_t copies_noted_at;
+    /* Set by bd_catalog_copy_to_media while it puts the database on a drive
+     * where nothing fits (less free than the space kept free on every drive
+     * for the database's copies): bd_app_to_media then leaves BRODALF's own
+     * program out, which would only take that room (critique 0.25.0, W12). */
+    int app_no_room;
     /* The same for every such note and for the readings taken as a drive
      * is plugged in (bd_catalog_noted): while nothing else changed,
      * bd_catalog_save_changes has nothing it needs to save. */

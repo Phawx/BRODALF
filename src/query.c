@@ -173,6 +173,7 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.files_available = sqlite3_column_int64(q, 4);
         /* files_available: what a restore gives now; the state goes by the
          * files whose newest version is plugged in (U130). */
+        info.files_older_only = sqlite3_column_int64(q, 14);
         info.state = folder_state(info.files_total, info.files_available - sqlite3_column_int64(q, 14),
                                   sqlite3_column_int64(q, 5), sqlite3_column_int64(q, 14), sqlite3_column_int64(q, 15));
         if (info.state == BD_STATE_OFFLINE) info.offline_media_label = (const char *)sqlite3_column_text(q, 6);
@@ -315,6 +316,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                 older = sqlite3_column_int64(agg, 5);
                 place_only = sqlite3_column_int64(agg, 6);
             }
+            info.files_older_only = older;
             info.state = deleted ? BD_STATE_DELETED
                                  : folder_state(info.files_total, info.files_available - older, with_copy, older, place_only);
             if (info.state == BD_STATE_OFFLINE) info.offline_media_label = label_copy;

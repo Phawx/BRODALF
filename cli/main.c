@@ -7620,6 +7620,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         j_int("files_already_there", bs->files_already_there);
         j_int("files_failed", bs->files_failed);
         j_int("files_changed_while_copied", bs->files_changed_copying);
+        j_int("files_damaged_on_pc", bs->files_damaged);
         j_int("files_no_room", bs->files_no_room);
         j_int("bytes_no_room", bs->bytes_no_room);
         j_int("files_over_limit", bs->files_over_limit);
@@ -7712,6 +7713,21 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                count_of(bs->files_changed_copying, "file changed", "files changed"),
                bs->files_changed_copying == 1 ? "it was" : "they were", bs->files_changed_copying == 1 ? "its" : "their",
                bs->files_changed_copying == 1 ? "it" : "them", bs->files_changed_copying == 1 ? "it is" : "they are");
+    if (bs->files_damaged) {
+        /* Not "in use by another program" (critique 0.26.0, 14). */
+        damaged_ctx dc;
+        memset(&dc, 0, sizeof(dc));
+        printf("of those that failed, %s probably damaged on this PC's disk, so %s not copied: the contents are not\n"
+               "what the last scan read, though the size and dates are\n",
+               count_of(bs->files_damaged, "file is", "files are"), bs->files_damaged == 1 ? "it was" : "they were");
+        bd_list_damaged(cat, print_damaged, &dc);
+        if (dc.shown)
+            printf("if a change is yours, scan again with --accept ROOT/PATH to back up that version;\n"
+                   "if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged\n"
+                   "file%s aside first, then put the good cop%s back in %s place with:\n",
+                   dc.shown == 1 ? "" : "s", dc.shown == 1 ? "y" : "ies", dc.shown == 1 ? "its" : "their");
+        if (dc.shown) bd_list_damaged(cat, print_damaged_restore, cat);
+    }
     if (bs->files_online_only)
         printf("%s (not on this PC) %s not copied, so as not to download %s\n",
                count_of(bs->files_online_only, "online-only file", "online-only files"), bs->files_online_only == 1 ? "was" : "were",
@@ -8274,7 +8290,9 @@ static void retry_result(bd_backup_stats *bs, const bd_backup_stats *first)
     bs->files_copied += first->files_copied;
     bs->bytes_copied += first->bytes_copied;
     bs->files_already_there += first->files_already_there;
-    bs->files_failed += first->files_failed - first->files_in_use;
+    int64_t twice = first->files_damaged < bs->files_damaged ? first->files_damaged : bs->files_damaged;
+    bs->files_failed += first->files_failed - first->files_in_use - twice;
+    bs->files_damaged += first->files_damaged - twice;
     bs->files_changed_copying += first->files_changed_copying;
     bs->files_no_room = first->files_no_room;
     bs->bytes_no_room = first->bytes_no_room;

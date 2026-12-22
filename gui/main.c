@@ -4115,8 +4115,12 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Removed %ls half-written files of copies that stopped from the drive (%ls), to make room.")},
     {"source file missing, scan again: %p", N_(L"Gone from its folder while backing up; scan again: %ls")},
     {"an older copy is gone from the drive: %p", N_(L"An older copy is gone from the drive: %ls")},
-    {"the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %p",
-     N_(L"Repaired: the copy found damaged was moved aside (under .versions on the drive), and the good copy goes back to its place: %ls")},
+    {"the copy found damaged was moved aside, under .versions, to make room for a good one: %p",
+     N_(L"The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: %ls")},
+    {"repaired: a good copy is back in the place of the damaged one: %p",
+     N_(L"Repaired: a good copy is back in the place of the damaged one: %ls")},
+    {"probably damaged on this PC, not copied (its size and dates are as the last scan found them, its contents are not): %p",
+     N_(L"Probably damaged on this PC, so it was not copied (its size and dates are as the last scan found them, its contents are not): %ls")},
     {"the drive did not confirm that the damaged copy of %p was moved aside; the good copy goes alongside it",
      N_(L"The drive did not confirm that the damaged copy of %ls was moved aside, so the good copy goes alongside it.")},
     {"cannot move the damaged copy of %p aside: %e; the good copy goes alongside it",
@@ -5897,6 +5901,16 @@ static void say_room_problems(job *j)
     report_wide(j, w);
 }
 
+/* Files whose contents went wrong on this PC's disk: not "in use by
+ * another program" (critique 0.26.0, 14). */
+static void say_damaged_pc(job *j, int64_t n)
+{
+    if (n > 0)
+        say(j, TN(n, L" %lld file is probably damaged on this PC's disk, so it was not copied. Restore its good copy: View > Damaged files (found by the damage check)...",
+                  L" %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."),
+            (long long)n);
+}
+
 static bd_status run_backup_many(job *j)
 {
     bd_backup_stats bs[16];
@@ -5940,7 +5954,7 @@ static bd_status run_backup_many(job *j)
         InterlockedExchange(&g_job_many_now, 0);
     }
     g_job_dest[0] = 0;
-    int64_t copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
+    int64_t damaged_pc = 0, copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
             no_catalog = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
     int all_full = done > 0;
     wchar_t name[600], size[64];
@@ -5962,6 +5976,7 @@ static bd_status run_backup_many(job *j)
         alongside += bs[i].copies_alongside;
         repaired += bs[i].copies_repaired;
         if (bs[i].files_in_use > j->in_use) j->in_use = bs[i].files_in_use;
+        if (bs[i].files_damaged > damaged_pc) damaged_pc = bs[i].files_damaged;
         media_name(j->many[i], name, 600);
         format_bytes(bs[i].bytes_copied, size, 64);
         swprintf(line, 700,
@@ -6052,6 +6067,7 @@ static bd_status run_backup_many(job *j)
         say(j, TN(repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
                   L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
             (long long)repaired);
+    say_damaged_pc(j, damaged_pc);
     if (no_room) {
         format_bytes(no_room_bytes, size, 64);
         if (j->short_after == 0)
@@ -6470,6 +6486,7 @@ static DWORD WINAPI worker(LPVOID arg)
                     (long long)bs.copies_repaired);
             if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
             if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
+            say_damaged_pc(j, bs.files_damaged);
             if (bs.files_changed_copying)
                 /* Critique 0.23.0, U70: not in the log alone. */
                 say(j, TN(bs.files_changed_copying, L" %lld file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.",

@@ -1240,6 +1240,10 @@ typedef struct {
      * a scan and a backup copy them as they are then (critique 0.23.0,
      * U70). */
     int64_t files_changed_copying;
+    /* Of files_failed, those whose contents are not what the last scan
+     * read though their size and dates are: probably damaged on this PC's
+     * disk. Not copied, and listed by bd_list_damaged (critique 0.26.0, 14). */
+    int64_t files_damaged;
     /* With catalog_copy_failed: why, when it was the drive's: ENOSPC (no
      * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
      * The database on the PC is as it was (critique 0.23.0, U62). */

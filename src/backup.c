@@ -1389,7 +1389,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         if (mv == 0) {
             use_main = 1;
             p->repaired = 1;
-            bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions; the good copy goes back to its place: %s",
+            bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions, to make room for a good one: %s",
                     shown);
         } else if (mv == -2) {
             bd_logf(log, log_ctx, "the drive did not confirm that the damaged copy of %s was moved aside; the good copy goes alongside it",
@@ -1543,6 +1543,40 @@ static void forget_copy_changed(bd_catalog *cat, const char *path)
     sqlite3_finalize(q);
 }
 
+/* What was read of the file (hash) is not the version on record. Is it
+ * damaged where it is: its size, modified and change time as the last scan
+ * found them, and the same wrong contents when read again? Then it is
+ * listed with the files a damage scan finds. Else it changed (critique
+ * 0.26.0, 14). */
+static int damaged_on_pc(bd_catalog *cat, const backup_item *it, const char *path, const char *hash)
+{
+    bd_stat_t st;
+    if (it->read_from || bd_stat(path, &st) != 0 || !st.is_file || st.size != it->node_size || st.mtime_ns != it->node_mtime)
+        return 0;
+    sqlite3_stmt *q;
+    int64_t kept = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT ctime_ns FROM file_change_times WHERE node_id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, it->node_id);
+    if (sqlite3_step(q) == SQLITE_ROW) kept = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    int64_t now = bd_test_no_change_time ? 0 : st.ctime_ns;
+    if (kept < 0 || (kept && now && kept != now)) return 0;
+    char again[BD_HASH_HEX_LEN + 1];
+    if (bd_hash_file(path, NULL, again, NULL) != 0 || strcmp(again, hash) != 0) return 0;
+    if (sqlite3_prepare_v2(cat->db, "INSERT INTO damaged_files(node_id, version_id, found_hash, found_ms) VALUES(?1,?2,?3,?4)"
+                                    " ON CONFLICT(node_id) DO UPDATE SET version_id=excluded.version_id,"
+                                    " found_hash=excluded.found_hash, found_ms=excluded.found_ms",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, it->node_id);
+    sqlite3_bind_int64(q, 2, it->version_id);
+    sqlite3_bind_text(q, 3, hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 4, bd_now_ms());
+    int rc = sqlite3_step(q);
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE;
+}
+
 /* The copy is written (rc and failed from bd_hash_copy_multi): give it the
  * file's modified time and close it, and keep it only if what was read
  * is the version being backed up. 1 if it waits to be synced, 0 dropped,
@@ -1590,6 +1624,12 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
         /* Once is a file saved during the backup. Again and again is a file
          * another program keeps writing (a virtual machine's disk, a mail
          * store): like a file in use, a shadow copy can back it up. */
+        if (!*in_use_noted && damaged_on_pc(cat, it, p->orig, hash)) {
+            forget_copy_changed(cat, p->orig);
+            bd_logf(log, log_ctx, "probably damaged on this PC, not copied (its size and dates are as the last scan found them, "
+                                  "its contents are not): %s", p->orig);
+            *in_use_noted = 4;
+        }
         if (!*in_use_noted) {
             if (note_copy_changed(cat, p->orig) >= 2) {
                 bd_note_in_use(cat, p->orig, it->node_size);
@@ -1600,7 +1640,8 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
                 *in_use_noted = 2;
             }
         }
-        if (*in_use_noted == 3) stats->files_in_use++;
+        if (*in_use_noted == 4) stats->files_damaged++;
+        else if (*in_use_noted == 3) stats->files_in_use++;
         else stats->files_changed_copying++;
     } else {
         keep = 1;
@@ -1633,7 +1674,10 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     stats->bytes_copied += p->bytes;
     if (it->efs && !p->sealed) stats->files_efs_plain++;
     if (p->alongside) stats->copies_alongside++;
-    if (p->repaired) stats->copies_repaired++;
+    if (p->repaired) {
+        stats->copies_repaired++;
+        bd_logf(log, log_ctx, "repaired: a good copy is back in the place of the damaged one: %s", shown);
+    }
 }
 
 /* A copy in a group that could not be written. When the drive itself is

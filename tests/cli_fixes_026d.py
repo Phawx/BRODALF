@@ -5,7 +5,8 @@ critique's finding number it checks; "25-27" and so on are findings of the
 0.25.0 critique.
 
 Run as  cli_fixes_026d.py <brodalf-cli-hw> <empty work folder>
-        [--fail=<fail_io.so>] [--kill=<kill_at_rename.so>] [N ...]
+        [--fail=<fail_io.so>] [--kill=<kill_at_rename.so>]
+        [--fixture=<cli_fixture>] [N ...]
 (POSIX only). With numbers, only those blocks run. brodalf-cli-hw is the
 command line with tests/hw_hook.c: BRODALF_TEST_HW gives each folder a disk
 of its own, so the copies count, and BRODALF_TEST_SPACE makes a folder a
@@ -25,6 +26,7 @@ WORK = os.path.abspath(sys.argv[2])
 OPTS = dict(a[2:].split("=", 1) for a in sys.argv[3:] if a.startswith("--") and "=" in a)
 FAIL = os.path.abspath(OPTS["fail"]) if "fail" in OPTS else None
 KILL = os.path.abspath(OPTS["kill"]) if "kill" in OPTS else None
+FIXTURE = os.path.abspath(OPTS["fixture"]) if "fixture" in OPTS else None
 ONLY = set(a.upper() for a in sys.argv[3:] if not a.startswith("--"))
 failures = []
 
@@ -478,6 +480,48 @@ if want("12"):
         if tree_of(out) != was:
             got = tree_of(out)
             bad("12 %s: %d of 80 back, %d more" % (case, sum(got.get(k) == v for k, v in was.items()), len(set(got) - set(was))))
+
+
+# ---- 14: silent damage on the PC is called that, not a file in use ----------------------
+if want("14") and FIXTURE:
+    b, r, db, ds = setup("d14", ("One", "Two"), n=5, size=4000)
+    expect(0, "14: back up", "backup", db, "One", "--scan")
+
+    def rot(name):
+        """The contents change, the size and dates (as the last scan has them) do not."""
+        p = os.path.join(r, name)
+        st = os.stat(p)
+        with open(p, "r+b") as f:
+            f.seek(100)
+            f.write(b"rot")
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        q = subprocess.run([FIXTURE, "sql", db, "UPDATE file_change_times SET ctime_ns=%d WHERE node_id=(SELECT id FROM nodes"
+                            " WHERE rel_path='%s')" % (os.stat(p).st_ctime_ns, name)], env=ENV, capture_output=True, text=True)
+        if q.returncode:
+            bad("14: fixture: " + q.stdout + q.stderr)
+
+    rot("f001.txt")
+    for turn in (1, 2):
+        o, e = expect(2, "14: back up to the second drive, %d" % turn, "backup", db, "Two",
+                      no_any=["another program", "changed while"], any_=["probably damaged on this PC", "--path f001.txt"])
+    j = json_of(run("backup", db, "Two", "--json")[1]) or {}
+    if j.get("files_damaged_on_pc") != 1:
+        bad("14: --json: %r" % j)
+    # Its copy on One damaged too: "repaired" is not said before a good copy is there.
+    c = [os.path.join(d, f) for d, _, fs in os.walk(ds["One"]) for f in fs if f == "f001.txt"][0]
+    with open(c, "r+b") as f:
+        f.write(b"ZZZ")
+    expect(2, "14: check", "check", db, "One")
+    o, e = expect(2, "14: back up to One", "backup", db, "One", no_any=["repaired:", "goes back to its place", "copies repaired"])
+    # A real edit that keeps its size and date is still an edit.
+    p = os.path.join(r, "f002.txt")
+    st = os.stat(p)
+    with open(p, "r+b") as f:
+        f.write(b"EDIT")
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+    expect(None, "14: an edit", "backup", db, "Two", "--scan")
+    if "f002" in run("backup", db, "Two")[1]:
+        bad("14: an edit is called damage")
 
 
 # ---- (new blocks above this line) ----

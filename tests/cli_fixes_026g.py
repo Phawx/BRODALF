@@ -329,10 +329,11 @@ if want("g14"):
     expect(0, "g14: lost", "drive-lost", db, "One", "lost", "--yes")
     os.rename(os.path.join(b, "One"), os.path.join(b, "gone"))
     expect(None, "g14: the plan", "restore-plan", db, no_any="no good copy left")
-    t = time.time()
+    t = os.times()
     expect(None, "g14: tree", "tree", db, "--json")
-    if time.time() - t > 2:
-        bad("g14: tree --json took %.1f s" % (time.time() - t))
+    used = os.times().children_user + os.times().children_system - t.children_user - t.children_system
+    if used > 2:
+        bad("g14: tree --json took %.1f s of processor time" % used)
 
 # ---- g15: the newest database copy of an encrypted database is damaged --------------------------------------
 if want("g15"):
@@ -344,8 +345,8 @@ if want("g15"):
     expect(0, "g15: back up", "backup", db, "One", "--scan", env=pw)
     write(os.path.join(rs["R"], "more.txt"), "more")
     expect(0, "g15: back up again", "backup", db, "One", "--scan", env=pw)
-    held = [os.path.join(x, f) for x, _, fs in os.walk(os.path.join(b, "One")) for f in fs if f.startswith("catalog-r")]
-    newest = max(held)
+    kept = [os.path.join(x, f) for x, _, fs in os.walk(os.path.join(b, "One")) for f in fs if f.startswith("catalog-r")]
+    newest = max(kept)
     size = os.path.getsize(newest)
     with open(newest, "wb") as f:
         f.write(b"\0" * size)

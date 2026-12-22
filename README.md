@@ -322,7 +322,11 @@ toward its full copy either way; pointing at a bar says how many of each
 there are, and **Check drive** turns the striped part solid.
 
 The rest of the window is six tabs. BRODALF opens on the tab you used
-last, and **View** lists them too.
+last, and **View** lists them too. While a job runs, a tab you had not
+opened yet says that it waits for the job to end. Tab and Shift+Tab go
+through everything in the window, the links and buttons of the warnings and
+the job panel included, and a tab or dialog with more on it than your
+screen has room for scrolls.
 
 - **Files**: your backup roots laid out as in Windows Explorer:
   the folders, the files in the folder you pick, and the details of what
@@ -475,8 +479,8 @@ By default a running job lets other programs come first, so the PC stays
 usable (**Settings > Let other programs come first while a job runs**).
 
 **Settings** opens one window with every setting of the open database, in
-four parts: **Copies** (how many copies of every file, in how many places,
-and how many files that goal leaves short right now), **Checks** (when a
+four parts: **Copies** (how many copies of every file, each on a drive of
+its own, and how many files that goal leaves short right now), **Checks** (when a
 plugged-in drive offers a check, and what **Check copies not checked
 lately** reads), **Backups** (one drive after another or several at once,
 letting other programs come first, the space kept free on each drive, what
@@ -677,9 +681,9 @@ backed up again as new files.
 
 ### Full copies and files at risk
 
-You choose how many copies of every file you want, in how many places (by
-default **2 copies, in 2 places**), in **Settings** or the **Files at
-risk** window. Each separate physical drive is a place of its own, so a
+You choose how many copies of every file you want (by default **2 copies**)
+in **Settings** or the **Files at risk** window; they are kept in as many
+different places. Each separate physical drive is a place of its own, so a
 file on two different drives has 2 copies in 2 places. Folders or
 partitions on one disk count once, as one copy and one place. Where a
 drive is kept (its details, optional) is only a note for you: two separate

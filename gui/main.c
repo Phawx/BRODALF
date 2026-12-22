@@ -26532,6 +26532,10 @@ static void fill_next(void)
                     wadd(&t, TN(pv.files_to_copy, L"Nothing fits on this drive: %ls The %lld file to copy waits for another drive.",
                                 L"Nothing fits on this drive: %ls The %lld files to copy wait for another drive."),
                          why, (long long)pv.files_to_copy);
+                if (reserve_that_fits(&pv)) {
+                    nothing_fits_advice(&pv, why, 600);
+                    wadd(&t, L"%ls", why);
+                }
             } else if (pv.files_to_copy == 0 && pv.last_scan_ms > 0) {
                 friendly_time(pv.last_scan_ms, when, 64);
                 if ((g_figs && g_figs->not_read > 0) || roots_unread_now()) {
@@ -34733,6 +34737,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 job_free(j);
                 return 0;
             }
+            place_begin(hwnd);
             set_busy(0);
             if (j->pr && g_cat && bd_catalog_changes(g_cat) == j->changes) {
                 /* Only what a backup would copy was read, and nothing
@@ -34744,6 +34749,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 show_detail();
                 refresh_pages();
             }
+            place_end();
             /* What a command read first: the command carries on with it. */
             if (j->then && g_cat) {
                 g_ui_depth++; /* a job it asks for starts once it is done */
@@ -34782,6 +34788,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* The job panel says how it ended, with what to do about it;
          * looking for drives leaves the last job's ending there. */
         int stopped = stopping || j->status == BD_ERR_CANCELLED;
+        place_begin(hwnd); /* all that its end changes shows at once */
         if (j->kind == JOB_DRIVES && j->status == BD_OK && !j->save_failed) {
             jp_restore();
             if (!j->scan_saves) jp_saved();
@@ -34799,9 +34806,13 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             j->report = NULL;
             j->n_report = j->cap_report = 0;
         }
-        if (g_close_after && close_now(hwnd)) { /* it saves first */
-            job_free(j);
-            return 0;
+        if (g_close_after) {
+            place_end();
+            if (close_now(hwnd)) { /* it saves first */
+                job_free(j);
+                return 0;
+            }
+            place_begin(hwnd);
         }
         update_drives_label();
         if (!j->unchanged) rebuild_tree();
@@ -34810,6 +34821,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * not only once it is closed (UX review 14). The job is done with
          * the catalog. */
         if (g_page[0] && g_tab == TAB_LOCAL && g_cat && !g_session_end) fill_local();
+        place_end();
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
         if (stopping) {
@@ -34896,12 +34908,14 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
         g_ui_depth--;
         if (g_close_after && close_now(hwnd)) return 0; /* Close was answered while the questions above were up */
+        place_begin(hwnd);
         set_busy(0);
         update_drives_label();
         if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
             if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
         } else
             refresh_pages();
+        place_end();
         start_next_job();
         return 0;
     }

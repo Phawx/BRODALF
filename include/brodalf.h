@@ -1994,14 +1994,18 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unkno
  * (U40). 1 with its name in label. */
 int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len);
 
-/* The drives marked lost or broken, not plugged in now, that hold a good
- * copy of a file: of node node_id, or (node_id 0) of any file under
+/* The drives nothing can be restored from, not plugged in now, that held a
+ * good copy of a file: of node node_id, or (node_id 0) of any file under
  * rel_prefix ("" or NULL: all) in source_id (0: every root). fn gets each
- * drive's name and why it was marked: "lost" or "broken". What a restore
- * counts in files_retired waits on these (full pass 0.23.0, U29). */
+ * drive's name and why: "lost" or "broken" as it was marked, or "wiped"
+ * (bd_media_info.wiped). What a restore counts in files_retired waits on
+ * these (full pass 0.23.0, U29). */
 typedef int (*bd_retired_fn)(void *ctx, const char *label, const char *why);
 bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
                                   void *ctx);
+/* How many drives, not marked lost or broken, look wiped now: what
+ * files_retired and files_older_retired count may be only on one of them. */
+int bd_drives_wiped(bd_catalog *cat);
 
 typedef struct {
     int64_t files_restored;

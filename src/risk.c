@@ -97,8 +97,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
                                FILES_CTE "SELECT (SELECT COUNT(*) FROM f), COUNT(*), COALESCE(SUM(cp=0),0),"
                                          " COALESCE(SUM(size),0),"
                                          " COALESCE(SUM(CASE WHEN cp=0 AND oo<2 THEN EXISTS(SELECT 1 FROM copies c"
-                                         "  JOIN media um ON um.id=c.media_id"
-                                         "  WHERE c.version_id=r.v AND c.state='ok' AND um.retired_ms IS NULL"
+                                         "  WHERE c.version_id=r.v AND c.state='ok' AND " BD_SQL_USABLE("c")
                                          "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=c.media_id)"
                                          "   OR EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id"
                                          "    AND sd.source_id=r.source_id))) ELSE 0 END),0),"

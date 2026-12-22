@@ -3534,7 +3534,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT retired_ms IS NOT NULL,"
                            " (SELECT CASE WHEN result='failed' THEN 1 WHEN seed IS NOT NULL AND COALESCE(written_bytes,0)>0 THEN 2 ELSE 0 END"
-                           "   FROM media_test WHERE media_id=media.id), secondary<>0"
+                           "   FROM media_test WHERE media_id=media.id), secondary<>0,"
+                           " EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=media.id AND ws.why=4)"
                            " FROM media WHERE id=?",
                            -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, media_id);
@@ -3545,6 +3546,8 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
                 out->refused_why = "is marked lost or broken";
                 out->refused_lost = 1;
             }
+            /* Not "up to date": what it held is gone. */
+            else if (sqlite3_column_int(q, 3)) out->refused_why = "looks wiped (once it is set up again, a backup copies its files to it)";
             else if (test == 1) out->refused_why = "failed the drive test: it holds less than it says";
             else if (test == 2) out->refused_why = "holds test data that waits to be read back (drive-test)";
         }
@@ -4192,7 +4195,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
                            " JOIN versions me ON me.id=sn.version_id JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"
                            " JOIN versions v ON v.id=sc.version_id JOIN nodes o ON o.id=v.node_id JOIN sources s ON s.id=o.source_id"
                            " JOIN copies c ON c.version_id=v.id AND c.state='ok' JOIN media m ON m.id=c.media_id"
-                           " WHERE n.id=?1 AND (m.retired_ms IS NULL OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id))"
+                           " WHERE n.id=?1 AND (" BD_SQL_USABLE("c") " OR EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id))"
                            " ORDER BY o.id, m.label",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
@@ -4456,7 +4459,7 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
 #define ELSEWHERE_SQL                                                                                   \
     "SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id WHERE (c.version_id=?1"      \
     " OR c.version_id IN (" SAME_VERSIONS_SQL "))"                                                       \
-    " AND c.state='ok' AND m.retired_ms IS NULL"                                                        \
+    " AND c.state='ok' AND " BD_SQL_USABLE("c")                                                          \
     " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=c.media_id) ORDER BY m.label LIMIT 3"
 
 /* Kept in the catalog, in tables of their own that older versions leave
@@ -4591,6 +4594,7 @@ typedef struct {
     char gone[128];            /* the drive that went, if one did */
     char *dest_root;           /* where the files go */
     int keep_both;             /* bd_restore_opts.keep_both */
+    int wiped;                 /* a drive looks wiped (bd_drives_wiped) */
     int name_offline;          /* one version: a file on drives not plugged in says which (restore-version) */
     char day[16];              /* the day the restore started, for a name beside another file */
     int64_t max_file;          /* the biggest file the file system there holds, or -1 */
@@ -4928,7 +4932,7 @@ char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *de
 /* A file that comes back as an older version (restored now, or found
  * already there by a run before): counted and said, every run (critique
  * 0.25.0, 16). */
-static void restore_say_older(int older, int newer_had_copies, const char *dest, const char *when, bd_restore_stats *stats,
+static void restore_say_older(int wiped, int older, int newer_had_copies, const char *dest, const char *when, bd_restore_stats *stats,
                               bd_log_fn log, void *log_ctx)
 {
     if (!older) return;
@@ -4936,7 +4940,8 @@ static void restore_say_older(int older, int newer_had_copies, const char *dest,
     if (newer_had_copies == 1) stats->files_older_damaged++;
     if (newer_had_copies == 2) stats->files_older_retired++; /* critique 0.26.0, 6 */
     bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, when ? when : "before",
-            newer_had_copies == 2 ? "is only on drives marked lost or broken"
+            newer_had_copies == 2 ? wiped ? "is only on drives marked lost or broken, or found wiped"
+                                                : "is only on drives marked lost or broken"
             : newer_had_copies    ? "has no good copy to restore from"
                                   : "was never backed up");
     if (older == 2)
@@ -4961,7 +4966,7 @@ static void restore_count(restore_run *r, const restore_pending *p, bd_restore_s
         note_checked(r, &it, p->target);
     }
     if (p->label) bd_logf(log, log_ctx, "restored %s from the copy on \"%s\"", p->target, p->label);
-    restore_say_older(p->older, p->newer_had_copies, p->dest, p->when, stats, log, log_ctx);
+    restore_say_older(r->wiped, p->older, p->newer_had_copies, p->dest, p->when, stats, log, log_ctx);
 }
 
 /* Something else turned up at the file's name while it was written: the
@@ -5347,7 +5352,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
              * it: on the disk already (noted only once flushed). */
             if (checked_has(r, it, dest, &dst)) {
                 stats->files_already_there++;
-                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
+                restore_say_older(r->wiped, it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 return 0;
             }
             char have[BD_HASH_HEX_LEN + 1];
@@ -5364,7 +5369,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                     bd_logf(log, log_ctx, "%s was never backed up: the file there is left as it is", dest);
                     return 0;
                 }
-                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
+                restore_say_older(r->wiped, it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 restore_found_there(r, it, dest, 1, stats, log, log_ctx);
                 return 0;
             }
@@ -5374,7 +5379,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             int there = 0;
             beside = find_beside(r->day, it->hash, it->size, dest, &there);
             if (there) {
-                restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
+                restore_say_older(r->wiped, it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 restore_found_there(r, it, beside, 0, stats, log, log_ctx);
                 free(beside);
                 return 0;
@@ -5743,6 +5748,7 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     bd_status ds = bd_restore_dest_ok(cat, dest_root);
     if (ds != BD_OK) return ds;
     r->keep_both = opts ? opts->keep_both : 0;
+    r->wiped = bd_drives_wiped(cat);
     if (sqlite3_prepare_v2(cat->db, FIND_COPY_SQL, -1, &r->find, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, ANY_COPY_SQL, -1, &r->any, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, ELSEWHERE_SQL, -1, &r->elsewhere, NULL) != SQLITE_OK)
@@ -6201,6 +6207,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     rf.when = NULL;
     rf.version_no = sqlite3_column_int64(q, 6);
     run.name_offline = 1;
+    run.wiped = bd_drives_wiped(cat);
     if (!rf.rel || !bd_stored_path_safe(rf.rel)) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "not restored: the path stored for \"%s\" could lead outside the folder you chose",
@@ -6426,7 +6433,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            "SELECT m.id, m.label, m.kind, COALESCE(trim(m.location),''),"
                            " EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS on_now, " BD_SQL_TEST_FAILED("m.id")
                            " FROM media m"
-                           " WHERE m.retired_ms IS NULL OR on_now ORDER BY m.id",
+                           " WHERE NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone) OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","

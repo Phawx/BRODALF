@@ -4572,15 +4572,18 @@ static void j_drive_names_as(bd_catalog *cat, const char *key, const char *list,
 
 /* Drives marked lost or broken that hold what is asked for: one wording
  * everywhere, naming each drive, what it is marked, and the next step
- * (full pass 0.23.0, U29). */
-typedef struct { char names[700]; char first[200]; int n; } retired_names;
+ * (full pass 0.23.0, U29); and drives that look wiped. */
+typedef struct { char names[700]; char first[200]; int n, wiped; } retired_names;
 
 static int retired_cb(void *ctx, const char *label, const char *why)
 {
     retired_names *r = ctx;
     size_t len = strlen(r->names);
+    int wiped = why && strcmp(why, "wiped") == 0;
+    r->wiped += wiped;
     if (r->n < 6)
-        snprintf(r->names + len, sizeof(r->names) - len, "%s%s, marked %s", r->n ? "; " : "", label ? label : "", why ? why : "broken");
+        snprintf(r->names + len, sizeof(r->names) - len, "%s%s, %s%s", r->n ? "; " : "", label ? label : "",
+                 wiped ? "looks " : "marked ", why ? why : "broken");
     else if (r->n == 6)
         snprintf(r->names + len, sizeof(r->names) - len, "; ...");
     if (!r->n) snprintf(r->first, sizeof(r->first), "%s", label ? label : "");
@@ -4595,27 +4598,34 @@ static int retired_find(bd_catalog *cat, int64_t source_id, const char *rel, int
     return r->n;
 }
 
-/* The drive called label is one of those found. */
+/* The drive called label is one of those found: 1 marked, 2 looks wiped. */
 static int retired_named(const retired_names *r, const char *label)
 {
     char want[300];
-    snprintf(want, sizeof(want), "%s, marked ", label ? label : "");
-    size_t len = strlen(want);
-    for (const char *p = r->names; (p = strstr(p, want)) != NULL; p += len)
-        if (p == r->names || (p >= r->names + 2 && p[-2] == ';' && p[-1] == ' ')) return 1;
+    for (int i = 0; i < 2; i++) {
+        snprintf(want, sizeof(want), "%s, %s ", label ? label : "", i ? "looks" : "marked");
+        size_t len = strlen(want);
+        for (const char *p = r->names; (p = strstr(p, want)) != NULL; p += len)
+            if (p == r->names || (p >= r->names + 2 && p[-2] == ';' && p[-1] == ' ')) return 1 + i;
+    }
     return 0;
 }
 
 /* "only on Red, marked broken: ..." with the step after it. */
 static void retired_words(const retired_names *r, char *out, size_t cap)
 {
-    if (r->n == 1)
+    if (r->wiped == r->n)
+        /* Nothing to plug in, and nothing to mark found. */
+        snprintf(out, cap, "only on %s%s%s: nothing comes back from %s, unless you have a copy of %s BRODALF folder (--drive <folder>)",
+                 r->n == 1 ? "" : "drives that look wiped (", r->n == 1 ? r->first : r->names, r->n == 1 ? ", which looks wiped" : ")",
+                 r->n == 1 ? "it" : "them", r->n == 1 ? "its" : "a");
+    else if (r->n == 1)
         snprintf(out, cap, "only on %s: give its folder with --drive if you have it, or mark it found:  brodalf-cli drive-found %s %s",
                  r->names, g_cat_path ? sh_word(g_cat_path) : "<database>", sh_name(r->first));
     else
-        snprintf(out, cap, "only on drives marked lost or broken (%s): give such a drive's folder with --drive if you have it, or "
+        snprintf(out, cap, "only on drives %s (%s): give such a drive's folder with --drive if you have it, or "
                            "mark it found:  brodalf-cli drive-found %s <drive>",
-                 r->names, g_cat_path ? sh_word(g_cat_path) : "<database>");
+                 r->wiped ? "marked lost or broken, or found wiped" : "marked lost or broken", r->names, g_cat_path ? sh_word(g_cat_path) : "<database>");
 }
 
 /* A list of drives ("Name (kept in)" joined by "; ") with each drive that
@@ -4647,6 +4657,7 @@ static int failed_test_cb(void *ctx, const bd_media_info *m)
     else if (m->same_disk_roots && m->same_disk_roots[0] &&
              (m->same_disk_all_roots || (f->root && root_in_list(m->same_disk_roots, f->root))))
         why = "same disk as your files, does not count";
+    else if (m->uncounted == 5) why = "looks wiped";
     else if (m->uncounted == 2 || m->uncounted == 3) why = "does not count";
     if (why && f->n < 16) {
         f->why[f->n] = why;
@@ -5669,6 +5680,8 @@ static int print_node(void *ctx, const bd_node_info *n)
         if (n->is_dir) {
             j_int("files", n->files_total);
             j_int("files_available", n->files_available);
+            /* What is in it now is not known: files is as last listed. */
+            if (n->unread) j_bool("could_not_be_opened", 1);
         } else {
             j_int("bytes", n->size);
             j_int("version", n->version_no);
@@ -5676,7 +5689,11 @@ static int print_node(void *ctx, const bd_node_info *n)
             if (n->efs) j_bool("encrypted_by_windows", 1);
             if (n->data_bytes >= 0) j_int("data_bytes", n->data_bytes);
         }
-        if (n->offline_media_label) j_str("plug_in", n->offline_media_label);
+        /* One that looks wiped is none to plug in. */
+        retired_names wn;
+        if (n->offline_media_label)
+            j_str(retired_find(t->cat, n->is_dir ? n->source_id : 0, n->is_dir ? n->rel_path : NULL, n->is_dir ? 0 : n->node_id, &wn) &&
+                          retired_named(&wn, n->offline_media_label) == 2 ? "on_wiped_drive" : "plug_in", n->offline_media_label);
         if (n->left_out) j_bool("left_out", 1);
         same_as sj;
         if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
@@ -5690,7 +5707,12 @@ static int print_node(void *ctx, const bd_node_info *n)
     }
     printf("%s%*s%s%s%s", n->left_out ? " - " : marker(n->state), t->depth * 2, "", shown_name(n->name), n->is_dir ? "/" : "",
            twin_mark(t->keys, n->name));
-    if (n->is_dir) printf("  (%lld of %lld available)", (long long)n->files_available, (long long)n->files_total);
+    if (n->is_dir && n->unread && !n->files_total)
+        printf("  (could not be opened at the last scan: nothing in it is backed up)");
+    else if (n->is_dir && n->unread)
+        printf("  (could not be opened at the last scan; of the %s known from before, %lld available)",
+               count_of(n->files_total, "file", "files"), (long long)n->files_available);
+    else if (n->is_dir) printf("  (%lld of %lld available)", (long long)n->files_available, (long long)n->files_total);
     if (!n->is_dir && n->version_count > 1) printf("  v%d", n->version_no);
     if (!n->is_dir && n->efs) printf("  (encrypted by Windows)");
     if (!n->is_dir && n->data_bytes >= 0) {
@@ -5761,6 +5783,8 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
             sd.root = info->name;
             bd_list_media(cat, same_disk_names_cb, &sd);
             j_bool("copies_on_same_disk_drive", sd.n > 0);
+            bd_unseen us;
+            if (bd_unseen_get(cat, info->source_id, &us) == BD_OK) j_int("folders_not_opened", us.folders);
         }
         J_ARR("children");
         bd_list_children(cat, info->source_id, 0, print_node, &t);
@@ -5770,6 +5794,10 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
     }
     printf("%s  (%s)  %lld of %lld available", info->name, info->path, (long long)info->files_available,
            (long long)info->files_total);
+    bd_unseen us;
+    if (bd_unseen_get(cat, info->source_id, &us) == BD_OK && us.folders)
+        printf(", and %s could not be opened: what is in %s now is not known", count_of(us.folders, "folder", "folders"),
+               us.folders == 1 ? "it" : "them");
     if (info->offline_media_label) printf(", copies on %s", info->offline_media_label);
     printf("\n");
     same_disk_names sd;
@@ -5865,6 +5893,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
                /* As export says it (critique 0.25.0, 41). */
                c->media_lost || c->test_failed ? ""
                : c->same_disk                  ? ", same disk as your files: does not count"
+               : c->uncounted == 5             ? ", drive looks wiped"
                : c->uncounted                  ? ", does not count (drives says why)"
                                                : "",
                c->media_location[0] ? ", kept in " : "", c->media_location,
@@ -7526,7 +7555,8 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
            (long long)(rs->files_offline - rs->files_retired));
     /* Only on drives marked lost or broken, plugged in or not: not "on
      * drives that are not connected" (U29). */
-    if (rs->files_retired) printf("%lld only on drives marked lost or broken, ", (long long)rs->files_retired);
+    const char *gone = bd_drives_wiped(cat) ? "drives marked lost or broken, or found wiped" : "drives marked lost or broken";
+    if (rs->files_retired) printf("%lld only on %s, ", (long long)rs->files_retired, gone);
     printf("%lld never backed up, ", (long long)(rs->files_no_copy - rs->files_no_good_copy));
     /* Backed up, but every copy damaged or missing: not "never backed up" (U71). */
     if (rs->files_no_good_copy) printf("%lld with no good copy left, ", (long long)rs->files_no_good_copy);
@@ -7543,9 +7573,9 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
                " (each is named above)\n", (long long)rs->files_older_damaged, rs->files_older_damaged == 1 ? " came" : "s came",
                rs->files_older_damaged == 1 ? "its" : "their");
     if (rs->files_older_retired)
-        printf("%lld file%s back as an older version: %s newest contents are only on drives marked lost or broken"
+        printf("%lld file%s back as an older version: %s newest contents are only on %s"
                " (each is named above; drive-found if one is back)\n", (long long)rs->files_older_retired,
-               rs->files_older_retired == 1 ? " came" : "s came", rs->files_older_retired == 1 ? "its" : "their");
+               rs->files_older_retired == 1 ? " came" : "s came", rs->files_older_retired == 1 ? "its" : "their", gone);
     if (rs->files_before_burst)
         /* Not their latest backed-up contents: those came from an earlier
          * burst of the same change (U111). */
@@ -14047,8 +14077,8 @@ static int run(int argc, char **argv)
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)
                 printf("%lld of them %s back only as an older version (%s newest contents were never backed up, have no\n"
-                       "good copy left, or are only on drives marked lost or broken)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
-                       counts.files_older == 1 ? "its" : "their");
+                       "good copy left, or are only on drives marked lost or broken%s)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
+                       counts.files_older == 1 ? "its" : "their", bd_drives_wiped(cat) ? ", or found wiped" : "");
             if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             retired_names rn;
             char rw[1400];

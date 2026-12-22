@@ -72,15 +72,25 @@ static bd_node_state folder_state(int64_t total, int64_t available, int64_t with
     return BD_STATE_NO_COPY;
 }
 
+/* A folder the last scan could not list: what is in it now is not known,
+ * so it is never "available" whole. */
+static bd_node_state unlisted_state(bd_node_state st, int64_t total)
+{
+    return st != BD_STATE_AVAILABLE ? st : total ? BD_STATE_PARTIAL : BD_STATE_NO_COPY;
+}
+/* ... folder ?2 of root ?1. */
+#define UNLISTED "EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=?1 AND f.rel_path=?2)"
+
 /* The good copies of the current version of a node n, on drives that count. */
 #define CUR_COPY \
     "(EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_USABLE("c") \
     " AND " ON_DRIVE("c") ") AND NOT " BD_SQL_UNREAD("n") ")"
 
 /* SQL: drive m is one to name where copies are: it is not marked lost or
- * broken, or it is plugged in now (a restore reads from it then). */
+ * broken and does not look wiped, or it is plugged in now (a restore reads
+ * from it then). */
 #define NAMED_DRIVE \
-    "(m.retired_ms IS NULL OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=m.id))"
+    "(NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone) OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=m.id))"
 
 /* Drives and extra places holding a good copy of the current version of a
  * file under a folder (?2 its path, "" for the whole source ?1), counting
@@ -156,9 +166,12 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " RESTORE_NOW "),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " ANY_COPY "),"
-                           " (SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
+                           " COALESCE((SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
                            "   JOIN media m ON m.id=c.media_id WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 LIMIT 1),"
+                           "   AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " LIMIT 1),"
+                           "  (SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
+                           "   JOIN media m ON m.id=c.media_id WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0"
+                           "   AND c.state='ok' AND m.secondary=0 LIMIT 1)),"
                            " (SELECT COALESCE(SUM(n.size),0) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
                            " s.active, EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id),"
                            " COALESCE(s.last_scan_ms,0),"
@@ -222,7 +235,14 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            " COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0),"
                            " (SELECT COUNT(*) FROM versions WHERE node_id=n.id),"
                            " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
+                           /* The drive to plug in: one marked lost, or wiped, only when
+                            * no other holds any of it. */
                            " COALESCE((SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
+                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " LIMIT 1),"
+                           "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
+                           "   WHERE v.node_id=n.id AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE
+                           "   ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1),"
+                           "  (SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
                            "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.secondary=0 LIMIT 1),"
                            "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
                            "   WHERE v.node_id=n.id AND c.state='ok' AND m.secondary=0 ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1)),"
@@ -266,9 +286,12 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(" RESTORE_NOW "),0), COALESCE(SUM(" ANY_COPY "),0),"
                            " COALESCE(SUM(" CUR_COPY "),0),"
-                           " (SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
+                           " COALESCE((SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
                            "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1),"
+                           "   AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1),"
+                           "  (SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
+                           "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
+                           "   AND c.state='ok' AND m.secondary=0 AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1)),"
                            " COALESCE(SUM(" OLDER_ONLY "),0), COALESCE(SUM(" PLACE_ONLY "),0)"
                            " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
                            " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'",
@@ -340,6 +363,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
             info.files_older_only = older;
             info.state = deleted ? BD_STATE_DELETED
                                  : folder_state(info.files_total, info.files_available - older, with_copy, older, place_only);
+            if (info.unread) info.state = unlisted_state(info.state, info.files_total);
             if (info.state == BD_STATE_OFFLINE) info.offline_media_label = label_copy;
             drives_under(dq, source_id, info.rel_path, deleted, &all, &plugged);
             info.copies_on = all ? all : "";
@@ -584,7 +608,8 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.label, COALESCE(m.lost_why,'broken') FROM media m WHERE m.retired_ms IS NOT NULL"
+                           "SELECT m.label, CASE WHEN m.retired_ms IS NULL THEN 'wiped' ELSE COALESCE(m.lost_why,'broken') END FROM media m"
+                           " WHERE EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " AND EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
                            "   WHERE c.media_id=m.id AND c.state='ok' AND n.is_dir=0"
@@ -603,6 +628,18 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
     sqlite3_finalize(q);
     free(prefix);
     return BD_OK;
+}
+
+int bd_drives_wiped(bd_catalog *cat)
+{
+    sqlite3_stmt *q;
+    int n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM temp.drive_now dn JOIN media m ON m.id=dn.media_id WHERE dn.gone AND m.retired_ms IS NULL",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int(q, 0);
+    sqlite3_finalize(q);
+    return n;
 }
 
 bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *ctx)
@@ -1354,7 +1391,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
                            "   JOIN media m ON m.id=c.media_id"
                            "   WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0 AND c.state='ok' AND " NAMED_DRIVE
                            "   AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY 1)),"
-                           " COALESCE(SUM(" OLDER_ONLY "),0), COALESCE(SUM(" PLACE_ONLY "),0)"
+                           " COALESCE(SUM(" OLDER_ONLY "),0), COALESCE(SUM(" PLACE_ONLY "),0), " UNLISTED
                            " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
                            " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'",
                            -1, &dir, NULL) != SQLITE_OK) {
@@ -1417,6 +1454,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
                                      : folder_state(sqlite3_column_int64(dir, 0), sqlite3_column_int64(dir, 1),
                                                     sqlite3_column_int64(dir, 2), sqlite3_column_int64(dir, 4),
                                                     sqlite3_column_int64(dir, 5));
+                if (!deleted && sqlite3_column_int(dir, 6)) info.state = unlisted_state(info.state, sqlite3_column_int64(dir, 0));
                 where = bd_strdup(sqlite3_column_text(dir, 3) ? (const char *)sqlite3_column_text(dir, 3) : "");
             }
         }
@@ -1458,7 +1496,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, COALESCE(v.size, n.size), n.last_seen_ms,"
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id"
-                           "   WHERE c.version_id=v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
+                           "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label)),"
                            " EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id"
                            "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") "),"
                            " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") "),"
@@ -1466,12 +1504,12 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
                            /* An older version where the last one has no copy (U163). */
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM versions ov"
                            "   JOIN copies c ON c.version_id=ov.id JOIN media m ON m.id=c.media_id"
-                           "   WHERE ov.node_id=n.id AND ov.id IS NOT v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
+                           "   WHERE ov.node_id=n.id AND ov.id IS NOT v.id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label)),"
                            " n.left_out,"
                            /* Those of the drives plugged in now, by name (U90). */
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id"
                            "   JOIN temp.connected k ON k.media_id=m.id"
-                           "   WHERE c.version_id=v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
+                           "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label)),"
                            " EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id)"
                            "  AND NOT EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id"
                            "   AND c.state='ok')"

@@ -1,0 +1,153 @@
+$ brodalf-cli new C:\Users\Anna\My backups.brodalf C:\Users\Anna\Documents C:\Users\Anna\Pictures C:\Users\Anna\Videos
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+will back up C:\Users\Anna\Videos
+created C:\Users\Anna\My backups.brodalf (database f9860f5f-78ad-4c98-aefc-b5de18d00e93)
+scan it next:  brodalf-cli scan "C:\Users\Anna\My backups.brodalf"
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Z:\ Blue WD --location Office shelf
+set up Z:\ as "Blue WD"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Z:\ write
+[exit 0]
+
+
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1500 960 got (40, 20, 1540, 980)
+
+===== prep ()
+snap a1 (597, 322, 967, 616)
+<a1> [#32770] 'BRODALF'
+    Button 'OK'
+ UIA Image:'MainInstructionIcon' | Text:'Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open them and read every file name in your backup roots and the drives that hold them.\n\n2 such copies:\n    Blue WD: 2 copies\n\nRemoving them is up to you; BRODALF leaves them be.' | Button:'OK' | Button:'Close'
+
+===== lockscan ()
+snap b2-tab (38, 18, 1542, 982)
+t 0 tops ['Enter the passphrase']
+snap b3-0 (722, 408, 1197, 624)
+<b3-0> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+shot b3-0-screen
+t 1 tops ['Enter the passphrase']
+snap b3-1 (722, 408, 1197, 624)
+<b3-1> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+t 2 tops ['Enter the passphrase']
+snap b3-2 (722, 408, 1197, 624)
+<b3-2> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+t 3 tops ['Enter the passphrase']
+snap b3-3 (722, 408, 1197, 624)
+<b3-3> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+shot b3-3-screen
+t 4 tops ['Enter the passphrase']
+snap b3-4 (722, 408, 1197, 624)
+<b3-4> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+t 5 tops ['Enter the passphrase']
+snap b3-5 (722, 408, 1197, 624)
+<b3-5> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+shot b4-screen
+snap b6-main (38, 18, 1542, 982)
+8:58:36 PM   Scan done: 3,143 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+8:58:44 PM   Passphrase set.
+8:58:44 PM   Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open them and read every file name in your backup roots and the drives that hold them. 2 such copies: Blue WD: 2 copies. Removing them is up to you; BRODALF leaves them be.
+8:58:49 PM   There is no recovery key yet: if the passphrase is forgotten, your encrypted copies can never be read. File > Save a recovery sheet to print... makes one.
+8:58:53 PM   C:\Users\Anna\Documents\Tax & accounts is encrypted on every drive and extra place from now on (1 file, 50 KB).
+8:58:56 PM   Starred C:\Users\Anna\Pictures\Summer 2024. Add an extra place on the Starred files and extra places tab to give it a second, secondary copy there.
+8:58:59 PM   Passphrase forgotten. BRODALF will ask for it again when it needs it.
+8:59:01 PM   Scanning C:\Users\Anna\Documents
+8:59:01 PM   Scanning C:\Users\Anna\Pictures
+8:59:01 PM   Scanning C:\Users\Anna\Videos
+8:59:11 PM   Scan done: 3,144 files. Since the last scan: 1 new, 0 changed, 0 moved or renamed, 0 deleted; 4.9 KB read. The database could not be saved, so this is not saved yet: Enter the passphrase to save the encrypted database.
+
+STOP menu grey? [True]
+snap b7-close (722, 408, 1197, 624)
+<b7-close> [#32770] 'Enter the passphrase'
+    Static 'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | Edit:'The database file is encrypted. Enter the passphrase to save what was done. There is no recovery key: only the passphrase opens the encrypted copies.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+shot b7-screen
+alive False
+$ brodalf-cli status C:\Users\Anna\My backups.brodalf
+Blue WD (kept in Office shelf)  [plugged in at Z:\]
+  up to date:    3141 files (73 MB)
+  changed since: 1 file (2.9 KB) has only an older version here
+  not on it:     2 files (5.8 KB)
+  also holds:    1 deleted file, 1 older version (2 KB)
+  last backup:   2026-12-22 20:58: 3143 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-22 20:58
+  database:      2 copies of the database (876 KB; the newest 474 KB)
+                 one more at each backup; none is ever removed, so they add up
+                 2 of them are not encrypted: anyone with this drive can open them and read every file name in them
+  not read back: 3143 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++++++++++++++++++.]  99%  3141 of 3144 files, 73 MB of 73 MB, on "Blue WD"; 3141 written, not read back yet
+backup 2: [....................]   0%  0 of 3144 files, 0 bytes of 73 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+===== blank ()
+windows: [('Enter the passphrase', '#32770'), ('BRODALF', 'BrodalfMain')]
+asked 1500 960 got (40, 20, 1540, 980)
+TAB ORDER [('SysListView32', ''), ('SysListView32', ''), ('Edit', '8:59:31 PM   Database ope'), ('Button', '&Scan now'), ('Button', '&Back up...'), ('Button', '&Check drive...'), ('Button', '&Restore...'), ('Button', '&Drives...'), ('Button', 'Settin&gs...'), ('Button', 'Files at ris&k (3,156)...'), ('SysTabControl32', ''), ('Button', 'Add backup root...'), ('Button', 'Star it'), ('Button', 'Encrypt it...'), ('Button', 'What to leave out...'), ('Button', 'More ▾'), ('Edit', 'C:\\Users\\Anna\\Documents'), ('Edit', ''), ('SysTreeView32', ''), ('SysListView32', ''), ('SysListView32', ''), ('Edit', '8:59:31 PM   Database ope'), ('Button', '&Scan now'), ('Button', '&Back up...')]
+visible buttons ['&Scan now', '&Back up...', '&Check drive...', '&Restore...', '&Drives...', 'Settin&gs...', 'Files at ris&k (3,156)...', 'Back up to Blue WD', 'Review it...', 'Add backup root...', 'Star it', 'Encrypt it...', 'What to leave out...', 'More ▾', 'Hide the log']
+snap c1-tab4 (38, 18, 1542, 982)
+snap c1-tab5 (38, 18, 1542, 982)
+snap c1-tab2 (38, 18, 1542, 982)
+TAB ORDER IN JOB [('Button', 'Files at ris&k (3,156)...'), ('SysTabControl32', ''), ('Edit', 'C:\\Users\\Anna\\Documents'), ('Edit', ''), ('SysTreeView32', ''), ('SysListView32', ''), ('SysListView32', ''), ('Edit', '8:59:31 PM   Database ope'), ('Button', '&Scan now'), ('Button', '&Back up...'), ('Button', '&Check drive...'), ('Button', '&Restore...'), ('Button', '&Drives...'), ('Button', 'Settin&gs...'), ('Button', 'Files at ris&k (3,156)...'), ('SysTabControl32', '')]
+snap c2 (38, 18, 1542, 982)
+snap c3-tab4 (38, 18, 1542, 982)
+snap c3 (38, 18, 1542, 982)
+shot c4-explorer
+
+===== smallset ()
+scale 3 -> 1 dpi 96 mon 168
+windows: [('Enter the passphrase', '#32770'), ('BRODALF', 'BrodalfMain')]
+set dialog (258, 0, 1662, 1099) work (0, 0, 1920, 996) style sizable False
+    OK (1314, 1012, 1464, 1065)
+    Cancel (1476, 1012, 1626, 1065)
+shot d-set
+risk dialog (318, 0, 1602, 1302) work (0, 0, 1920, 996) style sizable False
+    Close (1416, 1215, 1566, 1268)
+shot d-risk
+del dialog (228, 0, 1692, 1122) work (0, 0, 1920, 996) style sizable False
+    Close (1506, 1027, 1656, 1080)
+shot d-del
+legend dialog (243, -7, 1677, 1370) work (0, 0, 1920, 996) style sizable False
+    Close (1491, 1283, 1641, 1336)
+shot d-legend
+scale 0 -> 1 dpi 96 mon 96

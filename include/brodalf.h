@@ -2070,6 +2070,7 @@ typedef struct {
     bd_node_state state;     /* AVAILABLE, PARTIAL, AVAILABLE_OLDER, OFFLINE, PLACE_ONLY or NO_COPY, as for folders */
     int64_t files_total;     /* live files in the source */
     int64_t files_available;
+    int64_t files_older_only; /* of files_available, those only an older version of is on a plugged-in drive (W8) */
     const char *offline_media_label; /* OFFLINE: a drive to plug in */
     int64_t bytes_total;     /* size of the current version of every live file */
     int active;              /* 0: no longer backed up (bd_source_set_active) */
@@ -2111,6 +2112,8 @@ typedef struct {
     int version_count;
     int64_t files_total;     /* folders only: live files inside, at any depth */
     int64_t files_available; /* folders only */
+    int64_t files_older_only; /* folders only: of files_available, those only an older version of is on a plugged-in drive
+                                 (critique 0.25.0, W8) */
     const char *offline_media_label; /* OFFLINE files: a drive to plug in */
     int64_t mtime_ns;        /* files: the current version's time; folders: as last scanned; 0 if not known */
     /* Where its copies are, so a database opened on a PC without the files
@@ -2795,6 +2798,10 @@ typedef struct {
     /* Of deleted_kept and deleted_short: files not deleted but left out by
      * a skip rule, still in their folders (critique 0.25.0, 39). */
     int64_t left_out_kept, left_out_short;
+    /* Of files_no_copy, those changed since their last backup: no good copy
+     * of the current version, but an older version has one, so they are not
+     * files with "no copy" at all (critique 0.25.0, W7). */
+    int64_t files_older_only;
 } bd_risk_stats;
 
 typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);

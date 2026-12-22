@@ -4117,6 +4117,27 @@ static int media_file_relabel(bd_catalog *cat, int64_t media_id)
     return rc;
 }
 
+/* A backup drive (not an extra place, which keeps no such space) whose free
+ * space is no more than what is kept free on it for the database's copies:
+ * nothing fits on it, as a backup to it finds. */
+static int app_no_room(bd_catalog *cat, int64_t media_id)
+{
+    int secondary = 1;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT secondary FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) secondary = sqlite3_column_int(q, 0) != 0;
+        sqlite3_finalize(q);
+    }
+    if (secondary) return 0;
+    char *root = bd_connected_root(cat, media_id);
+    int64_t total = 0, freeb = -1;
+    if (!root || bd_disk_space(root, &total, &freeb) != 0) freeb = -1;
+    free(root);
+    int64_t keep = freeb >= 0 ? bd_media_keep_free(cat, media_id) : 0;
+    return keep > 0 && freeb <= keep; /* as a backup finds it (backup_dest.no_room) */
+}
+
 bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
 {
     /* Named in "<catalog file>.job" from before the save until the copy
@@ -4125,6 +4146,10 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
      * drive's copy of the database is behind (critique 0.23.0, U36,
      * U206). The id is the drive's, negative: no job row has one. */
     int64_t mark = -media_id;
+    /* A drive where nothing fits gets the database's copy, which the space
+     * kept free on it is for, but not BRODALF's program: told before the
+     * copy takes some of that space (critique 0.25.0, W12). */
+    cat->app_no_room = app_no_room(cat, media_id);
     bd_jobs_running_add(cat, mark, "database copy", media_id, NULL, bd_now_ms());
     /* What the copies put on the drives were is no change to save as a
      * new revision of its own: it goes with the next save. */
@@ -4181,6 +4206,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
         if (ls == BD_OK && bd_checksum_list_to_media(cat, media_id, name[0] ? name : NULL) != BD_OK)
             bd_applog("%s", bd_catalog_error(cat));
         if (bd_app_to_media(cat, media_id) != BD_OK) bd_applog("%s", bd_catalog_error(cat));
+        cat->app_no_room = 0;
         /* Its name now, in its ID file too (U74). */
         media_file_relabel(cat, media_id);
         memcpy(cat->err, keep, sizeof(keep));

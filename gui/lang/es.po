@@ -8879,33 +8879,6 @@ msgstr ""
 "Hacer la copia de seguridad igualmente\n"
 "Solo se guarda la base de datos en la unidad."
 
-#: gui/main.c:14857
-#, c-format
-msgid ""
-"%ls is full: %lld file (%ls) did not fit. It waits for another drive.\n"
-"\n"
-"Back up to %ls now?"
-msgid_plural ""
-"%ls is full: %lld files (%ls) did not fit. They wait for another drive.\n"
-"\n"
-"Back up to %ls now?"
-msgstr[0] ""
-"%ls está llena: %lld archivo (%ls) no cabía. Espera a otra unidad.\n"
-"\n"
-"¿Hacer la copia de seguridad en %ls ahora?"
-msgstr[1] ""
-"%ls está llena: %lld archivos (%ls) no cabían. Esperan a otra unidad.\n"
-"\n"
-"¿Hacer la copia de seguridad en %ls ahora?"
-
-#: gui/main.c:14873
-#, c-format
-msgid "%ls is full: %lld file (%ls) did not fit. It waits for another drive."
-msgid_plural ""
-"%ls is full: %lld files (%ls) did not fit. They wait for another drive."
-msgstr[0] "%ls está llena: %lld archivo (%ls) no cabía. Espera a otra unidad."
-msgstr[1] "%ls está llena: %lld archivos (%ls) no cabían. Esperan a otra unidad."
-
 #: gui/main.c:14877
 msgid ""
 "Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing."
@@ -15194,6 +15167,161 @@ msgid "%ls file has no copy yet"
 msgid_plural "%ls files have no copy yet"
 msgstr[0] "%ls archivo aún no tiene copia"
 msgstr[1] "%ls archivos aún no tienen copia"
+
+#: gui/main.c
+#, c-format
+msgid "%ls file has no copy of its current version yet"
+msgid_plural "%ls files have no copy of their current version yet"
+msgstr[0] "%ls archivo aún no tiene copia de su versión actual"
+msgstr[1] "%ls archivos aún no tienen copia de su versión actual"
+
+#: gui/main.c
+#, c-format
+msgid ", and %lld of them has no copy of its current version"
+msgid_plural ", and %lld of them have no copy of their current version"
+msgstr[0] ", y %lld de ellos no tiene copia de su versión actual"
+msgstr[1] ", y %lld de ellos no tienen copia de su versión actual"
+
+#: gui/main.c
+#, c-format
+msgid " (%lld of those has no copy anywhere)"
+msgid_plural " (%lld of those have no copy anywhere)"
+msgstr[0] " (%lld de ellos no tiene ninguna copia)"
+msgstr[1] " (%lld de ellos no tienen ninguna copia)"
+
+#: gui/main.c
+#, c-format
+msgid "%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."
+msgstr "%ls es demasiado pequeña: no cabe nada en ella después del espacio que BRODALF deja libre en cada unidad."
+
+#: gui/main.c
+#, c-format
+msgid "%ls is full: %lld file (%ls) did not fit."
+msgid_plural "%ls is full: %lld files (%ls) did not fit."
+msgstr[0] "%ls está llena: %lld archivo (%ls) no cabía."
+msgstr[1] "%ls está llena: %lld archivos (%ls) no cabían."
+
+#: gui/main.c
+#, c-format
+msgid " %lld file still short of the copies you want waits for another drive."
+msgid_plural " %lld files still short of the copies you want wait for another drive."
+msgstr[0] " %lld archivo al que aún le faltan las copias que quieres espera a otra unidad."
+msgstr[1] " %lld archivos a los que aún les faltan las copias que quieres esperan a otra unidad."
+
+#: gui/main.c
+#, c-format
+msgid "%ls\n\nBack up to %ls now?"
+msgstr "%ls\n\n¿Hacer ahora la copia de seguridad en %ls?"
+
+#: gui/main.c
+#, c-format
+msgid "Nothing fits on this drive: %ls No file waits for it: the %lld file to copy already has the copies you want, or a copy here would not count."
+msgid_plural "Nothing fits on this drive: %ls No file waits for it: the %lld files to copy already have the copies you want, or a copy here would not count."
+msgstr[0] "En esta unidad no cabe nada: %ls Ningún archivo la espera: el %lld archivo por copiar ya tiene las copias que quieres, o una copia aquí no contaría."
+msgstr[1] "En esta unidad no cabe nada: %ls Ningún archivo la espera: los %lld archivos por copiar ya tienen las copias que quieres, o una copia aquí no contaría."
+
+#: gui/main.c
+#, c-format
+msgid "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want waits for another drive; the others already have them."
+msgid_plural "Nothing fits on this drive: %ls Of the %lld files to copy, %lld still short of the copies you want wait for another drive; the others already have them."
+msgstr[0] "En esta unidad no cabe nada: %ls De los %lld archivos por copiar, %lld al que aún le faltan copias espera a otra unidad; los demás ya las tienen."
+msgstr[1] "En esta unidad no cabe nada: %ls De los %lld archivos por copiar, %lld a los que aún les faltan copias esperan a otra unidad; los demás ya las tienen."
+
+#: gui/main.c
+#, c-format
+msgid "%ls of %ls on a plugged-in drive (%ls of them only as an older version)"
+msgid_plural "%ls of %ls on a plugged-in drive (%ls of them only as older versions)"
+msgstr[0] "%ls de %ls en una unidad conectada (%ls de ellos solo como versión anterior)"
+msgstr[1] "%ls de %ls en una unidad conectada (%ls de ellos solo como versiones anteriores)"
+
+#: gui/main.c
+msgid "Only older versions"
+msgstr "Solo versiones anteriores"
+
+#: gui/main.c
+#, c-format
+msgid "%ls file changed since its backup: only an older version of it is on a plugged-in drive"
+msgid_plural "%ls files changed since their backup: only older versions of them are on a plugged-in drive"
+msgstr[0] "%ls archivo cambió desde su copia de seguridad: solo una versión anterior está en una unidad conectada"
+msgstr[1] "%ls archivos cambiaron desde su copia de seguridad: solo versiones anteriores están en una unidad conectada"
+
+#: gui/main.c
+msgid "Read back the test data"
+msgstr "Releer los datos de prueba"
+
+#: gui/main.c
+#, c-format
+msgid "The test data on %ls waits to be read back. Read it back to finish the drive test; then the drive can be backed up to."
+msgstr "Los datos de prueba de %ls esperan a releerse. Reléelos para terminar la prueba de la unidad; después podrás hacer copias de seguridad en ella."
+
+#: gui/main.c
+#, c-format
+msgid "Same disk as %ls. Plugged in at %ls"
+msgstr "Mismo disco que %ls. Conectada en %ls"
+
+#: gui/main.c
+#, c-format
+msgid "%lld file did not fit and still lacks the copies you want: it waits for another drive."
+msgid_plural "%lld files did not fit and still lack the copies you want: they wait for another drive."
+msgstr[0] "%lld archivo no cabía y aún le faltan las copias que quieres: espera a otra unidad."
+msgstr[1] "%lld archivos no cabían y aún les faltan las copias que quieres: esperan a otra unidad."
+
+#: gui/main.c
+#, c-format
+msgid "%lld file did not fit and still lacks the copies you want."
+msgid_plural "%lld files did not fit and still lack the copies you want."
+msgstr[0] "%lld archivo no cabía y aún le faltan las copias que quieres."
+msgstr[1] "%lld archivos no cabían y aún les faltan las copias que quieres."
+
+#: gui/main.c
+#, c-format
+msgid "Backup finished: %lld file did not fit and still lacks the copies you want."
+msgid_plural "Backup finished: %lld files did not fit and still lack the copies you want."
+msgstr[0] "Copia de seguridad terminada: %lld archivo no cabía y aún le faltan las copias que quieres."
+msgstr[1] "Copia de seguridad terminada: %lld archivos no cabían y aún les faltan las copias que quieres."
+
+#: gui/main.c
+#, c-format
+msgid "Backup finished with %lld problem. %ls"
+msgid_plural "Backup finished with %lld problems. %ls"
+msgstr[0] "Copia de seguridad terminada con %lld problema. %ls"
+msgstr[1] "Copia de seguridad terminada con %lld problemas. %ls"
+
+#: gui/main.c
+msgid "Over its limit"
+msgstr "Por encima de su límite"
+
+#: gui/main.c
+msgid "Save the file list inside a backup root?"
+msgstr "¿Guardar la lista de archivos dentro de una carpeta de origen?"
+
+#: gui/main.c
+msgid "The folder you chose is in a backup root, so the next backup copies the list to your drives. It names every file in your backup roots in plain text, those in folders you chose to encrypt too."
+msgstr "La carpeta que elegiste está en una carpeta de origen, así que la próxima copia de seguridad copiará la lista a tus unidades. Nombra cada archivo de tus carpetas de origen sin cifrar, también los de las carpetas que elegiste cifrar."
+
+#: gui/main.c
+msgid "Save it there anyway"
+msgstr "Guardarla ahí de todos modos"
+
+#: gui/main.c
+msgid "BRODALF's log on this PC still names your files in plain text: encrypting the database file does not change the log."
+msgstr "El registro de BRODALF en este PC sigue nombrando tus archivos sin cifrar: cifrar el archivo de la base de datos no cambia el registro."
+
+#: gui/main.c
+#, c-format
+msgid "Forget %d deleted file?\n\nIt was never backed up, so there is no copy of it. BRODALF stops tracking it. This cannot be undone."
+msgid_plural "Forget %d deleted files?\n\nThey were never backed up, so there are no copies of them. BRODALF stops tracking them. This cannot be undone."
+msgstr[0] "¿Olvidar %d archivo eliminado?\n\nNunca se copió, así que no hay ninguna copia de él. BRODALF deja de seguirlo. Esto no se puede deshacer."
+msgstr[1] "¿Olvidar %d archivos eliminados?\n\nNunca se copiaron, así que no hay ninguna copia de ellos. BRODALF deja de seguirlos. Esto no se puede deshacer."
+
+#: gui/main.c
+#, c-format
+msgid " It was restored beside another file already there, as \"%ls\"."
+msgstr " Se restauró junto a otro archivo que ya estaba ahí, como \"%ls\"."
+
+#: gui/main.c
+msgid "Backup done: the drive was already up to date, so nothing needed copying."
+msgstr "Copia de seguridad terminada: la unidad ya estaba al día, así que no hacía falta copiar nada."
 
 #: gui/main.c:27245
 #, c-format

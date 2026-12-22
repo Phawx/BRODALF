@@ -256,6 +256,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_still_missing PRIVATE brodalf_core)
     target_include_directories(test_still_missing PRIVATE src)
     add_test(NAME still_missing COMMAND test_still_missing)
+    # The counts the window app's words come from: files with only an older
+    # version on a drive (critique 0.25.0, W7, W8).
+    add_executable(test_gui_counts_025l4 tests/test_gui_counts_025l4.c)
+    target_link_libraries(test_gui_counts_025l4 PRIVATE brodalf_core)
+    target_include_directories(test_gui_counts_025l4 PRIVATE src)
+    add_test(NAME gui_counts_025l4 COMMAND test_gui_counts_025l4)
     # The database's saves and its copies and lists on the drives.
     add_executable(test_catalog_saves tests/test_catalog_saves.c)
     target_link_libraries(test_catalog_saves PRIVATE brodalf_core)
@@ -611,6 +617,14 @@ if(BRODALF_BUILD_TESTS)
             # drive on the same disk as another drive (W5).
             add_test(NAME gui_text_025f
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025f.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # Helper l4 of the 0.25.0 critique's Low findings: the window
+            # app's states and counts (W7-W10, W12-W19, W22), and a drive
+            # where nothing fits gets no copy of BRODALF's program (W12).
+            add_test(NAME gui_text_025l4
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l4.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME cli_fixes_025l4
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l4.py
+                             $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l4)
         endif()
         # A disk that does not confirm the catalog's save (a folder flush
         # that fails, by tests/no_dir_flush.c): what the command line says

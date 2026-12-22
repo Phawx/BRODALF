@@ -2268,6 +2268,43 @@ bd_status bd_catalog_copy_saved_time(const char *path, int64_t *saved_ms)
     return s;
 }
 
+bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *nroots, int64_t *files)
+{
+    if (cap) roots[0] = '\0';
+    if (nroots) *nroots = 0;
+    if (files) *files = 0;
+    bd_catalog *tmp = calloc(1, sizeof(*tmp)); /* no key: an encrypted copy is not read */
+    if (!tmp) return BD_ERR_NOMEM;
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(tmp, path, &db, &image);
+    free(tmp);
+    if (s != BD_OK) return s;
+    sqlite3_stmt *q = NULL;
+    size_t len = 0;
+    int n = 0;
+    if (sqlite3_prepare_v2(db, "SELECT name FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK) s = BD_ERR_FORMAT;
+    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+        const char *name = sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "";
+        if (n < 4 && len < cap) {
+            int k = snprintf(roots + len, cap - len, "%s%s", n ? ", " : "", name);
+            if (k > 0) len += (size_t)k;
+        } else if (n == 4 && len < cap) {
+            snprintf(roots + len, cap - len, ", ...");
+        }
+        n++;
+    }
+    sqlite3_finalize(q);
+    if (nroots) *nroots = n;
+    if (s == BD_OK && files && sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted=0", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) *files = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
+    sqlite3_close(db);
+    image_free(&image);
+    return s;
+}
+
 /* bd_catalog_copy_line for a copy open as db. */
 static int copy_db_line(bd_catalog *cat, sqlite3 *db, int64_t *revision, int64_t *saved_ms)
 {

@@ -193,6 +193,12 @@ bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t
  * key), BD_ERR_FORMAT when it is damaged or does not say. */
 bd_status bd_catalog_copy_saved_time(const char *path, int64_t *saved_ms);
 
+/* What the plain catalog copy at path is of, to tell two databases apart by
+ * more than an ID: its backup roots' names (the first four, by commas; how
+ * many in *nroots) and how many files it has. As bd_catalog_copy_saved_time
+ * for one that is encrypted or damaged. */
+bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *nroots, int64_t *files);
+
 /* The drive ID file (BRODALF.media) beside the database copy at copy_path:
  * the database id it is for (catalog_id holds 37) and the drive's label.
  * BD_ERR_NOT_FOUND when there is none (an extra place) or it cannot be

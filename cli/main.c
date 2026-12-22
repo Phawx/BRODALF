@@ -6674,11 +6674,22 @@ static int copies_cb(void *ctx, const bd_catalog_copy_info *c)
         j_int("revision", c->revision);
         j_int("saved_ms", known ? ms : c->saved_ms);
         j_bool("saved_ms_is_file_date", !known);
+        char roots[600];
+        int64_t files = 0;
+        if (bd_catalog_copy_about(c->path, roots, sizeof(roots), NULL, &files) == BD_OK) {
+            j_str("roots", roots);
+            j_int("files", files);
+        }
         J_END();
     } else {
         char when[64];
         fprintf(msg_out(), "  database %s: revision %lld, %s (%s)\n", c->catalog_id, (long long)c->revision,
                 copy_when(c->path, c->saved_ms, when, sizeof(when)), c->path);
+        /* Whose it is, by more than its ID (critique 0.26.0, 96). */
+        char roots[600];
+        int64_t files = 0;
+        if (bd_catalog_copy_about(c->path, roots, sizeof(roots), NULL, &files) == BD_OK && roots[0])
+            fprintf(msg_out(), "    %lld file%s in %s\n", (long long)files, PL(files), roots);
     }
     /* Its older copies too, to fall back on. */
     add_try(f, c);

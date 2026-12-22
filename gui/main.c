@@ -3751,7 +3751,8 @@ static wchar_t g_open_note[900];     /* what opening the database finished (bd_c
  * once the scan after opening it is done, what changed since that copy. */
 static wchar_t g_recovered_from[MAX_PATH * 2 + 300];
 static int g_recover_scan;
-static wchar_t g_recovered_note[1200];
+static int64_t g_recovered_saved; /* when the copy it came from was saved */
+static wchar_t g_recovered_note[2600];
 static void cut_warning(void);
 static void shadow_left_warning(void);
 static void later_warnings(void);
@@ -15383,7 +15384,7 @@ static void disk_ignore(const wchar_t *serial)
     RegCloseKey(k);
 }
 
-static int recover_copy(const char *path);
+static int recover_copy(const char *path, int exact);
 
 /* Drive letters seen locked by BitLocker. When BRODALF is switched back
  * to (from Explorer, where one was unlocked, say), those unlocked since
@@ -15723,7 +15724,7 @@ static int offer_other_database(const wchar_t *root, const char *root8)
     tc.nDefaultButton = 670;
     int pressed = 672;
     if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL))) {
-        if (pressed == 670) recover_copy(o.path);
+        if (pressed == 670) recover_copy(o.path, 0);
         else if (pressed == 671) add_disk_at(xstrdup(root8));
     }
     free(o.path);
@@ -15991,7 +15992,7 @@ static int offer_drive_database(int64_t id)
         tc.pButtons = b;
         tc.nDefaultButton = 4201;
         int pressed = 4201;
-        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path);
+        if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4200 && dc.path) recovered = recover_copy(dc.path, 1);
     } else {
         swprintf(content, 2000, T(L"%ls holds two different copies of version %lld of this database: two copies of it were used "
                                 L"separately, for example one on this PC and one recovered or carried elsewhere. Each holds backups "
@@ -22727,6 +22728,49 @@ static int gone_no_copy_cb(void *ctx, const bd_deleted_info *d)
     return 0;
 }
 
+static void later_files_words(wchar_t *out, size_t cap);
+
+/* One more sentence for the note on the database recovered. */
+static void note_more(const wchar_t *more)
+{
+    size_t n = wcslen(g_recovered_note), cap = COUNT_OF(g_recovered_note);
+    if (more[0] && n + wcslen(more) + 2 < cap) swprintf(g_recovered_note + n, cap - n, L" %ls", more);
+}
+
+/* The drives not plugged in, which may hold a newer copy of the database
+ * than the one recovered (critique 0.26.0, 93), as the command line says
+ * it. */
+typedef struct { wchar_t names[700]; int n; } newer_away;
+
+static int newer_away_cb(void *ctx, const bd_media_info *m)
+{
+    newer_away *a = ctx;
+    if (strcmp(m->kind, "drive") != 0 || m->secondary || m->lost_ms || m->connected) return 0;
+    size_t len = wcslen(a->names);
+    wchar_t *w = widen(m->label);
+    if (a->n < 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L"%ls%ls", a->n ? L", " : L"", w ? w : L"?");
+    else if (a->n == 5) swprintf(a->names + len, COUNT_OF(a->names) - len, L", ...");
+    free(w);
+    a->n++;
+    return 0;
+}
+
+static void away_newer_words(wchar_t *out, size_t cap)
+{
+    newer_away a;
+    memset(&a, 0, sizeof(a));
+    out[0] = 0;
+    if (bd_list_media(g_cat, newer_away_cb, &a) != BD_OK || !a.n) return;
+    wchar_t when[64];
+    format_time_ms(g_recovered_saved, when, 64);
+    swprintf(out, cap,
+             TN(a.n, L"Not looked at, as it is not plugged in: %ls. If it was backed up after %ls, it holds a newer copy of the "
+                     L"database: plug it in and recover from it instead.",
+                L"Not looked at, as they are not plugged in: %ls. If one was backed up after %ls, it holds a newer copy of the "
+                L"database: plug it in and recover from it instead."),
+             a.names, when);
+}
+
 static void after_scan(job *j)
 {
     if (g_recover_scan && j->after_open && j->status == BD_OK) {
@@ -22737,10 +22781,25 @@ static void after_scan(job *j)
         swprintf(n_new, 64, TN(j->scan_new, L"%lld new file", L"%lld new files"), (long long)j->scan_new);
         swprintf(n_changed, 64, TN(j->scan_changed, L"%lld changed file", L"%lld changed files"), (long long)j->scan_changed);
         swprintf(n_deleted, 64, TN(j->scan_deleted, L"%lld deleted file", L"%lld deleted files"), (long long)j->scan_deleted);
-        swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
-                 T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. "
-                   L"Back up to bring your drives up to date."),
-                 g_recovered_from, n_new, n_changed, n_deleted);
+        /* With a backup root not found the counts say nothing of it (critique
+         * 0.26.0, 20). */
+        if (j->roots_missing)
+            swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
+                     TN(j->roots_missing, L"It came from %ls. %lld backup root was not found, so what changed in it since is not known.",
+                        L"It came from %ls. %lld backup roots were not found, so what changed in them since is not known."),
+                     g_recovered_from, (long long)j->roots_missing);
+        else
+            swprintf(g_recovered_note, COUNT_OF(g_recovered_note),
+                     T(L"It came from %ls. Since that copy was saved, the scan found %ls, %ls and %ls. "
+                       L"Back up to bring your drives up to date."),
+                     g_recovered_from, n_new, n_changed, n_deleted);
+        wchar_t more[MAX_PATH * 4 + 1000];
+        later_files_words(more, COUNT_OF(more));
+        if (more[0])
+            note_more(T(L"Files backed up later may be on the drive although this database does not list them; the log says where."));
+        away_newer_words(more, COUNT_OF(more));
+        if (more[0]) log_append(more);
+        note_more(more);
         update_drives_label();
     }
     if (j->roots_missing) ask_missing_roots();
@@ -32551,44 +32610,18 @@ static int open_try(void *ctx, const char *secret, int recovery)
     return o->s != BD_ERR_PASSPHRASE;
 }
 
-/* While recover_copy tries one copy after another: the passphrase (or
- * recovery key) entered for the first, tried on the next before asking
- * again (full pass 0.23.0, U31). */
-static int g_keep_secret, g_kept_recovery;
-static char *g_kept_secret;
-
 static bd_status open_maybe_encrypted(const char *path, bd_catalog **out)
 {
     if (!bd_catalog_file_needs_passphrase(path)) return bd_catalog_open(path, out);
-    if (g_keep_secret && g_kept_secret) {
-        bd_status ks = g_kept_recovery ? bd_catalog_open_with_recovery(path, g_kept_secret, out)
-                                       : bd_catalog_open_with(path, g_kept_secret, out);
-        if (ks != BD_ERR_PASSPHRASE) {
-            if (ks == BD_OK && g_kept_recovery) g_opened_by_recovery = 1;
-            return ks;
-        }
-    }
     int can_recover = bd_catalog_file_has_recovery_key(path);
     int recovery = 0;
     open_try_ctx o = {path, out, BD_ERR_PASSPHRASE};
     g_pass_try = open_try;
     g_pass_try_ctx = &o;
-    /* A copy from a drive may be older than the recovery key: said so,
-     * since the key's button is not offered (UX review 0.20.0, 3). */
-    const wchar_t *text = T(L"This database is encrypted. Enter its passphrase to open it.");
-    if (!can_recover && g_pass_wrong_hint)
-        text = T(L"This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made "
-                 L"a recovery key after this copy was written, a drive backed up since then has a copy the key opens.");
-    char *p = ask_unlock_secret(g_main, text, can_recover, &recovery);
+    char *p = ask_unlock_secret(g_main, T(L"This database is encrypted. Enter its passphrase to open it."), can_recover, &recovery);
     g_pass_try = NULL;
     if (!p) return BD_ERR_PASSPHRASE;
-    if (g_keep_secret && o.s != BD_ERR_PASSPHRASE) {
-        free_secret(g_kept_secret);
-        g_kept_secret = p;
-        g_kept_recovery = recovery;
-    } else {
-        free_secret(p);
-    }
+    free_secret(p);
     if (o.s == BD_OK && recovery) g_opened_by_recovery = 1;
     return o.s;
 }
@@ -32891,7 +32924,7 @@ static int damaged_database(const wchar_t *path, const wchar_t *why)
     return pressed;
 }
 
-static int recover_copy(const char *path);
+static int recover_copy(const char *path, int exact);
 
 static int try_open(const wchar_t *path)
 {
@@ -32905,7 +32938,7 @@ static int try_open(const wchar_t *path)
                                     L"Opening it would save your changes over it, and BRODALF never changes what is on a backup drive. "
                                     L"Recover copies it to this PC and opens that copy; the one on the drive stays as it is."),
                             MB_ICONQUESTION | MB_YESNO, T(L"Recover it"), T(L"Cancel")) == IDYES;
-        int ok = yes && recover_copy(p);
+        int ok = yes && recover_copy(p, 1);
         free(p);
         return ok;
     }
@@ -33137,7 +33170,7 @@ static int new_database_ui(void)
  * so the newest copy of each database is the highest revision on any
  * drive plugged in. */
 #define MAX_FOUND 8
-typedef struct { char id[64]; char *path; int64_t revision, saved_ms; } copy_found;
+typedef struct { char id[64]; char *path; int64_t revision, saved_ms; int known; } copy_found; /* known: saved_ms is the copy's own */
 typedef struct { copy_found items[MAX_FOUND]; int n; } found_list;
 
 static int found_copy_cb(void *ctx, const bd_catalog_copy_info *c)
@@ -33235,28 +33268,47 @@ static void found_free(found_list *l)
     l->n = 0;
 }
 
+static void copy_where(const char *path, wchar_t *out, size_t cap);
+
 /* Which database, when the drives hold copies of more than one. -1 cancelled. */
 static int pick_found(const found_list *l)
 {
     if (l->n == 1) return 0;
     TASKDIALOG_BUTTON b[MAX_FOUND];
-    wchar_t text[MAX_FOUND][MAX_PATH * 2 + 160];
+    wchar_t (*text)[MAX_PATH * 2 + 1400] = malloc(MAX_FOUND * sizeof(*text));
+    if (!text) return -1;
     for (int i = 0; i < l->n; i++) {
-        wchar_t when[64], ago[64], rev[64], *wp = widen(l->items[i].path);
+        const copy_found *c = &l->items[i];
+        wchar_t when[64], ago[64], rev[64], where[MAX_PATH * 2 + 64], what[900];
         /* When it was saved, read from inside the copy; an encrypted or
          * damaged one says only its file's date, which a copy touched or
          * moved by hand does not keep as its save time (critique 0.25.0,
          * 47). */
-        int64_t saved = 0;
-        int known = bd_catalog_copy_saved_time(l->items[i].path, &saved) == BD_OK;
-        if (!known) saved = l->items[i].saved_ms;
-        format_time_ms(saved, when, 64);
-        format_ago_ms(saved, ago, 64);
-        if (l->items[i].revision > 0) swprintf(rev, 64, T(L"version %lld of the database"), (long long)l->items[i].revision);
+        format_time_ms(c->saved_ms, when, 64);
+        format_ago_ms(c->saved_ms, ago, 64);
+        if (c->revision > 0) swprintf(rev, 64, T(L"version %lld of the database"), (long long)c->revision);
         else swprintf(rev, 64, T(L"saved by BRODALF 0.6 or older"));
-        swprintf(text[i], MAX_PATH * 2 + 160, known ? T(L"Database saved %ls, %ls (%ls)\n%ls") : T(L"Database file dated %ls, %ls (%ls)\n%ls"),
-                 when, ago, rev, wp ? wp : L"");
-        free(wp);
+        copy_where(c->path, where, COUNT_OF(where));
+        /* What it is of, by its backup roots: an ID tells nobody whose it is
+         * (critique 0.26.0, 96). */
+        char roots[600];
+        int nroots = 0;
+        int64_t files = 0;
+        bd_status as = bd_catalog_copy_about(c->path, roots, sizeof(roots), &nroots, &files);
+        if (as == BD_OK && nroots) {
+            wchar_t *wr = widen(roots);
+            swprintf(what, COUNT_OF(what), TN(files, L"%lld file in %ls", L"%lld files in %ls"), (long long)files, wr ? wr : L"");
+            free(wr);
+        } else {
+            swprintf(what, COUNT_OF(what), L"%ls",
+                     as == BD_ERR_PASSPHRASE ? T(L"Encrypted: which backup roots it is of shows once it is open")
+                     : as == BD_OK           ? T(L"No backup roots yet")
+                                             : T(L"This copy is damaged; BRODALF will try an older one"));
+        }
+        /* The button's first line stands out: what it is of. */
+        swprintf(text[i], sizeof(*text) / sizeof(wchar_t), c->known ? T(L"%ls\nSaved %ls, %ls (%ls), on %ls")
+                                                                    : T(L"%ls\nFile dated %ls, %ls (%ls), on %ls"),
+                 what, when, ago, rev, where);
         b[i].nButtonID = 400 + i;
         b[i].pszButtonText = text[i];
     }
@@ -33273,26 +33325,47 @@ static int pick_found(const found_list *l)
     tc.cButtons = (UINT)l->n;
     tc.pButtons = b;
     int pressed = IDCANCEL;
-    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return -1;
+    HRESULT hr = task_dialog(&tc, &pressed, NULL, NULL);
+    free(text);
+    if (FAILED(hr)) return -1;
     return pressed >= 400 && pressed < 400 + l->n ? pressed - 400 : -1;
 }
 
 /* The copies of one database in the folder a copy is in, and on every
- * other drive plugged in, newest first. */
-#define MAX_REVS 256
-typedef struct { char *paths[MAX_REVS]; int64_t revs[MAX_REVS], saved[MAX_REVS]; int n; } rev_paths;
+ * other drive plugged in, as the engine takes them to say which one to
+ * open (bd_catalog_copies_pick). */
+typedef struct { bd_copy_try *c; int n, cap; } rev_paths;
+
+static int rev_paths_add(rev_paths *r, const char *path, int64_t revision, int64_t file_ms)
+{
+    for (int i = 0; i < r->n; i++)
+        if (_stricmp(r->c[i].path, path) == 0) return 0; /* found twice: by its letter and where it was last seen */
+    if (r->n == r->cap) {
+        int cap = r->cap ? r->cap * 2 : 64;
+        bd_copy_try *more = realloc(r->c, (size_t)cap * sizeof(*more));
+        if (!more) return -1;
+        r->c = more;
+        r->cap = cap;
+    }
+    bd_copy_try *t = &r->c[r->n];
+    memset(t, 0, sizeof(*t));
+    if (!(t->path = xstrdup(path))) return -1;
+    t->revision = revision;
+    t->file_ms = file_ms;
+    r->n++;
+    return 0;
+}
 
 static int rev_paths_cb(void *ctx, const bd_catalog_copy_info *c)
 {
-    rev_paths *r = ctx;
-    if (r->n == MAX_REVS) return 1;
-    for (int i = 0; i < r->n; i++)
-        if (_stricmp(r->paths[i], c->path) == 0) return 0; /* found twice: by its letter and where it was last seen */
-    if ((r->paths[r->n] = xstrdup(c->path)) != NULL) {
-        r->revs[r->n] = c->revision;
-        r->saved[r->n++] = c->saved_ms;
-    }
-    return 0;
+    return rev_paths_add(ctx, c->path, c->revision, c->saved_ms) != 0;
+}
+
+static void rev_paths_free(rev_paths *r)
+{
+    for (int i = 0; i < r->n; i++) free((char *)r->c[i].path);
+    free(r->c);
+    memset(r, 0, sizeof(*r));
 }
 
 /* The folder a copy is in (its catalog's folder on the drive), or NULL. */
@@ -33328,21 +33401,29 @@ static int other_root_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
-/* Newest first: the highest revision, then the latest saved. */
-static void sort_revs(rev_paths *rp)
+/* Every copy of the database whose folder a copy is in: there, and on each
+ * other drive plugged in. */
+static void gather_revs(const char *path, rev_paths *rp)
 {
-    for (int i = 1; i < rp->n; i++)
-        for (int k = i; k > 0 && (rp->revs[k] > rp->revs[k - 1] || (rp->revs[k] == rp->revs[k - 1] && rp->saved[k] > rp->saved[k - 1]));
-             k--) {
-            char *p = rp->paths[k];
-            int64_t r = rp->revs[k], sv = rp->saved[k];
-            rp->paths[k] = rp->paths[k - 1];
-            rp->revs[k] = rp->revs[k - 1];
-            rp->saved[k] = rp->saved[k - 1];
-            rp->paths[k - 1] = p;
-            rp->revs[k - 1] = r;
-            rp->saved[k - 1] = sv;
-        }
+    char *folder = copy_folder(path);
+    if (!folder) return;
+    bd_find_catalog_revisions(folder, rev_paths_cb, rp);
+    /* The folder is named by the database's id: its copies on the other
+     * drives plugged in are looked at too. */
+    const char *id = folder + strlen(folder);
+    while (id > folder && id[-1] != '\\' && id[-1] != '/') id--;
+    other_copies oc = {id, rp};
+    DWORD mask = GetLogicalDrives();
+    for (int i = 2; i < 26 && *id; i++) {
+        if (!(mask & (1u << i))) continue;
+        wchar_t wroot[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
+        char root[4] = {(char)('A' + i), ':', '\\', 0};
+        UINT type = GetDriveTypeW(wroot);
+        if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN || type == DRIVE_CDROM) continue;
+        bd_find_catalog_copies(root, other_copy_cb, &oc);
+    }
+    if (*id && g_cat && !g_busy) bd_list_media(g_cat, other_root_cb, &oc);
+    free(folder);
 }
 
 /* Where a copy of the database is, in words: the drive by the name it has
@@ -33395,22 +33476,58 @@ static void copy_words(const char *path, int64_t saved_ms, wchar_t *out, size_t 
     swprintf(out, cap, T(L"%ls, the copy saved %ls (%ls)"), where, when, ago);
 }
 
+/* Which copy of each database found a recovery would open: the newest of
+ * the line of the database saved last, which has not always the highest
+ * number (critique 0.26.0, 4). Encrypted ones wait for the passphrase:
+ * then the one of the highest number stands, and its file's date. */
+static void found_settle(found_list *l)
+{
+    HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+    for (int i = 0; i < l->n; i++) {
+        copy_found *f = &l->items[i];
+        rev_paths rp;
+        bd_copies_pick pk;
+        memset(&rp, 0, sizeof(rp));
+        gather_revs(f->path, &rp);
+        if (rp.n && bd_catalog_copies_pick(rp.c, rp.n, NULL, 0, &pk) == BD_OK && pk.best >= 0) {
+            const bd_copy_try *t = &rp.c[pk.best];
+            char *p = xstrdup(t->path);
+            if (p) {
+                free(f->path);
+                f->path = p;
+                f->revision = t->own_revision > 0 ? t->own_revision : t->revision;
+                f->known = t->saved_ms > 0;
+                f->saved_ms = f->known ? t->saved_ms : t->file_ms;
+            }
+        }
+        rev_paths_free(&rp);
+    }
+    SetCursor(old);
+}
+
 /* Before anything is saved: which copy was found, where and how old. Its
- * version, from its name; the time is its file's, which a copy moved by
- * hand does not keep as the time it was saved, so it is said as the
- * file's date (critique 0.23.0, U74). */
-static int ask_recover_found(const char *path, int64_t revision, int64_t saved_ms)
+ * version, and when it was saved as it says itself; an encrypted one says
+ * neither yet, so its name's version and its file's date, said as such: a
+ * copy moved by hand does not keep the time it was saved (critique 0.23.0,
+ * U74). */
+static int ask_recover_found(const copy_found *f)
 {
     wchar_t where[MAX_PATH * 2 + 64], when[64], ago[64], q[MAX_PATH * 2 + 1000];
-    copy_where(path, where, COUNT_OF(where));
-    format_time_ms(saved_ms, when, 64);
-    format_ago_ms(saved_ms, ago, 64);
-    if (revision > 0)
+    copy_where(f->path, where, COUNT_OF(where));
+    format_time_ms(f->saved_ms, when, 64);
+    format_ago_ms(f->saved_ms, ago, 64);
+    if (f->known && f->revision > 0)
         swprintf(q, COUNT_OF(q),
-                 T(L"Recover your database from %ls?\n\nThe newest copy there is version %lld; its file is dated %ls (%ls). BRODALF "
+                 T(L"Recover your database from %ls?\n\nThe newest copy there is version %lld, saved %ls (%ls). BRODALF "
                    L"copies it to this PC and opens it; nothing on the drive changes. What was backed up after it was saved is not "
                    L"in it: the scan that follows finds what changed since."),
-                 where, (long long)revision, when, ago);
+                 where, (long long)f->revision, when, ago);
+    else if (f->revision > 0)
+        swprintf(q, COUNT_OF(q),
+                 T(L"Recover your database from %ls?\n\nThe copy there with the highest version is version %lld; its file is dated "
+                   L"%ls (%ls). BRODALF copies the newest one to this PC and opens it; nothing on the drive changes. What was backed "
+                   L"up after it was saved is not in it: the scan that follows finds what changed since."),
+                 where, (long long)f->revision, when, ago);
     else
         swprintf(q, COUNT_OF(q),
                  T(L"Recover your database from %ls?\n\nThe newest copy there is dated %ls (%ls). BRODALF copies it to this PC and "
@@ -33509,11 +33626,106 @@ static void renamed_folder_note(const char *copy_path)
     free(wp);
 }
 
-/* Copy the database copy at path (on a drive) to this PC and open it. When
- * it will not open, the next older copy is tried, beside it or on any other
- * drive plugged in, and so on; the one that opened is named. Nothing on a
- * drive is changed. */
-static int recover_copy(const char *path)
+/* The passphrase (or recovery key) typed for the copies found: tried on
+ * every different one among them, old and new, before it is called wrong
+ * (critique 0.26.0, 21). */
+typedef struct { rev_paths *rp; bd_copies_pick pk; bd_status s; } pick_try_ctx;
+
+static int pick_try(void *ctx, const char *secret, int recovery)
+{
+    pick_try_ctx *t = ctx;
+    t->s = bd_catalog_copies_pick(t->rp->c, t->rp->n, secret, recovery, &t->pk);
+    return t->s != BD_OK || !t->pk.wrong_secret;
+}
+
+/* Asks for it with text; NULL when declined, and then t->pk is as it was. */
+static char *ask_pick_secret(pick_try_ctx *t, const wchar_t *text, int *recovery)
+{
+    int key = 0;
+    for (int i = 0; i < t->rp->n && !key; i++)
+        key = !t->rp->c[i].bad && t->rp->c[i].locked && bd_catalog_file_has_recovery_key(t->rp->c[i].path);
+    bd_copies_pick was = t->pk;
+    /* A copy may be older than the recovery key: said so, since the key's
+     * button is not offered (UX review 0.20.0, 3). */
+    if (!text)
+        text = key ? T(L"This database is encrypted. Enter its passphrase to open it.")
+                   : T(L"This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made "
+                       L"a recovery key after this copy was written, a drive backed up since then has a copy the key opens.");
+    g_pass_try = pick_try;
+    g_pass_try_ctx = t;
+    g_pass_wrong_hint = T(L"That one opens no copy of the database found, new or old. A copy keeps the passphrase and the recovery key "
+                          L"the database had when it was saved: try an earlier one.");
+    char *p = ask_unlock_secret(g_main, text, key, recovery);
+    g_pass_try = NULL;
+    g_pass_wrong_hint = NULL;
+    if (!p) t->pk = was;
+    return p;
+}
+
+/* The passphrase typed opens only an older copy. 1 open that one, 0 type
+ * another, -1 stop. */
+static int ask_older_or_newer(const bd_copy_try *older, const bd_copy_try *newer, int recovery)
+{
+    wchar_t w_old[64], w_new[64], q[1600];
+    format_time_ms(older->saved_ms ? older->saved_ms : older->file_ms, w_old, 64);
+    format_time_ms(newer->saved_ms ? newer->saved_ms : newer->file_ms, w_new, 64);
+    swprintf(q, COUNT_OF(q),
+             recovery ? T(L"The newest copy of your database, version %lld of %ls, does not open with that recovery key: it was saved "
+                          L"after the key was changed, or has none. It opens with the newer key, or with its passphrase.\n\nThe newest "
+                          L"copy that this key opens is version %lld, saved %ls. What was done after that is not in it.")
+                      : T(L"The newest copy of your database, version %lld of %ls, does not open with that passphrase: it was saved after "
+                          L"the passphrase was changed. It opens with the newer one.\n\nThe newest copy that this passphrase opens is "
+                          L"version %lld, saved %ls. What was done after that is not in it."),
+             (long long)newer->revision, w_new, (long long)older->revision, w_old);
+    TASKDIALOG_BUTTON b[2] = {{4300, recovery ? T(L"Enter another one") : T(L"Enter the newer passphrase")}, {4301, T(L"Open the older copy")}};
+    TASKDIALOGCONFIG tc;
+    memset(&tc, 0, sizeof(tc));
+    tc.cbSize = sizeof(tc);
+    tc.hwndParent = g_main;
+    tc.hInstance = g_inst;
+    tc.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+    tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+    tc.pszWindowTitle = APP_NAME;
+    tc.pszMainIcon = TD_WARNING_ICON;
+    tc.pszMainInstruction = T(L"This opens only an older copy of your database");
+    tc.pszContent = q;
+    tc.cButtons = 2;
+    tc.pButtons = b;
+    tc.nDefaultButton = 4300;
+    int pressed = IDCANCEL;
+    if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return -1;
+    return pressed == 4301 ? 1 : pressed == 4300 ? 0 : -1;
+}
+
+/* What follows from an older copy having been opened: where the files
+ * backed up later are, and what brings them back (critique 0.26.0, 20). */
+static void later_files_words(wchar_t *out, size_t cap)
+{
+    char folder[MAX_PATH * 4], list[128];
+    out[0] = 0;
+    if (!bd_recover_lacks(g_cat, NULL, folder, sizeof(folder), list, sizeof(list))) return;
+    wchar_t *wf = widen(folder), *wl = widen(list);
+    if (list[0])
+        swprintf(out, cap,
+                 T(L"Files backed up later may be on the drive although this database does not list them, and a restore does not bring "
+                   L"them back. They are in %ls: the file %ls there names where the newest copy of each file is."),
+                 wf ? wf : L"", wl ? wl : L"");
+    else
+        swprintf(out, cap,
+                 T(L"Files backed up later may be on the drive although this database does not list them, and a restore does not bring "
+                   L"them back. The copy that did not open is in %ls."),
+                 wf ? wf : L"");
+    free(wf);
+    free(wl);
+}
+
+/* Copy the newest copy of the database in the folder path is in, or on any
+ * other drive plugged in, to this PC and open it: which one that is, the
+ * engine says (bd_catalog_copies_pick). exact: path itself was chosen, a
+ * copy or the database of one drive; only when that one is damaged, an
+ * older one beside it. Nothing on a drive is changed, and nothing is made
+ * on this PC before a copy is known to open. */
+static int recover_copy(const char *path, int exact)
 {
     wchar_t dest[MAX_PATH * 2] = L"", old_last[MAX_PATH * 2] = L"";
     reg_get_last(old_last, MAX_PATH * 2);
@@ -33541,242 +33753,230 @@ static int recover_copy(const char *path)
     rev_paths rp;
     memset(&rp, 0, sizeof(rp));
     char *folder = copy_folder(path);
-    if (folder) {
-        bd_find_catalog_revisions(folder, rev_paths_cb, &rp);
-        /* The folder is named by the database's id: its copies on the other
-         * drives plugged in are tried too. */
-        const char *id = folder + strlen(folder);
-        while (id > folder && id[-1] != '\\' && id[-1] != '/') id--;
-        other_copies oc = {id, &rp};
-        DWORD mask = GetLogicalDrives();
-        for (int i = 2; i < 26 && *id; i++) {
-            if (!(mask & (1u << i))) continue;
-            wchar_t wroot[4] = {(wchar_t)(L'A' + i), L':', L'\\', 0};
-            char root[4] = {(char)('A' + i), ':', '\\', 0};
-            UINT type = GetDriveTypeW(wroot);
-            if (type == DRIVE_NO_ROOT_DIR || type == DRIVE_UNKNOWN || type == DRIVE_CDROM) continue;
-            bd_find_catalog_copies(root, other_copy_cb, &oc);
-        }
-        if (*id && g_cat && !g_busy) bd_list_media(g_cat, other_root_cb, &oc);
-        sort_revs(&rp);
-    }
+    if (!exact) gather_revs(path, &rp);
+    else if (folder) bd_find_catalog_revisions(folder, rev_paths_cb, &rp);
     int start = -1;
     for (int i = 0; i < rp.n && start < 0; i++)
-        if (_stricmp(rp.paths[i], path) == 0) start = i;
+        if (_stricmp(rp.c[i].path, path) == 0) start = i;
     if (start < 0) {
         /* Not among them (a copy named otherwise): only that one. */
-        for (int i = 0; i < rp.n; i++) free(rp.paths[i]);
-        rp.n = 0;
-        if ((rp.paths[0] = xstrdup(path)) != NULL) {
-            rp.revs[0] = -1;
-            rp.n = 1;
-        }
+        rev_paths_free(&rp);
+        rev_paths_add(&rp, path, -1, 0);
+        start = 0;
+    } else if (exact) {
+        /* That one, or an older one beside it. */
+        rev_paths older;
+        memset(&older, 0, sizeof(older));
+        rev_paths_add(&older, rp.c[start].path, rp.c[start].revision, rp.c[start].file_ms);
+        for (int i = 0; i < rp.n; i++)
+            if (rp.c[i].revision < rp.c[start].revision) rev_paths_add(&older, rp.c[i].path, rp.c[i].revision, rp.c[i].file_ms);
+        rev_paths_free(&rp);
+        rp = older;
         start = 0;
     }
     char *d8 = narrow(dest);
     bd_catalog *nc = NULL;
-    bd_status s = d8 ? BD_ERR_FORMAT : BD_ERR_NOMEM;
-    int used = -1, from = start, passes = 0, switched = 0;
-    char bad[MAX_REVS] = {0};
-    g_keep_secret = 1;
-try_from:
-    for (int i = from; d8 && i < rp.n; i++) {
-        int opened = 0;
-        s = bd_catalog_recover(rp.paths[i], d8);
-        if (s == BD_OK) {
-            opened = 1;
-            bd_applog("recovered the catalog from %s to %s", rp.paths[i], d8);
-            /* A copy keeps the passphrase and recovery key the database had
-             * when it was written to the drive. */
-            g_pass_wrong_hint = T(L"This copy may be from before the passphrase or recovery key was last changed: it opens "
-                                  L"with the one of then. Try the earlier one.");
-            s = open_maybe_encrypted(d8, &nc);
-            g_pass_wrong_hint = NULL;
-            if (s != BD_OK) DeleteFileW(dest); /* only the copy just made; the drive's is untouched */
+    pick_try_ctx t;
+    memset(&t, 0, sizeof(t));
+    t.rp = &rp;
+    char *secret = NULL;
+    int recovery = 0, older_ok = 0, asked_unread = 0, all = rp.n;
+    bd_status s = d8 && rp.n ? BD_ERR_FORMAT : BD_ERR_NOMEM;
+    while (d8 && rp.n) {
+        /* The one chosen alone, until it turns out to be damaged. */
+        if (exact) rp.n = rp.c[start].bad ? all : 1;
+        HCURSOR old = SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_WAIT));
+        s = bd_catalog_copies_pick(rp.c, rp.n, secret, recovery, &t.pk);
+        SetCursor(old);
+        if (s != BD_OK) break;
+        for (int i = 0; i < rp.n; i++)
+            if (rp.c[i].bad && rp.c[i].why[0]) {
+                bd_applog("the catalog copy %s did not open: %s", rp.c[i].path, rp.c[i].why);
+                rp.c[i].why[0] = '\0';
+            }
+        if (exact && rp.c[start].bad && rp.n < all) continue;
+        /* An encrypted copy on another drive may be the newer one, its file
+         * is dated so: the passphrase tells (U99). */
+        int unread = t.pk.best >= 0 && t.pk.unread >= 0 && !secret && !asked_unread;
+        if ((t.pk.best < 0 && t.pk.need_secret) || unread) {
+            wchar_t where[MAX_PATH * 2 + 64], why[MAX_PATH * 2 + 500];
+            if (unread) {
+                copy_where(rp.c[t.pk.unread].path, where, COUNT_OF(where));
+                swprintf(why, COUNT_OF(why),
+                         T(L"%ls holds an encrypted copy of this database that may be newer than the others. Enter the passphrase to "
+                           L"have it looked at, or press Cancel to open the newest of the others."),
+                         where);
+                asked_unread = 1;
+            }
+            secret = ask_pick_secret(&t, unread ? why : NULL, &recovery);
+            if (!secret && !unread) {
+                s = BD_ERR_PASSPHRASE;
+                break;
+            }
+            if (secret) continue; /* chosen again with it */
         }
-        if (s == BD_OK && bd_catalog_check_sound(nc) != BD_OK) {
-            /* It opened, but SQLite's own check finds it damaged inside: the
-             * next older one. */
-            bd_applog("the catalog copy %s is damaged: %s", rp.paths[i], bd_catalog_error(nc));
-            bd_catalog_close(nc);
-            nc = NULL;
-            DeleteFileW(dest);
+        if (t.pk.best < 0) {
             s = BD_ERR_FORMAT;
-            bad[i] = 1;
-            continue;
-        }
-        if (s == BD_OK) {
-            used = i;
             break;
         }
-        /* Damaged or unreadable, the database inside it too (BD_ERR_DB, as
-         * the command line takes it): the next older one. Anything else
-         * (the passphrase not given, the file in use) stops here. */
-        if (s != BD_ERR_FORMAT && s != BD_ERR_IO && s != BD_ERR_NOT_FOUND && s != BD_ERR_DB && !(opened && bd_open_damaged())) break;
-        /* The destination would not take it: an older copy fares no
-         * better (critique 0.23.0, U210). */
-        if (s == BD_ERR_IO && bd_recover_write_failed()) break;
-        bd_applog("the catalog copy %s did not open: %s", rp.paths[i], bd_open_error());
-        bad[i] = 1;
-    }
-    /* The drives may hold two lines of the database: one recovered from an
-     * older copy and used on, and the one lost with it, often with a higher
-     * version number. The line saved last is the one used last: when
-     * another drive's newest copy is of another line and was saved after
-     * the one opened, that one is opened instead (full pass 0.23.0, U99). */
-    if (s == BD_OK && passes < 4) {
-        int64_t mine = bd_catalog_saved_ms(nc), best_ms = mine;
-        int best = -1;
-        char *uf = copy_folder(rp.paths[used]);
-        for (int k = 0; uf && mine > 0 && k < rp.n; k++) {
-            char *kf = copy_folder(rp.paths[k]);
-            int head = kf && _stricmp(kf, uf) != 0;
-            for (int j = 0; head && j < k; j++) {
-                char *jf = copy_folder(rp.paths[j]);
-                if (jf && _stricmp(jf, kf) == 0) head = 0;
-                free(jf);
+        if (t.pk.newer_locked >= 0 && !older_ok) {
+            int go = ask_older_or_newer(&rp.c[t.pk.best], &rp.c[t.pk.newer_locked], recovery);
+            if (go < 0) {
+                s = BD_ERR_PASSPHRASE;
+                break;
             }
-            free(kf);
-            int64_t r = 0, ms = 0;
-            if (head && bd_catalog_copy_line(nc, rp.paths[k], &r, &ms) == 0 && ms > best_ms) {
-                best = k;
-                best_ms = ms;
+            if (go) older_ok = 1;
+            else {
+                free_secret(secret);
+                secret = ask_pick_secret(&t, NULL, &recovery);
+                if (!secret) {
+                    s = BD_ERR_PASSPHRASE;
+                    break;
+                }
+                continue;
             }
         }
-        free(uf);
-        if (best >= 0) {
-            bd_applog("the catalog copy %s is of another line of the database, saved later than %s: opening it instead",
-                      rp.paths[best], rp.paths[used]);
+        const bd_copy_try *c = &rp.c[t.pk.best];
+        s = bd_catalog_recover(c->path, d8);
+        int made = s == BD_OK || s == BD_ERR_NOT_CONFIRMED;
+        if (s == BD_OK) {
+            bd_applog("recovered the catalog from %s to %s", c->path, d8);
+            s = !bd_catalog_file_needs_passphrase(d8) ? bd_catalog_open(d8, &nc)
+                : recovery                            ? bd_catalog_open_with_recovery(d8, secret, &nc)
+                                                      : bd_catalog_open_with(d8, secret, &nc);
+        }
+        /* It opened, but SQLite's own check may find it damaged inside. */
+        if (s == BD_OK && bd_catalog_check_sound(nc) != BD_OK) {
+            bd_applog("the catalog copy %s is damaged: %s", c->path, bd_catalog_error(nc));
             bd_catalog_close(nc);
             nc = NULL;
-            DeleteFileW(dest);
-            from = best;
-            used = -1;
-            passes++;
-            switched = 1;
-            goto try_from;
+            s = BD_ERR_FORMAT;
         }
+        if (s == BD_OK) break;
+        int gone_on = s == BD_ERR_FORMAT || s == BD_ERR_IO || s == BD_ERR_NOT_FOUND || s == BD_ERR_DB || bd_open_damaged();
+        /* The destination would not take it: an older copy fares no
+         * better (critique 0.23.0, U210). */
+        if (s == BD_ERR_IO && bd_recover_write_failed()) gone_on = 0;
+        if (gone_on) bd_applog("the catalog copy %s did not open: %s", c->path, bd_open_error());
+        if (made) DeleteFileW(dest); /* only the copy just made; the drive's is untouched */
+        if (!gone_on) break;
+        rp.c[t.pk.best].bad = 1;
     }
+    if (exact) rp.n = all;
     free(d8);
-    g_keep_secret = 0;
-    free_secret(g_kept_secret);
-    g_kept_secret = NULL;
-    int ok = 0;
-    if (s == BD_OK) {
+    int ok = 0, n_bad = 0;
+    for (int i = 0; i < rp.n; i++) n_bad += rp.c[i].bad != 0;
+    if (s == BD_OK && nc) {
+        if (secret && recovery) g_opened_by_recovery = 1;
+        const bd_copy_try *used = &rp.c[t.pk.best];
         /* The version and the time it was saved, as the copy itself says,
          * not its file's time (critique 0.23.0, U74). */
-        if (bd_catalog_saved_ms(nc) > 0) rp.saved[used] = bd_catalog_saved_ms(nc);
-        if (bd_catalog_revision(nc) > 0) rp.revs[used] = bd_catalog_revision(nc);
+        int64_t used_saved = bd_catalog_saved_ms(nc) > 0 ? bd_catalog_saved_ms(nc) : used->file_ms;
+        int64_t used_rev = bd_catalog_revision(nc) > 0 ? bd_catalog_revision(nc) : used->revision;
+        /* With the key at hand, whose copies the others are is told. */
+        if (secret && bd_catalog_has_passphrase(nc) && !bd_catalog_is_unlocked(nc)) {
+            if (recovery) bd_catalog_unlock_recovery(nc, secret);
+            else bd_catalog_unlock(nc, secret);
+        }
         save_before_close(SAVE_CLOSING_DB, 0); /* the recovered one opens in its place */
         close_database();
         g_cat = nc;
         /* Copies that did not open are left out of later notes that a drive
-         * holds a newer copy (U31). */
-        for (int i = 0; i < rp.n; i++)
-            if (bad[i] && rp.revs[i] >= 0) bd_catalog_copy_damaged(g_cat, rp.revs[i], rp.saved[i]);
+         * holds a newer copy (U31); those of this database are known as its
+         * own (critique 0.26.0, 34). The newest that did not open and was
+         * later than the one that did: what it held is lost to the database. */
+        int lost = -1;
+        for (int i = 0; i < rp.n; i++) {
+            const bd_copy_try *c = &rp.c[i];
+            if (c->bad && c->revision >= 0) bd_catalog_copy_damaged(g_cat, c->revision, c->file_ms);
+            if (!c->bad && c->line == 1) bd_catalog_copy_is_own(g_cat, c->path, c->revision);
+            if (!c->bad || c->revision == used->revision) continue;
+            if (t.pk.switched ? c->file_ms <= used_saved : c->revision < used->revision && c->file_ms <= used_saved) continue;
+            if (lost < 0 || c->file_ms > rp.c[lost].file_ms) lost = i;
+        }
+        if (lost >= 0) bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path);
         /* Which copy it was, said in the log and, after the scan, with what
          * changed since (UX review 8). */
-        copy_words(rp.paths[used], rp.saved[used], g_recovered_from, COUNT_OF(g_recovered_from));
+        copy_words(used->path, used_saved, g_recovered_from, COUNT_OF(g_recovered_from));
         g_recover_scan = 1;
+        g_recovered_saved = used_saved;
         ask_leave_old_out(old_last, dest);
         database_opened(dest, 0, 1);
         ok = 1;
-        char *used_in = used > start ? copy_folder(rp.paths[used]) : NULL;
+        char *used_in = copy_folder(used->path);
         int elsewhere = used_in && folder && _stricmp(used_in, folder) != 0;
-        free(used_in);
         /* The newest copies of other lines of the database, named: not
-         * opened, as they were saved before this one (U99). */
+         * opened, as they were saved before this one (U99), those in the
+         * same folder too (critique 0.26.0, 4). */
         int other_lines = 0;
-        char *uf = copy_folder(rp.paths[used]);
-        for (int k = 0; uf && k < rp.n; k++) {
-            char *kf = copy_folder(rp.paths[k]);
-            int head = kf && _stricmp(kf, uf) != 0;
-            for (int j = 0; head && j < k; j++) {
-                char *jf = copy_folder(rp.paths[j]);
-                if (jf && _stricmp(jf, kf) == 0) head = 0;
-                free(jf);
-            }
-            free(kf);
-            int64_t r = 0, ms = 0;
-            if (head && bd_catalog_copy_line(g_cat, rp.paths[k], &r, &ms) == 0) {
-                wchar_t where[MAX_PATH * 2 + 64], when[64], line[MAX_PATH * 2 + 600];
-                copy_where(rp.paths[k], where, COUNT_OF(where));
-                format_time_ms(ms > 0 ? ms : rp.saved[k], when, 64);
-                swprintf(line, COUNT_OF(line),
-                         T(L"%ls holds version %lld of this database, saved %ls, of another line of it (a copy of it used apart, "
-                           L"such as the database before an earlier recovery). It was saved before the copy opened, so it was not "
-                           L"used, whatever its version."),
-                         where, (long long)(r > 0 ? r : rp.revs[k]), when);
-                log_append(line);
-                other_lines++;
-            }
+        for (int k = 0; k < rp.n; k++) {
+            const bd_copy_try *c = &rp.c[k];
+            if (!c->other_line || k == t.pk.best) continue;
+            wchar_t where[MAX_PATH * 2 + 64], when[64], line[MAX_PATH * 2 + 600];
+            copy_where(c->path, where, COUNT_OF(where));
+            format_time_ms(c->saved_ms > 0 ? c->saved_ms : c->file_ms, when, 64);
+            swprintf(line, COUNT_OF(line),
+                     T(L"%ls holds version %lld of this database, saved %ls, of another line of it (a copy of it used apart, "
+                       L"such as the database before an earlier recovery). It was saved before the copy opened, so it was not "
+                       L"used, whatever its version."),
+                     where, (long long)(c->own_revision > 0 ? c->own_revision : c->revision), when);
+            log_append(line);
+            other_lines++;
         }
-        free(uf);
+        free(used_in);
         /* A check writes no copy of the database to the drive: one done
          * after the copy opened was saved is in no copy, and the copies it
          * found damaged count as good again (U33). */
         log_append(T(L"Checks of copies done after the copy opened was saved are not in it: copies they found damaged count as "
                      L"good again. Check every copy on each drive to find them again."));
-        renamed_folder_note(rp.paths[used]);
-        if (switched || other_lines) {
-            wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
-            copy_where(rp.paths[used], where, COUNT_OF(where));
-            format_time_ms(rp.saved[used], when, 64);
-            swprintf(msg, 1400, T(L"Your drives hold copies of two lines of this database: one was used on after the database was "
-                                  L"recovered from an older copy (or a copy of it was used apart). BRODALF opened the newest copy of "
-                                  L"the line saved last, from %ls: version %lld, saved %ls.\n\nThe log names the other copies; they "
-                                  L"stay on the drives as they are."),
-                     where, (long long)rp.revs[used], when);
+        renamed_folder_note(used->path);
+        wchar_t when[64], where[MAX_PATH * 2 + 64], later[MAX_PATH * 4 + 700], msg[MAX_PATH * 6 + 2200];
+        copy_where(used->path, where, COUNT_OF(where));
+        format_time_ms(used_saved, when, 64);
+        later_files_words(later, COUNT_OF(later));
+        if (later[0]) log_append(later);
+        if (lost >= 0) {
+            swprintf(msg, COUNT_OF(msg),
+                     TN(n_bad, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "
+                               L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. The scan that follows "
+                               L"finds it again where the files are still in their folders on this PC.\n\n%ls",
+                        L"The newest copies of your database are damaged, so BRODALF opened the newest one that opens, from %ls: "
+                        L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. The scan that follows "
+                        L"finds it again where the files are still in their folders on this PC.\n\n%ls"),
+                     where, (long long)used_rev, when, later);
+            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+        } else if (t.pk.switched || other_lines) {
+            swprintf(msg, COUNT_OF(msg),
+                     T(L"Your drives hold copies of two lines of this database: one was used on after the database was "
+                       L"recovered from an older copy (or a copy of it was used apart). BRODALF opened the newest copy of "
+                       L"the line saved last, from %ls: version %lld, saved %ls.\n\nThe log names the other copies; they "
+                       L"stay on the drives as they are."),
+                     where, (long long)used_rev, when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONINFORMATION);
-        } else if (used > start && rp.revs[used] == rp.revs[start]) {
+        } else if (n_bad && elsewhere) {
             /* Another copy of the same version: nothing is missing from it. */
-            wchar_t when[64], msg[1400], where[MAX_PATH * 2 + 64];
-            copy_where(rp.paths[used], where, COUNT_OF(where));
-            format_time_ms(rp.saved[used], when, 64);
-            swprintf(msg, 1400, T(L"The copy of your database BRODALF found first is damaged, so it opened another copy of the same "
-                                  L"version, from %ls: version %lld, saved %ls."),
-                     where, (long long)rp.revs[used], when);
-            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
-        } else if (elsewhere) {
-            wchar_t when[64], msg[1400], *wp = widen(rp.paths[used]);
-            format_time_ms(rp.saved[used], when, 64);
-            swprintf(msg, 1400, TN(used - start, L"The newest copy of your database is damaged, so BRODALF opened the next older one, from "
-                                                 L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved "
-                                                 L"is not in it. The next scan and backup catch up.",
-                                   L"The newest copies of your database are damaged, so BRODALF opened the newest one that opens, from "
-                                   L"another drive: version %lld, saved %ls (%ls).\n\nWhat was backed up after it was saved is not in it. "
-                                   L"The next scan and backup catch up."),
-                     (long long)rp.revs[used], when, wp ? wp : L"");
-            free(wp);
-            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
-        } else if (used > start) {
-            wchar_t when[64], msg[900];
-            format_time_ms(rp.saved[used], when, 64);
-            swprintf(msg, 900, TN(used - start, L"The newest copy of your database on the drive is damaged, so BRODALF opened the next older one: "
-                                                L"version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
-                                                L"The next scan and backup catch up.",
-                                  L"The newest copies of your database on the drive are damaged, so BRODALF opened the newest one that "
-                                  L"opens: version %lld, saved %ls.\n\nWhat was backed up after it was saved is not in it. "
-                                  L"The next scan and backup catch up."),
-                     (long long)rp.revs[used], when);
+            swprintf(msg, COUNT_OF(msg),
+                     T(L"The copy of your database BRODALF found first is damaged, so it opened another copy of the same "
+                       L"version, from %ls: version %lld, saved %ls."),
+                     where, (long long)used_rev, when);
             MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         }
         /* A database from a drive may hold anything: say if some stored
          * paths would lead outside the folder a restore writes to. */
         int64_t unsafe = 0;
         if (bd_check_stored_paths(g_cat, ui_log, NULL, &unsafe) == BD_OK && unsafe) {
-            wchar_t msg[600];
-            swprintf(msg, 600, TN(unsafe, L"%lld file in this database has a stored path that would lead outside the folder you restore to. "
-                                          L"A restore leaves it out and lists it as failed; the log names it.",
-                                  L"%lld files in this database have stored paths that would lead outside the folder you restore to. "
-                                  L"A restore leaves them out and lists them as failed; the log names the first 20."),
+            wchar_t um[600];
+            swprintf(um, 600, TN(unsafe, L"%lld file in this database has a stored path that would lead outside the folder you restore to. "
+                                         L"A restore leaves it out and lists it as failed; the log names it.",
+                                 L"%lld files in this database have stored paths that would lead outside the folder you restore to. "
+                                 L"A restore leaves them out and lists them as failed; the log names the first 20."),
                      (long long)unsafe);
-            MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
+            MessageBoxW(g_main, um, APP_NAME, MB_ICONWARNING);
         }
     } else if (s != BD_ERR_PASSPHRASE) {
         int drives = 0;
-        for (int i = start + 1; i < rp.n && !drives && folder; i++) {
-            char *in = copy_folder(rp.paths[i]);
+        for (int i = 0; i < rp.n && !drives && folder; i++) {
+            char *in = copy_folder(rp.c[i].path);
             drives = in && _stricmp(in, folder) != 0;
             free(in);
         }
@@ -33784,10 +33984,11 @@ try_from:
          * BRODALF: said plainly, with no error report. */
         show_open_error(s == BD_ERR_DB ? BD_ERR_FORMAT : s,
                         drives ? T(L"No copy of the database on your drives could be opened: each one BRODALF tried is damaged.")
-                           : rp.n - start > 1 ? T(L"No copy of the database on the drive could be opened: each one BRODALF tried is damaged.")
-                                              : T(L"The database could not be recovered."));
+                        : rp.n > 1 ? T(L"No copy of the database on the drive could be opened: each one BRODALF tried is damaged.")
+                                   : T(L"The database could not be recovered."));
     }
-    for (int i = 0; i < rp.n; i++) free(rp.paths[i]);
+    free_secret(secret);
+    rev_paths_free(&rp);
     free(folder);
     return ok;
 }
@@ -33844,11 +34045,12 @@ static int recover_database_ui(void)
         free(dir);
         if (!l.n) MessageBoxW(g_main, T(L"No copy of a BRODALF database was found there."), APP_NAME, MB_ICONINFORMATION);
     }
+    found_settle(&l);
     int pick = pick_found(&l), ok = 0;
     /* One copy found: say which, where and how old before anything is
      * saved (UX review 8). Several: the list said so. */
-    if (pick >= 0 && ask_recover_older(&l.items[pick]) && (l.n > 1 || ask_recover_found(l.items[pick].path, l.items[pick].revision, l.items[pick].saved_ms)))
-        ok = recover_copy(l.items[pick].path);
+    if (pick >= 0 && ask_recover_older(&l.items[pick]) && (l.n > 1 || ask_recover_found(&l.items[pick])))
+        ok = recover_copy(l.items[pick].path, 0);
     found_free(&l);
     return ok;
 }

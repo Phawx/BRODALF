@@ -46,7 +46,7 @@ def mk():
     print(ps(f"icacls {S}\\noperm /inheritance:r /deny 'Everyone:(RX)'; icacls {S}\\noread.txt /deny 'Everyone:(R)'"))
     os.makedirs(S+"\\emptyfolder\\inner")
 step("make files",mk)
-step("new",lambda:(cli("new",DB,S),cli("scan",DB),cli("scan",DB),cli("roots",DB)))
+step("new",lambda:(cli("new",DB,S),cli("scan",DB)))
 D={}
 for n,fs,mb in (("Blue","ntfs",3000),("Exf","exfat",3000),("Fatty","fat32",3000),("Refs","refs",6000)):
     def mkd(n=n,fs=fs,mb=mb):
@@ -62,13 +62,27 @@ for n in list(D):
     step("backup "+n,bk)
 step("state",lambda:[cli(c,DB) for c in ("need","at-risk","status","drives","sets")])
 step("tree fat",lambda:[print(ascii(k),v[:1] if isinstance(v,tuple) else v) for k,v in tree(D["Fatty"].root).items() if ".brodalf" not in k])
-def tz():
-    print(ps("tzutil /g; tzutil /s 'Tokyo Standard Time'; tzutil /g")); cli("scan",DB)
-    for n in D: cli("backup",DB,D[n].root); cli("check",DB,D[n].root)
-    print(ps("tzutil /s 'Pacific Standard Time'; w32tm /query /status; Set-Date (Get-Date).AddMonths(-8); Get-Date")); 
-    w(S+"\\backthen.txt","clock back"); cli("scan",DB); cli("backup",DB,D["Fatty"].root); cli("check",DB,D["Fatty"].root); cli("verify",DB,D["Fatty"].root); cli("status",DB)
-    print(ps("Set-Date (Get-Date).AddMonths(8); tzutil /s 'UTC'; Get-Date")); cli("scan",DB); cli("backup",DB,D["Fatty"].root); cli("status",DB); cli("versions",DB,"Docs","backthen.txt")
-step("tz and clock",tz)
-def rec():
-    cli("recover",D["Fatty"].root,"C:\\work\\rec.brodalf"); cli("drives","C:\\work\\rec.brodalf"); cli("scan","C:\\work\\rec.brodalf")
-step("recover",rec)
+
+def fatmore():
+    print(ps("Get-ChildItem X:\\ -Recurse -Force | select -First 5 | ft FullName"))
+    cli("restore",DB,"C:\\rall"); cmp(S,"C:\\rall")
+    os.makedirs("C:\\rcase"); print(ps("fsutil file setCaseSensitiveInfo C:\\rcase enable")); cli("restore",DB,"C:\\rcase","--path","case"); cmp(S+"\\case","C:\\rcase\\case")
+    for n in ("trailing dot.","CON","nul.txt","trailing space "): cli("versions",DB,"Docs","odd/"+n); cli("restore",DB,"C:\\rone","--root","Docs","--path","odd/"+n)
+    print([ascii(x) for x in tree("C:\\rone")])
+    d=D["Fatty"]; r2=d.root+"rest"; cli("restore",DB,r2); cmp(S,r2,times=3)
+    long="C:\\"+"\\".join("lll%02d"%i+"y"*30 for i in range(7)); cli("restore",DB,long); cmp(S,long)
+step("restores",fatmore)
+def con():
+    w(S+"\\enc\\\u00c4rger \u20ac \u0416 \u65e5.txt","enc"); cli("scan",DB)
+    for cp in (437,850,1252,932,65001):
+        w("C:\\work\\t.cmd",f"@chcp {cp}\r\n@\"{CLI}\" search C:\\work\\my.brodalf rger > C:\\work\\o{cp}.txt\r\n@\"{CLI}\" search C:\\work\\my.brodalf rger | findstr /n rger\r\n@\"{CLI}\" export C:\\work\\my.brodalf C:\\work\\e{cp}.csv\r\n")
+        r=subprocess.run(["cmd","/c","C:\\work\\t.cmd"],capture_output=True); print(cp,r.stdout[:400],open(f"C:\\work\\o{cp}.txt","rb").read()[:300])
+    print(ps(f"[Console]::OutputEncoding; $x = & '{CLI}' search {DB} rger; $x | Out-File C:\\work\\ps.txt; $x")); print(open("C:\\work\\ps.txt","rb").read()[:600])
+    print(ps(f"& '{CLI}' search {DB} '\u00c4rger'")); cli("search",DB,"\u0416"); print(open("C:\\work\\e437.csv","rb").read()[:300])
+    # a real console window
+    subprocess.Popen(["cmd","/k",f"chcp 437 & \"{CLI}\" search {DB} rger & \"{CLI}\" need {DB}"],creationflags=0x10); time.sleep(5)
+    from PIL import ImageGrab; ImageGrab.grab().save(OUT/"console.png")
+step("console",con)
+def appv():
+    app=App(DB,8); app.shot("app"); print(app.texts()[:3000]); app.close()
+step("app",appv)

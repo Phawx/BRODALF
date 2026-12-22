@@ -20,7 +20,7 @@ def sha(p):
 def tree(root):
     r={}; root=lp(root).rstrip("\\")
     def go(d,rel):
-        for e in os.scandir(d):
+        for e in os.scandir(d+"\\"):
             n=rel+e.name
             if e.is_symlink() or e.is_junction(): r[n]="LINK"; continue
             if e.is_dir(follow_symlinks=False): r[n+"\\"]="DIR"; go(d+"\\"+e.name,n+"\\")

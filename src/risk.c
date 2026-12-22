@@ -590,6 +590,11 @@ bd_status bd_suggest_drive(bd_catalog *cat, bd_risk_help *out)
 
 bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
 {
+    return bd_list_risk_held_root(cat, 0, fn, ctx);
+}
+
+bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx)
+{
     bd_target t;
     bd_target_get(cat, &t);
     if (bd_roots_left_out_fill(cat) < 0) return bd_fail_db(cat, "list the backup roots left out");
@@ -618,7 +623,7 @@ bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
                                      " GROUP BY h.id ORDER BY 5 DESC, 3 DESC, h.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drive would help");
-    bind_target(q, &t, 0);
+    bind_target(q, &t, source_id);
     while (sqlite3_step(q) == SQLITE_ROW) {
         bd_risk_held h = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2),
                           sqlite3_column_int(q, 3), sqlite3_column_int64(q, 4)};

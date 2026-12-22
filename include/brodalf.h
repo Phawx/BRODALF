@@ -3194,6 +3194,8 @@ typedef struct {
 } bd_risk_held;
 typedef int (*bd_risk_held_fn)(void *ctx, const bd_risk_held *info);
 bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx);
+/* The same for the files of one root alone (0: all). */
+bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx);
 
 /* The files short of the goal that drives cannot help as things are, for
  * need (critique 0.23.0, U110): files_no_drive no drive of yours could give

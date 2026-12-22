@@ -5270,6 +5270,24 @@ static int print_risk_help(void *ctx, const bd_risk_help *h)
     return 0;
 }
 
+/* The drives that help, printed; the first a backup can write to is the
+ * one to suggest, as bd_suggest_drive gives it: working out what helps
+ * takes seconds with 200,000 files, so it is done once. */
+typedef struct { int n, have; bd_risk_help best; char label[256]; } help_print;
+
+static int print_help_best(void *ctx, const bd_risk_help *h)
+{
+    help_print *p = ctx;
+    if (!p->have && !h->write_refused) {
+        p->have = 1;
+        p->best = *h;
+        snprintf(p->label, sizeof(p->label), "%s", h->label ? h->label : "");
+        p->best.label = p->label;
+        p->best.kind = p->best.location = "";
+    }
+    return print_risk_help(&p->n, h);
+}
+
 static void hw_json(const bd_drive_hw *h)
 {
     J_OBJ("disk");
@@ -7231,7 +7249,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         J_END_ARR();
         risk_held_ctx rh = {NULL, 0, 0, 0};
         J_ARR("drives_held");
-        bd_list_risk_held(cat, print_risk_held, &rh);
+        bd_list_risk_held_root(cat, source_id, print_risk_held, &rh);
         J_END_ARR();
         J_END();
         return short_of;
@@ -7296,17 +7314,17 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             return short_of;
         }
         puts("back up to these next:");
-        int helps = 0;
-        bd_list_risk_help_root(cat, source_id, print_risk_help, &helps);
+        help_print hp;
+        memset(&hp, 0, sizeof(hp));
+        bd_list_risk_help_root(cat, source_id, print_help_best, &hp);
+        int helps = hp.n;
         /* A mass change held: a backup to them stops until it is accepted,
          * as need says (critique 0.25.0, 23). */
         int64_t m_held = 0, m_changed = 0;
-        bd_risk_help h;
         char on[256];
-        int have = helps && bd_suggest_drive(cat, &h) == BD_OK;
-        if (helps && suggested_mass(cat, have ? &h : NULL, &m_held, &m_changed, on, sizeof(on))) {
+        if (helps && suggested_mass(cat, hp.have ? &hp.best : NULL, &m_held, &m_changed, on, sizeof(on))) {
             char drv[300] = "<drive name>";
-            if (have) snprintf(drv, sizeof(drv), "\"%s\"", h.label);
+            if (hp.have) snprintf(drv, sizeof(drv), "\"%s\"", hp.label);
             fputs("but ", stdout);
             say_mass(m_held, m_changed, on);
             printf(CATF("If you made the change, back up with --accept-changes, as in\n"
@@ -7314,8 +7332,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         }
         risk_held_ctx held_drives = {"  ", 0, 0, 0};
         /* Not where a drive above takes them all. */
-        if (!helps || (bd_suggest_drive(cat, &h) == BD_OK && h.files_fit < st.files_at_risk))
-            bd_list_risk_held(cat, print_risk_held, &held_drives);
+        if (!hp.have || hp.best.files_fit < st.files_at_risk)
+            bd_list_risk_held_root(cat, source_id, print_risk_held, &held_drives);
         if (!helps && !held_drives.n) {
             media_count mc = {0, 0};
             bd_list_media(cat, media_count_cb, &mc);

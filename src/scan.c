@@ -1582,7 +1582,7 @@ typedef struct {
     char *path;     /* what to read (the file itself) */
     char *full;     /* the file itself */
     char *rel;
-    int is_new, was_deleted;
+    int is_new, was_deleted; /* was_deleted 2: not deleted, a skip rule left it out */
     int bitrot;     /* unchanged by size and time: read again to find damage */
     int64_t node_id, old_version, size, mtime_ns, btime_ns;
     int64_t ctime_ns, old_ctime; /* its change time now (0: not known), and as kept (had_ctime) */
@@ -1654,6 +1654,14 @@ typedef struct {
     int64_t save_every, last_save_ms;
     int checkpointed;          /* saved part way: stop_key is set */
 } scan_ctx;
+
+/* A file back in its folder as BRODALF had it; was 2: it was never
+ * deleted, a skip rule left it out (scan_job.was_deleted). */
+static void count_back(scan_ctx *c, int was)
+{
+    c->stats->files_back++;
+    if (was == 2) c->stats->files_back_left_out++;
+}
 
 static void forget_parent(scan_ctx *c)
 {
@@ -1909,7 +1917,7 @@ static void apply_hash(scan_ctx *c, hash_job *j)
             goto done; /* right again (restored, say): no longer damaged */
         }
         /* Back where it was, as it was: no new file (answer 97). */
-        if (j->was_deleted && strcmp(j->hash, j->expect) == 0) c->stats->files_back++;
+        if (j->was_deleted && strcmp(j->hash, j->expect) == 0) count_back(c, j->was_deleted);
         else if (j->was_deleted) c->stats->files_new++;
         goto done;
     }
@@ -1931,8 +1939,9 @@ static void apply_hash(scan_ctx *c, hash_job *j)
     /* Deleted, and back with contents it once had (put back from a
      * drive, say): the same checksum is no new file (answer 97). */
     if (j->was_deleted && !j->is_new && !created) {
-        c->stats->files_back++;
-        if (version_id != j->old_version) {
+        if (version_id == j->old_version) count_back(c, j->was_deleted);
+        else {
+            c->stats->files_back++;
             /* Contents it once had, but not the last ones (U75). */
             c->stats->files_back_older++;
             bd_logf(c->log, c->log_ctx, "deleted, and back with the contents of an older version: %s", j->rel);
@@ -2701,7 +2710,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
                 old_ctime = ctime_ns;
             }
             if (!c->bitrot || !old_hash[0] || st->online_only) {
-                if (was_deleted) c->stats->files_back++; /* back where it once was, as it was */
+                if (was_deleted) count_back(c, was_deleted); /* back where it once was, as it was */
                 return 0;
             }
             bitrot = 1;
@@ -4061,7 +4070,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     c.last_save_ms = bd_now_ms();
 
     struct { sqlite3_stmt **st; const char *sql; } stmts[] = {
-        {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns,"
+        {&c.find_node, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, t.ctime_ns,"
                        " tr.node_id, tr.efs, tr.size, tr.data_bytes, n.parent_id, n.is_dir, n.deleted_ack, n.btime_ns FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_change_times t ON t.node_id=n.id"
                        " LEFT JOIN file_traits tr ON tr.node_id=n.id"
@@ -4070,7 +4079,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.insert_node, "INSERT INTO nodes(source_id,parent_id,rel_path,name,is_dir,last_seen_ms,rel_fold,btime_ns)"
                          " VALUES(?,?,?,?,?,?,?,?)"},
         /* The same name in other letter case, not seen yet in this scan. */
-        {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted, v.hash, t.ctime_ns,"
+        {&c.find_case, "SELECT n.id, n.size, n.mtime_ns, n.current_version_id, n.deleted*(1+n.left_out), v.hash, t.ctime_ns,"
                        " tr.node_id, tr.efs, tr.size, tr.data_bytes FROM nodes n"
                        " LEFT JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_change_times t ON t.node_id=n.id"
                        " LEFT JOIN file_traits tr ON tr.node_id=n.id"

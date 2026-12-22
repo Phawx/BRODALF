@@ -6044,10 +6044,9 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            CATT("<database>"));
     int64_t before = 0;
     if (g_cat && bd_list_gone_before((bd_catalog *)g_cat, 0, NULL, NULL, &before) == BD_OK && before)
-        printf("That puts back %s too that %s deleted from %s earlier, before backups that went\n"
-               "through since (changed lists %s)\n",
-               count_of(before, "file", "files"), before == 1 ? "was" : "were", before == 1 ? "its folder" : "their folders",
-               before == 1 ? "it" : "them");
+        printf("It also puts back %s deleted from %s earlier, before backups that went through\n"
+               "since (changed lists %s)\n",
+               count_of(before, "file", "files"), before == 1 ? "its folder" : "their folders", before == 1 ? "it" : "them");
     if (deleted * 2 > changed)
         printf("Most of them are gone from their folder. If you deleted them yourself, back up with\n"
                "--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted %s lists\n"

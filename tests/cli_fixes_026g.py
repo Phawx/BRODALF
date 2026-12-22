@@ -288,7 +288,7 @@ if want("g6"):
     expect(0, "g6: a small burst goes through", "backup", db, "One", "--scan")
     locked(30, 120)
     expect(5, "g6: the rest is seen", "backup", db, "One", "--scan",
-           out=["90 of the", "puts back 30 files too that were deleted from their folders earlier"])
+           out=["90 of the", "It also puts back 30 files deleted from their folders earlier"])
     o, _ = expect(0, "g6: changed names both", "changed", db, out="30 files were deleted from their folders earlier")
     if o.count("deleted from its folder") != 120:
         bad("g6: changed lists %d" % o.count("deleted from its folder"))

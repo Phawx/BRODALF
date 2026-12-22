@@ -614,6 +614,11 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026h.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026h)
+            # Drives that are not what they seem: copies gone, clones, older
+            # images, wiped ones, no ID file, disk image files.
+            add_test(NAME r1_e2_drives
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e2_drives.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e2-drives)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The second fix round after 0.26.0, group i: the window app's

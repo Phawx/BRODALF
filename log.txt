@@ -1,0 +1,146 @@
+$ brodalf-cli new C:\Users\Anna\My backups.brodalf C:\Users\Anna\Documents C:\Users\Anna\Pictures C:\Users\Anna\Videos
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+will back up C:\Users\Anna\Videos
+created C:\Users\Anna\My backups.brodalf (database 570d1212-eb8d-4eff-9089-43fa34bc642a)
+scan it next:  brodalf-cli scan "C:\Users\Anna\My backups.brodalf"
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 143 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Z:\ Blue WD --location Office shelf
+set up Z:\ as "Blue WD"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [....................]   0%  0 of 143 files, 0 bytes of 73 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Y:\ Old Seagate --location Parents' house
+set up Y:\ as "Old Seagate"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Y:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Old Seagate"; 143 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli verify C:\Users\Anna\My backups.brodalf Y:\
+verify: 143 copies: 143 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 1 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf X:\ Klein --location Schublade
+set up X:\ as "Klein"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" X:\ write
+[exit 0]
+
+
+===== paint ()
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+  whole redraw 12.1 ms
+burst scan10 64 looks 4 different
+  stale[scan10] 0 px None
+burst scan11 66 looks 5 different
+  stale[scan11] 0 px None
+burst scan12 60 looks 5 different
+  stale[scan12] 0 px None
+burst scan13 66 looks 5 different
+  stale[scan13] 0 px None
+burst scan14 66 looks 6 different
+  stale[scan14] 0 px None
+burst scan15 64 looks 5 different
+  stale[scan15] 0 px None
+burst scan16 64 looks 6 different
+  stale[scan16] 0 px None
+burst scan17 63 looks 4 different
+  stale[scan17] 0 px None
+burst log10 25 looks 2 different
+  stale[log10] 0 px None
+burst log11 26 looks 2 different
+  stale[log11] 0 px None
+burst tab1 0 looks 0 different
+  stale[tab12] 0 px None
+burst tab1 1 looks 1 different
+  stale[tab13] 0 px None
+burst tab1 1 looks 2 different
+  stale[tab14] 0 px None
+burst tab1 1 looks 3 different
+  stale[tab15] 0 px None
+burst tab1 1 looks 4 different
+  stale[tab16] 0 px None
+burst tab1 1 looks 5 different
+  stale[tab11] 0 px None
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+  whole redraw 13.3 ms
+burst scan20 64 looks 6 different
+  stale[scan20] 0 px None
+burst scan21 63 looks 6 different
+  stale[scan21] 0 px None
+burst scan22 62 looks 6 different
+  stale[scan22] 0 px None
+burst scan23 60 looks 5 different
+  stale[scan23] 0 px None
+burst scan24 64 looks 6 different
+  stale[scan24] 0 px None
+burst scan25 58 looks 6 different
+  stale[scan25] 0 px None
+burst scan26 63 looks 5 different
+  stale[scan26] 0 px None
+burst scan27 66 looks 4 different
+  stale[scan27] 0 px None
+burst log20 23 looks 2 different
+  stale[log20] 0 px None
+burst log21 26 looks 2 different
+  stale[log21] 0 px None
+burst tab2 1 looks 1 different
+  stale[tab22] 0 px None
+burst tab2 1 looks 2 different
+  stale[tab23] 0 px None
+burst tab2 1 looks 3 different
+  stale[tab24] 0 px None
+burst tab2 0 looks 3 different
+  stale[tab25] 0 px None
+burst tab2 1 looks 4 different
+  stale[tab26] 0 px None
+burst tab2 1 looks 5 different
+  stale[tab21] 0 px None
+
+===== setdlg ('en100', 'en', 1, 1240, 840)
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1240 840 got (0, 0, 1240, 840)
+id 760 place
+picker Choose the extra place, such as your Dropbox or OneDrive folder
+id 705 label
+picker 

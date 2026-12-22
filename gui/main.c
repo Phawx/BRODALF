@@ -499,7 +499,22 @@ static void lang_add(wchar_t *id, wchar_t *one, wchar_t *more)
         g_tr = calloc(g_tr_cap, sizeof(*g_tr));
         if (!g_tr) return;
     }
-    if ((g_tr_used + 1) * 4 > g_tr_cap * 3) return; /* far more than BRODALF has */
+    if ((g_tr_used + 1) * 4 > g_tr_cap * 3) {
+        /* Twice as big, so that no text is left out: with a fixed size, the
+         * dialogs' (the last in the file) turned English past 3072 texts. */
+        size_t cap = g_tr_cap * 2;
+        lang_entry *t = calloc(cap, sizeof(*t));
+        if (!t) return;
+        for (size_t k = 0; k < g_tr_cap; k++) {
+            if (!g_tr[k].id) continue;
+            size_t at = lang_hash(g_tr[k].id) & (cap - 1);
+            while (t[at].id) at = (at + 1) & (cap - 1);
+            t[at] = g_tr[k];
+        }
+        free(g_tr);
+        g_tr = t;
+        g_tr_cap = cap;
+    }
     size_t i = lang_hash(id) & (g_tr_cap - 1);
     while (g_tr[i].id) {
         if (wcscmp(g_tr[i].id, id) == 0) return; /* the first one counts */

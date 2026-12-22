@@ -164,6 +164,11 @@ for call in ("bd_set_time_words(drive_time_words);", "bd_set_count_words(drive_c
     if call not in main:
         bad("103: the window does not give the sheet its way to write: " + call)
 
+# 100: the table of texts grows, so that the last ones (the dialogs') are
+# not left in English when there are more than it first had room for.
+if "size_t cap = g_tr_cap * 2;" not in body("lang_add"):
+    bad("100: texts past the size of the window's table stay English (%d in de.po)" % len(PO["de"]))
+
 # 105, 108: sentences said wrong.
 lacks("105", "de", r"^Passphrase vergessen")
 lacks("105", "es", r"[Cc]ontraseña olvidada")

@@ -1,44 +1,28 @@
 from kit import *
-R,B=base(120,20,rmb=1600,bmb=1600,backup=False); D=W+r"\Documents"; S=src(); T0=tree(D)
+R,B=base(120,60,rmb=3000,bmb=3000); D=W+r"\Documents"; S=src(); T0=tree(D)
 a=A(DB); a.maxi(); a.idle()
-def yank():
-    a.menu("Tools->Back up to every plugged-in drive"); time.sleep(1.2); a.see("a-0"); B.unplug(); 
-    for i in range(6): time.sleep(.4); a.shot(f"a-{i+1}")
-    a.idle(); a.see("a-end"); a.clear(); a.see("a-after"); B.plug(); time.sleep(3); a.clear(); a.allback(); a.see("a-again"); a.clear()
+def pull(d,t=0): threading.Timer(t,d.unplug).start()
+import threading
 def yankcheck():
-    a.tab(3); a.row(237,"Red"); a.button("Check every copy"); a.press("Check every",quiet=True,wait=.1); time.sleep(.15); print("busy",a.busy()); R.unplug(); a.idle(); a.see("b-pull"); a.clear(); a.see("b-after"); R.plug(); time.sleep(4); a.see("b-re"); a.clear()
-def older():
-    p=D+r"\y0\doc 000.txt"; put(p,b"version 2 "*100); a.scan(); a.allback(); a.clear(); a.sel("Documents","y0"); a.row(129,"doc 000"); a.det(101)
-    c=a.rows(101)
-    for i in range(c.item_count()):
-        if c.get_item(i).text().startswith("v1"):
-            r=c.get_item(i).rectangle(area="text"); c.click_input(button="right",coords=((r.left+r.right)//2,(r.top+r.bottom)//2)); time.sleep(1); break
-    a.see("c-menu"); a.keys("{DOWN}{ENTER}"); time.sleep(1); a.see("c-ask"); a.folder(out("ver")); a.see("c-2"); a.press("Restore",quiet=True); a.idle(); a.see("c-3"); a.clear(); print({k:v==T0["y0\\doc 000.txt"] for k,v in tree(W+r"\out\ver").items()})
-def older_inplace():
-    c=a.rows(101)
-    for i in range(c.item_count()):
-        if c.get_item(i).text().startswith("v1"):
-            r=c.get_item(i).rectangle(area="text"); c.click_input(button="right",coords=((r.left+r.right)//2,(r.top+r.bottom)//2)); time.sleep(1); break
-    a.keys("{DOWN}{ENTER}"); time.sleep(1); a.folder(D+r"\y0"); a.see("d-1"); a.press("Restore there",quiet=True); a.see("d-2"); a.press("Restore",quiet=True); a.idle(); a.see("d-3"); a.clear(); a.tab(6); a.see("d-tab"); print(sorted(os.listdir(D+r"\y0"))[:4])
-def killrestore():
+    a.tab(3); a.row(237,"Red"); a.button("Check every copy"); time.sleep(1); threading.Timer(1.3,R.unplug).start(); a.press("Check every",quiet=True,wait=.1); time.sleep(3); a.idle(); a.see("a-pull"); a.clear(); a.see("a-after"); R.plug(); time.sleep(4); a.see("a-re"); a.clear(); a.tab(3); a.row(237,"Red"); print(a.alltext(238))
+def killcheck():
     global a
-    out("kr"); a.tab(6); a.button("Restore everything"); a.press("Restore them",quiet=True); a.folder(W+r"\out\kr"); a.press("Restore",quiet=True,wait=.1); 
-    for _ in range(40):
-        t=[f for _,_,fs in os.walk(W+r"\out\kr") for f in fs if "tmp" in f]
-        if any("mp4" in x for x in t): break
-        time.sleep(.05)
-    a.kill(); print("tmp",t,len([1 for _,_,fs in os.walk(W+r"\out\kr") for f in fs])); a=A(DB); a.maxi(); a.idle(); a.see("e-re"); a.clear(); print("tmp now",[f for _,_,fs in os.walk(W+r"\out\kr") for f in fs if "tmp" in f]); a.tab(6); a.see("e-tab")
-    try: a.button("Continue the restore")
-    except Exception as e: print(e); a.button("Restore everything"); a.press("Restore them",quiet=True); a.folder(W+r"\out\kr"); a.see("e-2"); a.press("Restore",quiet=True)
-    a.idle(); a.see("e-3"); a.clear(); cmp(src(),W+r"\out\kr","src","kr")
-def destfull():
-    F=Drive("Small",mb=200); time.sleep(5); a.see("f-new"); a.press("Never"); a.tab(6); a.button("Restore everything"); a.press("Restore them",quiet=True); a.folder(F.root); a.see("f-1"); a.press("Restore",quiet=True); a.idle(); a.see("f-2"); a.clear(); print(len(tree(F.root)))
+    a.tab(3); a.row(237,"Blue"); a.button("Check every copy"); a.press("Check every",quiet=True,wait=.1); time.sleep(1.2); print("busy",a.busy()); a.kill(); a=A(DB); a.maxi(); a.idle(); a.see("b-re"); a.clear(); a.tab(3); a.row(237,"Blue"); print(a.alltext(238))
 def destpull():
-    F=Drive("Dest",mb=1500); time.sleep(5); a.press("Not now"); a.tab(6); a.button("Restore everything"); a.press("Restore them",quiet=True); a.folder(F.root); a.press("Restore",quiet=True,wait=.1); time.sleep(.5); F.unplug(); a.idle(); a.see("g-1"); a.clear(); a.tab(6); a.see("g-2"); F.plug(); time.sleep(5); a.see("g-3"); a.press("Not now",quiet=True); a.see("g-4"); 
-    a.tab(1); a.see("g-5")
-def ondrive():
-    a.clear(); a.sel("Documents","y1"); a.menu("Tools->Restore what is selected..."); a.folder([R.root+k for k in copies(R) if "Documents" in k][0].split("\\Documents")[0]+"\\Documents"); a.see("h-1"); a.clear()
-for f in(yank,yankcheck,older,older_inplace,killrestore,destfull,destpull,ondrive): 
+    F=Drive("Dest",mb=3000); time.sleep(5); a.press("Never ask"); a.tab(6); a.button("Restore everything"); time.sleep(1); threading.Timer(4,F.unplug).start(); a.folder(F.root); a.press("Restore",quiet=True,wait=.1); time.sleep(4); a.idle(); a.see("c-1"); a.clear(); a.tab(6); a.see("c-2"); F.plug(); time.sleep(5); a.see("c-3"); a.button("Continue the restore"); a.idle(); a.see("c-4"); a.clear(); print("dest",sum(1 for b,_,f in os.walk(F.root) for x in f if "tmp" not in x),[x for b,_,f in os.walk(F.root) for x in f if "tmp" in x])
+    F.delete()
+def dbdrive():
+    global a
+    a.close(); E=Drive("Ext",mb=600); shutil.copy(DB,E.root+"ext.brodalf"); a=A(E.root+"ext.brodalf"); a.maxi(); a.idle(); a.see("d-0"); a.press("Never ask",quiet=True); a.clear(); put(D+r"\new.txt",b"new"); E.unplug(); time.sleep(2); a.see("d-1"); a.clear(); a.scan(); a.see("d-2"); a.clear(); a.allback(); a.see("d-3"); a.clear(); a.close(); a.see("d-4") if a.alive() else print("closed"); 
+    if a.alive(): a.kill()
+def spread():
+    global a
+    a=None; X=Drive("S1",mb=1300); Y=Drive("S2",mb=1700); Z=Drive("S3",mb=2600); d2=W+r"\two.brodalf"
+    cli("new",d2,D,W+r"\Photos",quiet=True); cli("scan",d2,quiet=True)
+    for n,x in(("One",X),("Two",Y),("Three",Z)): cli("drive",d2,x.root,n,"--location","Box "+n,quiet=True)
+    a=A(d2); a.maxi(); a.idle(); a.see("e-0"); a.cmd(108); a.see("e-menu"); a.keys("{DOWN}{ENTER}"); a.idle(); a.see("e-1"); a.clear(); a.allback(); a.see("e-2"); a.clear(); a.tab(3); a.see("e-3"); Z.unplug(); time.sleep(2); a.clear()
+    a.tab(3); a.row(237,"Three"); a.button("More"); a.keys("m"); time.sleep(1); a.see("e-4"); a.press("It is broken"); a.see("e-5"); a.clear(); Y.unplug(); time.sleep(3); a.see("e-6"); a.tab(6); a.button("Restore everything"); a.press("Restore them",quiet=True); a.folder(out("sp")); a.see("e-7"); a.press("Restore",quiet=True); a.idle(); a.see("e-8"); a.clear(); a.tab(6); a.see("e-9"); X.unplug(); Y.plug(); time.sleep(4); a.see("e-10"); a.clear(); a.tab(6); a.button("Continue the restore"); a.idle(); a.see("e-11"); a.clear(); cmp(src(),W+r"\out\sp","src","sp")
+for f in(yankcheck,killcheck,destpull,dbdrive,spread): 
     step(f)
     try: a.clear()
     except Exception as e: print(e)

@@ -845,7 +845,9 @@ static void fit_dialog_text(HWND dlg)
         } else if (_wcsicmp(cls, L"Button") == 0) {
             LONG k = st & BS_TYPEMASK;
             if (k != BS_AUTOCHECKBOX && k != BS_CHECKBOX && k != BS_AUTORADIOBUTTON && k != BS_RADIOBUTTON) continue;
-            pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE);
+            RECT m = {0, 0, 4, 0}; /* the gap after the box, as for a static */
+            MapDialogRect(dlg, &m);
+            pad = GetSystemMetrics(SM_CXMENUCHECK) + 2 * GetSystemMetrics(SM_CXEDGE) + m.right;
             if (!(st & BS_MULTILINE)) {
                 /* One line in English, longer in German or Spanish: it
                  * wraps rather than lose its end (U92). */
@@ -13118,7 +13120,7 @@ static void lv_fit_all(HWND lv, int fill)
         hi.pszText = ht;
         hi.cchTextMax = 200;
         if (dc && Header_GetItem(hd, i, &hi) && ht[0]) {
-            int hw = text_w(dc, hf ? hf : g_font, ht) + S(28); /* less lost the last letter (critique 0.26.0, 104) */
+            int hw = text_w(dc, hf ? hf : g_font, ht) + S(20);
             if (w < hw) {
                 w = hw;
                 ListView_SetColumnWidth(lv, i, w);

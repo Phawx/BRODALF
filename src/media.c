@@ -1572,7 +1572,8 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
      * disk, or none that only shares its volume serial (critique 0.23.0,
      * U104, U223). */
     char tag[128];
-    disk_tag_now(cat, 0, root, &hw, tag, sizeof(tag), NULL);
+    int64_t same_id = 0;
+    disk_tag_now(cat, 0, root, &hw, tag, sizeof(tag), &same_id);
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH h(model, serial, disk_bytes, volume_serial, disk_tag) AS (SELECT ?1, ?2, ?3, ?4, ?5)"
@@ -1593,6 +1594,18 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
         if (label && cap) snprintf(label, cap, "%s", sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
     }
     sqlite3_finalize(q);
+    /* A disk with no serial number and no partition table ID: nothing is
+     * recorded of the drive on it yet, but it is plugged in now, on this
+     * disk (critique 0.26.0, 76). */
+    if (!id && same_id &&
+        sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=? AND secondary=0", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, same_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            id = same_id;
+            if (label && cap) snprintf(label, cap, "%s", (const char *)sqlite3_column_text(q, 0));
+        }
+        sqlite3_finalize(q);
+    }
     return id;
 }
 

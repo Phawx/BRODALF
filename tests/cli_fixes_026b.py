@@ -38,7 +38,7 @@ def bad(what):
 
 
 def want(u):
-    return not ONLY or u in ONLY
+    return not ONLY or u.upper() in ONLY
 
 
 shutil.rmtree(WORK, ignore_errors=True)

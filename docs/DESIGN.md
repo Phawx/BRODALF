@@ -1504,7 +1504,8 @@ copies on an encrypted drive.
   old one; changing the passphrase keeps it.
 - A change of keys touches several settings at once (`key_block`,
   `recovery_block`, `passphrase_rev`, `recovery_key_rev`,
-  `encrypt_catalog`) and the master key in memory, which cannot be undone
+  `encrypt_catalog`, and `encrypt_catalog_rev`, the first revision whose
+  copies are encrypted) and the master key in memory, which cannot be undone
   one by one. `bd_catalog_keys_snapshot` copies them all (taken right after
   a save, just before the change) and `bd_catalog_keys_restore` writes them
   all back in one SQLite savepoint, or none, and only then the key in

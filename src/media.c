@@ -983,6 +983,19 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id)
 /* BD_ERR_EXISTS when another drive or place already has the name. */
 static bd_status name_free(bd_catalog *cat, const char *label, int64_t except_id)
 {
+    /* Nothing to see or say it by, or a line break that splits every line
+     * and command it is printed in (critique 0.26.0, 40). */
+    int seen = 0;
+    for (const unsigned char *p = (const unsigned char *)label; *p; p++) {
+        int wide = p[0] == 0xC2 && p[1] == 0xA0 ? 2 : p[0] == 0xE3 && p[1] == 0x80 && p[2] == 0x80 ? 3 : 0; /* wide or hard spaces */
+        if (*p < 0x20 || *p == 0x7F || (p[0] == 0xC2 && p[1] == 0x85) ||
+            (p[0] == 0xE2 && p[1] == 0x80 && (p[2] == 0xA8 || p[2] == 0xA9)))
+            return bd_fail(cat, BD_ERR_INVALID, "a drive's name cannot hold a line break, a tab or another control character: give "
+                                                "it another name");
+        if (wide) p += wide - 1;
+        else if (*p != ' ') seen = 1;
+    }
+    if (!seen) return bd_fail(cat, BD_ERR_INVALID, "a drive's name cannot be empty or only spaces: give it another name");
     /* The commands BRODALF prints put a drive's name in double quotes,
      * where a shell reads these (full pass 0.23.0, U120). */
     if (strpbrk(label, "\"`$"))

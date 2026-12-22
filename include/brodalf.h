@@ -2641,6 +2641,10 @@ typedef struct {
     /* No drive holds a good copy of any version, but copies of it were
      * found damaged or missing: backed up once (critique 0.26.0, 60). */
     int copies_bad;
+    /* When drives and older_drives are both "": the drives marked lost or
+     * broken that hold a good copy of any version, ", " between them; "" if
+     * none. bd_media_found brings those copies back. */
+    const char *lost_drives;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

@@ -10888,6 +10888,16 @@ static int run(int argc, char **argv)
         /* An extra place's copies never count toward the copies you want:
          * losing it leaves no file a copy fewer (critique 0.22.0, 28). */
         if (!place) lost_impact_line(cat, id, &li, impact, sizeof(impact));
+        /* The files as they are now, counted (critique 0.26.0, 94). */
+        char now_line[500] = "";
+        if (!place && li.files_short) {
+            snprintf(now_line, sizeof(now_line), "\n%s then short of the copies you want and copied again",
+                     count_of(li.files_short, "file is", "files are"));
+            if (li.files_none)
+                snprintf(now_line + strlen(now_line), sizeof(now_line) - strlen(now_line), "; %lld of them %s no copy on any other drive",
+                         (long long)li.files_none, li.files_none == 1 ? "has" : "have");
+            strcat(now_line, ".");
+        }
         /* The drives on its disk: if the disk went, so did they, and their
          * copies count until they are marked too (critique 0.25.0, W2;
          * answer 64). */
@@ -10907,8 +10917,8 @@ static int run(int argc, char **argv)
                      name, pos[1]);
         else
             snprintf(q, sizeof(q), "Mark \"%s\" as %s? Its copies will stop counting, and the current versions of what it held\n"
-                                   "will be backed up again to your other drives.%s%s%s Nothing is deleted; drive-found undoes this.",
-                     name, pos[1], impact[0] ? "\n" : "", impact, partner_line);
+                                   "will be backed up again to your other drives.%s%s%s%s Nothing is deleted; drive-found undoes this.",
+                     name, pos[1], now_line, impact[0] ? "\n" : "", impact, partner_line);
         if (!confirm_typed(argc, argv, q)) { close_cat(cat); return 1; }
         if (bd_media_mark_lost(cat, id, pos[1]) != BD_OK) return die(cat, "cannot mark the drive");
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so the drive was not marked");
@@ -10916,6 +10926,8 @@ static int run(int argc, char **argv)
             J_OBJ(NULL);
             j_str("drive", name);
             j_str("lost", pos[1]);
+            j_int("files_short", li.files_short);
+            j_int("files_no_copy", li.files_none);
             j_int("old_versions", li.old_versions);
             j_int("deleted", li.deleted);
             j_int("old_versions_short", li.old_versions_short);
@@ -10927,6 +10939,7 @@ static int run(int argc, char **argv)
             if (place) printf("the extra place \"%s\" is marked %s; BRODALF no longer copies starred files there, and no file has\n"
                               "fewer copies that count\n", name, pos[1]);
             else printf("\"%s\" is marked %s; sets shows what needs backing up again\n", name, pos[1]);
+            if (now_line[0]) printf("%s\n", now_line + 1);
             if (impact[0]) printf("%s\n", impact);
             if (np)
                 printf(CATF("It is on the same disk as %s %s, whose copies still count. If the whole disk is %s, mark %s too:\n"),

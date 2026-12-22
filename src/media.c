@@ -1137,6 +1137,24 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
     }
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(cp<?2),0), COALESCE(SUM(none),0) FROM (SELECT"
+                           "  (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=h.version_id AND c.state='ok'"
+                           "   AND c.media_id<>?1 AND " BD_SQL_COUNTS("c") ") AS cp,"
+                           "  NOT EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=h.version_id"
+                           "   AND c.state='ok' AND c.media_id<>?1 AND m.retired_ms IS NULL) AS none"
+                           "  FROM copies h JOIN versions v ON v.id=h.version_id JOIN nodes n ON n.current_version_id=v.id AND n.id=v.node_id"
+                           "  WHERE h.media_id=?1 AND h.state='ok' AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count what the drive holds");
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int(q, 2, t.copies);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->files = sqlite3_column_int64(q, 0);
+        out->files_short = sqlite3_column_int64(q, 1);
+        out->files_none = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
     if (!fn || !(out->old_versions + out->deleted)) return BD_OK;
     if (sqlite3_prepare_v2(cat->db,
                            IMPACT_CTE " SELECT m.id, m.label, COUNT(DISTINCT c.version_id) FROM copies c JOIN media m ON m.id=c.media_id"

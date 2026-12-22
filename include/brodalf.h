@@ -1702,6 +1702,11 @@ typedef struct {
     /* Of deleted: files not deleted but left out by a skip rule, still in
      * their folders (critique 0.25.0, 39). */
     int64_t left_out;
+    /* Files as they are now with a good copy on the drive: how many have
+     * fewer copies that count elsewhere than you want, so a backup copies
+     * them again, and how many have no good copy anywhere else (critique
+     * 0.26.0, 94). */
+    int64_t files, files_short, files_none;
 } bd_lost_impact;
 typedef int (*bd_impact_drive_fn)(void *ctx, int64_t media_id, const char *label, int64_t items);
 bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact *out, bd_impact_drive_fn fn, void *ctx);

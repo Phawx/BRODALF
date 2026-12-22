@@ -1,0 +1,129 @@
+
+===== drives =====
+--- drives: 4.5s
+
+===== bench =====
+round 0 shared handle  1 thread(s): 10000 files 2.938 s bad 0
+round 0 shared handle  2 thread(s): 10000 files 2.152 s bad 0
+round 0 shared handle  4 thread(s): 10000 files 1.413 s bad 0
+round 0 shared handle  8 thread(s): 10000 files 1.017 s bad 0
+round 0 shared handle 16 thread(s): 10000 files 0.988 s bad 0
+round 0 own handle     1 thread(s): 10000 files 2.918 s bad 0
+round 0 own handle     2 thread(s): 10000 files 2.126 s bad 0
+round 0 own handle     4 thread(s): 10000 files 1.390 s bad 0
+round 0 own handle     8 thread(s): 10000 files 1.040 s bad 0
+round 0 own handle    16 thread(s): 10000 files 0.983 s bad 0
+round 0 full path      1 thread(s): 10000 files 3.003 s bad 0
+round 0 full path      2 thread(s): 10000 files 2.202 s bad 0
+round 0 full path      4 thread(s): 10000 files 1.460 s bad 0
+round 0 full path      8 thread(s): 10000 files 1.064 s bad 0
+round 0 full path     16 thread(s): 10000 files 1.047 s bad 0
+round 1 shared handle  1 thread(s): 10000 files 2.898 s bad 0
+round 1 shared handle  2 thread(s): 10000 files 2.151 s bad 0
+round 1 shared handle  4 thread(s): 10000 files 1.406 s bad 0
+round 1 shared handle  8 thread(s): 10000 files 1.037 s bad 0
+round 1 shared handle 16 thread(s): 10000 files 0.993 s bad 0
+round 1 own handle     1 thread(s): 10000 files 2.912 s bad 0
+round 1 own handle     2 thread(s): 10000 files 2.127 s bad 0
+round 1 own handle     4 thread(s): 10000 files 1.401 s bad 0
+round 1 own handle     8 thread(s): 10000 files 1.071 s bad 0
+round 1 own handle    16 thread(s): 10000 files 1.016 s bad 0
+round 1 full path      1 thread(s): 10000 files 3.011 s bad 0
+round 1 full path      2 thread(s): 10000 files 2.241 s bad 0
+round 1 full path      4 thread(s): 10000 files 1.428 s bad 0
+round 1 full path      8 thread(s): 10000 files 1.077 s bad 0
+round 1 full path     16 thread(s): 10000 files 1.061 s bad 0
+ 
+--- bench: 57.1s
+
+===== share =====
+
+Name ScopeName Path   Description
+---- --------- ----   -----------
+shr  *         C:\shr            
+
+
+
+
+$ brodalf-cli new C:\work\share.brodalf \\localhost\shr
+will back up \\localhost\shr
+created C:\work\share.brodalf (database 65684506-9f7a-41cf-a1dd-9f6858559c6c)
+scan it next:  brodalf-cli scan C:\work\share.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\work\share.brodalf
+  scanning \\localhost\shr
+scanned 1 file in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\work\share.brodalf
+  scanning \\localhost\shr
+scanned 1 file in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli tree C:\work\share.brodalf
+shr  (\\localhost\shr)  0 of 1 available
+ .   open.log  v2  [no copy]
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+--- share: 15.6s
+
+===== shspeed =====
+C:\t50 before first 14.81 s, rescans 0.95 0.96 0.93 0.94 0.95 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+C:\t50 after first 15.45 s, rescans 1.34 1.31 1.29 1.31 1.30 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+\\localhost\c$\t50 before first 36.81 s, rescans 1.40 1.30 1.34 1.26 1.21 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+\\localhost\c$\t50 after first 41.72 s, rescans 7.87 7.94 7.86 7.74 7.70 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+--- shspeed: 189.3s
+
+===== window =====
+$ brodalf-cli new C:\work\win\my.brodalf C:\work\win\src
+will back up C:\work\win\src
+created C:\work\win\my.brodalf (database 500d1631-636c-426b-9412-2ca82e7f73b1)
+scan it next:  brodalf-cli scan C:\work\win\my.brodalf
+[exit 0]
+
+
+$ brodalf-cli drive C:\work\win\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\win\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\win\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\win\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\win\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\win\src
+scanned 3 files in 3 folders: 3 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+
+Blue: 3 copied (2.9 KB), 0 already there, 0 failed
+Red: 3 copied (2.9 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  3 of 3 files, 2.9 KB of 2.9 KB, on "Red"; 3 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  3 of 3 files, 2.9 KB of 2.9 KB, on "Blue"; 3 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\win\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+windows: [('BRODALF', '#32770'), ('my.brodalf - BRODALF', 'BrodalfMain')]
+shot window-unplugged
+did not close by itself
+$ brodalf-cli tree C:\work\win\my.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+src  (C:\work\win\src)  3 of 3 available, and 1 folder could not be opened: what is in it now is not known
+ +   Archive/  (could not be opened at the last scan; of the 1 file known from before, 1 available)
+       pics/  (1 of 1 available)
+         one.jpg
+     doc
+     keep.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+--- window: 38.2s

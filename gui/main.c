@@ -34468,10 +34468,11 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == ID_SEARCH_TIMER) {
             KillTimer(hwnd, ID_SEARCH_TIMER);
             run_search();
-        } else if (wp == ID_CLOCK_TIMER)
+        } else if (wp == ID_CLOCK_TIMER) {
             /* In front all the while, it is not activated. */
             if (!g_busy && !g_ui_depth && GetForegroundWindow() == hwnd) look_soon();
             clock_look(0);
+        }
         return 0;
     case WM_NOTIFY: {
         NMHDR *nh = (NMHDR *)lp;

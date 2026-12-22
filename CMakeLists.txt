@@ -621,6 +621,16 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026h)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The state of drives, scans and backup roots, in the command
+            # line's and the window app's words (tests/r1_e5_clock.c: a clock
+            # that is ahead).
+            add_library(r1_e5_clock SHARED tests/r1_e5_clock.c)
+            target_link_libraries(r1_e5_clock PRIVATE ${CMAKE_DL_LIBS})
+            add_test(NAME r1_e5_cli
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_cli.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e5-cli $<TARGET_FILE:r1_e5_clock>)
+            add_test(NAME r1_e5_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e5_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The second fix round after 0.26.0, group i: the window app's
             # headline, details, recovery and restores.
             add_test(NAME gui_text_026i

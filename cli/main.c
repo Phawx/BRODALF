@@ -4383,7 +4383,7 @@ static int open_damaged(void)
 
 /* The roots a backup leaves out, and why: roots shows them as missing,
  * also in a session that did not scan them. */
-typedef struct { int n; int64_t id[256]; bd_root_out_why why[256]; } left_roots;
+typedef struct { int n; int64_t id[256]; bd_root_out_why why[256]; char replaced[256]; } left_roots;
 static left_roots g_left;
 
 static int collect_left(void *ctx, const bd_root_left_out *r)
@@ -4391,6 +4391,7 @@ static int collect_left(void *ctx, const bd_root_left_out *r)
     left_roots *l = ctx;
     if (l->n < 256) {
         l->id[l->n] = r->source_id;
+        l->replaced[l->n] = r->why == BD_ROOT_HELD && bd_root_replaced(r->files_gone, r->files_new);
         l->why[l->n++] = r->why;
     }
     return 0;
@@ -4400,6 +4401,14 @@ static bd_root_out_why left_why(int64_t source_id)
 {
     for (int i = 0; i < g_left.n; i++)
         if (g_left.id[i] == source_id) return g_left.why[i];
+    return 0;
+}
+
+/* Held with other files in the place of its own: what ransomware leaves. */
+static int left_replaced(int64_t source_id)
+{
+    for (int i = 0; i < g_left.n; i++)
+        if (g_left.id[i] == source_id) return g_left.replaced[i];
     return 0;
 }
 
@@ -4429,6 +4438,9 @@ static int status_left_out(void *ctx, const bd_source_info *s)
         printf("backup root %s (%s) cannot be found: it is left out of backups. Plug in its drive, or say where\n"
                "it is now:  brodalf-cli root-move %s %s <its folder now>\n",
                s->name, s->path, db, sh_word(s->name));
+    else if (left_replaced(s->source_id))
+        printf("backup root %s (%s) is left out of backups: its files are gone, with others in their place, as\n"
+               "ransomware that renames files leaves it (need says how to restore it)\n", s->name, s->path);
     else
         printf("backup root %s (%s) is left out of backups: %s (roots says more)\n", s->name, s->path,
                bd_root_out_text(why));
@@ -4462,6 +4474,7 @@ static int print_source(void *ctx, const bd_source_info *s)
         if (!s->active && s->stopped_ms) j_int("stopped_ms", s->stopped_ms);
         j_bool("missing", missing);
         if (why) j_str("left_out", bd_root_out_text(why));
+        if (left_replaced(s->source_id)) j_bool("may_be_ransomware", 1);
         j_bool("wait_for_disk", s->wait_for_disk);
         if (why == BD_ROOT_NOT_FOUND && s->wait_for_disk) j_bool("disk_there", 1);
         if (there) j_str("files_found_in", there);
@@ -4475,7 +4488,7 @@ static int print_source(void *ctx, const bd_source_info *s)
     if (s->last_scan_ms) format_day(s->last_scan_ms, when, sizeof(when));
     const char *tag = !missing                   ? ""
                       /* Also an empty folder (critique 0.25.0, 39). */
-                      : why == BD_ROOT_HELD && bd_root_replaced(s->files_gone, s->files_new_there)
+                      : left_replaced(s->source_id)
                           ? "  [its files are gone, with others in their place: ransomware? left out of backups]"
                       : why == BD_ROOT_HELD        ? "  [its folder lacks most or all of its files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"

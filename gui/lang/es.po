@@ -6357,6 +6357,11 @@ msgstr ""
 msgid "%ls    Plugged in now at %ls\r\n"
 msgstr "%ls    Conectada ahora en %ls\r\n"
 
+#: gui/main.c:10797
+#, c-format
+msgid "%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"
+msgstr "%ls    Su disco está conectado en %ls, sin su carpeta de BRODALF\r\n"
+
 #: gui/main.c:10544
 #, c-format
 msgid "%ls    Not plugged in. Last seen %ls at %ls\r\n"
@@ -7164,6 +7169,11 @@ msgstr "No se encuentra ahora. Encontrado por última vez: %ls en %ls"
 #, c-format
 msgid "Not found now. Last found %ls."
 msgstr "No se encuentra ahora. Encontrado por última vez: %ls."
+
+#: gui/main.c:11967
+#, c-format
+msgid "Its disk is plugged in at %ls, without its BRODALF folder"
+msgstr "Su disco está conectado en %ls, sin su carpeta de BRODALF"
 
 #: gui/main.c:11701
 #, c-format

@@ -191,13 +191,19 @@ After the walk, the files the catalog knew in the root are sorted into
 kept (where the catalog has them as it has them, or moved inside the root:
 their checksum and size are those of a file new in this scan of it,
 `temp.scan_new_hash`), changed (at their path, other contents) and lost
-(neither). Files new in the root count for nothing. When `lost > 0`,
+(neither). Files new in the root do not decide whether it is held. When `lost > 0`,
 `kept * 10 <= known` and `lost > changed`, the scan of that root is rolled
 back and it is listed like a missing root (`roots_emptied`,
 `bd_source_info.files_gone` = lost) until the user says where it is,
 restores it, or says the files were deleted (`bd_source_accept_gone`). An
 empty folder made under the same name and a folder of other files with the
 same path are both held; a folder whose files were all edited is not.
+How many unknown files stand in a held root is kept beside the hold
+(`held_new.<id>`, `files_new_there`): five or more, and at least half as
+many as are gone, is what ransomware that renames leaves
+(`bd_root_replaced`), so that is said first, with a restore into another
+folder as the first choice. Its files are not changed ones: the mass change
+list and `restore --changed` name the root as not included.
 
 ## Links and reparse points
 
@@ -1471,7 +1477,14 @@ is worked out once for each drive, not for each copy: the session table
 back, on the files' own disk, wiped...) and `gone` (lost or wiped: nothing
 can be restored from it), triggers and `bd_refresh_uncounted` keep it, and
 `BD_SQL_COUNTS` and `BD_SQL_USABLE` (`src/internal.h`) read it. A drive held
-back until it is looked at is in `media_suspect`. Found wiped replaces any
+back until it is looked at is in `media_suspect`. The ID file of each
+connected drive is read again (`bd_media_look_all`) before and after every
+job, at the end of a scan and when the window is activated, never from the
+list of what was plugged in; a drive that is not itself any more is
+disconnected and, where its disk is still there, noted as wiped
+(`bd_media_note_wiped`). A job that loses a drive asks the same
+(`bd_media_look`, `bd_fail_drive_gone`), so it says "looks wiped" and "set
+it up again", not "plug it in again", when the drive was formatted. Found wiped replaces any
 other reason; the one before is kept beside it (`was_why` and the like) and
 holds again if the drive turns up. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in
@@ -1886,7 +1899,10 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   set up as a new drive (the copies in the folder stay, counting for no
   drive). Cancel leaves the disk as it is. A job that stops because a
   drive was unplugged or stopped answering (`BD_ERR_DRIVE_GONE`,
-  compressing included) says so in the job panel, as in its message.
+  compressing included) names it in the job panel, as in its message; with
+  several drives the end says what each got. Which disks have a damaged or
+  missing ID file is kept from each look for drives (`g_unread_id`), for a
+  warning bar while they are plugged in.
 
 ## Installer
 

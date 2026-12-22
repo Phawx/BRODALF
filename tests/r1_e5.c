@@ -40,11 +40,13 @@ static char *at(const char *rel)
 }
 
 /* Each folder a disk of its own: its last letter in the serial number. */
+static int no_serial; /* as many USB sticks: told only by its partition table's ID */
 static int disks(const char *root, bd_drive_hw *hw)
 {
     memset(hw, 0, sizeof(*hw));
     snprintf(hw->model, sizeof(hw->model), "Disk");
-    snprintf(hw->serial, sizeof(hw->serial), "SERIAL-%c", root[strlen(root) - 1]);
+    if (no_serial) snprintf(hw->disk_id, sizeof(hw->disk_id), "TABLE-%c", root[strlen(root) - 1]);
+    else snprintf(hw->serial, sizeof(hw->serial), "SERIAL-%c", root[strlen(root) - 1]);
     hw->disk_bytes = 1000000000;
     snprintf(hw->disk_now, sizeof(hw->disk_now), "%c", root[strlen(root) - 1]);
     hw->temperature_c = -1;
@@ -237,6 +239,34 @@ int main(void)
     CHECK(g.done && bs[0].went == BD_DRIVE_THERE && bs[1].went == BD_DRIVE_AWAY && bs[2].went == BD_DRIVE_AWAY);
     CHECK(bs[0].files_copied == 12);
     CHECK(says(cat, "2 drives stopped answering or were unplugged", "Beta, Gamma"));
+
+    /* A disk that says no serial number, wiped: the look and the question
+     * for a new disk at that place know it as the same drive, not as "not
+     * one of your drives". With its folder renamed, it is not wiped. */
+    no_serial = 1;
+    int64_t delta, is = 0;
+    bd_mkdirs(at("drive-D"));
+    bd_mkdirs(at("drive-E"));
+    REQUIRE_OK(bd_media_init(cat, at("drive-D"), "Delta", 0, &delta), cat);
+    empty(cat, "drive-D");
+    CHECK(bd_media_look_all(cat) == 1 && drive(cat, delta).wiped == 1);
+    CHECK(bd_media_match_disk(cat, at("drive-D"), &is) == BD_OK && is == delta);
+    is = 0;
+    CHECK(bd_media_match_disk(cat, at("drive-E"), &is) == BD_ERR_NOT_FOUND && is == 0);
+    CHECK(bd_rename_noreplace(at("aside-D"), at("drive-D/BRODALF")) == 0);
+    snprintf(id_file, sizeof(id_file), "drive-D/BRODALF/%s", bd_catalog_uuid(cat));
+    /* As every backup leaves: a folder known by the copy of the catalog in it. */
+    REQUIRE_OK(bd_media_connect(cat, at("drive-D"), NULL, quiet, NULL), cat);
+    REQUIRE_OK(bd_backup(cat, delta, 0, &bs[0], quiet, NULL), cat);
+    CHECK(bd_rename_noreplace(at(id_file), at("drive-D/BRODALF/old name")) == 0);
+    bd_media_disconnect(cat, delta);
+    CHECK(bd_media_match_disk(cat, at("drive-D"), &is) == BD_ERR_EXISTS && is == 0);
+
+    /* Every file of a root gone with others in their place, and too few or
+     * none in their place. */
+    CHECK(bd_root_replaced(120, 120) == 1 && bd_root_replaced(120, 60) == 1 && bd_root_replaced(10, 5) == 1);
+    CHECK(bd_root_replaced(120, 59) == 0 && bd_root_replaced(6, 4) == 0 && bd_root_replaced(0, 100) == 0);
+    CHECK(bd_oldest_scan_ms(cat) > 0 && bd_oldest_scan_ms(cat) <= bd_now_ms());
 
     REQUIRE_OK(bd_catalog_save(cat), cat);
     bd_catalog_close(cat);

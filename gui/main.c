@@ -10783,6 +10783,7 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
 }
 
 /* One drive: its name, where it is kept, whether it is plugged in. */
+static int wiped_here(const drive_snap *d);
 static void add_drive_heading(wtext *t, const drive_snap *d, const wchar_t *indent)
 {
     wchar_t when[64];
@@ -10793,6 +10794,7 @@ static void add_drive_heading(wtext *t, const drive_snap *d, const wchar_t *inde
     if (*loc) wadd(t, T(L"%ls    Kept in: %ls\r\n"), indent, loc);
     if (strcmp(d->kind, "drive") != 0) wadd(t, T(L"%ls    Cloud account from an earlier version (not supported in this version)\r\n"), indent);
     else if (d->connected) wadd(t, T(L"%ls    Plugged in now at %ls\r\n"), indent, root);
+    else if (wiped_here(d)) wadd(t, T(L"%ls    Its disk is plugged in at %ls, without its BRODALF folder\r\n"), indent, root);
     else if (*root) wadd(t, T(L"%ls    Not plugged in. Last seen %ls at %ls\r\n"), indent, when, root);
     else wadd(t, T(L"%ls    Not plugged in. Last seen %ls\r\n"), indent, when);
     if (d->lost_ms) {
@@ -11962,6 +11964,7 @@ static void drive_form(HWND lv, const drive_snap *d)
         kv_row(lv, KV_FACT, T(L"State"), d->secondary ? T(L"Found at %ls") : T(L"Plugged in now at %ls"), root ? root : L"");
     else if (d->secondary && root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls at %ls"), when, root);
     else if (d->secondary) kv_row(lv, KV_FACT, T(L"State"), T(L"Not found now. Last found %ls."), when);
+    else if (wiped_here(d)) kv_row(lv, KV_FACT, T(L"State"), T(L"Its disk is plugged in at %ls, without its BRODALF folder"), root);
     else if (root && *root) kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls at %ls"), when, root);
     else kv_row(lv, KV_FACT, T(L"State"), T(L"Not plugged in. Last seen %ls"), when);
     kv_row(lv, KV_FACT, T(L"Encryption"), L"%ls", d->hide_names ? T(L"Encrypted, names hidden") : d->encrypted ? T(L"Encrypted") : T(L"Not encrypted"));

@@ -13,7 +13,9 @@ which any .po editor (Poedit, for one) opens.
                                         that every message the engine (src/*.c) writes has a
                                         pattern in core_line()'s lists in gui/main.c, and that
                                         no two items of a menu or dialog share an & letter, in
-                                        any language
+                                        any language, that one thing has one name
+                                        (ONE_WORD) and that Spanish quotes the names of
+                                        buttons and tabs as German does
     python3 tools/lang.py check --strict    also fails when a .po lacks a translation
     python3 tools/lang.py engine        lists the engine's messages with no pattern
 
@@ -1099,9 +1101,56 @@ def cmd_check(strict):
         print('%s: %d translated, %d missing, %d no longer used' % (name, done, missing, stale))
         if strict and missing:
             problems.append('%s: %d pieces of text are not translated' % (name, missing))
+    problems += check_words(po_files())
     for p in problems:
         print(p)
     return 1 if problems else 0
+
+
+# ---- one word for one thing ---------------------------------------------------
+#
+# Words a translation once used beside the one settled on, so that one thing
+# had two names on screen (critique 0.26.0, 107): each with the one to use.
+ONE_WORD = {
+    'de': ((r'\bPlatten?\b', 'Datenträger'), (r'Schnappsch', 'Momentaufnahme'), (r'\bRevision', 'Version'),
+           (r'\bfehlerhaft', 'beschädigt'), (r'\bgute[nr]? Kopien?\b', 'intakte Kopie'), (r'\b[Aa]ngehalten', 'abgebrochen')),
+    'es': ((r'\bausentes?\b', 'falta, faltantes'), (r'\b[Ee]scane', 'analizar, análisis'), (r'\bsin asignar\b', 'sin indicar'),
+           (r'\brevisión\b', 'versión')),
+}
+
+
+def check_words(names):
+    """Words not to use (ONE_WORD); and in Spanish a button, tab or menu that
+    the German text names in quotes stands in quotes too, as people look for
+    the words between them (critique 0.26.0, 98)."""
+    problems, text = [], {}
+    for path in names:
+        code = os.path.basename(path)[:-3]
+        text[code] = dict((e.msgid, e) for e in read_po(path) if e.msgid and not e.obsolete)
+        for e in text[code].values():
+            for v in e.msgstr.values():
+                for word, use in ONE_WORD.get(code, ()):
+                    m = re.search(word, v)
+                    if m:
+                        problems.append('gui/lang/%s.po: %r, where the window says %s: %r' % (code, m.group(0), use, v[:80]))
+    if 'de' not in text or 'es' not in text:
+        return problems
+
+    def label(s):
+        return re.sub(r'(\.\.\.|…)$', '', s.replace('&', '').split('\t')[0]).strip()
+
+    called = {}
+    for msgid, e in text['de'].items():
+        if msgid in text['es']:
+            called.setdefault(label(e.msgstr.get(0, '')), set()).add(label(text['es'][msgid].msgstr.get(0, '')))
+    for msgid, e in text['de'].items():
+        es = text['es'].get(msgid)
+        for k in e.msgstr if es else ():
+            for name in re.findall('„([^“%]*)“', e.msgstr[k]):
+                want = called.get(label(name))
+                if want and not any('"%s' % w in es.msgstr.get(k, '') for w in want):
+                    problems.append('gui/lang/es.po: %r is not in quotes in %r' % (sorted(want)[0], es.msgstr.get(k, '')[:80]))
+    return problems
 
 
 def main(argv):

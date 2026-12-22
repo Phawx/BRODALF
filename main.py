@@ -1,64 +1,52 @@
 from lab import *
-import json, shutil, random
+import random, shutil
+os.environ["BRODALF_TEST_IMAGE_AS_DISK"]="1"
 bad=[]
 def ck(name, ok, more=""):
     print(("ok   " if ok else "FAIL ")+name, "" if ok else more, flush=True)
     if not ok: bad.append(name)
 src=Path("C:/work/Docs"); src.mkdir(parents=True)
 for i in range(12): (src/f"f{i}.txt").write_bytes(random.randbytes(3000))
-host=os.environ["COMPUTERNAME"]
-def fresh(name):
-    db=f"C:\\work\\{name}.brodalf"; cli("new",db,str(src),quiet=True); cli("option",db,"reserve_mb","1MB",quiet=True); cli("scan",db,quiet=True); return db
-def need(db): return cli("need",db)
-# ---- a7-2: subst, own shares
-for d in ("fold","shr","shr2\\in"): os.makedirs("C:\\"+d,exist_ok=True)
-subprocess.run(["subst","R:","C:\\fold"])
-print(ps("New-SmbShare -Name bk -Path C:\\shr2 -FullAccess Everyone | Out-Null"))
-ex=Drive("Exf","exfat"); print(ps(f"New-SmbShare -Name exs -Path {ex.root} -FullAccess Everyone | Out-Null"))
-subprocess.run(["net","use","N:",f"\\\\{host}\\bk"])
-ip=ps("(Get-NetIPAddress -AddressFamily IPv4 | ? {$_.IPAddress -notlike '127*'} | select -First 1).IPAddress").strip()
-for nm,root in (("subst","R:\\"),("mapped","N:\\in"),("unc",f"\\\\{host}\\bk\\in"),("ip",f"\\\\{ip}\\bk\\in"),("admin",f"\\\\127.0.0.1\\C$\\shr")):
-    db=fresh("s_"+nm); c,o=cli("drive",db,root,"One"); ck("a7-2 "+nm+": told it is on the files' disk","on the same disk as your files" in o,o)
-    cli("backup",db,"One",quiet=True); c,o=need(db); ck("a7-2 "+nm+": need counts none",c==2 and "12 of 12" in o,o); cli("drives",db)
-    shutil.rmtree(Path(root)/"BRODALF")
-# ---- a7-3: virtual disks on C:, on D:, nested, on a share
-A=Drive("Vault A"); B=Drive("Vault B")
-db=fresh("vhd"); c,o=cli("drive",db,A.root,"A"); ck("a7-3 A on the files' disk","on the same disk as your files" in o,o)
-c,o=cli("drive",db,B.root,"B"); cli("backup",db,"A","B",quiet=True); c,o=need(db); ck("a7-3 none counts",c==2 and "12 of 12" in o,o); cli("drives",db)
-vh=A.root+"inner.vhdx"
-diskpart([f'create vdisk file="{vh}" maximum=200 type=expandable',f'select vdisk file="{vh}"',"attach vdisk","create partition primary","format fs=ntfs quick label=Inner","assign letter=J"]); time.sleep(3)
-db=fresh("nested"); c,o=cli("drive",db,"J:\\","Inner"); ck("a7-3 nested","on the same disk as your files" in o,o); cli("drives",db)
-diskpart([f'create vdisk file="\\\\{host}\\bk\\net.vhdx" maximum=200 type=expandable',f'select vdisk file="\\\\{host}\\bk\\net.vhdx"',"attach vdisk","create partition primary","format fs=ntfs quick label=Net","assign letter=L"]); time.sleep(3)
-db=fresh("netvhd"); c,o=cli("drive",db,"L:\\","Net"); ck("a7-3 on a share of this PC","on the same disk as your files" in o,o); cli("drives",db)
-diskpart(['create vdisk file="D:\\other.vhdx" maximum=300 type=expandable','select vdisk file="D:\\other.vhdx"',"attach vdisk","create partition primary","format fs=ntfs quick label=Other","assign letter=M"]); time.sleep(3)
-db=fresh("dvhd"); c,o=cli("drive",db,"M:\\","Other"); ck("a7-3 on the other disk: not the files' disk","same disk" not in o,o); cli("backup",db,"Other",quiet=True); cli("option",db,"copies","1",quiet=True); cli("drives",db); c,o=cli("sets",db); ck("a7-3 on the other disk counts","100%" in o,o)
-c,o=cli("drive",db,"\\\\"+host+"\\exs","ExShare"); ck("exFAT share of this PC","on the same disk as your files" in o,o)
-# ---- a7-4: the dirty mark, administrator and ordinary user
-F=Drive("Fatty","fat32"); E=Drive("Exo","exfat"); N=Drive("Nt")
-db=fresh("dirty")
-for d,n in ((F,"F"),(E,"E"),(N,"N")): cli("drive",db,d.root,n,quiet=True)
-cli("backup",db,"F","E","N",quiet=True)
-c,o=cli("status",db,quiet=True); ck("a7-4 clean: nothing said","not closed properly" not in o,o)
-for d in (F,E,N): subprocess.run(["fsutil","dirty","set",d.letters[0]+":"],capture_output=True)
-c,o=cli("status",db); ck("a7-4 three marked drives said",o.count("not closed properly")==3,o)
-left=next(Path(E.root+"BRODALF").glob("*-*"))/"Docs"/"new.txt.brodalf-tmp"; left.write_bytes(b"half"*100)
-(src/"new.txt").write_text("new file"); cli("scan",db,quiet=True)
-c,o=cli("backup",db,"E"); ck("a7-4 leftover kept by the backup",left.exists(),o)
-c,o=cli("leftovers",db,"E","--remove","--yes"); ck("a7-4 leftover kept by leftovers",left.exists(),o)
-ps("net user labuser 'Lab!User2026x' /add"); print(ps("icacls C:\\work /grant 'Everyone:(OI)(CI)F' /T /Q; icacls '"+str(HERE)+"' /grant 'Everyone:(OI)(CI)RX' /T /Q"))
-def asuser(*a):
-    args=",".join("'"+x.replace("'","''")+"'" for x in a)
-    r=ps(f"$p=ConvertTo-SecureString 'Lab!User2026x' -AsPlainText -Force; $c=New-Object System.Management.Automation.PSCredential('labuser',$p); Remove-Item C:\\work\\o.txt,C:\\work\\e.txt -ea 0; Start-Process -Credential $c -WorkingDirectory C:\\work -FilePath C:\\pub\\brodalf-cli.exe -ArgumentList {args} -RedirectStandardOutput C:\\work\\o.txt -RedirectStandardError C:\\work\\e.txt -Wait -NoNewWindow; Get-Content C:\\work\\o.txt,C:\\work\\e.txt")
-    print("--- ordinary user:",*a); print(r); return r
-os.makedirs("C:\\pub",exist_ok=True); shutil.copy(CLI,"C:\\pub\\brodalf-cli.exe"); print(ps("icacls C:\\pub /grant 'Everyone:(OI)(CI)RX' /T"))
-u=asuser("status",db); ck("a7-4 ordinary user told of three",u.count("not closed properly")==3,u)
-u=asuser("drives",f"C:\\work\\vhd.brodalf"); ck("a7-3 ordinary user: same disk","on the same disk as your files" in u and "virtual disk file" in u,u)
-u=asuser("drives",f"C:\\work\\s_mapped.brodalf")
-for d in (F,E,N): ps(f"chkdsk {d.letters[0]}: /f /x")
-c,o=cli("status",db,quiet=True); ck("a7-4 checked: nothing said","not closed properly" not in o,o)
-# ---- a5-13
-T=Drive("Tst",mb=200); db=fresh("test"); cli("drive",db,T.root,"T",quiet=True)
-cli("drive-test",db,"T","write"); c,o=cli("drive-test",db,"T","read"); ck("a5-13 not unplugged said","was not unplugged since" in o,o)
-cli("drive-test",db,"T","write"); T.unplug(); T.plug(); c,o=cli("drive-test",db,"T","read"); ck("a5-13 unplugged: nothing said","unplugged" not in o,o)
-c,o=cli("drive",db,f"\\\\{host}\\bk\\in","Sh"); 
+R=Drive("Red"); B=Drive("Blue"); S=Drive("Spare","exfat")
+db="C:\\work\\a.brodalf"; cli("new",db,str(src),quiet=True); cli("option",db,"reserve_mb","1MB",quiet=True); cli("scan",db,quiet=True)
+cli("drive",db,R.root,"Red"); cli("drive",db,B.root,"Blue"); cli("backup",db,"Red","Blue")
+c,o=cli("need",db); ck("as two disks",c==0,o)
+# clone by copying
+print(ps(f"robocopy {R.root} {S.root} /E /COPY:DAT /XD 'System Volume Information' | Out-Null"))
+c,o=cli("need",db); ck("a7-8 one note",o.count("plugged in at two places")==1,o); a=o
+c,o=cli("sets",db); ck("a7-8 same places again",o.count("plugged in at two places")==1 and f"{R.root}, where it was seen first" in a,o)
+app=App(db,wait=12); app.shot("1-two-disks"); print([w.window_text() for w in app.dialogs()])
+for w in app.dialogs():
+    try: app.uia(w).print_control_identifiers()
+    except Exception as e: print("uia",e)
+app.keys("{ESC}"); time.sleep(2); app.shot("2-after"); app.close()
+cli("status",db)
+S.unplug(); c,o=cli("need",db); ck("a4-4 past tense","was plugged in at two places" in o and "is plugged in at two" not in o,o); S.plug()
+# make it a drive of its own in the window
+app=App(db,wait=12)
+ds=app.dialogs(); print([w.window_text() for w in ds])
+try:
+    d=app.uia(ds[0]); b=[x for x in d.descendants(control_type="Button") if "drive of its own" in x.window_text()]; print(b); b[0].click_input()
+except Exception as e: print("click",e)
+time.sleep(12); app.shot("3-own"); [print(app.texts(w)) for w in app.dialogs()]; app.keys("{ESC}"); time.sleep(2); app.shot("4-own"); app.close()
+c,o=cli("drives",db); ck("a4-4 a drive of its own","Red 2" in o,o)
+c,o=cli("need",db); ck("a4-4 all count",c==0 and "two places" not in o,o); cli("status",db)
+# copies gone
+top=next(Path(R.root+"BRODALF").glob("*-*"))
+app=App(db,wait=10); shutil.rmtree(top/"Docs"); app.shot("5-before-gone"); app.close()
+app=App(db,wait=12); app.shot("6-gone"); app.close()
+c,o=cli("status",db,"Red"); ck("a4-3 12 gone","12 copies missing" in o,o)
+c,o=cli("backup",db,"Red"); ck("a4-3 copied again","12 copied" in o,o)
+# an older image put back
+B.unplug(); shutil.copy(B.vhd,"C:/lab-vhd/old.vhdx"); B.plug(); time.sleep(2)
+(src/"later.txt").write_text("later"); cli("scan",db,quiet=True); cli("backup",db,"Blue"); B.unplug(); shutil.copy("C:/lab-vhd/old.vhdx",B.vhd); B.plug(); time.sleep(2)
+c,o=cli("drives",db); ck("a2-8 older copy","an older copy of the drive" in o and "ID was found" not in o,o); cli("status",db,"Blue"); cli("need",db)
+app=App(db,wait=12); app.shot("7-older"); app.keys("{ESC}"); time.sleep(1); app.shot("8-older"); app.menu
+print(app.texts()); app.close()
+# the C test
+del os.environ["BRODALF_TEST_IMAGE_AS_DISK"]
+F=Drive("BDFAT32","fat32",unit="4096",mb=1024); X=Drive("BDEXFAT","exfat",unit="32K",mb=1024); os.makedirs(VH/"share",exist_ok=True)
+print(ps(f"New-SmbShare -Name BrodalfTest -Path {VH}\\share -FullAccess Everyone | Out-Null"))
+e=dict(os.environ,CI="1",BRODALF_TEST_FAT32=F.root,BRODALF_TEST_FAT32_UNIT="4096",BRODALF_TEST_EXFAT=X.root,BRODALF_TEST_EXFAT_UNIT="32768",BRODALF_TEST_SHARE="\\\\localhost\\BrodalfTest",BRODALF_TEST_SHARE_DIR=str(VH/"share"))
+r=subprocess.run([str(HERE/"tv.exe")],env=e,capture_output=True,text=True); print(r.stdout[-6000:],r.stderr[-6000:]); ck("test_windows_volumes",r.returncode==0)
 print("\nFAILED:" if bad else "\nALL OK", bad)

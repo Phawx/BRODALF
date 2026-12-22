@@ -13008,10 +13008,10 @@ static void table_changed(HWND lv)
     if (t.total + t.burst) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, L" %ls",
-                 g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore the "
-                                            L"drive's copy, or a whole folder from the Restore tab.")
-                                        : T(L"If you did not make these changes, do not trust them as they are: restore the drive's copy, or a "
-                                            L"whole folder from the Restore tab."));
+                 g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore all "
+                                            L"of them as they were, or the drive's copy of one.")
+                                        : T(L"If you did not make these changes, do not trust them as they are: restore all of them as they "
+                                            L"were, or the drive's copy of one."));
     }
     SetDlgItemTextW(GetParent(lv), IDC_TABLE_TEXT, text);
 }

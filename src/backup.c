@@ -3763,9 +3763,10 @@ int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
                            " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")"
                            "  OR " GONE_COUNTS("n", "?1") " OR " DELETED_IN_HELD_CHANGE("n") ") AND " BD_SQL_ACTIVE("n") "),"
                            " t AS (SELECT MIN(COALESCE(gone,chg),COALESCE(chg,gone)) AS ms FROM f)"
-                           /* The scan that found it began before. */
-                           " SELECT COALESCE((SELECT j.started_ms FROM jobs j, t WHERE j.kind IN ('scan','bit-rot scan')"
-                           "  AND j.started_ms<=t.ms ORDER BY j.started_ms DESC LIMIT 1), (SELECT ms FROM t), 0)",
+                           /* The scan that found it began before; its job is noted
+                            * a moment after the time its finds are given. */
+                           " SELECT COALESCE((SELECT MIN(j.started_ms,t.ms) FROM jobs j, t WHERE j.kind IN ('scan','bit-rot scan')"
+                           "  AND j.started_ms<=t.ms+100 ORDER BY j.started_ms DESC LIMIT 1), (SELECT ms FROM t), 0)",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
@@ -5444,9 +5445,9 @@ bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest)
     for (;;) {
         bd_stat_t st;
         if (bd_stat(p, &st) == 0) {
-            if (!st.is_dir && strcmp(p, dest) == 0)
+            if (st.is_file && strcmp(p, dest) == 0)
                 s = bd_fail(cat, BD_ERR_INVALID, "%s is a file, not a folder to restore to; nothing was restored", p);
-            else if (!st.is_dir)
+            else if (st.is_file)
                 s = bd_fail(cat, BD_ERR_INVALID, "%s cannot be a folder: %s is a file; nothing was restored", dest, p);
             break;
         }

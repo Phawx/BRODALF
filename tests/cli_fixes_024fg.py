@@ -171,9 +171,11 @@ if want("U28"):
     g1 = drive(b, db, "G1")
     drive(b, db, "G2")
     expect(0, "U28: back up", "backup", db, "--plugged")
-    # A file deleted long before the change stays left out.
+    # A file deleted long before the change stays left out: a backup went
+    # through since (one deleted after the last backup is part of the
+    # change: 0.26.0 critique, 11 and 12).
     os.remove(os.path.join(r, "f059.txt"))
-    expect(0, "U28: scan an old deletion", "scan", db)
+    expect(0, "U28: back up after an old deletion", "backup", db, "--plugged", "--scan")
     time.sleep(1.2)
     # The change: 16 rewritten and 10 deleted, as ransomware that writes
     # copies and deletes the originals.

@@ -19,14 +19,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          read -r kind what < build.txt
+          mkdir -p out; exec > >(tee out/setup.txt) 2>&1; set -x
+          read -r kind what < build.txt; what=${what%$'\r'}
           mkdir -p app
           if [ "$kind" = release ]; then
             gh release download "$what" -R "$GITHUB_REPOSITORY" -p '*.zip' -O app.zip && unzip -q app.zip -d app
           else
             gh run download "$what" -R "$GITHUB_REPOSITORY" -n brodalf-windows -D app
           fi
-          mkdir -p out; find app > out/app.txt
+          find app; sleep 1
       - name: Python packages
         run: python -m pip install -q pywinauto pillow
       - name: No crash windows

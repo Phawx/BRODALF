@@ -32408,6 +32408,24 @@ static void jp_refresh_actions(void)
             }
             continue;
         }
+        if (g_jp_act[k] == JA_BACKUP_AGAIN) {
+            /* "Unplugged" while its disk was being formatted; now it is
+             * there, wiped: setting it up again is the way on. */
+            drive_list dl = load_drive(g_jp_arg[k], 0);
+            const drive_snap *d = find_drive(&dl, g_jp_arg[k]);
+            if (d && wiped_here(d)) {
+                wchar_t *w = widen(d->label);
+                g_jp_act[k] = JA_SET_UP_AGAIN;
+                SetWindowTextW(g_jp_btn[k], T(L"Set it up again..."));
+                swprintf(g_jp_line, SUMMARY_LEN + 400,
+                         T(L"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up "
+                           L"again to back up to it."), w ? w : L"");
+                free(w);
+                changed = 1;
+            }
+            free(dl.items);
+            continue;
+        }
         if (g_jp_act[k] != JA_BACKUP) continue;
         wchar_t repair[200];
         if (repair_button_text(g_jp_arg[k], repair, 200)) continue;

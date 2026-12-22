@@ -1,0 +1,385 @@
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+
+======== ransom  [21:01:54]
+--- a-0
+shot a-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: "Documents" does not hold its files
+    Text: C:\work\Documents is there, but 80 of the 80 files BRODALF knows in it are not, so it may be another folder with the same name. Nothing is marked deleted. If the files are somewhere else, choose where. To get them back, restore them from your backup drives.
+    Button: It is somewhere else: choose where...
+    Button: Restore it from my backup drives...
+    Button: The files really were deleted
+    Button: Leave it for now
+    | 9:01:51 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+    | 9:01:51 PM   2 backup drives are plugged in.
+    | 9:01:51 PM   Blue (location: Box 2) is plugged in.
+    | 9:01:51 PM   Red (location: Box 1) is plugged in.
+    | 9:01:51 PM   Scanning C:\work\Documents
+    | 9:01:51 PM   Scanning C:\work\Photos
+    | 9:01:51 PM   Scan done: 190 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+    | 9:01:54 PM   Scanning C:\work\Documents
+    | 9:01:54 PM   Backup root C:\work\Documents is there, but none of the 80 files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name.
+    | 9:01:54 PM   Scanning C:\work\Photos
+    | 9:01:54 PM   Scan finished with 1 problem. Scan done: 110 files. Since the last scan: 0 new, 110 changed, 0 moved or renamed, 0 deleted; 7.2 MB read. 1 backup root's folder does not hold its files, so nothing in it was marked deleted.
+PRESS 'Leave it for now'
+--- a-1
+shot a-1
+
+--- a-2
+shot a-2
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Many files changed since the last backup. Back up to every plugged-in drive?
+    Text: Since their copies were made:
+
+Blue (location: Box 2): 110 of 190 files changed
+Red (location: Box 1): 110 of 190 files changed
+
+That many can mean ransomware encrypted your files. Backing up overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. If you did not change these files, look at them first, and restore from a drive instead.
+    Button: Show the changed files
+    Button: Back up anyway
+    Button: Cancel
+PRESS 'Show the changed'
+--- a-3
+shot a-3
+  DIALOG #32770 'Changed since the copy on the drive' enabled=True
+    Text: 110 files changed since their copies on Blue (location: Box 2) were made (7.2 MB). If you made these changes, back them up. If you did not, do not trust them as they are: restore all of them as they were, or the drive's copy of one.
+    Text: Photos\2024\IMG_0000.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0001.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0002.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0003.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0004.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0005.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0006.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0007.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0008.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0009.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+    Text: 195 KB
+    Text: Photos\2024\IMG_0010.jpg
+    Text: Changed (version 2, the drive has 1)
+    Text: 12/22/2026 9:01 PM
+PRESS 'Restore all of these'
+FOLDER C:\work\out\chg
+--- a-4
+shot a-4
+
+    | 9:02:05 PM   Restored 110 files (7.2 MB) into C:\work\out\chg.
+--- a-5
+shot a-5
+
+CMP S(190) vs chg(110): missing 80 ['Documents\\y0\\doc 000.txt', 'Documents\\y0\\doc 004.txt', 'Documents\\y0\\doc 008.txt', 'Documents\\y0\\doc 012.txt', 'Documents\\y0\\doc 016.txt', 'Documents\\y0\\doc 020.txt'], extra 0 [], differ 0 []
+--- a-6
+shot a-6
+
+
+======== restoreroot  [21:02:08]
+--- b-0
+shot b-0
+
+    | 9:02:08 PM   Scanning C:\work\Documents
+    | 9:02:08 PM   Backup root C:\work\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+    | 9:02:08 PM   Scanning C:\work\Photos
+    | 9:02:08 PM   1 backup root could not be found; nothing in it was marked deleted.
+    | 9:02:08 PM   Scan finished with 1 problem. Scan done: 110 files. Since the last scan: 0 new, 110 changed, 0 moved or renamed, 0 deleted; 7.2 MB read. 1 backup root could not be found.
+--- b-1
+shot b-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: "Documents" cannot be found
+    Text: C:\work\Documents was not there when BRODALF scanned. Nothing in it is marked deleted. If it is somewhere else, for example under another user name or on another drive letter, choose where it is now: its files keep their copies and history.
+    Button: It is somewhere else: choose where...
+    Button: Restore it from my backup drives...
+    Button: Leave it for now
+PRESS 'Restore it from'
+--- b-2
+shot b-2
+  DIALOG #32770 'Choose where to put the restored files.' enabled=True
+    (folder picker)
+FOLDER C:\work\out\back
+--- b-3
+shot b-3
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Back up this folder as "Documents" from now on?
+    Text: Every file of "Documents" that has a copy is restored in C:\work\out\back, and BRODALF could not find it at its old place, C:\work\Documents. If you say yes, BRODALF backs up C:\work\out\back as "Documents": its files keep their versions and their copies on your drives.
+    Button: Back it up from here
+    Button: Not now
+    | 9:02:15 PM   Restored 80 files (148 KB) into C:\work\out\back.
+--- b-4
+shot b-4
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Back up this folder as "Documents" from now on?
+    Text: Every file of "Documents" that has a copy is restored in C:\work\out\back, and BRODALF could not find it at its old place, C:\work\Documents. If you say yes, BRODALF backs up C:\work\out\back as "Documents": its files keep their versions and their copies on your drives.
+    Button: Back it up from here
+    Button: Not now
+--- b-5
+shot b-5
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Back up this folder as "Documents" from now on?
+    Text: Every file of "Documents" that has a copy is restored in C:\work\out\back, and BRODALF could not find it at its old place, C:\work\Documents. If you say yes, BRODALF backs up C:\work\out\back as "Documents": its files keep their versions and their copies on your drives.
+    Button: Back it up from here
+    Button: Not now
+CLEAR ['BRODALF']
+CMP T0(80) vs back(80): missing 0 [], extra 0 [], differ 0 []
+C:\work\Documents
+--- b-6
+shot b-6
+
+    | 9:02:20 PM   Backing up to Blue (1 of 2).
+    | 9:02:20 PM   Backup root C:\work\Documents is left out of this backup: its folder cannot be found.
+    | 9:02:20 PM   Backing up to Red (2 of 2).
+    | 9:02:21 PM   Blue (location: Box 2): 0 files copied (0 bytes), 0 already there, 0 failed.
+    | 9:02:21 PM   Red (location: Box 1): 0 files copied (0 bytes), 0 already there, 0 failed.
+    | 9:02:21 PM   Backup to 2 drives done, one after another: 0 files copied (0 bytes) in all, 0 failed. 1 backup root was left out; the log says why.
+
+======== badid  [21:02:23]
+--- c-0
+shot c-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: The drive ID file on Z:\ is damaged
+    Text: BRODALF keeps a small file, BRODALF.media, on each backup drive to know which drive it is. The one on this disk is damaged, for example by a power cut as it was written, so BRODALF does not use the disk.
+
+To set it up again, BRODALF renames the damaged file to BRODALF.media.damaged and keeps it; nothing else on the disk is touched. Then you say which of your drives it is, so its copies keep counting, or set it up as a new drive.
+    Button: Move it aside and set the disk up again
+    Button: Not now
+    | 9:02:28 PM   1 backup drive is plugged in.  (×2)
+    | 9:02:28 PM   The drive ID file on Z:\ is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it.
+PRESS 'Not now'
+--- c-1
+shot c-1
+
+list 237: 2 rows
+ROW Red (location: Box 1)
+--- c-1b
+shot c-1b
+
+--- c-2
+shot c-2
+  DIALOG #32768 '' enabled=True
+PRESS 'Move it aside'
+--- c-3
+shot c-3
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Is this disk Red (location: Box 1)?
+    Text: The disk still has BRODALF's folder for this database, with the copies in it. Only its drive ID file was damaged, and it is moved aside now, so BRODALF cannot tell which drive the disk is.
+
+Red (location: Box 1) was last plugged in 12/22/2026 9:02 PM, and holds 190 copies.
+    Button: It is that drive, with its copies
+    Button: It is that drive, but wiped
+    Button: It is another disk: set it up as a new drive
+    Button: Cancel
+    | 9:02:42 PM   1 backup drive is plugged in.  (×2)
+    | 9:02:42 PM   The drive ID file on Z:\ is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it.
+    | 9:02:47 PM   The damaged drive ID file on Z:\ was moved aside, and kept, as Z:\BRODALF\c8f0ffb8-226d-4540-9b07-29fbbc92c8bc\BRODALF.media.damaged.
+--- c-4
+shot c-4
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Is this disk Red (location: Box 1)?
+    Text: The disk still has BRODALF's folder for this database, with the copies in it. Only its drive ID file was damaged, and it is moved aside now, so BRODALF cannot tell which drive the disk is.
+
+Red (location: Box 1) was last plugged in 12/22/2026 9:02 PM, and holds 190 copies.
+    Button: It is that drive, with its copies
+    Button: It is that drive, but wiped
+    Button: It is another disk: set it up as a new drive
+    Button: Cancel
+PRESS 'It is'
+--- c-5
+shot c-5
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Read back the 190 copies on Red (location: Box 1) now?
+    Text: Each is read and compared with its checksum, to be sure it is still right. It changes nothing on the drive. On a big drive it takes a while.
+    Button: Read back now
+    Button: Not now
+    | 9:02:49 PM   Red (location: Box 1) is known again at Z:\: its drive ID file was written back. Its 190 copies keep counting, and each is due to be read back.
+CLEAR ['BRODALF']
+--- c-6
+shot c-6
+
+    | 9:02:52 PM   The copies were not read back now. Check drive... reads them when you choose.
+
+======== wrongdb  [21:02:54]
+windows: [('BRODALF', '#32770'), ('my.brodalf - BRODALF', 'BrodalfMain')]
+CLEAR ['BRODALF']
+windows: [('BRODALF', '#32770'), ('my.brodalf - BRODALF', 'BrodalfMain')]
+--- d-0
+shot d-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: This drive has another copy of this database: recover from it?
+    Text: Blue (location: Box 2) holds a copy of this database that the open one did not save: version 23, written to the drive 12/22/2026 9:03 PM. The open database is version 21, saved 12/22/2026 9:02 PM.
+
+Another copy of this database was used and backed up to this drive, for example the one used before the open one was recovered from an older drive. Backups made with that copy are only in the drive's copy, and a restore from the open one misses them.
+    Button: Recover from this drive
+    Button: Keep the open database
+    | 9:03:06 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+    | 9:03:06 PM   2 backup drives are plugged in.
+    | 9:03:06 PM   Blue (location: Box 2) is plugged in.
+    | 9:03:06 PM   Red (location: Box 1) is plugged in.
+CLEAR ['BRODALF']
+CLEAR ['BRODALF']
+CLEAR ['BRODALF']
+--- d-1
+shot d-1
+
+    | 9:03:13 PM   Scanning C:\work\Documents
+    | 9:03:13 PM   Backup root C:\work\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+    | 9:03:13 PM   Scanning C:\work\Photos
+    | 9:03:13 PM   1 backup root could not be found; nothing in it was marked deleted.
+    | 9:03:13 PM   Scan finished with 1 problem. Scan done: 111 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 15 KB read. 1 backup root could not be found.
+--- d-2
+shot d-2
+
+    | 9:03:15 PM   Backing up to Blue (1 of 2).
+    | 9:03:15 PM   Backup root C:\work\Documents is left out of this backup: its folder cannot be found.
+    | 9:03:15 PM   Blue already had a different copy of this database at revision 23: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own.
+    | 9:03:15 PM   Backing up to Red (2 of 2).
+    | 9:03:16 PM   Red already had a different copy of this database at revision 24: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own.
+    | 9:03:16 PM   Blue (location: Box 2): 0 files copied (0 bytes), 2 already there, 0 failed.
+    | 9:03:16 PM   Red (location: Box 1): 0 files copied (0 bytes), 2 already there, 0 failed.
+    | 9:03:16 PM   Backup to 2 drives done, one after another: 0 files copied (0 bytes) in all, 0 failed. 1 backup root was left out; the log says why.
+
+======== full  [21:03:18]
+--- e-0
+shot e-0
+
+    | 9:03:31 PM   Scanning C:\work\Documents
+    | 9:03:31 PM   Backup root C:\work\Documents cannot be reached, so it was skipped. Nothing in it was marked deleted.
+    | 9:03:31 PM   Scanning C:\work\Photos
+    | 9:03:31 PM   1 backup root could not be found; nothing in it was marked deleted.
+    | 9:03:32 PM   Scan finished with 1 problem. Scan done: 131 files. Since the last scan: 20 new, 0 changed, 0 moved or renamed, 0 deleted; 1.2 GB read. 1 backup root could not be found.
+--- e-1
+shot e-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Backup finished: 10 files did not fit and still lack the copies you want.
+    Text: Backup to 2 drives done, one after another: 30 files copied (1.8 GB) in all, 0 failed. 10 copies (600 MB) did not fit and wait for another drive. 1 backup root was left out; the log says why.
+    Button: Show what went wrong
+    | 9:03:34 PM   Backing up to Blue (1 of 2).
+    | 9:03:34 PM   Backup root C:\work\Documents is left out of this backup: its folder cannot be found.
+    | 9:03:42 PM   Blue is full. Files that do not fit wait for another drive.
+    | 9:03:42 PM   Blue already had a different copy of this database at revision 23: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own.
+    | 9:03:42 PM   Backing up to Red (2 of 2).
+    | 9:03:42 PM   Backup root C:\work\Documents is left out of this backup: its folder cannot be found.
+    | 9:03:50 PM   Red is full. Files that do not fit wait for another drive.
+    | 9:03:50 PM   Red already had a different copy of this database at revision 24: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own.
+    | 9:03:50 PM   Blue (location: Box 2): 15 files copied (900 MB), 0 already there, 0 failed, some did not fit.
+    | 9:03:50 PM   Red (location: Box 1): 15 files copied (900 MB), 0 already there, 0 failed, some did not fit.
+    | 9:03:50 PM   10 files did not fit and still lack the copies you want: they wait for another drive.
+    | 9:03:50 PM   Backup finished: 10 files did not fit and still lack the copies you want. Backup to 2 drives done, one after another: 30 files copied (1.8 GB) in all, 0 failed. 10 copies (600 MB) did not fit and wait for another drive. 1 backup root was left out; the log says why.
+CLEAR ['BRODALF']
+--- e-2
+shot e-2
+
+--- e-3
+shot e-3
+
+--- e-4
+shot e-4
+  DIALOG #32770 'Files at risk' enabled=True
+    Text: 10 of 211 files (600 MB) have fewer than 2 copies in 2 different places. Also kept: 0 deleted files (0 short of the goal) and 1 older version (0 short).
+    Text: Goal: 2 copies of every file, in 2 different places.
+    Button: Change goal...
+    Text: None of your drives would help. Set up another drive, on another disk than your files.
+    Button: Set up another drive...
+    Text: Files below your goal, fewest copies first:
+    Text: Photos\big\b10.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b11.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b12.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b13.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b14.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b15.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b16.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b17.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b18.mp4
+    Text: 1 of 2
+    Text: 1 of 2
+    Text: 60 MB
+    Text: Photos\big\b19.mp4
+    Text: 1 of 2
+CLEAR ['Files at risk']
+--- e-5
+shot e-5
+  DIALOG #32768 '' enabled=True
+
+======== damagedfull  [21:03:59]
+damaged Y:\BRODALF\c8f0ffb8-226d-4540-9b07-29fbbc92c8bc\Photos\2024\P002.jpg
+damaged Y:\BRODALF\c8f0ffb8-226d-4540-9b07-29fbbc92c8bc\Photos\2024\P003.jpg
+free 593702912
+list 237: 2 rows
+ROW Blue (location: Box 2)
+--- f-0
+shot f-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Check finished with 2 problems.
+    Text: Check done: 207 copies checked, 205 good, 2 damaged, 0 missing. The next backup to this drive writes them again. The newest copy of the database on it reads fine.
+    Button: Show what went wrong
+    Button: Back up to Blue now to repair them
+    | 9:04:03 PM   Damaged on the drive: Photos\2024\P002.jpg
+    | 9:04:03 PM   Damaged on the drive: Photos\2024\P003.jpg
+    | 9:04:07 PM   Check finished with 2 problems. Check done: 207 copies checked, 205 good, 2 damaged, 0 missing. The next backup to this drive writes them again. The newest copy of the database on it reads fine.
+PRESS 'Back up to Blue'
+--- f-1
+shot f-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Blue (location: Box 2) is full: 5 files (300 MB) did not fit. 5 files still short of the copies you want wait for another drive.
+
+Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing.
+    Button: OK
+    | 9:04:09 PM   Backup root C:\work\Documents is left out of this backup: its folder cannot be found.
+    | 9:04:09 PM   The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: Photos\2024\P002.jpg
+    | 9:04:09 PM   The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: Photos\2024\P003.jpg
+    | 9:04:09 PM   Repaired: a good copy is back in the place of the damaged one: Photos\2024\P002.jpg
+    | 9:04:09 PM   Repaired: a good copy is back in the place of the damaged one: Photos\2024\P003.jpg
+    | 9:04:09 PM   Blue is full. Files that do not fit wait for another drive.
+    | 9:04:09 PM   Blue already had a different copy of this database at revision 23: two copies of this database were used separately. Both stay on the drive, this one beside it under a name of its own.
+    | 9:04:09 PM   5 files did not fit and still lack the copies you want: they wait for another drive.
+    | 9:04:09 PM   Backup finished: 5 files did not fit and still lack the copies you want. Backup to Blue (location: Box 2) done: 2 files copied (39 KB), 0 already there, 0 failed. Repaired 2 damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive). 1 backup root was left out; the log says why. Blue (location: Box 2) is full: 5 files (300 MB) did not fit and wait for another drive.
+CLEAR ['BRODALF']

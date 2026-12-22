@@ -1,0 +1,870 @@
+
+===== drives =====
+--- drives: 4.7s
+
+===== openfiles =====
+$ brodalf-cli new C:\work\open\my.brodalf C:\work\open\src
+will back up C:\work\open\src
+created C:\work\open\my.brodalf (database 38cda487-21f3-44b6-a7bc-5d82b570de39)
+scan it next:  brodalf-cli scan C:\work\open\my.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\work\open\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\open\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\open\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\open\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\open\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\open\src
+scanned 7 files in 2 folders: 7 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 7 copied (293 KB), 0 already there, 0 failed
+Red: 7 copied (293 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 293 KB of 293 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 293 KB of 293 KB, on "Blue"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\open\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\work\open\my.brodalf
+0 of 7 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+  listing a.txt 11 own 11
+  listing app.log 6 own 11
+  listing db.dat 100000 own 100000
+  listing quiet.txt 1 own 1
+  listing sub 0 own 0
+  listing vm.vhd 200000 own 200000
+$ brodalf-cli scan C:\work\open\my.brodalf
+  scanning C:\work\open\src
+scanned 7 files in 2 folders: 0 new, 4 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\work\open\my.brodalf
+4 of 7 files (195 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 4 files (195 KB), 2.9 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\work\open\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\work\open\my.brodalf
+[exit 2]
+
+$ brodalf-cli scan C:\work\open\my.brodalf --bitrot
+  scanning C:\work\open\src
+  a program is writing to it, so its new contents count as a change, not as damage: db.dat
+scanned 7 files in 2 folders: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+$ brodalf-cli need C:\work\open\my.brodalf
+5 of 7 files (293 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 5 files (293 KB), 2.9 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\work\open\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\work\open\my.brodalf
+[exit 2]
+
+$ brodalf-cli versions C:\work\open\my.brodalf src db.dat
+"Blue" is plugged in at Y:\, "Red" at Z:\
+v2   current       100000 bytes  49edf32a76de6a10...  no copy
+v1                 100000 bytes  4d593f58529cc720...  on Blue (ok, connected, not read back yet) src/db.dat
+v1                 100000 bytes  4d593f58529cc720...  on Red (ok, connected, not read back yet) src/db.dat
+what restore gives now: v1 (v2, the current one, has no good copy to restore from)
+[exit 0]
+
+$ brodalf-cli versions C:\work\open\my.brodalf src sub/hard.txt
+"Blue" is plugged in at Y:\, "Red" at Z:\
+v2   current           11 bytes  ae11f6d5ac3430a5...  no copy
+v1                      3 bytes  d33fb48ab5adff26...  on Blue (ok, connected, not read back yet) src/sub/hard.txt
+v1                      3 bytes  d33fb48ab5adff26...  on Red (ok, connected, not read back yet) src/sub/hard.txt
+what restore gives now: v1 (v2, the current one, has no good copy to restore from)
+[exit 0]
+
+$ brodalf-cli backup C:\work\open\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\open\src
+scanned 7 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 5 copied (293 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 5 copied (293 KB), 0 already there, 0 failed
+5 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  7 of 7 files, 293 KB of 293 KB, on "Red"; 7 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  7 of 7 files, 293 KB of 293 KB, on "Blue"; 7 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\open\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+  bytes of C:\work\open\src not on Z:\: 0 []
+$ brodalf-cli scan C:\work\open\my.brodalf --bitrot
+  scanning C:\work\open\src
+scanned 7 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+no damaged files found
+[exit 0]
+
+--- openfiles: 3.2s
+
+===== locked =====
+$ brodalf-cli new C:\work\lock\my.brodalf C:\work\lock\src
+will back up C:\work\lock\src
+created C:\work\lock\my.brodalf (database 16e5ae68-05e5-4675-9d9e-ac5cddfd721a)
+scan it next:  brodalf-cli scan C:\work\lock\my.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\work\lock\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\lock\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\lock\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\lock\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\lock\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\lock\src
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (195 KB), 0 already there, 0 failed
+Red: 2 copied (195 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 195 KB of 195 KB, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 195 KB of 195 KB, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\lock\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\work\lock\my.brodalf
+  scanning C:\work\lock\src
+  in use by another program, skipped: locked.pst
+scanned 2 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\work\lock\src/locked.pst
+[exit 2]
+
+$ brodalf-cli scan C:\work\lock\my.brodalf --bitrot
+  scanning C:\work\lock\src
+  in use by another program, skipped: locked.pst
+scanned 2 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\work\lock\src/locked.pst
+no damaged files found in what could be read; 1 file or folder could not be read (named above)
+[exit 2]
+
+$ brodalf-cli backup C:\work\lock\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\lock\src
+  in use by another program, skipped: locked.pst
+scanned 2 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file is in use by another program and was skipped; close it and run this again, or run this as
+administrator with --shadow-copy to read it from a shadow copy of its drive:
+  C:\work\lock\src/locked.pst
+
+Blue: nothing new to back up that the scan could read
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  src/locked.pst
+Red: nothing new to back up that the scan could read
+the full copies now:
+backup 1: [....................]   0%  1 of 2 files, 1 byte of 195 KB, on "Red"; 1 written, not read back yet
+backup 2: [....................]   0%  1 of 2 files, 1 byte of 195 KB, on "Blue"; 1 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\lock\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:\work\lock\my.brodalf
+1 of 2 files (195 KB) has fewer than 2 copies in 2 places
+1 file changed since a scan last read it, and the scan could not read it now (in use, or no permission), so
+no drive holds it as it is now: close the program that has it open, or give permission, then scan
+  src/locked.pst
+[exit 2]
+
+$ brodalf-cli backup C:\work\lock\my.brodalf --plugged --scan --shadow-copy
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\lock\src
+  in use by another program, skipped: locked.pst
+1 file is in use by another program: reading it from a shadow copy of its drive
+1 of them were copied from the shadow copy; reading those copies now
+  scanning C:\work\lock\src
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+  in use by another program, skipped: C:\work\lock\src/locked.pst
+1 file is in use by another program: reading it from a shadow copy of its drive
+1 of them were copied from the shadow copy; reading those copies now
+  scanning C:\work\lock\src
+Blue: 1 copied (195 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 1 copied (195 KB), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 195 KB of 195 KB, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 195 KB of 195 KB, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\lock\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\work\lock\my.brodalf
+0 of 2 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+  bytes of C:\work\lock\src not on Z:\: 1 ["'locked.pst'"]
+--- locked: 15.2s
+
+===== mounts =====
+$ brodalf-cli new C:\work\mnt\my.brodalf C:\work\mnt\src
+will back up C:\work\mnt\src
+created C:\work\mnt\my.brodalf (database bcaffc30-f995-4e17-bad4-7d485972b4c9)
+scan it next:  brodalf-cli scan C:\work\mnt\my.brodalf
+[exit 0]
+
+Junction created for C:\work\mnt\src\junc <<===>> C:\work\target
+ Volume in drive C is Windows
+ Volume Serial Number is 7091-F5DD
+
+ Directory of C:\work\mnt\src
+
+12/22/2026  09:55 PM    <DIR>          .
+12/22/2026  09:55 PM    <DIR>          ..
+12/22/2026  09:55 PM                 1 a.txt
+12/22/2026  09:55 PM    <JUNCTION>     Archive [\??\Volume{0027f0de-0000-0000-0000-010000000000}\]
+12/22/2026  09:55 PM    <DIR>          b
+12/22/2026  09:55 PM    <JUNCTION>     junc [C:\work\target]
+12/22/2026  09:55 PM    <JUNCTION>     self [\??\Volume{6dac14b4-03cf-40bc-a178-4e89b2c5c4a0}\]
+               1 File(s)              1 bytes
+               6 Dir(s)  26,422,554,624 bytes free
+
+$ brodalf-cli drive C:\work\mnt\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\mnt\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\mnt\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\mnt\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\mnt\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\mnt\src
+  link not followed, so C:\work\target is not backed up: junc
+  link not followed, so C:\ is not backed up: self
+scanned 32 files in 4 folders: 32 new, 0 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+2 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add it as a backup root
+
+Blue: 32 copied (51 KB), 0 already there, 0 failed
+Red: 32 copied (51 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\mnt\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 2]
+
+$ brodalf-cli need C:\work\mnt\my.brodalf
+0 of 32 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli tree C:\work\mnt\my.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+src  (C:\work\mnt\src)  32 of 32 available
+     Archive/  (30 of 30 available)
+       old/  (30 of 30 available)
+         p00.jpg
+         p01.jpg
+         p02.jpg
+         p03.jpg
+         p04.jpg
+         p05.jpg
+         p06.jpg
+         p07.jpg
+         p08.jpg
+         p09.jpg
+         p10.jpg
+         p11.jpg
+         p12.jpg
+         p13.jpg
+         p14.jpg
+         p15.jpg
+         p16.jpg
+         p17.jpg
+         p18.jpg
+         p19.jpg
+         p20.jpg
+         p21.jpg
+         p22.jpg
+         p23.jpg
+         p24.jpg
+         p25.jpg
+         p26.jpg
+         p27.jpg
+         p28.jpg
+         p29.jpg
+     b/  (1 of 1 available)
+       c.txt
+     a.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+  bytes of C:\work\mnt\src\Archive not on Z:\: 1 ["'System Volume Information\\\\WPSettings.dat'"]
+$ brodalf-cli scan C:\work\mnt\my.brodalf
+  scanning C:\work\mnt\src
+  link not followed, so C:\work\target is not backed up: junc
+  link not followed, so C:\ is not backed up: self
+scanned 32 files in 4 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+2 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add it as a backup root
+[exit 2]
+
+--- the mounted folder as a root of its own, and as a drive
+$ brodalf-cli new C:\work\mnt\two.brodalf C:\work\mnt\src\Archive
+will back up C:\work\mnt\src\Archive
+created C:\work\mnt\two.brodalf (database fc4534f4-c62d-490c-903a-b79933fb67ec)
+scan it next:  brodalf-cli scan C:\work\mnt\two.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\work\mnt\two.brodalf
+  scanning C:\work\mnt\src\Archive
+scanned 30 files in 2 folders: 30 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+[exit 0]
+
+
+$ brodalf-cli drive C:\work\mnt\my.brodalf C:\mnt Mounted disk --new
+set up C:\mnt as "Mounted disk"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\mnt\my.brodalf C:\mnt write
+[exit 0]
+
+$ brodalf-cli backup C:\work\mnt\my.brodalf C:\mnt
+backup: 32 copied (51 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\mnt\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli status C:\work\mnt\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-22 21:55
+  database:      2 copies of the database (17 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Mounted disk  [plugged in at C:\mnt]
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 15, written 2026-12-22 21:55
+  database:      2 copies of the database (27 KB; the newest 14 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-22 21:55
+  database:      2 copies of the database (18 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\mnt\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli drives C:\work\mnt\my.brodalf
+Blue  (connected)
+  last seen: at Y:\
+  space:     2.9 GB free of 2.9 GB (read 2026-12-22 21:55); 512 MB kept free for the database
+  read back: 32 copies never read back yet (the oldest written 2026-12-22)
+  disk:      Msft Virtual Disk, 2.9 GB, Virtual disk file
+  volume:    Blue 8415-EE39 exFAT
+  copies:    32 (51 KB)
+  database:  2 copies of the database (17 KB; the newest 11 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Mounted disk  (connected)
+  last seen: at C:\mnt
+  space:     1.4 GB free of 1.5 GB (read 2026-12-22 21:55); 512 MB kept free for the database
+  read back: 32 copies never read back yet (the oldest written 2026-12-22)
+  disk:      Msft Virtual Disk, 1.5 GB, Virtual disk file
+  volume:    Mounted 4825-26DC NTFS
+  copies:    32 (51 KB)
+  database:  2 copies of the database (27 KB; the newest 14 KB)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at Z:\
+  space:     2.9 GB free of 2.9 GB (read 2026-12-22 21:55); 512 MB kept free for the database
+  read back: 32 copies never read back yet (the oldest written 2026-12-22)
+  disk:      Msft Virtual Disk, 2.9 GB, Virtual disk file
+  volume:    Red 4414-B643 NTFS
+  copies:    32 (51 KB)
+  database:  2 copies of the database (18 KB; the newest 13 KB)
+             one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+--- unplugged
+12/22/2026  09:55 PM    <JUNCTION>     mnt [\??\Volume{0027f0c9-0000-0000-0000-010000000000}\]
+
+$ brodalf-cli scan C:\work\mnt\my.brodalf
+  scanning C:\work\mnt\src
+  link not followed, so C:\work\target is not backed up: junc
+  link not followed, so C:\ is not backed up: self
+  cannot read C:\work\mnt\src\Archive: cannot open folder
+scanned 2 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 2 skipped, 1 error
+2 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add it as a backup root
+[exit 2]
+
+$ brodalf-cli need C:\work\mnt\my.brodalf
+0 of 32 files (0 bytes) have fewer than 2 copies in 2 places
+1 folder could not be looked into at the last scan, so what is new or changed in it is not known, and not
+backed up:
+  src/Archive
+[exit 2]
+
+$ brodalf-cli status C:\work\mnt\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-22 21:55
+  database:      2 copies of the database (17 KB; the newest 11 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Mounted disk
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 15, written 2026-12-22 21:55
+  database:      2 copies of the database (27 KB; the newest 14 KB), as counted 2026-12-22
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    32 files (51 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 32 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-22 21:55
+  database:      2 copies of the database (18 KB; the newest 13 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 32 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Red"; 32 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  32 of 32 files, 51 KB of 51 KB, on "Blue"; 32 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\mnt\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+1 folder could not be looked into at the last scan, so what is new or changed in it is not known, and not
+backed up:
+  src/Archive
+[exit 0]
+
+$ brodalf-cli backup C:\work\mnt\my.brodalf C:\mnt
+brodalf: C:\mnt is not a backup drive of this database, but drive "Mounted disk" was last seen there; nothing was done.
+Is "Mounted disk" plugged in (and mounted there)? If not, plug it in and try again. Only if the disk there is
+"Mounted disk", wiped or reformatted, set it up again as that drive (its old copies are marked missing and
+backed up again):  brodalf-cli drive C:\work\mnt\my.brodalf C:\mnt --wiped "Mounted disk"
+If the disk is another one, make it a new drive:  brodalf-cli drive C:\work\mnt\my.brodalf C:\mnt <name> --new
+[exit 1]
+
+$ brodalf-cli scan C:\work\mnt\two.brodalf
+  scanning C:\work\mnt\src\Archive
+  backup root C:\work\mnt\src\Archive is not reachable; skipped (nothing marked deleted)
+scanned 0 files: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 backup root was not found and was left as it was: plug in its drive, or say where
+it is now with root-move (roots shows which)
+[exit 2]
+
+$ brodalf-cli scan C:\work\mnt\my.brodalf
+  scanning C:\work\mnt\src
+  link not followed, so C:\work\target is not backed up: junc
+  link not followed, so C:\ is not backed up: self
+scanned 32 files in 4 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 3 skipped, 0 errors
+2 links lead outside your backup roots and were not followed, so what they lead to is not
+backed up (the log says where each leads): add it as a backup root
+[exit 2]
+
+$ brodalf-cli scan C:\work\mnt\two.brodalf
+  scanning C:\work\mnt\src\Archive
+scanned 30 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 1 skipped, 0 errors
+[exit 0]
+
+--- mounts: 20.3s
+
+===== names =====
+$ brodalf-cli new C:\work\nm\my.brodalf C:\work\nm\src
+will back up C:\work\nm\src
+created C:\work\nm\my.brodalf (database 49816dd3-9318-471d-a94d-70daf74f723f)
+scan it next:  brodalf-cli scan C:\work\nm\my.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\work\nm\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\nm\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\nm\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\nm\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\nm\my.brodalf V:\ Fatty --new
+set up V:\ as "Fatty"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\nm\my.brodalf V:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\nm\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Fatty" at V:\, "Red" at Z:\
+  scanning C:\work\nm\src
+scanned 5 files in 3 folders: 5 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 5 copied (20 bytes), 0 already there, 0 failed
+Fatty: 5 copied (20 bytes), 0 already there, 0 failed
+Red: 5 copied (20 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  5 of 5 files, 20 bytes of 20 bytes, on "Red"; 5 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  5 of 5 files, 20 bytes of 20 bytes, on "Blue"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\nm\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\work\nm\my.brodalf
+0 of 5 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli tree C:\work\nm\my.brodalf
+"Blue" is plugged in at Y:\, "Fatty" at V:\, "Red" at Z:\
+src  (C:\work\nm\src)  5 of 5 available
+     odd/  (5 of 5 available)
+       dir \uDC00/  (1 of 1 available)
+         in.txt
+       emoji 😀.txt
+       lone \uD83D x.txt
+       lone \uD83E x.txt
+       n.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+$ brodalf-cli tree C:\work\nm\my.brodalf --json
+"Blue" is plugged in at Y:\, "Fatty" at V:\, "Red" at Z:\
+[{"root":"src","path":"C:\\work\\nm\\src","files":5,"files_available":5,"copies_on_same_disk_drive":false,"folders_not_opened":0,"children":[{"name":"odd","folder":true,"state":"available","files":5,"files_available":5,"children":[{"name":"dir \udc00","folder":true,"state":"available","files":1,"files_available":1,"children":[{"name":"in.txt","folder":false,"state":"available","bytes":2,"version":1,"versions":1}]},{"name":"emoji 😀.txt","folder":false,"state":"available","bytes":5,"version":1,"versions":1},{"name":"lone \ud83d x.txt","folder":false,"state":"available","bytes":6,"version":1,"versions":1},{"name":"lone \ud83e x.txt","folder":false,"state":"available","bytes":6,"version":1,"versions":1},{"name":"n.txt","folder":false,"state":"available","bytes":1,"version":1,"versions":1}]}]}]
+[exit 0]
+
+  bytes of C:\work\nm\src not on Z:\: 0 []
+  bytes of C:\work\nm\src not on Y:\: 0 []
+  bytes of C:\work\nm\src not on V:\: 0 []
+$ brodalf-cli check C:\work\nm\my.brodalf Fatty
+check: 5 copies: 5 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli versions C:\work\nm\my.brodalf src odd/lone \uD83D x.txt
+"Blue" is plugged in at Y:\, "Fatty" at V:\, "Red" at Z:\
+v1   current            6 bytes  b2e0cd4e3dc5b626...  on Blue (ok, connected, not read back yet) src/odd/lone \uD83D x.txt
+v1   current            6 bytes  b2e0cd4e3dc5b626...  on Fatty (ok, connected) src/odd/lone \uD83D x.txt
+v1   current            6 bytes  b2e0cd4e3dc5b626...  on Red (ok, connected, not read back yet) src/odd/lone \uD83D x.txt
+[exit 0]
+
+$ brodalf-cli scan C:\work\nm\my.brodalf
+  scanning C:\work\nm\src
+scanned 5 files in 3 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli restore C:\work\nm\my.brodalf C:\work\nm\oZ --drive Z:\
+connected Z:\ as "Red"
+"Blue" is plugged in at Y:\, "Fatty" at V:\
+restoring into C:\work\nm\oZ (the files go straight in, in their folders)
+restore: 5 restored (20 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+  compare C:\work\nm\src -> C:\work\nm\oZ: 7 vs 7 entries, 0 differences
+$ brodalf-cli restore C:\work\nm\my.brodalf C:\work\nm\oY --drive Y:\
+connected Y:\ as "Blue"
+"Fatty" is plugged in at V:\, "Red" at Z:\
+restoring into C:\work\nm\oY (the files go straight in, in their folders)
+restore: 5 restored (20 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+  compare C:\work\nm\src -> C:\work\nm\oY: 7 vs 7 entries, 0 differences
+$ brodalf-cli restore C:\work\nm\my.brodalf C:\work\nm\oV --drive V:\
+connected V:\ as "Fatty"
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\work\nm\oV (the files go straight in, in their folders)
+restore: 5 restored (20 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+  compare C:\work\nm\src -> C:\work\nm\oV: 7 vs 7 entries, 0 differences
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot names
+--- names: 9.6s
+
+===== rot =====
+$ brodalf-cli new C:\work\rot\my.brodalf U:\src
+will back up U:\src
+created C:\work\rot\my.brodalf (database 56af6a09-12b4-4e17-ab71-348e6ea1d63d)
+scan it next:  brodalf-cli scan C:\work\rot\my.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\work\rot\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\rot\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\rot\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\rot\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\rot\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning U:\src
+scanned 2 files in 2 folders: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (98 KB), 0 already there, 0 failed
+Red: 2 copied (98 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 98 KB of 98 KB, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 98 KB of 98 KB, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\rot\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\work\rot\my.brodalf
+  scanning U:\src
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\work\rot\my.brodalf
+  scanning U:\src
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\work\rot\my.brodalf --bitrot
+  scanning U:\src
+  contents changed but size and time did not (damage?): Photos/p2.jpg
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file changed without its size or modified time changing (a bit-rot scan found it):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  src/Photos/p2.jpg
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged
+file aside first, then put the good copy back in its place with:
+  brodalf-cli restore C:\work\rot\my.brodalf U:\src --root src --path Photos/p2.jpg
+[exit 2]
+
+$ brodalf-cli scan C:\work\rot\my.brodalf
+  scanning U:\src
+  contents changed but size and time did not (damage?): Photos/p2.jpg
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+1 file changed without its size or modified time changing (a bit-rot scan found it):
+damage on this PC's disk, or a program that keeps a file's dates when it changes it?
+  src/Photos/p2.jpg
+if a change is yours, scan again with --accept ROOT/PATH to back up that version;
+if not, restore the good copy from a drive. Nothing is overwritten, so move the damaged
+file aside first, then put the good copy back in its place with:
+  brodalf-cli restore C:\work\rot\my.brodalf U:\src --root src --path Photos/p2.jpg
+[exit 2]
+
+$ brodalf-cli restore C:\work\rot\my.brodalf U:\src --path Photos/p2.jpg
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into U:\src (the files go straight in, in their folders)
+restore: 1 restored (49 KB), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+$ brodalf-cli scan C:\work\rot\my.brodalf
+  scanning U:\src
+scanned 2 files in 2 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli status C:\work\rot\my.brodalf
+Blue  [plugged in at Y:\]
+  up to date:    2 files (98 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 2 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-22 21:55
+  database:      2 copies of the database (12 KB; the newest 6.7 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Red  [plugged in at Z:\]
+  up to date:    2 files (98 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:55: 2 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-22 21:55
+  database:      2 copies of the database (12 KB; the newest 6.9 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 2 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 98 KB of 98 KB, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 98 KB of 98 KB, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\rot\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+--- rot: 9.9s
+
+===== kinds =====
+$ brodalf-cli new C:\work\kind\my.brodalf C:\work\kind\src
+will back up C:\work\kind\src
+created C:\work\kind\my.brodalf (database 5e9dce74-f888-4315-aa19-27a4f9414f27)
+scan it next:  brodalf-cli scan C:\work\kind\my.brodalf
+[exit 0]
+
+$ brodalf-cli drive C:\work\kind\my.brodalf Z:\ Red --new
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\kind\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\kind\my.brodalf Y:\ Blue --new
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\kind\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\kind\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\kind\src
+scanned 2 files in 1 folder: 2 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (3 bytes), 0 already there, 0 failed
+Red: 2 copied (3 bytes), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 3 bytes of 3 bytes, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 3 bytes of 3 bytes, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\kind\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\work\kind\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\kind\src
+scanned 2 files in 1 folder: 0 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 1 copied (9 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 1 copied (9 bytes), 0 already there, 0 failed
+1 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  2 of 2 files, 10 bytes of 10 bytes, on "Red"; 2 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  2 of 2 files, 10 bytes of 10 bytes, on "Blue"; 2 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\kind\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:\work\kind\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\kind\src
+  moved or renamed, copies kept: src/Garden -> src/garden/Garden
+scanned 4 files in 3 folders: 2 new, 0 changed, 1 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: 2 copied (2 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 2 copied (2 bytes), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 12 bytes of 12 bytes, on "Red"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 12 bytes of 12 bytes, on "Blue"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\kind\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli tree C:\work\kind\my.brodalf
+"Blue" is plugged in at Y:\, "Red" at Z:\
+src  (C:\work\kind\src)  4 of 4 available
+     garden/  (3 of 3 available)
+       deep/  (1 of 1 available)
+         budget.xlsx
+       Garden  v2
+       photo1.jpg
+     keep.txt
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+[exit 0]
+
+  bytes of C:\work\kind\src not on Z:\: 0 []
+$ brodalf-cli need C:\work\kind\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli restore C:\work\kind\my.brodalf C:\work\kind\now
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\work\kind\now (the files go straight in, in their folders)
+restore: 4 restored (12 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+  compare C:\work\kind\src -> C:\work\kind\now: 6 vs 6 entries, 0 differences
+$ brodalf-cli restore C:\work\kind\my.brodalf C:\work\kind\then --before 2026-12-22 21:55:58
+"Blue" is plugged in at Y:\, "Red" at Z:\
+restoring into C:\work\kind\then (the files go straight in, in their folders)
+restore: 2 restored (3 bytes), 0 already there, 0 on drives that are not connected, 0 never backed up, 0 failed
+[exit 0]
+
+{'Garden': (2, 1797976556.249, '3bfc269594ef649228e9a74bab00f042efc91d5acc6fbee31a382e80d42388fe'), 'keep.txt': (1, 1797976556.249, '8254c329a92850f6d539dd376f4816ee2764517da5e0235514af433164480d7a')}
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+shot kinds
+--- kinds: 7.9s
+
+===== speed =====
+C:\t50 before first 11.31 s, rescans 0.69 0.66 0.74 0.67 0.66 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+C:\t50 after first 11.23 s, rescans 0.85 0.84 0.82 0.83 0.85 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+C:\t50 built here first 1.01 s, rescans 0.82 0.85 0.87 0.98 0.89 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+\\localhost\c$\t50 before first 23.51 s, rescans 0.82 0.90 0.80 0.82 0.79 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+\\localhost\c$\t50 after first 28.23 s, rescans 8.55 8.55 8.63 8.73 8.59 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+\\localhost\c$\t50 built here first 8.76 s, rescans 8.59 8.43 8.60 8.63 8.53 ['scanned 50000 files in 501 folders: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+--- speed: 200.7s
+
+===== merge =====
+after first 0.7 rename 3.6 0 ['scanned 6000 files in 6002 folders: 0 new, 0 changed, 6000 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+before first 0.5 rename 7.3 0 ['scanned 6000 files in 6002 folders: 0 new, 0 changed, 6000 moved or renamed, 0 deleted, 0 skipped, 0 errors']
+--- merge: 14.5s

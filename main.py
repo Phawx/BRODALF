@@ -10,4 +10,4 @@ def mid():
     except Exception as e: print(e)
 def multi():
     a.clear(); p=fmt(R,3); a.menu("Tools->Back up to every plugged-in drive"); print(p.communicate()[0]); a.idle(t=300); a.see("d-end")
-step(mid); a.clear(); step(multi)
+step(mid)

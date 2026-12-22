@@ -147,6 +147,10 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_misc PRIVATE brodalf_core)
     target_include_directories(test_misc PRIVATE src)
     add_test(NAME misc COMMAND test_misc)
+    # How far a job is and the time left, from its files and its bytes.
+    add_executable(r1_e6_eta tests/r1_e6_eta.c)
+    target_link_libraries(r1_e6_eta PRIVATE brodalf_core)
+    add_test(NAME r1_e6_eta COMMAND r1_e6_eta)
     add_executable(test_memory tests/test_memory.c)
     target_link_libraries(test_memory PRIVATE brodalf_core)
     target_include_directories(test_memory PRIVATE src)
@@ -660,6 +664,9 @@ if(BRODALF_BUILD_TESTS)
             # (round 2) fixed: lists at the smallest size, sized buttons.
             add_test(NAME gui_layout_023k
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_layout_023k.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window's painting, layout, scaling and keyboard.
+            add_test(NAME r1_e6_gui
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e6_gui.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of the fix check of 0.24.0, group abi.
             add_test(NAME gui_text_024abi
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024abi.py ${CMAKE_CURRENT_SOURCE_DIR})

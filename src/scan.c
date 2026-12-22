@@ -6257,16 +6257,20 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
  * What a scan finds gone is new since, so it is moved to just before now. */
 static void clock_was_ahead(bd_catalog *cat)
 {
-    static const char *const sql[] = {
-        "UPDATE media SET through_ms=?1-2 WHERE through_ms>?1",
-        "UPDATE settings SET value=CAST(?1-2 AS TEXT) WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1"};
-    for (int i = 0; i < 2; i++) {
-        sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) continue;
-        sqlite3_bind_int64(u, 1, bd_now_ms());
-        sqlite3_step(u);
-        sqlite3_finalize(u);
-    }
+    /* Looked for first: a write, even of no row, is a change to save. */
+    static const char *const sql[2][2] = {
+        {"SELECT 1 FROM media WHERE through_ms>?1 LIMIT 1", "UPDATE media SET through_ms=?1-2 WHERE through_ms>?1"},
+        {"SELECT 1 FROM settings WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1",
+         "UPDATE settings SET value=CAST(?1-2 AS TEXT) WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1"}};
+    for (int i = 0; i < 2; i++)
+        for (int k = 0; k < 2; k++) {
+            sqlite3_stmt *u;
+            if (sqlite3_prepare_v2(cat->db, sql[i][k], -1, &u, NULL) != SQLITE_OK) break;
+            sqlite3_bind_int64(u, 1, bd_now_ms());
+            int rc = sqlite3_step(u);
+            sqlite3_finalize(u);
+            if (rc != SQLITE_ROW) break;
+        }
 }
 
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)

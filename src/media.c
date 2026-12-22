@@ -1412,15 +1412,39 @@ static int revs_hold(const revs_seen *r, int64_t rev)
     return 0;
 }
 
+/* The name of a backup root whose folder is on the disk hw was read from
+ * now, while the drive media_id was on another; 0 when there is none. */
+static int root_on_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, char *name, size_t cap)
+{
+    if (!hw->disk_now[0]) return 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT s.name, s.path FROM sources s WHERE s.active<>0 AND s.path IS NOT NULL AND NOT EXISTS("
+                           "SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=s.id) ORDER BY s.id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    int found = 0;
+    while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        bd_drive_hw rh;
+        hw_reader((const char *)sqlite3_column_text(q, 1), &rh);
+        if (!rh.disk_now[0] || !same_disk_now(rh.disk_now, hw->disk_now)) continue;
+        found = 1;
+        snprintf(name, cap, "%s", (const char *)sqlite3_column_text(q, 0));
+    }
+    sqlite3_finalize(q);
+    return found;
+}
+
 int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *root, int wiped, char *why, size_t cap)
 {
     if (cap) why[0] = '\0';
     sqlite3_stmt *q;
     char label[256] = "", last[4096] = "", was_model[128] = "", was_serial[128] = "", was_vol[64] = "";
-    int64_t was_bytes = -1, own_rev = 0;
+    int64_t was_bytes = -1, own_rev = 0, was_total = 0;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.last_root, h.model, h.serial, h.disk_bytes, h.volume_serial,"
-                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id)"
+                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id), COALESCE(m.total_bytes,0)"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
@@ -1433,6 +1457,7 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         if (sqlite3_column_type(q, 4) != SQLITE_NULL) was_bytes = sqlite3_column_int64(q, 4);
         if (sqlite3_column_text(q, 5)) snprintf(was_vol, sizeof(was_vol), "%s", (const char *)sqlite3_column_text(q, 5));
         own_rev = sqlite3_column_int64(q, 6);
+        was_total = sqlite3_column_int64(q, 7);
     }
     sqlite3_finalize(q);
     bd_drive_hw hw;
@@ -1450,6 +1475,26 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         bd_size_text(was_bytes, was_s, sizeof(was_s));
         snprintf(why, cap, "the disk at %s holds %s (%lld bytes), and \"%s\" was on a disk of %s (%lld bytes)", root, now_s,
                  (long long)hw.disk_bytes, label, was_s, (long long)was_bytes);
+        return 2;
+    }
+    /* A disk that says nothing to compare, as the empty folder a drive was
+     * mounted at does while it is not: on the files' own disk, or a volume
+     * of quite another size (critique 0.26.0, 35). */
+    int told = (serial_tells(was_serial) && serial_tells(hw.serial)) || (was_bytes > 0 && hw.disk_bytes > 0);
+    char on_root[256];
+    if (!told && root_on_disk(cat, media_id, &hw, on_root, sizeof(on_root))) {
+        snprintf(why, cap, "%s is on the same disk as your files in \"%s\", and \"%s\" was not: the drive itself is most likely "
+                           "not mounted there now", root, on_root, label);
+        return 2;
+    }
+    int64_t now_total = 0, now_free = 0;
+    if (!told && was_total > 0 && bd_disk_space(root, &now_total, &now_free) == 0 && now_total > 0 &&
+        (now_total / 2 > was_total || was_total / 2 > now_total)) {
+        char now_s[32], was_s[32];
+        bd_size_text(now_total, now_s, sizeof(now_s));
+        bd_size_text(was_total, was_s, sizeof(was_s));
+        snprintf(why, cap, "the volume at %s holds %s, and that of \"%s\" held %s: the drive itself is most likely not mounted "
+                           "there now", root, now_s, label, was_s);
         return 2;
     }
     /* With its copies still on it, its volume is the one it was. */

@@ -27,6 +27,7 @@ param(
 $ErrorActionPreference = "Stop"
 $Db = Join-Path $Root "My backups.brodalf"
 $Data = Join-Path $Root "Data"
+$env:BRODALF_TEST_IMAGE_AS_DISK = "1" # each virtual disk counts as a disk of its own
 
 function Run-Cli {
     param([string[]] $CliArgs, [int[]] $Ok = @(0))

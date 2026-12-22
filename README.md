@@ -700,7 +700,14 @@ is unplugged, or too full). The **Next backup** tab for it says so
 first, and how many of the files a backup would copy gain a copy that
 counts; when none would, it says that instead of the usual count and its
 **Back up to** button is greyed, as for a drive where nothing fits (a
-drive on the same disk as your files is treated the same way). A disk that says no serial number is
+drive on the same disk as your files is treated the same way). The disk is
+looked for through what stands for it: a `subst` drive letter, a link, a
+share of this PC (by any of its names, mapped to a letter or not), and a
+disk in a file (a VHD or VHDX, also one inside another; on Linux a file
+mounted through a loop device), which is on the disk that holds the file.
+What cannot be seen through: a share of another computer, two drives in one
+Storage Spaces pool, and, of a volume spread over several disks, all but
+the first. A disk that says no serial number is
 told by its partition table's own ID (the MBR disk signature or GPT disk
 GUID, with the disk's size), so two of its partitions count once also
 when they were never plugged in together, and a drive on the same disk as
@@ -806,6 +813,24 @@ A drive on which the files copied last are missing, while the newest copy of
 the database on it is from before them, is an older copy of itself (a clone,
 or an older image put back): its copies stop counting until a check has read
 every one of them.
+
+When a drive is plugged in, and before each backup to it, BRODALF looks
+whether its copies are still there, by name and size: one from each folder
+near the top and a few dozen others. When one is gone, it looks for all of
+them, says how many are gone, and they stop counting; the next backup to
+that drive copies those files again.
+
+A drive copied to another disk (cloned) has the same drive ID on both. With
+both plugged in, or when the drive turns up on another disk than before,
+BRODALF says so once and its copies stop counting, as the two may differ.
+To keep one of them, unplug the other and check it. To keep both, make the
+copy a drive of its own: the window offers it, and on the command line it
+is `drive family.brodalf X:\ "Second drive" --new`. The copies on it are
+not copied again: they count once they were read back (the window reads
+them at once; `check "Second drive"` on the command line). Its old ID file
+stays beside the new one as `BRODALF.media.copied`. The other disk goes on
+as the drive it was. A drive that hides file names cannot be split this
+way.
 After a wiped drive is set up again, its next backup writes each file's
 current version at its own plain path again; an older version whose copy
 went with the wipe is listed at its `.versions` name, still missing.

@@ -127,15 +127,21 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
 
     if (out->wiped_ms) {
-        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='missing'"
-                                        " AND COALESCE(last_quick_check_ms,0)<=?2 AND COALESCE(last_full_check_ms,0)<=?2",
+        if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(v.id IS NOT n.current_version_id OR n.deleted=1),0)"
+                                        " FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
+                                        " WHERE c.media_id=?1 AND c.state='missing'"
+                                        " AND COALESCE(c.last_quick_check_ms,0)<=?2 AND COALESCE(c.last_full_check_ms,0)<=?2",
                                -1, &q, NULL) != SQLITE_OK)
             return bd_fail_db(cat, "count the copies on the drive");
         sqlite3_bind_int64(q, 1, media_id);
         sqlite3_bind_int64(q, 2, out->wiped_ms);
-        if (sqlite3_step(q) == SQLITE_ROW) out->copies_wiped = sqlite3_column_int64(q, 0);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            out->copies_wiped = sqlite3_column_int64(q, 0);
+            out->copies_wiped_old = sqlite3_column_int64(q, 1);
+        }
         sqlite3_finalize(q);
         if (out->copies_wiped > out->copies_bad) out->copies_wiped = out->copies_bad;
+        if (out->copies_wiped_old > out->copies_wiped) out->copies_wiped_old = out->copies_wiped;
     }
 
     /* Bad copies no backup writes again: of older versions or of deleted

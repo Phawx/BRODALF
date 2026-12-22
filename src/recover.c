@@ -643,7 +643,7 @@ static int id_inside(const char *folder, char *out)
     snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)c.revision);
     free(c.best);
     p = bd_path_join(folder, name);
-    FILE *f = p ? bd_fopen(p, "rb") : NULL;
+    FILE *f = p ? bd_fopen_own(p) : NULL;
     free(p);
     if (!f) return 0;
     char line[512];

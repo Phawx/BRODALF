@@ -2183,7 +2183,8 @@ typedef struct {
     int left_cleared;    /* its half-written files from copies that stopped were looked for, as room ran short (U08) */
 } backup_dest;
 
-/* Why the database could not be copied to a drive, when it was the
+/* Why the database could not be copied to a drive (not when the PC's own
+ * file could not be saved, copy_not_saved), when it was the
  * drive's doing: the errno the write met (ENOSPC, EROFS, EACCES, EPERM),
  * or ENOSPC when the drive has less room left than the copy takes; 0 when
  * it was not the drive (critique 0.23.0, U62). */
@@ -3225,8 +3226,13 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         bd_catalog_error(cat));
         } else {
             stats[k].catalog_copy_failed = 1;
-            stats[k].catalog_copy_errno = catalog_copy_why(cat, d);
-            if (n > 1)
+            stats[k].database_not_saved = cat->copy_not_saved;
+            stats[k].catalog_copy_errno = cat->copy_not_saved ? 0 : catalog_copy_why(cat, d);
+            if (cat->copy_not_saved)
+                /* The PC's own file, not the drive. */
+                bd_logf(log, log_ctx, "the database on this PC could not be saved, so no copy of it went to %s%s%s: %s",
+                        n > 1 ? "\"" : "the drive", n > 1 ? d->label : "", n > 1 ? "\"" : "", bd_catalog_error(cat));
+            else if (n > 1)
                 bd_logf(log, log_ctx, "the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %s",
                         d->label, bd_catalog_error(cat));
             else
@@ -3241,10 +3247,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         else if (stats[k].catalog_copy_errno == EROFS || stats[k].catalog_copy_errno == EACCES ||
                  stats[k].catalog_copy_errno == EPERM)
             stats[k].drive_read_only = stats[k].catalog_copy_errno;
-        bd_media_note_write(cat, d->media_id,
-                            stats[k].drive_read_only ? stats[k].drive_read_only
-                            : stats[k].catalog_copy_failed ? stats[k].catalog_copy_errno
-                                                           : 0);
+        if (!stats[k].database_not_saved || stats[k].files_copied > 0)
+            bd_media_note_write(cat, d->media_id,
+                                stats[k].drive_read_only ? stats[k].drive_read_only
+                                : stats[k].catalog_copy_failed ? stats[k].catalog_copy_errno
+                                                               : 0);
         stats[k].long_paths = bd_media_long_paths(cat, d->media_id, NULL);
         bd_log_long_paths(log, log_ctx, stats[k].long_paths, n > 1 ? d->label : NULL);
         int64_t rev = 0;

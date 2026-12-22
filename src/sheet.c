@@ -236,7 +236,7 @@ static char *sheet_tmp_name(const char *path, int n)
  * never someone's own file that happens to have such a name. */
 static int is_sheet_file(const char *path)
 {
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return 0;
     char head[sizeof(SHEET_START) + 16 + sizeof(SHEET_HEAD)];
     size_t n = fread(head, 1, sizeof(head), f);
@@ -272,7 +272,7 @@ typedef struct {
 static void sheet_list_load(const char *file, sheet_list *l)
 {
     l->n = 0;
-    FILE *f = bd_fopen(file, "rb");
+    FILE *f = bd_fopen_own(file);
     if (!f) return;
     char buf[4200];
     while (l->n < SHEET_LIST_MAX && fgets(buf, sizeof(buf), f)) {
@@ -377,7 +377,7 @@ static void sheet_list_prune(void)
  * its end). */
 static int sheet_read_key(const bd_catalog *cat, const char *path, char *key, size_t size)
 {
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return -1;
     char *text = malloc(SHEET_READ_MAX + 1);
     size_t n = text ? fread(text, 1, SHEET_READ_MAX, f) : 0;

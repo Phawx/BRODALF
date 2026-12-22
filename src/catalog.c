@@ -554,10 +554,26 @@ static int db_damaged(bd_catalog *cat)
     return m && strstr(m, "malformed") != NULL;
 }
 
+/* The database could not be opened or saved: when that is because the disk
+ * or share it is on is not there now, that is said, with what to do, and
+ * is no fault in BRODALF (fail_errno). 1 if so. */
+static int say_disk_gone(bd_catalog *cat)
+{
+    char top[1024];
+    if (!cat->path || !bd_disk_gone(cat->path, top, sizeof(top))) return 0;
+    bd_fail(cat, BD_ERR_IO,
+            "the database %s is on %s, which is not there now: plug in the disk (or connect the share) it is on, then try again",
+            cat->path, top);
+    cat->fail_errno = ENODEV;
+    cat->damaged = 0;
+    return 1;
+}
+
 /* Open and create free the catalog on failure, so keep its message, and
  * whether the file itself is what failed. */
 static bd_status fail_open(bd_catalog *cat, bd_status s, int owns_lock)
 {
+    if (s == BD_ERR_NOT_FOUND || s == BD_ERR_IO) say_disk_gone(cat);
     if (cat->err[0]) snprintf(g_open_error, sizeof(g_open_error), "%s", cat->err);
     else snprintf(g_open_error, sizeof(g_open_error), "%s: %s", cat->path, bd_status_name(s));
     g_open_damaged = cat->damaged || (s == BD_ERR_DB && db_damaged(cat));
@@ -1610,6 +1626,8 @@ bd_status bd_catalog_can_save(bd_catalog *cat)
         FILE *f = bd_fopen(cat->path, "r+b");
         if (!f) return bd_fail_io(cat, BD_ERR_IO, errno, "cannot save the database at %s", cat->path);
         fclose(f);
+    } else if (say_disk_gone(cat)) {
+        return BD_ERR_IO;
     }
     /* A save writes the whole database beside the file before it takes
      * its place: room for one more, and 1 MB to grow. */
@@ -1642,7 +1660,7 @@ int bd_catalog_saved_as(bd_catalog *cat, int encrypt)
 
 bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest)
 {
-    FILE *in = bd_fopen(cat->path, "rb");
+    FILE *in = bd_fopen_own(cat->path);
     if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot read %s", cat->path);
     /* Over nothing on a volume that needs a check (bd_needs_check). */
     FILE *out = bd_needs_check(dest) == 1 ? bd_fopen_new(dest) : bd_fopen(dest, "wb");
@@ -1762,6 +1780,8 @@ bd_status bd_catalog_save(bd_catalog *cat)
         cat->failure_noted = 0;
         cat->quiet_saved = quiet_at;
         bd_jobs_saved(cat, ended);
+    } else if (say_disk_gone(cat)) {
+        s = BD_ERR_IO; /* not BD_ERR_NOT_CONFIRMED: nothing says the file holds it */
     }
     return s;
 }
@@ -1813,6 +1833,9 @@ bd_status bd_catalog_create(const char *path, bd_catalog **out)
     if (!cat) return BD_ERR_NOMEM;
     bd_status s = take_lock(cat, 0);
     if (s != BD_OK) return fail_open(cat, s, 0);
+    /* Looked for again with the lock held: another BRODALF may have made
+     * one there since. */
+    if (bd_stat(path, &st) == 0) return fail_open(cat, bd_fail(cat, BD_ERR_EXISTS, "%s already exists", path), 1);
     bd_remove(cat->work_path);
     s = open_db(cat, NULL, 0, 0);
     if (s == BD_OK) {
@@ -1847,9 +1870,11 @@ bd_status bd_catalog_remove_empty(const char *path)
         sqlite3_step(q) == SQLITE_ROW)
         n = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
+    /* Removed before the lock goes, so not one another BRODALF put
+     * something in meanwhile. */
+    s = n != 0 ? BD_ERR_INVALID : bd_remove(path) == 0 ? BD_OK : BD_ERR_IO;
     bd_catalog_close(cat);
-    if (n != 0) return BD_ERR_INVALID;
-    return bd_remove(path) == 0 ? BD_OK : BD_ERR_IO;
+    return s;
 }
 
 /* The catalog file at path to read its header, or, when it is not there,
@@ -1857,11 +1882,11 @@ bd_status bd_catalog_remove_empty(const char *path)
  * name, which opening finishes. NULL if neither. */
 static FILE *open_header(const char *path)
 {
-    FILE *in = bd_fopen(path, "rb");
+    FILE *in = bd_fopen_own(path);
     bd_stat_t st;
     if (in || bd_stat(path, &st) == 0) return in;
     char *saving = bd_sprintf("%s.saving", path);
-    if (saving) in = bd_fopen(saving, "rb");
+    if (saving) in = bd_fopen_own(saving);
     free(saving);
     return in;
 }
@@ -2160,34 +2185,33 @@ static bd_status open_with_secret_at(const char *path, const char *secret, int r
     bd_catalog *cat = catalog_alloc(path);
     if (!cat) return BD_ERR_NOMEM;
     bd_stat_t st;
-    char *saving = NULL;
-    FILE *in = bd_fopen(path, "rb");
-    if (!in && bd_stat(path, &st) != 0) {
-        saving = bd_sprintf("%s.saving", path);
-        if (!saving) return fail_open(cat, BD_ERR_NOMEM, 0);
-        if (bd_stat(saving, &st) != 0 || !st.is_file) {
-            free(saving);
-            saving = NULL;
-        }
+    char *saving = bd_sprintf("%s.saving", path);
+    if (!saving) return fail_open(cat, BD_ERR_NOMEM, 0);
+    /* Nothing there, neither the file nor a save of it: no lock file is
+     * left beside a name that has none. Only looked at, not opened: what is
+     * read below is opened once the lock is held, or another BRODALF could
+     * save between the two, and its changes would be lost with the next
+     * save of this one, which read the file as it was before. */
+    if (bd_stat(path, &st) != 0 && (bd_stat(saving, &st) != 0 || !st.is_file)) {
+        free(saving);
+        return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 0);
     }
-    if (!in && !saving) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 0);
     bd_status s = take_lock(cat, 1);
     if (s != BD_OK) {
-        if (in) fclose(in);
         free(saving);
         return fail_open(cat, s, 0);
     }
-    if (saving) {
-        /* With the lock held, no other BRODALF is saving it now: look
-         * again, as one may have finished the save meanwhile. */
-        if ((in = bd_fopen(path, "rb")) != NULL || bd_stat(path, &st) == 0) {
-            free(saving);
-            saving = NULL;
-        } else if (!(in = bd_fopen(saving, "rb"))) {
-            free(saving);
-            return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 1);
-        }
-        if (!in) return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 1);
+    FILE *in = bd_fopen_own(path);
+    if (in || bd_stat(path, &st) == 0) {
+        free(saving);
+        saving = NULL;
+    } else {
+        /* Not there: the whole save of it that did not get its name. */
+        in = bd_fopen_own(saving);
+    }
+    if (!in) {
+        free(saving);
+        return fail_open(cat, bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path), 1);
     }
     s = open_file(cat, saving ? saving : path, in, secret, recovery);
     if (saving) s = finish_saving(cat, path, saving, s);
@@ -2272,7 +2296,7 @@ bd_status bd_option_set(bd_catalog *cat, const char *name, int value)
 
 bd_status bd_catalog_copy_readable(bd_catalog *cat, const char *path)
 {
-    FILE *in = bd_fopen(path, "rb");
+    FILE *in = bd_fopen_own(path);
     if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path);
     unsigned char header[16];
     if (fread(header, 1, sizeof(header), in) != sizeof(header) || memcmp(header, BD_MAGIC, 8) != 0) {
@@ -2324,7 +2348,7 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat)
 static bd_status copy_image_open(bd_catalog *cat, const char *path, sqlite3 **dbp, bd_image *image)
 {
     *dbp = NULL;
-    FILE *in = bd_fopen(path, "rb");
+    FILE *in = bd_fopen_own(path);
     if (!in) return bd_fail(cat, BD_ERR_NOT_FOUND, "cannot open %s", path);
     unsigned char header[16];
     if (fread(header, 1, sizeof(header), in) != sizeof(header) || memcmp(header, BD_MAGIC, 8) != 0) {
@@ -2552,7 +2576,7 @@ static size_t path_folder_len(const char *path)
 static int pick_header(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *has_block)
 {
     *has_block = 0;
-    FILE *in = bd_fopen(path, "rb");
+    FILE *in = bd_fopen_own(path);
     if (!in) return -1;
     unsigned char header[16];
     int enc = -1;
@@ -3148,7 +3172,7 @@ bd_status bd_catalog_recover(const char *backup_path, const char *dest_path)
                  dest_path, dest_path, dest_path);
         return BD_ERR_EXISTS;
     }
-    FILE *in = bd_fopen(backup_path, "rb");
+    FILE *in = bd_fopen_own(backup_path);
     if (!in) {
         snprintf(g_open_error, sizeof(g_open_error), "cannot open %s", backup_path);
         return BD_ERR_NOT_FOUND;

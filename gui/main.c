@@ -6293,7 +6293,7 @@ static bd_status run_backup_many(job *j)
     }
     g_job_dest[0] = 0;
     int64_t damaged_pc = 0, copied = 0, bytes = 0, failed = 0, no_room = 0, no_room_bytes = 0, alongside = 0, repaired = 0, need_key = 0, roots_out = 0,
-            no_catalog = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
+            no_catalog = 0, not_saved = 0, no_list = 0, damaged = 0, over_n = 0, stars_lost = 0;
     int all_full = done > 0, n_current = 0;
     wchar_t name[600], size[64];
     for (int i = 0; i < done; i++) {
@@ -6302,6 +6302,7 @@ static bd_status run_backup_many(job *j)
         if (bs[i].roots_left_out > roots_out) roots_out = bs[i].roots_left_out;
         j->many_copied[i] = bs[i].files_copied;
         no_catalog += bs[i].catalog_copy_failed;
+        not_saved += bs[i].database_not_saved;
         no_list += bs[i].newest_list_failed;
         if (bs[i].stars_lost > stars_lost) stars_lost = bs[i].stars_lost;
         damaged |= bs[i].catalog_damaged;
@@ -6328,7 +6329,11 @@ static bd_status run_backup_many(job *j)
         if (bs[i].catalog_copy_failed) {
             /* The drive's doing, named: the database on the PC is fine
              * (critique 0.23.0, U62, U160). */
-            if (bs[i].catalog_copy_errno == ENOSPC)
+            if (bs[i].database_not_saved)
+                swprintf(line, 700, T(L"%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went "
+                                      L"there. Nothing is wrong with the drive. Another program may have held the database: back up again."),
+                         name);
+            else if (bs[i].catalog_copy_errno == ENOSPC)
                 swprintf(line, 700, T(L"%ls is full, so the database could not be copied to it: the copy there misses this backup. The database "
                                       L"on this PC is fine. Free some space on it, then back up to it again."), name);
             else if (bs[i].catalog_copy_errno)
@@ -6393,6 +6398,9 @@ static bd_status run_backup_many(job *j)
     if (damaged)
         say(j, T(L" The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay "
                  L"as they were. Recover it from a drive with File > Recover the database from a backup drive..."));
+    else if (not_saved == no_catalog && not_saved)
+        say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. "
+                 L"Nothing is wrong with the drives. Another program may have held the database: back up again."));
     else if (no_catalog)
         say(j, TN(no_catalog, L" The database could not be copied to %lld drive: back up to it again to put one there.",
                   L" The database could not be copied to %lld drives: back up to them again to put one there."),
@@ -6967,6 +6975,9 @@ static DWORD WINAPI worker(LPVOID arg)
             if (bs.catalog_damaged)
                 say(j, T(L" The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay "
                          L"as they were. Recover it from the drive with File > Recover the database from a backup drive..."));
+            else if (bs.database_not_saved)
+                say(j, T(L" The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. "
+                         L"Nothing is wrong with the drive. Another program may have held the database: back up again."));
             else if (bs.catalog_copy_failed && bs.catalog_copy_errno == ENOSPC)
                 say(j, T(L" The drive is full, so the database could not be copied to it: the copy there misses this backup. The "
                          L"database on this PC is fine. Free some space on the drive, then back up to it again."));

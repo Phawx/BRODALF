@@ -1078,7 +1078,10 @@ static int parent_missing(const char *path)
 #ifdef _WIN32
     char *back = strrchr(g_parent, '\\');
     if (back && (!slash || back > slash)) slash = back;
-    if (slash && slash == g_parent + 2 && g_parent[1] == ':') return 0; /* C:\file */
+    if (slash && slash == g_parent + 2 && g_parent[1] == ':') { /* C:\file: the drive's top folder */
+        slash[1] = '\0';
+        return !is_folder(g_parent);
+    }
 #endif
     if (!slash || slash == g_parent) return 0;
     *slash = '\0';
@@ -1491,11 +1494,13 @@ static int die_why(bd_catalog *cat, const char *what, const char *why)
      * 0.23.0, U37, U38, U207). */
     int disk = cat ? bd_catalog_failed_on_disk(cat) : bd_open_failed_on_disk();
     if (disk) {
-        fail_kind("refused");
+        fail_kind(disk == ENODEV ? "not_available" : "refused");
         fprintf(stderr, "brodalf: %s: %s\n", what, why);
         bd_applog("%s: %s", what, why);
         if (cat) close_cat(cat);
-        return 1;
+        /* The disk the database is on is not there (bd_disk_gone): as for a
+         * drive not plugged in, it can be tried again later. */
+        return disk == ENODEV ? 4 : 1;
     }
     fail_kind("failed");
     fprintf(stderr, "brodalf: %s: %s\n", what, why);
@@ -7994,6 +7999,13 @@ static int cmd_recover(int argc, char **argv)
                                "computer. Nothing was made", dest);
         return refuse(NULL, m);
     }
+    char top[1024];
+    if (parent_missing(dest) && bd_disk_gone(dest, top, sizeof(top))) {
+        char m[4600];
+        snprintf(m, sizeof(m), "%s is not there now: give the new database a place on a disk that is there. If the database was on "
+                               "that disk and it is not lost, plug it in instead. Nothing was made", top);
+        return not_available(NULL, m);
+    }
     /* A database there may be the one an earlier recover made before it
      * was stopped: its ID is then that of the copies, said below once they
      * are found (critique 0.23.0, U221). */
@@ -8841,6 +8853,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                                   : bs->catalog_copy_errno == EROFS ? "read_only"
                                   : bs->catalog_copy_errno          ? "no_permission"
                                                                     : "");
+        j_bool("database_not_saved", bs->database_not_saved);
         j_bool("drive_read_only", bs->drive_read_only != 0);
         j_bool("newest_list_failed", bs->newest_list_failed);
         j_bool("catalog_damaged", bs->catalog_damaged);
@@ -9015,6 +9028,11 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
     if (bs->catalog_damaged)
         printf("the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
                "they were. Recover it from a drive: brodalf-cli recover <drive> <new database>\n");
+    else if (bs->database_not_saved)
+        printf("the database on this PC could not be saved at the end of the backup, so no copy of it went to %s%s%s. Nothing is "
+               "wrong with the drive, and the files copied to it are there. Another program may have held the database: back up "
+               "again\n",
+               label ? "\"" : "the drive", label ? label : "", label ? "\"" : "");
     else if (bs->catalog_copy_failed && bs->catalog_copy_errno == ENOSPC)
         /* The drive's doing, said as such: the database on the PC is fine
          * (critique 0.23.0, U62). */
@@ -10998,6 +11016,13 @@ static int run(int argc, char **argv)
                                    "Nothing was made", file);
             return refuse(NULL, m);
         }
+        char top[1024];
+        if (file && parent_missing(file) && bd_disk_gone(file, top, sizeof(top))) {
+            char m[1400];
+            snprintf(m, sizeof(m), "%s is not there now: plug in the disk (or connect the share), or give a file on one that is "
+                                   "there; nothing was %s", top, strcmp(cmd, "new") == 0 ? "made" : "written");
+            return not_available(NULL, m);
+        }
         if (file && parent_missing(file)) {
             char m[1400];
             snprintf(m, sizeof(m), "the folder %s is not there: make it first, or give a file in a folder that is there; "
@@ -11130,6 +11155,16 @@ static int run(int argc, char **argv)
         fail_kind("refused");
         return 1;
     }
+    char top[1024];
+    if (!path_exists(path) && !cut_save && bd_disk_gone(path, top, sizeof(top))) {
+        /* Not lost: not plugged in. Recovering now would start a second
+         * line of it from an older copy. */
+        char m[3600];
+        snprintf(m, sizeof(m), "the database %s is on %s, which is not there now: plug in the disk (or connect the share) it is\n"
+                               "on, then run this again. Only if that disk is lost, recover the database from a backup drive to\n"
+                               "a new place:  brodalf-cli recover <drive folder> <new database>", path, top);
+        return not_available(NULL, m);
+    }
     if (!path_exists(path) && !cut_save) {
         fprintf(stderr, "brodalf: there is no database at %s.\n"
                         "If you lost it, recover it from a backup drive:  brodalf-cli recover <drive folder> %s\n"
@@ -11214,7 +11249,7 @@ static int run(int argc, char **argv)
         if (!npos) { usage(); close_cat(cat); return 1; }
         int rc = add_roots(cat, pos, npos, has_flag(argc, argv, "--take-in"));
         if (rc) { free(g_added_said); g_added_said = NULL; return rc; }
-        if (save_first(cat)) { free(g_added_said); g_added_said = NULL; return 1; }
+        if ((rc = save_first(cat)) != 0) { free(g_added_said); g_added_said = NULL; return rc; }
         say_added();
         if (g_json) { J_OBJ(NULL); j_int("added", npos); J_END(); }
         save = 1;
@@ -14657,7 +14692,8 @@ static int run(int argc, char **argv)
         if (st == BD_ERR_INVALID) { free(list); return refuse(cat, bd_catalog_error(cat)); }
         if (st != BD_OK) { free(list); return die(cat, "cannot change the skip list"); }
         if (add || file || reset) {
-            if (save_first(cat)) { free(list); return 1; }
+            int sf = save_first(cat);
+            if (sf) { free(list); return sf; }
             free(list);
             list = root ? bd_source_skip_get(cat, root) : bd_skip_list_get(cat);
             save = 1;

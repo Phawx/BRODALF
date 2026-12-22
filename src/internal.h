@@ -55,6 +55,9 @@ struct bd_catalog {
      * for the database's copies): bd_app_to_media then leaves BRODALF's own
      * program out, which would only take that room (critique 0.25.0, W12). */
     int app_no_room;
+    /* The last bd_catalog_copy_to_media failed before it wrote anything to
+     * the drive: the database on this PC could not be saved. */
+    int copy_not_saved;
     /* The same for every such note and for the readings taken as a drive
      * is plugged in (bd_catalog_noted): while nothing else changed,
      * bd_catalog_save_changes has nothing it needs to save. */

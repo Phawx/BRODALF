@@ -386,7 +386,7 @@ static void label_by_id(bd_catalog *cat, int64_t media_id, char *out, size_t cap
 void bd_jobs_read(bd_catalog *cat)
 {
     if (!cat || !cat->job_path) return;
-    FILE *f = bd_fopen(cat->job_path, "rb");
+    FILE *f = bd_fopen_own(cat->job_path);
     if (!f) return;
     char *buf = malloc(MARKER_MAX + 1);
     size_t n = buf ? fread(buf, 1, MARKER_MAX + 1, f) : 0;

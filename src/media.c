@@ -16,7 +16,7 @@
 int bd_media_file_read(const char *path, bd_media_file *mf)
 {
     memset(mf, 0, sizeof(*mf));
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return -1;
     char line[512];
     int magic = 0;
@@ -67,7 +67,7 @@ int bd_media_file_state(const char *path, bd_media_file *mf)
         return 0;
     }
     /* There, but it did not read as one: torn, or it could not be read. */
-    FILE *f = bd_fopen(path, "rb");
+    FILE *f = bd_fopen_own(path);
     if (!f) return -2;
     char buf[512];
     while (fread(buf, 1, sizeof(buf), f) == sizeof(buf)) {
@@ -4589,7 +4589,7 @@ static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
     if (c->o->db_copies == 0) c->o->db_newest_bytes = st.size; /* newest first */
     c->o->db_copies++;
     c->o->db_bytes += st.size;
-    FILE *in = bd_fopen(info->path, "rb");
+    FILE *in = bd_fopen_own(info->path);
     unsigned char header[16];
     uint8_t block[BD_KEY_BLOCK];
     int sealed = -1, has = 0;
@@ -4787,7 +4787,7 @@ static int media_file_relabel(bd_catalog *cat, int64_t media_id)
         return 0;
     }
     char *tmp = bd_sprintf("%s" BD_TMP_MARKER, path);
-    FILE *in = bd_fopen(path, "rb"), *out = NULL;
+    FILE *in = bd_fopen_own(path), *out = NULL;
     if (tmp && in) {
         bd_remove(tmp);
         out = bd_fopen_new(tmp);
@@ -4853,6 +4853,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     if (pass_other_line(cat, media_id)) only_noted = 0;
     if (!only_noted) space_ahead(cat, media_id);
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
+    cat->copy_not_saved = s != BD_OK;
     /* A database damaged inside is not put on a drive: the copies there
      * stay the last good ones, to recover from. */
     int damaged = 0;
@@ -4873,6 +4874,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
          * an older one when the newest will not open. */
         bd_catalog_mark_changed(cat);
         s = bd_catalog_save(cat);
+        cat->copy_not_saved = s != BD_OK;
         if (s == BD_OK) s = put_catalog_copy(cat, media_id, name, sizeof(name));
     }
     /* The copy is there: from here on a cut leaves only its list behind

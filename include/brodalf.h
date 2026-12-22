@@ -276,6 +276,15 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 /* Close without saving, remove the working copy (if any) and the lock. */
 void bd_catalog_close(bd_catalog *cat);
 
+/* 1 when the disk or share that path is on is not there now (a USB stick
+ * unplugged, a share not connected): its name in top ("X:",
+ * "\\\\server\\share", "/media/me/STICK"). Asked once something at path
+ * could not be found or written, before it is taken for lost. 0 when it is
+ * there, or cannot be told. A database that cannot be opened or saved for
+ * that reason says so, and bd_catalog_failed_on_disk (or
+ * bd_open_failed_on_disk) is then ENODEV. */
+int bd_disk_gone(const char *path, char *top, size_t cap);
+
 const char *bd_catalog_error(const bd_catalog *cat);
 /* The last failure came from a disk that is full or read-only, or that
  * refused the write (no permission, write-protected): the errno (ENOSPC,
@@ -1344,6 +1353,10 @@ typedef struct {
      * room), EROFS (read-only), EACCES or EPERM (no permission); else 0.
      * The database on the PC is as it was (critique 0.23.0, U62). */
     int catalog_copy_errno;
+    /* 1 with catalog_copy_failed when nothing was wrong with the drive: the
+     * database on this PC could not be saved at the end of the backup, so
+     * there was nothing to copy (catalog_copy_errno is 0). */
+    int database_not_saved;
     /* The drive took no file and no copy of the database: it is read-only
      * or gives no permission to write (EROFS, EACCES, EPERM); 0 else (U160). */
     int drive_read_only;

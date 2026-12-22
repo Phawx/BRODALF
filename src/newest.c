@@ -399,7 +399,7 @@ static int plain_drive(bd_catalog *cat, int64_t media_id, char **label)
  * fresh (never written over). 0 or -1. */
 static int copy_flushed(const char *from, const char *to, int fresh)
 {
-    FILE *in = bd_fopen(from, "rb"), *out = !in ? NULL : fresh ? bd_fopen_new(to) : bd_fopen(to, "wb");
+    FILE *in = bd_fopen_own(from), *out = !in ? NULL : fresh ? bd_fopen_new(to) : bd_fopen(to, "wb");
     int bad = !in || !out;
     char buf[65536];
     size_t n;
@@ -418,7 +418,7 @@ static int copy_flushed(const char *from, const char *to, int fresh)
  * each. */
 static int same_after(const char *a, const char *b, int skip)
 {
-    FILE *x = bd_fopen(a, "rb"), *y = x ? bd_fopen(b, "rb") : NULL;
+    FILE *x = bd_fopen_own(a), *y = x ? bd_fopen_own(b) : NULL;
     char *p = x && y ? malloc(2 * 65536) : NULL;
     int same = p != NULL;
     for (int i = 0; same && i < skip; i++) {
@@ -674,7 +674,7 @@ static int copy_new_file(const char *from, const char *to)
         if (!tmp) return -1;
         bd_remove(tmp); /* half-written by an earlier copy that stopped: BRODALF's own */
     }
-    FILE *in = bd_fopen(from, "rb");
+    FILE *in = bd_fopen_own(from);
     if (in && !out) out = bd_fopen(tmp, "wb");
     int bad = !in || !out;
     char buf[65536];

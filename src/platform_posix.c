@@ -187,6 +187,61 @@ int bd_volume_top(const char *path, char **top, int *detachable)
     return 0;
 }
 
+/* The end of the name in p that begins at from (its '/' or its end). */
+static size_t name_end(const char *p, size_t from)
+{
+    while (p[from] && p[from] != '/') from++;
+    return from;
+}
+
+int bd_disk_gone(const char *path, char *top, size_t cap)
+{
+    if (cap) top[0] = '\0';
+    char *full = path && *path ? bd_full_path(path) : NULL;
+    if (!full) return 0;
+    /* Where disks and shares are mounted; under the first two mostly in a
+     * folder of the user's: /media/me/STICK. */
+    static const struct { const char *dir; int users; } places[] = {
+        {"/media", 1}, {"/run/media", 1}, {"/mnt", 0}, {"/Volumes", 0}};
+    int gone = 0;
+    for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
+        size_t n = strlen(places[i].dir);
+        if (strncmp(full, places[i].dir, n) != 0 || full[n] != '/') continue;
+        struct stat above, here;
+        full[n] = '\0';
+        int known = stat(full, &above) == 0;
+        full[n] = '/';
+        /* The mount point: the first folder below, or the second. The last
+         * name of the path is the file's. */
+        size_t end = name_end(full, n + 1);
+        if (!known || !full[end]) break;
+        size_t second = name_end(full, end + 1);
+        if (places[i].users && full[second]) {
+            full[end] = '\0';
+            int there = stat(full, &here) == 0;
+            full[end] = '/';
+            if (there && here.st_dev != above.st_dev) break; /* mounted there */
+            end = second;
+        }
+        full[end] = '\0';
+        if (stat(full, &here) != 0) {
+            gone = errno == ENOENT || errno == ENOTCONN || errno == EHOSTDOWN || errno == EIO || errno == ENXIO || errno == ENODEV;
+        } else if (here.st_dev == above.st_dev) {
+            /* A folder with nothing mounted on it is empty, else it is just
+             * a folder. */
+            DIR *d = opendir(full);
+            struct dirent *e;
+            gone = d != NULL;
+            while (d && gone && (e = readdir(d)) != NULL) gone = strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0;
+            if (d) closedir(d);
+        }
+        break;
+    }
+    if (gone) snprintf(top, cap, "%s", full);
+    free(full);
+    return gone;
+}
+
 int bd_stat(const char *path, bd_stat_t *st)
 {
     return bd_stat_ex(path, st) == 0 ? 0 : -1;
@@ -426,6 +481,11 @@ FILE *bd_fopen(const char *path, const char *mode)
     FILE *f = p ? fopen(p, mode) : NULL;
     free(p);
     return f;
+}
+
+FILE *bd_fopen_own(const char *path)
+{
+    return bd_fopen(path, "rb");
 }
 
 int bd_file_ident(const char *path, char id[40], int64_t *made_ns)

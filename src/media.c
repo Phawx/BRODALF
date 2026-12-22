@@ -1547,20 +1547,25 @@ static int wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root)
 /* The known drive, not plugged in, whose disk is at root as its partition
  * table's or volume's own number says, where the disk's model and serial
  * number say too little: as bd_media_note_wiped finds it, so that a disk
- * said to be a wiped drive is never "not one of your drives" too. */
+ * said to be a wiped drive is never "not one of your drives" too. Only one
+ * found wiped, or last seen at root: another partition of a drive's disk has
+ * the same number and is no wiped drive. */
 static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_id)
 {
     int64_t ids[64];
     int n = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.id FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
+                           "SELECT m.id, m.last_root, EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id AND s.why=4)"
+                           " FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
-                           /* One found wiped first. */
-                           " ORDER BY EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id AND s.why=4) DESC, COALESCE(m.last_seen_ms,0) DESC",
+                           " ORDER BY 3 DESC, COALESCE(m.last_seen_ms,0) DESC",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "compare the disk");
-    while (n < 64 && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int64(q, 0);
+    while (n < 64 && sqlite3_step(q) == SQLITE_ROW) {
+        const char *last = (const char *)sqlite3_column_text(q, 1);
+        if (sqlite3_column_int(q, 2) || (last && *last && same_root(last, root))) ids[n++] = sqlite3_column_int64(q, 0);
+    }
     sqlite3_finalize(q);
     for (int i = 0; i < n && !*media_id; i++) {
         if (wiped_disk_is(cat, ids[i], root) != 2) continue;

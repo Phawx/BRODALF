@@ -6339,7 +6339,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   gone || full ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
-    if (gone) s = restore_gone(cat, &run);
+    if (gone) {
+        stats->drive_gone = run.gone_id;
+        s = restore_gone(cat, &run);
+    }
     else if (full) s = restore_cannot_write(cat, dest_root, stop_errno);
     else if (no_room && !cancelled)
         s = bd_fail(cat, BD_ERR_IO, "%s has no room for %lld of the files. The others were restored, and are kept; make room"
@@ -6418,7 +6421,10 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
                   r == 2 || r == 3 ? "failed" : r == 1 ? "stopped"
                   : stats->files_restored || stats->files_already_there ? "done" : "partial",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
-    if (r == 2) s = restore_gone(cat, &run);
+    if (r == 2) {
+        stats->drive_gone = run.gone_id;
+        s = restore_gone(cat, &run);
+    }
     else if (r == 3) s = restore_cannot_write(cat, dest_folder, stop_errno);
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);

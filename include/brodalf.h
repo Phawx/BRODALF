@@ -2081,6 +2081,7 @@ typedef struct {
     int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
                                  as they most likely were (bd_list_restore_not_sure names them) */
+    int64_t drive_gone;       /* with BD_ERR_DRIVE_GONE: the drive the restore read from when it went; else 0 */
 } bd_restore_stats;
 
 /* Restore the latest backed-up state of every file in a backup root (0:

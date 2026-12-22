@@ -268,6 +268,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_still_missing PRIVATE brodalf_core)
     target_include_directories(test_still_missing PRIVATE src)
     add_test(NAME still_missing COMMAND test_still_missing)
+    # Second round of the 0.26.0 critique's fixes, helper h: what counts, kept
+    # for each drive, and how much work the counts are (h4).
+    add_executable(test_fixes_026h tests/test_fixes_026h.c)
+    target_link_libraries(test_fixes_026h PRIVATE brodalf_core)
+    target_include_directories(test_fixes_026h PRIVATE src)
+    add_test(NAME fixes_026h COMMAND test_fixes_026h)
     # The counts the window app's words come from: files with only an older
     # version on a drive (critique 0.25.0, W7, W8).
     add_executable(test_gui_counts_025l4 tests/test_gui_counts_025l4.c)
@@ -590,6 +596,13 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026k.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026k
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            # Second round, helper h: wiped drives, folders that could not be
+            # opened, another line's database copies and their keys.
+            add_test(NAME cli_fixes_026h
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026h.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026h)
+            add_test(NAME gui_text_026h
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

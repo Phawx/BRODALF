@@ -3891,9 +3891,25 @@ int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
 
 int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
 {
-    /* A copy that is not encrypted opens without either. */
-    if (!bd_catalog_file_encrypted(cat) && !bd_media_encrypted(cat, media_id)) return 0;
-    return bd_media_copy_has_key(cat, media_id, recovery) == 0;
+    /* A copy that is not encrypted opens without either: one from before the
+     * first passphrase, or from before the database file was encrypted, on a
+     * drive that is not. */
+    int sealed_drive = bd_media_encrypted(cat, media_id);
+    if (!bd_catalog_file_encrypted(cat) && !sealed_drive) return 0;
+    if (bd_media_copy_has_key(cat, media_id, recovery) != 0) return 0;
+    char v[32];
+    int64_t rev = known_copy_revision(cat, media_id);
+    if (bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
+    if (!sealed_drive && bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
+    char *root = bd_connected_root(cat, media_id);
+    bd_drive_catalog dc;
+    int plain = 0;
+    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
+        plain = dc.path && !bd_catalog_file_needs_passphrase(dc.path);
+        free(dc.path);
+    }
+    free(root);
+    return !plain;
 }
 
 /* Drives whose last copy of the database this session went on without

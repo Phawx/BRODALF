@@ -929,7 +929,9 @@ bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
         bd_status s = bd_catalog_keep_in_memory(cat);
         if (s != BD_OK) return s;
     }
+    int was = bd_catalog_file_encrypted(cat);
     if (bd_setting_set(cat, "encrypt_catalog", on ? "1" : "0") != 0) return bd_fail_db(cat, "change catalog encryption");
+    if (on && !was) note_key_change(cat, "encrypt_catalog_rev"); /* copies before it are not (bd_media_opens_with_earlier) */
     /* A plain file never keeps the recovery key (see below). */
     if (!on) forget_kept_recovery_key(cat);
     return BD_OK;
@@ -1218,7 +1220,7 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
  * whole. */
 
 static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
-                                            "recovery_key_kept", "recovery_key_unshown", "passphrase_first_rev"};
+                                            "recovery_key_kept", "recovery_key_unshown", "passphrase_first_rev", "encrypt_catalog_rev"};
 #define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
 
 struct bd_keys_snapshot {

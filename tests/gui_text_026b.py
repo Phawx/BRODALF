@@ -82,6 +82,9 @@ lacks(rec, "from another drive: version", "recover_copy", "4")
 has(body("found_settle"), "bd_catalog_copies_pick(rp.c, rp.n, NULL, 0, &pk)", "found_settle", "4")
 has(rec, "bd_catalog_copy_is_own(g_cat, c->path, c->revision)", "recover_copy", "34")
 
+has(rec, "copy_named(c->path, 1);", "recover_copy", "4")
+has(body("offer_drive_database"), "copy_named(dc.path, 0)", "offer_drive_database", "4")
+
 # ---- 20 ----------------------------------------------------------------------------------------------
 has(rec, "bd_recover_lacks_set(g_cat, used_saved, rp.c[lost].path)", "recover_copy", "20")
 lacks(main, "The next scan and backup catch up.", "gui/main.c", "20")

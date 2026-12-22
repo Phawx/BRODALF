@@ -1534,7 +1534,7 @@ int bd_catalog_revision_past(bd_catalog *cat, int64_t revision)
     if (meta_set(cat, "revision", v) != 0) return -1;
     /* What waits for the next save by its number, a new passphrase or
      * recovery key (note_key_change), gets that save's number still. */
-    static const char *const keys[] = {"passphrase_rev", "recovery_key_rev", "passphrase_first_rev"};
+    static const char *const keys[] = {"passphrase_rev", "recovery_key_rev", "passphrase_first_rev", "encrypt_catalog_rev"};
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
         if (!bd_setting_get(cat, keys[i], v, sizeof(v)) || atoll(v) <= mine) continue;
         snprintf(v, sizeof(v), "%lld", (long long)(revision + 1));

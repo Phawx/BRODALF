@@ -3752,6 +3752,7 @@ static wchar_t g_open_note[900];     /* what opening the database finished (bd_c
 static wchar_t g_recovered_from[MAX_PATH * 2 + 300];
 static int g_recover_scan;
 static int64_t g_recovered_saved; /* when the copy it came from was saved */
+static int g_recovered_lacks;         /* a later copy did not open: files may be on its drive that this database does not list */
 static wchar_t g_recovered_note[2600];
 static void cut_warning(void);
 static void shadow_left_warning(void);
@@ -15972,6 +15973,29 @@ static int dbcopy_offered(int64_t id)
     return 0;
 }
 
+/* The copies of other lines of the database that the recovery it was opened
+ * by looked at, did not take and named: not offered again right after it
+ * (critique 0.26.0, 4). Forgotten as the database closes. */
+static char *g_named_copies[64];
+static int g_n_named_copies;
+
+static int copy_named(const char *path, int add)
+{
+    for (int i = 0; i < g_n_named_copies; i++) {
+        const char *a = g_named_copies[i], *b = path;
+        while (*a && *b && (tolower((unsigned char)*a) == tolower((unsigned char)*b) || ((*a == '\\' || *a == '/') && (*b == '\\' || *b == '/'))))
+            a++, b++;
+        if (!*a && !*b) return 1;
+    }
+    if (add && g_n_named_copies < 64 && (g_named_copies[g_n_named_copies] = xstrdup(path)) != NULL) g_n_named_copies++;
+    return 0;
+}
+
+static void copies_named_clear(void)
+{
+    while (g_n_named_copies > 0) free(g_named_copies[--g_n_named_copies]);
+}
+
 /* The newest copy of the database on a plugged-in drive, next to the open
  * one: a later revision (the open database may be an older copy, recovered
  * from a drive that missed the last backups), or two copies of the
@@ -15981,7 +16005,7 @@ static int offer_drive_database(int64_t id)
     if (dbcopy_offered(id)) return 0;
     bd_drive_catalog dc;
     if (bd_media_catalog_compare(g_cat, id, &dc) != BD_OK) return 0;
-    if (!dc.newer && !dc.separate && !dc.other_copy && !dc.other_copy_locked) {
+    if ((!dc.newer && !dc.separate && !dc.other_copy && !dc.other_copy_locked) || (dc.other_copy && dc.path && copy_named(dc.path, 0))) {
         free(dc.path);
         return 0;
     }
@@ -22875,8 +22899,9 @@ static void after_scan(job *j)
                        L"Back up to bring your drives up to date."),
                      g_recovered_from, n_new, n_changed, n_deleted);
         wchar_t more[MAX_PATH * 4 + 1000];
-        later_files_words(more, COUNT_OF(more));
-        if (more[0])
+        /* Said here too when this scan found every backup root: what is gone
+         * from them since is only on the drive. */
+        if (g_recovered_lacks)
             note_more(T(L"Files backed up later may be on the drive although this database does not list them; the log says where."));
         away_newer_words(more, COUNT_OF(more));
         if (more[0]) log_append(more);
@@ -32813,8 +32838,10 @@ static void close_database(void)
     g_recovered_from[0] = 0;
     g_recovered_note[0] = 0;
     g_recover_scan = 0;
+    g_recovered_lacks = 0;
     g_sb_state[0] = 0;
     g_n_dbcopy_offered = 0;
+    copies_named_clear();
     needs_check_forget();
     g_n_suspect_offered = 0;
     g_not_wiped_id = 0;
@@ -34023,6 +34050,7 @@ static int recover_copy(const char *path, int exact)
                        L"used, whatever its version."),
                      where, (long long)(c->own_revision > 0 ? c->own_revision : c->revision), when);
             log_append(line);
+            copy_named(c->path, 1);
             other_lines++;
         }
         free(used_in);
@@ -34037,6 +34065,7 @@ static int recover_copy(const char *path, int exact)
         format_time_ms(used_saved, when, 64);
         later_files_words(later, COUNT_OF(later));
         if (later[0]) log_append(later);
+        g_recovered_lacks = later[0] != 0;
         if (lost >= 0) {
             swprintf(msg, COUNT_OF(msg),
                      TN(n_bad, L"The newest copy of your database is damaged, so BRODALF opened the newest one that opens, from %ls: "

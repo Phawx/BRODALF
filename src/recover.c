@@ -913,6 +913,10 @@ int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t ca
     if (n > 1) n--;
     copy[n] = '\0';
     snprintf(folder, cap, "%s", copy);
+#ifdef _WIN32
+    for (char *p = folder; cap && *p; p++) /* said to a person, as Windows writes it */
+        if (*p == '/') *p = '\\';
+#endif
     /* The plain list beside the copies names where each newest copy is; a
      * drive that is encrypted or hides names has none. */
     list_newest l = {-1, ""};

@@ -514,6 +514,18 @@ if want("23"):
     expect(0, "23: back up", "backup", db, "Tresor", "Dritte", "--scan", env=pw(P2))
     expect(0, "23: none left", "recovery-key", db, "--yes", env=pw(P2), no_any="only with the earlier passphrase")
 
+    # A copy that is not encrypted opens with no passphrase: not one of
+    # them, from before the first passphrase or before the file's encryption.
+    b, r, db, ds = setup("f23b", ("Early", "Mid"))
+    expect(0, "23: back up", "backup", db, "Early", "--scan")
+    unplug(ds["Early"])
+    expect(0, "23: first passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    write(os.path.join(r, "later.txt"), "later")
+    expect(0, "23: back up", "backup", db, "Mid", "--scan")
+    unplug(ds["Mid"])
+    expect(0, "23: encrypt the database", "encrypt-database", db, "on", env=pw(P1), no_any="only with the earlier passphrase")
+    expect(0, "23: change it", "passphrase", db, env=pw(P1, P2), no_any="only with the earlier passphrase")
+
 # ---- 33: a verify that reads nothing records no check, and one on a drive
 # with known damaged copies exits 2.
 if want("33"):

@@ -56,7 +56,7 @@ def burst(a,name,secs=4,act=None):
     if act: act()
     while time.time()-t<secs:
         im=grab(a.win.handle).convert("RGB")
-        if last is None or ImageChops.difference(im,last).getbbox(): add(name,f"{time.time()-t:.3f}",im.resize((im.width//2,im.height//2))); last=im
+        if last is None or ImageChops.difference(im,last).getbbox(): add(name,f"{time.time()-t:.3f}",im.resize((im.width*31//60,im.height*31//60))); last=im
         k+=1
     print("burst",name,k,"looks",len(SHEET.get(name,[])),"different")
 def redraw_ms(a):
@@ -149,10 +149,10 @@ def setdlg(tag,lang,theme,w,h):
         if any("#32770"==win32gui.GetClassName(x) and win32gui.GetDlgItem(x,1) and [c for c in kids(x) if win32gui.GetClassName(c).startswith("DUIView")] for x in tops(a)): send_keys("{ENTER}"); time.sleep(2)
     os.makedirs(r"C:\Users\Anna\Dropbox",exist_ok=True); os.makedirs(r"C:\Users\Anna\Stick",exist_ok=True)
     a.keys("^4"); time.sleep(.5)
-    for i,p,n in ((menuid(a,"Add an extra"),r"C:\Users\Anna\Dropbox","place"),(menuid(a,"Set up an external"),r"C:\Users\Anna\Stick","label")) if lang=="en" else ():
+    for i,p,n in ((menuid(a,"Add an extra"),r"C:\Users\Anna\Dropbox","place"),(menuid(a,"Set up an external"),r"C:\Users\Anna\Stick","label")) if lang=="de" and 0 else ():
         print("id",i,n); front(a); cmdpost(a,i); pick(p); look(n)
         for x in tops(a): wheel(x,9)
         look(n+"-end"); closeall(a); time.sleep(1); closeall(a)
     a.close(); sheets()
-step(paint); step(scale,4); step(setdlg,"de175","de",2,1920,1040); step(setdlg,"es175","es",1,1920,1040); step(setdlg,"en175","en",1,1920,1040); step(live)
-step(scale,0); step(res,1366,768); step(scale,1); step(setdlg,"en768x125","en",1,1366,768)
+step(paint); step(scale,4); step(setdlg,"es175","es",1,1920,1040); step(setdlg,"de175","de",2,1920,1040); step(scale,0)
+step(res,1366,768); step(scale,1); step(setdlg,"de768x125","de",1,1366,768); step(more,"en768","en",2,100,100)

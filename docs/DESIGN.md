@@ -85,9 +85,16 @@ did not) and since the user last accepted a change
 (critique 0.26.0, 11); over every drive, since the last one that went
 through to any drive holding the file, but one found in a mass change
 (`nodes.gone_held_ms`) as long as a drive holding it has not taken it in
-(`GONE_COUNTS`). One a skip rule left out never counts. A mass change is remembered
-until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
-set by a scan and by any refused backup; `bd_mass_change_accept`, by
+(`GONE_COUNTS`). One a skip rule left out never counts. That is for the
+warning alone: `restore --changed` also brings back the files deleted
+earlier, until they are marked as seen or a change is accepted
+(`GONE_COMES_BACK`), and `changed` and the window's list name them apart
+(`bd_list_gone_before`), as an attack may delete a few files first. Dates
+of a clock that was ahead are put right: a scan moves `through_ms` and
+`deletions_accepted_ms` that lie ahead to just before it, and a backup that
+went through, and accepting, date deletions that lie ahead to then. A mass
+change is remembered until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
+set by a scan, a preview and any refused backup; `bd_mass_change_accept`, by
 `--accept-changes` or "Back up anyway"): until then a drive or extra place
 that would copy those contents trips too (`held_waiting`), also one that
 holds none of the changed files and would take them in as new ones, and

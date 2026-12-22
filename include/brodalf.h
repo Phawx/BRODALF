@@ -1700,6 +1700,7 @@ typedef struct {
     int deleted;               /* gone from its folder (see above) */
     int64_t version_id_on_drive; /* the version the drive holds, to restore it (bd_restore_version) */
     int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */
+    int gone_before;           /* deleted before the change, and backups went through since (bd_list_gone_before) */
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
 /* When the first scan began that saw one of the files counted in
@@ -1718,6 +1719,13 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
  * size_on_drive are that version, changed_ms when the burst was found.
  * fn may be NULL; *count (may be NULL) gets how many (critique 0.25.0, 6). */
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count);
+/* Files deleted from their folder earlier that a restore of the changed
+ * files (bd_restore_opts.changed_only) brings back too, though they no
+ * longer count toward a mass change, as backups went through since: not
+ * marked as seen, nor accepted. bd_list_changed_on_media does not list
+ * them. media_id: only those the drive holds (0: every drive). fn may be
+ * NULL to count only. */
+bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx, int64_t *count);
 
 /* Save the catalog and put a copy of it on the drive as
  * BRODALF/<catalog-uuid>/catalog-r<revision>.brodalf, unless that revision
@@ -2082,7 +2090,8 @@ typedef struct {
     /* Only the files a mass change counts (bd_list_changed_on_media with
      * every drive): each changed one as its latest backed-up version other
      * than its contents now (never contents found in a mass change not yet
-     * accepted), each deleted one not yet seen as when last seen. Not
+     * accepted), each deleted one not yet seen as when last seen, those
+     * deleted earlier too (bd_list_gone_before). Not
      * counted in files_older_version: that is what was asked for. */
     int changed_only;
     /* > 0: every file as it was at this time (ms since 1970), by the scans

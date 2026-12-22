@@ -553,11 +553,12 @@ a drive kept away from home does not trip it when it comes back), since that is 
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
-then, and backed up as they are); if the changes are
-yours, **Back up these changes** in that list goes ahead. If they are not,
+then, and backed up as they are) and the files deleted earlier; if the
+changes are yours, **Back up these changes** in that list goes ahead. If they are not,
 **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
-the command line); nothing is overwritten. **Back up
+the command line), also files deleted before it that you have not marked as
+seen; nothing is overwritten. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 

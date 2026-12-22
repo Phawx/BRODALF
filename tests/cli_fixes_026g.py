@@ -273,6 +273,49 @@ if want("g5") and FAIL:
     write(os.path.join(r, "f150.txt"), "an ordinary change")
     expect(0, "g5: accepted for good", "backup", db, "One", "--scan", no_any="WARNING")
 
+# ---- g6: what restore --changed brings back, and that it is not nothing ------------------------------------
+if want("g6"):
+    b, db, rs = setup("g6", copies=1)
+    r = rs["R"]
+    fill(r, 200)
+
+    def locked(first, last):
+        for i in range(first, last):
+            os.unlink(os.path.join(r, "f%03d.txt" % i))
+            write(os.path.join(r, "f%03d.locked" % i), "encrypted %d" % i)
+    expect(0, "g6: back up", "backup", db, "One", "--scan")
+    locked(0, 30)
+    expect(0, "g6: a small burst goes through", "backup", db, "One", "--scan")
+    locked(30, 120)
+    expect(5, "g6: the rest is seen", "backup", db, "One", "--scan",
+           out=["90 of the", "puts back 30 files too that were deleted from their folders earlier"])
+    o, _ = expect(0, "g6: changed names both", "changed", db, out="30 files were deleted from their folders earlier")
+    if o.count("deleted from its folder") != 120:
+        bad("g6: changed lists %d" % o.count("deleted from its folder"))
+    j = js("g6: changed --json", 0, "changed", db)
+    if len(j) != 120 or sum(x.get("deleted_earlier", 0) for x in j) != 30:
+        bad("g6: changed --json: %d" % len(j))
+    out = os.path.join(b, "out")
+    expect(0, "g6: undo", "restore", db, out, "--changed", out="120 restored")
+    expect(0, "g6: accept", "backup", db, "One", "--accept-changes")
+    expect(None, "g6: accepted ones stay gone", "restore", db, os.path.join(b, "o2"), "--changed", out=" 0 restored")
+    # A drive that was away for ordinary weeks: preview warns, and its hint works.
+    b, db, rs = setup("g6b", copies=2)
+    r, two = rs["R"], os.path.join(b, "Two")
+    fill(r, 200)
+    expect(0, "g6: back up to both", "backup", db, "One", "Two", "--scan")
+    os.rename(two, two + "-away")
+    for w in range(8):
+        for i in range(w * 7, w * 7 + 7):
+            os.unlink(os.path.join(r, "f%03d.txt" % i))
+        expect(0, "g6: week %d" % w, "backup", db, "One", "--scan")
+    os.rename(two + "-away", two)
+    o, _ = expect(0, "g6: preview", "preview", db, two, out="WARNING")
+    if "brodalf-cli restore %s <folder to restore to> --changed" % db not in o:
+        bad("g6: preview does not name the restore\n" + o)
+    expect(0, "g6: the hint", "restore", db, os.path.join(b, "back"), "--changed", out="56 restored")
+    expect(5, "g6: a backup says the same", "backup", db, "Two", any_="WARNING")
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

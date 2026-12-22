@@ -429,10 +429,11 @@ if want("11"):
     if not refused:
         bad("11: the attack never tripped the guard (%d files)" % n)
     j = json_of(run("changed", db, "--json")[1])
-    # The files the attack took come back, and nothing the user deleted in the weeks before.
+    # The files the attack took come back, and f150 deleted before it, but
+    # nothing of the weeks before, which the user accepted.
     out = os.path.join(b, "undo")
     expect(0, "11: undo", "restore", db, out, "--changed")
-    if sorted(os.listdir(out)) != left[:48]:
+    if sorted(os.listdir(out)) != sorted(left[:48] + ["f150.txt"]):
         bad("11: restore --changed gave %r" % sorted(os.listdir(out))[:60])
     # A fast one in one scan, on a drive that is not refused, does not hide it.
     d = os.path.join(b, "New")

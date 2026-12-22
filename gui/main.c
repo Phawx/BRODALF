@@ -13515,7 +13515,7 @@ static void table_conflicts(HWND lv)
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
 }
 
-typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows;
+typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows; /* burst -1: its rows come now */
 
 static int table_changed_cb(void *ctx, const bd_changed_info *c)
 {
@@ -13526,7 +13526,8 @@ static int table_changed_cb(void *ctx, const bd_changed_info *c)
     if (t->rows >= 5000) return 0; /* counted, not listed */
     wchar_t *src = widen(c->source_name), *rel = widen(c->rel_path), what[96], when[64], size[64], where[1200];
     format_bytes(c->deleted ? c->size_on_drive : c->size_now, size, 64);
-    if (c->deleted) swprintf(what, 96, L"%ls", T(L"Deleted from its folder"));
+    if (c->gone_before) swprintf(what, 96, L"%ls", T(L"Deleted earlier"));
+    else if (c->deleted) swprintf(what, 96, L"%ls", T(L"Deleted from its folder"));
     else if (t->burst < 0)
         /* Rewritten in an earlier, smaller burst (critique 0.25.0, 6). */
         swprintf(what, 96, T(L"Rewritten in an earlier burst (version %lld, before it %lld)"), (long long)c->version_now,
@@ -13558,6 +13559,9 @@ static void table_changed(HWND lv)
     int64_t total = t.total, deleted = t.deleted, bytes = t.bytes, burst = 0;
     t.burst = -1;
     bd_list_earlier_burst(g_cat, table_changed_cb, &t, &burst);
+    /* And those deleted before it: Restore all of these brings them back. */
+    int64_t before = 0;
+    bd_list_gone_before(g_cat, g_table_everywhere ? 0 : g_table_media, table_changed_cb, &t, &before);
     t.total = total;
     t.deleted = deleted;
     t.bytes = bytes;
@@ -13597,11 +13601,20 @@ static void table_changed(HWND lv)
                     L"%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."),
                  (long long)t.burst);
     }
-    if (t.total + t.burst > t.rows) {
+    if (before) {
+        size_t len = wcslen(text);
+        swprintf(text + len, 2000 - len, L"%ls", len ? L" " : L"");
+        len = wcslen(text);
+        swprintf(text + len, 2000 - len,
+                 TN(before, L"%lld file was deleted from its folder earlier, before backups that went through since; it is listed too.",
+                    L"%lld files were deleted from their folders earlier, before backups that went through since; they are listed too."),
+                 (long long)before);
+    }
+    if (t.total + t.burst + before > t.rows) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, T(L" The first %d are listed."), t.rows);
     }
-    if (t.total + t.burst) {
+    if (t.total + t.burst + before) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, L" %ls",
                  g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore all "

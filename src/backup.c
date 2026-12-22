@@ -3345,6 +3345,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     "SELECT 1 FROM versions gv JOIN copies gc ON gc.version_id=gv.id JOIN media gm ON gm.id=gc.media_id"   \
     " WHERE gv.node_id=" n ".id AND gc.state='ok' AND gm.secondary=0"
 
+/* SQL: node n is gone from its folder, not marked as seen, and the user has
+ * not accepted a change since: undoing a mass change (restore --changed)
+ * brings it back, also when backups went through since and it no longer
+ * counts toward the warning (GONE_COUNTS): what deleted a few files first,
+ * under the warning, is part of what deleted the rest. */
+#define ACCEPTED_MS "COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key='deletions_accepted_ms'),0)"
+#define GONE_COMES_BACK(n)                                                                              \
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND (COALESCE(" n ".gone_ms,0)>" ACCEPTED_MS \
+    " OR " ACCEPTED_MS "=0))"
+
 /* Of the files a drive holds (?1, 0: every drive), per backup root: how
  * many, how many changed (as in bd_backup_preview_info.held_changed), and
  * how many of those are gone from their folder. */
@@ -4240,7 +4250,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
 /* A deleted file no drive ever held is left out: nothing can bring it
  * back, so it is no file the restore failed at (U180). */
 /* 3 (changed_only): only the files a mass change counts, changed (their
- * contents now never backed up) or deleted and not yet seen. ?7 (before_ms
+ * contents now never backed up) or deleted and not yet seen, those deleted
+ * before it too (GONE_COMES_BACK). ?7 (before_ms
  * > 0): every file there at that time (deleted since included: last seen
  * then or after, or found deleted by a scan then or after, as in the scan
  * that found a mass change, U28), as it was then; ?4 is not looked at. */
@@ -4248,7 +4259,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7 OR n.gone_ms>=?7)"                                          \
     "   AND NOT EXISTS(SELECT 1 FROM temp.restore_then rt WHERE rt.node_id=n.id AND rt.absent)"             \
     "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
-    "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COUNTS("n", "0") " OR " DELETED_IN_HELD_CHANGE("n")          \
+    "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COMES_BACK("n") " OR " DELETED_IN_HELD_CHANGE("n")          \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
     "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
@@ -4457,6 +4468,43 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     sqlite3_finalize(q);
     bd_exec(cat, "DELETE FROM temp.restore_burst");
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
+}
+
+bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx, int64_t *count)
+{
+    if (count) *count = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, s.name, n.rel_path, COALESCE(v.version_no,0), COALESCE(v.size, n.size), COALESCE(n.gone_ms,0),"
+                           " COALESCE(v.id,0) FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           " LEFT JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE n.deleted<>0 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " GONE_COMES_BACK("n")
+                           " AND NOT " GONE_COUNTS("n", "?1") " AND NOT " DELETED_IN_HELD_CHANGE("n")
+                           " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id"
+                           "  AND ac.state='ok' AND (?1=0 OR ac.media_id=?1))"
+                           " ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files deleted before the change");
+    sqlite3_bind_int64(q, 1, media_id);
+    int rc, stop = 0;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (count) (*count)++;
+        if (!fn || stop) continue;
+        bd_changed_info c;
+        memset(&c, 0, sizeof(c));
+        c.node_id = sqlite3_column_int64(q, 0);
+        c.source_name = (const char *)sqlite3_column_text(q, 1);
+        c.rel_path = (const char *)sqlite3_column_text(q, 2);
+        c.version_on_drive = c.version_now = sqlite3_column_int64(q, 3);
+        c.size_on_drive = c.size_now = sqlite3_column_int64(q, 4);
+        c.changed_ms = c.gone_ms = sqlite3_column_int64(q, 5);
+        c.version_id_on_drive = sqlite3_column_int64(q, 6);
+        c.deleted = 1;
+        c.gone_before = 1;
+        if (fn(ctx, &c) != 0) stop = 1;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files deleted before the change");
 }
 
 /* Is there a good copy of the version (?1), or of any version of the file

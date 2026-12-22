@@ -6040,6 +6040,12 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            "hold their earlier versions) with\n"
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
            CATT("<database>"));
+    int64_t before = 0;
+    if (g_cat && bd_list_gone_before((bd_catalog *)g_cat, 0, NULL, NULL, &before) == BD_OK && before)
+        printf("That puts back %s too that %s deleted from %s earlier, before backups that went\n"
+               "through since (changed lists %s)\n",
+               count_of(before, "file", "files"), before == 1 ? "was" : "were", before == 1 ? "its folder" : "their folders",
+               before == 1 ? "it" : "them");
     if (deleted * 2 > changed)
         printf("Most of them are gone from their folder. If you deleted them yourself, back up with\n"
                "--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted %s lists\n"
@@ -6811,6 +6817,7 @@ static int print_changed(void *ctx, const bd_changed_info *c)
         j_int("bytes_now", c->size_now);
         j_int("changed_ms", c->changed_ms);
         j_int("deleted", c->deleted);
+        if (c->gone_before) j_int("deleted_earlier", 1);
         J_END();
         return 0;
     }
@@ -12984,6 +12991,18 @@ static int run(int argc, char **argv)
                        count_of(burst, "file was", "files were"), burst == 1 ? "it" : "them", burst == 1 ? "it was" : "they were");
             s = bd_list_earlier_burst(cat, print_burst, &n, NULL);
         }
+        /* And those deleted earlier, which come back with them. */
+        int64_t before = 0;
+        if (s == BD_OK) s = bd_list_gone_before(cat, id, NULL, NULL, &before);
+        if (s == BD_OK && before) {
+            if (!g_json) {
+                printf("%s deleted from %s earlier, and backups went through since;\n", count_of(before, "file was", "files were"),
+                       before == 1 ? "its folder" : "their folders");
+                printf(CATF("restore --changed puts %s back too (if you deleted %s yourself: deleted-ack <database>):\n"),
+                       before == 1 ? "it" : "them", before == 1 ? "it" : "them");
+            }
+            s = bd_list_gone_before(cat, id, print_changed, &n, NULL);
+        }
         /* Files that changed and that no scan could read: on no drive as
          * they are now, and what they hold is not known (critique 0.26.0, 1). */
         bd_unseen us;
@@ -13194,6 +13213,10 @@ static int run(int argc, char **argv)
                                            : "\"%s\" is not plugged in, and its room was never read%s\n",
                         label_of(cat, media_id), when);
             }
+            /* Remembered as a backup it stops does, so that the restore the
+             * warning names finds the files. */
+            if (pv.mass_change && bd_mass_change_hold_drive(cat, media_id) != BD_OK)
+                return die(cat, "cannot remember the files changed at once");
             print_preview(cat, g_json ? NULL : label_of(cat, media_id), &pv);
         } else {
             int rc = cmd_backup(cat, argc, argv, pos, npos, &problems);

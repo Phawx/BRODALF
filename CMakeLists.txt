@@ -595,6 +595,10 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026k.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026k
                              --fixture=$<TARGET_FILE:cli_fixture>)
+            # The second fix round after 0.26.0, group i: the window app's
+            # headline, details, recovery and restores.
+            add_test(NAME gui_text_026i
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026i.py ${CMAKE_CURRENT_SOURCE_DIR})
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

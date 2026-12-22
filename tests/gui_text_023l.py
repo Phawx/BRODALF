@@ -56,7 +56,7 @@ def body(name):
 
 # U25: files the scan could not read are counted in the backup's summary and
 # log, and no drive or verdict calls everything up to date while there are some.
-has(main, "f->not_read = bd_files_unread(g_cat, NULL, NULL);", "read_figures", "U25")
+has(main, "f->not_read = f->us.files_unreadable + f->us.files_not_yet + f->us.files_cloud;", "read_figures", "U25")
 has(body("say_not_read"), "could not be read by the scan", "say_not_read", "U25")
 has(main, '"not backed up: the scan could not read %p"', "core lines", "U25")
 if body("run_backup_many").count("say_not_read(") != 1:
@@ -67,7 +67,7 @@ has(main, "bs.newest_list_failed + bs.files_unread;", "the backup's problems", "
 has(body("card_state"), "g_figs->not_read > 0", "card_state", "U25")
 # Since 0.26.1 such files are short of the goal in the database too, so the
 # verdict asks whether they are all that is (critique 0.26.0, 1).
-has(main, "int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread;", "the verdict", "U25")
+has(main, "int only_unread = f && f->has_risk && f->risk.files_at_risk <= f->risk.files_unread + f->risk.files_cloud;", "the verdict", "U25")
 has(main, "} else if (only_unread && f->us.files_unreadable > 0) {", "the verdict", "U25")
 
 # U65: a limit below what the extra place already holds is said, when it is

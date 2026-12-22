@@ -111,14 +111,17 @@ save = body("save_here")
 has(save, "if (s != BD_ERR_PASSPHRASE || asked) return s;", "save_here", "24")
 has(save, "Enter the passphrase to save what was done.", "save_here", "24")
 start = body("start_next_job")
-has(start, "bd_catalog_file_encrypted(g_cat) && !bd_catalog_is_unlocked(g_cat)", "start_next_job", "24")
-has(start, "Enter the passphrase to back up.", "start_next_job", "24")
+# Asked in one place, for each way a backup starts (second fix round, i9).
+has(start, "backup_needs_db_key()", "start_next_job", "24")
+has(start, "backup_ask_db_key()", "start_next_job", "24")
+has(main, "g_cat && bd_catalog_file_encrypted(g_cat) && !bd_catalog_is_unlocked(g_cat)", "backup_needs_db_key", "24")
+has(body("backup_ask_db_key"), "Enter the passphrase to back up.", "backup_ask_db_key", "24")
 at = main.find("Passphrase forgotten. BRODALF will ask")
 lock = main[max(0, at - 900):at]
 before(lock, "save_here(0)", "bd_catalog_lock_key(g_cat)", "forgetting the passphrase", "24")
 
 # ---- 33 ----------------------------------------------------------------------------------------------
-has(main, " %lld copy found damaged or missing before still is.", "gui/main.c", "33")
+has(main, " %lld copy found damaged or missing by an earlier check was not read again now.", "gui/main.c", "33") # said once (second fix round, i5)
 
 # ---- 71 ----------------------------------------------------------------------------------------------
 has(body("settings_command"), "A file that is not encrypted never holds it, so the key goes from the database.", "settings_command", "71")

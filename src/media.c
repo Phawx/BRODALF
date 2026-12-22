@@ -1530,7 +1530,9 @@ static int wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root)
         int sized = bytes > 0 && hw.disk_bytes > 0;
         int vol_same = vol && strlen(vol) >= 4 && strspn(vol, "0-") != strlen(vol) && same_text_nocase(vol, hw.volume_serial);
         if (another || (sized && bytes != hw.disk_bytes)) r = 0;
-        else if (was && now) r = same_serial(serial, hw.serial) ? (shared && !vol_same ? 1 : 2) : 0;
+        /* A drive in a virtual disk file, whose disk is the one that holds
+         * the file: another such file shows the same disk. */
+        else if (was && now) r = same_serial(serial, hw.serial) ? ((shared || hw.virtual_file) && !vol_same ? 1 : 2) : 0;
         else if (id && *id && hw.disk_id[0]) r = strcmp(id, hw.disk_id) == 0 ? 2 : 0;
         /* A disk that says a serial number where the drive's said none. */
         else if (now) r = 0;
@@ -2690,6 +2692,9 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     if (now && strcmp(now, state) == 0) bd_catalog_noted(cat, before);
     sqlite3_free(now);
     sqlite3_free(state);
+    /* Copies deleted from it since, or lost with a folder a repair of the
+     * disk dropped, do not count from now on. */
+    bd_media_look(cat, id, root, log, log_ctx);
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_order_from_copies(cat, root);
@@ -2783,6 +2788,23 @@ static int media_there(bd_catalog *cat, int64_t media_id)
     return same;
 }
 
+/* A copy was found missing on the drive, and the others were not looked for
+ * since (setting "look_due:<drive>"). */
+static int look_due(bd_catalog *cat, int64_t media_id)
+{
+    char key[48], v[8];
+    snprintf(key, sizeof(key), "look_due:%lld", (long long)media_id);
+    return bd_setting_get(cat, key, v, sizeof(v));
+}
+
+static void look_due_set(bd_catalog *cat, int64_t media_id, int due)
+{
+    char key[48];
+    snprintf(key, sizeof(key), "look_due:%lld", (long long)media_id);
+    if (due) bd_setting_set(cat, key, "1");
+    else if (look_due(cat, media_id)) bd_setting_del(cat, key);
+}
+
 int bd_copy_marks_add(bd_copy_marks *m, int64_t copy_id, int64_t media_id, int bad, int read_back)
 {
     if (m->n == m->cap) {
@@ -2805,7 +2827,8 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
     int64_t dropped = 0, now = bd_now_ms();
     int64_t seen[16];
     int there[16], nseen = 0;
-    sqlite3_stmt *u = NULL;
+    sqlite3_stmt *u = NULL, *was = NULL;
+    if (m->n && sqlite3_prepare_v2(cat->db, "SELECT state<>'missing' FROM copies WHERE id=?", -1, &was, NULL) != SQLITE_OK) dropped = -1;
     if (m->n && sqlite3_prepare_v2(cat->db,
                                    "UPDATE copies SET state=CASE WHEN ?1 THEN 'bad' ELSE 'missing' END, last_quick_check_ms=?2,"
                                    " last_full_check_ms=CASE WHEN ?3 THEN ?2 ELSE last_full_check_ms END WHERE id=?4",
@@ -2823,13 +2846,20 @@ int64_t bd_copy_marks_apply(bd_catalog *cat, bd_copy_marks *m)
             if (nseen < 16) { seen[nseen] = k->media_id; there[nseen++] = ok; }
         }
         if (!ok) { dropped++; continue; }
+        sqlite3_reset(was);
+        sqlite3_bind_int64(was, 1, k->copy_id);
+        int fresh = !k->bad && sqlite3_step(was) == SQLITE_ROW && sqlite3_column_int(was, 0);
         sqlite3_reset(u);
         sqlite3_bind_int(u, 1, k->bad);
         sqlite3_bind_int64(u, 2, now);
         sqlite3_bind_int(u, 3, k->read_back);
         sqlite3_bind_int64(u, 4, k->copy_id);
         if (sqlite3_step(u) != SQLITE_DONE) dropped = -1;
+        /* One copy gone may mean a folder gone: the next look at the drive
+         * is at every copy on it. */
+        else if (fresh) look_due_set(cat, k->media_id, 1);
     }
+    sqlite3_finalize(was);
     sqlite3_finalize(u);
     bd_copy_marks_free(m);
     return dropped;
@@ -2839,6 +2869,187 @@ void bd_copy_marks_free(bd_copy_marks *m)
 {
     free(m->v);
     memset(m, 0, sizeof(*m));
+}
+
+/* ---- Are the copies still there ------------------------------------------ */
+
+/* What the drive's folder says of one copy: 0 a file of the size it was
+ * written with, 1 nothing there, 2 a file of another size, -1 it could not
+ * be looked at. dir ends in a slash. */
+static int copy_there(const char *dir, const char *rel, int64_t stored_size)
+{
+    char *p = bd_sprintf("%s%s", dir, rel);
+    bd_stat_t st;
+    int rc = p ? bd_stat_ex(p, &st) : -1;
+    free(p);
+    if (rc == 0) return !st.is_file ? 1 : st.size == stored_size ? 0 : 2;
+    return rc == 1 ? 1 : -1;
+}
+
+/* How many copies the quick look goes to, and how many folders it takes them
+ * from, one of each. */
+enum { LOOK_COPIES = 64, LOOK_FOLDERS = 40 };
+
+/* The quick look: one copy from each of the top folders on the drive (a
+ * folder for each backup root), then from the folders in those, then some
+ * anywhere, others each time. 1 when one of them is not as it was
+ * written. */
+static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
+{
+    /* ?2 (a folder with its slash, "" for the top) to ?3, the first path past
+     * it: the first copy past what was looked at already, ?4. */
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT path_on_media, stored_size, state FROM copies WHERE media_id=?1 AND path_on_media>=?2"
+                           " AND path_on_media<?3 AND state<>'missing' ORDER BY path_on_media LIMIT 1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    char *folders[LOOK_FOLDERS + 1];
+    int nf = 0, looked = 0, gone = 0;
+    folders[nf++] = bd_strdup("");
+    for (int f = 0; f < nf && !gone && looked < LOOK_FOLDERS; f++) {
+        if (!folders[f]) continue;
+        size_t base = strlen(folders[f]);
+        char *from = bd_strdup(folders[f]);
+        /* '0' follows '/': past everything in the folder. */
+        char *to = base ? bd_strdup(folders[f]) : bd_strdup("\xf4\x8f\xbf\xbf");
+        if (base && to) to[base - 1] = '0';
+        while (from && to && !gone && looked < LOOK_FOLDERS) {
+            sqlite3_reset(q);
+            sqlite3_bind_int64(q, 1, media_id);
+            sqlite3_bind_text(q, 2, from, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(q, 3, to, -1, SQLITE_TRANSIENT);
+            if (sqlite3_step(q) != SQLITE_ROW) break;
+            const char *path = (const char *)sqlite3_column_text(q, 0);
+            const char *slash = strchr(path + base, '/');
+            looked++;
+            gone = copy_there(dir, path, sqlite3_column_int64(q, 1)) == 1;
+            free(from);
+            if (slash) {
+                size_t n = (size_t)(slash - path) + 1;
+                from = bd_strdup(path);
+                if (from) {
+                    from[n] = '\0';
+                    if (nf < LOOK_FOLDERS) folders[nf++] = bd_strdup(from);
+                    from[n - 1] = '0';
+                }
+            } else {
+                /* A file in the folder itself: on to the next name. */
+                from = bd_sprintf("%s\x01", path);
+            }
+        }
+        free(from);
+        free(to);
+    }
+    sqlite3_finalize(q);
+    for (int f = 0; f < nf; f++) free(folders[f]);
+    if (gone) return 1;
+    int64_t lo = 0, hi = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(id), MAX(id) FROM copies", -1, &q, NULL) == SQLITE_OK) {
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            lo = sqlite3_column_int64(q, 0);
+            hi = sqlite3_column_int64(q, 1);
+        }
+        sqlite3_finalize(q);
+    }
+    if (hi < lo || sqlite3_prepare_v2(cat->db,
+                                      "SELECT path_on_media, stored_size FROM (SELECT * FROM copies WHERE id>=?2 ORDER BY id LIMIT 1000)"
+                                      " WHERE media_id=?1 AND state<>'missing' LIMIT 1",
+                                      -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    for (int i = looked; i < LOOK_COPIES && !gone; i++) {
+        uint64_t r = 0;
+        if (bd_random_bytes(&r, sizeof(r)) != 0) break;
+        sqlite3_reset(q);
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, lo + (int64_t)(r % (uint64_t)(hi - lo + 1)));
+        if (sqlite3_step(q) == SQLITE_ROW)
+            gone = copy_there(dir, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1)) == 1;
+    }
+    sqlite3_finalize(q);
+    return gone;
+}
+
+void bd_media_look(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
+{
+    /* What a suspect drive holds is told by a check of every copy. */
+    if (bd_media_suspect(cat, media_id, NULL, NULL)) return;
+    char *own = bd_media_catalog_dir(cat, root), *dir = own ? bd_sprintf("%s/", own) : NULL;
+    free(own);
+    if (!dir || (!look_due(cat, media_id) && !some_copy_gone(cat, media_id, dir))) {
+        free(dir);
+        return;
+    }
+    sqlite3_stmt *q;
+    char label[256] = "";
+    if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            snprintf(label, sizeof(label), "%s", (const char *)sqlite3_column_text(q, 0));
+        }
+        sqlite3_finalize(q);
+    }
+    int64_t gone = 0, changed = 0;
+    int stopped = 0;
+    bd_copy_marks marks = {NULL, 0, 0};
+    char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT id, path_on_media, stored_size, state FROM copies WHERE media_id=? AND state<>'missing'"
+                           " ORDER BY path_on_media",
+                           -1, &q, NULL) != SQLITE_OK) {
+        free(dir);
+        return;
+    }
+    sqlite3_bind_int64(q, 1, media_id);
+    while (!stopped && sqlite3_step(q) == SQLITE_ROW) {
+        const char *rel = (const char *)sqlite3_column_text(q, 1);
+        int is;
+        if (no_folder && strncmp(rel, no_folder, strlen(no_folder)) == 0) {
+            is = 1;
+        } else {
+            is = copy_there(dir, rel, sqlite3_column_int64(q, 2));
+            /* The highest folder above it that is gone too. */
+            const char *slash = is == 1 ? strchr(rel, '/') : NULL;
+            while (slash) {
+                size_t n = (size_t)(slash - rel);
+                char *f = bd_sprintf("%s%.*s", dir, (int)n, rel);
+                bd_stat_t st;
+                int there = f ? bd_stat_ex(f, &st) : -1;
+                free(f);
+                if (there == 1) {
+                    free(no_folder);
+                    no_folder = bd_sprintf("%.*s/", (int)n, rel);
+                    break;
+                }
+                slash = there == 0 ? strchr(slash + 1, '/') : NULL;
+            }
+        }
+        if (is == 1) gone++;
+        else if (is == 2 && strcmp((const char *)sqlite3_column_text(q, 3), "bad") != 0) changed++;
+        else continue;
+        if (bd_copy_marks_add(&marks, sqlite3_column_int64(q, 0), media_id, is == 2, 0) != 0) stopped = 1;
+    }
+    sqlite3_finalize(q);
+    free(no_folder);
+    free(dir);
+    int save = bd_exec(cat, "SAVEPOINT look") == 0;
+    /* Nothing is marked when the drive itself went meanwhile. */
+    int64_t dropped = bd_copy_marks_apply(cat, &marks);
+    if (dropped == 0 && !stopped) look_due_set(cat, media_id, 0);
+    if (save) bd_exec(cat, "RELEASE look");
+    if (dropped != 0) return;
+    if (gone == 1)
+        bd_logf(log, log_ctx, "1 copy on \"%s\" is gone: it no longer counts; the next backup to it copies that file again if you still "
+                              "have it", label);
+    else if (gone)
+        bd_logf(log, log_ctx, "%lld copies on \"%s\" are gone: they no longer count; the next backup to it copies the files you still "
+                              "have again", (long long)gone, label);
+    if (changed == 1)
+        bd_logf(log, log_ctx, "1 copy on \"%s\" has another size than it was written with: it no longer counts; the next backup to it "
+                              "copies that file again if you still have it", label);
+    else if (changed)
+        bd_logf(log, log_ctx, "%lld copies on \"%s\" have another size than they were written with: they no longer count; the next "
+                              "backup to it copies the files you still have again", (long long)changed, label);
 }
 
 /* What a check reads back: every copy, the copies due (not read back since
@@ -3373,6 +3584,7 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     bd_cancel_reset(cat);
     bd_status s = check_copies(cat, media_id, CHECK_EVERY, 0, stats, log, log_ctx);
     if (s != BD_OK) return s;
+    if (!stats->skipped) look_due_set(cat, media_id, 0);
     /* Every copy on the disk plugged in now was read: what it holds is
      * known, so a drive whose ID turned up on another disk counts again,
      * unless that other disk is still plugged in with the same ID. */
@@ -3834,6 +4046,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
     /* "locked": nothing found wrong, but encrypted copies were left
      * unread for want of the passphrase, so not "done" (full pass 0.23.0,
      * U100). */
+    /* Copies it did not read are looked for by name at least. */
+    if (s == BD_OK && mode != CHECK_EVERY && stats->missing) {
+        char *at = bd_connected_root(cat, media_id);
+        if (at) bd_media_look(cat, media_id, at, log, log_ctx);
+        free(at);
+    }
     bd_job_finish(cat, job,
                   s == BD_ERR_CANCELLED       ? "stopped"
                   : s != BD_OK                ? "failed"

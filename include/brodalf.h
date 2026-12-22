@@ -2481,6 +2481,10 @@ typedef struct {
      * partition of one disk, plugged in together or not (critique 0.25.0,
      * 4). "" when the disk has no partition table or it cannot be read. */
     char disk_id[96];
+    /* The drive is in a virtual disk file (Windows: a VHD or VHDX; Linux: a
+     * file mounted through a loop device): the disk named is the one that
+     * holds the file. Not kept. */
+    int virtual_file;
 } bd_drive_hw;
 
 typedef struct {

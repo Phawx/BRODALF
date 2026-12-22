@@ -2572,6 +2572,14 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         s = bd_fail(cat, BD_ERR_PASSPHRASE, "enter the passphrase to back up to an encrypted drive");
     if (s != BD_OK) { free(dests); return s; }
 
+    /* Copies deleted from a drive since it was plugged in are copied again
+     * now. */
+    for (int i = 0; i < n; i++) {
+        char *root = bd_connected_root(cat, dests[i].media_id);
+        if (root) bd_media_look(cat, dests[i].media_id, root, log, log_ctx);
+        free(root);
+    }
+
     /* The drives this job writes to, for the query of what to copy. */
     sqlite3_stmt *ins;
     if (bd_exec(cat, "DELETE FROM temp.bk_dests") != 0 ||

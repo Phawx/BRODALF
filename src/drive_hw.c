@@ -117,6 +117,20 @@ static void parse_nvme_health(bd_drive_hw *hw, const unsigned char *log)
     if (log[0] != 0) snprintf(hw->health, sizeof(hw->health), "warning"); /* critical warning bits */
 }
 
+/* Tests on one PC make their backup drives as disk image files (VHDX, or
+ * Linux loop devices) on its own disk: with BRODALF_TEST_IMAGE_AS_DISK set,
+ * each is taken for a disk of its own. */
+static int image_as_disk(void)
+{
+#ifdef _WIN32
+    size_t n = 0;
+    return getenv_s(&n, NULL, 0, "BRODALF_TEST_IMAGE_AS_DISK") == 0 && n > 1;
+#else
+    const char *v = getenv("BRODALF_TEST_IMAGE_AS_DISK");
+    return v && *v;
+#endif
+}
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -426,15 +440,6 @@ static int host_of_virtual(HANDLE disk, char *out, size_t cap)
     return rc;
 }
 
-/* Tests on one PC make their backup drives as virtual disk files on its own
- * disk: with BRODALF_TEST_VHD_AS_DISK set, each is taken for a disk of its
- * own. */
-static int vhd_as_disk(void)
-{
-    wchar_t v[8];
-    return GetEnvironmentVariableW(L"BRODALF_TEST_VHD_AS_DISK", v, 8) > 0;
-}
-
 /* The partition table's own ID with the disk's size (bd_drive_hw.disk_id):
  * the same for every volume of the disk, whenever it is plugged in, so two
  * partitions of a disk that says no serial number are told to be one disk
@@ -525,7 +530,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
         read_identity(h, hw, &bus);
         /* A virtual disk file: the disk that holds the file is the one it
          * fails with. Read that one instead. */
-        if (bus != BD_BUS_VIRTUAL_FILE || depth >= 8 || vhd_as_disk()) break;
+        if (bus != BD_BUS_VIRTUAL_FILE || depth >= 8 || image_as_disk()) break;
         char host[3 * MAX_PATH + 1];
         DWORD host_disk;
         int on = host_of_virtual(h, host, sizeof(host));
@@ -539,6 +544,7 @@ static int hw_read(const char *root, bd_drive_hw *hw, int health)
         virtual_file = 1;
         snprintf(hw->note, sizeof(hw->note), "a virtual disk file; the disk named is the one that holds it");
     }
+    hw->virtual_file = virtual_file;
     if (virtual_file) snprintf(hw->bus, sizeof(hw->bus), "%s", bus_name(BD_BUS_VIRTUAL_FILE));
     if (hw->model[0] || hw->serial[0]) known = 1;
     DISK_GEOMETRY_EX geo;
@@ -748,6 +754,100 @@ static int first_slave(char *dev)
     return 1;
 }
 
+/* What a path's mount point stands on when its device number names no block
+ * device (btrfs gives each subvolume a made-up one): the device named in
+ * /proc/self/mountinfo. 0, or -1. */
+static int mount_source(const char *path, unsigned *maj, unsigned *min)
+{
+    char real[PATH_MAX], line[PATH_MAX * 2 + 1024], src[PATH_MAX] = "";
+    size_t best = 0;
+    if (!realpath(path, real)) return -1;
+    FILE *f = fopen("/proc/self/mountinfo", "r");
+    if (!f) return -1;
+    while (fgets(line, sizeof(line), f)) {
+        char at[PATH_MAX], from[PATH_MAX];
+        const char *dash = strstr(line, " - ");
+        if (!dash || sscanf(line, "%*s %*s %*s %*s %4095s", at) != 1 || sscanf(dash, " - %*s %4095s", from) != 1) continue;
+        /* Written with \040 for a space and the like. */
+        char *o = at;
+        for (const char *c = at; *c; c++) {
+            if (c[0] == '\\' && c[1] >= '0' && c[1] <= '3' && c[2] >= '0' && c[2] <= '7' && c[3] >= '0' && c[3] <= '7') {
+                *o++ = (char)((c[1] - '0') * 64 + (c[2] - '0') * 8 + (c[3] - '0'));
+                c += 3;
+            } else {
+                *o++ = *c;
+            }
+        }
+        *o = '\0';
+        size_t n = strlen(at);
+        while (n > 1 && at[n - 1] == '/') n--;
+        if (n >= best && (n == 1 || (strncmp(real, at, n) == 0 && (!real[n] || real[n] == '/')))) {
+            best = n;
+            snprintf(src, sizeof(src), "%s", from);
+        }
+    }
+    fclose(f);
+    struct stat st;
+    if (strncmp(src, "/dev/", 5) != 0 || stat(src, &st) != 0 || !S_ISBLK(st.st_mode)) return -1;
+    *maj = major(st.st_rdev);
+    *min = minor(st.st_rdev);
+    return 0;
+}
+
+/* The block device path is on. 0, or -1 when it cannot be looked at. */
+static int device_of(const char *path, unsigned *maj, unsigned *min)
+{
+    struct stat st;
+    char link[64];
+    if (stat(path, &st) != 0) return -1;
+    *maj = major(st.st_dev);
+    *min = minor(st.st_dev);
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", *maj, *min);
+    if (access(link, F_OK) != 0) mount_source(path, maj, min);
+    return 0;
+}
+
+/* dev (a sysfs device folder, PATH_MAX) is a loop device: the device the
+ * file mounted through it is on, in its place. 1 if so. */
+static int loop_host(char *dev)
+{
+    char dir[PATH_MAX + 16], file[PATH_MAX], link[64], to[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s/loop", dev);
+    unsigned maj, min;
+    if (read_sys(dir, "backing_file", file, sizeof(file)) != 0 || device_of(file, &maj, &min) != 0) return 0;
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", maj, min);
+    if (!realpath(link, to)) return 0;
+    snprintf(dev, PATH_MAX, "%s", to);
+    return 1;
+}
+
+/* From a partition to its disk. */
+static void whole_disk(char *dev)
+{
+    char probe[PATH_MAX + 16];
+    struct stat st;
+    snprintf(probe, sizeof(probe), "%s/partition", dev);
+    char *slash = stat(probe, &st) == 0 ? strrchr(dev, '/') : NULL;
+    if (slash) *slash = '\0';
+}
+
+/* The disk a device stands on in the end, through LVM, LUKS, RAID and files
+ * mounted through a loop device, each through the first one under it, in
+ * place of dev (a sysfs device folder, PATH_MAX). 1 when there was a file
+ * on the way. */
+static int bottom_disk(char *dev, int files)
+{
+    int file = 0;
+    for (int depth = 0; depth < 16; depth++) {
+        if (first_slave(dev)) continue;
+        whole_disk(dev);
+        if (first_slave(dev)) continue; /* a partition of a RAID */
+        if (!files || !loop_host(dev)) break;
+        file = 1;
+    }
+    return file;
+}
+
 /* The partition table's ID of the whole disk devno ("major:minor"), as
  * udev keeps it in its database (udev: "/run/udev/data"), with the disk's
  * size: bd_drive_hw.disk_id (critique 0.25.0, 4). Nothing when udev has no
@@ -785,25 +885,17 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     const char *kname = in_sys ? strrchr(dev, '/') : NULL;
     read_fs_uuid(makedev(maj, min), uuids, kname ? kname + 1 : NULL, by_name, hw->volume_serial, sizeof(hw->volume_serial));
     if (!in_sys) return hw->volume_serial[0] ? 0 : -1;
-    /* Vendor, model, serial and size are the volume's own disk's, as
-     * before; the disk it stands on, through LVM, LUKS or RAID, only names
-     * the disk as plugged in now (fix check 0.24.0, U104). */
-    char under[PATH_MAX];
-    snprintf(under, sizeof(under), "%s", dev);
-    for (int depth = 0; depth < 8 && first_slave(under); depth++) {}
-    char probe[PATH_MAX + 16];
-    struct stat ps;
-    snprintf(probe, sizeof(probe), "%s/partition", dev);
-    if (stat(probe, &ps) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
-    snprintf(probe, sizeof(probe), "%s/partition", under);
-    if (stat(probe, &ps) == 0) { char *slash = strrchr(under, '/'); if (slash) *slash = '\0'; }
+    /* All of it is of the disk the volume stands on in the end: two volumes
+     * on it are lost together, whatever lies between (fix check 0.24.0,
+     * U104). */
+    hw->virtual_file = bottom_disk(dev, !by_name && !image_as_disk());
     char device[PATH_MAX + 16], size[32], devno[32] = "";
     /* The whole disk as plugged in now: its block device number, then
      * the volume's, so that two partitions of one disk are told to be on
      * one disk even when it says no model, no serial and no volume serial
      * (fix check 0.24.0, U104), and two folders on one volume too
      * (critique 0.25.0, 28). */
-    if (read_sys(under, "dev", devno, sizeof(devno)) == 0)
+    if (read_sys(dev, "dev", devno, sizeof(devno)) == 0)
         snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s@%u:%u", devno, maj, min);
     snprintf(device, sizeof(device), "%s/device", dev);
     read_sys(device, "vendor", hw->vendor, sizeof(hw->vendor));
@@ -811,17 +903,10 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     read_sys(device, "rev", hw->firmware, sizeof(hw->firmware));
     if (read_sys(device, "serial", hw->serial, sizeof(hw->serial)) != 0) read_sys(dev, "serial", hw->serial, sizeof(hw->serial));
     if (read_sys(dev, "size", size, sizeof(size)) == 0) hw->disk_bytes = strtoll(size, NULL, 10) * 512;
-    /* Of the disk under LVM, LUKS or RAID too, as disk_now: what lasts
-     * about the disk the volume is on, with that disk's size. */
-    if (udev && devno[0]) {
-        char under_size[32];
-        int64_t keep = hw->disk_bytes;
-        if (read_sys(under, "size", under_size, sizeof(under_size)) == 0) hw->disk_bytes = strtoll(under_size, NULL, 10) * 512;
-        read_udev_disk_id(udev, devno, hw);
-        hw->disk_bytes = keep;
-    }
+    if (udev && devno[0]) read_udev_disk_id(udev, devno, hw);
     snprintf(hw->bus, sizeof(hw->bus), "%s", strstr(dev, "/usb") ? "USB" : strstr(dev, "/nvme") ? "NVMe" : strstr(dev, "/ata") ? "SATA" : "");
-    snprintf(hw->note, sizeof(hw->note), "SMART health is read on Windows");
+    snprintf(hw->note, sizeof(hw->note), "%s", hw->virtual_file ? "a disk image file; the disk named is the one that holds it"
+                                                                                : "SMART health is read on Windows");
     /* -1 still when nothing tells the disk for good: disk_now is then all
      * there is, and the callers use it while the disk is plugged in. */
     return hw->model[0] || hw->serial[0] || hw->volume_serial[0] || hw->disk_id[0] ? 0 : -1;
@@ -830,9 +915,9 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
 int bd_drive_hw_read(const char *root, bd_drive_hw *hw)
 {
     hw_clear(hw);
-    struct stat st;
-    if (stat(root, &st) != 0) return -1;
-    return bd_drive_hw_read_dev(major(st.st_dev), minor(st.st_dev), "/sys", "/dev/disk/by-uuid", "/run/udev/data", 0, hw);
+    unsigned maj, min;
+    if (device_of(root, &maj, &min) != 0) return -1;
+    return bd_drive_hw_read_dev(maj, min, "/sys", "/dev/disk/by-uuid", "/run/udev/data", 0, hw);
 }
 
 int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
@@ -863,14 +948,12 @@ int bd_drive_plugged_key(const char *root, char *out, size_t cap)
 #ifdef __linux__
     /* The start of the system, and the disk's number in the order disks
      * turned up since: a disk plugged in again gets a new one. */
-    struct stat st;
-    char link[64], dev[PATH_MAX], probe[PATH_MAX + 16], boot[64], seq[32];
-    if (stat(root, &st) != 0) return -1;
-    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev));
+    char link[64], dev[PATH_MAX], boot[64], seq[32];
+    unsigned maj, min;
+    if (device_of(root, &maj, &min) != 0) return -1;
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", maj, min);
     if (!realpath(link, dev)) return -1;
-    for (int depth = 0; depth < 8 && first_slave(dev); depth++) {}
-    snprintf(probe, sizeof(probe), "%s/partition", dev);
-    if (stat(probe, &st) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
+    bottom_disk(dev, 1);
     if (read_sys(dev, "diskseq", seq, sizeof(seq)) != 0 ||
         read_sys("/proc/sys/kernel/random", "boot_id", boot, sizeof(boot)) != 0)
         return -1;

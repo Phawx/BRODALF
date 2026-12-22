@@ -385,6 +385,13 @@ int bd_root_locked(const char *root);
  * included), and renames over none: only files this same run made new. */
 extern int (*bd_test_volume_needs_check)(const char *path);
 int bd_needs_check(const char *path);
+/* A quick look, by names and sizes alone, at whether the copies recorded on
+ * the plugged-in drive at root are still there: one from each top folder
+ * and some others, a few dozen in all. When one of them is gone, or a copy
+ * was found missing on it since every copy was last looked for, all of them
+ * are looked for, and those gone (or of another size) are marked so, as a
+ * check marks them. For a drive just connected, and before a backup. */
+void bd_media_look(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx);
 /* Remove a leftover of Brodalf's own found on the disk (a file an earlier
  * run left, not one this run made): 0 removed, 1 kept as its volume needs a
  * check (bd_needs_check), -1 failed (as bd_remove, also when not there). */

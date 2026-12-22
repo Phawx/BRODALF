@@ -540,20 +540,20 @@ if want("37") or want("o32"):
 if want("49"):
     b, db, rs = setup("c49", drives=("Red", "Blue"))
     r = rs["R"]
-    fill(r, 240, prefix="x")
+    fill(r, 300, prefix="x")
     expect(0, "49: Red gets all", "backup", db, "Red", "--scan")
     hide = os.path.join(b, "hidden")
     os.makedirs(hide)
-    d2 = [os.path.join(r, "x%03d.txt" % i) for i in range(60)]
-    expect(0, "49: rules for the first Blue backup", "skip", db, "--root", "R", *sum((["--add", "/x%s*.txt" % p] for p in ("06", "07", "08", "09", "1", "2")), []))
-    expect(0, "49: Blue gets 60 of them", "backup", db, "Blue", "--scan", "--accept-changes")
+    d2 = [os.path.join(r, "x%03d.txt" % i) for i in range(100)]
+    expect(0, "49: rules for the first Blue backup", "skip", db, "--root", "R", *sum((["--add", "/x%s*.txt" % p] for p in ("1", "2")), []))
+    expect(0, "49: Blue gets 100 of them", "backup", db, "Blue", "--scan", "--accept-changes")
     empty = os.path.join(b, "empty.txt")
     write(empty, "")
     expect(0, "49: rules off", "skip", db, "--root", "R", "--set", empty)
     expect(0, "49: scan", "scan", db)
-    for p in d2[:25]:
+    for p in d2[:60]: # over 50 files and a quarter of Blue's, not of Red's
         write(p, "changed on purpose, longer than before")
-    expect((0, 2), "49: Red again, so the change is large on Blue alone", "backup", db, "Red", "--scan")
+    expect((0, 2), "49: scan the change, large on Blue alone", "scan", db)
     o, _ = expect(2, "49: need", "need", db)
     m = re.search(r"brodalf-cli backup \S+ (.*Blue.*)", o)
     if m:

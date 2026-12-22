@@ -1514,7 +1514,11 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
                            "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_USABLE("c") " ORDER BY m.label)),"
                            " EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id)"
                            "  AND NOT EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id"
-                           "   AND c.state='ok'), " BD_SQL_NOT_CURRENT("n")
+                           "   AND c.state='ok'), " BD_SQL_NOT_CURRENT("n") ","
+                           /* Of any version, on drives marked lost or broken. */
+                           " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM versions lv"
+                           "   JOIN copies c ON c.version_id=lv.id JOIN media m ON m.id=c.media_id"
+                           "   WHERE lv.node_id=n.id AND c.state='ok' AND m.retired_ms IS NOT NULL ORDER BY m.label))"
                            /* No v when no scan could read what it held last: all
                             * its versions are older ones. */
                            " FROM nodes n JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=n.current_version_id"
@@ -1542,6 +1546,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.copies_bad = sqlite3_column_int(q, 13);
         info.last_unread = sqlite3_column_int(q, 14);
         info.drives_plugged = sqlite3_column_type(q, 12) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 12);
+        info.lost_drives = info.drives[0] || info.older_drives[0] || sqlite3_column_type(q, 15) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 15);
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);

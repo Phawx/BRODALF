@@ -6691,6 +6691,8 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     /* No drive that counts holds it: one marked lost or broken may (U29). */
     retired_names rn;
     int retired = !d->left_out && !d->drives[0] && !d->older_drives[0] && retired_find(g_list_cat, 0, NULL, d->node_id, &rn);
+    /* Such a drive that is plugged in: a restore reads it. */
+    int lost_here = !d->left_out && !retired && d->lost_drives[0];
     if (ds && !d->acknowledged) ds->starred++;
     if (ds && d->left_out) {
         ds->left_out++;
@@ -6702,7 +6704,7 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
             else if (strcmp(ds->own_root, d->source_name) != 0) ds->own_root[0] = '\0';
         }
         free(own);
-    } else if (ds && (d->drives[0] || d->older_drives[0])) ds->with_copy++;
+    } else if (ds && (d->drives[0] || d->older_drives[0] || lost_here)) ds->with_copy++;
     else if (ds && retired) ds->retired++;
     else if (ds) {
         ds->no_copy++;
@@ -6743,7 +6745,8 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
             J_ARR("only_on_drives_marked_lost_or_broken");
             bd_list_retired_holding(g_list_cat, 0, NULL, d->node_id, retired_json_cb, NULL);
             J_END_ARR();
-        }
+        } else if (lost_here)
+            j_drive_names_as(g_list_cat, "only_on_drives_marked_lost_or_broken", d->lost_drives, ", ", 0);
         J_END();
         return 0;
     }
@@ -6773,7 +6776,10 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         char rw[1400];
         retired_words(&rn, rw, sizeof(rw));
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when, rw);
-    } else
+    } else if (lost_here)
+        printf("%s %s/%s (%s), last seen %s: only on %s, marked lost or broken but plugged in\n", d->acknowledged ? " " : "*",
+               d->source_name, shown_name(d->rel_path), size, when, d->lost_drives);
+    else
         printf("%s %s/%s (%s), last seen %s: %s\n", d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when,
                d->drives[0] ? drives : d->copies_bad ? "no good copy left (each was found damaged or missing)"
                                                      : "on no drive (it was never backed up)");
@@ -6784,7 +6790,7 @@ static int count_deleted_copies(void *ctx, const bd_deleted_info *d)
 {
     deleted_seen *ds = ctx;
     retired_names rn;
-    if (d->drives[0] || d->older_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) ds->with_copy++;
+    if (d->drives[0] || d->older_drives[0] || d->lost_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) ds->with_copy++;
     else {
         ds->no_copy++;
         ds->bad += d->copies_bad;
@@ -6838,7 +6844,7 @@ static int deleted_under_cb(void *ctx, const bd_deleted_info *d)
     u->ids[u->n++] = d->node_id;
     retired_names rn;
     int64_t had = u->with_copy;
-    if (d->drives[0] || d->older_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) u->with_copy++;
+    if (d->drives[0] || d->older_drives[0] || d->lost_drives[0] || (g_list_cat && retired_find(g_list_cat, 0, NULL, d->node_id, &rn))) u->with_copy++;
     else u->bad += d->copies_bad;
     if (g_list_cat && bd_deleted_sealed_only(g_list_cat, d->node_id)) {
         size_t sl = strlen(u->sealed_names);

@@ -215,6 +215,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_fixes_026f PRIVATE brodalf_core)
     target_include_directories(test_fixes_026f PRIVATE src)
     add_test(NAME fixes_026f COMMAND test_fixes_026f)
+    # The second fix round after 0.26.0, group i: a deleted file on a lost drive.
+    add_executable(test_fixes_026i tests/test_fixes_026i.c)
+    target_link_libraries(test_fixes_026i PRIVATE brodalf_core)
+    target_include_directories(test_fixes_026i PRIVATE src)
+    add_test(NAME fixes_026i COMMAND test_fixes_026i)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -611,6 +616,10 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026h)
             add_test(NAME gui_text_026h
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026h.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The second fix round after 0.26.0, group i: the window app's
+            # headline, details, recovery and restores.
+            add_test(NAME gui_text_026i
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026i.py ${CMAKE_CURRENT_SOURCE_DIR})
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

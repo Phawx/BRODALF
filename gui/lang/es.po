@@ -6045,8 +6045,10 @@ msgstr ""
 "Sus copias no cuentan: su identificador de unidad ha aparecido también en otro disco, como cuando se clona una unidad, o es una copia más antigua de la unidad. Comprobar cada copia que tiene hace que vuelvan a contar."
 
 #: gui/main.c:10215
-msgid "Its copies do not count: its disk was found without its BRODALF folder, so it looks wiped. Set it up again as this drive, and the next backup copies its files to it."
-msgstr "Sus copias no cuentan: su disco se encontró sin su carpeta de BRODALF, así que parece borrada. Vuelve a configurarla como esta unidad y la próxima copia de seguridad copia en ella sus archivos."
+msgid ""
+"Its copies do not count: its disk was found without its BRODALF folder, so it looks wiped. Set it up again as this drive, and the next backup copies its files to it."
+msgstr ""
+"Sus copias no cuentan: su disco se encontró sin su carpeta de BRODALF, así que parece borrada. Vuelve a configurarla como esta unidad y la próxima copia de seguridad copia en ella sus archivos."
 
 #: gui/main.c:10218
 msgid ""
@@ -6069,12 +6071,16 @@ msgstr ""
 
 #: gui/main.c:10238
 #, c-format
-msgid "It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. Plug it in once to tell. Until then, copies on the two count as two places."
-msgstr "Puede que esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y esta la leyó por última vez una versión anterior de BRODALF. Conéctala una vez para saberlo. Hasta entonces, las copias en las dos cuentan como dos lugares."
+msgid ""
+"It may be on the same disk as %ls: neither says a serial number, and an older BRODALF read this one last. Plug it in once to tell. Until then, copies on the two count as two places."
+msgstr ""
+"Puede que esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y esta la leyó por última vez una versión anterior de BRODALF. Conéctala una vez para saberlo. Hasta entonces, las copias en las dos cuentan como dos lugares."
 
 #: gui/main.c:10245
-msgid "Where it was last seen, there is no BRODALF folder now, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
-msgstr "Donde se vio por última vez ya no hay carpeta de BRODALF, y el disco que hay allí no dice cuál es. Si es esta unidad, pero borrada, vuelve a configurarla: hasta entonces sus copias cuentan."
+msgid ""
+"Where it was last seen, there is no BRODALF folder now, and the disk there does not say which it is. If it is this drive, wiped, set it up again: its copies count until then."
+msgstr ""
+"Donde se vio por última vez ya no hay carpeta de BRODALF, y el disco que hay allí no dice cuál es. Si es esta unidad, pero borrada, vuelve a configurarla: hasta entonces sus copias cuentan."
 
 #: gui/main.c:10257
 msgid " (encrypted, names hidden)"
@@ -8000,12 +8006,14 @@ msgstr ""
 
 #: gui/main.c:12970
 msgid "it looks wiped: its copies do not count until it is set up again"
-msgstr "parece borrada: sus copias no cuentan hasta que se vuelva a configurar"
+msgstr ""
+"parece borrada: sus copias no cuentan hasta que se vuelva a configurar"
 
 #: gui/main.c:12973
 #, c-format
 msgid "it may be on the same disk as %ls: plug it in once to tell"
-msgstr "puede que esté en el mismo disco que %ls: conéctala una vez para saberlo"
+msgstr ""
+"puede que esté en el mismo disco que %ls: conéctala una vez para saberlo"
 
 #: gui/main.c:12977
 msgid ""
@@ -11541,8 +11549,10 @@ msgstr "No, configurarla como unidad nueva"
 
 #: gui/main.c:19419
 #, c-format
-msgid "The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched."
-msgstr "El disco en %ls no tiene carpeta de BRODALF. Si es una de estas unidades, formateada o borrada, las copias que BRODALF registró en ella ya no están y ya no cuentan. Elígela, y BRODALF vuelve a crear su carpeta y a hacer copias de seguridad en ella. No se toca nada más del disco."
+msgid ""
+"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched."
+msgstr ""
+"El disco en %ls no tiene carpeta de BRODALF. Si es una de estas unidades, formateada o borrada, las copias que BRODALF registró en ella ya no están y ya no cuentan. Elígela, y BRODALF vuelve a crear su carpeta y a hacer copias de seguridad en ella. No se toca nada más del disco."
 
 #: gui/main.c:19422
 #, c-format
@@ -16157,8 +16167,10 @@ msgstr "Conecta %ls una vez para estar seguro de tus copias"
 
 #: gui/main.c:28616
 #, c-format
-msgid "%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one disk, your files have a copy fewer than counted now."
-msgstr "Puede que %ls esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y la leyó por última vez una versión anterior de BRODALF. Si comparten disco, tus archivos tienen una copia menos de las que se cuentan ahora."
+msgid ""
+"%ls may be on the same disk as %ls: neither says a serial number, and an older BRODALF read it last. If they share one disk, your files have a copy fewer than counted now."
+msgstr ""
+"Puede que %ls esté en el mismo disco que %ls: ninguna de las dos da un número de serie, y la leyó por última vez una versión anterior de BRODALF. Si comparten disco, tus archivos tienen una copia menos de las que se cuentan ahora."
 
 #: gui/main.c:28623
 #, c-format
@@ -16295,8 +16307,10 @@ msgstr ""
 
 #: gui/main.c:28746
 #, c-format
-msgid "%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again to back up to it."
-msgstr "%ls parece borrada: su disco está ahí, pero sin su carpeta de BRODALF, así que sus copias no cuentan. Vuelve a configurarla para hacer copias de seguridad en ella."
+msgid ""
+"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again to back up to it."
+msgstr ""
+"%ls parece borrada: su disco está ahí, pero sin su carpeta de BRODALF, así que sus copias no cuentan. Vuelve a configurarla para hacer copias de seguridad en ella."
 
 #: gui/main.c:28749
 msgid "Set it up again..."

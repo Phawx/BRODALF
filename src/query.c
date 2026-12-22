@@ -622,6 +622,20 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " AND o.secondary=0 AND m.secondary=0"                                                                       \
     " AND " BD_SQL_DISK("o.id") "=" BD_SQL_DISK("m.id")
 
+/* SQL: o may be on the same physical disk as the drive m, not plugged in
+ * since a BRODALF that did not read partition table IDs yet (disk_id NULL,
+ * not ""): neither disk says a serial number, and nothing of what they do
+ * say tells them apart. Told once m is plugged in (fix check 0.26.0, 4).
+ * An o whose disk has no partition table holds no second partition. */
+#define MAYBE_SAME_DISK                                                                                          \
+    "o.id<>m.id AND o.kind='drive' AND o.retired_ms IS NULL AND m.kind='drive' AND m.retired_ms IS NULL"         \
+    " AND o.secondary=0 AND m.secondary=0 AND k.media_id IS NULL AND h.media_id IS NOT NULL AND h.disk_id IS NULL" \
+    " AND " BD_SQL_HW_KEY("h") " IS NULL AND " BD_SQL_DISK("o.id") "<>" BD_SQL_DISK("m.id")                       \
+    " AND EXISTS(SELECT 1 FROM copies mc WHERE mc.media_id=m.id AND mc.state='ok')"                              \
+    " AND EXISTS(SELECT 1 FROM media_hardware oh WHERE oh.media_id=o.id AND " BD_SQL_HW_KEY("oh") " IS NULL"      \
+    "  AND COALESCE(oh.disk_id,'?')<>'' AND lower(trim(COALESCE(oh.model,'')))=lower(trim(COALESCE(h.model,'')))" \
+    "  AND (COALESCE(oh.disk_bytes,0)<=0 OR COALESCE(h.disk_bytes,0)<=0 OR oh.disk_bytes=h.disk_bytes))"
+
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The four
  * totals over a drive's copies are given as SQL: the full list counts
  * them, a lookup of one drive's name and state does not. */
@@ -652,7 +666,9 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " NOT EXISTS(SELECT 1 FROM sources s WHERE s.active<>0 AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd"         \
     "   WHERE sd.media_id=m.id AND sd.source_id=s.id)),"                                                           \
     " h.disk_id,"                                                                                                 \
-    " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1)"                                 \
+    " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1),"                                \
+    " (SELECT o.label FROM media o WHERE " MAYBE_SAME_DISK " ORDER BY o.id LIMIT 1),"                               \
+    " EXISTS(SELECT 1 FROM temp.maybe_wiped w WHERE w.media_id=m.id)"                                              \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -712,6 +728,8 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.same_disk_id = sqlite3_column_type(q, 46) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 46);
         info.same_disk_volume_only = info.same_disk_id && sqlite3_column_int(q, 47);
         info.same_disk_lost_as = sqlite3_column_type(q, 51) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 51);
+        info.maybe_same_disk_as = sqlite3_column_type(q, 52) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 52);
+        info.maybe_wiped = sqlite3_column_int(q, 53);
         /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
          * told while its folder is there. */
         info.ram_disk = bd_on_ram_disk(info.last_root) == 1;

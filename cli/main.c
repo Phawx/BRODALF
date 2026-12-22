@@ -3887,6 +3887,57 @@ static void tell_lost_partners(bd_catalog *cat)
     if (!g_json) bd_list_media_light(cat, lost_partner_cb, NULL);
 }
 
+/* Drives that count, or stopped counting, for a reason to look at: a drive
+ * whose disk is there without its BRODALF folder (wiped: its copies do not
+ * count; or maybe wiped: they still do), and one that may share a disk with
+ * another, not told until it is plugged in once (fix check 0.26.0, 4, 20).
+ * tell: 1 each said, with the command that settles it. */
+typedef struct { int tell, wiped, maybe_wiped, maybe_same; } doubt_ctx;
+
+static int doubt_cb(void *ctx, const bd_media_info *m)
+{
+    doubt_ctx *d = ctx;
+    if (m->lost_ms || m->secondary || strcmp(m->kind, "drive") != 0) return 0;
+    const char *at = m->last_root && m->last_root[0] ? m->last_root : "?";
+    if (m->uncounted == 5) {
+        d->wiped++;
+        if (d->tell)
+            fprintf(msg_out(), CATF("note: drive \"%s\" looks wiped: its disk was found at %s without its BRODALF folder, so its\n"
+                                    "copies do not count. Set it up again as that drive, and the next backup copies its files to it:\n"
+                                    "  brodalf-cli drive <database> %s --wiped %s\n"),
+                    m->label, at, sh_word(at), sh_word(m->label));
+        return 0;
+    }
+    if (m->maybe_wiped) {
+        d->maybe_wiped++;
+        if (d->tell)
+            fprintf(msg_out(), CATF("note: %s, where drive \"%s\" was last seen, is there without its BRODALF folder, and the disk says\n"
+                                    "too little to tell whether it is that drive. Its copies still count. If it was wiped, set it up again:\n"
+                                    "  brodalf-cli drive <database> %s --wiped %s\n"),
+                    at, m->label, sh_word(at), sh_word(m->label));
+    }
+    if (m->maybe_same_disk_as && m->maybe_same_disk_as[0]) {
+        d->maybe_same++;
+        if (d->tell)
+            fprintf(msg_out(), CATF("note: drive \"%s\" may be on the same disk as the drive \"%s\": neither says a serial number, and an\n"
+                                    "older BRODALF read it last. Until it is plugged in once, their copies count as two places, which\n"
+                                    "may be one too many. Plug it in, then run:  brodalf-cli drives <database>\n"),
+                    m->label, m->maybe_same_disk_as);
+    }
+    return 0;
+}
+
+/* Returns how many leave what counts in doubt: need and at-risk then end
+ * with 2 though no file is short. A maybe wiped drive is only said: on
+ * Linux the empty folder it is mounted at looks the same. */
+static int drive_doubts(bd_catalog *cat, int tell, doubt_ctx *out)
+{
+    doubt_ctx d = {tell && !g_json, 0, 0, 0};
+    bd_list_media_light(cat, doubt_cb, &d);
+    if (out) *out = d;
+    return d.wiped + d.maybe_same;
+}
+
 /* 1: the command only reads from the drives (tree, search, versions,
  * restore): whether their copies count is no news then (UX review
  * 0.19.0, 33). */
@@ -4863,6 +4914,7 @@ static const char *uncounted_name(int u)
            : u == 2 ? "disk_failing"
            : u == 3 ? "id_on_another_disk"
            : u == 4 ? "failed_drive_test"
+           : u == 5 ? "wiped"
                     : "";
 }
 
@@ -4897,6 +4949,8 @@ static int print_drive(void *ctx, const bd_media_info *m)
         /* What uncounted means, and the drive test and a disk shared with
          * another drive, as status gives them (full pass 0.23.0, U136). */
         j_str("uncounted_why", uncounted_name(m->uncounted));
+        j_bool("maybe_wiped", m->maybe_wiped);
+        j_str("maybe_same_disk_as", m->maybe_same_disk_as ? m->maybe_same_disk_as : "");
         j_str("drive_test", drive_test_name(m->drive_test));
         j_str("same_disk_as", m->same_disk_as ? m->same_disk_as : "");
         own_json(cat, m->media_id);
@@ -4917,6 +4971,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
     else if (m->uncounted == 1) printf("  [on the same disk as your files in %s: its copies of them do not count]", m->same_disk_roots);
     else if (m->uncounted == 2) printf("  [its health data says the disk is failing: its copies do not count]");
     else if (m->uncounted == 4) printf("  [failed the drive test: it holds less than it says; its copies do not count]");
+    else if (m->uncounted == 5 && !m->lost_ms) printf("  [looks wiped: its BRODALF folder is gone; its copies do not count]");
+    if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
+        printf("  [may be on the same disk as the drive \"%s\": plug it in once to tell]", m->maybe_same_disk_as);
     if (m->ram_disk) printf("  [on a RAM disk: nothing on it outlasts a restart, so it is never suggested]");
     /* Why it does not count when it shares a disk with another drive, as
      * need's pointer to drives promises (full pass 0.23.0, U18). */
@@ -5828,6 +5885,13 @@ static int print_status(void *ctx, const bd_media_info *m)
         printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
                "                 copy (revision %lld), so the list there is an older one: back up to it again to write one\n",
                (long long)st.list_missing_rev);
+    if (m->uncounted == 5 && !m->lost_ms)
+        printf(CATF("  problems:      it looks wiped: its disk is there without its BRODALF folder, so its copies do not count\n"
+                    "                 (brodalf-cli drive <database> %s --wiped %s sets it up again)\n"),
+               sh_word(m->last_root && m->last_root[0] ? m->last_root : "?"), sh_word(m->label));
+    if (m->maybe_same_disk_as && m->maybe_same_disk_as[0])
+        printf("  problems:      it may be on the same disk as the drive \"%s\": plug it in once to tell. Until then their\n"
+               "                 copies count as two places\n", m->maybe_same_disk_as);
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
@@ -6263,7 +6327,7 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
 }
 
 /* 1 if any file is short of the copies you want (exit 2). */
-static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
+static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_wiped)
 {
     bd_target t;
     bd_target_get(cat, &t);
@@ -6370,6 +6434,10 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
             if (!mc.drives)
                 puts(CATT("  no backup drive yet: set one up, on another disk than your files:\n"
                           "  brodalf-cli drive <database> <drive folder> <name>"));
+            else if (n_wiped)
+                /* The wiped drive said first is the one to use again (fix
+                 * check 0.26.0, 20). */
+                puts("  the wiped drive, once it is set up again as said above");
             else
                 puts(CATT("  none of your drives: set up another drive, on another disk than your files:\n"
                           "  brodalf-cli drive <database> <drive folder> <name>\n"
@@ -7939,6 +8007,7 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         }
         free(r.roots[i]);
     }
+    bd_media_note_wiped(cat);
     if (said) {
         clear_progress();
         fprintf(stderr, "%s\n", line);
@@ -8848,6 +8917,11 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
     int n = 0;
     if (plugged) {
         n = connect_plugged(cat, ids, BACKUP_DRIVES_MAX);
+        /* A drive that is there but wiped is not left out without a word
+         * (fix check 0.26.0, 20). */
+        doubt_ctx dc;
+        drive_doubts(cat, 1, &dc);
+        if (dc.wiped) *problems = 1;
         if (!n && g_plug_unidentified) {
             fail_kind("refused");
             close_cat(cat);
@@ -10546,6 +10620,8 @@ static int run(int argc, char **argv)
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
         tell_lost_partners(cat);
+        doubt_ctx doubt;
+        int doubts = drive_doubts(cat, 1, &doubt);
         /* A stopped root's files are not counted: said (full pass 0.23.0,
          * U123). */
         root_by_id rs = {0};
@@ -10555,7 +10631,8 @@ static int run(int argc, char **argv)
             fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
                     rs.name, sh_word(rs.name));
-        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"))) problems = 1;
+        if (print_risk_stats(cat, source_id, has_flag(argc, argv, "--all"), doubt.wiped) || doubts) problems = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "largest") == 0) {
         long long n = 20;
         if (npos && (!parse_whole(pos[0], &n) || n <= 0 || n > 1000000)) {
@@ -10667,6 +10744,11 @@ static int run(int argc, char **argv)
         if (g_json) J_ARR(NULL);
         bd_list_media(cat, print_drive, cat);
         if (g_json) J_END_ARR();
+        /* Which disk a drive is on is told by plugging it in once, and a
+         * drive found wiped stays so once unplugged: what need, at-risk,
+         * status and drives see of that is kept, as for tree and preview
+         * (fix check 0.26.0, 4 and 20). */
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "drive-location") == 0 || strcmp(cmd, "drive-rename") == 0) {
         int rename = strcmp(cmd, "drive-rename") == 0;
         if (npos < (rename ? 2 : 1)) { usage(); close_cat(cat); return 1; }
@@ -12531,6 +12613,8 @@ static int run(int argc, char **argv)
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
         tell_lost_partners(cat);
+        doubt_ctx doubt;
+        int doubts = drive_doubts(cat, 1, &doubt);
         bd_risk_stats rs;
         if (bd_list_at_risk(cat, 0, NULL, NULL, &rs) != BD_OK) return die(cat, "cannot work out what needs backing up");
         bd_target t;
@@ -12575,6 +12659,9 @@ static int run(int argc, char **argv)
             j_int("files_no_room", un.files_no_room);
             j_int("drives_that_count", un.drives_that_count);
             j_int("drives_more_needed", un.drives_more);
+            j_int("drives_wiped", doubt.wiped);
+            j_int("drives_maybe_wiped", doubt.maybe_wiped);
+            j_int("drives_maybe_one_disk", doubt.maybe_same);
             if (have) risk_help_json("plug_in", &h);
             copy_behind cb = {cat, 0};
             J_ARR("drives_copy_behind");
@@ -12661,6 +12748,11 @@ static int run(int argc, char **argv)
                         printf(CATF("\"%s\" would help, but it was read-only at its last backup: make it writable (a write-protect "
                                     "switch, or the disk's settings), then back up to it:\n  brodalf-cli backup <database> \"%s\"\n"),
                                ro, ro);
+                    /* The wiped drive said above is the one to use again. */
+                    else if (doubt.wiped) {
+                        puts("set the wiped drive up again as said above, then back up to it");
+                        goal_said = 1;
+                    }
                     /* With the goal's advice in it, not again in a second
                      * paragraph (critique 0.25.0, 39). */
                     else if (un.drives_more > 0 && mc.drives) {
@@ -12707,11 +12799,13 @@ static int run(int argc, char **argv)
         }
         /* A root that never finished a scan has files no one has counted;
          * files that only wait for their root's disk need no drive. */
-        if (helpable > 0 || rs.roots_not_scanned || roots_held) problems = 1;
+        if (helpable > 0 || rs.roots_not_scanned || roots_held || doubts) problems = 1;
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "status") == 0) {
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
         tell_lost_partners(cat);
+        drive_doubts(cat, 1, NULL);
         int64_t only = 0;
         if (npos > 0 && !(only = media_id_by_label(cat, pos[0]))) { close_cat(cat); return 1; }
         status_ctx sc = {cat, only, 0, 0};
@@ -12736,6 +12830,7 @@ static int run(int argc, char **argv)
             bd_list_roots_left_out(cat, 0, collect_left, &g_left, NULL);
             bd_list_sources(cat, status_left_out, NULL);
         }
+        save = SAVE_CHANGES;
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;

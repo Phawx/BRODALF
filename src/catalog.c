@@ -896,12 +896,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS accept_gone(source_id INTEGER PRIMARY KEY);"
                      /* The drives whose copies do not count by their disk: why 1
                      * on a backup root's disk (root_disks), 2 failing, 3 its ID
-                     * on another disk too. Worked out from the catalog when it
+                     * on another disk too, 5 found wiped. Worked out from the catalog when it
                      * opens and whenever one of those changes
                      * (bd_refresh_uncounted). (Cloud files not on this PC, the
                      * disks of the backup roots and files that changed while a
                      * backup copied them are kept in the catalog.) */
                      "CREATE TEMP TABLE IF NOT EXISTS uncounted(media_id INTEGER PRIMARY KEY, why INTEGER NOT NULL);"
+                     /* Drives that may have been wiped (bd_media_note_wiped). */
+                     "CREATE TEMP TABLE IF NOT EXISTS maybe_wiped(media_id INTEGER PRIMARY KEY);"
                      /* The drives on the same physical disk as a backup root
                       * that is backed up: their copies of that root's files do
                       * not count, as one disk failure would lose both; copies

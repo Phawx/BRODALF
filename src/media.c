@@ -300,7 +300,9 @@ static int same_serial(const char *a, const char *b)
 /* The drive's ID turned up where it should not (media_suspect): why 1 on
  * two disks at once, 2 on a disk with another serial number than last
  * time, as when it is cloned. Its copies stop counting until a check of
- * every copy on it (bd_media_check). */
+ * every copy on it (bd_media_check). Why 3: its disk was found without its
+ * BRODALF folder (bd_media_note_wiped); they stop counting until it is set
+ * up again, or turns up with its ID file. */
 static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
 {
     sqlite3_stmt *q;
@@ -376,7 +378,7 @@ int bd_media_suspect(bd_catalog *cat, int64_t media_id, char **root, char **othe
     int why = 0;
     if (root) *root = NULL;
     if (other_root) *other_root = NULL;
-    if (sqlite3_prepare_v2(cat->db, "SELECT why, root, other_root FROM media_suspect WHERE media_id=?", -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, "SELECT why, root, other_root FROM media_suspect WHERE media_id=? AND why<>3", -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
     if (sqlite3_step(q) == SQLITE_ROW) {
@@ -747,7 +749,9 @@ void bd_media_store_hw(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw,
     num_or_null(q, 20, hw->percent_used);
     text_or_null(q, 21, hw->note);
     text_or_null(q, 22, tag);
-    text_or_null(q, 23, hw->disk_id);
+    /* "" when it has none, NULL only for a disk last read by a BRODALF
+     * older than the partition table IDs (fix check 0.26.0, 4). */
+    sqlite3_bind_text(q, 23, hw->disk_id, -1, SQLITE_TRANSIENT);
     sqlite3_step(q);
     sqlite3_finalize(q);
 }
@@ -803,7 +807,7 @@ void bd_refresh_uncounted(bd_catalog *cat)
                  " AND " BD_SQL_VOL_KEY("rd") "=" BD_SQL_DISK("m.id") ";"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT h.media_id, 2 FROM media_hardware h"
                  " WHERE h.health='failing';"
-                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 3 FROM media_suspect;"
+                 "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, CASE why WHEN 3 THEN 5 ELSE 3 END FROM media_suspect;"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 4 FROM media_test"
                  " WHERE result='failed';");
 }
@@ -818,6 +822,16 @@ static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, b
     } else if (hw.disk_now[0]) {
         store_disk_tag_only(cat, media_id, &hw);
         bd_refresh_uncounted(cat);
+    }
+    if (rc != 0) {
+        /* Read now, and it says no partition table ID either. */
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media_hardware SET disk_id='' WHERE media_id=? AND disk_id IS NULL", -1, &u, NULL) ==
+            SQLITE_OK) {
+            sqlite3_bind_int64(u, 1, media_id);
+            sqlite3_step(u);
+            sqlite3_finalize(u);
+        }
     }
     /* Set up or plugged in: said each time, to the job's log, or where
      * there is none (setting a drive up) to the app's. */
@@ -1278,6 +1292,116 @@ static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *medi
     if (sqlite3_step(q) == SQLITE_ROW) *media_id = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
     return *media_id ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s is not one of your drives", root);
+}
+
+/* The disk at root, which holds nothing of this database, against drive
+ * media_id, last seen there: 2 it is that drive's disk (its serial number,
+ * its partition table's ID or its volume's serial number, with its size),
+ * so the drive was wiped; 1 nothing tells it from it, so it may be; 0 it
+ * says it is another disk, or it is the volume of another drive. */
+static int wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root)
+{
+    bd_drive_hw hw;
+    hw_reader(root, &hw);
+    sqlite3_stmt *q;
+    int r = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT h.serial, h.disk_bytes, h.volume_serial, h.disk_id,"
+                           " " SERIAL_SHARED("?2", "?3", "?4") ","
+                           " EXISTS(SELECT 1 FROM media_hardware o WHERE o.media_id<>?1 AND ?5<>'' AND"
+                           "  upper(trim(COALESCE(o.volume_serial,'')))=upper(trim(?5)) AND COALESCE(o.disk_bytes,0)=COALESCE(?4,0))"
+                           " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_text(q, 2, hw.serial, -1, SQLITE_STATIC);
+    sqlite3_bind_text(q, 3, hw.model, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(q, 4, hw.disk_bytes > 0 ? hw.disk_bytes : 0);
+    sqlite3_bind_text(q, 5, hw.volume_serial, -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        const char *serial = (const char *)sqlite3_column_text(q, 0), *vol = (const char *)sqlite3_column_text(q, 2);
+        const char *id = (const char *)sqlite3_column_text(q, 3);
+        int64_t bytes = sqlite3_column_type(q, 1) == SQLITE_NULL ? 0 : sqlite3_column_int64(q, 1);
+        int shared = sqlite3_column_int(q, 4), another = sqlite3_column_int(q, 5);
+        int was = serial && serial_tells(serial), now = serial_tells(hw.serial);
+        int sized = bytes > 0 && hw.disk_bytes > 0;
+        int vol_same = vol && strlen(vol) >= 4 && strspn(vol, "0-") != strlen(vol) && same_text_nocase(vol, hw.volume_serial);
+        if (another || (sized && bytes != hw.disk_bytes)) r = 0;
+        else if (was && now) r = same_serial(serial, hw.serial) ? (shared && !vol_same ? 1 : 2) : 0;
+        else if (id && *id && hw.disk_id[0]) r = strcmp(id, hw.disk_id) == 0 ? 2 : 0;
+        /* A disk that says a serial number where the drive's said none. */
+        else if (now) r = 0;
+        else r = vol_same && sized ? 2 : 1;
+    }
+    sqlite3_finalize(q);
+    return r;
+}
+
+/* The drives not plugged in, in the folder each was last seen at. */
+void bd_media_note_wiped(bd_catalog *cat)
+{
+    if (!cat || !cat->db) return;
+    /* A look, as at what is plugged in: no change that needs a save of its
+     * own, unless a drive is found wiped now. */
+    int64_t before = cat->changes;
+    int found = 0;
+    if (bd_exec(cat, "DELETE FROM temp.maybe_wiped") != 0) return;
+    typedef struct { int64_t id; char *root; } away_t;
+    away_t *a = NULL;
+    int n = 0, cap = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.id, m.last_root FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
+                           " AND m.last_root<>'' AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+                           " AND NOT EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id AND s.why=3)"
+                           /* Another drive of yours is plugged in there. */
+                           " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.root=m.last_root)"
+                           " AND EXISTS(SELECT 1 FROM copies c WHERE c.media_id=m.id AND c.state<>'missing') ORDER BY m.id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (n == cap) {
+            away_t *more = realloc(a, (size_t)(cap = cap ? cap * 2 : 16) * sizeof(*a));
+            if (!more) break;
+            a = more;
+        }
+        a[n].id = sqlite3_column_int64(q, 0);
+        a[n].root = bd_strdup((const char *)sqlite3_column_text(q, 1));
+        if (a[n].root) n++;
+    }
+    sqlite3_finalize(q);
+    for (int i = 0; i < n; i++) {
+        const char *root = a[i].root;
+        bd_stat_t st;
+        int64_t here = 0;
+        char renamed[512];
+        /* Its folder with no ID file is a drive whose ID file went, not a
+         * wiped one: its copies are most likely there. */
+        char *dir = bd_media_catalog_dir(cat, root);
+        bd_stat_t ds;
+        int ours = !dir || bd_stat(dir, &ds) == 0;
+        free(dir);
+        if (!ours && bd_stat(root, &st) == 0 && st.is_dir && !bd_root_locked(root) && bd_media_at(cat, root, &here) == 0 &&
+            !bd_media_renamed_folder(cat, root, renamed, sizeof(renamed))) {
+            int is = wiped_disk_is(cat, a[i].id, root);
+            char *at = is ? bd_media_find_any(cat, a[i].id, root) : NULL;
+            if (is == 2 && !at) {
+                note_suspect(cat, a[i].id, 3, root, NULL);
+                found = 1;
+            } else if (is == 1 && !at) {
+                sqlite3_stmt *u;
+                if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.maybe_wiped(media_id) VALUES(?)", -1, &u, NULL) == SQLITE_OK) {
+                    sqlite3_bind_int64(u, 1, a[i].id);
+                    sqlite3_step(u);
+                    sqlite3_finalize(u);
+                }
+            }
+            free(at);
+        }
+        free(a[i].root);
+    }
+    free(a);
+    if (!found) bd_catalog_noted(cat, before);
 }
 
 typedef struct { int64_t rev[64]; int n; } revs_seen;
@@ -2142,8 +2266,9 @@ char *bd_media_find_any(bd_catalog *cat, int64_t media_id, const char *except_ro
 }
 
 /* What, of a drive's rows, bears on whether its copies count: its hardware
- * as read, but not the figures that change with use, and whether it is
- * suspect. sqlite3_free it. */
+ * as read, but not the figures that change with use, which disk it is on
+ * (a drive that told it once must not need telling again: fix check
+ * 0.26.0, 4), and whether it is suspect. sqlite3_free it. */
 static char *counting_state(bd_catalog *cat, int64_t media_id)
 {
     sqlite3_stmt *q;
@@ -2151,7 +2276,7 @@ static char *counting_state(bd_catalog *cat, int64_t media_id)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COALESCE((SELECT quote(vendor)||quote(model)||quote(serial)||quote(firmware)||quote(bus)"
                            "||quote(disk_bytes)||quote(volume_name)||quote(volume_serial)||quote(filesystem)||quote(smart)"
-                           "||quote(health) FROM media_hardware WHERE media_id=?1),'')||'|'||"
+                           "||quote(health)||quote(disk_tag)||quote(disk_id) FROM media_hardware WHERE media_id=?1),'')||'|'||"
                            "COALESCE((SELECT quote(why)||quote(root)||quote(other_root) FROM media_suspect WHERE media_id=?1),'')",
                            -1, &q, NULL) != SQLITE_OK)
         return NULL;
@@ -2284,6 +2409,17 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
     if (s != BD_OK) { sqlite3_free(state); return s; }
+    /* Here with its ID file: not wiped after all (bd_media_note_wiped). */
+    {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, "DELETE FROM media_suspect WHERE media_id=? AND why=3", -1, &u, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(u, 1, id);
+            sqlite3_step(u);
+            int gone = sqlite3_changes(cat->db) > 0;
+            sqlite3_finalize(u);
+            if (gone) bd_refresh_uncounted(cat);
+        }
+    }
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in

@@ -74,6 +74,7 @@ static const char *SCHEMA_SQL =
     /* It was deleted and a scan found it there again (nodes_back): first
      * found gone, last found back, and how often. */
     "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
+    "  gone_mark INTEGER,"              /* which deletions are newer than a mark (BD_SQL_GONE_MARK; nodes_gone_mark) */
     "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
@@ -871,6 +872,9 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          "ALTER TABLE media ADD COLUMN through_ms INTEGER;"
          " UPDATE media SET through_ms=(SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=media.id AND j.kind='backup'"
          " AND j.status IN ('done','partial'))"},
+        /* In which order deletions, backups and accepted changes came,
+         * whatever the clock said (BD_SQL_GONE_MARK). */
+        {"SELECT gone_mark FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_mark INTEGER"},
         /* Before the fixes of the 0.26.0 critique a drive test cut off partway passed: nothing said how
          * much it meant to write. planned_seed is the seed of the test
          * that planned_bytes is of: an older BRODALF leaves both be when it
@@ -926,6 +930,13 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TRIGGER IF NOT EXISTS nodes_gone AFTER UPDATE OF deleted ON nodes"
                      " WHEN (NEW.deleted<>0) IS NOT (OLD.deleted<>0) BEGIN UPDATE nodes SET gone_ms=CASE WHEN"
                      " NEW.deleted<>0 THEN " BD_SQL_NOW_MS " END WHERE id=NEW.id; END;"
+                     /* Later than every mark set before it, also when the PC's
+                      * clock was ahead then or is behind now. */
+                     "CREATE TRIGGER IF NOT EXISTS nodes_gone_mark AFTER UPDATE OF deleted ON nodes"
+                     " WHEN (NEW.deleted<>0) IS NOT (OLD.deleted<>0) BEGIN UPDATE nodes SET gone_mark=CASE WHEN"
+                     " NEW.deleted<>0 THEN MAX(" BD_SQL_NOW_MS ",1+COALESCE((SELECT MAX(through_ms) FROM media),0),"
+                     "1+COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key='deletions_accepted_ms'),0)) END"
+                     " WHERE id=NEW.id; END;"
                      /* One a skip rule left out may have changed meanwhile:
                       * counted twice, so its state then is not taken as known. */
                      "CREATE TRIGGER IF NOT EXISTS nodes_back AFTER UPDATE OF deleted ON nodes"

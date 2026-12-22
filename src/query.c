@@ -607,22 +607,33 @@ bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char
     size_t plen = strlen(prefix);
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db,
+    /* Of one file, from its versions: by drive it would read all a drive
+     * holds, for each file of a list. */
+    static const char one[] =
+        "SELECT m.label, CASE WHEN m.retired_ms IS NULL THEN 'wiped' ELSE COALESCE(m.lost_why,'broken') END FROM media m"
+        " WHERE m.id IN (SELECT c.media_id FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
+        "   WHERE v.node_id=?3 AND c.state='ok')"
+        " AND EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
+        " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+        " ORDER BY m.label COLLATE NOCASE";
+    if (sqlite3_prepare_v2(cat->db, node_id ? one :
                            "SELECT m.label, CASE WHEN m.retired_ms IS NULL THEN 'wiped' ELSE COALESCE(m.lost_why,'broken') END FROM media m"
                            " WHERE EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone)"
                            " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
                            " AND EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
                            "   WHERE c.media_id=m.id AND c.state='ok' AND n.is_dir=0"
-                           "   AND (?3<>0 AND n.id=?3 OR ?3=0 AND (?1=0 OR n.source_id=?1)"
-                           "        AND (?2='' OR n.rel_path=?2 OR (n.rel_path>=?2||'/' AND n.rel_path<?2||'0'))))"
+                           "   AND (?1=0 OR n.source_id=?1)"
+                           "   AND (?2='' OR n.rel_path=?2 OR (n.rel_path>=?2||'/' AND n.rel_path<?2||'0')))"
                            " ORDER BY m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         free(prefix);
         return bd_fail_db(cat, "list the drives marked lost or broken");
     }
-    sqlite3_bind_int64(q, 1, source_id);
-    sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
-    sqlite3_bind_int64(q, 3, node_id);
+    if (node_id) sqlite3_bind_int64(q, 3, node_id);
+    else {
+        sqlite3_bind_int64(q, 1, source_id);
+        sqlite3_bind_text(q, 2, prefix, -1, SQLITE_STATIC);
+    }
     while (sqlite3_step(q) == SQLITE_ROW)
         if (fn(ctx, (const char *)sqlite3_column_text(q, 0), (const char *)sqlite3_column_text(q, 1))) break;
     sqlite3_finalize(q);

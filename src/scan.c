@@ -1645,6 +1645,7 @@ typedef struct {
     char *rel, *line; /* where it is now; the line that left it out */
     int is_dir;
     int own;  /* the line is in this root's own list, and names a path */
+    int again; /* something else is at the old path now: its line stays too */
     int read; /* what is in it is read all the same, for its history (drop_left_out) */
 } renamed_out;
 
@@ -2868,6 +2869,22 @@ static int still_there(bd_catalog *cat, int64_t src, const char *rel, const char
     return there;
 }
 
+/* Is anything at rel in root src? */
+static int path_there(bd_catalog *cat, int64_t src, const char *rel)
+{
+    sqlite3_stmt *q;
+    char *path = NULL;
+    if (!rel || sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, src);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0))
+        path = bd_path_join((const char *)sqlite3_column_text(q, 0), rel);
+    sqlite3_finalize(q);
+    bd_stat_t st;
+    int there = path && bd_stat(path, &st) == 0;
+    free(path);
+    return there;
+}
+
 /* 1 when rel, which no line leaves out and the catalog does not know, is
  * what a line left out under another name at the last scan. It is noted
  * (follow_renamed_out), and skipped with 1; with 0 it is read all the same:
@@ -2882,7 +2899,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     free(full);
     if (!known) return 0;
     char *line = NULL;
-    int own = 0, from_here = 0;
+    int own = 0, from_here = 0, again = 0;
     sqlite3_reset(c->was_find);
     sqlite3_bind_text(c->was_find, 1, id, -1, SQLITE_TRANSIENT);
     while (!line && sqlite3_step(c->was_find) == SQLITE_ROW) {
@@ -2898,6 +2915,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         /* Still there under its old name: this is another name of it. */
         if (still_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7), id, made)) continue;
         own = sqlite3_column_int(c->was_find, 5);
+        again = path_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7));
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
         if (list && l && *l && skip_has_line(list, l, strlen(l))) line = bd_strdup(l);
@@ -2920,6 +2938,7 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
     r->line = line;
     r->is_dir = st->is_dir;
     r->own = own && from_here && names_path(line);
+    r->again = again;
     r->read = r->own;
     return !r->read;
 }
@@ -2928,7 +2947,9 @@ static int64_t drop_left_out(bd_catalog *cat, int64_t src, const skip_list *own,
 
 /* What renamed_left_out found stays left out where it is now: the line in
  * the root's own list that named it names its new path, or one is added
- * there (another list, or a line for a kind of name, stays as it is). What
+ * there (another list, a line for a kind of name, or one whose path is
+ * taken by something else now, as when a program saves a file anew, stays
+ * as it is). What
  * was read of it is taken out of the catalog again. */
 static void follow_renamed_out(scan_ctx *c)
 {
@@ -2946,7 +2967,7 @@ static void follow_renamed_out(scan_ctx *c)
                 const char *e = strchr(p, '\n');
                 size_t n = e ? (size_t)(e - p) : strlen(p);
                 char *one = bd_sprintf("%.*s", (int)n, p);
-                if (r->own && !done && one && strspn(one, " \t\r") < n && skip_has_line(one, r->line, strlen(r->line))) {
+                if (r->own && !r->again && !done && one && strspn(one, " \t\r") < n && skip_has_line(one, r->line, strlen(r->line))) {
                     len += (size_t)sprintf(next + len, "%s", now);
                     done = 1;
                 } else {
@@ -2965,7 +2986,7 @@ static void follow_renamed_out(scan_ctx *c)
         if (now) {
             if (done) {
                 c->stats->marks_moved++;
-                if (r->own) bd_logf(c->log, c->log_ctx, "left out still, where it is now: %s (was %s)", now, r->line);
+                if (r->own && !r->again) bd_logf(c->log, c->log_ctx, "left out still, where it is now: %s (was %s)", now, r->line);
                 else
                     bd_logf(c->log, c->log_ctx, "left out still under its new name: %s (the line %s left it out before); to back it "
                                                 "up, take the new line off this backup root's own skip list", now, r->line);
@@ -5254,7 +5275,7 @@ static int merge_left_out(bd_catalog *cat, int64_t old_id, int64_t new_id)
         "UPDATE OR REPLACE damaged_files SET node_id=?2 WHERE node_id=?1",
         "UPDATE nodes SET (current_version_id, deleted, left_out, deleted_ack, moved_from) = (SELECT o.current_version_id, 1, 1,"
         " o.deleted_ack, s.name||'/'||o.rel_path FROM nodes o JOIN sources s ON s.id=o.source_id WHERE o.id=?1) WHERE id=?2",
-        "UPDATE nodes SET (gone_ms, gap_from_ms, gap_to_ms, gap_n) = (SELECT gone_ms, gap_from_ms, gap_to_ms, gap_n FROM nodes"
+        "UPDATE nodes SET (gone_ms, gone_mark, gap_from_ms, gap_to_ms, gap_n) = (SELECT gone_ms, gone_mark, gap_from_ms, gap_to_ms, gap_n FROM nodes"
         " WHERE id=?1) WHERE id=?2",
         "DELETE FROM nodes WHERE id=?1",
         "DELETE FROM temp.scan_new WHERE node_id=?2",
@@ -6251,28 +6272,6 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     bd_refresh_uncounted(cat);
 }
 
-/* Since when deletions count toward a mass change (BD_SQL_THROUGH) can lie
- * ahead, when the PC's clock was ahead during a backup: until then no
- * deletion would count, and half of what ransomware does would go unseen.
- * What a scan finds gone is new since, so it is moved to just before now. */
-static void clock_was_ahead(bd_catalog *cat)
-{
-    /* Looked for first: a write, even of no row, is a change to save. */
-    static const char *const sql[2][2] = {
-        {"SELECT 1 FROM media WHERE through_ms>?1 LIMIT 1", "UPDATE media SET through_ms=?1-2 WHERE through_ms>?1"},
-        {"SELECT 1 FROM settings WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1",
-         "UPDATE settings SET value=CAST(?1-2 AS TEXT) WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1"}};
-    for (int i = 0; i < 2; i++)
-        for (int k = 0; k < 2; k++) {
-            sqlite3_stmt *u;
-            if (sqlite3_prepare_v2(cat->db, sql[i][k], -1, &u, NULL) != SQLITE_OK) break;
-            sqlite3_bind_int64(u, 1, bd_now_ms());
-            int rc = sqlite3_step(u);
-            sqlite3_finalize(u);
-            if (rc != SQLITE_ROW) break;
-        }
-}
-
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_scan_stats local;
@@ -6331,7 +6330,6 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
     bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
                  " DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
-    clock_was_ahead(cat);
     if (!only_in_use)
         bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
                      " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");

@@ -4295,6 +4295,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "that user",
      N_(L"Could not read %ls: Windows encrypts it, so only the Windows user it is encrypted for can read it. Back up while signed "
         L"in as that user."), 0},
+    {"not backed up: the scan could not look into the folder %p", N_(L"Not backed up: the scan could not look into the folder %ls."), 0},
     {"not backed up: the scan could not read %p", N_(L"Not backed up: the scan could not read %ls (in use, or no permission)."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
@@ -13681,6 +13682,13 @@ static void table_conflicts(HWND lv)
 
 typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows; /* burst -1: its rows come now */
 
+static int count_changed_cb(void *ctx, const bd_changed_info *c)
+{
+    (void)c;
+    ++*(int64_t *)ctx;
+    return 0;
+}
+
 static int table_changed_cb(void *ctx, const bd_changed_info *c)
 {
     changed_rows *t = ctx;
@@ -13777,6 +13785,21 @@ static void table_changed(HWND lv)
     if (t.total + t.burst + before > t.rows) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, T(L" The first %d are listed."), t.rows);
+    }
+    if (!g_table_everywhere) {
+        /* Restore all of these is not of this drive alone. */
+        int64_t all = 0, n = 0;
+        bd_list_changed_on_media(g_cat, 0, count_changed_cb, &all);
+        bd_list_earlier_burst(g_cat, NULL, NULL, &n);
+        all += n;
+        n = 0;
+        bd_list_gone_before(g_cat, 0, NULL, NULL, &n);
+        all += n;
+        if (all > t.total + t.burst + before) {
+            size_t len = wcslen(text);
+            swprintf(text + len, 2000 - len, L" %ls",
+                     T(L"Restore all of these as they were... also brings back changed and deleted files that only your other drives hold."));
+        }
     }
     if (t.total + t.burst + before) {
         size_t len = wcslen(text);
@@ -16177,6 +16200,7 @@ typedef struct {
     int64_t bytes;    /* what the files restored take (as bd_restore_room counts them) */
     restore_from rf;  /* the plugged-in drives it restores from, by name */
     int64_t enc_files; /* files it takes from plugged-in encrypted drives */
+    int64_t now_files; /* files it takes from plugged-in drives */
 } plan_text;
 
 static int plan_text_cb(void *ctx, const bd_restore_step *st)
@@ -16189,6 +16213,7 @@ static int plan_text_cb(void *ctx, const bd_restore_step *st)
     format_bytes(st->bytes, size, 64);
     wadd(&p->t, TN(st->files, L"    %d. %ls: %lld file (%ls)%ls\n", L"    %d. %ls: %lld files (%ls)%ls\n"), ++p->n, name,
          (long long)st->files, size, st->connected ? T(L", plugged in") : L"");
+    if (st->connected) p->now_files += st->files;
     if (!st->connected) p->any_offline = 1;
     else if (st->files > 0 && media_encryption(st->media_id).encrypted) p->enc_files += st->files;
     if (p->nid < 64) p->ids[p->nid++] = st->media_id;
@@ -17398,6 +17423,9 @@ static const wchar_t *const g_skip_comments[] = {
     N_(L"Temporary and partly downloaded files"),
     N_(L"System files"),
     N_(L"Caches and things a program can download or build again"),
+    N_(L"Windows: a user's settings, always in use, and the caches and"),
+    N_(L"temporary files in a user's AppData folder (a folder named Cache"),
+    N_(L"elsewhere, like in Documents, is still backed up)"),
 };
 
 static wchar_t *skip_text_for_edit(const char *list)
@@ -20789,7 +20817,8 @@ static int restore_selection_as(int whole, int64_t source_id, int changed)
             wadd(&msg, T(L"\nBRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press "
                        L"Continue the restore that waits for drives on the Restore tab to go on with its files.\n"));
         int keep = 0;
-        int c = confirm_restore(msg.p, from_drives, dest, back == 1, rc.files_in_the_way, &keep, 1);
+        /* The button: what it restores now, not what waits for a drive. */
+        int c = confirm_restore(msg.p, p.any_offline && p.now_files > 0 ? p.now_files : from_drives, dest, back == 1, rc.files_in_the_way, &keep, 1);
         free(msg.p);
         if (c == 1) {
             if (keep) {
@@ -25572,6 +25601,7 @@ static void fill_next(void)
     int sel = 0;
     const drive_fig *fig = NULL;
     wchar_t disk_note[400] = L"", disk_buf[400];
+    int sel_wiped = 0;
     for (int i = 0; i < dl.n && g_next_nopts < 65; i++) {
         const drive_snap *d = &dl.items[i];
         if (strcmp(d->kind, "drive") != 0 || d->lost_ms) continue;
@@ -25613,6 +25643,7 @@ static void fill_next(void)
                 const wchar_t *note = count_note(d, disk_buf, 400);
                 if (note) swprintf(disk_note, 400, L"%ls", note);
             }
+            sel_wiped = d->uncounted == 5;
         }
         g_next_nopts++;
     }
@@ -25730,15 +25761,19 @@ static void fill_next(void)
             }
             int adds_nothing = gains == 0;
             g_next_opts[sel].adds_nothing = adds_nothing;
+            /* A drive found wiped: what the preview counts on it is gone,
+             * and the note above says what to do. */
+            int wiped = disk_note[0] && sel_wiped;
             if (o->held && g_next_opts[sel].test_waiting)
                 wadd(&t, T(L"This drive's test data waits to be read back: read it back or remove it before backing up to the drive."));
             else if (o->held)
                 wadd(&t, T(L"This drive failed the drive test: it holds less than it says, so nothing is backed up to it."));
-            else if (!o->connected && !g_next_opts[sel].nothing_fits) /* nothing would be copied (critique 0.26.0, 90) */
+            else if (!wiped && !o->connected && !g_next_opts[sel].nothing_fits) /* nothing would be copied (critique 0.26.0, 90) */
                 wadd(&t, T(L"Plug in %ls to back up to it.\r\n"), g_next_label);
             if (disk_note[0]) wadd(&t, L"%ls ", disk_note);
             format_bytes(pv.bytes_to_copy, a, 64);
-            if (o->held) {
+            if (wiped) {
+            } else if (o->held) {
                 if (pv.files_to_copy)
                     wadd(&t, TN(pv.files_to_copy, L" A backup to it would copy %lld file.", L" A backup to it would copy %lld files."),
                          (long long)pv.files_to_copy);
@@ -28862,8 +28897,7 @@ static void verdict_also(const figures *f, int said, const wchar_t *wiped, const
         also_piece(list, 600, p);
     }
     if (!(said & ALSO_FOLDERS) && folders > 0) {
-        swprintf(p, 400, TN(folders, L"%lld folder could not be looked into at the last scan",
-                            L"%lld folders could not be looked into at the last scan"), (long long)folders);
+        swprintf(p, 400, TN(folders, L"%lld folder could not be opened", L"%lld folders could not be opened"), (long long)folders);
         also_piece(list, 600, p);
     }
     if (!(said & ALSO_DOUBT) && doubt[0]) {
@@ -29508,8 +29542,13 @@ static void header_refresh(void)
         }
         if (none > 0 && none < n) {
             size_t len = wcslen(g_verdict_sub);
-            swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
-                     count_str(none, cn));
+            if (f->risk.files_older_only > 0) /* an older version of some is on a drive */
+                swprintf(g_verdict_sub + len, 600 - len,
+                         TN(none, L" %ls of them has no copy of its current version.", L" %ls of them have no copy of their current version."),
+                         count_str(none, cn));
+            else
+                swprintf(g_verdict_sub + len, 600 - len, TN(none, L" %ls of them has no copy at all.", L" %ls of them have no copy at all."),
+                         count_str(none, cn));
         }
         if (mass_id) {
             /* Many files changed at once: the files are changed since their

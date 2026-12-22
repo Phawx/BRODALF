@@ -14,6 +14,9 @@ i7  whether a starred file is in an extra place goes by the place, not by
 i8  a file no scan could read is not told to be backed up.
 i9  the passphrase is asked for once when the database is encrypted.
 i10 what holds beside the headline is told after it, most serious first.
+j   what the last look found: a wiped drive is not "up to date" on Next
+    backup, the list of one drive says that Restore all brings back more,
+    and what the window itself logs is said in the language shown.
 Every new text has German and Spanish (in the .po files).
 
 Usage: gui_text_026i.py <source folder>
@@ -158,6 +161,24 @@ if -1 in at or at != sorted(at):
     bad("i10: verdict_also lacks one of them, or not the most serious first: %s" % at)
 has(head, "verdict_also(f, said,", "header_refresh", "i10")
 translated("Also: ", "i10")
+
+# ---- j ----------------------------------------------------------------------------------------------
+has(main, "sel_wiped = d->uncounted == 5;", "Next backup", "j")
+if "if (wiped) {\n            } else if (o->held) {" not in main:
+    bad("j: Next backup goes on about copies on a wiped drive")
+has(body("table_changed"), "also brings back changed and deleted files that only your other drives hold", "table_changed", "j")
+has(head, "no copy of its current version.", "header_refresh", "j")
+pats = lang.core_patterns()["g_core_lines"]
+logged = re.findall(r'snprintf\(line, sizeof\(line\), "(not backed up: [^"]*)"', main)
+if len(logged) < 2:
+    bad("j: the lines the window logs were not found")
+for fmt in logged:
+    if not any(lang.core_match(p, fmt.replace("%s", "x")) is not None for p, _ in pats):
+        bad("j: no pattern in g_core_lines for %r" % fmt)
+skip = read("src", "scan.c")
+for line in re.findall(r'^    "# ([^"]*)\\n"', skip, re.M):
+    if 'N_(L"%s")' % line not in main:
+        bad("j: a comment of the first skip list stays English: %r" % line)
 
 if failures:
     print("%d failure(s)" % len(failures))

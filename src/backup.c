@@ -620,14 +620,16 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     return 0;
 }
 
-/* Deletions found while the PC's clock was ahead are dated then: they would
- * count toward a mass change after every backup, and after the user said
- * the change is theirs, until that day. They were found by by_ms. */
-static void gone_not_ahead(bd_catalog *cat, int64_t by_ms)
+/* What a mark that covers every deletion known now is set to (now, or past
+ * the latest of them: see BD_SQL_GONE_MARK). */
+static int64_t deletions_now(bd_catalog *cat)
 {
-    char sql[128];
-    snprintf(sql, sizeof(sql), "UPDATE nodes SET gone_ms=%lld WHERE gone_ms>%lld", (long long)by_ms, (long long)bd_now_ms() + 1000);
-    bd_exec(cat, sql);
+    int64_t at = bd_now_ms();
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT MAX(" BD_SQL_GONE_MARK("n") ") FROM nodes n WHERE n.deleted<>0", -1, &q, NULL) != SQLITE_OK) return at;
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 0) > at) at = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return at;
 }
 
 /* A running job's counts so far, for a catalog saved before it ends. */
@@ -1707,7 +1709,8 @@ static int damaged_on_pc(bd_catalog *cat, const backup_item *it, const char *pat
     sqlite3_bind_int64(q, 1, it->node_id);
     if (sqlite3_step(q) == SQLITE_ROW) kept = sqlite3_column_int64(q, 0);
     sqlite3_finalize(q);
-    int64_t now = bd_test_no_change_time ? 0 : st.ctime_ns;
+    /* On Windows bd_stat does not give it. */
+    int64_t now = bd_test_no_change_time ? 0 : st.ctime_ns ? st.ctime_ns : bd_change_time(path);
     if (kept < 0 || (kept && now && kept != now)) return 0;
     char again[BD_HASH_HEX_LEN + 1];
     if (bd_hash_file(path, NULL, again, NULL) != 0 || strcmp(again, hash) != 0) return 0;
@@ -2490,7 +2493,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_backup_stats local;
-    int64_t began_ms = bd_now_ms();
+    int64_t through_ms = deletions_now(cat);
     if (n < 1 || n > MAX_DESTS) return bd_fail(cat, BD_ERR_INVALID, "back up to 1 to %d drives at once", MAX_DESTS);
     if (!stats) {
         if (n != 1) return bd_fail(cat, BD_ERR_INVALID, "give room for each drive's results");
@@ -3153,13 +3156,12 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     if (stats[0].files_unread) note_unread(cat, stats, n);
     /* The drives it went through to: the deletions found before it began
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
-    if (!source_id && !cancelled) gone_not_ahead(cat, began_ms);
     for (int k = 0; k < n && !source_id && !cancelled; k++) {
         sqlite3_stmt *u;
         if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
-        if (sqlite3_prepare_v2(cat->db, "UPDATE media SET through_ms=?2 WHERE id=?1", -1, &u, NULL) != SQLITE_OK) continue;
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media SET through_ms=MAX(COALESCE(through_ms,0),?2) WHERE id=?1", -1, &u, NULL) != SQLITE_OK) continue;
         sqlite3_bind_int64(u, 1, dests[k].media_id);
-        sqlite3_bind_int64(u, 2, began_ms);
+        sqlite3_bind_int64(u, 2, through_ms);
         sqlite3_step(u);
         sqlite3_finalize(u);
     }
@@ -3329,8 +3331,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 
 /* SQL: since when deletions count toward a mass change for drive m: since
  * the last backup to it that went through began (media.through_ms), or the
- * user last accepted a change (bd_mass_change_accept). Neither is ahead of
- * the clock at a scan (clock_was_ahead). */
+ * user last accepted a change (bd_mass_change_accept). */
 #define BD_SQL_THROUGH(m)                                                                               \
     "MAX(COALESCE(" m ".through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"              \
     " WHERE key='deletions_accepted_ms'),0))"
@@ -3345,10 +3346,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
  * drive that refused it. */
 #define GONE_COUNTS(n, m)                                                                               \
     "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND CASE WHEN " m "<>0 THEN"          \
-    " EXISTS(SELECT 1 FROM media gm WHERE gm.id=" m " AND COALESCE(" n ".gone_ms,0)>" BD_SQL_THROUGH("gm") ")"  \
+    " EXISTS(SELECT 1 FROM media gm WHERE gm.id=" m " AND " BD_SQL_GONE_MARK(n) ">" BD_SQL_THROUGH("gm") ")"  \
     " WHEN " n ".gone_held_ms IS NOT NULL THEN EXISTS(" GONE_HOLDERS(n) " AND " BD_SQL_THROUGH("gm") "<"   \
-    " COALESCE(" n ".gone_ms,0)) ELSE NOT EXISTS(" GONE_HOLDERS(n) " AND " BD_SQL_THROUGH("gm") ">="       \
-    " COALESCE(" n ".gone_ms,0)) END)"
+    " " BD_SQL_GONE_MARK(n) ") ELSE NOT EXISTS(" GONE_HOLDERS(n) " AND " BD_SQL_THROUGH("gm") ">="       \
+    " " BD_SQL_GONE_MARK(n) ") END)"
 #define GONE_HOLDERS(n)                                                                                 \
     "SELECT 1 FROM versions gv JOIN copies gc ON gc.version_id=gv.id JOIN media gm ON gm.id=gc.media_id"   \
     " WHERE gv.node_id=" n ".id AND gc.state='ok' AND gm.secondary=0"
@@ -3360,7 +3361,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
  * under the warning, is part of what deleted the rest. */
 #define ACCEPTED_MS "COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key='deletions_accepted_ms'),0)"
 #define GONE_COMES_BACK(n)                                                                              \
-    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND (COALESCE(" n ".gone_ms,0)>" ACCEPTED_MS \
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND (" BD_SQL_GONE_MARK(n) ">" ACCEPTED_MS \
     " OR " ACCEPTED_MS "=0))"
 
 /* Of the files a drive holds (?1, 0: every drive), per backup root: how
@@ -3504,8 +3505,7 @@ bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id)
 bd_status bd_mass_change_accept(bd_catalog *cat)
 {
     char now[32];
-    int64_t at = bd_now_ms();
-    gone_not_ahead(cat, at);
+    int64_t at = deletions_now(cat);
     snprintf(now, sizeof(now), "%lld", (long long)at);
     /* The deletions known now are part of it, for every drive (critique
      * 0.26.0, 11). */
@@ -6614,8 +6614,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         if (same && sqlite3_prepare_v2(cat->db, CHECKED_SQL, -1, &kq, NULL) != SQLITE_OK) kq = NULL;
         if (sqlite3_prepare_v2(cat->db, ANY_COPY_SQL, -1, &aq, NULL) != SQLITE_OK) aq = NULL;
     }
-    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies c WHERE c.version_id=?1"
-                                    " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
+    if (sqlite3_prepare_v2(cat->db, "SELECT c.state='ok' FROM copies c WHERE c.version_id=?1"
+                                    " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) ORDER BY 1 DESC LIMIT 1",
                            -1, &wq, NULL) != SQLITE_OK)
         wq = NULL;
     if (dest_root && *dest_root && dest_keeps_holes(dest_root) && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &xq, NULL) != SQLITE_OK)
@@ -6739,11 +6739,15 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         if (!any) counts->files_no_copy++;
         if (!any && retired) counts->files_retired++;
         else if (!any && wq) {
-            /* Backed up once, but no copy is good now (U71). */
+            /* Backed up once, but no copy is good now (U71); one that is
+             * would be on a drive that is lost, broken or wiped. */
             sqlite3_reset(wq);
             sqlite3_bind_int64(wq, 1, sqlite3_column_int64(fq, 4));
             sqlite3_bind_int64(wq, 2, sqlite3_column_int64(fq, 0));
-            if (sqlite3_step(wq) == SQLITE_ROW) counts->files_no_good_copy++;
+            if (sqlite3_step(wq) == SQLITE_ROW) {
+                if (sqlite3_column_int(wq, 0)) counts->files_retired++;
+                else counts->files_no_good_copy++;
+            }
             sqlite3_reset(wq);
         }
         nf++;

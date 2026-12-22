@@ -3,7 +3,7 @@
 fixes themselves. A full disk at a file's last bytes, left-out names with a
 wildcard, slow scans and backups, a clock that was ahead, what restore
 --changed brings back, files no scan could read, and the drive test. Each
-block is named g1 to g11.
+block is named g1 to g14.
 
 Run as  cli_fixes_026g.py <brodalf-cli-hw> <empty work folder>
         [--fail=<fail_io.so>] [gN ...]
@@ -272,6 +272,67 @@ if want("g5") and FAIL:
     expect(0, "g5: accepted", "backup", db, "One", "--accept-changes")
     write(os.path.join(r, "f150.txt"), "an ordinary change")
     expect(0, "g5: accepted for good", "backup", db, "One", "--scan", no_any="WARNING")
+
+# ---- g12: the clock changes neither what an accepted change covers nor when a file went ------------------------
+if want("g12") and FAIL:
+    for tag, scan_s, back_s in (("ahead", 300, 0), ("back", 0, -600)):
+        b, db, rs = setup("g12" + tag, copies=1)
+        r = rs["R"]
+        fill(r, 200)
+
+        def at(s):
+            return {"LD_PRELOAD": FAIL, "CLOCK_AHEAD": str(s)}
+        expect(0, "g12: back up", "backup", db, "One", "--scan")
+        time.sleep(1.1)
+        when = time.strftime("%Y-%m-%d %H:%M:%S")
+        time.sleep(1.1)
+        for i in range(80):
+            os.unlink(os.path.join(r, "f%03d.txt" % i))
+        expect(0, "g12 (%s): accepted" % tag, "backup", db, "One", "--scan", "--accept-changes", env=at(scan_s))
+        expect(0, "g12 (%s): a scan" % tag, "scan", db, env=at(back_s))
+        for _ in range(2):
+            expect(0, "g12 (%s): it does not come again" % tag, "backup", db, "One", "--scan", no_any="WARNING")
+        expect(None, "g12 (%s): all of them come back" % tag, "restore", db, os.path.join(b, "out"), "--before", when, out="203 restored")
+
+# ---- g13: a left-out file renamed, and another saved in its place, as editors do --------------------------
+if want("g13"):
+    b, db, rs = setup("g13", copies=1)
+    r = rs["R"]
+    fill(r, 3)
+    write(os.path.join(r, "key.txt"), "secret 1")
+    write(os.path.join(r, "Priv", "x.txt"), "p1")
+    for line in ("/key.txt", "/Priv/"):
+        expect(0, "g13: leave out", "skip", db, "--root", "R", "--add", line)
+    expect(0, "g13: back up", "backup", db, "One", "--scan")
+    os.rename(os.path.join(r, "key.txt"), os.path.join(r, "key.txt~"))
+    write(os.path.join(r, "key.txt"), "secret 2")
+    os.rename(os.path.join(r, "Priv"), os.path.join(r, "Priv-2025"))
+    write(os.path.join(r, "Priv", "y.txt"), "p2")
+    for _ in range(2):
+        expect(0, "g13: back up again", "backup", db, "One", "--scan")
+    o, _ = expect(0, "g13: the list", "skip", db, "--root", "R")
+    for line in ("/key.txt", "/key.txt~", "/Priv/", "/Priv-2025/"):
+        if line not in o.split():
+            bad("g13: not in the list: %s" % line)
+    o, _ = expect(0, "g13: nothing of it is known", "tree", db)
+    if "x.txt" in o or "y.txt" in o:
+        bad("g13: backed up: %s" % o)
+
+# ---- g14: only on a drive marked lost: said so by the plan, and no slower with every file ------------------
+if want("g14"):
+    b, db, rs = setup("g14", copies=1)
+    r = rs["R"]
+    fill(r, 3000)
+    expect(0, "g14: back up", "backup", db, "One", "--scan")
+    write(os.path.join(r, "f000.txt"), "changed since")
+    expect(0, "g14: scan", "scan", db)
+    expect(0, "g14: lost", "drive-lost", db, "One", "lost", "--yes")
+    os.rename(os.path.join(b, "One"), os.path.join(b, "gone"))
+    expect(None, "g14: the plan", "restore-plan", db, no_any="no good copy left")
+    t = time.time()
+    expect(None, "g14: tree", "tree", db, "--json")
+    if time.time() - t > 2:
+        bad("g14: tree --json took %.1f s" % (time.time() - t))
 
 # ---- g6: what restore --changed brings back, and that it is not nothing ------------------------------------
 if want("g6"):

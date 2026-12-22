@@ -1059,4 +1059,10 @@ extern int (*bd_test_fs_compressed)(const char *path);
 extern int (*bd_test_fs_set_compressed)(const char *path, int on);
 extern int bd_test_compress_flush_errno;
 
+/* SQL: when node n was found deleted, to compare with the marks set by a
+ * backup (media.through_ms) and an accepted change (deletions_accepted_ms):
+ * the time, but always later than the marks set before it, so that a clock
+ * that was wrong for a while changes no order. */
+#define BD_SQL_GONE_MARK(n) "MAX(COALESCE(" n ".gone_mark,0),COALESCE(" n ".gone_ms,0))"
+
 #endif

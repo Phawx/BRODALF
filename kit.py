@@ -25,6 +25,12 @@ def files(n=120,mb=0):
     for i in range(mb): put(rf"{W}\Photos\video\clip{i:02}.mp4",R.randbytes(1<<20)*32)
 SEEN=[]
 class A(App):
+    def dialogs(self): return [w for w in App.dialogs(self) if "tooltip" not in w.class_name()]
+    def scan(self): self.menu("Tools->Scan the backup roots for changes now"); self.idle()
+    def allback(self): self.menu("Tools->Back up to every plugged-in drive"); self.idle()
+    def det(self,cid=104):
+        c=self.rows(cid)
+        for i in range(c.item_count()): print("   det",[c.get_item(i,j).text() for j in range(c.column_count())])
     def uiw(self,h): return Application(backend="uia").connect(process=self.p.pid).window(handle=h)
     def fulldlg(self):
         r=[]

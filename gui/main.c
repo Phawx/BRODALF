@@ -24198,11 +24198,13 @@ static void fill_next(void)
                                L"your full copies."));
             /* Each half by its own count, not "1 of them are there"
              * (critique 0.25.0, 31). */
-            if (ps.starred_files > 0) { /* none: said below (U81) */
-                wadd(&t, TN(ps.starred_files, L"%lld starred file (%ls) in all; ", L"%lld starred files (%ls) in all; "),
+            wchar_t all_s[200], there_s[200];
+            swprintf(all_s, 200, TN(ps.starred_files, L"%lld starred file (%ls) in all; ", L"%lld starred files (%ls) in all; "),
                      (long long)ps.starred_files, a);
-                wadd(&t, TN(ps.have_files, L"%lld is there as it is now.", L"%lld are there as they are now."), (long long)ps.have_files);
-            }
+            swprintf(there_s, 200, TN(ps.have_files, L"%lld is there as it is now.", L"%lld are there as they are now."),
+                     (long long)ps.have_files);
+            if (ps.starred_files > 0) /* none: said below (U81) */
+                wadd(&t, L"%ls%ls", all_s, there_s);
             /* waiting_files leaves out the files over the limit already. */
             if (ps.waiting_files) {
                 format_bytes(ps.waiting_bytes, b, 64);

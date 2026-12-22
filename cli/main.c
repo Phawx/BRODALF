@@ -12119,16 +12119,16 @@ static int run(int argc, char **argv)
                     else if (un.drives_more > 0 && mc.drives) {
                         char counted[64];
                         drives_counted_text(&un, counted, sizeof(counted));
-                        printf(CATF("none of your drives can help: your goal is %d %s of every file, each on a separate disk,\n"
-                                    "but %s: set up %s more, on other disks than your files\n"
+                        printf(CATF("none of your drives can help: set up another drive, on another disk than your files (your goal\n"
+                                    "is %d %s of every file, each on a separate disk, but %s: %s more)\n"
                                     "  brodalf-cli drive <database> <drive folder> <name>\n"
                                     "(brodalf-cli drives <database> says why a drive does not count)\n"),
                                un.copies_wanted, un.copies_wanted == 1 ? "copy" : "copies", counted,
                                count_of(un.drives_more, "drive", "drives"));
                         goal_said = 1;
                     } else if (un.drives_more > 0) {
-                        printf(CATF("you have no backup drive yet: your goal is %d %s of every file, each on a separate disk, so set\n"
-                                    "up %s, on other disks than your files\n"
+                        printf(CATF("you have no backup drive yet: set one up, on another disk than your files (your goal is %d %s\n"
+                                    "of every file, each on a separate disk: %s in all)\n"
                                     "  brodalf-cli drive <database> <drive folder> <name>\n"),
                                un.copies_wanted, un.copies_wanted == 1 ? "copy" : "copies",
                                count_of(un.drives_more, "drive", "drives"));

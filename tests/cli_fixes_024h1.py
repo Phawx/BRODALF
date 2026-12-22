@@ -156,7 +156,8 @@ expect(0, "u03c: back up", "backup", cat, drive)
 for i in range(12):
     os.remove(os.path.join(src, "f%02d.txt" % i))
 write(os.path.join(src, "x", "new.txt"), "new")
-expect(2, "u03c: an emptied root is still held", "scan", cat, out="is there, but 12 of the 12 files")
+# "none of the 12 files", not "12 of the 12 files ... are not" (critique 0.25.0, 31).
+expect(2, "u03c: an emptied root is still held", "scan", cat, out="is there, but none of the 12 files")
 
 # ---- U197: root-move one folder up or down. Every per-path setting follows:
 # skip lines at the top of the root and deeper, one for a folder that holds

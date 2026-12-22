@@ -921,7 +921,9 @@ damaged file renamed (to "name (damaged date).ext", in the same folder) and
 the good copy put where it was. If the restore fails, the damaged file stays
 where it was, and the end of the restore says so.
 
-A file another program holds open, or that BRODALF has no permission to
+A file that a program writes to all day (a log, a virtual disk) is backed up
+as it is at each scan. A file another program keeps for itself, whole or in
+part (as Outlook may its .pst), or that BRODALF has no permission to
 read, cannot be read, so a scan or backup skips it. The database keeps
 that until a scan reads it: such a file counts as short of its copies,
 also when an older version of it is on every drive, and the verdict, the
@@ -1011,7 +1013,11 @@ Files in OneDrive or Dropbox are scanned like any other; one that is
 online-only (in the cloud, not on this PC) is left alone until it is on the
 PC: no drive, yours or a new one, can take it before, so the window's
 headline asks you to set it to "Always keep on this device" and scan.
-Symbolic links and junctions are left out.
+Symbolic links and junctions are left out. A disk that Windows shows in a
+folder instead of under a drive letter (Disk Management, "Mount in the
+following empty NTFS folder") is backed up with that folder, and can be a
+backup root or a backup drive itself; while it is not plugged in, its files
+stay in the database as they were.
 
 ### Restoring
 
@@ -2496,7 +2502,8 @@ limits of the new work:
   by 0.11.0 and older, so it is not done.
 - A change that keeps a file's size and modified time is caught by its
   change time, which NTFS keeps. Where a file system or share keeps none,
-  such a change is only caught by a bit-rot scan.
+  such a change is only caught by a bit-rot scan. So is one that a program
+  makes through memory while it keeps the file open, until it closes it.
 - The default skip list leaves out Windows' own busy profile files
   (`NTUSER.DAT`, `UsrClass.dat`) and the caches and temporary files in
   `AppData`. In a backup root scanned before 0.15.0 with the default list,

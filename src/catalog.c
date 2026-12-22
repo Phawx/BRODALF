@@ -738,34 +738,44 @@ static void image_not_wal(unsigned char *image, sqlite3_int64 len)
  * folder took later was the parent of what is in that folder, and dropped
  * the lot when it was found moved. Now a file and a folder have a row each
  * (nodes' UNIQUE, which only a new table can have), and such a folder gets
- * its own. 0, or -1. */
+ * its own. Called once nodes has every column of SCHEMA_SQL; its triggers
+ * go with the old table, and open_db makes them after this. 0, or -1. */
 static int split_file_and_folder(bd_catalog *cat)
 {
+    static const char head[] = "CREATE TABLE IF NOT EXISTS nodes(";
     sqlite3_stmt *q;
-    char *sql = NULL;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT 'CREATE TABLE nodes_new'||replace(substr(sql, instr(sql,'(')), 'UNIQUE(source_id, rel_path)',"
-                           " 'UNIQUE(source_id, rel_path, is_dir)') FROM main.sqlite_schema WHERE type='table' AND name='nodes'"
-                           " AND instr(sql, 'UNIQUE(source_id, rel_path)')>0", -1, &q, NULL) != SQLITE_OK)
+    char *cols = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT (SELECT group_concat(name) FROM pragma_table_info('nodes')) FROM main.sqlite_schema"
+                                    " WHERE type='table' AND name='nodes' AND instr(sql, 'UNIQUE(source_id, rel_path)')>0",
+                           -1, &q, NULL) != SQLITE_OK)
         return -1;
-    if (sqlite3_step(q) == SQLITE_ROW) sql = bd_strdup((const char *)sqlite3_column_text(q, 0));
+    if (sqlite3_step(q) == SQLITE_ROW) cols = bd_strdup((const char *)sqlite3_column_text(q, 0));
     sqlite3_finalize(q);
-    if (!sql) return 0;
-    int rc = bd_exec(cat, "PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN") == 0 && bd_exec(cat, sql) == 0 &&
-             /* Its indexes and triggers go with the old one, and are made again below. */
-             bd_exec(cat, "INSERT INTO nodes_new SELECT * FROM nodes; DROP TABLE nodes; ALTER TABLE nodes_new RENAME TO nodes;"
+    if (!cols) return 0;
+    const char *def = strstr(SCHEMA_SQL, head), *end = def ? strstr(def, ");CREATE") : NULL;
+    char *make = end ? bd_sprintf("CREATE TABLE nodes_new(%.*s); INSERT INTO nodes_new(%s) SELECT %s FROM nodes;",
+                                  (int)(end - def - (long)(sizeof(head) - 1)), def + sizeof(head) - 1, cols, cols)
+                     : NULL;
+    free(cols);
+    if (!make || bd_exec(cat, "PRAGMA foreign_keys=OFF; PRAGMA legacy_alter_table=ON; BEGIN") != 0) {
+        free(make);
+        return -1;
+    }
+    int rc = bd_exec(cat, make) != 0 ||
+             bd_exec(cat, "DROP TABLE nodes; ALTER TABLE nodes_new RENAME TO nodes;"
                           "CREATE INDEX nodes_parent ON nodes(source_id, parent_id); CREATE INDEX nodes_in ON nodes(parent_id);"
-                          "INSERT INTO nodes(source_id, parent_id, rel_path, name, is_dir, last_seen_ms) SELECT f.source_id, f.parent_id,"
-                          " f.rel_path, f.name, 1, f.last_seen_ms FROM nodes f WHERE f.is_dir=0"
-                          " AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=f.id);"
+                          "CREATE INDEX nodes_fold ON nodes(source_id, rel_fold) WHERE rel_fold IS NOT NULL;"
+                          "INSERT INTO nodes(source_id, parent_id, rel_path, name, is_dir, last_seen_ms, rel_fold)"
+                          " SELECT f.source_id, f.parent_id, f.rel_path, f.name, 1, f.last_seen_ms, f.rel_fold FROM nodes f"
+                          " WHERE f.is_dir=0 AND EXISTS(SELECT 1 FROM nodes c WHERE c.parent_id=f.id);"
                           "UPDATE nodes SET parent_id=(SELECT d.id FROM nodes d JOIN nodes f ON f.id=nodes.parent_id WHERE d.is_dir=1"
                           " AND d.source_id=f.source_id AND d.rel_path=f.rel_path)"
-                          " WHERE parent_id IN (SELECT id FROM nodes WHERE is_dir=0); COMMIT") == 0
-                 ? 0
-                 : -1;
+                          " WHERE parent_id IN (SELECT id FROM nodes WHERE is_dir=0); COMMIT") != 0
+                 ? -1
+                 : 0;
+    free(make);
     if (rc != 0) bd_exec(cat, "ROLLBACK");
     if (bd_exec(cat, "PRAGMA legacy_alter_table=OFF; PRAGMA foreign_keys=ON") != 0) rc = -1;
-    free(sql);
     return rc;
 }
 
@@ -804,7 +814,6 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
      * as saved once it is open. */
     int cookie = schema_cookie(cat);
     if (bd_exec(cat, SCHEMA_SQL) != 0) return bd_fail_db(cat, "cannot create catalog tables");
-    if (split_file_and_folder(cat) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     /* Schema 1 catalogs have no media.encrypted column. */
     sqlite3_stmt *probe;
     if (sqlite3_prepare_v2(cat->db, "SELECT encrypted FROM media LIMIT 0", -1, &probe, NULL) == SQLITE_OK)
@@ -935,6 +944,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
         else if (bd_exec(cat, ADD[i].add) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     }
+    if (split_file_and_folder(cat) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     /* Before 0.23.0 nothing said which version of a file was current most
      * recently: a file put back to earlier contents reuses that earlier
      * (lower-numbered) version, so "the newest version number" was not "the

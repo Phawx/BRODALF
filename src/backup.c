@@ -4003,7 +4003,14 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           HELD_CTE " SELECT n.id, s.name, n.rel_path, hv.version_no, COALESCE(cv.version_no, hv.version_no),"
+                           /* As HELD_CTE, of the files that can be in the list
+                            * alone: those deleted, or changed with no backup
+                            * since. */
+                           "WITH h AS MATERIALIZED (SELECT n.id AS nid, (SELECT MAX(v.version_no) FROM versions v JOIN copies c"
+                           "   ON c.version_id=v.id WHERE v.node_id=n.id AND (?1=0 OR c.media_id=?1) AND c.state='ok'"
+                           "   AND (?1<>0 OR v.held_ms IS NULL)) AS vno"
+                           "  FROM nodes n WHERE n.is_dir=0 AND (n.deleted<>0 OR NOT " CURRENT_BACKED_UP("n") "))"
+                           " SELECT n.id, s.name, n.rel_path, hv.version_no, COALESCE(cv.version_no, hv.version_no),"
                            " hv.size, COALESCE(cv.size, hv.size), COALESCE(cv.first_seen_ms, 0), n.deleted<>0, hv.id, COALESCE(n.gone_ms, 0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN sources s ON s.id=n.source_id"
                            " JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"

@@ -2,6 +2,8 @@
  * passed to bd_media_connect in this session (temp.connected). */
 #include "internal.h"
 
+#include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -405,6 +407,35 @@ static char *spelled(bd_catalog *cat, int64_t source_id, const char *rel, int64_
     return out;
 }
 
+/* The path with the \n, \t, \r and \xNN the command line prints for a
+ * control character in a name read back as that character, or NULL when it
+ * holds none (what was left of critique 0.25.0, 46). */
+static char *shown_back(const char *shown)
+{
+    char *out = bd_strdup(shown ? shown : "");
+    if (!out) return NULL;
+    size_t o = 0;
+    int found = 0;
+    for (const char *p = shown ? shown : ""; *p; p++) {
+        int c = -1, skip = 1;
+        if (*p == '\\') {
+            c = p[1] == 'n' ? '\n' : p[1] == 't' ? '\t' : p[1] == 'r' ? '\r' : -1;
+            unsigned v = 0;
+            if (p[1] == 'x' && isxdigit((unsigned char)p[2]) && isxdigit((unsigned char)p[3]) && sscanf(p + 2, "%2x", &v) == 1 &&
+                v > 0 && (v < 0x20 || v == 0x7f)) {
+                c = (int)v;
+                skip = 3;
+            }
+        }
+        out[o++] = c >= 0 ? (char)c : *p;
+        if (c >= 0) { p += skip; found = 1; }
+    }
+    out[o] = '\0';
+    if (found) return out;
+    free(out);
+    return NULL;
+}
+
 char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
 {
     char *rel = bd_strdup(rel_path ? rel_path : "");
@@ -417,6 +448,10 @@ char *bd_node_spelling(bd_catalog *cat, int64_t source_id, const char *rel_path)
     int64_t id = 0;
     char *out = *start ? spelled(cat, source_id, start, &id) : NULL;
     free(rel);
+    /* As it is typed first: on Windows \\ parts folders. */
+    char *back = out ? NULL : shown_back(rel_path);
+    if (back) out = bd_node_spelling(cat, source_id, back);
+    free(back);
     return out;
 }
 
@@ -496,9 +531,12 @@ bd_status bd_find_node(bd_catalog *cat, int64_t source_id, const char *rel_path,
         /* Typed in other letter case or another Unicode form (U218). */
         int64_t id = 0;
         char *sp = spelled(cat, source_id, start, &id);
+        char *back = sp ? NULL : shown_back(rel_path);
         if (sp) *out_node_id = id;
+        else if (back) s = bd_find_node(cat, source_id, back, out_node_id);
         else s = bd_fail(cat, BD_ERR_NOT_FOUND, "%s is not in the catalog", rel_path);
         free(sp);
+        free(back);
     }
     sqlite3_finalize(q);
     free(rel);
@@ -633,7 +671,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
 /* Every drive's row, or one drive's (?1 its id, 0 for all). The four
  * totals over a drive's copies are given as SQL: the full list counts
  * them, a lookup of one drive's name and state does not. */
-#define MEDIA_SQL(COPIES, OLDEST_CHECK, BYTES_HELD, OLDEST_UNREAD, UNREAD, OLDEST_READ)                         \
+#define MEDIA_SQL(COPIES, OLDEST_CHECK, BYTES_HELD, OLDEST_UNREAD, UNREAD, OLDEST_READ, DAMAGED)                \
     "SELECT m.id, m.label, m.kind, COALESCE(k.root, m.last_root), k.media_id IS NOT NULL,"                       \
     " COALESCE(m.total_bytes,0), COALESCE(m.free_bytes,0), COALESCE(m.last_seen_ms,0),"                          \
     " " COPIES ", m.encrypted, COALESCE(m.location,''), m.added_ms,"                                              \
@@ -660,7 +698,7 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " NOT EXISTS(SELECT 1 FROM sources s WHERE s.active<>0 AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd"         \
     "   WHERE sd.media_id=m.id AND sd.source_id=s.id)),"                                                           \
     " h.disk_id,"                                                                                                 \
-    " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1)"                                 \
+    " (SELECT o.label FROM media o WHERE " SAME_DISK_LOST " ORDER BY o.id LIMIT 1), " DAMAGED                      \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 #define MEDIA_TOTALS                                                                                             \
@@ -673,8 +711,9 @@ static int64_t col_num(sqlite3_stmt *q, int col)
               "   AND c.last_full_check_ms IS NULL)",                                                            \
               "(SELECT COUNT(*) FROM copies c WHERE c.media_id=m.id AND c.state='ok'"                             \
               "   AND c.last_full_check_ms IS NULL)",                                                            \
-              "(SELECT MIN(c.last_full_check_ms) FROM copies c WHERE c.media_id=m.id AND c.state='ok')")
-#define MEDIA_NO_TOTALS MEDIA_SQL("0", "NULL", "0", "NULL", "0", "NULL")
+              "(SELECT MIN(c.last_full_check_ms) FROM copies c WHERE c.media_id=m.id AND c.state='ok')",         \
+              "(SELECT COUNT(*) FROM copies c WHERE c.media_id=m.id AND c.state='bad')")
+#define MEDIA_NO_TOTALS MEDIA_SQL("0", "NULL", "0", "NULL", "0", "NULL", "0")
 
 static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_media_fn fn, void *ctx, int *found)
 {
@@ -700,6 +739,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.free_bytes = sqlite3_column_int64(q, 6);
         info.last_seen_ms = sqlite3_column_int64(q, 7);
         info.copies = sqlite3_column_int64(q, 8);
+        info.copies_damaged = sqlite3_column_int64(q, 52);
         info.encrypted = sqlite3_column_int(q, 9);
         info.location = (const char *)sqlite3_column_text(q, 10);
         info.added_ms = sqlite3_column_int64(q, 11);
@@ -1325,7 +1365,10 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
                            /* Those of the drives plugged in now, by name (U90). */
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label FROM copies c JOIN media m ON m.id=c.media_id"
                            "   JOIN temp.connected k ON k.media_id=m.id"
-                           "   WHERE c.version_id=v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label))"
+                           "   WHERE c.version_id=v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
+                           " EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id)"
+                           "  AND NOT EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id"
+                           "   AND c.state='ok')"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=n.current_version_id"
                            DELETED_WHERE
                            " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
@@ -1347,6 +1390,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.acknowledged = sqlite3_column_int(q, 9);
         info.older_drives = info.drives[0] || sqlite3_column_type(q, 10) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 10);
         info.left_out = sqlite3_column_int(q, 11);
+        info.copies_bad = sqlite3_column_int(q, 13);
         info.drives_plugged = sqlite3_column_type(q, 12) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 12);
         if (fn(ctx, &info) != 0) break;
     }
@@ -1356,7 +1400,25 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
 
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id)
 {
+    return bd_deleted_ack_count(cat, node_id, NULL);
+}
+
+bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked)
+{
     sqlite3_stmt *q;
+    if (marked) *marked = 0;
+    /* Files not marked yet: folders and those seen before are no news
+     * (critique 0.26.0, 68). */
+    if (marked && sqlite3_prepare_v2(cat->db,
+                                     "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE id=?1"
+                                     " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                                     " SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted<>0 AND deleted_ack=0"
+                                     " AND (?1=0 OR id IN (SELECT id FROM t))",
+                                     -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, node_id);
+        if (sqlite3_step(q) == SQLITE_ROW) *marked = sqlite3_column_int64(q, 0);
+        sqlite3_finalize(q);
+    }
     /* A deleted folder (moved away): the deleted files under it too, as
      * deleted-forget does, not only its own row (fix check 0.24.0, U63). */
     if (sqlite3_prepare_v2(cat->db,

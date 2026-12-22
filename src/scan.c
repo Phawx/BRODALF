@@ -1418,6 +1418,17 @@ static void skip_parse(const char *text, skip_list *l)
     }
 }
 
+int bd_skip_line_empty(const char *line)
+{
+    skip_list l;
+    skip_parse(line, &l);
+    int none = l.n == 0;
+    skip_free(&l);
+    const char *a = line ? line : "";
+    while (*a == ' ' || *a == '\t') a++;
+    return none && *a != '#';
+}
+
 static int lower_c(int c)
 {
     return c >= 'A' && c <= 'Z' ? c + 32 : c;
@@ -1636,7 +1647,7 @@ typedef struct {
      * a file read now, or found as it was, is taken off. */
     unread_row *unread;
     size_t n_unread;
-    sqlite3_stmt *note_unread, *clear_unread;
+    sqlite3_stmt *note_unread, *clear_unread, *note_rot_unread;
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
     /* Paths that changed kind in this scan, a file that is a folder now or
@@ -1931,7 +1942,13 @@ static int unread_clear(scan_ctx *c, int64_t node_id)
  * new. */
 static void unread_mark(scan_ctx *c, const hash_job *j, bd_unread_why why)
 {
-    if (j->bitrot) return;
+    if (j->bitrot) {
+        if (why != BD_UNREAD_FAILED) return;
+        sqlite3_reset(c->note_rot_unread);
+        sqlite3_bind_int64(c->note_rot_unread, 1, j->node_id);
+        sqlite3_step(c->note_rot_unread);
+        return;
+    }
     const unread_row *u = unread_find(c, j->node_id);
     if (u && u->why == (int)why && u->size == j->size && u->version_id == j->old_version) return;
     sqlite3_reset(c->note_unread);
@@ -4248,6 +4265,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                          " ON CONFLICT(node_id) DO UPDATE SET why=excluded.why, size=excluded.size,"
                          " found_ms=CASE WHEN version_id IS excluded.version_id THEN found_ms ELSE excluded.found_ms END,"
                          " version_id=excluded.version_id"},
+        {&c.note_rot_unread, "INSERT OR IGNORE INTO temp.bitrot_unread(node_id) VALUES(?)"},
         {&c.clear_unread, "DELETE FROM unread_files WHERE node_id=?"},
         {&c.clear_racy, "DELETE FROM file_change_times WHERE node_id=? AND ctime_ns=-1"}, /* CTIME_RACY */
         {&c.set_traits, "INSERT INTO file_traits(node_id, efs, size, data_bytes) VALUES(?1,?2,?3,?4)"
@@ -5923,7 +5941,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         sqlite3_finalize(q);
     }
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
-    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
+    bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
                  " DELETE FROM temp.root_shifts;");
     /* A root's folder is where it was last; a root that is not there is
      * looked for by its files, and pointed at the one place holding them.
@@ -6059,10 +6077,24 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
                 /* Files gone from their folder that no drive holds: the user
                  * should hear about these first. */
                 if (sqlite3_prepare_v2(cat->db,
-                                       "SELECT COUNT(*) FROM temp.scan_gone g CROSS JOIN nodes n ON n.id=g.node_id WHERE n.is_dir=0"
-                                       " AND NOT EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
-                                       " WHERE v.node_id=n.id AND c.state='ok')", -1, &q, NULL) == SQLITE_OK) {
-                    if (sqlite3_step(q) == SQLITE_ROW) stats->deleted_no_copy = sqlite3_column_int64(q, 0);
+                                       "WITH g AS (SELECT n.id AS id, n.current_version_id AS v, " BD_SQL_UNREAD("n") " AS stale,"
+                                       "  EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
+                                       "   WHERE v.node_id=n.id) AS any_copy,"
+                                       "  EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
+                                       "   WHERE v.node_id=n.id AND c.state='ok') AS good,"
+                                       "  EXISTS(SELECT 1 FROM versions v CROSS JOIN copies c ON c.version_id=v.id"
+                                       "   WHERE v.node_id=n.id AND c.state='ok' AND " BD_SQL_USABLE("c") ") AS here"
+                                       "  FROM temp.scan_gone sg CROSS JOIN nodes n ON n.id=sg.node_id WHERE n.is_dir=0)"
+                                       " SELECT COALESCE(SUM(NOT good),0), COALESCE(SUM(NOT good AND any_copy),0),"
+                                       " COALESCE(SUM(here AND (stale OR NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=g.v"
+                                       "  AND c.state='ok' AND " BD_SQL_USABLE("c") "))),0), COALESCE(SUM(good AND NOT here),0) FROM g",
+                                       -1, &q, NULL) == SQLITE_OK) {
+                    if (sqlite3_step(q) == SQLITE_ROW) {
+                        stats->deleted_no_copy = sqlite3_column_int64(q, 0);
+                        stats->deleted_no_good = sqlite3_column_int64(q, 1);
+                        stats->deleted_older_only = sqlite3_column_int64(q, 2);
+                        stats->deleted_lost_only = sqlite3_column_int64(q, 3);
+                    }
                     sqlite3_finalize(q);
                 }
             } else {
@@ -6089,19 +6121,40 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
 
 /* ---- What the last scan found ---------------------------------------------- */
 
+static bd_status list_damaged(bd_catalog *cat, const char *sql, bd_damaged_fn fn, void *ctx);
+
+/* How many drives in use hold a good copy of the file's version. */
+#define DAMAGED_COPIES                                                                                     \
+    "(SELECT COUNT(*) FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_USABLE("c") ")"
+
 bd_status bd_list_damaged(bd_catalog *cat, bd_damaged_fn fn, void *ctx)
 {
     /* An entry stands while the version it was found against is still the
      * file's and the file is still in its folder (another program, or an
      * earlier BRODALF, may have recorded a new version since). */
+    return list_damaged(cat,
+                        "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, v.hash, d.found_hash, d.found_ms, n.current_version_id,"
+                        " " DAMAGED_COPIES " FROM damaged_files d"
+                        " JOIN nodes n ON n.id=d.node_id AND n.current_version_id=d.version_id AND n.deleted=0"
+                        " JOIN sources s ON s.id=n.source_id"
+                        " LEFT JOIN versions v ON v.id=n.current_version_id ORDER BY s.name, n.rel_path",
+                        fn, ctx);
+}
+
+bd_status bd_list_bitrot_unread(bd_catalog *cat, bd_damaged_fn fn, void *ctx)
+{
+    return list_damaged(cat,
+                        "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, v.hash, '', 0, n.current_version_id,"
+                        " " DAMAGED_COPIES " FROM temp.bitrot_unread d"
+                        " JOIN nodes n ON n.id=d.node_id AND n.deleted=0 JOIN sources s ON s.id=n.source_id"
+                        " LEFT JOIN versions v ON v.id=n.current_version_id ORDER BY s.name, n.rel_path",
+                        fn, ctx);
+}
+
+static bd_status list_damaged(bd_catalog *cat, const char *sql, bd_damaged_fn fn, void *ctx)
+{
     sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path, n.size, v.hash, d.found_hash, d.found_ms, n.current_version_id"
-                           " FROM damaged_files d"
-                           " JOIN nodes n ON n.id=d.node_id AND n.current_version_id=d.version_id AND n.deleted=0"
-                           " JOIN sources s ON s.id=n.source_id"
-                           " LEFT JOIN versions v ON v.id=n.current_version_id ORDER BY s.name, n.rel_path",
-                           -1, &q, NULL) != SQLITE_OK)
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list damaged files");
     int rc;
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
@@ -6116,6 +6169,7 @@ bd_status bd_list_damaged(bd_catalog *cat, bd_damaged_fn fn, void *ctx)
         d.hash_found = (const char *)sqlite3_column_text(q, 6);
         d.found_ms = sqlite3_column_int64(q, 7);
         d.version_id = sqlite3_column_int64(q, 8);
+        d.copies = sqlite3_column_int(q, 9);
         if (fn(ctx, &d) != 0) { rc = SQLITE_DONE; break; }
     }
     sqlite3_finalize(q);

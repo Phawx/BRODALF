@@ -597,6 +597,11 @@ typedef struct {
     int64_t files_deleted;   /* in the catalog but no longer on disk */
     int64_t files_moved;     /* moved or renamed: recognised by checksum, keeping their versions and copies */
     int64_t deleted_no_copy; /* of the files this scan found deleted, those no drive holds */
+    /* The others, and those of them a drive in use has as they last were
+     * are the rest (critique 0.26.0, 19): of deleted_no_copy, those whose
+     * copies were all found damaged or missing; those with only an older
+     * version there; those only on drives marked lost or broken. */
+    int64_t deleted_no_good, deleted_older_only, deleted_lost_only;
     int64_t bytes_hashed;
     int64_t skipped_links;
     int64_t errors;
@@ -694,6 +699,9 @@ bd_status bd_source_skip_set(bd_catalog *cat, int64_t source_id, const char *pat
 bd_status bd_leave_out(bd_catalog *cat, int64_t node_id);
 /* 1 if rel_path (inside a backup root, '/'-separated) is skipped. */
 int bd_skip_match(const char *patterns, const char *rel_path, int is_dir);
+/* 1 when the line names no file or folder, so it would leave nothing out
+ * ("", "/", quotes with nothing between them); 0 for a rule or a comment. */
+int bd_skip_line_empty(const char *line);
 /* Back up again a file a skip rule leaves out (critique 0.23.0, U142):
  * bd_skip_rules_for gives the lines of its root's own list and of the
  * catalog's list that leave it (or a folder it is in) out, as written
@@ -800,9 +808,14 @@ typedef struct {
     const char *hash_found;
     int64_t found_ms;        /* when a bit-rot scan first found it like this */
     int64_t version_id;      /* the version on record, whose copies are the good contents (bd_restore_version) */
+    int copies;              /* drives in use that hold a good copy of it; 0: a restore brings nothing back */
 } bd_damaged_info;
 typedef int (*bd_damaged_fn)(void *ctx, const bd_damaged_info *info);
 bd_status bd_list_damaged(bd_catalog *cat, bd_damaged_fn fn, void *ctx);
+/* The files as they were by size and time that the last bit-rot scan could
+ * not read at all, the likeliest sign of a disk that is failing (critique
+ * 0.26.0, 62); hash_found is "". Kept while the database is open. */
+bd_status bd_list_bitrot_unread(bd_catalog *cat, bd_damaged_fn fn, void *ctx);
 /* The last bit-rot scan (bd_scan_opts.bitrot) that went through every
  * backup root, with or without files it could not read: when it finished
  * and how many files it read (those it could not read left out). Both 0
@@ -2286,6 +2299,7 @@ typedef struct {
     int64_t space_ms;        /* when the space was last read; 0 if never */
     int64_t last_seen_ms;
     int64_t copies;          /* copies BRODALF has recorded on it, not those known missing */
+    int64_t copies_damaged;  /* of those, found damaged when last checked (bytes_held leaves them out) */
     int encrypted;
     const char *location;    /* where it is kept, e.g. "Box A"; "" if not set */
     const bd_drive_hw *hw;   /* last hardware reading, NULL if none */
@@ -2440,6 +2454,9 @@ typedef struct {
     /* 1: not deleted from its folder, but left out by a skip rule (it is
      * still there and no longer backed up), U142. */
     int left_out;
+    /* No drive holds a good copy of any version, but copies of it were
+     * found damaged or missing: backed up once (critique 0.26.0, 60). */
+    int copies_bad;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */
@@ -2448,6 +2465,8 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
  * folder deleted too, or still there); node_id 0 marks every deleted file.
  * They stay in the catalog. A file that comes back stops being deleted. */
 bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id);
+/* The same; *marked gets how many files were not marked before. */
+bd_status bd_deleted_ack_count(bd_catalog *cat, int64_t node_id, int64_t *marked);
 /* Forget a deleted file (or a deleted folder and everything in it): the
  * catalog stops tracking it and its copies. The copies stay on the drives;
  * BRODALF never deletes anything there. node_id 0 forgets every deleted

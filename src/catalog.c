@@ -931,6 +931,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      * backup root holds. */
                      "CREATE TEMP TABLE IF NOT EXISTS links(source_id INTEGER NOT NULL, rel_path TEXT NOT NULL, target TEXT NOT NULL,"
                      " is_dir INTEGER NOT NULL, PRIMARY KEY(source_id, rel_path));"
+                     /* The last bit-rot scan: files as they were that it could not read. */
+                     "CREATE TEMP TABLE IF NOT EXISTS bitrot_unread(node_id INTEGER PRIMARY KEY);"
                      /* During a scan: files it added and files it marked deleted. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_new(node_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY);"

@@ -25659,9 +25659,6 @@ static void fill_encrypt(void)
                          L"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF "
                          L"never overwrites or deletes anything on a drive."),
                  (long long)es.plain_copies);
-            /* Of every version, and of deleted files (critique 0.26.0, 15). */
-            if (es.plain_older)
-                wadd(&lb, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
             plain_on_text po;
             memset(&po, 0, sizeof(po));
             bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
@@ -25669,6 +25666,10 @@ static void fill_encrypt(void)
                 wadd(&lb, L" ");
                 wadd(&lb, T(L"Anyone who has the drive can read them. They are on: %ls."), po.text);
             }
+            /* Of every version, and of deleted files (critique 0.26.0, 15);
+             * last, since a small window cuts the end. */
+            if (es.plain_older)
+                wadd(&lb, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
         }
         wadd(&lb, L"\r\n%ls", cost);
     }

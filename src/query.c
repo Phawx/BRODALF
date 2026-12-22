@@ -764,7 +764,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
              * more and not only zeros (BD_SQL_HW_KEY). */
             const char *sn = info.hw ? hw.serial : "";
             size_t len = strlen(sn), zeros = strspn(sn, "0 ");
-            info.disk_untold = info.hw && !info.secondary && strcmp(info.kind, "drive") == 0 && !hw.disk_id[0] &&
+            info.disk_untold = !info.secondary && strcmp(info.kind, "drive") == 0 && (!info.hw || !hw.disk_id[0]) &&
                                (len < 4 || zeros == len);
         }
         if (found) *found = 1;

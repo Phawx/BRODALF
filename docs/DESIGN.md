@@ -1690,7 +1690,8 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
   during a job, like the main buttons.
 - Laying out: `layout` places the window's parts, `layout_pages` each
   page's. They move controls only with `put_at` and `put_shown`, between
-  `place_begin` and `place_end`: the moves copy no pixels and paint
+  `place_begin` and `place_end` (and not at all between `hold_begin` and
+  `hold_end`, around the start and the end of a job): the moves copy no pixels and paint
   nothing, and `place_end` then paints what holds them at once, whole. A
   plain `MoveWindow` copies a control's pixels to its new place while the
   rest waits for the next idle moment, which left pieces of the old layout

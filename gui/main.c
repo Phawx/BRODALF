@@ -375,6 +375,7 @@ enum {
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
     WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
     WM_APP_GOAL,              /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_TREE_X,            /* another folder is selected: its name into sight, sideways too */
     WM_APP_FIT,               /* to a dialog: the screen or its scaling changed, make it fit again (dialog_fit) */
     WM_APP_ROOM               /* the window is lower than its tabs' lists need: made as high as g_layout_need_h (U82) */
 };
@@ -1011,10 +1012,12 @@ static void fit_right_button(HWND dlg, int btn, int label, const wchar_t *const 
 typedef struct {
     int pos, view, full;    /* scrolled by; how much of the body shows; its height */
     int full_w, full_h;     /* the client's size without scrolling */
+    int dpi;                /* what all of these are for */
     int n;
     struct { HWND h; RECT r; } c[160]; /* the body's controls, as placed when not scrolled */
 } dlg_scroll;
 static int metric(int index);
+static int window_dpi(HWND h);
 static int g_dark;
 #define DLG_SCROLL_PROP L"BrodalfScroll"
 #define DLG_FIT_PROP L"BrodalfFit"
@@ -1029,7 +1032,8 @@ static void dlg_scroll_place(HWND dlg, dlg_scroll *s)
         RECT r = s->c[i].r;
         int w = r.right - r.left, h = r.bottom - r.top, y = r.top - s->pos, seen = s->view - y;
         SetWindowPos(s->c[i].h, NULL, r.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
-        SetWindowRgn(s->c[i].h, seen >= h ? NULL : CreateRectRgn(0, 0, w, seen > 0 ? seen : 0), FALSE);
+        /* All of it hidden: a region beside it, as an empty one hides nothing. */
+        SetWindowRgn(s->c[i].h, seen >= h ? NULL : seen > 0 ? CreateRectRgn(0, 0, w, seen) : CreateRectRgn(-2, -2, -1, -1), FALSE);
     }
     SCROLLINFO si;
     memset(&si, 0, sizeof(si));
@@ -1087,6 +1091,17 @@ static void dialog_unscroll(HWND dlg)
 {
     dlg_scroll *s = dlg_scroll_of(dlg);
     if (!s) return;
+    int dpi = window_dpi(dlg);
+    if (dpi != s->dpi) {
+        /* Windows has resized the dialog and all in it as they were. */
+        s->full = MulDiv(s->full, dpi, s->dpi);
+        s->full_w = MulDiv(s->full_w, dpi, s->dpi);
+        s->full_h = MulDiv(s->full_h, dpi, s->dpi);
+        for (int i = 0; i < s->n; i++) {
+            RECT *r = &s->c[i].r;
+            SetRect(r, MulDiv(r->left, dpi, s->dpi), MulDiv(r->top, dpi, s->dpi), MulDiv(r->right, dpi, s->dpi), MulDiv(r->bottom, dpi, s->dpi));
+        }
+    }
     s->pos = 0;
     s->view = s->full;
     dlg_scroll_place(dlg, s);
@@ -1239,6 +1254,7 @@ static void dialog_lower(HWND dlg, int h, int max_w)
         s->c[s->n++].r = c[i].r;
         body = max(body, (int)c[i].r.bottom);
     }
+    s->dpi = window_dpi(dlg);
     s->full_w = cl.right;
     s->full_h = cl.bottom;
     s->full = row_top != INT_MAX ? (body + row_top) / 2 : cl.bottom;
@@ -1251,6 +1267,27 @@ static void dialog_lower(HWND dlg, int h, int max_w)
     for (int i = 0; i < s->n; i++) SetWindowSubclass(s->c[i].h, dlg_focus_proc, 9, 0);
     if (g_dark) SetWindowTheme(dlg, L"DarkMode_Explorer", NULL);
     dlg_scroll_place(dlg, s);
+}
+
+/* A list that got a little too narrow for its columns, or a scroll bar as
+ * it got lower: its widest column gives up that much, rather than the list
+ * scrolling sideways for it. */
+static void dialog_fit_lists(HWND dlg)
+{
+    for (HWND h = GetWindow(dlg, GW_CHILD); h; h = GetWindow(h, GW_HWNDNEXT)) {
+        wchar_t cls[24];
+        GetClassNameW(h, cls, 24);
+        HWND hd = _wcsicmp(cls, WC_LISTVIEWW) == 0 ? ListView_GetHeader(h) : NULL;
+        int n = hd ? Header_GetItemCount(hd) : 0, all = 0, wide = 0, most = 0;
+        for (int i = 0; i < n; i++) {
+            int w = ListView_GetColumnWidth(h, i);
+            all += w;
+            if (w > most) most = w, wide = i;
+        }
+        RECT rc;
+        GetClientRect(h, &rc);
+        if (n && all > rc.right && all - rc.right <= rc.right / 8) ListView_SetColumnWidth(h, wide, most - (all - rc.right));
+    }
 }
 
 /* The dialog as large as its texts need and no larger than the screen. */
@@ -1273,6 +1310,7 @@ static void dialog_fit(HWND dlg)
         GetClientRect(dlg, &cl);
     }
     if (cl.bottom > max_h - fh) dialog_lower(dlg, max_h - fh, max_w - fw);
+    dialog_fit_lists(dlg);
     int cx = (wr.left + wr.right) / 2, cy = (wr.top + wr.bottom) / 2;
     GetWindowRect(dlg, &wr);
     int w = wr.right - wr.left, h = wr.bottom - wr.top;
@@ -2413,6 +2451,12 @@ static LRESULT CALLBACK dark_button_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
         EndPaint(h, &ps);
         return 0;
     }
+    if (g_dark && (msg == WM_ENABLE || msg == WM_SETTEXT || msg == WM_UPDATEUISTATE)) {
+        /* The theme draws it at once as it handles these, its own way. */
+        LRESULT r = DefSubclassProc(h, msg, wp, lp);
+        if (!IsWindowEnabled(h)) InvalidateRect(h, NULL, FALSE);
+        return r;
+    }
     return DefSubclassProc(h, msg, wp, lp);
 }
 
@@ -2660,7 +2704,6 @@ static int theme_dialog(HWND dlg, UINT msg, WPARAM wp, LPARAM lp, INT_PTR *out)
     if (msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE) {
         /* Another monitor or another scaling: Windows resizes it, then it
          * is made to fit again. */
-        if (msg == WM_DPICHANGED) dialog_unscroll(dlg);
         PostMessageW(dlg, WM_APP_FIT, 0, 0);
         return 0;
     }
@@ -8116,6 +8159,25 @@ static void put_shown(HWND h, int on)
                                           (on ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
 }
 
+/* The end of a job changes many things, with reads of the database between
+ * them: between hold_begin and hold_end nothing is laid out, and then the
+ * window is, once (a control that is drawn at once as it is turned on or
+ * gets new words is still where it shows). */
+static int g_layout_hold, g_layout_due;
+static void hold_begin(void) { g_layout_hold++; }
+static void hold_end(void)
+{
+    if (--g_layout_hold || !g_layout_due) return;
+    g_layout_due = 0;
+    layout();
+}
+
+static int layout_held(void)
+{
+    if (g_layout_hold) g_layout_due = 1;
+    return g_layout_hold != 0;
+}
+
 static void place_end(void)
 {
     if (--g_place_depth || !g_place_moved || !g_place_root) return;
@@ -8123,7 +8185,7 @@ static void place_end(void)
     for (HWND c = GetWindow(g_place_root, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
         RedrawWindow(c, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
     /* Now, not when the messages allow it; but not a list half filled. */
-    if (!g_filling && !g_files_filling) RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    if (!g_filling && !g_files_filling && is_shown(g_detail)) RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
 }
 
 static HWND focus_now(void)
@@ -8252,6 +8314,7 @@ static void start_next_job(void)
     j->changes = bd_catalog_changes(g_cat);
     InterlockedExchange(&g_stopping, 0);
     g_running_kind = j->kind;
+    hold_begin();
     set_busy(1);
     /* A job of its own ends the offer to read back the last backup; a
      * save of a change made in the window does not. */
@@ -8300,6 +8363,7 @@ static void start_next_job(void)
     else if (j->media_id)
         g_job_ids[g_njob_ids++] = j->media_id;
     if (j->kind != JOB_REFRESH) jp_start(what);
+    hold_end();
     HANDLE h = CreateThread(NULL, 0, worker, j, 0, NULL);
     if (h) {
         if (g_worker_thread) CloseHandle(g_worker_thread);
@@ -9925,6 +9989,18 @@ static void files_sort(void)
 
 /* The columns fill the list: each as wide as what it holds, the name the
  * rest; in a narrow list they all give up some room, the name least. */
+/* A list's columns made this wide, the ones that get narrower first: all
+ * together never wider than the list on the way, or a scroll bar comes and
+ * goes. */
+static void lv_widths(HWND lv, const int *want, int n)
+{
+    for (int grow = 0; grow < 2; grow++)
+        for (int c = 0; c < n; c++) {
+            int now = ListView_GetColumnWidth(lv, c);
+            if (now != want[c] && (want[c] > now) == grow) ListView_SetColumnWidth(lv, c, want[c]);
+        }
+}
+
 static int g_files_want_status, g_files_want_copies; /* what its rows need, once measured (files_measure) */
 static int g_files_measured;                         /* the DPI they were measured at; 0: not yet */
 
@@ -10020,13 +10096,7 @@ static void files_fit_cols(void)
         }
     }
     if (total < w) want[FC_NAME] += w - total;
-    /* The ones that get narrower first: all together never wider than the
-     * list on the way, or a scroll bar comes and goes. */
-    for (int grow = 0; grow < 2; grow++)
-        for (int c = 0; c < FC_COUNT; c++) {
-            int now = ListView_GetColumnWidth(g_files, c);
-            if (now != want[c] && (want[c] > now) == grow) ListView_SetColumnWidth(g_files, c, want[c]);
-        }
+    lv_widths(g_files, want, FC_COUNT);
 }
 
 /* The folder's place on this PC above the list, and under it how many
@@ -11389,6 +11459,8 @@ static void kv_fit_cols(HWND lv, int cap)
     RECT rc;
     GetClientRect(lv, &rc);
     if (rc.right <= 0) return;
+    int shown = is_shown(lv); /* the rows come and go as they are wrapped: unseen */
+    if (shown) SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
     kv_unwrap(lv); /* the labels whole, to measure them */
     int n = ListView_GetItemCount(lv), w0 = S(60);
     wchar_t a[600];
@@ -11411,6 +11483,10 @@ static void kv_fit_cols(HWND lv, int cap)
         w1 = rc.right - w0 - metric(SM_CXVSCROLL);
         ListView_SetColumnWidth(lv, 1, w1 > S(40) ? w1 : S(40));
         kv_wrap(lv);
+    }
+    if (shown) {
+        SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(lv, NULL, TRUE);
     }
 }
 
@@ -12019,8 +12095,8 @@ static void show_detail(void)
         free(dl.items);
         versions_fit_cols();
     }
-    SendMessageW(g_detail, WM_SETREDRAW, TRUE, 0);
     layout_detail();
+    SendMessageW(g_detail, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(g_detail, NULL, TRUE);
 }
 
@@ -18495,6 +18571,12 @@ static int settings_apply(HWND dlg)
     return 1;
 }
 
+static void settings_heads(HWND dlg)
+{
+    static const int heads[] = {IDC_SET_HEAD_COPIES, IDC_SET_HEAD_CHECKS, IDC_SET_HEAD_BACKUP, IDC_SET_HEAD_PASS};
+    for (int i = 0; i < 4; i++) SendDlgItemMessageW(dlg, heads[i], WM_SETFONT, (WPARAM)g_font_semi, TRUE);
+}
+
 static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (msg == WM_CTLCOLORSTATIC && !g_hc && g_set_preview_tone != TONE_NEUTRAL && GetDlgCtrlID((HWND)lp) == IDC_SET_PREVIEW) {
@@ -18512,8 +18594,7 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     (void)lp;
     switch (msg) {
     case WM_INITDIALOG: {
-        static const int heads[] = {IDC_SET_HEAD_COPIES, IDC_SET_HEAD_CHECKS, IDC_SET_HEAD_BACKUP, IDC_SET_HEAD_PASS};
-        for (int i = 0; i < 4; i++) SendDlgItemMessageW(dlg, heads[i], WM_SETFONT, (WPARAM)g_font_semi, FALSE);
+        settings_heads(dlg);
         bd_target t;
         bd_target_get(g_cat, &t);
         SendDlgItemMessageW(dlg, IDC_SET_COPIES_UD, UDM_SETRANGE32, 1, 16);
@@ -18556,6 +18637,9 @@ static INT_PTR CALLBACK settings_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             KillTimer(dlg, 1);
             settings_preview(dlg);
         }
+        return TRUE;
+    case WM_APP_FIT: /* Windows gave them the dialog's font as the scaling changed */
+        settings_heads(dlg);
         return TRUE;
     case WM_APP_GOAL:
         settings_preview_done(dlg, (goal_count *)lp);
@@ -25648,7 +25732,7 @@ static int detail_three_lines(void)
 
 static void layout_detail(void)
 {
-    if (!g_detail || !g_list || IsRectEmpty(&g_detail_area)) return;
+    if (!g_detail || !g_list || IsRectEmpty(&g_detail_area) || layout_held()) return;
     place_begin(g_page[TAB_DB]);
     int was_dy = g_place_dy;
     g_place_dy = g_page_pos[TAB_DB];
@@ -25746,7 +25830,7 @@ static void page_area(int i, int *w, int *h)
 
 static void layout_pages(void)
 {
-    if (!g_page[0]) return;
+    if (!g_page[0] || layout_held()) return;
     place_begin(g_page[g_tab]);
     int w, h, pad = S(8), gap = S(6), iw, y, part;
     for (int i = 0; i < N_TABS; i++) {
@@ -27005,8 +27089,19 @@ static void local_fit_cols(void)
             need[c] -= (int)((long long)over * need[c] / sum);
             if (need[c] < S(64)) need[c] = S(64);
         }
+        /* What those at the least kept too much, the widest give. */
+        sum = 0;
+        for (int c = 0; c < 6; c++) sum += need[c];
+        while (sum > avail) {
+            int wide = 0;
+            for (int c = 1; c < 6; c++)
+                if (need[c] > need[wide]) wide = c;
+            if (need[wide] <= S(40)) break;
+            need[wide]--;
+            sum--;
+        }
     }
-    for (int c = 0; c < 6; c++) ListView_SetColumnWidth(lv, c, need[c]);
+    lv_widths(lv, need, 6);
 }
 
 /* How tall the table wants to be: its header, groups and rows. */
@@ -30768,13 +30863,15 @@ static void header_links(void)
     }
     put_shown(g_goal_btn, goal_on);
     put_shown(g_add_drive_btn, add_on);
-    EnableWindow(g_goal_btn, !g_busy);
-    EnableWindow(g_add_drive_btn, !g_busy);
+    if (IsWindowEnabled(g_goal_btn) != !g_busy) {
+        EnableWindow(g_goal_btn, !g_busy);
+        EnableWindow(g_add_drive_btn, !g_busy);
+    }
 }
 
 static void header_layout(void)
 {
-    if (!g_header) return;
+    if (!g_header || layout_held()) return;
     RECT rc;
     GetClientRect(g_header, &rc);
     place_begin(g_header);
@@ -31293,7 +31390,7 @@ static int warn_height(void)
 
 static void warn_layout(void)
 {
-    if (!g_warnbar) return;
+    if (!g_warnbar || layout_held()) return;
     RECT rc;
     place_begin(g_warnbar);
     GetClientRect(g_warnbar, &rc);
@@ -32117,7 +32214,7 @@ static int jobpanel_height(int w)
 
 static void jobpanel_layout(void)
 {
-    if (!g_jobpanel) return;
+    if (!g_jobpanel || layout_held()) return;
     RECT rc;
     place_begin(g_jobpanel);
     GetClientRect(g_jobpanel, &rc);
@@ -33000,7 +33097,7 @@ static void create_job_panel(HWND hwnd)
 
 static void layout(void)
 {
-    if (!g_main || !g_status) return;
+    if (!g_main || !g_status || layout_held()) return;
     RECT rc;
     place_begin(g_main);
     GetClientRect(g_main, &rc);
@@ -33496,6 +33593,25 @@ static LRESULT CALLBACK tree_size_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, U
         }
     }
     return DefSubclassProc(h, msg, wp, lp);
+}
+
+/* The name of the folder selected into sight: a tree scrolls up and down to
+ * it by itself, but not sideways, and deep down only the arrows showed. */
+static void tree_show_name(void)
+{
+    HTREEITEM h = g_tree ? TreeView_GetSelection(g_tree) : NULL;
+    RECT tr, rc;
+    SCROLLINFO si;
+    memset(&si, 0, sizeof(si));
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_ALL;
+    if (!h || !TreeView_GetItemRect(g_tree, h, &tr, TRUE) || !GetScrollInfo(g_tree, SB_HORZ, &si)) return;
+    GetClientRect(g_tree, &rc);
+    int left = tr.left - S(44), dx = 0; /* its arrow and its icon stand before it */
+    if (left < 0) dx = left;
+    else if (tr.right > rc.right) dx = min((int)(tr.right - rc.right) + S(4), left);
+    int most = si.nMax - (int)si.nPage + 1, pos = max(0, min(si.nPos + dx, most > 0 ? most : 0));
+    if (pos != si.nPos) SendMessageW(g_tree, WM_HSCROLL, MAKEWPARAM(SB_THUMBPOSITION, pos), 0);
 }
 
 static void tree_post_paint(NMTVCUSTOMDRAW *cd, const node_ref *r)
@@ -34270,6 +34386,9 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_KICK:
         start_next_job();
         return 0;
+    case WM_APP_TREE_X:
+        tree_show_name();
+        return 0;
     case WM_APP_ROOM: {
         /* Made as high as the tabs' lists need, within the screen (U82). */
         RECT wr, cr;
@@ -34623,6 +34742,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 return FALSE;
             }
             if (nh->code == TVN_SELCHANGEDW) {
+                PostMessageW(hwnd, WM_APP_TREE_X, 0, 0);
                 if (g_tree_building) return 0; /* rebuild_tree fills the list itself */
                 fill_files((node_ref *)((NMTREEVIEWW *)lp)->itemNew.lParam, 0);
                 if (!g_busy) show_detail();
@@ -34737,7 +34857,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 job_free(j);
                 return 0;
             }
-            place_begin(hwnd);
+            hold_begin();
             set_busy(0);
             if (j->pr && g_cat && bd_catalog_changes(g_cat) == j->changes) {
                 /* Only what a backup would copy was read, and nothing
@@ -34749,7 +34869,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 show_detail();
                 refresh_pages();
             }
-            place_end();
+            hold_end();
             /* What a command read first: the command carries on with it. */
             if (j->then && g_cat) {
                 g_ui_depth++; /* a job it asks for starts once it is done */
@@ -34788,7 +34908,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         /* The job panel says how it ended, with what to do about it;
          * looking for drives leaves the last job's ending there. */
         int stopped = stopping || j->status == BD_ERR_CANCELLED;
-        place_begin(hwnd); /* all that its end changes shows at once */
+        hold_begin(); /* all that its end changes shows at once */
         if (j->kind == JOB_DRIVES && j->status == BD_OK && !j->save_failed) {
             jp_restore();
             if (!j->scan_saves) jp_saved();
@@ -34807,12 +34927,12 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             j->n_report = j->cap_report = 0;
         }
         if (g_close_after) {
-            place_end();
+            hold_end();
             if (close_now(hwnd)) { /* it saves first */
                 job_free(j);
                 return 0;
             }
-            place_begin(hwnd);
+            hold_begin();
         }
         update_drives_label();
         if (!j->unchanged) rebuild_tree();
@@ -34821,7 +34941,7 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
          * not only once it is closed (UX review 14). The job is done with
          * the catalog. */
         if (g_page[0] && g_tab == TAB_LOCAL && g_cat && !g_session_end) fill_local();
-        place_end();
+        hold_end();
         /* The restore that waits, as the job left it in the database. */
         if (j->kind == JOB_RESTORE) pending_from_job(j);
         if (stopping) {
@@ -34908,14 +35028,14 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (g_shadow_dir[0] && !shadow_still_needed()) shadow_cleanup();
         g_ui_depth--;
         if (g_close_after && close_now(hwnd)) return 0; /* Close was answered while the questions above were up */
-        place_begin(hwnd);
+        hold_begin();
         set_busy(0);
         update_drives_label();
         if (unchanged >= 0 && g_cat && bd_catalog_changes(g_cat) == unchanged) {
             if (g_page_stale[g_tab]) refresh_page(g_tab); /* shown while it ran */
         } else
             refresh_pages();
-        place_end();
+        hold_end();
         start_next_job();
         return 0;
     }

@@ -67,6 +67,11 @@ for f in ("layout", "layout_pages", "layout_detail", "header_layout", "warn_layo
     after = b[b.find("place_begin("):b.find("place_end();")]
     if re.search(r"\breturn\b", after):
         bad("%s returns before place_end" % f)
+for f in ("layout", "layout_pages", "layout_detail", "header_layout", "warn_layout", "jobpanel_layout"):
+    if "layout_held()" not in body(f):
+        bad("%s lays out in the middle of a job's end (hold_begin)" % f)
+if main.count("hold_begin();") != main.count("hold_end();"):
+    bad("hold_begin and hold_end do not pair")
 has("put_at", "SWP_NOREDRAW | SWP_NOCOPYBITS")
 has("place_end", "RDW_UPDATENOW | RDW_ALLCHILDREN", "!g_filling")
 

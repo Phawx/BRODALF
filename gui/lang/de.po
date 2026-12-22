@@ -2410,7 +2410,7 @@ msgstr "%ls ist verschlüsselt. Geben Sie die Passphrase ein."
 msgid ""
 "%ls has no recovery key. It may be from before the recovery key was made: use the passphrase, or a copy from a drive backed up since then."
 msgstr ""
-"%ls hat keinen Wiederherstellungsschlüssel. Sie stammt vielleicht von vor dem Erstellen des Schlüssels: Verwenden Sie die Passphrase oder eine Kopie von einem Laufwerk, das seitdem gesichert wurde."
+"%ls hat keinen Wiederherstellungsschlüssel. Sie stammt vielleicht aus der Zeit vor dem Erstellen des Schlüssels: Verwenden Sie die Passphrase oder eine Kopie von einem Laufwerk, auf das seitdem gesichert wurde."
 
 #: gui/main.c:4630
 msgid "There is not enough memory to work out the key from the passphrase."
@@ -18183,7 +18183,7 @@ msgstr ""
 msgid ""
 "This copy of the database is encrypted, and it has no recovery key: only its passphrase opens it. If you made a recovery key after this copy was written, a drive backed up since then has a copy the key opens."
 msgstr ""
-"Diese Kopie der Datenbank ist verschlüsselt und hat keinen Wiederherstellungsschlüssel: Nur ihre Passphrase öffnet sie. Wenn Sie nach dem Schreiben dieser Kopie einen Wiederherstellungsschlüssel erstellt haben, hat ein seitdem gesichertes Laufwerk eine Kopie, die der Schlüssel öffnet."
+"Diese Kopie der Datenbank ist verschlüsselt und hat keinen Wiederherstellungsschlüssel: Nur ihre Passphrase öffnet sie. Wenn Sie nach dem Schreiben dieser Kopie einen Wiederherstellungsschlüssel erstellt haben, hat ein Laufwerk, auf das seitdem gesichert wurde, eine Kopie, die der Schlüssel öffnet."
 
 #: gui/main.c:34718
 msgid ""

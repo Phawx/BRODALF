@@ -190,6 +190,45 @@ void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64
     }
 }
 
+void bd_media_space_again(bd_catalog *cat, int64_t media_id, int64_t less)
+{
+    int64_t total = 0, free_bytes = 0;
+    char *root = bd_connected_root(cat, media_id);
+    int read = root && bd_media_present(cat, media_id) && bd_disk_space(root, &total, &free_bytes) == 0;
+    free(root);
+    static const char *const sql[] = {
+        "UPDATE media SET total_bytes=?2, free_bytes=?3 WHERE id=?1",
+        "UPDATE space_log SET total_bytes=?2, free_bytes=?3 WHERE rowid=(SELECT rowid FROM space_log WHERE media_id=?1"
+        " ORDER BY at_ms DESC, rowid DESC LIMIT 1)",
+    };
+    for (int i = 0; read && i < 2; i++) {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) return;
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_bind_int64(u, 2, total);
+        sqlite3_bind_int64(u, 3, free_bytes > less ? free_bytes - less : 0);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+}
+
+/* Before the save a copy of the database is made of: the drive's free
+ * space as it is once that copy and BRODALF's program are there, so the
+ * saved figure is not too high by them (critique 0.26.0, 79). Only with a
+ * save to come anyway. */
+static void space_ahead(bd_catalog *cat, int64_t media_id)
+{
+    if (!bd_catalog_unsaved(cat)) return;
+    char *root = bd_connected_root(cat, media_id);
+    char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
+    bd_stat_t st;
+    int64_t own = cat->app_no_room ? 0 : bd_app_bytes_to_come(top);
+    if (cat->path && bd_stat(cat->path, &st) == 0) own += st.size;
+    free(top);
+    free(root);
+    bd_media_space_again(cat, media_id, own);
+}
+
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid)
 {
     sqlite3_stmt *q;
@@ -299,7 +338,8 @@ static int same_serial(const char *a, const char *b)
 
 /* The drive's ID turned up where it should not (media_suspect): why 1 on
  * two disks at once, 2 on a disk with another serial number than last
- * time, as when it is cloned. Its copies stop counting until a check of
+ * time, as when it is cloned, 3 on one that lacks the files copied to
+ * the drive last (note_older_disk). Its copies stop counting until a check of
  * every copy on it (bd_media_check). */
 static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
 {
@@ -318,6 +358,69 @@ static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char 
     sqlite3_step(q);
     sqlite3_finalize(q);
     bd_refresh_uncounted(cat);
+}
+
+typedef struct { int64_t revision, saved_ms; } newest_seen;
+
+static int newest_seen_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    newest_seen *n = ctx;
+    n->revision = info->revision; /* newest first */
+    n->saved_ms = info->saved_ms;
+    return 1;
+}
+
+/* The disk at root is an older copy of the drive (its disk cloned, or an
+ * older image of it put back), or it lost what was written last: its newest
+ * copy of the database is from before the drive's last backup, and files
+ * copied to the drive since then are not on it. Its copies do not count
+ * until a check (critique 0.26.0, 36). A drive with nothing amiss got its
+ * copy of the database after its last files, so nothing more is looked at. */
+static void note_older_disk(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
+{
+    sqlite3_stmt *q;
+    int64_t put = 0, last = 0;
+    char label[256] = "";
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.label, COALESCE((SELECT mc.revision FROM media_catalog mc WHERE mc.media_id=m.id),0),"
+                           " COALESCE((SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=m.id AND j.kind='backup'),0) FROM media m"
+                           " WHERE m.id=?1 AND m.secondary=0 AND NOT EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        snprintf(label, sizeof(label), "%s", (const char *)sqlite3_column_text(q, 0));
+        put = sqlite3_column_int64(q, 1);
+        last = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
+    if (!last) return;
+    char *dir = bd_media_catalog_dir(cat, root);
+    newest_seen there = {0, 0};
+    if (dir) bd_find_catalog_revisions(dir, newest_seen_cb, &there);
+    int missing = 0;
+    if (dir && (there.saved_ms < last || there.revision < put) &&
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT path_on_media, stored_size FROM (SELECT path_on_media, stored_size, written_ms, state FROM copies"
+                           " WHERE media_id=?1 ORDER BY id DESC LIMIT 40) WHERE state='ok' AND written_ms>=?2",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, there.saved_ms);
+        while (!missing && sqlite3_step(q) == SQLITE_ROW) {
+            char *p = bd_path_join(dir, (const char *)sqlite3_column_text(q, 0));
+            bd_stat_t st;
+            int rc = p ? bd_stat_ex(p, &st) : -1;
+            missing = rc == 1 || (rc == 0 && (!st.is_file || st.size != sqlite3_column_int64(q, 1)));
+            free(p);
+        }
+        sqlite3_finalize(q);
+    }
+    free(dir);
+    if (!missing) return;
+    bd_logf(log, log_ctx, "files copied to \"%s\" last are not on it, and its newest copy of the database is from before them: this is "
+                          "an older copy of the drive (cloned, or put back from an image), or it lost what was written last. Its "
+                          "copies do not count until a check of every copy on it", label);
+    note_suspect(cat, media_id, 3, root, NULL);
 }
 
 static int same_root(const char *a, const char *b);
@@ -880,6 +983,19 @@ int64_t bd_media_named(bd_catalog *cat, const char *label, int64_t except_id)
 /* BD_ERR_EXISTS when another drive or place already has the name. */
 static bd_status name_free(bd_catalog *cat, const char *label, int64_t except_id)
 {
+    /* Nothing to see or say it by, or a line break that splits every line
+     * and command it is printed in (critique 0.26.0, 40). */
+    int seen = 0;
+    for (const unsigned char *p = (const unsigned char *)label; *p; p++) {
+        int wide = p[0] == 0xC2 && p[1] == 0xA0 ? 2 : p[0] == 0xE3 && p[1] == 0x80 && p[2] == 0x80 ? 3 : 0; /* wide or hard spaces */
+        if (*p < 0x20 || *p == 0x7F || (p[0] == 0xC2 && p[1] == 0x85) ||
+            (p[0] == 0xE2 && p[1] == 0x80 && (p[2] == 0xA8 || p[2] == 0xA9)))
+            return bd_fail(cat, BD_ERR_INVALID, "a drive's name cannot hold a line break, a tab or another control character: give "
+                                                "it another name");
+        if (wide) p += wide - 1;
+        else if (*p != ' ') seen = 1;
+    }
+    if (!seen) return bd_fail(cat, BD_ERR_INVALID, "a drive's name cannot be empty or only spaces: give it another name");
     /* The commands BRODALF prints put a drive's name in double quotes,
      * where a shell reads these (full pass 0.23.0, U120). */
     if (strpbrk(label, "\"`$"))
@@ -1296,15 +1412,39 @@ static int revs_hold(const revs_seen *r, int64_t rev)
     return 0;
 }
 
+/* The name of a backup root whose folder is on the disk hw was read from
+ * now, while the drive media_id was on another; 0 when there is none. */
+static int root_on_disk(bd_catalog *cat, int64_t media_id, const bd_drive_hw *hw, char *name, size_t cap)
+{
+    if (!hw->disk_now[0]) return 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT s.name, s.path FROM sources s WHERE s.active<>0 AND s.path IS NOT NULL AND NOT EXISTS("
+                           "SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=s.id) ORDER BY s.id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    int found = 0;
+    while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        bd_drive_hw rh;
+        hw_reader((const char *)sqlite3_column_text(q, 1), &rh);
+        if (!rh.disk_now[0] || !same_disk_now(rh.disk_now, hw->disk_now)) continue;
+        found = 1;
+        snprintf(name, cap, "%s", (const char *)sqlite3_column_text(q, 0));
+    }
+    sqlite3_finalize(q);
+    return found;
+}
+
 int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *root, int wiped, char *why, size_t cap)
 {
     if (cap) why[0] = '\0';
     sqlite3_stmt *q;
     char label[256] = "", last[4096] = "", was_model[128] = "", was_serial[128] = "", was_vol[64] = "";
-    int64_t was_bytes = -1, own_rev = 0;
+    int64_t was_bytes = -1, own_rev = 0, was_total = 0;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.last_root, h.model, h.serial, h.disk_bytes, h.volume_serial,"
-                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id)"
+                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id), COALESCE(m.total_bytes,0)"
                            " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
@@ -1317,6 +1457,7 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         if (sqlite3_column_type(q, 4) != SQLITE_NULL) was_bytes = sqlite3_column_int64(q, 4);
         if (sqlite3_column_text(q, 5)) snprintf(was_vol, sizeof(was_vol), "%s", (const char *)sqlite3_column_text(q, 5));
         own_rev = sqlite3_column_int64(q, 6);
+        was_total = sqlite3_column_int64(q, 7);
     }
     sqlite3_finalize(q);
     bd_drive_hw hw;
@@ -1334,6 +1475,26 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         bd_size_text(was_bytes, was_s, sizeof(was_s));
         snprintf(why, cap, "the disk at %s holds %s (%lld bytes), and \"%s\" was on a disk of %s (%lld bytes)", root, now_s,
                  (long long)hw.disk_bytes, label, was_s, (long long)was_bytes);
+        return 2;
+    }
+    /* A disk that says nothing to compare, as the empty folder a drive was
+     * mounted at does while it is not: on the files' own disk, or a volume
+     * of quite another size (critique 0.26.0, 35). */
+    int told = (serial_tells(was_serial) && serial_tells(hw.serial)) || (was_bytes > 0 && hw.disk_bytes > 0);
+    char on_root[256];
+    if (!told && root_on_disk(cat, media_id, &hw, on_root, sizeof(on_root))) {
+        snprintf(why, cap, "%s is on the same disk as your files in \"%s\", and \"%s\" was not: the drive itself is most likely "
+                           "not mounted there now", root, on_root, label);
+        return 2;
+    }
+    int64_t now_total = 0, now_free = 0;
+    if (!told && was_total > 0 && bd_disk_space(root, &now_total, &now_free) == 0 && now_total > 0 &&
+        (now_total / 2 > was_total || was_total / 2 > now_total)) {
+        char now_s[32], was_s[32];
+        bd_size_text(now_total, now_s, sizeof(now_s));
+        bd_size_text(was_total, was_s, sizeof(was_s));
+        snprintf(why, cap, "the volume at %s holds %s, and that of \"%s\" held %s: the drive itself is most likely not mounted "
+                           "there now", root, now_s, label, was_s);
         return 2;
     }
     /* With its copies still on it, its volume is the one it was. */
@@ -1411,7 +1572,8 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
      * disk, or none that only shares its volume serial (critique 0.23.0,
      * U104, U223). */
     char tag[128];
-    disk_tag_now(cat, 0, root, &hw, tag, sizeof(tag), NULL);
+    int64_t same_id = 0;
+    disk_tag_now(cat, 0, root, &hw, tag, sizeof(tag), &same_id);
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "WITH h(model, serial, disk_bytes, volume_serial, disk_tag) AS (SELECT ?1, ?2, ?3, ?4, ?5)"
@@ -1432,6 +1594,18 @@ int64_t bd_media_same_disk(bd_catalog *cat, const char *root, char *label, size_
         if (label && cap) snprintf(label, cap, "%s", sqlite3_column_text(q, 1) ? (const char *)sqlite3_column_text(q, 1) : "");
     }
     sqlite3_finalize(q);
+    /* A disk with no serial number and no partition table ID: nothing is
+     * recorded of the drive on it yet, but it is plugged in now, on this
+     * disk (critique 0.26.0, 76). */
+    if (!id && same_id &&
+        sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=? AND secondary=0", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, same_id);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            id = same_id;
+            if (label && cap) snprintf(label, cap, "%s", (const char *)sqlite3_column_text(q, 0));
+        }
+        sqlite3_finalize(q);
+    }
     return id;
 }
 
@@ -2289,6 +2463,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
      * on FAT and exFAT is a delete and then a rename, and a power cut in
      * between would leave the drive with no ID file at all. */
     read_hardware(cat, id, root, log, log_ctx);
+    note_older_disk(cat, id, root, log, log_ctx);
     /* Where it is, its free space and its health figures are readings, to
      * be taken again next time: no change that needs saving of its own.
      * One that changes what counts on it (a new disk, failing health, a
@@ -4323,6 +4498,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
      * new revision of its own: it goes with the next save. */
     int only_noted = cat->copies_noted_at && cat->changes == cat->copies_noted_at && cat->saved_changes != cat->changes;
     if (pass_other_line(cat, media_id)) only_noted = 0;
+    if (!only_noted) space_ahead(cat, media_id);
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
     /* A database damaged inside is not put on a drive: the copies there
      * stay the last good ones, to recover from. */
@@ -4383,6 +4559,13 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     /* What BRODALF's own files now take there, kept with the record of
      * the copy, for when the drive is not plugged in. */
     note_own(cat, media_id);
+    /* Read again now that they are there: a reading, no change that needs a
+     * save of its own (critique 0.26.0, 79). */
+    int as_saved = cat->changes == cat->saved_changes || (cat->copies_noted_at && cat->changes == cat->copies_noted_at);
+    int64_t before = cat->changes;
+    bd_media_space_again(cat, media_id, 0);
+    if (as_saved) cat->copies_noted_at = cat->changes;
+    bd_catalog_noted(cat, before);
     /* Kept now, so it is there when the database is closed with nothing
      * else to save; it is no change of its own (see only_noted above). */
     bd_media_record_catalog_copies(cat);

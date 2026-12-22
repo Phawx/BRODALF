@@ -221,6 +221,9 @@ long bd_source_read(bd_source *k, void *buf, size_t cap);
 extern int64_t bd_test_free_bytes;
 /* Tests only: a drive test writes test files of this many bytes (0: 1 GiB). */
 extern int64_t bd_test_drive_test_file_bytes;
+/* Tests: folders take no room on a drive (the made-up disks of tests/hw_hook.c
+ * count files alone). */
+extern int bd_test_folders_free;
 /* Tests only: one more folder whose folders bd_media_find_any looks in,
  * as it looks in /mnt (POSIX). */
 extern const char *bd_test_mounts;
@@ -330,6 +333,11 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
  * letter) has another: 0, or -1 if it cannot be told. For tests,
  * bd_test_volume_key stands in for it when set. */
 int bd_drive_volume_key(const char *root, char *out, size_t cap);
+/* What tells one plugging in of the disk under root from the next: another
+ * text once it was unplugged and plugged in again. 0, or -1 when the
+ * system does not tell (Windows). bd_test_plugged_key: tests answer. */
+int bd_drive_plugged_key(const char *root, char *out, size_t cap);
+extern int (*bd_test_plugged_key)(const char *root, char *out, size_t cap);
 extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);
 /* Forget the disks of the backup roots read while the catalog was open. */
 void bd_scan_forget_disks(bd_catalog *cat);
@@ -776,6 +784,14 @@ int bd_exec(bd_catalog *cat, const char *sql);
 /* Record a drive's space (media.total_bytes/free_bytes) and log it in
  * space_log with what was happening ("plugged in", "before backup"...). */
 void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64_t free_bytes, const char *event);
+/* Read the space of a connected drive again and put it in place of what
+ * was last recorded: after BRODALF wrote or removed files of its own there,
+ * so that an unplugged drive is not weighed by an old figure (critique
+ * 0.26.0, 30, 79). less: what is about to be written there, taken off. */
+void bd_media_space_again(bd_catalog *cat, int64_t media_id, int64_t less);
+/* The size of BRODALF's programs that are not in the drive's BRODALF folder
+ * (top) yet, which the next copy of the database takes along. */
+int64_t bd_app_bytes_to_come(const char *top);
 
 /* The jobs table, which drive status reads: a row when a job starts,
  * filled in when it ends ("done", "partial", "stopped", "failed"). While a

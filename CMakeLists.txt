@@ -204,6 +204,12 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_read_back PRIVATE brodalf_core)
     target_include_directories(test_read_back PRIVATE src)
     add_test(NAME read_back COMMAND test_read_back)
+    # Helper c of the 0.26.0 critique: drive tests cut short, and a disk that
+    # says nothing of itself (3, 76).
+    add_executable(test_fixes_026c tests/test_fixes_026c.c)
+    target_link_libraries(test_fixes_026c PRIVATE brodalf_core)
+    target_include_directories(test_fixes_026c PRIVATE src)
+    add_test(NAME fixes_026c COMMAND test_fixes_026c)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -549,6 +555,12 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d
                              --fixture=$<TARGET_FILE:cli_fixture>
                              --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
+            # Helper c of the 0.26.0 critique's fixes: the drive test, which
+            # disk a drive is, hints and wording (3, 28, 30, 31, 35, 36,
+            # 39-41, 43-47, 53, 77, 79, and 26 and 31 of 0.25.0).
+            add_test(NAME cli_fixes_026c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026c.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026c)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -592,6 +604,10 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the critique of 0.25.0, helper b.
             add_test(NAME gui_text_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025b.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper c of the 0.26.0 critique's
+            # fixes (3, 28, 29, 36, 47, 77, 84, and W5 of 0.25.0).
+            add_test(NAME gui_text_026c
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026c.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper l1 of the 0.25.0 critique's low
             # findings (37, 53).
             add_test(NAME gui_text_025l1

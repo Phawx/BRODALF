@@ -30,6 +30,7 @@
 int64_t bd_test_free_bytes = -1;
 int64_t bd_test_save_every_ms = 0;
 int64_t bd_test_cluster_bytes = 0;
+int bd_test_folders_free = 0;
 
 /* How often a long backup saves the catalog between batches. */
 #define SAVE_EVERY_MS (5 * 60 * 1000)
@@ -95,6 +96,118 @@ typedef struct {
     int efs;            /* Windows encrypts it (EFS) */
     int64_t data_bytes; /* it has holes: the bytes that are data; -1 none */
 } backup_item;
+
+/* The folders a backup makes on a drive: each new one takes an allocation
+ * unit of its own there, which many small files in many folders add up to
+ * (critique 0.25.0, 26). known holds the ids of the folders that are there,
+ * or made by now. */
+typedef struct {
+    int64_t media_id, unit; /* unit 0: not counted */
+    int64_t *known;         /* open addressing, 0 empty */
+    size_t n, cap;
+    sqlite3_stmt *up, *there;
+} drive_folders;
+
+static size_t folder_slot(const drive_folders *f, int64_t id)
+{
+    size_t i = (size_t)(((uint64_t)id * 0x9E3779B97F4A7C15ull) >> 20) & (f->cap - 1);
+    while (f->known[i] && f->known[i] != id) i = (i + 1) & (f->cap - 1);
+    return i;
+}
+
+static int folder_known(const drive_folders *f, int64_t id)
+{
+    return f->cap && f->known[folder_slot(f, id)] == id;
+}
+
+static void folder_add(drive_folders *f, int64_t id)
+{
+    if (f->n * 2 >= f->cap) {
+        drive_folders g = *f;
+        g.cap = f->cap ? f->cap * 2 : 1024;
+        if (!(g.known = calloc(g.cap, sizeof(*g.known)))) return;
+        for (size_t i = 0; i < f->cap; i++)
+            if (f->known[i]) g.known[folder_slot(&g, f->known[i])] = f->known[i];
+        free(f->known);
+        *f = g;
+    }
+    size_t i = folder_slot(f, id);
+    if (!f->known[i]) {
+        f->known[i] = id;
+        f->n++;
+    }
+}
+
+/* unit: the drive's allocation unit. Where names are hidden, copies go to
+ * folders of their own, few and soon all there: not counted. */
+static void folders_begin(bd_catalog *cat, drive_folders *f, int64_t media_id, int64_t unit)
+{
+    memset(f, 0, sizeof(*f));
+    f->media_id = media_id;
+    if (unit <= 1 || bd_test_folders_free || bd_media_hides_names(cat, media_id, NULL)) return;
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+    int none = dir && !bd_fs_folders_take_room(dir);
+    free(dir);
+    free(root);
+    if (none) return;
+    if (sqlite3_prepare_v2(cat->db, "SELECT p.id, p.parent_id FROM nodes n JOIN nodes p ON p.id=n.parent_id WHERE n.id=?1", -1, &f->up,
+                           NULL) != SQLITE_OK ||
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT 1 FROM nodes p JOIN nodes n ON n.source_id=p.source_id AND n.parent_id=p.id"
+                           " JOIN versions v ON v.node_id=n.id JOIN copies c ON c.version_id=v.id"
+                           " WHERE p.id=?1 AND c.media_id=?2 AND c.state='ok' LIMIT 1",
+                           -1, &f->there, NULL) != SQLITE_OK)
+        return;
+    f->unit = unit;
+}
+
+static void folders_end(drive_folders *f)
+{
+    sqlite3_finalize(f->up);
+    sqlite3_finalize(f->there);
+    free(f->known);
+    memset(f, 0, sizeof(*f));
+}
+
+/* The room the new folders above a file's copy take on the drive; make:
+ * they are there from now on. */
+static int64_t folders_room(drive_folders *f, int64_t node_id, int make)
+{
+    if (!f->unit) return 0;
+    int64_t room = 0, id = node_id;
+    for (int depth = 0; id && depth < 4096; depth++) {
+        sqlite3_reset(f->up);
+        sqlite3_bind_int64(f->up, 1, id);
+        if (sqlite3_step(f->up) != SQLITE_ROW) break;
+        int64_t folder = sqlite3_column_int64(f->up, 0);
+        sqlite3_reset(f->up);
+        /* One that is there has those above it there too. */
+        if (folder_known(f, folder)) break;
+        sqlite3_reset(f->there);
+        sqlite3_bind_int64(f->there, 1, folder);
+        sqlite3_bind_int64(f->there, 2, f->media_id);
+        int there = sqlite3_step(f->there) == SQLITE_ROW;
+        sqlite3_reset(f->there);
+        if (there || make) folder_add(f, folder);
+        if (there) break;
+        room += f->unit;
+        id = folder;
+    }
+    return room;
+}
+
+/* The most all the folders of the roots could take there. */
+static int64_t folders_most(bd_catalog *cat, int64_t unit)
+{
+    sqlite3_stmt *q;
+    int64_t n = 0;
+    if (unit <= 1 || sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes WHERE is_dir=1 AND deleted=0", -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    if (sqlite3_step(q) == SQLITE_ROW) n = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return n * unit;
+}
 
 /* "206 MB", as BRODALF says sizes everywhere (bd_size_text). */
 static void room_text(int64_t n, char *out, size_t cap)
@@ -2023,6 +2136,7 @@ typedef struct {
     int holes;                   /* its file system keeps holes in files (not FAT32 or exFAT) */
     int too_big_said;
     int64_t cluster;     /* its allocation unit: each copy takes a whole number of them */
+    drive_folders folders; /* the folders there, and made by now */
     int no_room;         /* at the start its free space was no more than what is kept free on it: nothing fits */
     int left_cleared;    /* its half-written files from copies that stopped were looked for, as room ran short (U08) */
 } backup_dest;
@@ -2166,6 +2280,12 @@ static int64_t copy_room(const backup_dest *d, const backup_item *it, int sealed
     return copy_holes(d, it, sealed) ? it->data_bytes : copy_need(it, sealed);
 }
 
+/* With that of the folders made for it. */
+static int64_t item_room(backup_dest *d, const backup_item *it, int sealed)
+{
+    return room_taken(d, copy_room(d, it, sealed)) + (d->space_free >= 0 ? folders_room(&d->folders, it->node_id, 0) : 0);
+}
+
 enum { FITS, TOO_BIG_FOR_FS, DRIVE_FULL, OVER_LIMIT };
 
 /* The room the copies of a version found damaged or missing on a drive
@@ -2291,6 +2411,7 @@ static void dest_close(backup_dest *d)
     for (size_t i = 0; i < d->ng; i++) pending_free(&d->group[i]);
     found_free(&d->found);
     bd_copy_marks_free(&d->marks);
+    folders_end(&d->folders);
     bd_store_close(d->store);
 }
 
@@ -2475,7 +2596,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         backup_dest *d = &dests[i];
         if (!(d->store = bd_store_open(cat, d->media_id))) {
             if (n > 1) bd_fail(cat, BD_ERR_NOT_FOUND, "\"%s\" is not plugged in", d->label);
-            for (int k = 0; k < i; k++) bd_store_close(dests[k].store);
+            for (int k = 0; k < i; k++) dest_close(&dests[k]);
             free(dests);
             return BD_ERR_NOT_FOUND;
         }
@@ -2484,7 +2605,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 bd_fail(cat, BD_ERR_DRIVE_GONE, "\"%s\" is not answering or was unplugged; plug it in again", d->label);
             else
                 bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive is not answering or was unplugged; plug it in again");
-            for (int k = 0; k <= i; k++) bd_store_close(dests[k].store);
+            for (int k = 0; k <= i; k++) dest_close(&dests[k]);
             free(dests);
             return BD_ERR_DRIVE_GONE;
         }
@@ -2495,6 +2616,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         d->cluster = bd_test_cluster_bytes > 0 ? bd_test_cluster_bytes
                      : bd_test_free_bytes >= 0 || !root ? 0 : bd_fs_cluster_bytes(root);
         free(root);
+        folders_begin(cat, &d->folders, d->media_id, d->cluster);
         /* How much fits, leaving the reserve free for the catalog's copies
          * and what goes beside them (bd_media_keep_free). Unknown space
          * means no limit. */
@@ -2690,9 +2812,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             for (int k = 0; k < n && !fits_one; k++) {
                 int sealed = dests[k].encrypted || it->encrypt;
                 if (!want[k]) continue;
-                int fit = dest_fit_item(cat, &dests[k], it, copy_need(it, sealed), copy_room(&dests[k], it, sealed), NULL);
+                int fit = dest_fit_item(cat, &dests[k], it, copy_need(it, sealed), item_room(&dests[k], it, sealed), NULL);
                 if (fit == DRIVE_FULL && !dests[k].store->disk_full && room_from_leftovers(&sql, &dests[k], n, log, log_ctx))
-                    fit = dest_fit_item(cat, &dests[k], it, copy_need(it, sealed), copy_room(&dests[k], it, sealed), NULL);
+                    fit = dest_fit_item(cat, &dests[k], it, copy_need(it, sealed), item_room(&dests[k], it, sealed), NULL);
                 if (dests[k].gone) gone = 1;
                 fits_one = fit == FITS;
             }
@@ -2744,7 +2866,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                 if (!want[k]) continue;
                 backup_dest *d = &dests[k];
                 const uint8_t *key = (d->encrypted || it->encrypt) ? cat->key : NULL;
-                int64_t need = copy_need(it, key != NULL), room = copy_room(d, it, key != NULL);
+                int64_t need = copy_need(it, key != NULL), room = item_room(d, it, key != NULL);
                 int64_t was = 0;
                 int fit = dest_fit_item(cat, d, it, need, room, &was);
                 if (fit == FITS && was) d->budget += was;
@@ -2809,7 +2931,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                              * it for the database's copies (UX review 2). */
                             char fr[32], kp[32];
                             room_text(d->space_free, fr, sizeof(fr));
-                            room_text(d->reserve, kp, sizeof(kp));
+                            /* The setting, as drives and status say it, where
+                             * that alone leaves no room (critique 0.26.0, 47). */
+                            int64_t kept = d->reserve, set = d->secondary ? 0 : bd_reserve_bytes(cat);
+                            room_text(set > 0 && set < kept && d->space_free <= set ? set : kept, kp, sizeof(kp));
                             stats[k].nothing_fits = 1;
                             /* An extra place keeps no drive's reserve, only
                              * room for BRODALF's own next files there (fix
@@ -2876,7 +3001,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     changed_before = any_copy_changed(cat);
                 }
                 pending_copy *p = ps[j];
-                if (d->space_free >= 0) d->space_free -= room_taken(d, holes[j] ? it->data_bytes : p->bytes);
+                if (d->space_free >= 0)
+                    d->space_free -= room_taken(d, holes[j] ? it->data_bytes : p->bytes) + folders_room(&d->folders, it->node_id, 1);
                 if (d->budget >= 0) {
                     d->budget -= p->bytes + (p->sealed ? p->bytes / 1024 + 4096 : 0);
                     if (d->budget < 0) d->budget = 0; /* -1 is no limit */
@@ -2942,7 +3068,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     sql_end(&sql);
 
     for (int k = 0; k < n && !cancelled; k++)
-        if (!dests[k].gone && !dests[k].secondary) make_empty_folders(cat, dests[k].store, source_id, &stats[k], log, log_ctx);
+        /* Nor on a drive where nothing fits: "1 empty folder made" after a
+         * backup that copied nothing (critique 0.25.0, 31). */
+        if (!dests[k].gone && !dests[k].secondary && !(stats[k].nothing_fits && !stats[k].files_copied)) make_empty_folders(cat, dests[k].store, source_id, &stats[k], log, log_ctx);
 
     /* Older copies found gone, on the drives still there. */
     for (int k = 0; k < n; k++) {
@@ -3568,6 +3696,14 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
             out->room_bytes = room;
         }
         out->bytes_short += need > room ? need - room : 0;
+        /* The files alone fit, but with the folders made for them maybe
+         * not: weighed file by file (critique 0.25.0, 26). */
+        if (need <= room && !out->nothing_fits && out->files_to_copy > out->files_too_big && cluster > 1 &&
+            need > room - folders_most(cat, cluster)) {
+            bd_backup_fit_info fi;
+            if (bd_backup_fit(cat, media_id, out, &fi) == BD_OK && fi.files_fit < out->files_to_copy - out->files_too_big)
+                out->bytes_short = out->bytes_to_copy - fi.bytes_fit;
+        }
         if (out->bytes_short > out->bytes_to_copy) out->bytes_short = out->bytes_to_copy;
     }
     /* An extra place's limit, as the backup applies it (critique 0.21.0, 1). */
@@ -3692,6 +3828,8 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
     sqlite3_bind_text(q, 8, disk, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 9, holes_kept);
     sqlite3_bind_int(q, 10, counts);
+    drive_folders folders;
+    folders_begin(cat, &folders, media_id, room >= 0 && !none && folders_most(cat, cluster) > 0 ? cluster : 0);
     /* As the backup goes: a file that would eat into the space kept free
      * waits, and smaller ones after it are still copied. */
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -3700,16 +3838,22 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
         if (need < 0) need = 0;
         if (cluster > 1 && need > 0) need = (need + cluster - 1) / cluster * cluster;
         out->files_short += is_short;
+        int64_t nid = sqlite3_column_int64(q, 4);
+        if (!none && !big && room >= 0 && need <= room) need += folders_room(&folders, nid, 0);
         if (none || big || (room >= 0 && need > room)) {
             if (fn && fn(ctx, sqlite3_column_int64(q, 4), 0)) break;
             continue;
         }
-        if (room >= 0) room -= need;
+        if (room >= 0) {
+            room -= need;
+            folders_room(&folders, nid, 1);
+        }
         out->files_fit++;
         out->bytes_fit += size;
         out->files_short_fit += is_short;
     }
     sqlite3_finalize(q);
+    folders_end(&folders);
     return BD_OK;
 }
 

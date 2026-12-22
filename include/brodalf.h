@@ -703,6 +703,9 @@ typedef struct {
     /* Of files_back, those back with the contents of an older version, not
      * the ones they had when they were deleted (U75). */
     int64_t files_back_older;
+    /* Of files_back, those that were never deleted: a skip rule left them
+     * out, and no longer does (critique 0.26.0, 47). */
+    int64_t files_back_left_out;
     /* Files new to the catalog whose contents BRODALF already has a good
      * copy of, as another file (a copy restored with Keep both, say): not
      * in files_new either. Each still gets a copy of its own under its own
@@ -1176,6 +1179,14 @@ typedef struct {
     int write_failed;       /* write: the drive refused the data: the test failed */
     int passed;             /* read: every byte came back as written */
     int64_t files_left;     /* test files that could not be removed afterwards */
+    int64_t bytes_meant;    /* read: what the test meant to write; more than bytes_planned (what it wrote)
+                               when it was cut short */
+    int same_plug;          /* read: the drive was not unplugged since the test data was written, so what it
+                               kept in its own memory may have answered; 0 also when the system does not
+                               tell (Windows) */
+    int cut_short;          /* read: all that was written read back right, but the test was cut short (the
+                               drive went away or was full before its time): not a pass, nothing is
+                               recorded, an earlier result stays and the drive should be tested again */
     int data_gone;          /* read: the test data is gone from the drive (its folder or every file), or
                                none was recorded as written: nothing was read back, the test is
                                forgotten (BD_ERR_NOT_FOUND) and the drive can be tested again */
@@ -1187,6 +1198,8 @@ typedef struct {
     int64_t written_ms;     /* the test data waiting: when it was written; 0 none */
     int64_t bytes_written;  /* how much of it there is */
     int64_t free_bytes;     /* the drive's free space before it was written */
+    int64_t bytes_meant;    /* how much the test was to write: more than bytes_written when it was cut short,
+                               and then reading it back can fail the drive but not pass it */
     /* The last test read back (state PASSED or FAILED, or failed): */
     int64_t tested_ms;      /* 0 never */
     int64_t bytes_tested;   /* test data it wrote */
@@ -1196,6 +1209,7 @@ typedef struct {
     int unreadable;         /* after it was plugged in again the test data could not be read at all
                                (bd_drive_test_unreadable) */
     int64_t files_on_drive; /* BRODALF's test files on the drive now; 0 when it is not plugged in */
+    int64_t bytes_on_drive; /* and the room they take */
 } bd_drive_test_info;
 
 /* Step one, on a connected drive: write the test data. Test files left
@@ -1207,6 +1221,8 @@ typedef struct {
  * BD_ERR_DRIVE_GONE if the drive goes during it: what is on it stays, to
  * be read back or removed. Then the drive waits to be read back
  * (BD_DRIVE_TEST_WAITING), and nothing is backed up to it until then.
+ * What it meant to write is kept with it: a test cut short, by a full
+ * drive or one that went, can fail the drive but not pass it.
  * The catalog is saved before the first test file is written and once
  * they all are, so a power cut never leaves a saved catalog that reads
  * this test's data with another test's seed. */
@@ -1224,7 +1240,9 @@ bd_status bd_drive_test_room(bd_catalog *cat, int64_t media_id, int64_t *bytes);
  * during the write), or none was recorded as written, there is nothing to
  * read back: BD_ERR_NOT_FOUND with data_gone set, the test is forgotten
  * (the drive is as before it, an earlier result stays) and the person can
- * test the drive again. Stopped, or the drive goes: nothing is recorded,
+ * test the drive again. The same when the test was cut short and what
+ * there is reads back right (cut_short, BD_OK): the part never written may
+ * hold the fault. Stopped, or the drive goes: nothing is recorded,
  * the test data stays, to be read back again. */
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back
@@ -1750,7 +1768,9 @@ int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_cop
 /* Whether the drive's ID turned up where it should not, as when a drive is
  * cloned to another disk: 1 on two disks at once (*root where it is now,
  * *other_root the other; free them), 2 on a disk with another serial
- * number than last time, 0 neither. Until bd_media_check reads every copy
+ * number than last time, 3 it is an older copy of itself (the files copied
+ * last are not on it, its newest copy of the database is from before
+ * them), 0 neither. Until bd_media_check reads every copy
  * on it, its copies do not count (bd_media_info.uncounted 3). */
 int bd_media_suspect(bd_catalog *cat, int64_t media_id, char **root, char **other_root);
 
@@ -2391,7 +2411,8 @@ typedef struct {
      * root's files do not count, those of other roots do (same_disk_roots);
      * 2 its health data says
      * the disk is failing; 3 its ID turned up on another disk too, as when
-     * it is cloned (bd_media_suspect), until a check of every copy on it;
+     * it is cloned, or it is an older copy of itself (bd_media_suspect),
+     * until a check of every copy on it;
      * 4 it failed a drive test: it holds less than it says (bd_drive_test_read).
      * 0 they count. As last read: a drive's disk when it was last plugged
      * in, a root's disk at the last scan that found the root (kept in the
@@ -2708,8 +2729,11 @@ typedef struct {
     int64_t write_refused_ms;
     /* Of copies_bad: the copies marked missing when the drive was set up
      * again as wiped (bd_media_erased), and not checked since; the next
-     * backup puts those files on it again. */
+     * backup puts those files on it again, but for copies_wiped_old of
+     * them: older versions and deleted files, which no backup writes again
+     * (critique 0.26.0, 77). */
     int64_t copies_wiped;
+    int64_t copies_wiped_old;
     int64_t wiped_ms;           /* when it was last set up again as wiped; 0 never. last_check_ms
                                    counts only checks since then */
     /* Of copies_bad, not of copies_wiped: copies of older versions or of
@@ -3010,6 +3034,22 @@ typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);
  * on a RAM disk and the files of roots a backup leaves out
  * (bd_risk_roots_away). */
 bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx);
+
+/* The drives that would help files short of the goal but for one step the
+ * person can take: read back the test data that waits on it (no backup goes
+ * to it until then), or, with needs_check, check it (its ID turned up on
+ * another disk too, so its copies do not count until then). files: how many
+ * of them it would help, room not weighed. Most helpful first (critique
+ * 0.26.0, 28). */
+typedef struct {
+    int64_t media_id;
+    const char *label;
+    int connected;
+    int needs_check; /* 0: its test data waits to be read back */
+    int64_t files;
+} bd_risk_held;
+typedef int (*bd_risk_held_fn)(void *ctx, const bd_risk_held *info);
+bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx);
 
 /* The files short of the goal that drives cannot help as things are, for
  * need (critique 0.23.0, U110): files_no_drive no drive of yours could give

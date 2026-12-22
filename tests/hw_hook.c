@@ -129,7 +129,7 @@ static int64_t held_under(const char *path)
     struct stat st;
     if (lstat(path, &st) != 0) return 0;
     if (!S_ISDIR(st.st_mode)) return (int64_t)st.st_blocks * 512;
-    int64_t sum = 0;
+    int64_t sum = getenv("BRODALF_TEST_FOLDER_ROOM") ? (int64_t)st.st_blocks * 512 : 0; /* the folder's own */
     DIR *d = opendir(path);
     if (!d) return 0;
     struct dirent *e;
@@ -210,10 +210,24 @@ static int listed_volume(const char *path, char **top, int *detachable)
     return 0;
 }
 
+/* BRODALF_TEST_PLUGGED=text: which plugging in this is, for every drive;
+ * unset, the system does not tell. */
+static int listed_plug(const char *root, char *out, size_t cap)
+{
+    (void)root;
+    const char *key = getenv("BRODALF_TEST_PLUGGED");
+    snprintf(out, cap, "%s", key ? key : "");
+    return key && *key ? 0 : -1;
+}
+
 __attribute__((constructor)) static void set_hw_hook(void)
 {
+    bd_test_plugged_key = listed_plug;
     bd_test_volume_top = listed_volume;
     bd_test_disk_space = listed_space;
+    /* BRODALF_TEST_FOLDER_ROOM=1: folders take room on a small disk too, as
+     * on a real one. */
+    bd_test_folders_free = getenv("BRODALF_TEST_SPACE") && !getenv("BRODALF_TEST_FOLDER_ROOM");
     bd_test_hw_read = listed_hw;
     const char *mounts = getenv("BRODALF_TEST_MOUNTS");
     if (mounts && *mounts) bd_test_mounts = mounts;

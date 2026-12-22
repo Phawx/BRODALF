@@ -844,6 +844,26 @@ static void walk_quiet(void *ctx, const char *path, const char *message)
     (void)message;
 }
 
+int64_t bd_app_bytes_to_come(const char *top)
+{
+    int64_t bytes = 0;
+    char *dir = app_dir();
+    for (size_t i = 0; dir && i < N_APP_NAMES; i++) {
+        char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
+        char *from = exe ? bd_path_join(dir, exe) : NULL;
+        char *name = app_name_on_drive(i);
+        char *to = name && top ? bd_path_join(top, name) : NULL;
+        bd_stat_t st, there;
+        if (from && bd_stat(from, &st) == 0 && st.is_file && !(to && bd_stat(to, &there) == 0)) bytes += st.size;
+        free(exe);
+        free(from);
+        free(name);
+        free(to);
+    }
+    free(dir);
+    return bytes;
+}
+
 int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
 {
     int64_t keep = bd_reserve_bytes(cat);
@@ -881,20 +901,7 @@ int64_t bd_media_keep_free(bd_catalog *cat, int64_t media_id)
     char *root = bd_connected_root(cat, media_id);
     char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
     /* BRODALF itself, when this version is not on the drive yet. */
-    char *dir = app_dir();
-    for (size_t i = 0; dir && i < N_APP_NAMES; i++) {
-        char *exe = bd_sprintf("%s" EXE_SUFFIX, APP_NAMES[i]);
-        char *from = exe ? bd_path_join(dir, exe) : NULL;
-        char *name = app_name_on_drive(i);
-        char *to = name && top ? bd_path_join(top, name) : NULL;
-        bd_stat_t st, there;
-        if (from && bd_stat(from, &st) == 0 && st.is_file && !(to && bd_stat(to, &there) == 0)) keep += st.size;
-        free(exe);
-        free(from);
-        free(name);
-        free(to);
-    }
-    free(dir);
+    keep += bd_app_bytes_to_come(top);
     /* Other databases backed up to the same drive: each puts a new copy of
      * itself there at its next backup, about as big as its newest one. */
     if (top) {

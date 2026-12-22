@@ -510,9 +510,9 @@ as `name.v2.ext`, `name.v3.ext` and so on. Each copy is written under a
 temporary name, checked against its checksum, flushed to the drive, and only
 then given its real name, so a cut-off copy never looks like a real
 one. A file whose checksum has not changed is never copied again, whatever
-its date. Empty folders in a backup root are made on the drive too, so a
-folder copied back off it by hand has them; one gone from the PC stays on
-the drive. Drives that hide names and extra places get none: a restore
+its date. Empty folders in a backup root are made on the drive too (not by a
+backup where no file fitted), so a folder copied back off it by hand has
+them; one gone from the PC stays on the drive. Drives that hide names and extra places get none: a restore
 with BRODALF makes them from the database.
 
 So a backup root's folder on a drive holds the first copy made of each
@@ -774,7 +774,12 @@ BitLocker: unlock it in Explorer", watches for the unlock while that
 message is up (and when you come back to BRODALF after closing it), and
 then reads the drive as if just plugged in. The command line says the same
 and does nothing with it (exit code 4), and no copy on it is marked missing.
-Drive names are kept unique.
+Drive names are kept unique, and cannot be empty or hold a line break or
+another control character.
+A drive on which the files copied last are missing, while the newest copy of
+the database on it is from before them, is an older copy of itself (a clone,
+or an older image put back): its copies stop counting until a check has read
+every one of them.
 After a wiped drive is set up again, its next backup writes each file's
 current version at its own plain path again; an older version whose copy
 went with the wipe is listed at its `.versions` name, still missing.
@@ -808,6 +813,11 @@ back, nothing is backed up to the drive. A drive that fails (it refuses the
 test data, reads it back wrong, or no longer shows up as itself once
 plugged in again) is marked **Failed the drive test**: its copies stop
 counting and nothing more is backed up to it, until it passes a new test.
+A test whose writing was cut short (the drive went away, or was full well
+before its free space said) can fail a drive but not pass it: what is there
+is read back, BRODALF says how much of the planned size that was, and an
+earlier result stays until a full test. On Linux the command line also says
+when the drive was not unplugged between the two steps.
 On a drive that holds less than it says, the test data can overwrite what
 was on it already, so test a drive before you rely on it.
 
@@ -928,7 +938,8 @@ even one still at its old path in the new folder. Every backup, `need`,
 until then; `scan --gone` is not the way on here, since its files are not
 gone. A file that is newly left out is still in its folder, so the
 scan says it is now left out by a skip rule, not that it was deleted; it
-shows among the deleted files, with its copies, for you to keep or forget,
+shows among the deleted files, with its copies, for you to keep or forget
+(once the rule is gone, the scan says it is no longer left out),
 and `deleted` names the command that shows the rule (`skip --root NAME` for
 a root's own list); drive details count such files apart from deleted ones.
 `skip --add` can be given more than once, and a line that would leave
@@ -1207,7 +1218,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed or no room was left while the others were backed up and files are still short of the copies you want, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

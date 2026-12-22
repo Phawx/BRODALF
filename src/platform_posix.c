@@ -995,6 +995,15 @@ int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
     return 0;
 }
 
+int bd_fs_folders_take_room(const char *dir)
+{
+    struct stat st;
+    char *p = dup_native(dir);
+    int rc = p ? stat(p, &st) : -1;
+    free(p);
+    return rc != 0 || st.st_blocks > 0;
+}
+
 int64_t bd_fs_cluster_bytes(const char *path)
 {
     struct statvfs sv;

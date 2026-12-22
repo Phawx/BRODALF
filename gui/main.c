@@ -3697,7 +3697,7 @@ typedef struct {
     int64_t files_read_back, bytes_read_back; /* of the done: read back from their drives */
     int nseg;
     hd_seg seg[16];
-    wchar_t tip[600];
+    wchar_t tip[900];
 } hd_bar;
 static void bar_info(const hd_bar *b, wchar_t *info, size_t cap);
 static hd_bar g_hbars[MAX_SET_BARS];
@@ -14053,11 +14053,16 @@ typedef struct { int old_key, skip_unknown; int64_t copies, unknown; wtext list;
 static int earlier_cb(void *ctx, const bd_media_info *m)
 {
     earlier_ctx *e = ctx;
-    if (m->lost_ms) return 0;
     bd_media_own o;
     if (bd_media_own_get(g_cat, m->media_id, &o) != BD_OK) return 0;
-    wchar_t *l = widen(m->label);
-    const wchar_t *name = l ? l : L"";
+    wchar_t *l = widen(m->label), name[600];
+    /* A drive marked lost or broken too, with what was last counted: a
+     * lost one is the usual reason for a new passphrase (critique 0.26.0,
+     * 16). */
+    if (m->lost_ms)
+        swprintf(name, 600, L"%ls %ls", l ? l : L"",
+                 strcmp(m->lost_why ? m->lost_why : "", "broken") == 0 ? T(L"(marked broken)") : T(L"(marked lost)"));
+    else swprintf(name, 600, L"%ls", l ? l : L"");
     if (o.measured_ms == 0 && !o.live) {
         /* Last backed up by 0.21.0 or older: its copies were never counted. */
         bd_media_status st;
@@ -25367,18 +25372,19 @@ static int enc_row_cb(void *ctx, const bd_mark_info *m)
  * encrypted: "Red (3), Dropbox (1)" (critique 0.25.0, 29). */
 typedef struct { wchar_t text[600]; int n; } plain_on_text;
 
-static int plain_on_cb(void *ctx, const char *label, int extra_place, int64_t copies)
+static int plain_on_cb(void *ctx, const bd_plain_on *on)
 {
-    (void)extra_place;
     plain_on_text *p = ctx;
     size_t len = wcslen(p->text);
-    wchar_t *w = widen(label ? label : "");
+    wchar_t *w = widen(on->label ? on->label : "");
     if (p->n == 8) {
         free(w);
         swprintf(p->text + len, COUNT_OF(p->text) - len, L", ...");
         return 1;
     }
-    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls (%lld)", p->n++ ? L", " : L"", w ? w : L"", (long long)copies);
+    swprintf(p->text + len, COUNT_OF(p->text) - len, L"%ls%ls (%lld%ls%ls)", p->n++ ? L", " : L"", w ? w : L"",
+             (long long)on->copies, on->lost_why ? L", " : L"",
+             !on->lost_why ? L"" : strcmp(on->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost"));
     free(w);
     return 0;
 }
@@ -25520,6 +25526,9 @@ static void fill_encrypt(void)
                          L"%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF "
                          L"never overwrites or deletes anything on a drive."),
                  (long long)es.plain_copies);
+            /* Of every version, and of deleted files (critique 0.26.0, 15). */
+            if (es.plain_older)
+                wadd(&lb, L" %ls", T(L"Copies of earlier versions and of deleted files are counted too."));
             plain_on_text po;
             memset(&po, 0, sizeof(po));
             bd_encrypt_plain_media(g_cat, plain_on_cb, &po);
@@ -27227,102 +27236,21 @@ static void card_tip(hd_card *c, const drive_snap *d, const drive_fig *g)
                                                : T(L"Click to see it on Local backups. Right-click for what you can do with it."));
 }
 
-/* The pieces of the full-copy bars: which drive each piece is. The
- * database ranks a file's copies read back first, so after a check of one
- * drive its copies come first and the bars swap drives (critique 0.21.0,
- * 10). Here each drive keeps a bar of its own: a drive that holds every
- * file fills a bar alone, in the order the drives were set up; then the
- * others, in that order, fill what is left of the bars, one bar after
- * another. A drive's pieces are as many files as it holds copies of; the
- * part not read back yet is its own. */
+/* The pieces of the full-copy bars: which drive each piece is, and how
+ * many of its copies are not read back yet, as the engine gives them, and
+ * the command line with it (bd_backup_set_drives; critique 0.26.0, 17). A
+ * drive that holds every file keeps a bar of its own. */
 static void header_bar_pieces(int n)
 {
-    hd_seg dv[96]; /* each drive: its copies (files) and those not read back */
-    int nd = 0;
     for (int k = 0; k < g_figs->nsd; k++) {
         const bd_set_drive *sd = &g_figs->sd[k];
-        if (sd->files <= 0) continue;
-        int at = 0;
-        while (at < nd && dv[at].media_id != sd->media_id) at++;
-        if (at == nd) {
-            if (nd == 96) continue;
-            dv[nd].media_id = sd->media_id;
-            dv[nd].files = dv[nd].unread = 0;
-            nd++;
-        }
-        dv[at].files += sd->files;
-        dv[at].unread += sd->files_unread;
-    }
-    int64_t live = n > 0 ? g_figs->sets[0].files_total : 0;
-    /* Whole copies first, then the drive that holds most, then by drive
-     * (the oldest drive first): the first bar, the files with a copy at
-     * all, is then named for the drive that holds most of them, never for
-     * one that holds fewer (critique 0.23.0, U175). A sort that keeps the
-     * order of equals. */
-    for (int a = 1; a < nd; a++)
-        for (int b = a; b > 0; b--) {
-            int whole_b = live > 0 && dv[b].files >= live, whole_a = live > 0 && dv[b - 1].files >= live;
-            if (whole_b > whole_a ||
-                (whole_b == whole_a && (dv[b].files > dv[b - 1].files ||
-                                        (dv[b].files == dv[b - 1].files && dv[b].media_id < dv[b - 1].media_id)))) {
-                hd_seg t = dv[b];
-                dv[b] = dv[b - 1];
-                dv[b - 1] = t;
-            } else
-                break;
-        }
-    int bar = 0;
-    int64_t room = n > 0 ? g_hbars[0].files_done : 0;
-    for (int i = 0; i < nd; i++) {
-        int64_t left = dv[i].files, uleft = dv[i].unread;
-        while (left > 0 && bar < n) {
-            if (room <= 0) {
-                if (++bar < n) room = g_hbars[bar].files_done;
-                continue;
-            }
-            int64_t take = left < room ? left : room;
-            int64_t un = take == left ? uleft : uleft * take / left;
-            hd_bar *b = &g_hbars[bar];
-            if (b->nseg < 16) {
-                b->seg[b->nseg].media_id = dv[i].media_id;
-                b->seg[b->nseg].files = take;
-                b->seg[b->nseg].unread = un;
-                b->nseg++;
-            }
-            room -= take;
-            left -= take;
-            uleft -= un;
-        }
-    }
-    /* What is not read back yet stays as the database counts it, read-back
-     * copies first, as the command line says it (critique 0.25.0, W17):
-     * the hatched part of each bar is shared out over its pieces, most to
-     * the drives with most copies not read back. */
-    for (int i = 0; i < n; i++) {
-        hd_bar *b = &g_hbars[i];
-        int64_t want = b->files_done - b->files_read_back, have = 0, weight = 0;
-        if (want < 0) want = 0;
-        for (int k = 0; k < b->nseg; k++) {
-            have += b->seg[k].files;
-            weight += b->seg[k].unread;
-        }
-        if (want > have) want = have;
-        int64_t left = want;
-        for (int k = 0; k < b->nseg; k++) {
-            hd_seg *g = &b->seg[k];
-            int64_t un = weight > 0 ? (int64_t)((double)want * (double)g->unread / (double)weight)
-                                    : (have > 0 ? (int64_t)((double)want * (double)g->files / (double)have) : 0);
-            if (un > g->files) un = g->files;
-            if (un > left) un = left;
-            g->unread = un;
-            left -= un;
-        }
-        /* What rounding left over, where there is room for it. */
-        for (int k = 0; k < b->nseg && left > 0; k++) {
-            int64_t room = b->seg[k].files - b->seg[k].unread, add = room < left ? room : left;
-            b->seg[k].unread += add;
-            left -= add;
-        }
+        if (sd->set < 1 || sd->set > n || sd->files <= 0) continue;
+        hd_bar *b = &g_hbars[sd->set - 1];
+        if (b->nseg == 16) continue;
+        b->seg[b->nseg].media_id = sd->media_id;
+        b->seg[b->nseg].files = sd->files;
+        b->seg[b->nseg].unread = sd->files_unread;
+        b->nseg++;
     }
 }
 
@@ -27362,17 +27290,17 @@ static void header_bars_refresh(void)
             free(w);
         }
         if (b->nseg > 1)
-            swprintf(b->tip, 600, T(L"Full copy %d: one copy of each file, spread over more than one drive (%ls). Each piece of the "
+            swprintf(b->tip, 900, T(L"Full copy %d: one copy of each file, spread over more than one drive (%ls). Each piece of the "
                                     L"bar is one drive."),
                      b->set, on);
         else if (b->nseg == 1)
-            swprintf(b->tip, 600, T(L"Full copy %d: one copy of each file, all on one drive (%ls)."), b->set, on);
+            swprintf(b->tip, 900, T(L"Full copy %d: one copy of each file, all on one drive (%ls)."), b->set, on);
         if (b->bytes_read_back < 0) {
             /* Sizes only where they are the copies' own (U175). */
-            tip_line(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file.", L"Read back from the drive: %lld files."),
+            tip_line(b->tip, 900, TN(b->files_read_back, L"Read back from the drive: %lld file.", L"Read back from the drive: %lld files."),
                      (long long)b->files_read_back);
             if (b->files_done > b->files_read_back)
-                tip_line(b->tip, 600,
+                tip_line(b->tip, 900,
                          TN(b->files_done - b->files_read_back,
                             L"Written, not read back yet (the hatched part of the bar): %lld file. Check drive... reads it back from the drive.",
                             L"Written, not read back yet (the hatched part of the bar): %lld files. Check drive... reads them back from the "
@@ -27382,11 +27310,11 @@ static void header_bars_refresh(void)
         }
         format_bytes(b->bytes_read_back, a, 64);
         format_bytes(b->bytes_done - b->bytes_read_back, t, 64);
-        tip_line(b->tip, 600, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
+        tip_line(b->tip, 900, TN(b->files_read_back, L"Read back from the drive: %lld file (%ls).",
                                  L"Read back from the drive: %lld files (%ls)."),
                  (long long)b->files_read_back, a);
         if (b->files_done > b->files_read_back) {
-            tip_line(b->tip, 600,
+            tip_line(b->tip, 900,
                      TN(b->files_done - b->files_read_back,
                         L"Written, not read back yet (the hatched part of the bar): %lld file (%ls). Its checksum was right as it was written; "
                         L"Check drive... reads it back from the drive, best after the drive was unplugged and plugged in again.",
@@ -27394,6 +27322,21 @@ static void header_bars_refresh(void)
                         L"written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged "
                         L"in again."),
                      (long long)(b->files_done - b->files_read_back), t);
+            /* Of several drives, the ones to check (critique 0.26.0, 17). */
+            if (b->nseg > 1) {
+                wchar_t un[300] = L"";
+                for (int k = 0; k < b->nseg; k++) {
+                    if (b->seg[k].unread <= 0) continue;
+                    const char *label = "";
+                    for (int m = 0; m < g_figs->dl.n; m++)
+                        if (g_figs->dl.items[m].id == b->seg[k].media_id) label = g_figs->dl.items[m].label;
+                    wchar_t *w = widen(label);
+                    size_t len = wcslen(un);
+                    if (len < 200) swprintf(un + len, 300 - len, L"%ls%.60ls (%lld)", len ? L", " : L"", w ? w : L"", (long long)b->seg[k].unread);
+                    free(w);
+                }
+                tip_line(b->tip, 900, T(L"Not read back yet on: %ls."), un);
+            }
         }
     }
 }

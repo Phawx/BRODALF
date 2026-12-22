@@ -298,6 +298,14 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
     " AND (ek.rel_path='' OR ek.rel_path=" n ".rel_path OR substr(" n ".rel_path,1,length(ek.rel_path)+1)=ek.rel_path||'/')" \
     " AND (ek.added_ms<=" c ".written_ms OR " n ".moved_ms>=ek.added_ms)))"
 
+/* Keep knowing a plain file of a version, at path on a drive, that has no
+ * record in copies (plain_left; critique 0.26.0, 15). 0, or -1. */
+int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, const char *path);
+/* Forget those of a plugged-in drive that are gone from it (deleted by
+ * hand); left alone when the drive itself went meanwhile. */
+struct bd_store;
+void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_id);
+
 #define BD_SQL_DISK(mid) \
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
 /* How many distinct disks hold the copies c (an aggregate). */

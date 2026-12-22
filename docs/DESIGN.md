@@ -1190,11 +1190,16 @@ is plugged in.
 when every live file, as the last scan found it, has at least k good copies
 that count. A new or changed file lowers every one until it is backed up
 again. The GUI shows one bar per full copy, up to N.
-`bd_backup_set_drives` names the drives each full copy is on. It ranks a
-file's copies by disk, as the counts do: of two drives on one physical disk
-(two partitions) only one copy is ranked, the one read back, else the
-oldest drive's, so a partition whose disk already gave a file its copy is
-never named for a further full copy (critique 0.22.0, 2).
+`bd_backup_set_drives` names the drives each full copy is on, and how many
+of its copies each has not read back yet; the window's bars and `sets` both
+go by it. It takes a file's copies in one order of the drives for all
+files, the drive that holds most files first, then the oldest, so a drive
+that holds every file is a full copy of its own and a check does not move
+its name to another bar (critique 0.21.0, 10; 0.26.0, 17). Copies count by
+disk: of two drives on one physical disk (two partitions) only one copy is
+taken, the one read back, else the oldest drive's, so a partition whose
+disk already gave a file its copy is never named for a further full copy
+(critique 0.22.0, 2).
 `bd_media_info.same_disk_id` names the drive set up first on the same disk;
 the window shows a drive set up after it as "Same disk as ..." in amber,
 and `bd_media_same_disk` lets it ask before a second partition is set up.

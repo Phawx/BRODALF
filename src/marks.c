@@ -210,15 +210,47 @@ bd_status bd_list_encrypt_paths(bd_catalog *cat, bd_mark_fn fn, void *ctx)
     return mark_list(cat, "encrypt_paths", fn, ctx);
 }
 
+/* SQL: c is a good encrypted copy of version v on a drive in use: one on a
+ * drive marked lost or broken is no copy to count on (critique 0.26.0,
+ * 52). */
+#define SEALED_COPY                                                                         \
+    " c.version_id=v.id AND c.state='ok' AND c.encrypted<>0"                                 \
+    " AND NOT EXISTS(SELECT 1 FROM media lm WHERE lm.id=c.media_id AND lm.retired_ms IS NOT NULL)"
+
+/* SQL: FROM the plain files (p: mid, path, older) of files set to be
+ * encrypted, on the drives m that are not encrypted themselves: of every
+ * version, of deleted files, those whose record an encrypted copy took
+ * (plain_left), and those of files no longer tracked (forgotten_copies).
+ * A damaged one may still be read in part, so it counts. */
+#define PLAIN_ON                                                                                                      \
+    " FROM (SELECT c.media_id AS mid, c.path_on_media AS path, (n.deleted<>0 OR v.id IS NOT n.current_version_id) AS older" \
+    "   FROM nodes n CROSS JOIN versions v ON v.node_id=n.id"                                                          \
+    "   CROSS JOIN copies c ON c.version_id=v.id AND c.encrypted=0 AND c.state<>'missing'"                            \
+    "   WHERE " BD_SQL_MARKED("encrypt_paths", "n")                                                                    \
+    "  UNION ALL SELECT f.mid, f.path, f.older FROM (SELECT l.media_id AS mid, l.path_on_media AS path,"              \
+    "    (n.id IS NULL OR n.deleted<>0 OR v.id IS NOT n.current_version_id) AS older,"                                \
+    "    COALESCE(n.source_id,l.source_id) AS source_id, COALESCE(n.rel_path,l.rel_path) AS rel_path"                 \
+    "    FROM plain_left l LEFT JOIN versions v ON v.id=l.version_id LEFT JOIN nodes n ON n.id=v.node_id) f"          \
+    "   WHERE " BD_SQL_MARKED("encrypt_paths", "f")                                                                    \
+    "   AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.media_id=f.mid AND c.path_on_media=f.path)"                      \
+    "  UNION ALL SELECT f.media_id, f.path_on_media, 1 FROM forgotten_copies f"                                       \
+    "   WHERE substr(f.path_on_media,-6)<>'" BD_SEALED_SUFFIX "'"                                                      \
+    "   AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.media_id=f.media_id AND c.path_on_media=f.path_on_media)"        \
+    "   AND NOT EXISTS(SELECT 1 FROM plain_left l WHERE l.media_id=f.media_id AND l.path_on_media=f.path_on_media)"    \
+    "   AND EXISTS(SELECT 1 FROM (SELECT s.name||CASE WHEN e.rel_path='' THEN '' ELSE '/'||e.rel_path END AS top"      \
+    "     FROM encrypt_paths e JOIN sources s ON s.id=e.source_id) t WHERE f.path_on_media=t.top"                      \
+    "     OR substr(f.path_on_media,1,length(t.top)+1)=t.top||'/'"                                                     \
+    "     OR substr(f.path_on_media,1,length(t.top)+11)='.versions/'||t.top||'/')"                                      \
+    " ) p JOIN media m ON m.id=p.mid AND m.encrypted=0"
+
 bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
 {
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*), COALESCE(SUM(v.size),0),"
-                           " COALESCE(SUM((SELECT COUNT(*) FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.encrypted<>0)),0),"
-                           " COALESCE(SUM((SELECT COUNT(*) FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.encrypted=0)),0),"
-                           " COALESCE(SUM(NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.encrypted<>0)),0)"
+                           " COALESCE(SUM((SELECT COUNT(*) FROM copies c WHERE" SEALED_COPY ")),0),"
+                           " COALESCE(SUM(NOT EXISTS(SELECT 1 FROM copies c WHERE" SEALED_COPY ")),0)"
                            " FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("encrypt_paths", "n"),
                            -1, &q, NULL) != SQLITE_OK)
@@ -227,8 +259,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
         out->files = sqlite3_column_int64(q, 0);
         out->bytes = sqlite3_column_int64(q, 1);
         out->sealed_copies = sqlite3_column_int64(q, 2);
-        out->plain_copies = sqlite3_column_int64(q, 3);
-        out->files_waiting = sqlite3_column_int64(q, 4);
+        out->files_waiting = sqlite3_column_int64(q, 3);
     }
     sqlite3_finalize(q);
     /* Of those with no encrypted copy, the ones a backup leaves as they
@@ -238,7 +269,7 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
                            " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("encrypt_paths", "n")
-                           " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.encrypted<>0)"
+                           " AND NOT EXISTS(SELECT 1 FROM copies c WHERE" SEALED_COPY ")"
                            " AND EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=v.id"
                            "  AND c.state='ok' AND m.retired_ms IS NULL AND NOT " SQL_PLAIN_NOT_ENOUGH("c", "n") ")"
                            " AND NOT EXISTS(SELECT 1 FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL"
@@ -249,6 +280,16 @@ bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out)
         if (sqlite3_step(q) == SQLITE_ROW) out->files_plain_only = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
     }
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(p.older),0), COALESCE(SUM(m.retired_ms IS NOT NULL),0)" PLAIN_ON,
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count the plain copies");
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->plain_copies = sqlite3_column_int64(q, 0);
+        out->plain_older = sqlite3_column_int64(q, 1);
+        out->plain_lost = sqlite3_column_int64(q, 2);
+    }
+    sqlite3_finalize(q);
     if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM media WHERE encrypted<>0 AND retired_ms IS NULL", -1, &q, NULL) == SQLITE_OK) {
         if (sqlite3_step(q) == SQLITE_ROW) out->drives_encrypted = sqlite3_column_int64(q, 0);
         sqlite3_finalize(q);
@@ -261,17 +302,76 @@ bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *c
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT m.label, m.secondary<>0, COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
-                           " JOIN copies c ON c.version_id=v.id AND c.state='ok' AND c.encrypted=0"
-                           " JOIN media m ON m.id=c.media_id AND m.encrypted=0 AND m.retired_ms IS NULL"
-                           " WHERE" LIVE_FILES " AND " BD_SQL_MARKED("encrypt_paths", "n")
-                           " GROUP BY m.id ORDER BY m.secondary, m.label COLLATE NOCASE",
+                           "SELECT m.label, m.secondary<>0, COUNT(*), SUM(p.older),"
+                           " CASE WHEN m.retired_ms IS NOT NULL THEN COALESCE(m.lost_why,'lost') END" PLAIN_ON
+                           " GROUP BY m.id ORDER BY m.retired_ms IS NOT NULL, m.secondary, m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the plain copies");
-    while (sqlite3_step(q) == SQLITE_ROW)
-        if (fn(ctx, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int(q, 1), sqlite3_column_int64(q, 2)) != 0) break;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        bd_plain_on on;
+        memset(&on, 0, sizeof(on));
+        on.label = (const char *)sqlite3_column_text(q, 0);
+        on.extra_place = sqlite3_column_int(q, 1);
+        on.copies = sqlite3_column_int64(q, 2);
+        on.older = sqlite3_column_int64(q, 3);
+        on.lost_why = (const char *)sqlite3_column_text(q, 4);
+        if (fn(ctx, &on) != 0) break;
+    }
     sqlite3_finalize(q);
     return BD_OK;
+}
+
+int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, const char *path)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "INSERT OR REPLACE INTO plain_left(media_id, path_on_media, version_id, source_id, rel_path)"
+                           " SELECT ?2, ?3, v.id, n.source_id, n.rel_path FROM versions v JOIN nodes n ON n.id=v.node_id WHERE v.id=?1"
+                           " AND EXISTS(SELECT 1 FROM media m WHERE m.id=?2 AND m.encrypted=0)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, version_id);
+    sqlite3_bind_int64(q, 2, media_id);
+    sqlite3_bind_text(q, 3, path, -1, SQLITE_STATIC);
+    int rc = sqlite3_step(q) == SQLITE_DONE ? 0 : -1;
+    sqlite3_finalize(q);
+    return rc;
+}
+
+void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_id)
+{
+    static const char *const list[] = {"SELECT rowid, path_on_media FROM plain_left WHERE media_id=?",
+                                       "SELECT rowid, path_on_media FROM forgotten_copies WHERE media_id=?"};
+    static const char *const drop[] = {"DELETE FROM plain_left WHERE rowid=?", "DELETE FROM forgotten_copies WHERE rowid=?"};
+    for (int t = 0; t < 2; t++) {
+        sqlite3_stmt *q;
+        int64_t *gone = NULL;
+        size_t n = 0, cap = 0;
+        if (sqlite3_prepare_v2(cat->db, list[t], -1, &q, NULL) != SQLITE_OK) return;
+        sqlite3_bind_int64(q, 1, media_id);
+        while (sqlite3_step(q) == SQLITE_ROW) {
+            bd_remote_stat st;
+            if (store->ops->stat(store, (const char *)sqlite3_column_text(q, 1), &st) != 1) continue;
+            if (n == cap) {
+                size_t nc = cap ? cap * 2 : 64;
+                int64_t *more = realloc(gone, nc * sizeof(*more));
+                if (!more) break;
+                gone = more;
+                cap = nc;
+            }
+            gone[n++] = sqlite3_column_int64(q, 0);
+        }
+        sqlite3_finalize(q);
+        if (n && bd_media_present(cat, media_id) && sqlite3_prepare_v2(cat->db, drop[t], -1, &q, NULL) == SQLITE_OK) {
+            for (size_t i = 0; i < n; i++) {
+                sqlite3_bind_int64(q, 1, gone[i]);
+                sqlite3_step(q);
+                sqlite3_reset(q);
+            }
+            sqlite3_finalize(q);
+        }
+        free(gone);
+    }
 }
 
 bd_status bd_efs_files(bd_catalog *cat, int64_t source_id, int64_t *files, int64_t *not_sealed)

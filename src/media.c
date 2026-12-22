@@ -1736,13 +1736,15 @@ bd_status bd_media_erased(bd_catalog *cat, int64_t media_id, const char *root)
         sqlite3_finalize(u);
     }
     /* Test data that waited went with the wipe: the test is forgotten, as
-     * when its data is found gone (full pass 0.23.0, U123). */
+     * when its data is found gone (full pass 0.23.0, U123). So did the
+     * files with no record in copies. */
     {
-        char sql[256];
+        char sql[400];
         snprintf(sql, sizeof(sql),
                  "UPDATE media_test SET seed=NULL, file_bytes=NULL, written_bytes=NULL, written_ms=NULL, free_bytes=NULL"
-                 " WHERE media_id=%lld; DELETE FROM media_test WHERE media_id=%lld AND result IS NULL;",
-                 (long long)media_id, (long long)media_id);
+                 " WHERE media_id=%lld; DELETE FROM media_test WHERE media_id=%lld AND result IS NULL;"
+                 " DELETE FROM plain_left WHERE media_id=%lld; DELETE FROM forgotten_copies WHERE media_id=%lld;",
+                 (long long)media_id, (long long)media_id, (long long)media_id, (long long)media_id);
         bd_exec(cat, sql);
     }
     /* An ID file of the drive written before now is an old one from now
@@ -3380,6 +3382,7 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         int64_t dropped = bd_copy_marks_apply(cat, &marks);
         if (dropped < 0) s = bd_fail_db(cat, "record drive check");
         else if (dropped > 0) gone = 1;
+        else if (!cancelled) bd_plain_left_check(cat, store, media_id);
     }
     bd_copy_marks_free(&marks);
     if (s == BD_OK && gone) {

@@ -2493,21 +2493,33 @@ bd_status bd_list_encrypt_paths(bd_catalog *cat, bd_mark_fn fn, void *ctx);
 
 typedef struct {
     int64_t files, bytes;        /* live files set to be encrypted */
-    int64_t sealed_copies;       /* good copies of them as they are now that are encrypted */
-    int64_t plain_copies;        /* ... that are plain: written before they were set */
-    int64_t files_waiting;       /* with no encrypted copy anywhere yet */
+    int64_t sealed_copies;       /* good copies of them as they are now that are encrypted (drives marked lost or
+                                    broken left out) */
+    int64_t plain_copies;        /* plain files of theirs still on drives and extra places, written before they were set
+                                    or moved there: of every version, of deleted files, and on drives marked lost or
+                                    broken too, as last known (critique 0.26.0, 15, 16) */
+    int64_t files_waiting;       /* with no encrypted copy anywhere yet (drives marked lost or broken left out) */
     int64_t drives_encrypted;    /* drives and places set up as encrypted, in use */
     int64_t bytes_per_second;    /* how fast this PC encrypts (bd_crypto_speed) */
     int64_t files_plain_only;    /* of files_waiting, those whose copies are plain copies made before they were set:
                                     those stay, and no encrypted copy takes their place on that drive until the
                                     file changes; the rest get one at the next backup (critique 0.25.0, 29) */
+    int64_t plain_older;         /* of plain_copies, those of earlier versions and of deleted files */
+    int64_t plain_lost;          /* of plain_copies, those on drives marked lost or broken */
 } bd_encrypt_stats;
 bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out);
-/* The drives and extra places (not marked lost or broken) that hold plain
- * copies of files set to be encrypted, as they are now, readable by anyone
- * who has the drive: each once, by name, with how many (critique 0.25.0,
- * 29). Nonzero from fn stops. */
-typedef int (*bd_plain_copies_fn)(void *ctx, const char *label, int extra_place, int64_t copies);
+/* The drives and extra places that hold those plain copies, readable by
+ * anyone who has the drive: each once, by name, with how many (critique
+ * 0.25.0, 29); together plain_copies. Those marked lost or broken come
+ * last. Nonzero from fn stops. */
+typedef struct {
+    const char *label;
+    int extra_place;
+    int64_t copies;
+    int64_t older;               /* of copies, those of earlier versions and of deleted files */
+    const char *lost_why;        /* "lost" or "broken"; NULL while it is in use */
+} bd_plain_on;
+typedef int (*bd_plain_copies_fn)(void *ctx, const bd_plain_on *on);
 bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx);
 
 /* Files Windows itself encrypts (EFS), as the last scans found them: live
@@ -2709,11 +2721,12 @@ bd_status bd_target_set(bd_catalog *cat, const bd_target *target);
  * copies on drives that count. A new or changed file lowers every set until
  * it is backed up again. out gets one entry per set, up to cap; *sets gets
  * the target's copies.
- * Of the files done, files_read_back are those with at least k such copies
- * read back from their drives since they were written (a check read each
- * one and found its checksum right: bd_copy_info.read_back); the rest were
- * written, and their checksum was right as they were written, but nothing
- * has read them back from the drive yet. */
+ * Full copy k is on the drives bd_backup_set_drives names for it, and
+ * files_read_back are those of its files whose copy there was read back
+ * from the drive since it was written (a check read it and found its
+ * checksum right: bd_copy_info.read_back); the rest were written, and
+ * their checksum was right as they were written, but nothing has read them
+ * back from the drive yet. */
 typedef struct {
     int set;               /* 1, 2, ... */
     int64_t files_done;
@@ -2725,17 +2738,18 @@ typedef struct {
 } bd_set_progress;
 bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *sets);
 
-/* Which drives make up each full copy, for naming them: a file's good
- * copies on drives that count are ranked, those read back first, then by
- * drive (oldest drive first), and full copy k is on the drives that hold
- * some file's k-th copy. Copies count by disk, as in bd_backup_sets: of a
- * file's copies on two drives on one physical disk (two partitions) only
- * one is ranked (the one read back, else the oldest drive's), so a drive
- * is never named for a copy its disk already gave. So a file's k-th copy
- * is read back when it has k copies read back, as bd_backup_sets counts
- * them. out gets one entry for
- * each set and drive, ordered by set and then drive, up to cap; *n how
- * many. */
+/* Which drives make up each full copy. A file's good copies on drives that
+ * count are taken in one order of the drives, the same for all files: the
+ * drive that holds most files first, then the oldest. Full copy k is on the
+ * drives that hold some file's k-th copy in that order, so a drive that
+ * holds every file is a full copy of its own, and a check does not move it
+ * to another. Copies count by disk: of a file's copies on two drives on one
+ * physical disk (two partitions) only one is taken (the one read back, else
+ * the oldest drive's), so a drive is never named for a copy its disk
+ * already gave. The files of a set's drives add up to its files_done, and
+ * those read back to its files_read_back (bd_backup_sets). out gets one
+ * entry for each set and drive, ordered by set and then as above, up to
+ * cap; *n how many. */
 typedef struct {
     int set;          /* 1, 2, ... */
     int64_t media_id;

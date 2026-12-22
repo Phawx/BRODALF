@@ -4782,12 +4782,15 @@ static void print_own(bd_catalog *cat, const bd_media_info *m, int w)
  * passphrase leaves the encrypted copies opening with the old one, since
  * nothing on a drive is ever overwritten or removed. old_key 0: count the
  * plain copies; 1: those that open with the earlier passphrase. */
-typedef struct { bd_catalog *cat; int old_key; int64_t copies, drives, unknown; int list; } earlier_ctx;
+typedef struct { bd_catalog *cat; int old_key; int64_t copies, drives, unknown; int list; int64_t lost; } earlier_ctx;
 
 static int earlier_cb(void *ctx, const bd_media_info *m)
 {
     earlier_ctx *e = ctx;
-    if (m->lost_ms) return 0;
+    /* A drive marked lost or broken too, with what was last counted: a
+     * lost one is the usual reason for a new passphrase (critique 0.26.0,
+     * 16). */
+    const char *lost = !m->lost_ms ? "" : strcmp(m->lost_why ? m->lost_why : "", "broken") == 0 ? " (marked broken)" : " (marked lost)";
     bd_media_own o;
     if (bd_media_own_get(e->cat, m->media_id, &o) != BD_OK) return 0;
     if (o.measured_ms == 0) {
@@ -4795,8 +4798,8 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
         if (bd_media_status_get(e->cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
             e->unknown++;
             if (e->list && !g_json)
-                fprintf(msg_out(), "  %s%s: not counted yet (last backed up by an older BRODALF); plug it in and run status to count them\n",
-                        m->label, m->secondary ? " (extra place)" : "");
+                fprintf(msg_out(), "  %s%s%s: not counted yet (last backed up by an older BRODALF)%s\n", m->label,
+                        m->secondary ? " (extra place)" : "", lost, m->lost_ms ? "" : "; plug it in and run status to count them");
         }
         return 0;
     }
@@ -4804,18 +4807,21 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
     if (!n) return 0;
     e->copies += n;
     e->drives++;
+    if (m->lost_ms) e->lost++;
     if (e->list && !g_json)
-        fprintf(msg_out(), "  %s%s: %lld cop%s\n", m->label, m->secondary ? " (extra place)" : "", (long long)n, n == 1 ? "y" : "ies");
+        fprintf(msg_out(), "  %s%s%s: %lld cop%s%s\n", m->label, m->secondary ? " (extra place)" : "", lost, (long long)n,
+                n == 1 ? "y" : "ies", m->lost_ms ? ", as last counted" : "");
     return 0;
 }
 
 static void report_earlier_copies(bd_catalog *cat, int old_key)
 {
-    earlier_ctx e = {cat, old_key, 0, 0, 0, 0};
+    earlier_ctx e = {cat, old_key, 0, 0, 0, 0, 0};
     bd_list_media(cat, earlier_cb, &e);
     if (g_json) {
         j_int(old_key ? "earlier_copies_old_passphrase" : "earlier_copies_not_encrypted", e.copies);
         j_int("drives_with_earlier_copies", e.drives);
+        j_int("lost_drives_with_earlier_copies", e.lost);
         j_int("drives_not_counted", e.unknown);
         return;
     }
@@ -5634,9 +5640,27 @@ static int unread_drive_cb(void *ctx, const bd_media_info *m)
     return 0;
 }
 
+/* The drives of full copy k: named, or with unread those of them with
+ * copies not read back yet (critique 0.26.0, 17). */
+static void set_drive_names(const bd_set_drive *sd, int nsd, int set, int unread, char *out, size_t cap)
+{
+    out[0] = '\0';
+    for (int i = 0, seen = 0; i < nsd; i++) {
+        if (sd[i].set != set || (unread && !sd[i].files_unread)) continue;
+        size_t len = strlen(out);
+        if (seen == 8) {
+            snprintf(out + len, cap - len, ", ...");
+            return;
+        }
+        snprintf(out + len, cap - len, "%s\"%s\"", seen++ ? ", " : "", label_of((bd_catalog *)g_cat, sd[i].media_id));
+    }
+}
+
 static void print_sets(const bd_set_progress *sets, int n)
 {
-    int unread = 0;
+    int unread = 0, nsd = 0;
+    static bd_set_drive sd[256];
+    if (g_cat && bd_backup_set_drives((bd_catalog *)g_cat, sd, 256, &nsd) != BD_OK) nsd = 0;
     for (int i = 0; i < n; i++) {
         const bd_set_progress *p = &sets[i];
         char d[32], t[32];
@@ -5655,10 +5679,14 @@ static void print_sets(const bd_set_progress *sets, int n)
         char bar[21];
         for (int k = 0; k < 20; k++) bar[k] = k < pct_read / 5 ? '#' : k < pct / 5 ? '+' : '.';
         bar[20] = '\0';
-        printf("backup %d: [%s] %3d%%  %lld of %lld file%s, %s of %s", p->set, bar, pct, (long long)p->files_done,
-               (long long)p->files_total, PL(p->files_total), d, t);
+        char on[700], un[700];
+        set_drive_names(sd, nsd, p->set, 0, on, sizeof(on));
+        set_drive_names(sd, nsd, p->set, 1, un, sizeof(un));
+        printf("backup %d: [%s] %3d%%  %lld of %lld file%s, %s of %s%s%s", p->set, bar, pct, (long long)p->files_done,
+               (long long)p->files_total, PL(p->files_total), d, t, on[0] ? ", on " : "", on);
         if (p->files_done > p->files_read_back) {
             printf("; %lld written, not read back yet", (long long)(p->files_done - p->files_read_back));
+            if (strcmp(on, un) != 0) printf(" (on %s)", un);
             unread = 1;
         }
         putchar('\n');
@@ -7308,7 +7336,7 @@ static int64_t parse_size(const char *s)
  * encrypted-folders (critique 0.25.0, 29). */
 typedef struct { char text[1200]; int n; } plain_media_text;
 
-static int plain_media_text_cb(void *ctx, const char *label, int extra_place, int64_t copies)
+static int plain_media_text_cb(void *ctx, const bd_plain_on *on)
 {
     plain_media_text *p = ctx;
     size_t len = strlen(p->text);
@@ -7316,18 +7344,21 @@ static int plain_media_text_cb(void *ctx, const char *label, int extra_place, in
         snprintf(p->text + len, sizeof(p->text) - len, ", ...");
         return 1;
     }
-    snprintf(p->text + len, sizeof(p->text) - len, "%s%lld on %s\"%s\"", p->n++ ? ", " : "", (long long)copies,
-             extra_place ? "the extra place " : "", label ? label : "");
+    snprintf(p->text + len, sizeof(p->text) - len, "%s%lld on %s\"%s\"%s%s%s", p->n++ ? ", " : "",
+             (long long)on->copies, on->extra_place ? "the extra place " : "", on->label ? on->label : "",
+             on->lost_why ? " (marked " : "", on->lost_why ? on->lost_why : "", on->lost_why ? ", as last known)" : "");
     return 0;
 }
 
-static int plain_media_json_cb(void *ctx, const char *label, int extra_place, int64_t copies)
+static int plain_media_json_cb(void *ctx, const bd_plain_on *on)
 {
     (void)ctx;
     J_OBJ(NULL);
-    j_str("drive", label ? label : "");
-    j_bool("extra_place", extra_place);
-    j_int("copies", copies);
+    j_str("drive", on->label ? on->label : "");
+    j_bool("extra_place", on->extra_place);
+    j_int("copies", on->copies);
+    j_int("older", on->older);
+    j_str("lost", on->lost_why ? on->lost_why : "");
     J_END();
     return 0;
 }
@@ -10519,6 +10550,9 @@ static int run(int argc, char **argv)
         if (!g_json) connect_plugged_as(cat, plugged, 64, 1);
         if (bd_backup_sets(cat, sets, 16, &n) != BD_OK) return die(cat, "cannot work out the backup sets");
         if (g_json) {
+            static bd_set_drive sd[256];
+            int nsd = 0;
+            if (bd_backup_set_drives(cat, sd, 256, &nsd) != BD_OK) return die(cat, "cannot work out the backup sets");
             J_ARR(NULL);
             for (int i = 0; i < n && i < 16; i++) {
                 const bd_set_progress *p = &sets[i];
@@ -10530,6 +10564,17 @@ static int run(int argc, char **argv)
                 j_int("bytes_total", p->bytes_total);
                 j_int("files_read_back", p->files_read_back);
                 j_int("bytes_read_back", p->bytes_read_back);
+                /* Its drives, with their own copies not read back. */
+                J_ARR("drives");
+                for (int d = 0; d < nsd; d++) {
+                    if (sd[d].set != p->set) continue;
+                    J_OBJ(NULL);
+                    j_str("drive", label_of(cat, sd[d].media_id));
+                    j_int("files", sd[d].files);
+                    j_int("files_read_back", sd[d].files - sd[d].files_unread);
+                    J_END();
+                }
+                J_END_ARR();
                 J_END();
             }
             J_END_ARR();
@@ -11867,6 +11912,8 @@ static int run(int argc, char **argv)
                 j_int("bytes", es.bytes);
                 j_int("encrypted_copies", es.sealed_copies);
                 j_int("plain_copies", es.plain_copies);
+                j_int("plain_copies_older", es.plain_older);
+                j_int("plain_copies_on_lost_drives", es.plain_lost);
                 j_int("files_waiting", es.files_waiting);
                 j_int("files_only_plain", es.files_plain_only);
                 J_ARR("plain_copies_on");
@@ -11885,16 +11932,23 @@ static int run(int argc, char **argv)
                 else if (!es.files_plain_only) printf("; 0 with no encrypted copy yet");
                 printf("\n");
                 if (es.files_plain_only)
-                    printf("%s only plain copies, made before %s set: %s as they are, and no encrypted copy takes their\n"
-                           "place on those drives until the file changes\n",
+                    printf(es.files_plain_only == 1
+                               ? "%s only plain copies, made before %s set: %s as they are, and no encrypted copy takes their\n"
+                                 "place on those drives until the file changes\n"
+                               : "%s only plain copies, made before %s set: %s as they are, and no encrypted copies take their\n"
+                                 "place on those drives until the files change\n",
                            count_of(es.files_plain_only, "file has", "files have"), es.files_plain_only == 1 ? "it was" : "they were",
-                           es.files_plain_only == 1 ? "it stays" : "they stay");
+                           "they stay");
                 if (es.plain_copies) {
                     plain_media_text pm;
                     memset(&pm, 0, sizeof(pm));
                     bd_encrypt_plain_media(cat, plain_media_text_cb, &pm);
-                    printf("%s made before they were set; %s as %s, readable by anyone who has the drive%s%s\n",
+                    /* Of every version, and of deleted files: BRODALF
+                     * removes none of them (critique 0.26.0, 15). */
+                    printf("%s made before the files were set or moved there%s; %s as %s, readable by anyone who has the drive%s%s\n",
                            count_of(es.plain_copies, "plain copy was", "plain copies were"),
+                           !es.plain_older ? "" : es.plain_older < es.plain_copies ? " (earlier versions and deleted files too)"
+                           : " (of earlier versions or deleted files)",
                            es.plain_copies == 1 ? "it stays" : "they stay", es.plain_copies == 1 ? "it is" : "they are",
                            pm.text[0] ? ": " : "", pm.text);
                 }

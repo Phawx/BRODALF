@@ -300,9 +300,10 @@ roots: copy 1 is done when every file has at least one good copy, copy 2
 when every file has two, and so on up to the number of copies you want.
 Each bar has two shades: solid for copies already read back from the drive
 by a check, striped and lighter for copies written but not read back yet
-(their checksums were right as they were written). As on the command line,
-copies read back fill the first full copies first, so **Check drive** on
-any drive makes copy 1 solid before copy 2. A written copy counts
+(their checksums were right as they were written). Each bar shows the
+copies of the drives it is named for, as `sets` does on the command line:
+a drive that holds every file is a full copy of its own, and **Check
+drive** on it makes its bar solid. A written copy counts
 toward its full copy either way; pointing at a bar says how many of each
 there are, and **Check drive** turns the striped part solid.
 

@@ -295,7 +295,21 @@ static const char *SCHEMA_SQL =
     "CREATE TABLE IF NOT EXISTS forgotten_copies("
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  path_on_media TEXT NOT NULL,"
-    "  PRIMARY KEY(media_id, path_on_media));";
+    "  PRIMARY KEY(media_id, path_on_media));"
+    /* Plain files left on a drive whose place in copies another copy of the
+     * same version took: an encrypted one, when the file was moved into a
+     * folder set to be encrypted. They stay readable there, so they stay
+     * known (critique 0.26.0, 15). source_id and rel_path are where the
+     * file was in its backup root, for when the version is forgotten.
+     * Earlier versions of BRODALF do not know this table and leave it be. */
+    "CREATE TABLE IF NOT EXISTS plain_left("
+    "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
+    "  path_on_media TEXT NOT NULL,"
+    "  version_id INTEGER REFERENCES versions(id) ON DELETE SET NULL,"
+    "  source_id INTEGER REFERENCES sources(id) ON DELETE CASCADE,"
+    "  rel_path TEXT,"
+    "  PRIMARY KEY(media_id, path_on_media));"
+    "CREATE INDEX IF NOT EXISTS plain_left_version ON plain_left(version_id);";
 
 /* How many of its own saves a database remembers (save_ids). */
 #define SAVE_HISTORY 2048

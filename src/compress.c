@@ -298,6 +298,7 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
     bd_progress_end(cat);
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->failed ? "partial" : "done",
                   stats->files, stats->failed, stats->bytes);
+    if (stats->changed) bd_media_space_again(cat, media_id, 0);
     if (s == BD_OK)
         bd_logf(log, log_ctx, "%s: %lld files, %lld changed, %lld could not be", on ? "compressed" : "uncompressed",
                 (long long)stats->files, (long long)stats->changed, (long long)stats->failed);

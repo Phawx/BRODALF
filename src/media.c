@@ -190,6 +190,45 @@ void bd_media_note_space(bd_catalog *cat, int64_t media_id, int64_t total, int64
     }
 }
 
+void bd_media_space_again(bd_catalog *cat, int64_t media_id, int64_t less)
+{
+    int64_t total = 0, free_bytes = 0;
+    char *root = bd_connected_root(cat, media_id);
+    int read = root && bd_media_present(cat, media_id) && bd_disk_space(root, &total, &free_bytes) == 0;
+    free(root);
+    static const char *const sql[] = {
+        "UPDATE media SET total_bytes=?2, free_bytes=?3 WHERE id=?1",
+        "UPDATE space_log SET total_bytes=?2, free_bytes=?3 WHERE rowid=(SELECT rowid FROM space_log WHERE media_id=?1"
+        " ORDER BY at_ms DESC, rowid DESC LIMIT 1)",
+    };
+    for (int i = 0; read && i < 2; i++) {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) return;
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_bind_int64(u, 2, total);
+        sqlite3_bind_int64(u, 3, free_bytes > less ? free_bytes - less : 0);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+}
+
+/* Before the save a copy of the database is made of: the drive's free
+ * space as it is once that copy and BRODALF's program are there, so the
+ * saved figure is not too high by them (critique 0.26.0, 79). Only with a
+ * save to come anyway. */
+static void space_ahead(bd_catalog *cat, int64_t media_id)
+{
+    if (!bd_catalog_unsaved(cat)) return;
+    char *root = bd_connected_root(cat, media_id);
+    char *top = root ? bd_path_join(root, BD_MEDIA_DIR) : NULL;
+    bd_stat_t st;
+    int64_t own = cat->app_no_room ? 0 : bd_app_bytes_to_come(top);
+    if (cat->path && bd_stat(cat->path, &st) == 0) own += st.size;
+    free(top);
+    free(root);
+    bd_media_space_again(cat, media_id, own);
+}
+
 int64_t bd_media_id_for_uuid(bd_catalog *cat, const char *uuid)
 {
     sqlite3_stmt *q;
@@ -4154,6 +4193,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     /* What the copies put on the drives were is no change to save as a
      * new revision of its own: it goes with the next save. */
     int only_noted = cat->copies_noted_at && cat->changes == cat->copies_noted_at && cat->saved_changes != cat->changes;
+    if (!only_noted) space_ahead(cat, media_id);
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
     /* A database damaged inside is not put on a drive: the copies there
      * stay the last good ones, to recover from. */
@@ -4214,6 +4254,13 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     /* What BRODALF's own files now take there, kept with the record of
      * the copy, for when the drive is not plugged in. */
     note_own(cat, media_id);
+    /* Read again now that they are there: a reading, no change that needs a
+     * save of its own (critique 0.26.0, 79). */
+    int as_saved = cat->changes == cat->saved_changes || (cat->copies_noted_at && cat->changes == cat->copies_noted_at);
+    int64_t before = cat->changes;
+    bd_media_space_again(cat, media_id, 0);
+    if (as_saved) cat->copies_noted_at = cat->changes;
+    bd_catalog_noted(cat, before);
     /* Kept now, so it is there when the database is closed with nothing
      * else to save; it is no change of its own (see only_noted above). */
     bd_media_record_catalog_copies(cat);

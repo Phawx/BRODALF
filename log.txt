@@ -1,0 +1,21 @@
+
+===== exfat =====
+### exfat written through: write 3000 files 2.45s, rename them 10.21s, flush the volume 0.02s ok=1 err=0
+### exfat plain: write 3000 files 2.51s, rename them 11.09s, flush the volume 0.06s ok=1 err=0
+### exfat written through again: write 3000 files 2.46s, rename them 16.50s, flush the volume 0.04s ok=1 err=0
+### exfat plain again: write 3000 files 2.45s, rename them 4.80s, flush the volume 0.07s ok=1 err=0
+--- exfat: 61.8s
+
+===== fat32 =====
+### fat32 written through: write 3000 files 4.08s, rename them 16.73s, flush the volume 0.04s ok=1 err=0
+### fat32 plain: write 3000 files 11.10s, rename them 1.08s, flush the volume 2.90s ok=1 err=0
+### fat32 written through again: write 3000 files 9.87s, rename them 19.98s, flush the volume 0.05s ok=1 err=0
+### fat32 plain again: write 3000 files 12.92s, rename them 1.00s, flush the volume 1.13s ok=1 err=0
+--- fat32: 89.4s
+
+===== ntfs =====
+### ntfs written through: write 3000 files 0.68s, rename them 9.28s, flush the volume 0.02s ok=1 err=0
+### ntfs plain: write 3000 files 0.64s, rename them 0.34s, flush the volume 0.01s ok=1 err=0
+### ntfs written through again: write 3000 files 0.68s, rename them 9.56s, flush the volume 0.02s ok=1 err=0
+### ntfs plain again: write 3000 files 0.67s, rename them 0.29s, flush the volume 0.03s ok=1 err=0
+--- ntfs: 31.2s

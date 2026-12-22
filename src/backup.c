@@ -333,15 +333,17 @@ typedef struct {
      * (critique 0.23.0, U225). The first one's name, for when it is one. */
     int64_t revived;
     char *revived_one;
-    char db_err[1024]; /* why the database could not be read or written, when it could not */
+    char db_err[1024]; /* why the database could not be read or written, when it could not, */
+    int db_errno;      /* ... and the errno (bd_catalog.fail_errno) */
 } backup_sql;
 
 /* Keep why the database just failed, before another call to it says
  * something else. */
 static void note_db_error(backup_sql *sq)
 {
-    bd_fail_db(sq->cat, "the copies could not be recorded in the database");
+    bd_fail_db(sq->cat, "record the copies");
     snprintf(sq->db_err, sizeof(sq->db_err), "%s", sq->cat->err);
+    sq->db_errno = sq->cat->fail_errno;
 }
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
@@ -2906,7 +2908,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, ""};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, "", 0};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -2987,7 +2989,6 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             /* Not the end of what to copy. */
             note_db_error(&sql);
             unrecorded = 1;
-            bd_logf(log, log_ctx, "the backup stops: %s", sql.db_err);
         }
         sqlite3_reset(q);
         if (ni == 0 || unrecorded) {
@@ -3302,7 +3303,6 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             }
             if (before.lost_at == before.last_id || !db_takes_writes(cat)) {
                 unrecorded = 1;
-                bd_logf(log, log_ctx, "the backup stops: %s", sql.db_err);
             } else {
                 before.lost_at = before.last_id;
                 last_id = before.last_id;
@@ -3341,6 +3341,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                         bd_catalog_error(cat));
             last_save_ms = bd_now_ms();
         }
+    }
+    if (unrecorded) {
+        bd_logf(log, log_ctx, "%s", sql.db_err);
+        bd_logf(log, log_ctx, "the backup stops, as the database cannot be read or written. Once that is put right, back up again: "
+                              "what is on the drive already is found there and not copied again");
     }
     sqlite3_finalize(q);
     sqlite3_finalize(have);
@@ -3507,10 +3512,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     }
     roots_gone_free(&gone_roots);
     free(dests);
-    if (unrecorded)
-        return bd_fail(cat, BD_ERR_DB, "%s. The backup stopped. Back up again once that is put right: the files"
-                                       " copied already are found on the drive, not copied again",
-                       sql.db_err);
+    if (unrecorded) {
+        bd_fail(cat, BD_ERR_DB, "%s", sql.db_err);
+        cat->fail_errno = sql.db_errno; /* a full disk is no fault in BRODALF */
+        return BD_ERR_DB;
+    }
     if (cancelled) return bd_fail_cancelled(cat);
     return BD_OK;
 }
@@ -6735,9 +6741,11 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         s = bd_fail(cat, BD_ERR_IO, "%s has no room for %lld of the files. The others were restored, and are kept; make room"
                     " there, or choose another folder, and run the same restore again", dest_root, (long long)no_room);
     else if (cancelled) s = bd_fail_cancelled(cat);
-    if (s == BD_OK && cat->reads_failed != reads_before)
-        s = bd_fail(cat, BD_ERR_DB, "%s. The restore stopped, so files may be missing from what it restored: run it again once that"
-                                    " is put right", cat->read_err);
+    if (s == BD_OK && cat->reads_failed != reads_before) {
+        bd_logf(log, log_ctx, "the restore stops, as the database cannot be read, so files may be missing from what it restored: "
+                              "run it again once that is put right");
+        s = bd_rows_ok(cat, reads_before, s);
+    }
 done:
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);

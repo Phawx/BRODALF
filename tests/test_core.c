@@ -1668,7 +1668,8 @@ static void test_case_collide(void)
     CHECK(symlink("a", at(dir)) == 0);
     bd_backup_stats bs;
     bd_backup(cat, drive, 0, &bs, quiet, NULL);
-    CHECK(bs.files_copied == 1 && bs.files_failed == 1);
+    /* The first keeps the place, the second goes alongside, in one backup. */
+    CHECK(bs.files_copied == 2 && bs.files_failed == 0 && bs.copies_alongside == 1);
     snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s/Src/a/f.txt", bd_catalog_uuid(cat));
     CHECK(file_equals(at(dir), "the first file"));
     snprintf(dir, sizeof(dir), "cc/drive/BRODALF/%s", bd_catalog_uuid(cat));
@@ -1678,7 +1679,7 @@ static void test_case_collide(void)
     /* What was recorded is what is there. */
     bd_check_stats cs;
     REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
-    CHECK(cs.copies == 1 && cs.ok == 1 && cs.bad == 0);
+    CHECK(cs.copies == 2 && cs.ok == 2 && cs.bad == 0);
 
     /* Restored where b is a link to a: nothing is restored through a link
      * (critique 0.23.0, U112), so a's file is restored and b's is left

@@ -1021,6 +1021,10 @@ typedef struct {
     /* bd_media_check only: good copies on the drive whose full path there
      * is over BD_LONG_PATH characters (bd_media_long_paths). */
     int64_t long_paths;
+    /* Copies of older versions or deleted files still damaged or missing,
+     * as the user accepted (bd_media_accept_old_bad): not in missing or
+     * bad, as no backup writes them again and nothing is left to do. */
+    int64_t accepted;
 } bd_check_stats;
 
 bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media_id, bd_log_fn log, void *log_ctx);

@@ -13276,6 +13276,7 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 j_int("not_checked", cs.skipped);
+                j_int("accepted_before", cs.accepted);
                 if (verify) j_int("damaged_or_missing_before", standing);
                 J_END();
             } else {
@@ -13290,6 +13291,9 @@ static int run(int argc, char **argv)
                 } else
                 printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
                        count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                if (cs.accepted)
+                    printf("%s of older versions (or of deleted files) still damaged or missing, as accepted before: nothing to do\n",
+                           count_of(cs.accepted, "copy", "copies"));
                 if (standing)
                     printf(CATF("%s found damaged or missing before still %s so (brodalf-cli check <database> %s names %s)\n"),
                            count_of(standing, "copy", "copies"), standing == 1 ? "is" : "are", sh_word(label_of(cat, media_id)),

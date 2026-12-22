@@ -121,6 +121,7 @@ struct bd_catalog {
      * last time. */
     int64_t reads_failed;
     char read_err[512];
+    int read_errno; /* fail_errno of it */
 };
 
 /* Commit the open transaction. When the catalog defers bookkeeping and
@@ -385,6 +386,11 @@ void bd_scan_forget_disks(bd_catalog *cat);
 /* The folder, relative to root, that a walk error at path names (scan.c;
  * allocated, NULL when out of memory). */
 char *bd_scan_failed_rel(const char *root, const char *path);
+/* Remove the test files a drive test cut short left on the drive, plugged
+ * in now (drivetest.c): those no test waits to read back, a half-written
+ * one included. Nothing while a job runs. */
+void bd_drive_test_tidy(bd_catalog *cat, int64_t media_id, bd_log_fn log, void *log_ctx);
+
 /* bd_volume_locked, or for tests bd_test_volume_locked when set. */
 extern int (*bd_test_volume_locked)(const char *root);
 int bd_root_locked(const char *root);

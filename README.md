@@ -508,7 +508,8 @@ backup to that drive removes, without asking, those of the files it writes
 again, and all of them when the drive is short of room; `leftovers
 --remove` or Check drive removes them on your word. Those a stopped restore
 left in the folder it wrote to are removed when the database is next opened,
-and BRODALF says so. On a drive that was not closed properly
+or, when that disk was unplugged, once a restore to it is done, and BRODALF
+says so. On a drive that was not closed properly
 (a power cut, or pulled out while in use) and that Windows has not checked
 since, BRODALF removes and writes over none of those either, until you
 check the drive in File Explorer (right-click the drive, Properties,
@@ -857,7 +858,8 @@ that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an
-earlier result stays until a full test. On Linux the command line also says
+earlier result stays until a full test. The test file it was still writing
+is removed when the drive is plugged in again. On Linux the command line also says
 when the drive was not unplugged between the two steps.
 On a drive that holds less than it says, the test data can overwrite what
 was on it already, so test a drive before you rely on it.
@@ -1040,6 +1042,17 @@ name, those are restored. A restore also runs when the disk the database is
 on is full or read-only: it then says that what it noted was not saved.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
+
+When the disk you restore to is unplugged partway, the restore stops and
+says so; plug it in again and press **Continue the restore**.
+
+A restored file gets back its modified and created times and, on Windows,
+its read-only, hidden and system marks (on Linux, its permissions), as the
+last scan found them; a folder the restore makes gets its marks too. Not kept are
+who owns a file and who may open it on Windows, and *alternate data
+streams*, extra data some programs attach to a file on an NTFS disk (such
+as the mark that it was downloaded). The copies on a drive are ordinary
+files: copied back by hand they are not hidden or read-only.
 
 ![Restore plan](docs/images/gui-restore-plan.png)
 

@@ -2694,6 +2694,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     /* Its copies of the database may say which earlier version of a file
      * was current last (U40). */
     bd_order_from_copies(cat, root);
+    bd_drive_test_tidy(cat, id, log, log_ctx);
     if (out_media_id) *out_media_id = id;
     return BD_OK;
 }
@@ -3594,6 +3595,22 @@ static int copy_from_temp(bd_catalog *cat, bd_store *store, int64_t media_id, co
     return done;
 }
 
+/* Did the user accept that this copy, of an older version or a deleted
+ * file, is damaged or missing (bd_media_accept_old_bad)? */
+static int old_accepted(bd_catalog *cat, int64_t copy_id)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies_accepted a JOIN copies c ON c.id=a.copy_id JOIN versions v ON v.id=c.version_id"
+                                    " JOIN nodes n ON n.id=v.node_id WHERE a.copy_id=?1 AND (v.id IS NOT n.current_version_id OR n.deleted=1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, copy_id);
+    yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
+}
+
 static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64_t due_before,
                               bd_check_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -3798,7 +3815,8 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
                 if (sqlite3_step(u) != SQLITE_DONE) { s = bd_fail_db(cat, "record drive check"); break; }
                 continue;
             }
-            if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
+            if (old_accepted(cat, copy_id)) stats->accepted++;
+            else if (missing) { stats->missing++; bd_logf(log, log_ctx, place ? "missing on the extra place: %s" : "missing on drive: %s", shown); }
             else { stats->bad++; bd_logf(log, log_ctx, place ? "damaged on the extra place: %s" : "damaged on drive: %s", shown); }
             if (bd_copy_marks_add(&marks, copy_id, media_id, !missing, hashed && !missing) != 0) {
                 s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
@@ -3819,8 +3837,12 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         else if (!cancelled) bd_plain_left_check(cat, store, media_id);
     }
     bd_copy_marks_free(&marks);
+    /* One that reads well again is accepted no longer. */
+    if (s == BD_OK && !gone)
+        bd_exec(cat, "DELETE FROM copies_accepted WHERE copy_id IN (SELECT a.copy_id FROM copies_accepted a JOIN copies c"
+                     " ON c.id=a.copy_id WHERE c.state='ok')");
     if (s == BD_OK && gone) {
-        stats->missing = stats->bad = 0;
+        stats->missing = stats->bad = stats->accepted = 0;
         bd_logf(log, log_ctx, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged");
         s = bd_fail(cat, BD_ERR_DRIVE_GONE,
                     "the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or"

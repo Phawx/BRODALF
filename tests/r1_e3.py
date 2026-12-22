@@ -330,6 +330,30 @@ if want("versions"):
     day = [time.strftime("%Y-%m-%d %H:%M", time.localtime(t)) for t in (1600000000, 1650000000)]
     expect(0, "versions: dates", "versions", db, "R", "doc.txt", out=["modified " + day[0], "modified " + day[1], "found "])
 
+# ---- accepted: an old damaged copy, accepted, is no problem any more ----------------------------------------
+if want("accepted"):
+    b, db, rs = setup("accepted", drives=("One",), copies=1)
+    write(os.path.join(rs["R"], "r.txt"), "version one")
+    expect(0, "accepted: backup", "backup", db, "One", "--scan")
+    write(os.path.join(rs["R"], "r.txt"), "version two, longer")
+    expect(0, "accepted: backup 2", "backup", db, "One", "--scan")
+    for d, _, fs in os.walk(os.path.join(b, "One")):
+        if "r.txt" in fs:
+            write(os.path.join(d, "r.txt"), "version onE")
+    expect(2, "accepted: check", "check", db, "One", out="--accept-old")
+    expect(0, "accepted: accept", "check", db, "One", "--accept-old")
+    for i in range(2):
+        expect(0, "accepted: check again %d" % i, "check", db, "One", out=["0 damaged, 0 missing", "as accepted before"],
+               no_any=["writes it again", "damaged on drive"])
+    for d, _, fs in os.walk(os.path.join(b, "One")):
+        if "r.txt" in fs:
+            write(os.path.join(d, "r.txt"), "version one")
+    expect(0, "accepted: good again", "check", db, "One", no_any="accepted")
+    for d, _, fs in os.walk(os.path.join(b, "One")):
+        if "r.txt" in fs:
+            write(os.path.join(d, "r.txt"), "version onE")
+    expect(2, "accepted: bad again is told", "check", db, "One", out="1 damaged")
+
 # ---- nocopy: files never backed up are named by a restore -------------------------------------------------
 if want("nocopy"):
     b, db, rs = setup("nocopy", drives=("One",), copies=1)

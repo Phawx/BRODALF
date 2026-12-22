@@ -129,35 +129,6 @@ bd_status bd_fail_db(bd_catalog *cat, const char *what)
     return bd_fail(cat, BD_ERR_DB, "%s: %s", what, cat && cat->db ? sqlite3_errmsg(cat->db) : "no database");
 }
 
-int bd_row(bd_catalog *cat, sqlite3_stmt *q)
-{
-    int rc = sqlite3_step(q);
-    if (rc == SQLITE_ROW) return 1;
-    if (rc != SQLITE_DONE && cat) {
-        char err[sizeof(cat->err)];
-        int fe = cat->fail_errno;
-        memcpy(err, cat->err, sizeof(err));
-        bd_fail_db(cat, "the database could not be read to the end");
-        memcpy(cat->read_err, cat->err, sizeof(cat->read_err) - 1);
-        cat->read_err[sizeof(cat->read_err) - 1] = '\0';
-        memcpy(cat->err, err, sizeof(err)); /* told by bd_rows_ok */
-        cat->fail_errno = fe;
-        cat->reads_failed++;
-    }
-    return 0;
-}
-
-bd_status bd_rows_ok(bd_catalog *cat, int64_t before, bd_status s)
-{
-    if (s != BD_OK || cat->reads_failed == before) return s;
-    return bd_fail(cat, BD_ERR_DB, "%s", cat->read_err);
-}
-
-const char *bd_catalog_read_failed(const bd_catalog *cat)
-{
-    return cat && cat->reads_failed ? cat->read_err : NULL;
-}
-
 void bd_logf(bd_log_fn log, void *ctx, const char *fmt, ...)
 {
     if (!log) return;

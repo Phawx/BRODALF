@@ -247,14 +247,15 @@ static void test_drive_test_cut(void)
 
     /* Cut during a write: the catalog as saved before its first file, the
      * drive holding what it wrote. Nothing was recorded as written: no
-     * failure either, and the test files are BRODALF's to remove. */
+     * failure either, and the test files are BRODALF's to remove, as the
+     * drive is plugged in (bd_drive_test_tidy). */
     snap_at w2 = {"writing ", at("dt/c.brodalf"), at("dt/at-write2.brodalf"), test_dir, 0, 0};
     REQUIRE_OK(bd_drive_test_write(cat, drive, &st, snap_log, &w2), cat);
     bd_catalog_close(cat);
     CHECK(copy_file(at("dt/at-write2.brodalf"), at("dt/c.brodalf")));
     REQUIRE_OK(bd_catalog_open(at("dt/c.brodalf"), &cat), NULL);
     REQUIRE_OK(bd_media_connect(cat, at("dt/drive"), &drive, quiet, NULL), cat);
-    CHECK(bd_drive_test_read(cat, drive, &st, quiet, NULL) == BD_ERR_NOT_FOUND && st.data_gone);
+    CHECK(bd_drive_test_read(cat, drive, &st, quiet, NULL) == BD_ERR_NOT_FOUND);
     REQUIRE_OK(bd_drive_test_get(cat, drive, &ti), cat);
     CHECK(ti.state == BD_DRIVE_TEST_NONE && !ti.failed && ti.files_on_drive == 0);
 

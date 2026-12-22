@@ -505,7 +505,7 @@ if want("U125"):
     expect(0, "U125: Alpha", "drive", db, a, "Alpha")
     expect(0, "U125: Bravo", "drive", db, b, "Bravo")
     expect(None, "U125: back up to both, Bravo fills", "backup", db, "Alpha", "Bravo",
-           env={"BRODALF_TEST_SPACE": "%s=2600000" % b}, any_='"Bravo" is full', no_any="the drive is full;")
+           env={"BRODALF_TEST_SPACE": "%s=2600000" % b}, any_='"Bravo" has no room', no_any="the drive has no room")
     HW.clear()
 
 # ---- U126: encrypt-folder names the size of all set to be encrypted, and says when nothing changed ----

@@ -315,9 +315,10 @@ if want("U222"):
     expect(None, "U222: status names the cut test", "status", c222, any_="cut short")
     expect(None, "U222: drive-test read", "drive-test", c222, "Lark", "read", env=small)
     expect(None, "U222: status after the read", "status", c222, no_any="cut short")
-    # Killed with its test data written: read back finds it gone.
+    # Killed with its test data written (its second save: the test cut before
+    # was forgotten and tidied up by the status above): read back finds it gone.
     killed("U222: drive-test write killed again", os.path.basename(c222), "drive-test", c222, "Lark", "write", "--yes",
-           "--anyway", env=small, skip=2, when="after")
+           "--anyway", env=small, skip=1, when="after")
     for t in glob.glob(os.path.join(d222, "BRODALF", "*-drive-test")):
         shutil.rmtree(t)
     expect(None, "U222: status names the cut test again", "status", c222, any_="cut short")

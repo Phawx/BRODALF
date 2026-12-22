@@ -7,6 +7,38 @@
 #include <stdlib.h>
 #include <string.h>
 
+int bd_row(bd_catalog *cat, sqlite3_stmt *q)
+{
+    int rc = sqlite3_step(q);
+    if (rc == SQLITE_ROW) return 1;
+    if (rc != SQLITE_DONE && cat) {
+        char err[sizeof(cat->err)];
+        int fe = cat->fail_errno;
+        memcpy(err, cat->err, sizeof(err));
+        bd_fail_db(cat, "read the database");
+        memcpy(cat->read_err, cat->err, sizeof(cat->read_err) - 1);
+        cat->read_err[sizeof(cat->read_err) - 1] = '\0';
+        cat->read_errno = cat->fail_errno;
+        memcpy(cat->err, err, sizeof(err)); /* told by bd_rows_ok */
+        cat->fail_errno = fe;
+        cat->reads_failed++;
+    }
+    return 0;
+}
+
+bd_status bd_rows_ok(bd_catalog *cat, int64_t before, bd_status s)
+{
+    if (s != BD_OK || cat->reads_failed == before) return s;
+    bd_fail(cat, BD_ERR_DB, "%s", cat->read_err);
+    cat->fail_errno = cat->read_errno; /* a full disk is no fault in BRODALF */
+    return BD_ERR_DB;
+}
+
+const char *bd_catalog_read_failed(const bd_catalog *cat)
+{
+    return cat && cat->reads_failed ? cat->read_err : NULL;
+}
+
 /* Per-file availability, shared by children listing and folder totals.
  * Only drives make a file available: an extra place (a Dropbox folder, a
  * share) is a second line that never counts, so a file whose only copy is

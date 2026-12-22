@@ -2033,12 +2033,15 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
 {
     sqlite3_stmt *q, *ins = NULL;
     if (table) {
+        /* A note for the view that asked: it changes no answer (bd_memo_key). */
+        int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
         char *sql = bd_sprintf("DELETE FROM temp.%s", table);
         int bad = !sql || backup_temp_tables(cat) != 0 || bd_exec(cat, sql) != 0;
         free(sql);
         sql = bad ? NULL : bd_sprintf("INSERT OR IGNORE INTO temp.%s(source_id) VALUES(?)", table);
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &ins, NULL) != SQLITE_OK) bad = 1;
         free(sql);
+        cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
         if (bad) { sqlite3_finalize(ins); return -1; }
     }
     if (sqlite3_prepare_v2(cat->db,
@@ -2082,6 +2085,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
             sqlite3_reset(ins);
             sqlite3_bind_int64(ins, 1, r.source_id);
             sqlite3_step(ins);
+            cat->memo_own += sqlite3_changes(cat->db);
         }
         if (log) {
             if (r.why == BD_ROOT_HELD)
@@ -4205,36 +4209,123 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
 #define SAME_VERSIONS_SQL                                                                               \
     "SELECT sc.version_id FROM versions me JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size WHERE me.id=?1"
 
-/* temp.same_contents: the versions with a good copy, by their contents;
+/* temp.same_contents: the versions with a good copy whose contents another
+ * version has too, by their contents;
  * temp.same_now: the versions without one to restore from whose contents
  * have one (BD_SQL_RESTORABLE). For one restore or plan: same_now_clear
  * when it ends, as what it says holds only for the copies and the drives
  * plugged in then. 0, or -1 when it cannot be made. */
+typedef struct { uint64_t key; int64_t id; } same_key;
+
+static int cmp_same_key(const void *a, const void *b)
+{
+    const same_key *x = a, *y = b;
+    if (x->key != y->key) return x->key < y->key ? -1 : 1;
+    return x->id < y->id ? -1 : x->id > y->id;
+}
+
+/* The versions whose contents another version may have too: only those are
+ * of use here, and on most PCs they are few among very many. By the first
+ * 16 digits of the checksum; what is not the same after all does no harm. */
+static int same_twice(bd_catalog *cat, int64_t **ids, size_t *n)
+{
+    sqlite3_stmt *q;
+    same_key *v = NULL;
+    size_t have = 0, cap = 0, out = 0;
+    *ids = NULL;
+    *n = 0;
+    if (sqlite3_prepare_v2(cat->db, "SELECT id, hash, size FROM versions", -1, &q, NULL) != SQLITE_OK) return -1;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        const unsigned char *h = sqlite3_column_text(q, 1);
+        if (!h) continue;
+        if (have == cap) {
+            size_t c = cap ? cap * 2 : 1024;
+            same_key *p = realloc(v, c * sizeof(*p));
+            if (!p) { sqlite3_finalize(q); free(v); return -1; }
+            v = p;
+            cap = c;
+        }
+        uint64_t k = (uint64_t)sqlite3_column_int64(q, 2) * 1099511628211u;
+        for (int i = 0; i < 16 && h[i]; i++) k = (k ^ k >> 32 ^ h[i]) * 1099511628211u;
+        v[have].key = k;
+        v[have++].id = sqlite3_column_int64(q, 0);
+    }
+    if (sqlite3_finalize(q) != SQLITE_OK) { free(v); return -1; }
+    if (have) qsort(v, have, sizeof(*v), cmp_same_key);
+    int64_t *r = malloc((have ? have : 1) * sizeof(*r));
+    if (!r) { free(v); return -1; }
+    for (size_t i = 0; i < have; i++)
+        if ((i && v[i - 1].key == v[i].key) || (i + 1 < have && v[i + 1].key == v[i].key)) r[out++] = v[i].id;
+    free(v);
+    *ids = r;
+    *n = out;
+    return 0;
+}
+
 static int same_now_fill(bd_catalog *cat)
 {
-    return bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents;"
-                        "INSERT INTO temp.same_contents SELECT v.hash, v.size, v.id FROM versions v"
-                        " WHERE v.hash IS NOT NULL AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok');"
-                        "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE NOT " BD_SQL_RESTORABLE_OWN("v.id")
-                        " AND EXISTS(SELECT 1 FROM temp.same_contents sc WHERE sc.hash=v.hash AND sc.size=v.size AND "
-                        BD_SQL_RESTORABLE_OWN("sc.version_id") ")");
+    if (bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents") != 0) return -1;
+    static const char *const fill[] = {
+        "INSERT INTO temp.same_contents SELECT v.hash, v.size, v.id FROM versions v"
+        " WHERE v.id=?1 AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok')",
+        "INSERT INTO temp.same_now SELECT v.id FROM versions v WHERE v.id=?1 AND NOT " BD_SQL_RESTORABLE_OWN("v.id")
+        " AND EXISTS(SELECT 1 FROM temp.same_contents sc WHERE sc.hash=v.hash AND sc.size=v.size AND "
+        BD_SQL_RESTORABLE_OWN("sc.version_id") ")"};
+    int64_t *ids;
+    size_t n;
+    if (same_twice(cat, &ids, &n) != 0) return -1;
+    int rc = 0;
+    for (int k = 0; k < 2 && rc == 0; k++) {
+        sqlite3_stmt *q;
+        if (sqlite3_prepare_v2(cat->db, fill[k], -1, &q, NULL) != SQLITE_OK) { rc = -1; break; }
+        for (size_t i = 0; i < n && rc == 0; i++) {
+            sqlite3_bind_int64(q, 1, ids[i]);
+            if (sqlite3_step(q) != SQLITE_DONE) rc = -1;
+            sqlite3_reset(q);
+        }
+        sqlite3_finalize(q);
+    }
+    free(ids);
+    return rc;
 }
 
 static void same_now_clear(bd_catalog *cat)
 {
+    cat->same_key = 0;
     bd_exec(cat, "DELETE FROM temp.same_now; DELETE FROM temp.same_contents");
+}
+
+/* 1 when ?1 gives a row for id. */
+static int one_row(bd_catalog *cat, const char *sql, int64_t id)
+{
+    sqlite3_stmt *q;
+    int yes = 0;
+    if (sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, id);
+    yes = sqlite3_step(q) == SQLITE_ROW;
+    sqlite3_finalize(q);
+    return yes;
 }
 
 int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_len, char *drives, size_t drives_len)
 {
     path[0] = drives[0] = '\0';
     sqlite3_stmt *q;
-    int filled = 0, found = 0;
-    if (sqlite3_prepare_v2(cat->db, "SELECT EXISTS(SELECT 1 FROM temp.same_contents)", -1, &q, NULL) == SQLITE_OK) {
-        if (sqlite3_step(q) == SQLITE_ROW) filled = sqlite3_column_int(q, 0);
-        sqlite3_finalize(q);
+    int found = 0;
+    int64_t key = bd_memo_key(cat);
+    if (key >= 0 && cat->same_key == key + 1) {
+        if (!cat->same_any) return 0; /* no file has what is asked: said for each file of a tree */
+    } else {
+        /* One that has a copy of its own needs no other's. */
+        if (one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id)) return 0;
+        int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
+        if (same_now_fill(cat) != 0) return 0;
+        cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_now WHERE ?1 LIMIT 1", 1);
+        /* With none, no answer of a view changed. */
+        if (!cat->same_any) cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
+        cat->same_key = bd_memo_key(cat) + 1;
     }
-    if (!filled && same_now_fill(cat) != 0) return 0;
+    if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_now sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT s.name||'/'||o.rel_path, m.label FROM nodes n JOIN temp.same_now sn ON sn.version_id=n.current_version_id"
                            " JOIN versions me ON me.id=sn.version_id JOIN temp.same_contents sc ON sc.hash=me.hash AND sc.size=me.size"

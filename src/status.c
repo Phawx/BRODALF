@@ -25,68 +25,35 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     sqlite3_finalize(q);
     if (!found) return bd_fail(cat, BD_ERR_NOT_FOUND, "no such drive");
 
-    /* Live files: the file as it is now is here (2), only an older version
-     * is, or it changed since and could not be read (1; critique 0.26.0, 1), or nothing of it is (0). Each file is put in one of the three
-     * once; the look for an older version runs only when the current one
-     * is not here, and goes from the file's own versions to their copies on
-     * this drive through the (version_id, media_id) index, so the time
-     * grows with the number of files, not with files times copies. */
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT st, COUNT(*), COALESCE(SUM(size),0) FROM (SELECT n.size,"
-                           "  CASE WHEN (SELECT s.active FROM sources s WHERE s.id=n.source_id)=0 THEN 3"
-                           "   WHEN EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id"
-                           "    AND c.media_id=?1 AND c.state='ok') THEN CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 1 ELSE 2 END"
-                           "   WHEN EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id AND EXISTS("
-                           "    SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok')) THEN 1"
-                           "   ELSE 0 END AS st"
-                           "  FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NOT NULL"
-                           /* An extra place gets starred files only: the others
-                            * are not missing from it (full pass 0.23.0, U64). */
-                           "  AND (NOT EXISTS(SELECT 1 FROM media sm WHERE sm.id=?1 AND sm.secondary<>0)"
-                           "   OR " BD_SQL_MARKED("stars", "n") " OR EXISTS(SELECT 1 FROM versions v WHERE v.node_id=n.id"
-                           "    AND EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.media_id=?1 AND c.state='ok'))))"
-                           " GROUP BY st",
-                           -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "count the files on the drive");
-    sqlite3_bind_int64(q, 1, media_id);
-    int rc;
-    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
-        int64_t files = sqlite3_column_int64(q, 1), bytes = sqlite3_column_int64(q, 2);
-        switch (sqlite3_column_int(q, 0)) {
-        case 2: out->files_current = files; out->bytes_current = bytes; break;
-        case 1: out->files_behind = files; out->bytes_behind = bytes; break;
-        case 3: out->files_stopped = files; out->bytes_stopped = bytes; break;
-        default: out->files_not_here = files; out->bytes_not_here = bytes; break;
-        }
+    /* Live files: the file as it is now is here (current), only an older
+     * version is, or it changed since and could not be read (behind;
+     * critique 0.26.0, 1), or nothing of it is (not_here); of an extra
+     * place, only starred files are missing (full pass 0.23.0, U64). Counted
+     * for all drives at once (survey.c). */
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    const bd_survey *all = bd_survey_get(cat);
+    const bd_survey_drive *d = all ? bd_survey_drive_of(all, media_id) : NULL;
+    int64_t written_then = 0;
+    if (d) {
+        out->files_current = d->files_current;
+        out->bytes_current = d->bytes_current;
+        out->files_behind = d->files_behind;
+        out->bytes_behind = d->bytes_behind;
+        out->files_stopped = d->files_stopped;
+        out->bytes_stopped = d->bytes_stopped;
+        out->files_not_here = d->files_not_here;
+        out->bytes_not_here = d->bytes_not_here;
+        out->deleted_kept = d->deleted_kept;
+        out->old_versions = d->old_versions;
+        out->old_bytes = d->old_bytes;
+        out->copies_bad = d->copies_bad;
+        out->copies_never_read = d->never_read;
+        out->left_out_kept = d->left_out_kept;
+        written_then = d->written_then;
     }
-    sqlite3_finalize(q);
-    if (rc != SQLITE_DONE) return bd_fail_db(cat, "count the files on the drive");
-
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT (SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=1 AND EXISTS("
-                           "   SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.media_id=?1 AND c.state='ok')),"
-                           " (SELECT COUNT(*) FROM copies c JOIN versions v ON v.id=c.version_id JOIN nodes n ON n.id=v.node_id"
-                           "   WHERE c.media_id=?1 AND c.state='ok' AND v.id IS NOT n.current_version_id AND ?2=?2),"
-                           " (SELECT COALESCE(SUM(c.stored_size),0) FROM copies c JOIN versions v ON v.id=c.version_id"
-                           "   JOIN nodes n ON n.id=v.node_id"
-                           "   WHERE c.media_id=?1 AND c.state='ok' AND v.id IS NOT n.current_version_id),"
-                           " (SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'),"
-                           " (SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='ok' AND last_full_check_ms IS NULL),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=1 AND n.left_out<>0 AND EXISTS("
-                           "   SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.media_id=?1 AND c.state='ok'))",
-                           -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "count the copies on the drive");
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_text(q, 2, BD_VERSIONS_DIR, -1, SQLITE_STATIC);
-    if (sqlite3_step(q) == SQLITE_ROW) {
-        out->deleted_kept = sqlite3_column_int64(q, 0);
-        out->old_versions = sqlite3_column_int64(q, 1);
-        out->old_bytes = sqlite3_column_int64(q, 2);
-        out->copies_bad = sqlite3_column_int64(q, 3);
-        out->copies_never_read = sqlite3_column_int64(q, 4);
-        out->left_out_kept = sqlite3_column_int64(q, 5);
-    }
-    sqlite3_finalize(q);
+    if (mx) sqlite3_mutex_leave(mx);
+    if (!d) return bd_fail_db(cat, "count the files on the drive");
 
     /* Set up again as wiped: a check before that was of the old disk's
      * contents, and the copies marked missing then went with the wipe
@@ -115,16 +82,8 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
     sqlite3_finalize(q);
     /* Copies the backup found there already and took in (critique 0.25.0, 32). */
-    if (out->last_backup_ms && out->last_backup_end_ms &&
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND written_ms>=?2 AND written_ms<=?3", -1, &q,
-                           NULL) == SQLITE_OK) {
-        sqlite3_bind_int64(q, 1, media_id);
-        sqlite3_bind_int64(q, 2, out->last_backup_ms);
-        sqlite3_bind_int64(q, 3, out->last_backup_end_ms);
-        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int64(q, 0) > out->last_backup_files)
-            out->last_backup_adopted = sqlite3_column_int64(q, 0) - out->last_backup_files;
-        sqlite3_finalize(q);
-    }
+    if (out->last_backup_ms && out->last_backup_end_ms && written_then > out->last_backup_files)
+        out->last_backup_adopted = written_then - out->last_backup_files;
 
     if (out->wiped_ms) {
         if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*), COALESCE(SUM(v.id IS NOT n.current_version_id OR n.deleted=1),0)"

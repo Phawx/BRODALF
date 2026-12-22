@@ -2395,13 +2395,13 @@ static int root_near_cb(void *ctx, const bd_source_info *info)
 static int64_t source_id_by_name(bd_catalog *cat, const char *name)
 {
     find_source_ctx f = {name, 0};
-    bd_list_sources(cat, find_source_cb, &f);
+    bd_list_source_rows(cat, find_source_cb, &f);
     snprintf(g_root_name, sizeof(g_root_name), "%s", name);
     if (!f.id && (strchr(name, '/') || strchr(name, '\\'))) {
         f.id = bd_source_at(cat, name);
         if (f.id) {
             find_source_ctx g = {NULL, f.id};
-            bd_list_sources(cat, name_of_source_cb, &g);
+            bd_list_source_rows(cat, name_of_source_cb, &g);
         }
     }
     if (!f.id) {
@@ -2410,7 +2410,7 @@ static int64_t source_id_by_name(bd_catalog *cat, const char *name)
                             "and folders; root-move takes the root's name, then its new folder)\n", name);
         else {
             root_near_ctx r = {name, "", strlen(name) <= 4 ? 3 : 4};
-            bd_list_sources(cat, root_near_cb, &r);
+            bd_list_source_rows(cat, root_near_cb, &r);
             if (r.best[0])
                 fprintf(stderr, "brodalf: no backup root named \"%s\" (did you mean \"%s\"? roots lists them)\n", name, r.best);
             else fprintf(stderr, "brodalf: no backup root named \"%s\" (roots lists them)\n", name);
@@ -2530,7 +2530,7 @@ static int root_active_cb(void *ctx, const bd_source_info *info)
 static int root_active(bd_catalog *cat, int64_t source_id)
 {
     root_active_ctx r = {source_id, 1};
-    bd_list_sources(cat, root_active_cb, &r);
+    bd_list_source_rows(cat, root_active_cb, &r);
     return r.active;
 }
 
@@ -2538,10 +2538,10 @@ static int split_root_path(bd_catalog *cat, const char **pos, int npos)
 {
     if (npos < 1) return npos;
     find_source_ctx f = {pos[0], 0};
-    bd_list_sources(cat, find_source_cb, &f);
+    bd_list_source_rows(cat, find_source_cb, &f);
     if (f.id) return npos; /* a root's own name */
     root_prefix_ctx r = {pos[0], 0};
-    bd_list_sources(cat, root_prefix_cb, &r);
+    bd_list_source_rows(cat, root_prefix_cb, &r);
     if (!r.best) return npos;
     char *root = malloc(r.best + 1);
     if (!root) return npos;
@@ -2664,7 +2664,7 @@ static int add_roots(bd_catalog *cat, const char **folders, int n, int take_in)
         if (s != BD_OK) return die(cat, "cannot add the folder");
         root_by_id r = {0};
         r.id = id;
-        bd_list_sources(cat, root_by_id_cb, &r);
+        bd_list_source_rows(cat, root_by_id_cb, &r);
         if (!r.found)
             add_said("will back up %s\n", folders[i]);
         else if (is_new)
@@ -2700,7 +2700,7 @@ static const char *label_of(bd_catalog *cat, int64_t id)
     static label_ctx l;
     l.id = id;
     l.label[0] = '\0';
-    bd_list_media(cat, label_cb, &l);
+    bd_list_media_light(cat, label_cb, &l);
     return l.label;
 }
 
@@ -2743,7 +2743,7 @@ static const char *drive_name_near(bd_catalog *cat, const char *word, char *out,
     out[0] = '\0';
     near_names *nn = calloc(1, sizeof(*nn));
     if (!nn) return out;
-    bd_list_media(cat, near_names_cb, nn);
+    bd_list_media_light(cat, near_names_cb, nn);
     char low[128];
     snprintf(low, sizeof(low), "%s", word);
     for (char *c = low; *c; c++)
@@ -2790,7 +2790,7 @@ static int list_has_line(const char *list, const char *line)
 static int64_t media_pick(bd_catalog *cat, const char *label, int strict)
 {
     find_media_ctx f = {label, 0, 0, 0};
-    bd_list_media(cat, find_any_media_cb, &f);
+    bd_list_media_light(cat, find_any_media_cb, &f);
     if (g_drive_id) {
         if (f.want_named) return g_drive_id;
         fprintf(stderr, "brodalf: no drive called \"%s\" has ID %lld (drives shows each drive's name, and drives --json its ID)\n",
@@ -2848,7 +2848,7 @@ static int64_t media_id_to_change(bd_catalog *cat, const char *label)
 static int label_count(bd_catalog *cat, const char *label)
 {
     find_media_ctx f = {label, 0, 0, 0};
-    bd_list_media(cat, find_any_media_cb, &f);
+    bd_list_media_light(cat, find_any_media_cb, &f);
     return f.n;
 }
 
@@ -3214,7 +3214,7 @@ static void target_classify(bd_catalog *cat, const char *target)
         seen_at a;
         memset(&a, 0, sizeof(a));
         a.label = target;
-        bd_list_media(cat, seen_at_cb, &a);
+        bd_list_media_light(cat, seen_at_cb, &a);
         if (a.n > 1) {
             g_target_kind = TARGET_A_NAME;
             snprintf(g_target_what, sizeof(g_target_what),
@@ -3296,7 +3296,7 @@ static void target_classify(bd_catalog *cat, const char *target)
     seen_here h;
     memset(&h, 0, sizeof(h));
     h.folder = target;
-    bd_list_media(cat, seen_here_cb, &h);
+    bd_list_media_light(cat, seen_here_cb, &h);
     /* Plugged in elsewhere, it was not wiped (critique 0.23.0, U01). */
     char *elsewhere = h.n == 1 ? bd_media_find_any(cat, h.id, target) : NULL;
     if (elsewhere) {
@@ -3377,7 +3377,7 @@ static int unidentified_at(bd_catalog *cat, const char *root, const char *name)
         seen_here h;
         memset(&h, 0, sizeof(h));
         h.folder = root;
-        bd_list_media(cat, seen_here_cb, &h);
+        bd_list_media_light(cat, seen_here_cb, &h);
         if (h.n == 1) snprintf(named, sizeof(named), "\"%s\"", h.label);
     }
     int backed_up = 0;
@@ -3418,7 +3418,7 @@ static const char *plugged_unusable(bd_catalog *cat, const bd_risk_help *h)
     seen_at a;
     memset(&a, 0, sizeof(a));
     a.label = h->label;
-    bd_list_media(cat, seen_at_cb, &a);
+    bd_list_media_light(cat, seen_at_cb, &a);
     if (a.n != 1 || !a.seen[0] || !path_exists(a.seen)) return NULL;
     int kind = g_target_kind;
     int yes = unidentified_at(cat, a.seen, h->label);
@@ -3444,7 +3444,7 @@ static bd_status connect_target(bd_catalog *cat, const char *target, int64_t *id
     memset(&a, 0, sizeof(a));
     if (!path_exists(target)) {
         a.label = target;
-        bd_list_media(cat, seen_at_cb, &a);
+        bd_list_media_light(cat, seen_at_cb, &a);
     }
     if (a.n == 1) {
         bd_status s = BD_ERR_NOT_FOUND;
@@ -3597,7 +3597,7 @@ static int copy_db_to_drives(bd_catalog *cat, const char *with, int *copied)
     drive_ids d;
     d.n = 0;
     *copied = 0;
-    bd_list_media(cat, connected_drive_id_cb, &d);
+    bd_list_media_light(cat, connected_drive_id_cb, &d);
     int failed = 0;
     for (int i = 0; i < d.n; i++) {
         if (bd_catalog_copy_to_media(cat, d.ids[i]) == BD_OK) {
@@ -3646,7 +3646,7 @@ static int plain_drive_names(bd_catalog *cat, char *out, size_t cap)
 {
     not_plugged_ctx u = {out, cap, 0};
     out[0] = '\0';
-    bd_list_media(cat, plain_drive_cb, &u);
+    bd_list_media_light(cat, plain_drive_cb, &u);
     return u.n;
 }
 
@@ -3692,7 +3692,7 @@ static int say_earlier_pass(bd_catalog *cat)
     char names[1200] = "";
     earlier_pass e = {{names, sizeof(names), 0}, cat, g_json};
     if (g_json) J_ARR("drives_open_with_earlier_passphrase");
-    bd_list_media(cat, earlier_pass_cb, &e);
+    bd_list_media_light(cat, earlier_pass_cb, &e);
     if (g_json) J_END_ARR();
     if (e.u.n)
         fprintf(msg_out(), "note: %s: the copy of the database there opens only with the earlier passphrase until %s next backup.\n"
@@ -3705,7 +3705,7 @@ static int not_plugged_names(bd_catalog *cat, char *out, size_t cap)
 {
     not_plugged_ctx u = {out, cap, 0};
     out[0] = '\0';
-    bd_list_media(cat, not_plugged_cb, &u);
+    bd_list_media_light(cat, not_plugged_cb, &u);
     return u.n;
 }
 
@@ -4571,7 +4571,7 @@ static void list_media_once(bd_catalog *cat, bd_media_fn fn, void *ctx)
     if (k.cat != cat) {
         k.n = 0;
         k.cat = cat;
-        bd_list_media(cat, keep_media_cb, &k);
+        bd_list_media_light(cat, keep_media_cb, &k);
     }
     for (int i = 0; i < k.n; i++)
         if (fn(ctx, &k.m[i]) != 0) return;
@@ -5079,7 +5079,7 @@ static void say_not_scanned(bd_catalog *cat, int64_t n, FILE *out)
 {
     if (n <= 0) return;
     char names[512] = "";
-    bd_list_sources(cat, not_scanned_names_cb, names);
+    bd_list_source_rows(cat, not_scanned_names_cb, names);
     fprintf(out, "%s not finished a scan yet, so %s files are not all counted: scan to finish (%s)\n",
             count_of(n, "backup root has", "backup roots have"), n == 1 ? "its" : "their", names);
 }
@@ -5466,7 +5466,7 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
 static void report_earlier_copies(bd_catalog *cat, int old_key)
 {
     earlier_ctx e = {cat, old_key, 0, 0, 0, 0, 0};
-    bd_list_media(cat, earlier_cb, &e);
+    bd_list_media_light(cat, earlier_cb, &e);
     if (g_json) {
         j_int(old_key ? "earlier_copies_old_passphrase" : "earlier_copies_not_encrypted", e.copies);
         j_int("drives_with_earlier_copies", e.drives);
@@ -5492,7 +5492,7 @@ static void report_earlier_copies(bd_catalog *cat, int old_key)
                 e.copies ? " They are:" : "");
     e.list = 1;
     e.copies = e.drives = e.unknown = 0;
-    bd_list_media(cat, earlier_cb, &e);
+    bd_list_media_light(cat, earlier_cb, &e);
     fprintf(msg_out(), "Removing them is up to you; BRODALF leaves them be.\n");
 }
 
@@ -5728,20 +5728,27 @@ static const char *marker(bd_node_state s)
 
 /* keys: the names in the folder listed, to mark those that look the same
  * (critique 0.25.0, 46). */
-typedef struct { bd_catalog *cat; int depth; name_keys *keys; } tree_ctx;
+typedef struct { bd_catalog *cat; bd_tree *tree; int depth; name_keys *keys; } tree_ctx;
 
-static int tree_key_cb(void *ctx, const bd_node_info *n)
+static void print_node(const tree_ctx *t, const bd_node_info *n);
+
+/* What is in a folder of the tree. */
+static void print_children(const tree_ctx *up, int64_t node_id)
 {
-    keys_add(ctx, n->name);
-    return 0;
+    bd_tree_list l;
+    if (bd_tree_children(up->tree, node_id, &l) != BD_OK) return;
+    name_keys keys;
+    memset(&keys, 0, sizeof(keys));
+    if (!g_json)
+        for (size_t i = 0; i < l.n; i++) keys_add(&keys, l.v[i].name);
+    tree_ctx t = {up->cat, up->tree, up->depth + 1, &keys};
+    for (size_t i = 0; i < l.n; i++) print_node(&t, &l.v[i]);
+    keys_free(&keys);
+    bd_tree_list_free(&l);
 }
 
-static int print_node(void *ctx, const bd_node_info *n)
+static void print_node(const tree_ctx *t, const bd_node_info *n)
 {
-    tree_ctx *t = ctx;
-    name_keys ck;
-    memset(&ck, 0, sizeof(ck));
-    tree_ctx child = {t->cat, t->depth + 1, &ck};
     if (g_json) {
         J_OBJ(NULL);
         j_str("name", n->name);
@@ -5769,11 +5776,11 @@ static int print_node(void *ctx, const bd_node_info *n)
         if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
         if (n->is_dir) {
             J_ARR("children");
-            bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
+            print_children(t, n->node_id);
             J_END_ARR();
         }
         J_END();
-        return 0;
+        return;
     }
     printf("%s%*s%s%s%s", n->left_out ? " - " : marker(n->state), t->depth * 2, "", shown_name(n->name), n->is_dir ? "/" : "",
            twin_mark(t->keys, n->name));
@@ -5812,12 +5819,7 @@ static int print_node(void *ctx, const bd_node_info *n)
         printf(" of its own; the same contents are on %s, as %s", sa.drives, sa.path);
     if (n->state != BD_STATE_AVAILABLE && n->state != BD_STATE_PARTIAL) printf("]");
     printf("\n");
-    if (n->is_dir) {
-        bd_list_children(t->cat, n->source_id, n->node_id, tree_key_cb, &ck);
-        bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
-        keys_free(&ck);
-    }
-    return 0;
+    if (n->is_dir) print_children(t, n->node_id);
 }
 
 /* The drives on the same disk as a root's files, which hold copies: in
@@ -5838,9 +5840,8 @@ static int same_disk_names_cb(void *ctx, const bd_media_info *m)
 static int print_tree_source(void *ctx, const bd_source_info *info)
 {
     bd_catalog *cat = ctx;
-    name_keys top;
-    memset(&top, 0, sizeof(top));
-    tree_ctx t = {cat, 1, &top};
+    tree_ctx t = {cat, NULL, 0, NULL};
+    bd_tree_open(cat, info->source_id, &t.tree);
     if (g_json) {
         J_OBJ(NULL);
         j_str("root", info->name);
@@ -5857,9 +5858,10 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
             if (bd_unseen_get(cat, info->source_id, &us) == BD_OK) j_int("folders_not_opened", us.folders);
         }
         J_ARR("children");
-        bd_list_children(cat, info->source_id, 0, print_node, &t);
+        if (t.tree) print_children(&t, 0);
         J_END_ARR();
         J_END();
+        bd_tree_close(t.tree);
         return 0;
     }
     printf("%s  (%s)  %lld of %lld available", info->name, info->path, (long long)info->files_available,
@@ -5877,9 +5879,8 @@ static int print_tree_source(void *ctx, const bd_source_info *info)
     if (sd.n)
         printf("  (copies on %s are on the same disk as these files, so they do not count: one disk failure would lose\n"
                "  both; a file is shown as available all the same)\n", sd.names);
-    bd_list_children(cat, info->source_id, 0, tree_key_cb, &top);
-    bd_list_children(cat, info->source_id, 0, print_node, &t);
-    keys_free(&top);
+    if (t.tree) print_children(&t, 0);
+    bd_tree_close(t.tree);
     return 0;
 }
 
@@ -5911,7 +5912,7 @@ static int why_cb(void *ctx, const bd_media_info *m)
 static int media_lost_why(int64_t media_id)
 {
     why_find w = {media_id, 0};
-    if (g_list_cat) bd_list_media(g_list_cat, why_cb, &w);
+    if (g_list_cat) bd_list_media_light(g_list_cat, why_cb, &w);
     return w.broken;
 }
 
@@ -7086,7 +7087,7 @@ static int print_damaged_restore(void *ctx, const bd_damaged_info *d)
     if (!d->copies) return 0; /* no drive has one: a restore brings nothing back (critique 0.26.0, 61) */
     root_by_id r = {0};
     r.id = d->source_id;
-    bd_list_sources(cat, root_by_id_cb, &r);
+    bd_list_source_rows(cat, root_by_id_cb, &r);
     /* The root folder quoted as every hint quotes a path: a drive's root
      * (E:\) in double quotes would not run in cmd (U48). */
     printf(CATF("  brodalf-cli restore <database> %s --root %s --path %s\n"), r.found ? sh_word(r.path) : "<root folder>",
@@ -7404,7 +7405,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
             bd_list_risk_held_root(cat, source_id, print_risk_held, &held_drives);
         if (!helps && !held_drives.n) {
             media_count mc = {0, 0};
-            bd_list_media(cat, media_count_cb, &mc);
+            bd_list_media_light(cat, media_count_cb, &mc);
             if (!mc.drives)
                 puts(CATT("  no backup drive yet: set one up, on another disk than your files:\n"
                           "  brodalf-cli drive <database> <drive folder> <name>"));
@@ -8506,7 +8507,7 @@ static int cmd_recover(int argc, char **argv)
         recover_notes(cat, from_rev, from_saved_ms, given, ngiven, dest, fell_back, from_path);
     }
     int missing = 0;
-    bd_list_sources(cat, missing_root_cb, &missing);
+    bd_list_source_rows(cat, missing_root_cb, &missing);
     if (missing) fprintf(msg_out(), "point those at where they are now with root-move, or restore them from the drives\n");
     if (save_catalog(cat) != BD_OK && g_saved != BD_ERR_NOT_CONFIRMED && bd_catalog_failed_on_disk(cat)) {
         /* The disk there took the copy but not its first save: the
@@ -9146,7 +9147,7 @@ static int lost_cb(void *ctx, const bd_media_info *m)
 static int media_encrypted(bd_catalog *cat, int64_t id)
 {
     lost_ctx l = {id, 0, 0, 0};
-    bd_list_media(cat, lost_cb, &l);
+    bd_list_media_light(cat, lost_cb, &l);
     return l.encrypted;
 }
 
@@ -9154,7 +9155,7 @@ static int media_encrypted(bd_catalog *cat, int64_t id)
 static int media_is_place(bd_catalog *cat, int64_t id)
 {
     lost_ctx l = {id, 0, 0, 0};
-    bd_list_media(cat, lost_cb, &l);
+    bd_list_media_light(cat, lost_cb, &l);
     return l.secondary;
 }
 
@@ -9166,7 +9167,7 @@ static int media_is_place(bd_catalog *cat, int64_t id)
  * places removable disks go. */
 static void plug_gather(bd_catalog *cat, plug_roots *r)
 {
-    bd_list_media(cat, plug_last_root, r);
+    bd_list_media_light(cat, plug_last_root, r);
 #ifdef _WIN32
     DWORD mask = GetLogicalDrives();
     for (int i = 2; i < 26; i++) { /* not A: and B: */
@@ -9229,7 +9230,7 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         int64_t id;
         if (has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
             lost_ctx l = {id, 0, 0};
-            bd_list_media(cat, lost_cb, &l);
+            bd_list_media_light(cat, lost_cb, &l);
             int seen = l.lost;
             for (int k = 0; k < n; k++)
                 if (ids[k] == id) seen = 1;
@@ -9399,7 +9400,7 @@ static void say_check_hint(bd_catalog *cat, const char *dest, int newest)
     else
         fprintf(msg_out(), "Checks of copies done after it was saved are not in it either: copies found damaged since count as\n"
                            "good again. A check of each drive finds them again:\n");
-    bd_list_media(cat, check_hint_cb, (void *)dest);
+    bd_list_media_light(cat, check_hint_cb, (void *)dest);
 }
 
 /* The folder the copy recovered from is in, renamed by hand from the
@@ -9501,7 +9502,7 @@ static int recover_notes(bd_catalog *cat, int64_t rev, int64_t saved_ms, const c
     memset(&u, 0, sizeof(u));
     u.cat = cat;
     u.from_label = from_label[0] ? from_label : NULL;
-    bd_list_media(cat, unplugged_cb, &u);
+    bd_list_media_light(cat, unplugged_cb, &u);
     if (u.n && !g_json)
         fprintf(msg_out(), "Not looked at, as %s not plugged in: %s. If %s backed up after %s, it holds a newer\n"
                            "copy of the database: plug it in and recover from it instead.\n",
@@ -9766,7 +9767,7 @@ static int restore_path(bd_catalog *cat, int64_t *source_id, const char **rel, c
     *rel = trimmed;
     root_names r;
     memset(&r, 0, sizeof(r));
-    bd_list_sources(cat, root_names_cb, &r);
+    bd_list_source_rows(cat, root_names_cb, &r);
     /* ROOT/PATH: the root it starts with, and the rest. */
     int64_t split_id = 0;
     const char *split_rest = NULL;
@@ -9852,7 +9853,7 @@ static void say_restore_layout(bd_catalog *cat, int64_t source_id, const char *d
     if (g_json) return;
     root_names r;
     memset(&r, 0, sizeof(r));
-    bd_list_sources(cat, root_names_cb, &r);
+    bd_list_source_rows(cat, root_names_cb, &r);
     if (source_id || r.n <= 1) {
         printf("restoring into %s (the files go straight in, in their folders)\n", dest);
         return;
@@ -9979,7 +9980,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
          * not passed over (full pass 0.23.0, U53). */
         root_by_id r = {0};
         r.id = id;
-        bd_list_sources(cat, root_by_id_cb, &r);
+        bd_list_source_rows(cat, root_by_id_cb, &r);
         /* A root the last scan held back (emptied and refilled, say) is
          * what --gone is for, whatever its folder holds now (critique
          * 0.25.0, 10). */
@@ -10036,7 +10037,7 @@ static int scan_report(bd_catalog *cat, int argc, char **argv, int *problems, co
     int64_t dirs;
     {
         int64_t roots = 0;
-        bd_list_sources(cat, count_active_root_cb, &roots);
+        bd_list_source_rows(cat, count_active_root_cb, &roots);
         roots -= st.roots_missing;
         dirs = st.dirs_seen + (roots > 0 ? roots : 0);
     }
@@ -11016,7 +11017,7 @@ static int run(int argc, char **argv)
             int roots = -1;
             if (!bd_catalog_file_needs_passphrase(path) && bd_catalog_open(path, &was) == BD_OK) {
                 roots = 0;
-                bd_list_sources(was, count_source_cb, &roots);
+                bd_list_source_rows(was, count_source_cb, &roots);
                 bd_catalog_close(was);
             }
             if (roots == 0) {
@@ -11224,7 +11225,7 @@ static int run(int argc, char **argv)
         bd_list_sources(cat, print_source, cat);
         if (g_json) J_END_ARR();
         int n_roots = 0;
-        bd_list_sources(cat, count_sources_cb, &n_roots);
+        bd_list_source_rows(cat, count_sources_cb, &n_roots);
         if (!g_json && !n_roots) printf("no backup roots yet (to add one: brodalf-cli add %s <folder>)\n", sh_word(path));
     } else if (strcmp(cmd, "root-stop") == 0 || strcmp(cmd, "root-resume") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
@@ -11234,7 +11235,7 @@ static int run(int argc, char **argv)
         /* Already so: said, nothing changed (full pass 0.23.0, U54). */
         root_by_id was = {0};
         was.id = id;
-        bd_list_sources(cat, root_by_id_cb, &was);
+        bd_list_source_rows(cat, root_by_id_cb, &was);
         if (was.found && was.active == active) {
             if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_bool("backed_up", active); j_bool("changed", 0); J_END(); }
             else if (active) printf("%s is already backed up; nothing was changed\n", pos[0]);
@@ -11260,7 +11261,7 @@ static int run(int argc, char **argv)
         /* Where it is now as kept: a link typed leads there (U220). */
         root_by_id r = {0};
         r.id = id;
-        bd_list_sources(cat, root_by_id_cb, &r);
+        bd_list_source_rows(cat, root_by_id_cb, &r);
         const char *now = r.found ? r.path : pos[1];
         SAVE_FIRST();
         if (g_json) { J_OBJ(NULL); j_str("root", pos[0]); j_str("path", now); J_END(); }
@@ -12100,7 +12101,7 @@ static int run(int argc, char **argv)
          * U123). */
         root_by_id rs = {0};
         rs.id = source_id;
-        if (source_id > 0) bd_list_sources(cat, root_by_id_cb, &rs);
+        if (source_id > 0) bd_list_source_rows(cat, root_by_id_cb, &rs);
         if (rs.found && !rs.active)
             fprintf(msg_out(), CATF("note: %s is stopped, so its files are not counted here and get no new copies; to back it "
                                     "up again:  brodalf-cli root-resume <database> %s\n"),
@@ -12226,7 +12227,7 @@ static int run(int argc, char **argv)
         else {
             /* As status says it, not nothing (critique 0.26.0, 47). */
             int any = 0;
-            bd_list_media(cat, any_media_cb, &any);
+            bd_list_media_light(cat, any_media_cb, &any);
             if (!any) puts(CATT("no drives yet (drive <database> <drive folder> <name> sets one up)"));
         }
         /* Which disk a drive is on is told by plugging it in once, and a
@@ -12744,7 +12745,7 @@ static int run(int argc, char **argv)
             if (on) report_earlier_copies(cat, 0);
             if (!on) {
                 J_ARR("plain_copies_to");
-                bd_list_media(cat, plain_drive_json_cb, NULL);
+                bd_list_media_light(cat, plain_drive_json_cb, NULL);
                 J_END_ARR();
                 j_bool("recovery_key_no_longer_kept", key_kept);
             }
@@ -13280,7 +13281,7 @@ static int run(int argc, char **argv)
                 /* Read back ok, but marked lost or broken: its copies still
                  * do not count (full pass 0.23.0, U123). */
                 lost_ctx lc = {media_id, 0, 0, 0};
-                bd_list_media(cat, lost_cb, &lc);
+                bd_list_media_light(cat, lost_cb, &lc);
                 if (lc.lost)
                     printf(CATF("\"%s\" is marked lost or broken, so its copies still do not count. If it works after all:\n"
                                 "  brodalf-cli drive-found <database> \"%s\"\n"),
@@ -13493,7 +13494,7 @@ static int run(int argc, char **argv)
             /* Only what is true of the extra places there are (critique
              * 0.21.0, 35). */
             media_count mc = {0, 0};
-            bd_list_media(cat, media_count_cb, &mc);
+            bd_list_media_light(cat, media_count_cb, &mc);
             if (on && !root_active(cat, source_id))
                 printf(CATF("%s is no longer backed up, so its files go to no extra place until it is backed up again:\n"
                             "  brodalf-cli root-resume <database> %s\n"), pos[0], sh_word(pos[0]));
@@ -13970,7 +13971,7 @@ static int run(int argc, char **argv)
             if (!root_given && source_id) {
                 root_names r;
                 memset(&r, 0, sizeof(r));
-                bd_list_sources(cat, root_names_cb, &r);
+                bd_list_source_rows(cat, root_names_cb, &r);
                 if (r.n > 1) {
                     for (int k = 0; k < r.n; k++)
                         if (r.id[k] == source_id) {
@@ -13998,7 +13999,7 @@ static int run(int argc, char **argv)
         if (odd == 1 && one) {
             root_by_id r = {0};
             r.id = source_id;
-            bd_list_sources(cat, root_by_id_cb, &r);
+            bd_list_source_rows(cat, root_by_id_cb, &r);
             char own[4096 + 1024];
             const char *slash = strrchr(pos[1], '/'), *back = strrchr(pos[1], '\\');
             if (back && (!slash || back > slash)) slash = back;
@@ -14012,7 +14013,7 @@ static int run(int argc, char **argv)
         if (odd == 0 && one && (strchr(pos[1], '/') || strchr(pos[1], '\\'))) {
             root_by_id r = {0};
             r.id = source_id;
-            bd_list_sources(cat, root_by_id_cb, &r);
+            bd_list_source_rows(cat, root_by_id_cb, &r);
             if (r.found && same_folder(dest, r.path)) {
                 odd = 1;
                 what = strdup(r.path);
@@ -14026,7 +14027,7 @@ static int run(int argc, char **argv)
             if (!one) {
                 root_by_id r = {0};
                 r.id = source_id;
-                bd_list_sources(cat, root_by_id_cb, &r);
+                bd_list_source_rows(cat, root_by_id_cb, &r);
                 if (r.found && !same_folder(dest, r.path)) {
                     if (rel && *rel)
                         fprintf(stderr, CATF("to put it back at its own place instead:\n"
@@ -14327,7 +14328,7 @@ static int run(int argc, char **argv)
             J_END_ARR();
             copy_behind cb = {cat, 0};
             J_ARR("drives_copy_behind");
-            bd_list_media(cat, copy_behind_cb, &cb);
+            bd_list_media_light(cat, copy_behind_cb, &cb);
             J_END_ARR();
             if (unusable) j_str("plug_in_problem", unusable);
             J_END();
@@ -14343,7 +14344,7 @@ static int run(int argc, char **argv)
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
             /* g_left is empty here: only the stopped roots (U148). */
-            bd_list_sources(cat, status_left_out, NULL);
+            bd_list_source_rows(cat, status_left_out, NULL);
             say_not_scanned(cat, rs.roots_not_scanned, stdout);
             say_unread(cat, 0, 5, stdout);
             if (away) bd_risk_roots_away(cat, print_root_away, NULL, NULL);
@@ -14420,7 +14421,7 @@ static int run(int argc, char **argv)
                     /* With no drive at all there is nothing for drives to
                      * explain (critique 0.21.0, 35). */
                     media_count mc = {0, 0};
-                    bd_list_media(cat, media_count_cb, &mc);
+                    bd_list_media_light(cat, media_count_cb, &mc);
                     char ro[256] = "";
                     bd_list_risk_help(cat, refused_help_cb, ro);
                     if (ro[0])
@@ -14484,7 +14485,7 @@ static int run(int argc, char **argv)
         }
         if (!g_json) {
             copy_behind cb = {cat, 0};
-            bd_list_media(cat, copy_behind_cb, &cb);
+            bd_list_media_light(cat, copy_behind_cb, &cb);
         }
         /* A root that never finished a scan has files no one has counted;
          * files that only wait for their root's disk need no drive. */
@@ -14523,7 +14524,7 @@ static int run(int argc, char **argv)
         }
         if (!g_json && !only) {
             bd_list_roots_left_out(cat, 0, collect_left, &g_left, NULL);
-            bd_list_sources(cat, status_left_out, NULL);
+            bd_list_source_rows(cat, status_left_out, NULL);
         }
         save = SAVE_CHANGES;
     } else if (strcmp(cmd, "export") == 0) {

@@ -2621,10 +2621,11 @@ typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
 
 /* The backup roots by name, place and state, without what bd_list_sources
- * works out from every file in them: files_total, files_available,
- * files_older_only, files_backed_up and bytes_total are 0, state
- * BD_STATE_NO_COPY, and copies_on and copies_on_plugged "". For a caller
- * that looks a root up. */
+ * works out from every file in them: files_available, files_older_only,
+ * files_backed_up and bytes_total are 0, state BD_STATE_NO_COPY, and
+ * copies_on and copies_on_plugged ""; files_total is there only for a root
+ * that is stopped or missing, and 0 for any other. For a caller that looks
+ * a root up. */
 bd_status bd_list_source_rows(bd_catalog *cat, bd_source_fn fn, void *ctx);
 
 /* How many backup roots the catalog has, without the totals that

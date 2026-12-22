@@ -152,17 +152,15 @@ static const char *drive_to_plug_in(const bd_pass *w, const bd_folder_sum *f)
     return i >= 0 ? bd_pass_drive_at(w, i)->label : NULL;
 }
 
-/* The sums of a root's folders (folders 0: of the whole root alone), kept
- * from before or made now; *own is what the caller frees. Under the
- * database's lock. */
-static const bd_sums *sums_of(bd_pass *w, bd_catalog *cat, int64_t source_id, int folders, bd_sums **own)
+/* The sums of the folders of a root, and of the whole of it, kept from
+ * before or made now; bd_sums_free them. Under the database's lock. */
+static bd_sums *sums_of(bd_pass *w, bd_catalog *cat, int64_t source_id)
 {
-    *own = NULL;
-    const bd_sums *kept = bd_sums_kept(cat, source_id);
-    if (kept) return kept;
+    bd_sums *s = bd_sums_kept(cat, source_id);
+    if (s) return s;
     int64_t key = bd_memo_key(cat);
-    bd_sums *s = bd_sums_make(w, source_id, NULL, folders);
-    if (!s || !folders || !bd_sums_keep(cat, source_id, key, s)) *own = s;
+    s = bd_sums_make(w, source_id, NULL);
+    if (s) bd_sums_keep(cat, source_id, key, s);
     return s;
 }
 
@@ -175,10 +173,13 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                            " COALESCE(s.last_scan_ms,0),"
                            " COALESCE((SELECT ms.files_gone FROM temp.missing_sources ms WHERE ms.source_id=s.id),0),"
                            " EXISTS(SELECT 1 FROM settings st WHERE st.key='wait_disk.'||s.id),"
-                           " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END"
+                           " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END,"
+                           " CASE WHEN NOT ?1 AND (s.active=0 OR EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id))"
+                           "  THEN (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0) ELSE 0 END"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
+    sqlite3_bind_int(q, 1, counts);
     bd_pass *w = counts ? bd_pass_open(cat) : NULL;
     if (counts && !w) {
         sqlite3_finalize(q);
@@ -197,6 +198,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
         info.files_gone = sqlite3_column_int64(q, 6);
         info.wait_for_disk = sqlite3_column_int(q, 7);
         info.stopped_ms = sqlite3_column_int64(q, 8);
+        info.files_total = sqlite3_column_int64(q, 9);
         if (info.missing && info.wait_for_disk && info.path) {
             bd_stat_t sb;
             info.disk_there = !(bd_stat(info.path, &sb) == 0 && sb.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
@@ -207,8 +209,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
         if (counts) {
             sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
             if (mx) sqlite3_mutex_enter(mx);
-            bd_sums *own;
-            const bd_sums *sums = sums_of(w, cat, info.source_id, 0, &own);
+            bd_sums *sums = sums_of(w, cat, info.source_id);
             const bd_folder_sum *f = sums ? bd_sums_find(sums, "") : NULL;
             if (!f) {
                 st = bd_fail_db(cat, "count the files of a backup root");
@@ -226,7 +227,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                 info.copies_on = all ? all : "";
                 info.copies_on_plugged = plugged ? plugged : "";
             }
-            bd_sums_free(own);
+            bd_sums_free(sums);
             if (mx) sqlite3_mutex_leave(mx);
         }
         int stop = st != BD_OK || fn(ctx, &info);
@@ -258,8 +259,7 @@ struct bd_tree {
     int subfolders; /* count them */
     bd_pass *walk;
     sqlite3_stmt *q;
-    const bd_sums *sums;
-    bd_sums *own;
+    bd_sums *sums;
 };
 
 static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tree **out)
@@ -302,7 +302,7 @@ void bd_tree_close(bd_tree *t)
 {
     if (!t) return;
     sqlite3_finalize(t->q);
-    bd_sums_free(t->own);
+    bd_sums_free(t->sums);
     bd_pass_close(t->walk);
     free(t);
 }
@@ -454,7 +454,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
     if (s != BD_OK || !folders) return s;
     if (!t->sums) {
         if (t->whole || !parent_node_id) {
-            t->sums = sums_of(t->walk, t->cat, t->source_id, 1, &t->own);
+            t->sums = sums_of(t->walk, t->cat, t->source_id);
         } else if (!(t->sums = bd_sums_kept(t->cat, t->source_id))) {
             /* One folder deep in a big root: only what is in it is read. */
             sqlite3_stmt *pq;
@@ -464,7 +464,7 @@ static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list 
                 if (sqlite3_step(pq) == SQLITE_ROW) under = bd_strdup((const char *)sqlite3_column_text(pq, 0));
                 sqlite3_finalize(pq);
             }
-            t->sums = t->own = under ? bd_sums_make(t->walk, t->source_id, under, 1) : NULL;
+            t->sums = under ? bd_sums_make(t->walk, t->source_id, under) : NULL;
             free(under);
         }
         if (!t->sums) return bd_fail_db(t->cat, "count folder");
@@ -930,6 +930,18 @@ static drive_total *drive_totals(bd_catalog *cat, int64_t media_id, int *n, int 
     int cap = 0, at = 0, rc;
     *n = 0;
     *failed = 1;
+    /* Asked for several times by one view: kept while nothing changes. */
+    size_t kept;
+    const drive_total *k = bd_memo_get(cat, "drive totals", &kept);
+    if (k) {
+        *failed = 0;
+        if (!kept || !(t = malloc(kept))) return NULL;
+        memcpy(t, k, kept);
+        *n = (int)(kept / sizeof(*t));
+        return t;
+    }
+    int64_t key = bd_memo_key(cat);
+    if (key >= 0) media_id = 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            media_id ? "SELECT c.media_id, c.state, c.last_full_check_ms, c.written_ms, v.size FROM copies c"
@@ -971,6 +983,7 @@ static drive_total *drive_totals(bd_catalog *cat, int64_t media_id, int *n, int 
     }
     sqlite3_finalize(q);
     *failed = rc != SQLITE_DONE;
+    if (!*failed && !media_id) bd_memo_put(cat, "drive totals", key, t, sizeof(*t) * (size_t)*n);
     return t;
 }
 

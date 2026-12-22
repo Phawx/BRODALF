@@ -10281,7 +10281,7 @@ static figures *read_figures(int64_t next_media, int next_rows)
             if (strcmp(d->kind, "drive") == 0 && !d->lost_ms && !(d->encrypted && !d->secondary))
                 f->sealed_keyless += bd_media_sealed_copies(g_cat, d->id);
         }
-    bd_list_sources(g_cat, fig_source_cb, f);
+    bd_list_source_rows(g_cat, fig_source_cb, f);
     f->pend_media = next_media;
     f->has_pend = next_rows;
     if (f->has_pend && bd_list_pending(g_cat, next_media, NEXT_ROWS, pend_keep_cb, f, NULL) != BD_OK) f->has_pend = 0;
@@ -11052,7 +11052,7 @@ static void db_root_refresh(void)
     g_db_root_id = 0;
     char *p8 = g_cat && g_cat_path[0] ? narrow(g_cat_path) : NULL;
     char *holder = p8 ? bd_root_holding(g_cat, p8) : NULL;
-    if (holder) bd_list_sources(g_cat, db_root_cb, holder);
+    if (holder) bd_list_source_rows(g_cat, db_root_cb, holder);
     free(holder);
     free(p8);
 }
@@ -18290,7 +18290,7 @@ static int dir_in_root(const wchar_t *dir, char **roots, int nroots)
             /* bd_root_holding leaves out the root itself, and Documents may
              * be one (U35). */
             root_is_ctx r = {d, 0};
-            bd_list_sources(g_cat, root_is_cb, &r);
+            bd_list_source_rows(g_cat, root_is_cb, &r);
             in = r.is;
         }
     }
@@ -19093,7 +19093,7 @@ static void ask_missing_roots(void)
 {
     source_places l;
     memset(&l, 0, sizeof(l));
-    bd_list_sources(g_cat, source_place_cb, &l);
+    bd_list_source_rows(g_cat, source_place_cb, &l);
     int changed = 0, saved = 0;
     for (int i = 0; i < l.n; i++) {
         const source_place *sp = &l.items[i];
@@ -19150,7 +19150,7 @@ static void ask_old_places(void)
 {
     source_places l;
     memset(&l, 0, sizeof(l));
-    bd_list_sources(g_cat, source_place_cb, &l);
+    bd_list_source_rows(g_cat, source_place_cb, &l);
     int moved = 0, kept = 0;
     for (int i = 0; i < l.n; i++) {
         const source_place *sp = &l.items[i];
@@ -19220,7 +19220,7 @@ static void cmd_relocate_one(int64_t source_id)
 {
     source_places l;
     memset(&l, 0, sizeof(l));
-    bd_list_sources(g_cat, source_place_cb, &l);
+    bd_list_source_rows(g_cat, source_place_cb, &l);
     for (int i = 0; i < l.n; i++)
         if (l.items[i].id == source_id) relocate_one(&l.items[i]);
     source_places_free(&l);
@@ -19243,7 +19243,7 @@ static void offer_root_here(int64_t source_id, const char *dest)
     if (!g_cat || !dest) return;
     source_places l;
     memset(&l, 0, sizeof(l));
-    bd_list_sources(g_cat, source_place_cb, &l);
+    bd_list_source_rows(g_cat, source_place_cb, &l);
     const source_place *sp = NULL;
     for (int i = 0; i < l.n; i++)
         if (l.items[i].id == source_id) sp = &l.items[i];
@@ -19279,7 +19279,7 @@ static void cmd_relocate(void)
     node_ref *r = sel_ref();
     source_places l;
     memset(&l, 0, sizeof(l));
-    bd_list_sources(g_cat, source_place_cb, &l);
+    bd_list_source_rows(g_cat, source_place_cb, &l);
     const source_place *sp = NULL;
     for (int i = 0; i < l.n; i++)
         if ((r && l.items[i].id == r->source_id) || (!r && l.n == 1)) sp = &l.items[i];
@@ -19314,7 +19314,7 @@ static int root_name_cb(void *ctx, const bd_source_info *info)
 static void already_root_line(int64_t id, const char *folder, wchar_t *line, size_t cap)
 {
     root_name_ctx r = {id, L""};
-    bd_list_sources(g_cat, root_name_cb, &r);
+    bd_list_source_rows(g_cat, root_name_cb, &r);
     wchar_t *w = widen(folder);
     swprintf(line, cap, T(L"%ls is already backed up, as the backup root %ls."), w ? w : L"", r.name);
     free(w);
@@ -19339,7 +19339,7 @@ static int inside_cb(void *ctx, int64_t id, const char *path)
     if (c->n < 4) {
         /* A root inside it that is stopped is taken in too (U119). */
         int64_t r[2] = {id, 0};
-        bd_list_sources(g_cat, stopped_cb, r);
+        bd_list_source_rows(g_cat, stopped_cb, r);
         wchar_t *w = widen(path);
         size_t len = wcslen(c->text);
         swprintf(c->text + len, COUNT_OF(c->text) - len, L"\n%ls%ls", w ? w : L"", r[1] ? T(L" (no longer backed up)") : L"");
@@ -20283,7 +20283,7 @@ static int volume_holds_root(const char *root8)
     memset(&f, 0, sizeof(f));
     f.serial = volume_serial_of(root8);
     if (!f.serial) return 0;
-    bd_list_sources(g_cat, same_volume_cb, &f);
+    bd_list_source_rows(g_cat, same_volume_cb, &f);
     return f.name[0] != 0;
 }
 
@@ -20297,7 +20297,7 @@ static int same_volume_ok(const char *root8)
     memset(&f, 0, sizeof(f));
     f.serial = volume_serial_of(root8);
     if (!f.serial) return 1;
-    bd_list_sources(g_cat, same_volume_cb, &f);
+    bd_list_source_rows(g_cat, same_volume_cb, &f);
     if (!f.name[0]) return 1;
     wchar_t *w = widen(root8), msg[1800];
     swprintf(msg, 1800,
@@ -21506,7 +21506,7 @@ static int root_path_cb(void *ctx, const bd_source_info *info)
 static char *root_path_of(int64_t source_id)
 {
     root_path_find f = {source_id, NULL};
-    bd_list_sources(g_cat, root_path_cb, &f);
+    bd_list_source_rows(g_cat, root_path_cb, &f);
     wchar_t *w = f.path ? widen(f.path) : NULL;
     if (f.path && (!w || !is_folder(w))) {
         free(f.path);
@@ -22327,7 +22327,7 @@ static bd_status run_shadow(job *j)
     shadow_out_dir(out, MAX_PATH + 8);
 
     path_list src = {NULL, 0, 0};
-    bd_list_sources(g_cat, source_path_cb, &src);
+    bd_list_source_rows(g_cat, source_path_cb, &src);
     char *sid = user_sid(), hash[65];
     char *text = sid ? bd_shadow_list_format(sid, (const char *const *)src.paths, src.n, (const char *const *)l.paths, l.n, hash) : NULL;
     for (int i = 0; i < src.n; i++) free(src.paths[i]);
@@ -23584,7 +23584,7 @@ static void node_menu(node_ref *r, int x, int y)
 {
     /* The source's own path and state. */
     source_list l = {0};
-    bd_list_sources(g_cat, collect_source, &l);
+    bd_list_source_rows(g_cat, collect_source, &l);
     char *root_path = NULL;
     wchar_t root_name[300] = L"";
     int active = 1, missing = 0, waits = 0;
@@ -27001,7 +27001,7 @@ static void fill_encrypt(void)
 static wchar_t *where_text(int64_t source_id, const char *rel)
 {
     source_list l = {0};
-    bd_list_sources(g_cat, collect_source, &l);
+    bd_list_source_rows(g_cat, collect_source, &l);
     wchar_t *out = NULL;
     for (int i = 0; i < l.n; i++) {
         if (l.items[i].source_id == source_id && !out) {
@@ -27277,7 +27277,7 @@ static void show_in_db(int64_t source_id, const char *rel)
 static int path_to_source(const char *path, int64_t *source_id, char **rel)
 {
     source_list l = {0};
-    bd_list_sources(g_cat, collect_source, &l);
+    bd_list_source_rows(g_cat, collect_source, &l);
     int found = 0;
     size_t best = 0;
     for (int i = 0; i < l.n; i++) {
@@ -35315,7 +35315,7 @@ static void ask_leave_old_out(const wchar_t *old, const wchar_t *dest)
         return;
     }
     root_path_find f = {0, root};
-    bd_list_sources(g_cat, root_id_cb, &f);
+    bd_list_source_rows(g_cat, root_id_cb, &f);
     const char *rel = o8 + rl;
     while (*rel == '\\' || *rel == '/') rel++;
     if (f.id && *rel) {

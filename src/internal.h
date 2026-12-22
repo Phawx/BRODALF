@@ -64,7 +64,12 @@ struct bd_catalog {
      * how many of the connection's changes were BRODALF's own notes for a
      * view, which change no answer (bd_memo_key). */
     struct bd_memo *memo;
+    struct bd_survey *survey; /* survey.c */
     int64_t memo_own;
+    /* temp.same_now is as bd_same_contents filled it when bd_memo_key was
+     * same_key - 1 (same_key 0: it did not); same_any 0: it is empty. */
+    int64_t same_key;
+    int same_any;
     /* The disks of the backup roots, read once while the catalog is open
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
@@ -508,6 +513,7 @@ typedef struct {
     char *label;
     int secondary, connected;
     int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
+    int uncounted; /* in temp.uncounted */
     int gone; /* nothing can come from it (not BD_SQL_USABLE) */
     int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
     int64_t by_id; /* pass.c's own: the drives by ID */
@@ -521,6 +527,7 @@ typedef struct {
     int version_no;
     int drive; /* bd_pass_drive_at, or -1 */
     int ok, read_back;
+    int64_t stored_size, written_ms; /* bd_pass_files only */
 } bd_pass_copy;
 
 typedef struct {
@@ -557,6 +564,10 @@ const bd_pass_drive *bd_pass_drive_at(const bd_pass *w, int i); /* by name */
 /* The files of a root, or of the folder under in it (NULL: all), in the
  * order of their paths. 0, or -1. */
 int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_deleted, bd_pass_fn fn, void *ctx);
+/* Copy c of f counts toward the copies wanted (BD_SQL_COUNTS); a drive is
+ * on the disk of a root (temp.same_disk). */
+int bd_pass_counts(const bd_pass *w, const bd_pass_file *f, const bd_pass_copy *c);
+int bd_pass_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id);
 /* One file: node_id, source_id, current and size set by the caller. */
 int bd_pass_one(bd_pass *w, bd_pass_file *f);
 
@@ -570,14 +581,65 @@ typedef struct {
     uint64_t *on; /* the drives holding a current version: of live files, then of deleted ones */
 } bd_folder_sum;
 typedef struct bd_sums bd_sums;
-bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under, int folders); /* folders 0: the whole ("") alone */
+bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under); /* "": all of it */
 void bd_sums_free(bd_sums *s);
 const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
 int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
 /* The sums of a root kept while nothing changes, or NULL; keep them (made
- * when bd_memo_key was key): 1, or 0 when they are still the caller's. */
-const bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id);
-int bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s);
+ * when bd_memo_key was key). Each who has them frees them. */
+bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id);
+void bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s);
+
+/* Anything else kept while nothing changes, by a name of its own: the
+ * bytes last kept under it (*n of them, good until the next change), or
+ * NULL. bd_memo_put copies them; made when bd_memo_key was key. */
+const void *bd_memo_get(bd_catalog *cat, const char *name, size_t *n);
+void bd_memo_put(bd_catalog *cat, const char *name, int64_t key, const void *p, size_t n);
+
+/* ---- survey.c: what all files together come to ----------------------------- */
+
+typedef struct {
+    int64_t source_id;
+    int active;
+    bd_risk_stats risk; /* what a pass can count; 0 for a stopped root but for what is kept of deleted files and old versions */
+} bd_survey_root;
+
+/* As bd_media_status has them. */
+typedef struct {
+    int64_t media_id;
+    int64_t files_current, bytes_current, files_behind, bytes_behind, files_not_here, bytes_not_here, files_stopped, bytes_stopped;
+    int64_t deleted_kept, left_out_kept, old_versions, old_bytes, copies_bad, never_read;
+    int64_t backup_ms, backup_end_ms; /* its last backup, 0 when none ended */
+    int64_t written_then;             /* good copies written during it */
+    int64_t extra_files[2], extra_bytes[2]; /* survey.c's own: files it holds that are not starred */
+} bd_survey_drive;
+
+/* Part of a full copy, on one drive. */
+typedef struct {
+    int set; /* from 1 */
+    int64_t media_id;
+    int place; /* survey.c's own */
+    int64_t files, bytes, files_read_back, bytes_read_back;
+} bd_survey_set;
+
+typedef struct bd_survey bd_survey;
+/* Made now, or as it was while nothing changed; good until the next call
+ * that changes anything, so use it under the database's lock. NULL when it
+ * fails. With it come
+ *   temp.risk_files: every file short of the copies wanted: id, source_id,
+ *     size, v (its current version), oo (why no copy holds it as it is: 1
+ *     to 4, survey.c; 0 else), cp (its copies), older (only an older
+ *     version has any), g (the group it is in),
+ *   temp.risk_groups: those alike to every drive: g, source_id, cp, oo, v
+ *     (the version of one of them), files, bytes. */
+const bd_survey *bd_survey_get(bd_catalog *cat);
+void bd_survey_forget(bd_catalog *cat);
+/* The files short of copies copies, in one root (0: all). 0, or -1. */
+int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats *out);
+const bd_survey_drive *bd_survey_drive_of(const bd_survey *s, int64_t media_id);
+/* By full copy, then the drive that holds most first; files, bytes: all
+ * live files. */
+const bd_survey_set *bd_survey_sets(const bd_survey *s, int *n, int64_t *files, int64_t *bytes);
 
 /* bd_backup_fit, its files short of the goal counted in one root only
  * (0: all); whether the drive at root keeps holes in files. */

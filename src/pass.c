@@ -21,23 +21,26 @@ int64_t bd_memo_key(bd_catalog *cat)
     return (int64_t)sqlite3_total_changes64(cat->db) - cat->memo_own;
 }
 
-/* Folder sums of one root. */
-typedef struct root_sums {
-    struct root_sums *next;
+/* What is kept: the folder sums of a root (sums), or bytes under a name. */
+typedef struct memo_item {
+    struct memo_item *next;
+    const char *name; /* a literal */
     int64_t source_id;
     bd_sums *sums;
-} root_sums;
+    size_t n;
+    int64_t bytes[]; /* so aligned for all that is kept */
+} memo_item;
 
 struct bd_memo {
-    int64_t sums_key;
-    root_sums *sums;
+    int64_t key;
+    memo_item *items;
 };
 
-static void memo_sums_clear(struct bd_memo *m)
+static void memo_clear(struct bd_memo *m)
 {
-    while (m->sums) {
-        root_sums *r = m->sums;
-        m->sums = r->next;
+    while (m->items) {
+        memo_item *r = m->items;
+        m->items = r->next;
         bd_sums_free(r->sums);
         free(r);
     }
@@ -46,9 +49,49 @@ static void memo_sums_clear(struct bd_memo *m)
 void bd_memo_free(bd_catalog *cat)
 {
     if (!cat->memo) return;
-    memo_sums_clear(cat->memo);
+    memo_clear(cat->memo);
     free(cat->memo);
     cat->memo = NULL;
+}
+
+static memo_item *memo_find(bd_catalog *cat, const char *name, int64_t source_id)
+{
+    int64_t key = bd_memo_key(cat);
+    if (key < 0 || !cat->memo || cat->memo->key != key) return NULL;
+    for (memo_item *r = cat->memo->items; r; r = r->next)
+        if (r->source_id == source_id && strcmp(r->name, name) == 0) return r;
+    return NULL;
+}
+
+/* Room for one more, when what it holds was made while nothing changed. */
+static memo_item *memo_add(bd_catalog *cat, const char *name, int64_t source_id, int64_t key, size_t n)
+{
+    if (key < 0 || key != bd_memo_key(cat)) return NULL;
+    if (!cat->memo && !(cat->memo = calloc(1, sizeof(*cat->memo)))) return NULL;
+    if (cat->memo->key != key) memo_clear(cat->memo);
+    cat->memo->key = key;
+    memo_item *r = calloc(1, sizeof(*r) + n);
+    if (!r) return NULL;
+    r->name = name;
+    r->source_id = source_id;
+    r->n = n;
+    r->next = cat->memo->items;
+    cat->memo->items = r;
+    return r;
+}
+
+const void *bd_memo_get(bd_catalog *cat, const char *name, size_t *n)
+{
+    memo_item *r = memo_find(cat, name, 0);
+    if (!r) return NULL;
+    *n = r->n;
+    return r->bytes;
+}
+
+void bd_memo_put(bd_catalog *cat, const char *name, int64_t key, const void *p, size_t n)
+{
+    memo_item *r = memo_add(cat, name, 0, key, n);
+    if (r && n) memcpy(r->bytes, p, n);
 }
 
 /* ---- the drives --------------------------------------------------------- */
@@ -177,7 +220,8 @@ bd_pass *bd_pass_open(bd_catalog *cat)
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.id, m.label, m.secondary<>0, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
                            " NOT (" BD_SQL_COUNTS_MEDIA("m.id") "),"
-                           " EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone), " BD_SQL_DISK("m.id")
+                           " EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone), " BD_SQL_DISK("m.id") ","
+                           " EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
                            " FROM media m ORDER BY m.label COLLATE NOCASE, m.id",
                            -1, &q, NULL) != SQLITE_OK) {
         free(w);
@@ -204,6 +248,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->connected = sqlite3_column_int(q, 3);
         d->off = sqlite3_column_int(q, 4);
         d->gone = sqlite3_column_int(q, 5);
+        d->uncounted = sqlite3_column_int(q, 7);
         const char *disk = (const char *)sqlite3_column_text(q, 6);
         disks[w->n_drives] = bd_strdup(disk ? disk : "");
         for (d->disk = 0; d->disk < w->n_drives; d->disk++)
@@ -253,11 +298,17 @@ static int add_copy(bd_pass *w, bd_pass_file *f, const bd_pass_copy *c)
     return 0;
 }
 
-static int on_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id)
+int bd_pass_same_disk(const bd_pass *w, int64_t media_id, int64_t source_id)
 {
     for (size_t i = 0; i < w->n_same_disk; i++)
         if (w->same_disk[2 * i] == media_id && w->same_disk[2 * i + 1] == source_id) return 1;
     return 0;
+}
+
+int bd_pass_counts(const bd_pass *w, const bd_pass_file *f, const bd_pass_copy *c)
+{
+    return c->ok && c->drive >= 0 && !w->drives[c->drive].off &&
+           !(w->n_same_disk && bd_pass_same_disk(w, w->drives[c->drive].id, f->source_id));
 }
 
 /* What the copies of f say. */
@@ -299,15 +350,14 @@ static void settle(bd_pass *w, bd_pass_file *f)
                     if (!d->gone) f->cur_copy = 1;
                 }
             }
-            if (is_cur && !d->off && !(w->n_same_disk && on_same_disk(w, d->id, f->source_id))) {
+            if (is_cur && bd_pass_counts(w, f, &cs[j])) {
                 if (d->disk < 64) {
                     if (!(disks >> d->disk & 1)) f->copies_counted++;
                     disks |= (uint64_t)1 << d->disk;
                 } else {
                     int seen = 0;
                     for (int k = i; k < j && !seen; k++)
-                        seen = cs[k].drive >= 0 && cs[k].ok && w->drives[cs[k].drive].disk == d->disk &&
-                               !w->drives[cs[k].drive].off && !on_same_disk(w, w->drives[cs[k].drive].id, f->source_id);
+                        seen = bd_pass_counts(w, f, &cs[k]) && w->drives[cs[k].drive].disk == d->disk;
                     f->copies_counted += !seen;
                 }
             }
@@ -363,6 +413,7 @@ int bd_pass_one(bd_pass *w, bd_pass_file *f)
         c.drive = sqlite3_column_type(q, 4) == SQLITE_NULL ? -1 : drive_index(w, sqlite3_column_int64(q, 4));
         c.ok = sqlite3_column_int(q, 5);
         c.read_back = sqlite3_column_int(q, 6);
+        c.stored_size = c.written_ms = 0;
         if (c.version_id != was) {
             f->n_versions++;
             was = c.version_id;
@@ -399,14 +450,14 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
     }
     if (sqlite3_prepare_v2(w->cat->db,
                            len ? "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
-                                 " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL"
-                                 " FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
+                                 " c.stored_size, c.written_ms FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) AND n.rel_path>?3 AND n.rel_path<?4"
                                  " ORDER BY n.rel_path"
                                : "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
-                                 " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL"
-                                 " FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
+                                 " c.stored_size, c.written_ms FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) ORDER BY n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -460,6 +511,8 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.drive = sqlite3_column_type(q, 9) == SQLITE_NULL ? -1 : drive_index(w, sqlite3_column_int64(q, 9));
         c.ok = sqlite3_column_int(q, 10);
         c.read_back = sqlite3_column_int(q, 11);
+        c.stored_size = sqlite3_column_int64(q, 12);
+        c.written_ms = sqlite3_column_int64(q, 13);
         if (add_copy(w, &f, &c) != 0) bad = 1;
     }
     if (!bad && !stop && f.node_id) {
@@ -480,11 +533,12 @@ struct bd_sums {
     size_t n, cap;
     size_t *slots, n_slots; /* v's index + 1 by the path's hash; 0 none */
     int words;              /* of 64 drives each */
+    int users;
 };
 
 void bd_sums_free(bd_sums *s)
 {
-    if (!s) return;
+    if (!s || --s->users > 0) return;
     for (size_t i = 0; i < s->n; i++) {
         free(s->v[i].path);
         free(s->v[i].on);
@@ -558,7 +612,6 @@ static bd_folder_sum *sums_add(bd_sums *s, const char *path, size_t n)
 
 typedef struct {
     bd_sums *s;
-    int folders;   /* every folder, or the whole alone */
     size_t *open;  /* the folders the last file is in, outermost first: s->v's index */
     size_t *lens;  /* ... and the length of their paths */
     size_t depth, cap;
@@ -605,25 +658,23 @@ static int sums_open(sums_ctx *c, const char *path, size_t len)
 static int sums_file(void *ctx, bd_pass *w, const bd_pass_file *f)
 {
     sums_ctx *c = ctx;
-    if (c->folders) {
-        const char *slash = strrchr(f->rel_path, '/');
-        size_t len = slash ? (size_t)(slash - f->rel_path) : 0;
-        if (len != c->last_len || (len && memcmp(c->last, f->rel_path, len) != 0)) {
-            /* Out of the folders it is not in, into those it is. */
-            while (c->depth > 1 && !(c->lens[c->depth - 1] <= len && memcmp(c->last, f->rel_path, c->lens[c->depth - 1]) == 0 &&
-                                     f->rel_path[c->lens[c->depth - 1]] == '/'))
-                sums_close(c);
-            for (size_t i = c->depth > 1 ? c->lens[c->depth - 1] + 1 : 0; i <= len && len; i++)
-                if (f->rel_path[i] == '/' && i && sums_open(c, f->rel_path, i) != 0) { c->failed = 1; return 1; }
-            if (len > c->last_cap || !c->last) {
-                char *p = realloc(c->last, len * 2 + 64);
-                if (!p) { c->failed = 1; return 1; }
-                c->last = p;
-                c->last_cap = len * 2 + 64;
-            }
-            memcpy(c->last, f->rel_path, len);
-            c->last_len = len;
+    const char *slash = strrchr(f->rel_path, '/');
+    size_t len = slash ? (size_t)(slash - f->rel_path) : 0;
+    if (len != c->last_len || (len && memcmp(c->last, f->rel_path, len) != 0)) {
+        /* Out of the folders it is not in, into those it is. */
+        while (c->depth > 1 && !(c->lens[c->depth - 1] <= len && memcmp(c->last, f->rel_path, c->lens[c->depth - 1]) == 0 &&
+                                 f->rel_path[c->lens[c->depth - 1]] == '/'))
+            sums_close(c);
+        for (size_t i = c->depth > 1 ? c->lens[c->depth - 1] + 1 : 0; i <= len && len; i++)
+            if (f->rel_path[i] == '/' && i && sums_open(c, f->rel_path, i) != 0) { c->failed = 1; return 1; }
+        if (len > c->last_cap || !c->last) {
+            char *p = realloc(c->last, len * 2 + 64);
+            if (!p) { c->failed = 1; return 1; }
+            c->last = p;
+            c->last_cap = len * 2 + 64;
         }
+        memcpy(c->last, f->rel_path, len);
+        c->last_len = len;
     }
     bd_folder_sum *s = &c->s->v[c->open[c->depth - 1]];
     if (f->deleted) {
@@ -660,16 +711,16 @@ static int sums_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     return 0;
 }
 
-bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under, int folders)
+bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under)
 {
     bd_sums *s = calloc(1, sizeof(*s));
     if (!s) return NULL;
+    s->users = 1;
     s->words = (bd_pass_drives(w) + 63) / 64;
     if (!s->words) s->words = 1;
     sums_ctx c;
     memset(&c, 0, sizeof(c));
     c.s = s;
-    c.folders = folders;
     if (sums_open(&c, "", 0) != 0 || bd_pass_files(w, source_id, under, 1, sums_file, &c) != 0) c.failed = 1;
     while (!c.failed && c.depth) sums_close(&c);
     free(c.open);
@@ -680,26 +731,18 @@ bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under, int fold
     return NULL;
 }
 
-const bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id)
+bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id)
 {
-    int64_t key = bd_memo_key(cat);
-    if (key < 0 || !cat->memo || cat->memo->sums_key != key) return NULL;
-    for (root_sums *r = cat->memo->sums; r; r = r->next)
-        if (r->source_id == source_id) return r->sums;
-    return NULL;
+    memo_item *r = memo_find(cat, "sums", source_id);
+    if (!r) return NULL;
+    r->sums->users++;
+    return r->sums;
 }
 
-int bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s)
+void bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s)
 {
-    if (key < 0 || key != bd_memo_key(cat)) return 0;
-    if (!cat->memo && !(cat->memo = calloc(1, sizeof(*cat->memo)))) return 0;
-    if (cat->memo->sums_key != key) memo_sums_clear(cat->memo);
-    cat->memo->sums_key = key;
-    root_sums *r = malloc(sizeof(*r));
-    if (!r) return 0;
-    r->source_id = source_id;
+    memo_item *r = memo_add(cat, "sums", source_id, key, 0);
+    if (!r) return;
     r->sums = s;
-    r->next = cat->memo->sums;
-    cat->memo->sums = r;
-    return 1;
+    s->users++;
 }

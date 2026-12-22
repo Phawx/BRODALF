@@ -452,6 +452,16 @@ static int hash_copy(const char *path, int fresh, const uint8_t *src_key, FILE *
     return 0;
 }
 
+void bd_text_key(const char *text, char out[33])
+{
+    uint8_t d[16];
+    blake3_hasher h;
+    blake3_hasher_init(&h);
+    blake3_hasher_update(&h, text, strlen(text));
+    blake3_hasher_finalize(&h, d, sizeof(d));
+    for (int i = 0; i < 16; i++) snprintf(out + 2 * i, 3, "%02x", d[i]);
+}
+
 int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const uint8_t *dst_key,
                  char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {

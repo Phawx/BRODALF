@@ -254,6 +254,23 @@ static const char *SCHEMA_SQL =
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
     "  read_ms INTEGER NOT NULL, volume_serial TEXT, disk_tag TEXT);"
+    /* What a line of the skip lists that the user added left out at the last
+     * scan, so that it stays left out when it is renamed or moved on the
+     * same disk (critique 0.26.0, 9): the file or folder by its number
+     * there (ident) and when it was made (made_ns; else, mtime_ns), not by
+     * name: path_key is a hash of its path. own: the line is in the
+     * root's own list. Earlier versions of BRODALF do not know this table
+     * and leave it be. */
+    "CREATE TABLE IF NOT EXISTS left_out_items("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  path_key TEXT NOT NULL,"
+    "  ident TEXT NOT NULL,"
+    "  made_ns INTEGER NOT NULL,"
+    "  mtime_ns INTEGER NOT NULL,"
+    "  is_dir INTEGER NOT NULL,"
+    "  own INTEGER NOT NULL,"
+    "  line TEXT NOT NULL,"
+    "  PRIMARY KEY(source_id, path_key)) WITHOUT ROWID;"
     /* What the scans could not read, until one does (critique 0.26.0, 1):
      * files found new or changed (why, bd_unread_why; size as found), and
      * folders that could not be listed (rel_path '' the root itself).
@@ -933,6 +950,12 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      " is_dir INTEGER NOT NULL, PRIMARY KEY(source_id, rel_path));"
                      /* The last bit-rot scan: files as they were that it could not read. */
                      "CREATE TEMP TABLE IF NOT EXISTS bitrot_unread(node_id INTEGER PRIMARY KEY);"
+                     /* During a scan: left_out_items as it was when the scan began,
+                      * and the paths of this root left out by such a line now. */
+                     "CREATE TEMP TABLE IF NOT EXISTS left_out_was(ident TEXT NOT NULL, made_ns INTEGER, mtime_ns INTEGER,"
+                     " is_dir INTEGER, source_id INTEGER, path_key TEXT, own INTEGER, line TEXT);"
+                     "CREATE INDEX IF NOT EXISTS temp.left_out_was_i ON left_out_was(ident);"
+                     "CREATE TEMP TABLE IF NOT EXISTS left_out_now(path_key TEXT PRIMARY KEY);"
                      /* During a scan: files it added and files it marked deleted. */
                      "CREATE TEMP TABLE IF NOT EXISTS scan_new(node_id INTEGER PRIMARY KEY);"
                      "CREATE TEMP TABLE IF NOT EXISTS scan_gone(node_id INTEGER PRIMARY KEY);"

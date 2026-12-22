@@ -338,6 +338,316 @@ if want("27"):
     if j and j["drives_that_help"]:
         bad("27: drives that help a folder with nothing short: %r" % j["drives_that_help"])
 
+# ---- 9: what a line leaves out stays left out when it is renamed ------------------------------------
+if want("9"):
+    for case, root_list, rule, first in (("own path", True, "/Secret/", True), ("list for every root", False, "/Secret/", True),
+                                         ("name rule", True, "Secret/", True), ("before the first scan", True, "/Secret/", False),
+                                         ("name rule for every root", False, "Secret/", False), ("files by name", True, "*.sec", True),
+                                         ("identical files", True, "/Secret/", True)):
+        t = "9: %s" % case
+        b, db, rs = setup("c9" + re.sub(r"\W", "", case), drives=("One",), copies=1)
+        r = rs["R"]
+        if case == "files by name":
+            write(os.path.join(r, "my.sec"), "private diary")
+        for n in ("a.txt", "b.txt"):
+            write(os.path.join(r, "Secret", n), "the same" if case == "identical files" else "private " + n)
+        if first:
+            expect(0, t + ": first scan", "scan", db)
+        expect(0, t + ": skip", "skip", db, *(["--root", "R"] if root_list else []), "--add", rule)
+        expect(0, t + ": back up", "backup", db, "One", "--scan")
+        for step, name in enumerate(("Diary", "Other", "sub/Third")):
+            if case == "files by name":
+                was, now = os.path.join(r, "my.sec" if step == 0 else prev), name.replace("/", "_") + ".txt"
+            else:
+                was, now = os.path.join(r, "Secret" if step == 0 else prev), name
+            os.makedirs(os.path.dirname(os.path.join(r, now)), exist_ok=True)
+            os.rename(was, os.path.join(r, now))
+            prev = now
+            o, e = expect((0, 2), t + ": back up after a rename to " + now, "backup", db, "One", "--scan", any_="left out still")
+        got = []
+        for d, _, fs in os.walk(os.path.join(b, "One")):
+            for f in fs:
+                p = os.path.join(d, f)
+                if f.endswith((".txt", ".sec")) and open(p, "rb").read(8) in (b"private ", b"the same"):
+                    got.append(os.path.relpath(p, b))
+        want_n = 2 if case == "files by name" else 0  # the folder is not left out there
+        if len(got) != want_n:
+            bad("%s: on the drive: %r" % (t, got))
+        expect(0, t + ": the new line is in the root's list", "skip", db, "--root", "R", out=prev)
+        # Taken off again, it is backed up like any file.
+        keep = [l for l in run("skip", db, "--root", "R")[1].split("\n") if l.strip().startswith(("/", '"/')) and prev in l]
+        lst = os.path.join(b, "list.txt")
+        write(lst, "")
+        expect(0, t + ": the line taken off", "skip", db, "--root", "R", "--set", lst)
+        expect((0, 2), t + ": then it is backed up", "backup", db, "One", "--scan", no_any="left out still")
+        o, _ = run("search", db, os.path.basename(prev))[1:]
+        if prev not in o:
+            bad("%s: not backed up once the line was taken off\n%s" % (t, o))
+    # A finished download is not one of these: BRODALF's own lines are for temporary files.
+    b, db, rs = setup("c9dl", drives=("One",), copies=1)
+    f = os.path.join(rs["R"], "film.mp4.part")
+    write(f, "a film")
+    expect(0, "9: scan during a download", "scan", db)
+    os.rename(f, f[:-5])
+    expect(0, "9: the finished file is backed up", "backup", db, "One", "--scan", out="copied", no_any="left out still")
+    expect(0, "9: the finished file is known", "search", db, "film.mp4", out="film.mp4")
+
+# ---- 38: identical and empty files of a folder moved up or down with root-move ----------------------
+if want("38"):
+    b, db, rs = setup("c38", roots=("Q",), drives=("One",), copies=1)
+    q = rs["Q"]
+    docs = os.path.join(q, "Docs")
+    os.makedirs(docs)
+    d2 = os.path.join(b, "db2.brodalf")
+    disk(docs, "c38pc")
+    for i in range(20):
+        write(os.path.join(docs, "u%02d.txt" % i), "unique %d" % i)
+        write(os.path.join(docs, "same%02d.txt" % i), "the same contents")
+        write(os.path.join(docs, "empty%02d.txt" % i), "")
+    for i in range(3):
+        os.unlink(os.path.join(q, "Q%03d.txt" % i))
+    f = os.path.join(b, "Two")
+    os.makedirs(f)
+    disk(f, "c38Two")
+    expect(0, "38: new", "new", d2, docs)
+    expect(0, "38: goal", "target", d2, "1")
+    expect(0, "38: drive", "drive", d2, f, "Two")
+    expect(0, "38: back up", "backup", d2, "Two", "--scan")
+    expect(0, "38: root-move up", "root-move", d2, "Docs", q)
+    expect(0, "38: scan after moving up", "scan", d2, out="60 moved or renamed, 0 deleted", no_out="WARNING")
+    expect(0, "38: nothing to copy", "backup", d2, "Two", out="nothing new")
+    name = [r["name"] for r in json.loads(run("roots", d2, "--json")[1])][0]
+    expect(0, "38: root-move down", "root-move", d2, name, docs)
+    expect(0, "38: scan after moving down", "scan", d2, out="60 moved or renamed, 0 deleted", no_out="WARNING")
+
+# ---- 58: a folder with the name of a deleted file is listed with what is in it ----------------------
+if want("58"):
+    b, db, rs = setup("c58", drives=("One",), copies=1)
+    r = rs["R"]
+    expect(0, "58: back up", "backup", db, "One", "--scan")
+    os.unlink(os.path.join(r, "R000.txt"))
+    write(os.path.join(r, "R000.txt", "deep", "inner.txt"), "in the folder")
+    expect(0, "58: back up again", "backup", db, "One", "--scan")
+    expect(0, "58: tree", "tree", db, out=["R000.txt/", "inner.txt", "[deleted from source]"])
+    j = js("58: tree --json", 0, "tree", db)
+
+    def live(n):
+        kids = n.get("children", n.get("contents", []))
+        return sum(live(k) for k in kids) + (0 if n.get("folder", True) or n.get("state") == "deleted" else 1)
+    text = json.dumps(j)
+    if text.count("inner.txt") != 1 or text.count('"R000.txt"') != 2:
+        bad("58: tree --json: %s" % text)
+
+# ---- 19, 60, 61, 62: what is said of a file that is deleted, damaged or not readable ----------------
+if want("19") or want("60"):
+    b, db, rs = setup("c19", drives=("One", "Two"), copies=1)
+    r = rs["R"]
+    fill(r, 12, prefix="stay")
+    expect(0, "19: back up", "backup", db, "One", "--scan")
+    write(os.path.join(r, "R000.txt"), "a week of work, never backed up")
+    write(os.path.join(r, "two.txt"), "only on Two")
+    expect(0, "19: scan", "scan", db)
+    os.unlink(os.path.join(r, "R000.txt"))
+    expect(0, "19: scan after deleting", "scan", db, out="only an older version of it is on a drive", no_out="it has a copy on a drive")
+    expect(0, "19: a file on Two alone", "backup", db, "Two")
+    expect(0, "19: Two is lost", "drive-lost", db, "Two", "lost", "--yes")
+    os.unlink(os.path.join(r, "two.txt"))
+    os.unlink(os.path.join(r, "R001.txt"))
+    j = None
+    o, _ = expect(0, "19: scan again", "scan", db, out="1 of them is only on a drive marked lost or broken", no_out="has a copy on a drive")
+    os.unlink(os.path.join(r, "R002.txt"))
+    write(os.path.join(r, "new.txt"), "never backed up")
+    expect(0, "19: a file with its copy", "scan", db, out="it has a copy on a drive")
+    write(os.path.join(r, "bad.txt"), "its copy goes bad")
+    expect(0, "60: back up", "backup", db, "One", "--scan")
+    copy = [os.path.join(d, "bad.txt") for d, _, fs in os.walk(os.path.join(b, "One")) if "bad.txt" in fs][0]
+    os.chmod(copy, 0o644)
+    st = os.stat(copy)
+    write(copy, "ITS copy goes bad")
+    os.utime(copy, ns=(st.st_atime_ns, st.st_mtime_ns))
+    expect(2, "60: check", "check", db, "One")
+    expect(0, "68: drives counts good copies alone", "drives", db, out="and 1 copy found damaged when last checked")
+    os.unlink(os.path.join(r, "bad.txt"))
+    expect(0, "60: scan", "scan", db, out="no good copy of it is left", no_out="never backed up")
+    o, _ = expect(0, "60: deleted", "deleted", db)
+    line = [l for l in o.split("\n") if "R/bad.txt" in l]
+    if not line or "never backed up" in line[0] or "no good copy left" not in line[0]:
+        bad("60: deleted says: %r" % line)
+
+if want("61") or want("62"):
+    b, db, rs = setup("c61", drives=("One",), copies=1)
+    r = rs["R"]
+    expect(0, "61: back up", "backup", db, "One", "--scan")
+    write(os.path.join(r, "none.txt"), "on no drive")
+    expect(0, "61: scan", "scan", db)
+    for n in ("none.txt", "R000.txt"):
+        f = os.path.join(r, n)
+        st, t = os.stat(f), open(f).read()
+        with open(f, "r+") as h:
+            h.write(t.swapcase())
+        os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
+    o, _ = expect(2, "61: bit-rot scan", "scan", db, "--bitrot", out=["--path R000.txt", "no drive has a good copy of this one: keep it"],
+                  no_out="--path none.txt")
+    b, db, rs = setup("c62", drives=("One",), copies=1)
+    expect(0, "62: back up", "backup", db, "One", "--scan")
+    expect(2, "62: a file that cannot be read", "scan", db, "--bitrot", env=UN("R001.txt"),
+           out=["no damaged files found in what could be read; 1 file or folder could not be read", "--path R001.txt"])
+    expect(0, "62: all read", "scan", db, "--bitrot", out="no damaged files found\n")
+
+# ---- 68: deleted-ack counts what it marks -----------------------------------------------------------
+if want("68"):
+    b, db, rs = setup("c68", drives=("One",), copies=1)
+    expect(0, "68: scan", "scan", db)
+    j = js("68: nothing deleted", 0, "deleted-ack", db, "--all")
+    if j != {"marked": 0}:
+        bad("68: with none deleted: %r" % j)
+    expect(0, "68: nothing deleted, said", "deleted-ack", db, "--all", out="no deleted files; nothing to do")
+    write(os.path.join(rs["R"], "keep.txt"), "so the folder is not emptied")
+    expect(0, "68: scan the one that stays", "scan", db)
+    for i in range(2):
+        os.unlink(os.path.join(rs["R"], "R%03d.txt" % i))
+    expect(0, "68: scan after deleting", "scan", db)
+    j = js("68: two deleted", 0, "deleted-ack", db, "--all")
+    if j != {"marked": 2}:
+        bad("68: with two deleted: %r" % j)
+
+# ---- 37, 49, 50, 55, 57: need and at-risk ------------------------------------------------------------
+MB = 1 << 20
+if want("37") or want("o32"):
+    b, db, rs = setup("c37", drives=("One",), copies=1)
+    r = rs["R"]
+    big = os.path.join(r, "disk.img")
+    with open(big, "wb") as f:
+        f.write(b"head")
+        f.truncate(3 << 30)
+    expect(0, "37: scan", "scan", db)
+    if os.stat(big).st_blocks * 512 < 1 << 30:
+        SPACE[os.path.join(b, "One")] = 900 * MB
+        expect(2, "o32: need says why it fits", "need", db, out=["room for all of it", "is empty space in files with holes"],
+               no_out="no drive of yours has the room for")
+        expect(2, "o32: at-risk says why it fits", "at-risk", db, out="is empty space in files with holes")
+        j = js("37: need --json", 2, "need", db)
+        if j and j["files_no_room"]:
+            bad("37: need --json: files_no_room %d" % j["files_no_room"])
+        SPACE.clear()
+    os.unlink(big)
+
+if want("49"):
+    b, db, rs = setup("c49", drives=("Red", "Blue"))
+    r = rs["R"]
+    fill(r, 240, prefix="x")
+    expect(0, "49: Red gets all", "backup", db, "Red", "--scan")
+    hide = os.path.join(b, "hidden")
+    os.makedirs(hide)
+    d2 = [os.path.join(r, "x%03d.txt" % i) for i in range(60)]
+    expect(0, "49: rules for the first Blue backup", "skip", db, "--root", "R", *sum((["--add", "/x%s*.txt" % p] for p in ("06", "07", "08", "09", "1", "2")), []))
+    expect(0, "49: Blue gets 60 of them", "backup", db, "Blue", "--scan", "--accept-changes")
+    empty = os.path.join(b, "empty.txt")
+    write(empty, "")
+    expect(0, "49: rules off", "skip", db, "--root", "R", "--set", empty)
+    expect(0, "49: scan", "scan", db)
+    for p in d2[:25]:
+        write(p, "changed on purpose, longer than before")
+    expect((0, 2), "49: Red again, so the change is large on Blue alone", "backup", db, "Red", "--scan")
+    o, _ = expect(2, "49: need", "need", db)
+    m = re.search(r"brodalf-cli backup \S+ (.*Blue.*)", o)
+    if m:
+        cmd = shlex.split(m.group(1))
+        rc, _, e = run("backup", db, *cmd)
+        if rc not in (0, 2):
+            bad("49: need's command, as printed, exits %d\n%s\n%s" % (rc, o, e))
+    else:
+        bad("49: need does not suggest Blue\n%s" % o)
+
+if want("50"):
+    b, db, rs = setup("c50", drives=("One", "Two"))
+    with open(os.path.join(rs["R"], "big.bin"), "wb") as f:
+        f.write(os.urandom(MB) * 24)
+    for d in ("One", "Two"):
+        SPACE[os.path.join(b, d)] = 520 * MB
+    expect(0, "50: scan", "scan", db)
+    expect((0, 2), "50: back up what fits", "backup", db, "One", "Two")
+    for cmd in ("need", "at-risk"):
+        expect(2, "50: %s says it is room that is missing" % cmd, cmd, db, out="none of your drives has the room for 1 file (24 MB)",
+               no_out="why a drive does not count")
+    SPACE.clear()
+
+if want("55") or want("57"):
+    b, db, rs = setup("c55")
+    expect(0, "57: back up", "backup", db, "One", "Two", "--scan")
+    j = js("57: need --json at the goal", 0, "need", db)
+    if j and (j["drives_that_count"] != 2 or j["drives_more_needed"] != 0):
+        bad("57: need --json: %r" % j)
+    expect(0, "55: leave one out", "skip", db, "--root", "R", "--add", "/R000.txt")
+    expect(0, "55: scan", "scan", db)
+    expect(0, "55: at-risk", "at-risk", db, out="1 file left out by a skip rule (still in its folder) is kept on drives")
+
+# ---- 42, o34, o38, o46 -------------------------------------------------------------------------------
+if want("42"):
+    b, db, rs = setup("c42", roots=("R",), drives=())
+    up = os.path.join(b, "up")
+    os.makedirs(os.path.join(up, "in"))
+    fill(os.path.join(up, "in"), 1)
+    d = os.path.join(up, "Drv")
+    os.makedirs(d)
+    disk(d, "c42d")
+    expect(0, "42: a root inside", "add", db, os.path.join(up, "in"))
+    expect(0, "42: a drive inside", "drive", db, d, "Drv")
+    expect(1, "42: no --take-in for a folder that holds a drive", "add", db, up, err="holds the backup drive", no_err="--take-in")
+
+if want("o34"):
+    b, db, rs = setup("o34", drives=())
+    for a in ('""', '"/"', " / ", '" "'):
+        rc, o, e = run("skip", db, "--add", a)
+        if a == '" "':
+            continue  # a name that is a space can be there
+        if rc != 1 or "leave nothing out" not in e:
+            bad("o34: --add %r: exit %d\n%s%s" % (a, rc, o, e))
+
+if want("o38"):
+    b, db, rs = setup("o38", drives=("Plugged", "Away1", "Away2"), copies=1)
+    for i in range(10):
+        with open(os.path.join(rs["R"], "m%d.bin" % i), "wb") as f:
+            f.write(os.urandom(1024) * 1024 * 5)
+    expect(0, "o38: scan", "scan", db)
+    for d in ("Away1", "Away2"):
+        SPACE[os.path.join(b, d)] = 900 * MB
+    SPACE[os.path.join(b, "Plugged")] = 540 * MB
+    expect(0, "o38: their room is read", "drives", db)
+    for d in ("Away1", "Away2"):
+        os.rename(os.path.join(b, d), os.path.join(b, d) + ".unplugged")
+    o, _ = expect(2, "o38: at-risk", "at-risk", db)
+    first = o.split("back up to these next:\n")[-1].split("\n")[0]
+    if "Away" not in first or "room for all of it" not in first:
+        bad("o38: at-risk names first: %r\n%s" % (first, o))
+    expect(2, "o38: need names the same", "need", db, out=first.strip())
+    SPACE.clear()
+
+if want("o46"):
+    b, db, rs = setup("o46", drives=("One",), copies=1)
+    r = rs["R"]
+    odd = "new\nline\tand\x1b[31m.txt"
+    write(os.path.join(r, odd), "odd")
+    write(os.path.join(r, "caf\u00e9.txt"), "one form")
+    write(os.path.join(r, "cafe\u0301.txt"), "the other form")
+    shown = "new\\nline\\tand\\x1b[31m.txt"
+    expect(0, "o46: scan", "scan", db)
+    for cmd in ("at-risk", "pending", "largest"):
+        o, _ = expect(None, "o46: %s" % cmd, cmd, db, out=["R/" + shown, "[looks like another name here"], no_out=["\x1b", "new\nline"])
+    expect(0, "o46: back up", "backup", db, "One")
+    expect(0, "o46: versions takes the name as printed", "versions", db, "R", shown, no_out=["\x1b", "new\nline"])
+    out = os.path.join(b, "out")
+    os.makedirs(out)
+    expect(0, "o46: --path takes it too", "restore", db, out, "--path", "R/" + shown)
+    if not any(odd in fs for _, _, fs in os.walk(out)):
+        bad("o46: not restored: %r" % list(os.walk(out)))
+    write(os.path.join(r, odd), "odd, changed")
+    expect(0, "o46: scan the change", "scan", db)
+    expect(0, "o46: changed", "changed", db, out=shown, no_out=["\x1b", "new\nline"])
+    os.unlink(os.path.join(r, odd))
+    expect(0, "o46: scan the deletion", "scan", db, no_any=["\x1b", "new\nline"])
+    expect(0, "o46: deleted", "deleted", db, out=shown, no_out=["\x1b", "new\nline"])
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

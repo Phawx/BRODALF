@@ -161,6 +161,9 @@ const char *bd_rel_basename(const char *rel);
  * there. hex_out receives 64 hex chars plus NUL. 0 on success; on failure
  * -1 for read errors, -2 for write errors, -4 when the job was cancelled
  * (checked between blocks). */
+/* A text's key: 32 hex digits of its BLAKE3 hash, where the text itself is
+ * not to be kept. */
+void bd_text_key(const char *text, char out[33]);
 int bd_hash_file(const char *path, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out);
 
 /* Like bd_hash_file, but the source can be a sealed (encrypted) file when

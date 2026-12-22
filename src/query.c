@@ -98,6 +98,12 @@ static bd_node_state folder_state(int64_t total, int64_t available, int64_t with
     "   AND n.rel_path>=CASE WHEN ?2='' THEN '' ELSE ?2||'/' END AND n.rel_path<CASE WHEN ?2='' THEN x'' ELSE ?2||'0' END)" \
     " ORDER BY m.label COLLATE NOCASE"
 
+/* SQL: node n is a deleted file whose name a folder has now: the files in
+ * that folder are under the same node (U03). */
+#define FOLDER_NOW(n)                                                                                       \
+    "(" n ".is_dir=0 AND " n ".deleted<>0 AND EXISTS(SELECT 1 FROM nodes ic WHERE ic.source_id=" n ".source_id" \
+    " AND ic.parent_id=" n ".id AND ic.deleted=0))"
+
 /* Names, ", " between them, built up one at a time. */
 typedef struct { char *p; size_t len, cap; } name_list;
 
@@ -232,8 +238,8 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            "   JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
                            "   WHERE v.node_id=n.id AND (v.id<>COALESCE(n.current_version_id,0) OR " BD_SQL_UNREAD("n") ") AND c.state='ok'"
                            "   AND " NAMED_DRIVE " ORDER BY m.label COLLATE NOCASE)),"
-                           " CASE WHEN n.is_dir THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id AND d.parent_id=n.id"
-                           "   AND d.is_dir=1) ELSE 0 END,"
+                           " CASE WHEN n.is_dir OR " FOLDER_NOW("n") " THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
+                           "   AND d.parent_id=n.id AND (d.is_dir=1 OR " FOLDER_NOW("d") ")) ELSE 0 END,"
                            " COALESCE((SELECT o.changed+1 FROM online_only o WHERE o.node_id=n.id"
                            "   AND o.version_id IS n.current_version_id),0),"
                            " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
@@ -250,9 +256,9 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            "   AND f.rel_path=n.rel_path) THEN 2 ELSE 0 END"
                            "  WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id) THEN 4"
                            "  ELSE COALESCE((SELECT u.why FROM unread_files u WHERE u.node_id=n.id AND u.version_id IS n.current_version_id),"
-                           "   CASE WHEN n.current_version_id IS NULL THEN 1 ELSE 0 END) END"
+                           "   CASE WHEN n.current_version_id IS NULL THEN 1 ELSE 0 END) END, " FOLDER_NOW("n")
                            " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=? AND n.parent_id IS ?"
-                           " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
+                           " ORDER BY n.is_dir OR " FOLDER_NOW("n") " DESC, n.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "list folder");
         goto done;
@@ -278,21 +284,26 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
     if (parent_node_id) sqlite3_bind_int64(q, 2, parent_node_id);
     else sqlite3_bind_null(q, 2);
 
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    /* A deleted file whose name a folder took is two entries: the folder
+     * as it is now, and the file (critique 0.26.0, 58). */
+    int as_folder = 0;
+    while (as_folder == 1 || sqlite3_step(q) == SQLITE_ROW) {
+        as_folder = as_folder == 1 ? 2 : sqlite3_column_int(q, 25) ? 1 : 0;
         bd_node_info info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
         info.source_id = source_id;
-        info.is_dir = sqlite3_column_int(q, 1);
+        info.is_dir = as_folder == 1 || sqlite3_column_int(q, 1);
         info.name = (const char *)sqlite3_column_text(q, 2);
         info.rel_path = (const char *)sqlite3_column_text(q, 3);
         info.size = sqlite3_column_int64(q, 4);
-        int deleted = sqlite3_column_int(q, 5);
+        int deleted = as_folder != 1 && sqlite3_column_int(q, 5);
+        if (as_folder == 1) info.size = 0;
         info.version_no = sqlite3_column_int(q, 6);
         info.version_count = sqlite3_column_int(q, 7);
         info.offline_media_label = (const char *)sqlite3_column_text(q, 12);
 
-        info.subfolders = sqlite3_column_int64(q, 18);
+        info.subfolders = info.is_dir ? sqlite3_column_int64(q, 18) : 0;
         info.online_only = sqlite3_column_int(q, 19);
         info.efs = sqlite3_column_int(q, 20);
         info.data_bytes = sqlite3_column_int64(q, 21);

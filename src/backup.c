@@ -1833,7 +1833,7 @@ const char *bd_root_out_text(bd_root_out_why why)
     switch (why) {
     case BD_ROOT_NOT_FOUND: return "its folder cannot be found";
     case BD_ROOT_WAITING: return "it waits for its disk to be plugged in";
-    case BD_ROOT_HELD: return "the last scan did not find most of its files in the folder there";
+    case BD_ROOT_HELD: return "the last scan did not find most or all of its files in the folder there"; /* 0.25.0, 31 */
     case BD_ROOT_NOT_SCANNED: return "it was not found at the last scan; scan it first";
     case BD_ROOT_SKIP_AWAY:
         return "it was pointed at a folder where its files are not as they were, so its skip list cannot follow them";
@@ -4084,8 +4084,9 @@ static void note_conflict(bd_catalog *cat, int64_t version_id, const char *sourc
     sqlite3_bind_text(u, 3, dest, -1, SQLITE_STATIC);
     sqlite3_bind_int64(u, 4, want_size);
     sqlite3_bind_int64(u, 5, want_mtime);
-    /* -1: a folder is there, where the file must go (U129). */
-    sqlite3_bind_int64(u, 6, have && !have->is_dir ? have->size : -1);
+    /* -1: a folder is there, where the file must go (U129); -2: a link
+     * (critique 0.25.0, 49). */
+    sqlite3_bind_int64(u, 6, have && have->is_link ? -2 : have && !have->is_dir ? have->size : -1);
     sqlite3_bind_int64(u, 7, have ? have->mtime_ns : 0);
     sqlite3_step(u);
     sqlite3_finalize(u);
@@ -5768,7 +5769,12 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            " WHERE m.retired_ms IS NULL OR on_now ORDER BY m.id",
                            -1, &mq, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH " FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","
+                           /* Comes back as an older version, as the restore
+                            * counts it (critique 0.25.0, 42). */
+                           " CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id AND ?4<>3"
+                           "  THEN 1 ELSE 0 END"
+                           " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",
                            -1, &fq, NULL) != SQLITE_OK ||
@@ -5888,6 +5894,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             }
         }
         counts->files++;
+        if (sqlite3_column_int(fq, 6)) counts->files_older++;
         if (nf == capf) {
             size_t nc = capf ? capf * 2 : 256;
             int64_t *ns = realloc(fsize, nc * sizeof(int64_t));

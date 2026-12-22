@@ -1081,8 +1081,12 @@ upper-cased and without the `\\?\` prefix), keeps a second BRODALF on the
 same PC from opening it, and `<file>.lock` is held open without sharing and
 deleted on close, which also keeps out a BRODALF on another PC when the
 catalog is on a share. Windows drops both when the process ends, so a crash
-leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is created
-exclusively and removed on close. Saving
+leaves no stale lock. On other systems (tests, CLI) `<file>.lock` is opened
+(made if it is not there), held with `flock()`, and given the process ID and
+host name ("pid host"); it is removed on close. A process killed outright
+leaves the file behind, which is harmless: `flock()` ends with the process,
+and where the file system has no `flock()` the process ID and host name tell
+a live holder from a gone one (another computer's lock is not taken). Saving
 writes a new file and swaps it in atomically: `<file>.saving`, flushed,
 then renamed over the file. On FAT and exFAT, where Windows replaces a
 file by removing it and then renaming the new one, a power cut or a crash
@@ -1451,7 +1455,11 @@ copies on an encrypted drive.
   damaged catalog instead of trying to allocate 4 GiB or run for hours.
 - A recovery key is a second way to unlock: 30 characters from
   `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (no 0, 1, I or O; 150 bits) in groups of
-  five, made only when asked for (the recovery sheet) and shown once. It wraps
+  five, made only when asked for (the recovery sheet). A plain database file
+  never keeps it, so there it is shown once; while the database file itself
+  is encrypted, the key is kept in it too, sealed with the encryption key, and
+  `sheet` (or the window app's recovery sheet) prints it again on a new sheet
+  once the database is unlocked. It wraps
   the same master key the same way as the passphrase (Argon2id with its own
   salt, then XChaCha20-Poly1305); the block is kept as `recovery_block` in
   `settings`, and an encrypted `.brodalf` file also carries it in the header

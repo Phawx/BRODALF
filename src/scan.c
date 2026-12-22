@@ -220,6 +220,12 @@ bd_status bd_root_check(bd_catalog *cat, const char *path, int64_t except_id, in
         } else if (nesting && sqlite3_column_int(q, 2) && keys_inside(&k, &o)) {
             s = bd_fail(cat, BD_ERR_EXISTS, "%s is inside %s, which is already a backup root%s: its files are backed up with it",
                         path, other, how);
+        } else if (nesting == 2 && sqlite3_column_int(q, 2) && keys_inside(&o, &k)) {
+            /* Stopping that root would not help here: a stopped root
+             * blocks it too (critique 0.25.0, 33). The caller says what
+             * does (add --take-in). */
+            s = bd_fail(cat, BD_ERR_EXISTS, "%s holds %s, which is already a backup root%s: a folder can be in only one backup root",
+                        path, other, how);
         } else if (nesting && sqlite3_column_int(q, 2) && keys_inside(&o, &k)) {
             s = bd_fail(cat, BD_ERR_EXISTS,
                         "%s holds %s, which is already a backup root%s: a folder can be in only one backup root."
@@ -4271,9 +4277,19 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         stats->roots_missing++;
         stats->roots_emptied++;
         note_missing(cat, source_id, 1, lost);
-        bd_logf(log, log_ctx, "backup root %s is there, but %lld of the %lld files the catalog knows in it are not: left as it was "
-                              "(nothing marked deleted). Its files were removed, or it is another folder with the same name",
-                root, (long long)lost, (long long)known);
+        /* Not "1 of the 1 files ... are not" (critique 0.25.0, 31). */
+        if (known == 1 && lost == 1)
+            bd_logf(log, log_ctx, "backup root %s is there, but the one file the catalog knows in it is not: left as it was "
+                                  "(nothing marked deleted). It was removed, or this is another folder with the same name",
+                    root);
+        else if (lost == known)
+            bd_logf(log, log_ctx, "backup root %s is there, but none of the %lld files the catalog knows in it are: left as it was "
+                                  "(nothing marked deleted). Its files were removed, or it is another folder with the same name",
+                    root, (long long)known);
+        else
+            bd_logf(log, log_ctx, "backup root %s is there, but %lld of the %lld files the catalog knows in it are not: left as it was "
+                                  "(nothing marked deleted). Its files were removed, or it is another folder with the same name",
+                    root, (long long)lost, (long long)known);
         goto done;
     }
     if (s == BD_OK) s = mark_gone(&c, &gl);
@@ -5597,9 +5613,23 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
         sqlite3_finalize(put);
         return;
     }
+    /* A root held back because its folder lacks its files (emptied, or a
+     * disk not mounted there): the disk read there now is not the root's,
+     * so the one it was on is kept (critique 0.25.0, 61). */
+    sqlite3_stmt *held = NULL;
+    if (sqlite3_prepare_v2(cat->db, "SELECT 1 FROM temp.missing_sources WHERE source_id=? AND files_gone>0", -1, &held, NULL) !=
+        SQLITE_OK)
+        held = NULL;
     for (size_t i = 0; i < n; i++) {
         bd_stat_t rst;
         if (!list[i].path || bd_stat(list[i].path, &rst) != 0 || !rst.is_dir) continue;
+        if (held) {
+            sqlite3_reset(held);
+            sqlite3_bind_int64(held, 1, list[i].id);
+            int is_held = sqlite3_step(held) == SQLITE_ROW;
+            sqlite3_reset(held);
+            if (is_held) continue;
+        }
         char key[1024];
         int keyed = (bd_test_volume_key ? bd_test_volume_key(list[i].path, key, sizeof(key))
                                         : bd_drive_volume_key(list[i].path, key, sizeof(key))) == 0;
@@ -5675,6 +5705,7 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     }
     sqlite3_finalize(put);
     sqlite3_finalize(get);
+    sqlite3_finalize(held);
     bd_refresh_uncounted(cat);
 }
 
@@ -5794,7 +5825,8 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
         }
         free(old);
     }
-    if (!only_in_use) note_root_disks(cat, list, len);
+    /* The roots' disks are noted after the roots are scanned, so a root
+     * held back by this scan keeps the disk it was on (critique 0.25.0, 61). */
     /* The scan's own record is bookkeeping: saved with the scan's changes,
      * when it has any (bd_catalog_defer_bookkeeping). */
     int began = bd_exec(cat, "BEGIN") == 0;
@@ -5845,6 +5877,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     }
     pool_stop(&pool);
     skip_free(&skip);
+    if (!only_in_use) note_root_disks(cat, list, len);
     for (size_t i = 0; i < len; i++) free(list[i].path);
     free(list);
     for (size_t i = 0; i < iu.n; i++) free(iu.path[i]);

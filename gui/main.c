@@ -4021,6 +4021,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is bigger than every backup drive you have: leave it out, or back it up to a bigger drive.")},
     {"the newest copy of the catalog on the drive (revision %n) is damaged: the next backup puts a new one there",
      N_(L"The newest copy of the database on the drive (revision %ls) is damaged. The next backup puts a new one there.")},
+    {"1 half-written file from a copy that stopped is on the drive (%n bytes); it can be removed",
+     N_(L"A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."), 0},
+    {"1 half-written file from a copy that stopped is on the drive (%n bytes); it stays until the drive is checked",
+     N_(L"A half-written file from a copy that stopped is on the drive (%ls bytes). It stays until the drive is checked."), 0},
     {"%n half-written files from a copy that stopped are on the drive (%n bytes); they can be removed",
      N_(L"Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They can be removed.")},
     {"%n half-written files from a copy that stopped are on the drive (%n bytes); they stay until the drive is checked",
@@ -4039,6 +4043,14 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"say where it is now with Change where a backup root is. It was skipped, and nothing in it was marked deleted."), 0},
     {"backup root %p waits until its network share can be reached; skipped (nothing marked deleted)",
      N_(L"Backup root %ls waits until its network share can be reached, so it was skipped. Nothing in it was marked deleted.")},
+    {"backup root %p is there, but the one file the catalog knows in it is not: left as it was (nothing marked deleted). "
+     "It was removed, or this is another folder with the same name",
+     N_(L"Backup root %ls is there, but the one file the database knows in it is not, so it was left as it was. Nothing was "
+        L"marked deleted. It was removed, or this is another folder with the same name."), 0},
+    {"backup root %p is there, but none of the %n files the catalog knows in it are: left as it was (nothing marked deleted). "
+     "Its files were removed, or it is another folder with the same name",
+     N_(L"Backup root %ls is there, but none of the %ls files the database knows in it are, so it was left as it was. Nothing was "
+        L"marked deleted. Its files were removed, or it is another folder with the same name."), 0},
     {"backup root %p is there, but %n of the %n files the catalog knows in it are not: left as it was (nothing marked deleted). "
      "Its files were removed, or it is another folder with the same name",
      N_(L"Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was "
@@ -4364,6 +4376,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"backup root %p is left out of this backup: the last scan did not find most of its files in the folder "
      "there",
      N_(L"Backup root %ls is left out of this backup: the last scan did not find most of its files in its folder.")},
+    {"backup root %p is left out of this backup: the last scan did not find most or all of its files in the folder "
+     "there",
+     N_(L"Backup root %ls is left out of this backup: the last scan did not find most or all of its files in its folder."), 0},
     {"no such drive", N_(L"That drive is not in the database.")},
     {"this drive is marked lost or broken, so nothing is backed up to it",
      N_(L"This drive is marked lost or broken, so nothing is backed up to it.")},
@@ -4824,6 +4839,13 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "folder can be in only one backup root. Stop backing up %p first, or choose another folder",
      N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A "
         L"folder can be in only one backup root. Stop backing up %ls first, or choose another folder.")},
+    /* Adding a folder: stopping that root would not help (critique 0.25.0, 33). */
+    {"%p holds %p, which is already a backup root: a folder can be in only one backup root",
+     N_(L"%ls holds %ls, which is already a backup root. A folder can be in only one backup root."), 0},
+    {"%p holds %p, which is already a backup root, though by another path (a link or a mapped drive): a folder can be "
+     "in only one backup root",
+     N_(L"%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A folder can "
+        L"be in only one backup root."), 0},
     {"%p is inside %p, a backup root that is stopped: a folder can be in only one backup root. To back it up, back "
      "that root up again (root-resume), or choose another folder",
      N_(L"%ls is inside %ls, a backup root that is no longer backed up. A folder can be in only one backup root. To back "
@@ -10629,10 +10651,15 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         format_bytes(ms.bytes_stopped, a, 64);
         wadd(t, T(L"%ls    %lld in backup roots you stopped, not backed up any more (%ls)\r\n"), indent, (long long)ms.files_stopped, a);
     }
-    if (ms.deleted_kept)
-        wadd(t, TN(ms.deleted_kept, L"%ls    %lld deleted from its folder, still kept on it\r\n",
+    /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
+    if (ms.deleted_kept - ms.left_out_kept)
+        wadd(t, TN(ms.deleted_kept - ms.left_out_kept, L"%ls    %lld deleted from its folder, still kept on it\r\n",
                    L"%ls    %lld deleted from their folders, still kept on it\r\n"),
-             indent, (long long)ms.deleted_kept); /* U81 */
+             indent, (long long)(ms.deleted_kept - ms.left_out_kept)); /* U81 */
+    if (ms.left_out_kept)
+        wadd(t, TN(ms.left_out_kept, L"%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n",
+                   L"%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"),
+             indent, (long long)ms.left_out_kept);
     if (ms.old_versions) {
         format_bytes(ms.old_bytes, a, 64);
         wadd(t, TN(ms.old_versions, L"%ls    %lld older version kept on it (%ls)\r\n", L"%ls    %lld older versions kept on it (%ls)\r\n"),
@@ -10924,9 +10951,13 @@ static void drive_form(HWND lv, const drive_snap *d)
                                                                      L"%lld files (%ls), not backed up any more"),
                        (long long)ms.files_stopped, a);
             }
-            if (ms.deleted_kept)
-                kv_row(lv, KV_FACT, T(L"Deleted, still kept"), TN(ms.deleted_kept, L"%lld file deleted from its folder", L"%lld files deleted from their folders"),
-                       (long long)ms.deleted_kept);
+            /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
+            if (ms.deleted_kept - ms.left_out_kept)
+                kv_row(lv, KV_FACT, T(L"Deleted, still kept"), TN(ms.deleted_kept - ms.left_out_kept, L"%lld file deleted from its folder", L"%lld files deleted from their folders"),
+                       (long long)(ms.deleted_kept - ms.left_out_kept));
+            if (ms.left_out_kept)
+                kv_row(lv, KV_FACT, T(L"Left out, still kept"), TN(ms.left_out_kept, L"%lld file left out by a skip rule", L"%lld files left out by a skip rule"),
+                       (long long)ms.left_out_kept);
             if (ms.old_versions) {
                 format_bytes(ms.old_bytes, a, 64);
                 kv_row(lv, KV_FACT, T(L"Older versions"), L"%lld (%ls)", (long long)ms.old_versions, a);
@@ -12066,11 +12097,19 @@ static void risk_fill(HWND dlg)
         size_t len = wcslen(text);
         /* Each count with its own singular or plural (U81). */
         wchar_t del[200], old[200];
-        swprintf(del, 200, TN(st.deleted_kept, L"%lld deleted file (%lld short of the goal)", L"%lld deleted files (%lld short of the goal)"),
-                 (long long)st.deleted_kept, (long long)st.deleted_short);
+        /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
+        int64_t dk = st.deleted_kept - st.left_out_kept, ds = st.deleted_short - st.left_out_short;
+        swprintf(del, 200, TN(dk, L"%lld deleted file (%lld short of the goal)", L"%lld deleted files (%lld short of the goal)"),
+                 (long long)dk, (long long)ds);
         swprintf(old, 200, TN(st.old_versions_kept, L"%lld older version (%lld short)", L"%lld older versions (%lld short)"),
                  (long long)st.old_versions_kept, (long long)st.old_versions_short);
         swprintf(text + len, 1024 - len, T(L" Also kept: %ls and %ls."), del, old);
+        len = wcslen(text);
+        if (st.left_out_kept)
+            swprintf(text + len, 1024 - len,
+                     TN(st.left_out_kept, L" %lld file left out by a skip rule is kept too (%lld short of the goal).",
+                        L" %lld files left out by a skip rule are kept too (%lld short of the goal)."),
+                     (long long)st.left_out_kept, (long long)st.left_out_short);
     }
     if (g_risk_readonly && g_figs && g_figs->has_risk) {
         size_t len = wcslen(text);
@@ -12638,7 +12677,8 @@ static void table_conflicts(HWND lv)
         format_bytes(c->want_size, sz, 64);
         format_ns(c->want_mtime_ns, when, 64);
         swprintf(want, 160, L"%ls, %ls", sz, when);
-        if (c->have_size < 0) wcscpy(have, T(L"a folder"));
+        if (c->have_size == -2) wcscpy(have, T(L"a link")); /* critique 0.25.0, 49 */
+        else if (c->have_size < 0) wcscpy(have, T(L"a folder"));
         else {
             format_bytes(c->have_size, sz, 64);
             format_ns(c->have_mtime_ns, when, 64);
@@ -19348,8 +19388,8 @@ static void restore_selection(int whole, int64_t source_id)
         int64_t from_drives = rc.files - none - rc.files_to_compare - rc.files_in_the_way - rc.files_link;
         wchar_t older[600];
         version_note(whole ? NULL : r, older, 600);
-        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_to_compare || rc.files_checked || rc.files_in_the_way ||
-              rc.files_link))
+        if (!(p.n > 1 || p.any_offline || none || older[0] || rc.files_older || rc.files_to_compare || rc.files_checked ||
+              rc.files_in_the_way || rc.files_link))
             break; /* nothing to ask */
         wtext msg = {NULL, 0, 0};
         if (p.t.p)
@@ -19359,6 +19399,14 @@ static void restore_selection(int whole, int64_t source_id)
             wadd(&msg, L"%ls\n", T(L"No drive is needed as things are: each file already has a file where it would go, as below. "
                                    L"Keep both would copy them from the drives the Restore tab lists."));
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
+        /* A folder: how many come back older, as the restore will say
+         * (critique 0.25.0, 42). */
+        else if (rc.files_older)
+            wadd(&msg, TN(rc.files_older, L"\n%lld file comes back only as an older version: its newest contents were never backed "
+                                          L"up, or have no good copy left.\n",
+                          L"\n%lld files come back only as an older version: their newest contents were never backed up, or "
+                          L"have no good copy left.\n"),
+                 (long long)rc.files_older);
         /* Backed up, but every copy damaged or missing: not "no copy" (U71). */
         if (none > rc.files_no_good_copy)
             wadd(&msg, TN(none - rc.files_no_good_copy, L"\n%lld file has no copy on any drive.\n",
@@ -21282,7 +21330,12 @@ static void lost_impact_text(int64_t id, wtext *t)
     }
     wchar_t c1[COUNT_CAP], c2[COUNT_CAP]; /* with the thousands separator (U98) */
     wadd(t, TN(li.old_versions, L"It also holds %ls older version", L"It also holds %ls older versions"), count_str(li.old_versions, c1));
-    wadd(t, TN(li.deleted, L" and %ls deleted file.", L" and %ls deleted files."), count_str(li.deleted, c2));
+    /* Files a skip rule leaves out are not deleted (critique 0.25.0, 39). */
+    wadd(t, TN(li.deleted - li.left_out, L" and %ls deleted file.", L" and %ls deleted files."), count_str(li.deleted - li.left_out, c2));
+    if (li.left_out)
+        wadd(t, TN(li.left_out, L" It also holds %ls file left out by a skip rule, still in its folder.",
+                   L" It also holds %ls files left out by a skip rule, still in their folders."),
+             count_str(li.left_out, c2));
     wadd(t, L" %ls", T(L"A backup copies only the current versions of files still in their folders, so these are never backed up "
                        L"again: without it, each has one copy fewer."));
     int64_t shrt = li.old_versions_short + li.deleted_short, none = li.old_versions_none + li.deleted_none;
@@ -24175,10 +24228,15 @@ static void fill_next(void)
             format_bytes(ps.starred_bytes, a, 64);
             wadd(&t, L"%ls ", T(L"An extra place takes only starred files, as a second, secondary backup; its copies do not count toward "
                                L"your full copies."));
+            /* Each half by its own count, not "1 of them are there"
+             * (critique 0.25.0, 31). */
+            wchar_t all_s[200], there_s[200];
+            swprintf(all_s, 200, TN(ps.starred_files, L"%lld starred file (%ls) in all; ", L"%lld starred files (%ls) in all; "),
+                     (long long)ps.starred_files, a);
+            swprintf(there_s, 200, TN(ps.have_files, L"%lld is there as it is now.", L"%lld are there as they are now."),
+                     (long long)ps.have_files);
             if (ps.starred_files > 0) /* none: said below (U81) */
-                wadd(&t, TN(ps.starred_files, L"%lld starred file (%ls) in all; %lld of them is there as it is now.",
-                            L"%lld starred files (%ls) in all; %lld of them are there as they are now."),
-                     (long long)ps.starred_files, a, (long long)ps.have_files);
+                wadd(&t, L"%ls%ls", all_s, there_s);
             /* waiting_files leaves out the files over the limit already. */
             if (ps.waiting_files) {
                 format_bytes(ps.waiting_bytes, b, 64);
@@ -25368,7 +25426,8 @@ static void fill_restore(void)
         wchar_t ws[64], wm[64], hs[64], hm[64];
         format_bytes(c->want_size, ws, 64);
         format_ns(c->want_mtime_ns, wm, 64);
-        if (c->have_size < 0) wcscpy(hs, T(L"a folder"));
+        if (c->have_size == -2) wcscpy(hs, T(L"a link")); /* critique 0.25.0, 49 */
+        else if (c->have_size < 0) wcscpy(hs, T(L"a folder"));
         else format_bytes(c->have_size, hs, 64);
         format_ns(c->have_mtime_ns, hm, 64);
         const wchar_t *newer = c->want_mtime_ns > c->have_mtime_ns ? T(L"The backed-up copy")

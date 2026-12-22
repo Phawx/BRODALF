@@ -835,6 +835,16 @@ msgid ""
 msgstr ""
 "En la unidad hay archivos a medio escribir de una copia que se detuvo: %ls (%ls bytes). Se quedan hasta que se compruebe la unidad."
 
+#: gui/main.c
+#, c-format
+msgid "A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."
+msgstr "En la unidad hay un archivo a medio escribir de una copia que se detuvo (%ls bytes). Se puede quitar."
+
+#: gui/main.c
+#, c-format
+msgid "A half-written file from a copy that stopped is on the drive (%ls bytes). It stays until the drive is checked."
+msgstr "En la unidad hay un archivo a medio escribir de una copia que se detuvo (%ls bytes). Se queda hasta que se compruebe la unidad."
+
 #: gui/main.c:4027
 #, c-format
 msgid "A link was not followed, so %ls is not backed up: %ls"
@@ -879,6 +889,16 @@ msgid ""
 "Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name."
 msgstr ""
 "La carpeta de origen %ls está, pero faltan %ls de los %ls archivos que la base de datos conoce en ella, así que se dejó como estaba. No se marcó nada como eliminado. Se quitaron sus archivos, o es otra carpeta con el mismo nombre."
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is there, but the one file the database knows in it is not, so it was left as it was. Nothing was marked deleted. It was removed, or this is another folder with the same name."
+msgstr "La carpeta de origen %ls está, pero falta el único archivo que la base de datos conoce en ella, así que se dejó como estaba. No se marcó nada como eliminado. Se quitó, o es otra carpeta con el mismo nombre."
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is there, but none of the %ls files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name."
+msgstr "La carpeta de origen %ls está, pero no tiene ninguno de los %ls archivos que la base de datos conoce en ella, así que se dejó como estaba. No se marcó nada como eliminado. Se quitaron sus archivos, o es otra carpeta con el mismo nombre."
 
 #: gui/main.c:4046
 #, c-format
@@ -1787,6 +1807,11 @@ msgid ""
 "Backup root %ls is left out of this backup: the last scan did not find most of its files in its folder."
 msgstr ""
 "La carpeta de origen %ls queda fuera de esta copia de seguridad: el último análisis no encontró la mayoría de sus archivos en su carpeta."
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is left out of this backup: the last scan did not find most or all of its files in its folder."
+msgstr "La carpeta de origen %ls queda fuera de esta copia de seguridad: el último análisis no encontró la mayoría o la totalidad de sus archivos en su carpeta."
 
 #: gui/main.c:4362
 msgid "That drive is not in the database."
@@ -3041,6 +3066,16 @@ msgid ""
 "%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A folder can be in only one backup root. Stop backing up %ls first, or choose another folder."
 msgstr ""
 "%ls contiene %ls, que ya es una carpeta de origen, aunque por otra ruta (un enlace o una unidad de red asignada). Una carpeta solo puede estar en una carpeta de origen. Deja primero de hacer copias de seguridad de %ls, o elige otra carpeta."
+
+#: gui/main.c
+#, c-format
+msgid "%ls holds %ls, which is already a backup root. A folder can be in only one backup root."
+msgstr "%ls contiene %ls, que ya es una carpeta de origen. Una carpeta solo puede estar en una carpeta de origen."
+
+#: gui/main.c
+#, c-format
+msgid "%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A folder can be in only one backup root."
+msgstr "%ls contiene %ls, que ya es una carpeta de origen, aunque por otra ruta (un enlace o una unidad de red asignada). Una carpeta solo puede estar en una carpeta de origen."
 
 #: gui/main.c:4824
 #, c-format
@@ -6131,6 +6166,13 @@ msgid_plural "%ls    %lld deleted from their folders, still kept on it\r\n"
 msgstr[0] "%ls    %lld eliminado de su carpeta, aún guardado en ella\r\n"
 msgstr[1] "%ls    %lld eliminados de sus carpetas, aún guardados en ella\r\n"
 
+#: gui/main.c
+#, c-format
+msgid "%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n"
+msgid_plural "%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"
+msgstr[0] "%ls    %lld fuera por una regla de exclusión (sigue en su carpeta), aún guardado en ella\r\n"
+msgstr[1] "%ls    %lld fuera por una regla de exclusión (siguen en sus carpetas), aún guardados en ella\r\n"
+
 #: gui/main.c:10614
 #, c-format
 msgid "%ls    %lld older version kept on it (%ls)\r\n"
@@ -6599,6 +6641,17 @@ msgstr[1] "%lld archivos (%ls), ya sin copia de seguridad"
 #: gui/main.c:10899
 msgid "Deleted, still kept"
 msgstr "Eliminados, aún guardados"
+
+#: gui/main.c
+msgid "Left out, still kept"
+msgstr "Fuera, aún guardados"
+
+#: gui/main.c
+#, c-format
+msgid "%lld file left out by a skip rule"
+msgid_plural "%lld files left out by a skip rule"
+msgstr[0] "%lld archivo fuera por una regla de exclusión"
+msgstr[1] "%lld archivos fuera por una regla de exclusión"
 
 #: gui/main.c:10899
 #, c-format
@@ -7380,6 +7433,13 @@ msgid_plural "%lld deleted files (%lld short of the goal)"
 msgstr[0] "%lld archivo eliminado (%lld por debajo del objetivo)"
 msgstr[1] "%lld archivos eliminados (%lld por debajo del objetivo)"
 
+#: gui/main.c
+#, c-format
+msgid " %lld file left out by a skip rule is kept too (%lld short of the goal)."
+msgid_plural " %lld files left out by a skip rule are kept too (%lld short of the goal)."
+msgstr[0] " También se guarda %lld archivo fuera por una regla de exclusión (%lld por debajo del objetivo)."
+msgstr[1] " También se guardan %lld archivos fuera por una regla de exclusión (%lld por debajo del objetivo)."
+
 #: gui/main.c:12039
 #, c-format
 msgid "%lld older version (%lld short)"
@@ -7724,6 +7784,10 @@ msgstr "Ya existente"
 #: gui/main.c:12609 gui/main.c:25300
 msgid "a folder"
 msgstr "una carpeta"
+
+#: gui/main.c
+msgid "a link"
+msgstr "un enlace"
 
 #: gui/main.c:12620
 msgid "The last restore left nothing alone."
@@ -11225,6 +11289,13 @@ msgstr[1] ""
 "\n"
 "%lld archivos ya no tienen ninguna copia buena: todas sus copias estaban dañadas o faltaban.\n"
 
+#: gui/main.c
+#, c-format
+msgid "\n%lld file comes back only as an older version: its newest contents were never backed up, or have no good copy left.\n"
+msgid_plural "\n%lld files come back only as an older version: their newest contents were never backed up, or have no good copy left.\n"
+msgstr[0] "\n%lld archivo vuelve solo como una versión anterior: su contenido más reciente nunca tuvo copia de seguridad, o ya no tiene ninguna copia buena.\n"
+msgstr[1] "\n%lld archivos vuelven solo como una versión anterior: su contenido más reciente nunca tuvo copia de seguridad, o ya no tiene ninguna copia buena.\n"
+
 #: gui/main.c:19341
 #, c-format
 msgid ""
@@ -12165,6 +12236,13 @@ msgid " and %ls deleted file."
 msgid_plural " and %ls deleted files."
 msgstr[0] " y %ls archivo eliminado."
 msgstr[1] " y %ls archivos eliminados."
+
+#: gui/main.c
+#, c-format
+msgid " It also holds %ls file left out by a skip rule, still in its folder."
+msgid_plural " It also holds %ls files left out by a skip rule, still in their folders."
+msgstr[0] " También contiene %ls archivo fuera por una regla de exclusión, que sigue en su carpeta."
+msgstr[1] " También contiene %ls archivos fuera por una regla de exclusión, que siguen en sus carpetas."
 
 #: gui/main.c:21254
 msgid ""
@@ -13609,15 +13687,19 @@ msgid ""
 msgstr ""
 "Un lugar adicional solo recibe archivos destacados, como segunda copia de seguridad, secundaria; sus copias no cuentan para tus copias completas."
 
-#: gui/main.c:24147
+#: gui/main.c
 #, c-format
-msgid "%lld starred file (%ls) in all; %lld of them is there as it is now."
-msgid_plural ""
-"%lld starred files (%ls) in all; %lld of them are there as they are now."
-msgstr[0] ""
-"%lld archivo destacado (%ls) en total; allí, en su versión actual: %lld."
-msgstr[1] ""
-"%lld archivos destacados (%ls) en total; allí, en su versión actual: %lld."
+msgid "%lld starred file (%ls) in all; "
+msgid_plural "%lld starred files (%ls) in all; "
+msgstr[0] "%lld archivo destacado (%ls) en total; "
+msgstr[1] "%lld archivos destacados (%ls) en total; "
+
+#: gui/main.c
+#, c-format
+msgid "%lld is there as it is now."
+msgid_plural "%lld are there as they are now."
+msgstr[0] "allí, en su versión actual: %lld."
+msgstr[1] "allí, en su versión actual: %lld."
 
 #: gui/main.c:24153
 #, c-format

@@ -1262,6 +1262,22 @@ static void drive_size_words(int64_t n, char *out, size_t cap)
     if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL)) out[0] = 0;
 }
 
+/* A date and time on the sheet, and a count, as the window shows them
+ * (critique 0.26.0, 103). */
+static void format_time_ms(int64_t ms, wchar_t *out, size_t n);
+static void drive_time_words(int64_t ms, char *out, size_t cap)
+{
+    wchar_t w[160];
+    format_time_ms(ms, w, 160);
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL)) out[0] = 0;
+}
+
+static void drive_count_words(int64_t n, char *out, size_t cap)
+{
+    wchar_t w[COUNT_CAP];
+    if (!WideCharToMultiByte(CP_UTF8, 0, count_str(n, w), -1, out, (int)cap, NULL, NULL)) out[0] = 0;
+}
+
 /* What is kept free on a drive, as Settings has it, with room for
  * BRODALF's own files there apart (critique 0.23.0, U50): a whole
  * sentence, so that it reads in any language wherever it goes (critique
@@ -35415,8 +35431,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         char *code = narrow(g_langs[g_lang].code);
         bd_set_words(drive_words, code);
         bd_set_size_words(drive_size_words); /* its sizes too (critique 0.25.0, W27) */
+        bd_set_time_words(drive_time_words); /* and its dates (critique 0.26.0, 103) */
         free(code);
     }
+    bd_set_count_words(drive_count_words);
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_TREEVIEW_CLASSES | ICC_LISTVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES |
                                                  ICC_PROGRESS_CLASS | ICC_DATE_CLASSES | ICC_TAB_CLASSES};

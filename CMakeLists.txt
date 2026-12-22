@@ -210,6 +210,11 @@ if(BRODALF_BUILD_TESTS)
     target_link_libraries(test_fixes_026c PRIVATE brodalf_core)
     target_include_directories(test_fixes_026c PRIVATE src)
     add_test(NAME fixes_026c COMMAND test_fixes_026c)
+    # Helper f of the 0.26.0 critique: the sheet's dates and counts (103).
+    add_executable(test_fixes_026f tests/test_fixes_026f.c)
+    target_link_libraries(test_fixes_026f PRIVATE brodalf_core)
+    target_include_directories(test_fixes_026f PRIVATE src)
+    add_test(NAME fixes_026f COMMAND test_fixes_026f)
     add_executable(test_flow_016 tests/test_flow_016.c)
     target_link_libraries(test_flow_016 PRIVATE brodalf_core)
     target_include_directories(test_flow_016 PRIVATE src)
@@ -574,6 +579,11 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026e)
             add_test(NAME gui_text_026e
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026e.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # Helper f of the 0.26.0 critique: the German and Spanish window
+            # (98 to 108, 111).
+            add_test(NAME gui_text_026f
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026f.py ${CMAKE_CURRENT_SOURCE_DIR}
+                             ${CMAKE_C_COMPILER})
             # The serious fixes of 0.26.0 that held only in part (fix check
             # 0.26.0, 4 and 20): a drive that may share a disk, a wiped one.
             add_test(NAME cli_fixes_026k

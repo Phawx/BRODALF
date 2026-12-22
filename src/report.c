@@ -82,6 +82,42 @@ void bd_size_words(int64_t n, char *out, size_t cap)
     if (!out[0]) bd_size_text(n, out, cap);
 }
 
+static bd_size_words_fn g_time_words_fn, g_count_words_fn;
+
+void bd_set_time_words(bd_size_words_fn fn)
+{
+    g_time_words_fn = fn;
+}
+
+void bd_set_count_words(bd_size_words_fn fn)
+{
+    g_count_words_fn = fn;
+}
+
+void bd_time_words(int64_t ms, char *out, size_t cap)
+{
+    if (!cap) return;
+    out[0] = 0;
+    if (g_time_words_fn) g_time_words_fn(ms, out, cap);
+    if (out[0]) return;
+    time_t t = (time_t)(ms / 1000);
+    struct tm tm;
+#ifdef _WIN32
+    if (localtime_s(&tm, &t) != 0) return;
+#else
+    if (!localtime_r(&t, &tm)) return;
+#endif
+    if (!strftime(out, cap, "%Y-%m-%d %H:%M", &tm)) out[0] = 0;
+}
+
+void bd_count_words(int64_t n, char *out, size_t cap)
+{
+    if (!cap) return;
+    out[0] = 0;
+    if (g_count_words_fn) g_count_words_fn(n, out, cap);
+    if (!out[0]) snprintf(out, cap, "%lld", (long long)n);
+}
+
 const char *bd_version(void)
 {
     static char v[64];

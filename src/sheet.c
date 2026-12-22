@@ -9,7 +9,6 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 
 static void put_html(FILE *f, const char *s)
 {
@@ -47,16 +46,18 @@ static void put_bytes(FILE *f, int64_t b)
 static void put_time(FILE *f, int64_t ms)
 {
     if (ms <= 0) { fputs(W("never"), f); return; }
-    time_t t = (time_t)(ms / 1000);
-    struct tm tm;
-#ifdef _WIN32
-    if (localtime_s(&tm, &t) != 0) { fputs(W("unknown"), f); return; }
-#else
-    if (!localtime_r(&t, &tm)) { fputs(W("unknown"), f); return; }
-#endif
-    char buf[32];
-    strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", &tm);
-    fputs(buf, f);
+    char t[64];
+    bd_time_words(ms, t, sizeof(t));
+    if (t[0]) put_html(f, t);
+    else fputs(W("unknown"), f);
+}
+
+/* A count, with the thousands separator of the window app's language. */
+static void put_count(FILE *f, int64_t n)
+{
+    char t[64];
+    bd_count_words(n, t, sizeof(t));
+    put_html(f, t);
 }
 
 static const char *base_name(const char *path)
@@ -166,7 +167,9 @@ static int drive_row(void *ctx, const bd_media_info *m)
             if (any++) fputs("<br>", f);
             put_html(f, (const char *)sqlite3_column_text(c->held, 0));
             int64_t n = sqlite3_column_int64(c->held, 1);
-            fprintf(f, ": %lld ", (long long)n);
+            fputs(": ", f);
+            put_count(f, n);
+            fputs(" ", f);
             fputs(bd_words("file", "files", n), f);
             fputs(" (", f);
             put_bytes(f, sqlite3_column_int64(c->held, 2));
@@ -199,7 +202,9 @@ static int source_row(void *ctx, const bd_source_info *s)
     put_html(f, s->name);
     fputs("</b></td><td>", f);
     put_html(f, s->path);
-    fprintf(f, "</td><td>%lld</td><td>", (long long)s->files_total);
+    fputs("</td><td>", f);
+    put_count(f, s->files_total);
+    fputs("</td><td>", f);
     put_bytes(f, s->bytes_total);
     fputs("</td></tr>\n", f);
     return 0;

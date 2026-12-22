@@ -1,0 +1,43 @@
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+
+======== mid  [22:49:42]
+list 237: 2 rows
+ROW Blue (location: Box 2)
+22:50:19
+New
+22:50:33
+
+busy False
+shot c-0
+--- c-end
+shot c-end
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Blue looks wiped
+    Text: Blue is there, but without its BRODALF folder, so its copies do not count any more. Set it up again, then back up to it.
+    Button: Set it up again...
+    Button: Show the app log
+    | 10:49:36 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+    | 10:49:36 PM   2 backup drives are plugged in.
+    | 10:49:37 PM   Blue (location: Box 2) is plugged in.
+    | 10:49:37 PM   Red (location: Box 1) is plugged in.
+    | 10:49:37 PM   Scanning C:\work\Documents
+    | 10:49:37 PM   Scanning C:\work\Photos
+    | 10:49:37 PM   Scan done: 154 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+    | 10:50:12 PM   Scanning C:\work\Documents
+    | 10:50:12 PM   Scanning C:\work\Photos
+    | 10:50:13 PM   Scan done: 264 files. Since the last scan: 110 new, 0 changed, 0 moved or renamed, 0 deleted; 3.4 GB read.
+    | 10:50:31 PM   Blue stopped answering or was unplugged, so nothing more is copied to it.
+    | 10:50:31 PM   Blue looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then back up to it.
+CLEAR ['BRODALF']
+--- c-after
+shot c-after
+
+    | 10:50:35 PM   1 backup drive is plugged in.
+--- c-again
+shot c-again
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Is this disk your drive below, wiped?
+    Text: The disk at Y:\ has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else on the disk is touched.
+    Button: Blue (location: Box 2)
+    Button: No, set it up as a new drive
+    Button: Cancel

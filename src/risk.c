@@ -537,6 +537,46 @@ bd_status bd_suggest_drive(bd_catalog *cat, bd_risk_help *out)
     return BD_OK;
 }
 
+bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
+{
+    bd_target t;
+    bd_target_get(cat, &t);
+    if (bd_roots_left_out_fill(cat) < 0) return bd_fail_db(cat, "list the backup roots left out");
+    sqlite3_stmt *q;
+    /* As HELPS, but for the step that holds the drive back. After a check
+     * its own copies count again, so they do not speak against it. */
+    if (sqlite3_prepare_v2(cat->db,
+                           FILES_CTE ", h AS (SELECT m.id AS id, m.label AS label,"
+                                     "  COALESCE((SELECT uc.why=3 FROM temp.uncounted uc WHERE uc.media_id=m.id),0) AS chk,"
+                                     "  EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id) AS plugged"
+                                     "  FROM media m WHERE m.kind='drive' AND m.retired_ms IS NULL AND m.secondary=0"
+                                     "  AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id AND uc.why<>3)"
+                                     "  AND NOT EXISTS(SELECT 1 FROM media_test mt WHERE mt.media_id=m.id AND mt.result='failed')"
+                                     "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
+                                     "   OR EXISTS(SELECT 1 FROM media_test mt WHERE mt.media_id=m.id AND mt.seed IS NOT NULL"
+                                     "    AND COALESCE(mt.written_bytes,0)>0)))"
+                                     " SELECT h.id, h.label, h.plugged, h.chk, COUNT(*) FROM h JOIN r WHERE r.oo=0"
+                                     " AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=r.source_id)"
+                                     " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=h.id AND sd.source_id=r.source_id)"
+                                     " AND NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=r.v AND c.state='ok'"
+                                     "  AND ((c.media_id=h.id AND h.chk=0) OR (" BD_SQL_COUNTS("c") " AND " BD_SQL_DISK("c.media_id")
+                                     "=" BD_SQL_DISK("h.id") ")))"
+                                     " AND (r.cp<?1 OR NOT EXISTS(SELECT 1 FROM copies c JOIN media m2 ON m2.id=c.media_id"
+                                     "  JOIN media m3 ON m3.id=h.id WHERE c.version_id=r.v AND c.state='ok' AND " BD_SQL_COUNTS("c")
+                                     "  AND " PLACE("m2") "=" PLACE("m3") "))"
+                                     " GROUP BY h.id ORDER BY 5 DESC, 3 DESC, h.label COLLATE NOCASE",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "work out which drive would help");
+    bind_target(q, &t, 0);
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        bd_risk_held h = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2),
+                          sqlite3_column_int(q, 3), sqlite3_column_int64(q, 4)};
+        if (fn(ctx, &h) != 0) break;
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 /* What a drive's free space is now (plugged in) or was last seen, past what
  * a backup keeps free on it; -1 unknown. -2 on a RAM disk, -3 when there is
  * none past it (no file fits). */

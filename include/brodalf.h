@@ -1939,6 +1939,14 @@ typedef struct {
 bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest);
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
+/* What the database knows under a root (0: all) and path ("" or NULL: all of
+ * it), to say why a restore matched no file there (0.25.0 critique, 43). */
+typedef struct {
+    int64_t files, files_deleted; /* files known there, deleted ones included; and of those, deleted from their folder */
+    int64_t first_seen_ms;        /* when the first contents of any of them were found; 0 none */
+    int64_t roots_not_scanned;    /* active roots with no finished scan */
+} bd_restore_nothing;
+bd_status bd_restore_nothing_get(bd_catalog *cat, int64_t source_id, const char *rel, bd_restore_nothing *out);
 /* The path a restore of the version with keep_both would write to, with
  * another file at dest: beside it, "a (restored 2026-11-27).txt", with a
  * number after the day while that is taken too; the one that holds this

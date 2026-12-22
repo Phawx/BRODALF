@@ -732,6 +732,89 @@ if want("69"):
             bad("69: recover says the unlock %d times:\n%s%s" % ((o + e).count("unlocked with the recovery key"), o, e))
 
 
+# ---- 6: older versions because the newest is on a drive marked lost: not "damaged" --------
+if want("6"):
+    b, r, db, ds = setup("l6", ("Red", "Blue"), n=3)
+    expect(0, "6: back up both", "backup", db, "Red", "Blue", "--scan")
+    write(os.path.join(r, "f001.txt"), "newest, only on Red")
+    write(os.path.join(r, "only.txt"), "only on Red")
+    expect((0, 2), "6: back up to Red", "backup", db, "Red", "--scan")
+    unplug(ds["Red"])
+    expect(None, "6: Red is lost", "drive-lost", db, "Red", "lost", "--yes")
+    expect(2, "6: restore", "restore", db, os.path.join(b, "out"),
+           out=["1 only on drives marked lost or broken", "newest contents are only on drives marked lost or broken"],
+           no_any="damaged or missing")
+    j = json_of(run("restore", db, os.path.join(b, "out2"), "--json")[1]) or {}
+    if (j.get("files_older_version"), j.get("files_older_retired"), j.get("files_older_damaged")) != (1, 1, 0):
+        bad("6: --json %r" % j)
+    expect(None, "6: restore-plan", "restore-plan", db, out="or are only on drives marked lost or broken")
+
+
+# ---- 0.25.0 #27: no advice to leave out a file whose older versions take next to nothing --------
+if want("27"):
+    b, r, db, ds = setup("s27", ("Usb",), n=2)
+    expect(0, "27: back up", "backup", db, "Usb", "--scan")
+    write(os.path.join(r, "f001.txt"), "ab")
+    expect(0, "27: back up the change", "backup", db, "Usb", "--scan")
+    expect(0, "27: small", "old-versions", db, out=["f001.txt", "nothing to gain"], no_any="To stop backing one up")
+    write(os.path.join(r, "big.bin"), "x" * 2000000)
+    expect(0, "27: back up a big one", "backup", db, "Usb", "--scan")
+    write(os.path.join(r, "big.bin"), "y")
+    expect(0, "27: back up its change", "backup", db, "Usb", "--scan")
+    expect(0, "27: big", "old-versions", db, out="--add /big.bin", no_any="nothing to gain")
+
+
+# ---- 0.25.0 #43: why a restore has nothing to do, everywhere --------
+if want("43"):
+    b, r, db, ds = setup("n43", ("Usb",), n=3)
+    write(os.path.join(r, "gone.txt"), "gone")
+    expect(0, "43: back up", "backup", db, "Usb", "--scan")
+    empty = os.path.join(b, "Empty")
+    os.makedirs(empty)
+    expect(None, "43: an empty root", "add", db, empty)
+    expect(None, "43: scan", "scan", db)
+    out = os.path.join(b, "out")
+    for cmd in (["restore", db, out], ["restore-plan", db]):
+        expect(None, "43: %s: empty root" % cmd[0], *cmd, "--root", "Empty", out="nothing to restore: the scans found no file to restore",
+               no_any="backed up yet")
+        expect(None, "43: %s: --before" % cmd[0], *cmd, "--before", "2020-01-01",
+               out="nothing to restore: no file was in the database yet before 2020-01-01: the first was found on")
+        expect(1, "43: %s: --before with --path" % cmd[0], *cmd, "--before", "2020-01-01", "--path", "f001.txt",
+               err="no file there was in the database yet before 2020-01-01", no_any="at that --path")
+        expect(1, "43: %s: a path nowhere" % cmd[0], *cmd, "--before", "2020-01-01", "--path", "nope.txt", err="at that --path")
+        j = json_of(run(*cmd, "--root", "Empty", "--json")[1]) or {}
+        if "the scans found no file" not in (j.get("nothing_to_restore") or ""):
+            bad("43: %s --json has no reason: %r" % (cmd[0], j))
+        j = json_of(run(*cmd, "--json")[1]) or {}
+        if "nothing_to_restore" in j:
+            bad("43: %s --json gives a reason though files matched: %r" % (cmd[0], j))
+    write(os.path.join(r, "keep", "x"), "x")
+    expect(0, "43: back up a folder", "backup", db, "Usb", "--scan")
+    os.remove(os.path.join(r, "keep", "x"))
+    expect(None, "43: scan the deletion", "scan", db)
+    expect(None, "43: all deleted there", "restore-plan", db, "--root", "Empty", no_out="was deleted")
+    expect(1, "43: a deleted file", "restore-plan", db, "--path", "keep/x", err="--deleted")
+
+
+# ---- 0.25.0 #48: deleted-forget promises no copy that is not there --------
+if want("48"):
+    b, r, db, ds = setup("f48", ("Usb",), n=20)
+    expect(0, "48: back up", "backup", db, "Usb", "--scan")
+    write(os.path.join(r, "never.txt"), "never backed up")
+    expect(None, "48: scan", "scan", db)
+    os.remove(os.path.join(r, "never.txt"))
+    os.remove(os.path.join(r, "f001.txt"))
+    expect(None, "48: scan the deletions", "scan", db)
+    expect(1, "48: never backed up", "deleted-forget", db, "R", "never.txt", any_="No drive holds a good copy of it", no_any=["by hand", "copies stay"])
+    expect(1, "48: backed up", "deleted-forget", db, "R", "f001.txt", any_="copy it back by hand")
+    expect(1, "48: both", "deleted-forget", db, "--all", any_=["Of 1 no drive holds a good copy", "The copies of the others stay"])
+    unplug(ds["Usb"])
+    expect(None, "48: lost", "drive-lost", db, "Usb", "lost", "--yes")
+    expect(1, "48: only on a lost drive", "deleted-forget", db, "R", "f001.txt", any_="only on drives marked lost or broken", no_any="copies stay")
+    expect(0, "48: forget it", "deleted-forget", db, "R", "f001.txt", "--yes", out="the only copies are on drives marked lost or broken")
+    expect(0, "48: forget the rest", "deleted-forget", db, "--all", "--yes", out="never backed up", no_out="stay on the drives")
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

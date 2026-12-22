@@ -123,7 +123,7 @@ def setup(name, files, top="R", drive_name="Red", hw=False):
 
 # ---- 27: the rule that leaves a file out, and skip --reset ----------------------------
 if want("27"):
-    base, src, cat, drive = setup("c27", {"a.txt": "a" * 50, "d1.txt": "one" * 20, "sub/d2.txt": "two" * 20}, top="Docs")
+    base, src, cat, drive = setup("c27", {"a.txt": "a" * 1200000, "d1.txt": "one" * 20, "sub/d2.txt": "two" * 20}, top="Docs")
     expect(0, "27: back up", "backup", cat, "Red")
     write(os.path.join(src, "a.txt"), "changed " * 20)
     expect(0, "27: scan the change", "scan", cat)

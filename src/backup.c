@@ -4609,6 +4609,30 @@ static char *find_beside(const char *day, const char *hash, int64_t size, const 
     return NULL;
 }
 
+bd_status bd_restore_nothing_get(bd_catalog *cat, int64_t source_id, const char *rel, bd_restore_nothing *out)
+{
+    memset(out, 0, sizeof(*out));
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(n.deleted<>0),0),"
+                           " COALESCE(MIN((SELECT MIN(v.first_seen_ms) FROM versions v WHERE v.node_id=n.id)),0),"
+                           " (SELECT COUNT(*) FROM sources s WHERE s.active<>0 AND s.last_scan_ms IS NULL AND (?1=0 OR s.id=?1))"
+                           " FROM nodes n WHERE n.is_dir=0 AND (?1=0 OR n.source_id=?1)"
+                           " AND (?2='' OR n.rel_path=?2 OR substr(n.rel_path,1,length(?2)+1)=?2||'/')",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "look for files to restore");
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_text(q, 2, rel ? rel : "", -1, SQLITE_STATIC);
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        out->files = sqlite3_column_int64(q, 0);
+        out->files_deleted = sqlite3_column_int64(q, 1);
+        out->first_seen_ms = sqlite3_column_int64(q, 2);
+        out->roots_not_scanned = sqlite3_column_int64(q, 3);
+    }
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *dest)
 {
     char day[32], *hash = NULL, *b;

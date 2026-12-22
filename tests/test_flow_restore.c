@@ -387,6 +387,23 @@ static void test_keep_both(void)
     REQUIRE_OK(bd_restore_ex(cat, src, "", at("c11/out"), &ro, &rs, quiet, NULL), cat);
     CHECK(rs.files_restored == 0 && rs.files_already_there == 2 && !exists(at(beside2)));
 
+    /* The name a restore beside would use, before it: the file already
+     * there with these contents; with other contents under that name, the
+     * next one, with a 2 (0.25.0 critique, W18). */
+    {
+        int64_t n0 = 0, v0 = 0;
+        REQUIRE_OK(bd_find_node(cat, src, "a.txt", &n0), cat);
+        bd_list_copies(cat, n0, backed_up_version, &v0);
+        char *b = bd_restore_beside_name(cat, v0, at("c11/out/a.txt"));
+        CHECK(b && strstr(b, strrchr(beside, '/')) != NULL);
+        free(b);
+        write_file(at(beside), "changed since");
+        b = bd_restore_beside_name(cat, v0, at("c11/out/a.txt"));
+        CHECK(b && strstr(b, strrchr(beside2, '/')) != NULL);
+        free(b);
+        write_file(at(beside), "the backed-up a");
+    }
+
     /* One older version into its own folder (0.14.0: always a conflict). */
     write_file(at("c11/Src/a.txt"), "the newer a, changed");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);

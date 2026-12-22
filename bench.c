@@ -29,7 +29,7 @@ static void dir(const wchar_t *p, int mode)
 {
     HANDLE d = CreateFileW(p, FILE_LIST_DIRECTORY|SYNCHRONIZE, 7, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
     if (d == INVALID_HANDLE_VALUE) { printf("no %ls\n", p); return; }
-    static __declspec(thread) char *buf; if (!buf) buf = malloc(65536);
+    static __thread char *buf; if (!buf) buf = malloc(65536);
     while (GetFileInformationByHandleEx(d, FileFullDirectoryInfo, buf, 65536)) {
         char *q = buf;
         for (;;) { FILE_FULL_DIR_INFO *fi = (void*)q;

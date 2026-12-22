@@ -4276,7 +4276,10 @@ typedef struct {
     int64_t version_id, size, mtime, btime;
     const char *hash, *source_name, *rel;
     int64_t node_id; /* 0: only this version counts in telling offline from never backed up */
-    int older, newer_had_copies; /* an older version stands in for the newest (bd_restore_ex) */
+    /* An older version stands in for the newest (bd_restore_ex), whose
+     * copies: 0 none, 1 all damaged or missing, 2 good ones, only on drives
+     * marked lost or broken. */
+    int older, newer_had_copies;
     const char *when;            /* when that older version was seen, or NULL */
     int64_t version_no;          /* restore-version: the version asked for (named when none has a copy), else 0 */
 } restore_file_item;
@@ -4571,26 +4574,59 @@ static char *beside_path(const char *dest, const char *day, int n)
     return bd_name_with(dest, tag, "");
 }
 
+/* Today, as such a name gives it. */
+static void beside_day(char *day, size_t cap)
+{
+    time_t now = (time_t)(bd_now_ms() / 1000);
+    struct tm tm;
+#ifdef _WIN32
+    int have_tm = localtime_s(&tm, &now) == 0;
+#else
+    int have_tm = localtime_r(&now, &tm) != NULL;
+#endif
+    if (!have_tm || strftime(day, cap, "%Y-%m-%d", &tm) == 0) snprintf(day, cap, "today");
+}
+
 /* With keep_both, where a file goes beside another already at dest: the
  * first free name beside_path gives. *there is set instead when one of
  * them holds this very file already (an earlier run put it there), and
  * that one's name comes back. NULL: none is free, or out of memory. */
-static char *find_beside(const restore_run *r, const restore_file_item *it, const char *dest, int *there)
+static char *find_beside(const char *day, const char *hash, int64_t size, const char *dest, int *there)
 {
     *there = 0;
     for (int n = 1; n <= 99; n++) {
-        char *b = beside_path(dest, r->day, n);
+        char *b = beside_path(dest, day, n);
         if (!b) return NULL;
         bd_stat_t st;
         if (bd_stat(b, &st) != 0) return b;
         char have[BD_HASH_HEX_LEN + 1];
-        if (st.is_file && st.size == it->size && bd_hash_file(b, NULL, have, NULL) == 0 && strcmp(have, it->hash) == 0) {
+        if (hash && st.is_file && st.size == size && bd_hash_file(b, NULL, have, NULL) == 0 && strcmp(have, hash) == 0) {
             *there = 1;
             return b;
         }
         free(b);
     }
     return NULL;
+}
+
+char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *dest)
+{
+    char day[32], *hash = NULL, *b;
+    int64_t size = 0;
+    int there = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT hash, size FROM versions WHERE id=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, version_id);
+        if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0)) {
+            hash = bd_strdup((const char *)sqlite3_column_text(q, 0));
+            size = sqlite3_column_int64(q, 1);
+        }
+        sqlite3_finalize(q);
+    }
+    beside_day(day, sizeof(day));
+    b = find_beside(day, hash, size, dest, &there);
+    free(hash);
+    return b;
 }
 
 /* A file that comes back as an older version (restored now, or found
@@ -4601,9 +4637,12 @@ static void restore_say_older(int older, int newer_had_copies, const char *dest,
 {
     if (!older) return;
     stats->files_older_version++;
-    if (newer_had_copies) stats->files_older_damaged++;
+    if (newer_had_copies == 1) stats->files_older_damaged++;
+    if (newer_had_copies == 2) stats->files_older_retired++; /* critique 0.26.0, 6 */
     bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, when ? when : "before",
-            newer_had_copies ? "has no good copy to restore from" : "was never backed up");
+            newer_had_copies == 2 ? "is only on drives marked lost or broken"
+            : newer_had_copies    ? "has no good copy to restore from"
+                                  : "was never backed up");
     if (older == 2)
         bd_logf(log, log_ctx, "%s: which of its earlier versions was current last is not known (the database is from before "
                 "BRODALF 0.23.0), so this is the newest of them; if you wanted another, restore that version (restore-version)",
@@ -5037,7 +5076,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         if (restore_none_anywhere(cat, r, it, dest, stats, log, log_ctx)) return 0;
         if (r->keep_both) {
             int there = 0;
-            beside = find_beside(r, it, dest, &there);
+            beside = find_beside(r->day, it->hash, it->size, dest, &there);
             if (there) {
                 restore_say_older(it->older, it->newer_had_copies, dest, it->when, stats, log, log_ctx);
                 restore_found_there(r, it, beside, 0, stats, log, log_ctx);
@@ -5417,14 +5456,7 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     r->max_file = dest_file_limit(dest_root);
     r->holes = dest_keeps_holes(dest_root);
     if (r->holes && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &r->traits, NULL) != SQLITE_OK) r->traits = NULL;
-    time_t now = time(NULL);
-    struct tm tm;
-#ifdef _WIN32
-    int have_tm = localtime_s(&tm, &now) == 0;
-#else
-    int have_tm = localtime_r(&now, &tm) != NULL;
-#endif
-    if (!have_tm || strftime(r->day, sizeof(r->day), "%Y-%m-%d", &tm) == 0) snprintf(r->day, sizeof(r->day), "today");
+    beside_day(r->day, sizeof(r->day));
     /* What was found there counts for one place: a restore to another
      * forgets it first. Without the table it is only not used. */
     if (place && bd_exec(cat, RESTORE_TABLES) == 0 && checked_table_ctime(cat) == 0) {
@@ -5666,8 +5698,10 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                             * (critique 0.25.0, 12), else than the current one. */
                            " n.btime_ns, CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id"
                            "  AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
-                           " EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
-                           "  ELSE n.current_version_id END),"
+                           " CASE WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
+                           "  ELSE n.current_version_id END AND xc.state='ok') THEN 2"
+                           " ELSE EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
+                           "  ELSE n.current_version_id END) END,"
                            " strftime('%Y-%m-%d %H:%M', CASE WHEN v.mtime_ns>0 THEN v.mtime_ns/1000000000"
                            "  ELSE v.first_seen_ms/1000 END, 'unixepoch', 'localtime'),"
                            /* The version given is from before an earlier burst of the change: when that was. */

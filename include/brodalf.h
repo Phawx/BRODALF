@@ -1864,6 +1864,8 @@ typedef struct {
                                     last; the next run of the same restore compares them (U84) */
     int64_t files_older_damaged; /* of files_older_version: the newest was backed up, but no copy of it is good
                                     (U71) */
+    int64_t files_older_retired; /* of files_older_version: good copies of the newest are only on drives marked lost or
+                                    broken (critique 0.26.0, 6) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
@@ -1937,6 +1939,12 @@ typedef struct {
 bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest);
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
+/* The path a restore of the version with keep_both would write to, with
+ * another file at dest: beside it, "a (restored 2026-11-27).txt", with a
+ * number after the day while that is taken too; the one that holds this
+ * very version already, if one does. Freed by the caller; NULL when none
+ * is free (0.25.0 critique, W18). */
+char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *dest);
 /* The half-written files a restore cut short left in folder (the folder
  * of a cut restore, bd_job_cut.detail): BRODALF's own temp files, named
  * <file>.brodalf-tmp after a file this database knows. Counted, or removed

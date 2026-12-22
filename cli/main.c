@@ -6603,6 +6603,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_conflict", rs->files_conflict);
         j_int("files_older_version", rs->files_older_version);
         j_int("files_older_damaged", rs->files_older_damaged);
+        j_int("files_older_retired", rs->files_older_retired);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_not_confirmed", rs->files_not_confirmed);
@@ -6632,7 +6633,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     printf("%lld failed\n", (long long)rs->files_failed);
     /* Its newest contents were backed up, but no copy of them is good:
      * not "never backed up" (U71). */
-    int64_t older_never = rs->files_older_version - rs->files_older_damaged;
+    int64_t older_never = rs->files_older_version - rs->files_older_damaged - rs->files_older_retired;
     if (older_never > 0)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
                " (each is named above)\n", (long long)older_never, older_never == 1 ? " came" : "s came",
@@ -6641,6 +6642,10 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s back as an older version: every copy of %s newest contents was found damaged or missing"
                " (each is named above)\n", (long long)rs->files_older_damaged, rs->files_older_damaged == 1 ? " came" : "s came",
                rs->files_older_damaged == 1 ? "its" : "their");
+    if (rs->files_older_retired)
+        printf("%lld file%s back as an older version: %s newest contents are only on drives marked lost or broken"
+               " (each is named above; drive-found if one is back)\n", (long long)rs->files_older_retired,
+               rs->files_older_retired == 1 ? " came" : "s came", rs->files_older_retired == 1 ? "its" : "their");
     if (rs->files_before_burst)
         /* Not their latest backed-up contents: those came from an earlier
          * burst of the same change (U111). */
@@ -12571,6 +12576,7 @@ static int run(int argc, char **argv)
                     more.files_beside += rs.files_beside;
                     more.files_older_version += rs.files_older_version;
                     more.files_older_damaged += rs.files_older_damaged;
+                    more.files_older_retired += rs.files_older_retired;
                     rs = more;
                 }
             }
@@ -12689,8 +12695,8 @@ static int run(int argc, char **argv)
             putchar('\n');
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)
-                printf("%lld of them %s back only as an older version (%s newest contents were never backed up, or have no\n"
-                       "good copy left)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
+                printf("%lld of them %s back only as an older version (%s newest contents were never backed up, have no\n"
+                       "good copy left, or are only on drives marked lost or broken)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
                        counts.files_older == 1 ? "its" : "their");
             if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             retired_names rn;

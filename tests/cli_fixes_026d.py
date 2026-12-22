@@ -724,7 +724,7 @@ if want("69"):
             ds[n] = os.path.join(b, n)
             os.makedirs(ds[n])
             disk(ds[n], "r69" + n)
-            expect(0, "69: drive " + n, "drive", db, ds[n], n, "--encrypt", env=pw)
+            expect(0, "69: drive " + n, "drive", db, ds[n], n, *(["--encrypt"] if n == "A" else []), env=pw)
             expect(0, "69: back up", "backup", db, n, "--scan", env=pw)
         o, e = expect(0, "69: recover", "recover", ds["A"], ds["B"], os.path.join(WORK, "rec69.brodalf"), "--recovery-key",
                       env={"BRODALF_RECOVERY_KEY": key.group(0)})

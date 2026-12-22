@@ -1326,23 +1326,6 @@ static void restore_day(wchar_t *out, size_t cap)
     swprintf(out, cap, L"%04d-%02d-%02d", st.wYear, st.wMonth, st.wDay);
 }
 
-/* The name a restore that keeps both gives a file beside the one at path
- * (bd_restore_opts.keep_both): "a.txt" as "a (restored 2026-11-27).txt".
- * The word is the engine's, the same in every language (UX review 41): a
- * later restore knows a file it put there by that name, whatever language
- * the window shows then, and the window's words say the name as it is. */
-static void beside_name(const wchar_t *path, wchar_t *out, size_t cap)
-{
-    const wchar_t *name = path;
-    for (const wchar_t *p = path; *p; p++)
-        if (*p == L'\\' || *p == L'/') name = p + 1;
-    const wchar_t *dot = wcsrchr(name, L'.');
-    if (!dot || dot == name) dot = name + wcslen(name);
-    wchar_t day[16];
-    restore_day(day, 16);
-    swprintf(out, cap, L"%.*ls (restored %ls)%ls", (int)(dot - name), name, day, dot);
-}
-
 /* ---- Globals ------------------------------------------------------------ */
 
 static HINSTANCE g_inst;
@@ -1371,6 +1354,37 @@ static HWND g_nodb_open, g_nodb_new;
 static HFONT g_font, g_font_italic, g_font_strike, g_font_bold;
 static int g_dpi = 96;
 static bd_catalog *g_cat;
+
+/* The name a restore of the version that keeps both gives a file beside
+ * the one at path (bd_restore_opts.keep_both), as the engine would name it
+ * now: "a.txt" as "a (restored 2026-11-27).txt", or with a 2 after the day
+ * when that is taken too (critique 0.25.0, W18).
+ * The word is the engine's, the same in every language (UX review 41): a
+ * later restore knows a file it put there by that name, whatever language
+ * the window shows then, and the window's words say the name as it is. */
+static void beside_name(int64_t version_id, const wchar_t *path, wchar_t *out, size_t cap)
+{
+    char *p8 = narrow(path), *b8 = p8 && g_cat ? bd_restore_beside_name(g_cat, version_id, p8) : NULL;
+    wchar_t *b = b8 ? widen(b8) : NULL;
+    free(p8);
+    free(b8);
+    if (b) path = b;
+    const wchar_t *name = path;
+    for (const wchar_t *p = path; *p; p++)
+        if (*p == L'\\' || *p == L'/') name = p + 1;
+    if (b) {
+        swprintf(out, cap, L"%ls", name);
+        out[cap - 1] = 0;
+        free(b);
+        return;
+    }
+    const wchar_t *dot = wcsrchr(name, L'.');
+    if (!dot || dot == name) dot = name + wcslen(name);
+    wchar_t day[16];
+    restore_day(day, 16);
+    swprintf(out, cap, L"%.*ls (restored %ls)%ls", (int)(dot - name), name, day, dot);
+}
+
 static wchar_t g_cat_path[MAX_PATH * 2];
 static volatile LONG g_busy;
 /* Stop pressed: the running job is asked to stop, and closes the window
@@ -1481,6 +1495,7 @@ static int network_place(const wchar_t *path, wchar_t *share, size_t cap);
 static void toggle_encrypt_selected(void);
 static void load_marks(void);
 static int good_description(const wchar_t *s);
+static void drive_name(const char *label, const char *location, wchar_t *out, size_t cap);
 static void media_name(int64_t id, wchar_t *out, size_t cap);
 static void job_dest_label(int64_t id, wchar_t *out, size_t cap, int *secondary);
 static void post_live_sets(void);
@@ -2497,7 +2512,10 @@ typedef struct job {
     int keep_both;      /* restore: beside a file already where one goes, as "name (restored <day>).ext" */
     char beside_as[600]; /* restore: the name the first file restored beside another got, as the log says it (W18) */
     int64_t offer_root; /* restore: a whole backup root that was not found; once it is all back, offer dest as its place */
+    int64_t only_lost;  /* restore: files only on drives marked lost or broken; not in offline */
+    wchar_t waits_for[700]; /* restore: the drives offline waits for, by name; empty with many */
     int64_t need_pass, rest_failed, rest_conflict; /* restore: files only on encrypted copies; that failed; left alone */
+    int undo_changes;   /* restore: every file a mass change counts, as it was before (bd_restore_opts.changed_only) */
     int pend;           /* restore: 1 kept as the restore that waits (in the database), 2 it finished the one that waited */
     int retried;        /* restore: run again once the passphrase was entered */
     int n_picks;        /* restore: these files or folders instead of source_id/rel */
@@ -3779,7 +3797,8 @@ static int g_nwarn_hidden;
 
 /* The job panel, under the tabs: what runs now, or how the last job ended. */
 enum { JP_IDLE, JP_RUN, JP_OK, JP_STOPPED, JP_FAILED, JP_PROBLEM };
-enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD };
+enum { JA_NONE, JA_REPORTS, JA_DAMAGED, JA_CONFLICTS, JA_CHECK, JA_BACKUP, JA_OPEN_DEST, JA_SCAN, JA_SAVE, JA_APP_LOG, JA_BACKUP_AGAIN, JA_EJECT, JA_ACCEPT_OLD,
+       JA_CONTINUE };
 static int g_jp_unsaved; /* the job panel says the job's end could not be saved */
 static int g_jp_state, g_jp_pct, g_jp_fpct = -1, g_jp_phase;
 static wchar_t g_jp_title[600], g_jp_line[SUMMARY_LEN + 400], g_jp_file[700], g_jp_right[200];
@@ -4198,6 +4217,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot restore %p from the copy on \"%s\"", N_(L"Could not restore %ls from the copy on %ls")},
     {"out of memory: cannot restore %p", N_(L"Out of memory: could not restore %ls")},
     {"%p was never backed up: the file there is left as it is", N_(L"%ls was never backed up: the file there is left as it is.")},
+    {"no folder to restore to was given (its name is empty); nothing was restored",
+     N_(L"No folder to restore to was given. Nothing was restored.")},
+    {"%p is a file, not a folder to restore to; nothing was restored", N_(L"%ls is a file, not a folder to restore to. Nothing was restored.")},
+    {"%p cannot be a folder: %p is a file; nothing was restored", N_(L"%ls cannot be a folder: %ls is a file. Nothing was restored.")},
     {"%p has no copy of its own on the drives plugged in: it is restored from the copy of %p, which has the same contents",
      N_(L"%ls has no copy of its own on the drives plugged in: it is restored from the copy of %ls, which has the same contents."), 0},
     {"no copy of %p could be read back right, so it was not restored", N_(L"No copy of %ls could be read back right, so it was not restored.")},
@@ -4207,6 +4230,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Not restored: the path stored for %ls could lead outside the folder you chose.")},
     {"%p: restored the version from before; the newer one has no good copy to restore from",
      N_(L"%ls: restored an older version; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from before; the newer one is only on drives marked lost or broken",
+     N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from before; the newer one was never backed up", N_(L"%ls: restored an older version; the newer one was never backed up.")},
     {"%p: brought back as it was before %s, when a scan found it and many of the other changed files rewritten at once; "
      "what it found then is kept (versions lists it)",
@@ -4214,6 +4239,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"What it found then is kept as an older version.")}, /* U111 */
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from %s; the newer one is only on drives marked lost or broken",
+     N_(L"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
     {"%p is a file where a folder must go: nothing is restored into it, so what goes in it is left alone. Move the file aside and "
      "restore again",
@@ -5354,6 +5381,21 @@ static int restore_from_cb(void *ctx, const bd_restore_step *st)
         rf->n++;
     }
     free(w);
+    return 0;
+}
+
+/* The drives not plugged in that a restore still needs, by name. */
+typedef struct { wchar_t names[700]; int n; } restore_waits_for;
+
+static int restore_waits_for_cb(void *ctx, const bd_restore_step *st)
+{
+    restore_waits_for *rw = ctx;
+    if (st->connected || ++rw->n > 3) return 0;
+    wchar_t name[600];
+    drive_name(st->label, st->location, name, 600);
+    size_t len = wcslen(rw->names);
+    swprintf(rw->names + len, COUNT_OF(rw->names) - len, L"%ls%ls", len ? L", " : L"", name);
+    rw->names[COUNT_OF(rw->names) - 1] = 0;
     return 0;
 }
 
@@ -6835,6 +6877,7 @@ static DWORD WINAPI worker(LPVOID arg)
         ro.deleted_only = j->deleted;
         ro.with_deleted = j->with_deleted;
         ro.keep_both = j->keep_both;
+        ro.changed_only = j->undo_changes;
         {
             restore_from rf;
             memset(&rf, 0, sizeof(rf));
@@ -6866,7 +6909,9 @@ static DWORD WINAPI worker(LPVOID arg)
         bd_restore_pending before;
         int had_before = 0, same_before = 0, kept_early = 0, other_waits = 0;
         memset(&before, 0, sizeof(before));
-        if (!j->version_id && !j->n_picks && j->dest) {
+        /* The changed files as they were are not kept waiting: which they
+         * are changes with the next scan. */
+        if (!j->version_id && !j->n_picks && !j->undo_changes && j->dest) {
             const char *rel0 = j->rel ? j->rel : "";
             if (bd_restore_pending_get(g_cat, &before) == BD_OK) {
                 had_before = 1;
@@ -6921,6 +6966,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_conflict += one.files_conflict;
             rs.files_older_version += one.files_older_version;
             rs.files_older_damaged += one.files_older_damaged;
+            rs.files_older_retired += one.files_older_retired;
             rs.files_before_burst += one.files_before_burst;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
@@ -6998,11 +7044,12 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)rs.files_conflict);
         /* Its newest contents were backed up, but no copy of them is good:
          * not "never backed up" (U71). */
-        if (rs.files_older_version > rs.files_older_damaged)
-            say(j, TN(rs.files_older_version - rs.files_older_damaged,
+        int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired;
+        if (older_never > 0)
+            say(j, TN(older_never,
                       L" %lld file came back as an older version, because its newest contents were never backed up (the log names it).",
                       L" %lld files came back as an older version, because their newest contents were never backed up (the log names them)."),
-                (long long)(rs.files_older_version - rs.files_older_damaged));
+                (long long)older_never);
         if (rs.files_older_damaged)
             say(j, TN(rs.files_older_damaged,
                       L" %lld file came back as an older version, because every copy of its newest contents was found damaged or "
@@ -7010,6 +7057,14 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files came back as an older version, because every copy of their newest contents was found damaged or "
                       L"missing (the log names them)."),
                 (long long)rs.files_older_damaged);
+        /* Not damaged: on a drive that is gone (critique 0.26.0, 6). */
+        if (rs.files_older_retired)
+            say(j, TN(rs.files_older_retired,
+                      L" %lld file came back as an older version, because its newest contents are only on drives marked lost or "
+                      L"broken (the log names it).",
+                      L" %lld files came back as an older version, because their newest contents are only on drives marked lost or "
+                      L"broken (the log names them)."),
+                (long long)rs.files_older_retired);
         if (rs.files_before_burst) /* fix check 0.24.0, U111 */
             say(j, TN(rs.files_before_burst,
                       L" %lld file went back to how it was before an earlier burst of the same change (the log names it); what "
@@ -7017,7 +7072,16 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files went back to how they were before an earlier burst of the same change (the log names them); "
                       L"what that burst wrote is kept as an older version."),
                 (long long)rs.files_before_burst);
-        j->offline = rs.files_offline;
+        /* What only drives marked lost or broken hold waits for none
+         * (critique 0.26.0, 6). */
+        j->offline = rs.files_offline - rs.files_retired;
+        j->only_lost = rs.files_retired;
+        if (s == BD_OK && j->offline > 0 && !j->version_id && !j->n_picks) {
+            restore_waits_for rw = {{0}, 0};
+            bd_restore_counts rc;
+            bd_restore_plan_counts(g_cat, j->source_id, j->rel ? j->rel : "", j->dest, &ro, restore_waits_for_cb, &rw, &rc);
+            if (rw.n && rw.n <= 3) swprintf(j->waits_for, COUNT_OF(j->waits_for), L"%ls", rw.names);
+        }
         if (rs.files_need_passphrase)
             say(j, TN(rs.files_need_passphrase, L" %lld needs the passphrase.", L" %lld need the passphrase."),
                 (long long)rs.files_need_passphrase); /* U81 */
@@ -7033,9 +7097,9 @@ static DWORD WINAPI worker(LPVOID arg)
          * done. Kept before it started (above): a restore that is done, or
          * stopped or failed otherwise, leaves the one that waited before it
          * as it was. */
-        if (!j->version_id && !j->n_picks && j->dest) {
+        if (!j->version_id && !j->n_picks && !j->undo_changes && j->dest) {
             const char *rel = j->rel ? j->rel : "";
-            int waits = (s == BD_OK && (rs.files_offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE;
+            int waits = (s == BD_OK && (j->offline > 0 || rs.files_need_passphrase > 0)) || s == BD_ERR_IO || s == BD_ERR_DRIVE_GONE;
             if (waits && other_waits) {
                 /* The one that waited first stays: never written over. Said
                  * in the log, since a summary of a stop is written anew. */
@@ -11664,7 +11728,7 @@ static void update_drives_label(void)
                     long long del = (long long)pv->held_deleted, chg = (long long)(pv->held_changed - pv->held_deleted);
                     swprintf(key, 80, L"mass:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
-                        swprintf(w->title, 200, L"%ls", T(L"Many files changed at once"));
+                        swprintf(w->title, 200, L"%ls", T(L"Many files changed since the last backup"));
                         if (pv->held_everywhere)
                             swprintf(w->text, 900,
                                      TN(chg + del, L"%lld file changed or was deleted since its copies were made, and %ls holds few of your files yet. That can mean ransomware: look at it before you back up to it.",
@@ -13066,9 +13130,29 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             static const int row[] = {IDC_TABLE_OPEN, IDC_TABLE_RESTORE};
             fit_button_row(dlg, row, 2);
         }
+        /* All of them in one go, on a row of its own above those buttons
+         * (critique 0.26.0, 13). */
+        if (g_table_mode == TABLE_CHANGED && g_table_n > 0) {
+            HWND ab = GetDlgItem(dlg, IDC_TABLE_RESTORE_ALL);
+            SetWindowTextW(ab, T(L"Restore all of these as they were..."));
+            RECT o, l, m = {8, 6, 190, 14};
+            MapDialogRect(dlg, &m); /* left, gap, width, height */
+            GetWindowRect(GetDlgItem(dlg, IDC_TABLE_OPEN), &o);
+            GetWindowRect(lv, &l);
+            MapWindowPoints(NULL, dlg, (POINT *)&o, 2);
+            MapWindowPoints(NULL, dlg, (POINT *)&l, 2);
+            int h = o.bottom - o.top, top = o.top - m.top - h, w = max(button_width(ab), (int)m.right);
+            MoveWindow(lv, l.left, l.top, l.right - l.left, top - m.top - l.top, TRUE);
+            MoveWindow(ab, l.left, top, w, h, TRUE);
+            ShowWindow(ab, SW_SHOW);
+        }
         return TRUE;
     }
     case WM_COMMAND:
+        if (LOWORD(wp) == IDC_TABLE_RESTORE_ALL) {
+            EndDialog(dlg, IDC_TABLE_RESTORE_ALL); /* a restore is a job: once the table is closed */
+            return TRUE;
+        }
         if (LOWORD(wp) == IDC_TABLE_RESTORE && g_table_mode == TABLE_REPORT) {
             EndDialog(dlg, IDC_TABLE_RESTORE); /* the backup starts once the table is closed */
             return TRUE;
@@ -13158,14 +13242,24 @@ static INT_PTR CALLBACK table_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+static int restore_changed(void);
+/* The changed files' list ended with a restore of all of them: a backup
+ * question that opened it asks no further. */
+static int g_table_restored;
+
 static void cmd_table(int mode)
 {
     g_table_mode = mode;
+    g_table_restored = 0;
     g_table_left_out = 0;
     for (;;) {
         INT_PTR r = DialogBoxW(g_inst, MAKEINTRESOURCEW(IDD_TABLE), g_main, table_proc);
         if (r == IDC_TABLE_RESTORE && mode == TABLE_REPORT) {
             if (g_report_repair_id) drive_action(g_report_repair_id, 0);
+            break;
+        }
+        if (r == IDC_TABLE_RESTORE_ALL) {
+            g_table_restored = restore_changed();
             break;
         }
         if (r == IDC_TABLE_RESTORE) {
@@ -13227,6 +13321,12 @@ static int show_changed(int64_t media_id)
  * the question about many changes at once is not asked again. */
 static int64_t g_changes_ok;
 
+/* Backing up anyway settles the deletions too (bd_mass_change_accept):
+ * said with the question (critique 0.26.0, 11). */
+#define ACCEPT_TAKES_DELETIONS                                                                                        \
+    N_(L"Backing up anyway also accepts the deletions: they no longer count toward this warning. The copies of the "  \
+       L"deleted files stay on your drives.")
+
 /* A mass change is remembered from the moment it is asked about until the
  * user backs it up anyway (U162): a drive that holds none of the changed
  * files then asks too, and does not take them in as new files. Asked
@@ -13257,6 +13357,25 @@ static void job_headline(const job *j, wchar_t *out, size_t cap)
         swprintf(out, cap, L"%ls.", j->n_many ? T(L"Nothing was backed up: nothing fits on the drives")
                                     : j->nothing_fit_place ? T(L"Nothing was copied: no starred file fits on the extra place")
                                                            : T(L"Nothing was backed up: nothing fits on the drive"));
+        return;
+    }
+    if (j->status == BD_OK && j->kind == JOB_RESTORE && j->offline > 0) {
+        /* What waits for a drive first: "finished" would read as all of it
+         * (critique 0.26.0, 110). */
+        wchar_t c[COUNT_CAP];
+        if (j->waits_for[0])
+            swprintf(out, cap, TN(j->offline, L"Restore not finished: %ls file waits for %ls.", L"Restore not finished: %ls files wait for %ls."),
+                     count_str(j->offline, c), j->waits_for);
+        else
+            swprintf(out, cap, TN(j->offline, L"Restore not finished: %ls file waits for drives that are not plugged in.",
+                                  L"Restore not finished: %ls files wait for drives that are not plugged in."), count_str(j->offline, c));
+        out[cap - 1] = 0;
+        size_t len = wcslen(out);
+        if (j->n_problems > 0 && len + 1 < cap) {
+            swprintf(out + len, cap - len, TN(j->n_problems, L" There was %lld problem too.", L" There were %lld problems too."),
+                     (long long)j->n_problems);
+            out[cap - 1] = 0;
+        }
         return;
     }
     if (j->status != BD_OK || j->n_problems <= 0) return;
@@ -13364,6 +13483,19 @@ static void accept_old_ui(int64_t media_id)
     show_detail();
 }
 
+/* What a restore that waits for drives needs next, after its counts; empty
+ * when it is not the one kept to continue. */
+static void continue_words(const job *j, wchar_t *out, size_t cap)
+{
+    out[0] = 0;
+    if (j->kind != JOB_RESTORE || j->offline <= 0 || j->pend != 1) return;
+    if (j->waits_for[0]) swprintf(out, cap, T(L"Plug in %ls, then continue the restore."), j->waits_for);
+    else swprintf(out, cap, L"%ls", T(L"Plug in a drive that holds them (the Restore tab lists which), then continue the restore."));
+    out[cap - 1] = 0;
+}
+
+static void continue_restore(void);
+
 /* A job that had problems no question after it is about: say so, with a
  * way to see each one. */
 static void show_job_problems(const job *j, const wchar_t *headline)
@@ -13373,6 +13505,14 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     int olds = (j->kind == JOB_CHECK || j->kind == JOB_VERIFY) && old_bad_on(j->media_id) > 0;
     TASKDIALOG_BUTTON b[3] = {{650, T(L"Show what went wrong")}, {651, repair}, {652, T(L"Stop listing the older ones")}};
     if (!repairs) b[1] = b[2];
+    wchar_t next[900], content[SUMMARY_LEN + 1000];
+    continue_words(j, next, COUNT_OF(next));
+    swprintf(content, COUNT_OF(content), L"%ls%ls%ls", j->summary, next[0] ? L"\n\n" : L"", next);
+    int waits = next[0] != 0;
+    if (waits) {
+        b[1] = b[0];
+        b[0] = (TASKDIALOG_BUTTON){653, T(L"Continue the restore")};
+    }
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -13383,10 +13523,10 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     tc.pszWindowTitle = APP_NAME;
     tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszMainInstruction = headline;
-    tc.pszContent = j->summary;
-    tc.cButtons = 1 + repairs + olds;
+    tc.pszContent = content;
+    tc.cButtons = 1 + repairs + olds + waits;
     tc.pButtons = b;
-    tc.nDefaultButton = 650;
+    tc.nDefaultButton = waits ? 653 : 650;
     int pressed = IDCLOSE;
     if (FAILED(task_dialog(&tc, &pressed, NULL, NULL))) return;
     if (pressed == 651) {
@@ -13395,6 +13535,10 @@ static void show_job_problems(const job *j, const wchar_t *headline)
     }
     if (pressed == 652) {
         accept_old_ui(j->media_id);
+        return;
+    }
+    if (pressed == 653) { /* does nothing when none is kept */
+        continue_restore();
         return;
     }
     if (pressed != 650) return;
@@ -14835,6 +14979,7 @@ static job *restore_job_copy(const job *j)
     r->with_deleted = j->with_deleted;
     r->keep_both = j->keep_both;
     r->version_id = j->version_id;
+    r->undo_changes = j->undo_changes;
     r->offer_root = j->offer_root;
     if (j->n_picks > 0) {
         r->pick_src = calloc((size_t)j->n_picks, sizeof(int64_t));
@@ -14988,7 +15133,7 @@ static void backup_previewed(job *p)
         TASKDIALOG_BUTTON btn[2];
         wchar_t title[700];
         if (pv.mass_change) {
-            swprintf(title, 700, T(L"Many files changed at once. Back up to %ls?"), name);
+            swprintf(title, 700, T(L"Many files changed since the last backup. Back up to %ls?"), name);
             if (pv.held_everywhere && pv.held_deleted > 0)
                 wadd(&t, TN(pv.held_deleted, L"Of the %lld files whose copies on your drives were up to date, %lld have changed since and %lld "
                                              L"was deleted.",
@@ -15008,13 +15153,14 @@ static void backup_previewed(job *p)
                 wadd(&t, T(L"%lld of the %lld files whose copies on this drive were up to date have changed since."),
                      (long long)pv.held_changed, (long long)pv.files_held);
             if (pv.held_everywhere)
-                wadd(&t, L" %ls", T(L"That many at once can mean ransomware encrypted your files.\n\nThis drive holds few or none of your files "
+                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files.\n\nThis drive holds few or none of your files "
                                    L"yet, so backing up now would put the changed files on it and count them toward your copies. If you did "
                                    L"not change these files, look at them first, and restore from your other drives instead."));
             else
-                wadd(&t, L" %ls", T(L"That many at once can mean ransomware encrypted your files.\n\nBacking up overwrites nothing: the copies "
+                wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files.\n\nBacking up overwrites nothing: the copies "
                                    L"already on the drive stay as they are and the changed files go alongside them. If you did not change "
                                    L"these files, look at them first, and restore from this drive instead."));
+            if (pv.held_deleted > 0) wadd(&t, L" %ls", T(ACCEPT_TAKES_DELETIONS));
             btn[0].nButtonID = 622;
             btn[0].pszButtonText = T(L"Show the changed files");
             btn[1].nButtonID = 620;
@@ -15070,6 +15216,7 @@ static void backup_previewed(job *p)
         }
         if (pressed != 622) { job_free(b); return; }
         if (show_changed_known(b->media_id, pv.held_everywhere)) { enqueue(b); return; }
+        if (g_table_restored) { job_free(b); return; }
     }
 }
 
@@ -15245,7 +15392,7 @@ static void after_restore(job *j)
     g_redo = j->rest_conflict > 0 ? restore_job_copy(j) : NULL;
     /* No question: the job panel offers to compare them, and the Restore
      * tab lists them. */
-    if (j->version_id || j->n_picks) {
+    if (j->version_id || j->n_picks || j->undo_changes) {
         /* Not kept waiting: the user picks them again. */
         if (j->offline > 0) {
             wchar_t line[300];
@@ -15258,7 +15405,7 @@ static void after_restore(job *j)
          * file as it is now): it can go beside it. */
         if (j->version_id && !j->keep_both && j->rest_conflict > 0 && g_n_conflicts > 0 && g_conflicts[0].dest) {
             wchar_t name[600], msg[MAX_PATH * 2 + 1400];
-            beside_name(g_conflicts[0].dest, name, 600);
+            beside_name(g_conflicts[0].version_id, g_conflicts[0].dest, name, 600);
             swprintf(msg, MAX_PATH * 2 + 1400,
                      T(L"Restore this version beside the file that is already there?\n\nAnother file is already at %ls, so this "
                        L"version was left alone: nothing was overwritten. Beside it, it is named \"%ls\"."),
@@ -15277,8 +15424,10 @@ static void after_restore(job *j)
         if (j->pend == 2)
             log_append(j->rest_failed > 0 ? T(L"The restore that waited for drives is done, but some files could not be restored: the "
                                               L"log says why.")
-                                          : T(L"The restore is complete: every file that has a copy is back."));
-        if (j->offer_root && j->rest_failed == 0 && j->rest_conflict == 0) offer_root_here(j->offer_root, j->dest);
+                       : j->rest_conflict > 0 || j->only_lost > 0 || j->n_problems > 0
+                           ? T(L"The restore that waited for drives is done, but not every file is back: the line above says which are not, and why.")
+                           : T(L"The restore is complete: every file that has a copy is back."));
+        if (j->offer_root && j->rest_failed == 0 && j->rest_conflict == 0 && j->only_lost == 0) offer_root_here(j->offer_root, j->dest);
         return;
     }
     if (j->need_pass > 0 && g_cat && bd_catalog_has_passphrase(g_cat) && !bd_catalog_is_unlocked(g_cat)) {
@@ -19480,6 +19629,40 @@ static int confirm_restore_plan(const wchar_t *plan, int64_t files, const char *
     return confirm_restore(plan, files, dest, back, 0, NULL, 0) == 1;
 }
 
+/* The files a restore brings back only as an older version, or not at all,
+ * and why: in the question before it and on the Restore tab alike (critique
+ * 0.26.0, 95). skip: without the empty line before each. */
+static void add_short_words(wtext *t, const bd_restore_counts *rc, int older, int skip)
+{
+    const wchar_t *f;
+    if (older && rc->files_older) {
+        f = TN(rc->files_older, L"\n%lld file comes back only as an older version: its newest contents were never backed "
+                                L"up, have no good copy left, or are only on drives marked lost or broken.\n",
+               L"\n%lld files come back only as an older version: their newest contents were never backed up, "
+               L"have no good copy left, or are only on drives marked lost or broken.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_older);
+    }
+    /* Backed up, but every copy damaged or missing, or on a drive marked
+     * lost: not "no copy" (U71; critique 0.26.0, 6). */
+    int64_t none = rc->files_no_copy - rc->files_no_good_copy - rc->files_retired;
+    if (none > 0) {
+        f = TN(none, L"\n%lld file has no copy on any drive.\n", L"\n%lld files have no copy on any drive.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)none);
+    }
+    if (rc->files_no_good_copy) {
+        f = TN(rc->files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged or missing.\n",
+               L"\n%lld files have no good copy left: each copy was found damaged or missing.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_no_good_copy);
+    }
+    if (rc->files_retired) {
+        f = TN(rc->files_retired, L"\n%lld file is only on drives marked lost or broken: if one is back and working, open Drives..., "
+                                  L"choose it and press Found it.\n",
+               L"\n%lld files are only on drives marked lost or broken: if one is back and working, open Drives..., choose it and "
+               L"press Found it.\n");
+        wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_retired);
+    }
+}
+
 /* A restore found nothing to do: say why, and never that it is all
  * restored unless the files there were compared with their backups. */
 static void say_nothing_to_restore(const bd_restore_counts *rc)
@@ -19490,7 +19673,15 @@ static void say_nothing_to_restore(const bd_restore_counts *rc)
                                      L"backup, and none has changed since."));
     else if (rc->files == 0)
         swprintf(msg, 400, L"%ls", T(L"There are no files here to restore."));
-    else
+    else if (rc->files_retired || rc->files_no_good_copy) {
+        wtext t = {NULL, 0, 0};
+        wadd(&t, TN(rc->files, L"%lld file here cannot be restored now.\n", L"None of the %lld files here can be restored now.\n"),
+             (long long)rc->files);
+        add_short_words(&t, rc, 0, 0);
+        MessageBoxW(g_main, t.p ? t.p : L"", APP_NAME, MB_ICONINFORMATION);
+        free(t.p);
+        return;
+    } else
         swprintf(msg, 400, TN(rc->files, L"%lld file here has no copy on any drive, so it cannot be restored.",
                               L"None of the %lld files here has a copy on any drive, so they cannot be restored."),
                  (long long)rc->files);
@@ -19506,7 +19697,9 @@ static void say_nothing_to_restore(const bd_restore_counts *rc)
 static int ask_put_back(const int64_t *roots, int n, int64_t files, int folder);
 static char *root_path_of(int64_t source_id);
 
-static void restore_selection(int whole, int64_t source_id)
+/* changed: instead, every file a mass change counts, as it was before
+ * (bd_restore_opts.changed_only). 1 if the restore started. */
+static int restore_selection_as(int whole, int64_t source_id, int changed)
 {
     node_ref all = {0}, *r = whole ? &all : sel_ref();
     all.source_id = source_id;
@@ -19515,12 +19708,14 @@ static void restore_selection(int whole, int64_t source_id)
         show_tab(TAB_DB);
         MessageBoxW(g_main, T(L"Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. "
                               L"Then choose Restore again."), APP_NAME, MB_ICONINFORMATION);
-        return;
+        return 0;
     }
     const char *rel = r->rel ? r->rel : "";
     bd_restore_opts ro;
     memset(&ro, 0, sizeof(ro));
-    if (!whole && r->state == BD_STATE_DELETED) {
+    if (changed) {
+        ro.changed_only = 1;
+    } else if (!whole && r->state == BD_STATE_DELETED) {
         ro.with_deleted = 1;
     } else if (whole || r->is_dir) {
         bd_restore_opts gone_only;
@@ -19564,7 +19759,7 @@ static void restore_selection(int whole, int64_t source_id)
             if (bd_restore_plan_counts(g_cat, r->source_id, rel, NULL, &gone_only, NULL, NULL, &dc) == BD_OK) files = dc.files;
         }
         back = ask_put_back(&r->source_id, 1, files, r->is_dir);
-        if (!back) return;
+        if (!back) return 0;
     }
     /* Where, then one question with all of it (UX review 0.20.0, 8):
      * Choose another folder... comes back here. */
@@ -19575,10 +19770,11 @@ static void restore_selection(int whole, int64_t source_id)
     memset(&rc, 0, sizeof(rc));
     for (;;) {
         dest = back == 1 ? root_path_of(r->source_id)
-                         : pick_folder(g_main, flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
+                         : pick_folder(g_main, changed ? T(L"Choose where to put the files as they were before the change. Folders inside keep their structure; nothing there is overwritten.")
+                                              : flat ? T(L"Choose where to put the restored files. Folders inside keep their structure; nothing there is overwritten.")
                                                     : T(L"Choose where to put the restored files. Each backup root gets a folder named after it; nothing there is overwritten."));
-        if (!dest) return;
-        if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return; }
+        if (!dest) return 0;
+        if (back != 1 && !restore_dest_ok(r->source_id, dest)) { free(dest); return 0; }
 
         /* Which drives this needs, in order, and what is there already. */
         memset(&p, 0, sizeof(p));
@@ -19588,7 +19784,7 @@ static void restore_selection(int whole, int64_t source_id)
             free(p.t.p);
             free(dest);
             say_nothing_to_restore(&rc);
-            return;
+            return 0;
         }
         int64_t none = rc.files_no_copy;
         /* The files copied from a drive: not those left alone or compared
@@ -19609,21 +19805,7 @@ static void restore_selection(int whole, int64_t source_id)
         if (older[0]) wadd(&msg, L"\n%ls\n", older);
         /* A folder: how many come back older, as the restore will say
          * (critique 0.25.0, 42). */
-        else if (rc.files_older)
-            wadd(&msg, TN(rc.files_older, L"\n%lld file comes back only as an older version: its newest contents were never backed "
-                                          L"up, or have no good copy left.\n",
-                          L"\n%lld files come back only as an older version: their newest contents were never backed up, or "
-                          L"have no good copy left.\n"),
-                 (long long)rc.files_older);
-        /* Backed up, but every copy damaged or missing: not "no copy" (U71). */
-        if (none > rc.files_no_good_copy)
-            wadd(&msg, TN(none - rc.files_no_good_copy, L"\n%lld file has no copy on any drive.\n",
-                          L"\n%lld files have no copy on any drive.\n"),
-                 (long long)(none - rc.files_no_good_copy));
-        if (rc.files_no_good_copy)
-            wadd(&msg, TN(rc.files_no_good_copy, L"\n%lld file has no good copy left: each copy was found damaged or missing.\n",
-                          L"\n%lld files have no good copy left: each copy was found damaged or missing.\n"),
-                 (long long)rc.files_no_good_copy);
+        add_short_words(&msg, &rc, !older[0], 0);
         /* Left alone by the restore: said before it runs (U112, U129). */
         if (rc.files_link)
             wadd(&msg, TN(rc.files_link, L"\n%lld file would be left alone: on the way to where it goes, a folder is a link or junction "
@@ -19668,13 +19850,13 @@ static void restore_selection(int whole, int64_t source_id)
         free(p.t.p);
         free(dest);
         dest = NULL;
-        if (c != 2) return;
+        if (c != 2) return 0;
         back = 2; /* another folder, also for what was to go back */
     }
     free(p.t.p);
     /* Whether it fits, from the plan above rather than a plan of its own
      * (bd_restore_room). */
-    if (!restore_fits(p.bytes, bd_free_space_at(dest), dest)) { free(dest); return; }
+    if (!restore_fits(p.bytes - rc.bytes_holes, bd_free_space_at(dest), dest)) { free(dest); return 0; }
     /* Files that come from an encrypted drive: the passphrase is asked for
      * now, before anything starts, not after a run that could not read
      * them (UX review 12). Without it the rest is still restored. */
@@ -19688,7 +19870,7 @@ static void restore_selection(int whole, int64_t source_id)
         asked_pass = 1;
     }
     job *j = new_job(JOB_RESTORE);
-    if (!j) { free(dest); return; }
+    if (!j) { free(dest); return 0; }
     j->retried = asked_pass; /* asked once already: not again at the end */
     j->source_id = r->source_id;
     j->rel = xstrdup(rel);
@@ -19702,8 +19884,23 @@ static void restore_selection(int whole, int64_t source_id)
     j->from_plugged = plugged_hash();
     /* A whole root, restored because it could not be found. */
     j->offer_root = whole ? source_id : 0;
-    forget_pending();
+    j->undo_changes = changed;
+    if (!changed) forget_pending();
     enqueue(j);
+    return 1;
+}
+
+static void restore_selection(int whole, int64_t source_id)
+{
+    restore_selection_as(whole, source_id, 0);
+}
+
+/* The changed files' list: all of them as they were before the change,
+ * into a folder the user picks; nothing is overwritten (critique 0.26.0,
+ * 13). */
+static int restore_changed(void)
+{
+    return restore_selection_as(1, 0, 1);
 }
 
 /* Continue the restore that waits, or start another: the screenshot
@@ -19718,16 +19915,34 @@ static HRESULT CALLBACK restore_waits_cb(HWND h, UINT msg, WPARAM wp, LPARAM lp,
     return S_OK;
 }
 
+/* A waiting restore whose files are only on drives marked lost or broken
+ * waits for no drive: Continue would end the same way each time (critique
+ * 0.26.0, 6). */
+static void waits_for_none(wtext *t, const bd_restore_counts *rc)
+{
+    if (rc->files_retired)
+        wadd(t, TN(rc->files_retired,
+                   L"    (none: what is left, %lld file, is only on drives marked lost or broken. If one is back and working, open "
+                   L"Drives..., choose it and press Found it. Continue ends this restore without it)\n",
+                   L"    (none: what is left, %lld files, is only on drives marked lost or broken. If one is back and working, open "
+                   L"Drives..., choose it and press Found it. Continue ends this restore without them)\n"),
+             (long long)rc->files_retired);
+}
+
 static void cmd_restore(void)
 {
     if (g_pending.active) {
         /* A restore waits for drives: carry on with it, or start another. */
         wchar_t content[1200], *dest = widen(g_pending.dest);
         plan_text p;
+        bd_restore_counts rc;
+        wtext lost = {NULL, 0, 0};
         memset(&p, 0, sizeof(p));
-        bd_restore_plan_ex(g_cat, g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, plan_text_cb, &p, NULL, NULL);
+        bd_restore_plan_counts(g_cat, g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, plan_text_cb, &p, &rc);
+        if (!p.t.p) waits_for_none(&lost, &rc);
         swprintf(content, 1200, T(L"A restore into %ls is waiting for these drives:\n\n%ls"), dest ? dest : L"",
-                 p.t.p ? p.t.p : T(L"    (none: it can finish now)\n"));
+                 p.t.p ? p.t.p : lost.p ? lost.p : T(L"    (none: it can finish now)\n"));
+        free(lost.p);
         free(dest);
         free(p.t.p);
         TASKDIALOG_BUTTON b[2] = {
@@ -20586,7 +20801,7 @@ static void restore_conflict(int row)
         return;
     }
     wchar_t name[600], one[900], all[600];
-    beside_name(c->dest, name, 600);
+    beside_name(vid, c->dest, name, 600);
     swprintf(one, 900, T(L"Restore it beside the file there\nAs \"%ls\", in the same folder. Nothing is overwritten."), name);
     swprintf(all, 600, TN(g_n_conflicts, L"Restore all %d beside the files there\nThe last restore runs again and puts the file it left alone "
                                          L"beside the one there. What it restored already is only compared, not copied again.",
@@ -24460,18 +24675,18 @@ static void fill_next(void)
                             L"\r\n%lld files are in folders you chose to encrypt, so they wait for the passphrase. Back up asks for it."),
                      (long long)pv.files_need_passphrase);
             if (pv.mass_change && pv.held_everywhere)
-                wadd(&t, T(L"\r\nWarning: %lld of the %lld files whose copies on your drives were up to date have changed or were deleted at "
-                         L"once, and this drive holds too few of them to tell them apart. That can mean ransomware. Look at Changed since "
+                wadd(&t, T(L"\r\nWarning: %lld of the %lld files whose copies on your drives were up to date have changed or were deleted "
+                         L"since, and this drive holds too few of them to tell them apart. That can mean ransomware. Look at Changed since "
                          L"its last backup... before backing up."),
                      (long long)pv.held_changed, (long long)pv.files_held);
             else if (pv.mass_change && pv.held_deleted > 0)
                 wadd(&t, TN(pv.held_deleted, L"\r\nWarning: of the %lld files whose copies on this drive were up to date, %lld have changed "
-                                             L"and %lld was deleted at once. That can mean ransomware. Look at Changed since its last backup... before backing up.",
+                                             L"and %lld was deleted since. That can mean ransomware. Look at Changed since its last backup... before backing up.",
                             L"\r\nWarning: of the %lld files whose copies on this drive were up to date, %lld have changed "
-                            L"and %lld were deleted at once. That can mean ransomware. Look at Changed since its last backup... before backing up."),
+                            L"and %lld were deleted since. That can mean ransomware. Look at Changed since its last backup... before backing up."),
                      (long long)pv.files_held, (long long)(pv.held_changed - pv.held_deleted), (long long)pv.held_deleted);
             else if (pv.mass_change)
-                wadd(&t, T(L"\r\nWarning: %lld of the %lld files whose copies on this drive were up to date have changed at once. That "
+                wadd(&t, T(L"\r\nWarning: %lld of the %lld files whose copies on this drive were up to date have changed since. That "
                          L"can mean ransomware. Look at Changed since its last backup... before backing up."),
                      (long long)pv.held_changed, (long long)pv.files_held);
         }
@@ -25640,16 +25855,17 @@ static void fill_restore(void)
         if (older[0]) wadd(&t, L"%ls\n", older);
         plan_text p;
         memset(&p, 0, sizeof(p));
-        int64_t total = 0, none = 0;
+        bd_restore_counts rc;
+        memset(&rc, 0, sizeof(rc));
         /* A deleted file or folder is restored as it was last seen. */
         bd_restore_opts ro;
         memset(&ro, 0, sizeof(ro));
         ro.with_deleted = r->state == BD_STATE_DELETED;
-        bd_restore_plan_ex(g_cat, r->source_id, r->rel ? r->rel : "", NULL, &ro, plan_text_cb, &p, &total, &none);
-        if (total == 0 && none == 0) wadd(&t, T(L"    There is nothing in it to restore.\n"));
+        bd_restore_plan_counts(g_cat, r->source_id, r->rel ? r->rel : "", NULL, &ro, plan_text_cb, &p, &rc);
+        if (rc.files == 0) wadd(&t, T(L"    There is nothing in it to restore.\n"));
         else {
             if (p.n) wadd(&t, T(L"Restoring it takes these drives, in this order:\n%ls"), p.t.p);
-            if (none) wadd(&t, TN(none, L"%lld file has no copy on any drive.\n", L"%lld files have no copy on any drive.\n"), (long long)none);
+            add_short_words(&t, &rc, !older[0], 1);
             if (p.any_offline)
                 wadd(&t, T(L"BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.\n"));
         }
@@ -25667,7 +25883,8 @@ static void fill_restore(void)
         bd_restore_counts rc;
         bd_restore_plan_counts(g_cat, g_pending.source_id, g_pending.rel, g_pending.dest, &g_pending.ro, plan_text_cb, &p, &rc);
         wadd(&t, T(L"\nA restore into %ls is waiting for these drives:\n%ls"), dest ? dest : L"",
-             p.t.p ? p.t.p : T(L"    (none: it can finish now; press Continue)\n"));
+             p.t.p ? p.t.p : rc.files_retired ? L"" : T(L"    (none: it can finish now; press Continue)\n"));
+        if (!p.t.p) waits_for_none(&t, &rc);
         /* What it has done so far, compared with what is there now. */
         if (rc.files_checked)
             wadd(&t, TN(rc.files_checked, L"    %lld file is back: it was compared with its backup, and has not changed since.\n",
@@ -26660,10 +26877,15 @@ static void backup_all_previewed(job *p)
     int accepted = 0;
     while (changed.p) {
         wtext q = {NULL, 0, 0};
-        wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many at once can mean ransomware encrypted your files. Backing up "
+        wadd(&q, T(L"Since their copies were made:\n\n%ls\nThat many can mean ransomware encrypted your files. Backing up "
                  L"overwrites nothing: the copies already on the drives stay as they are and the changed files go alongside them. "
                  L"If you did not change these files, look at them first, and restore from a drive instead."),
              changed.p);
+        for (int i = 0; i < n; i++)
+            if (pr->st[i] == BD_OK && pr->pv[i].mass_change && pr->pv[i].held_deleted > 0) {
+                wadd(&q, L" %ls", T(ACCEPT_TAKES_DELETIONS));
+                break;
+            }
         TASKDIALOG_BUTTON btn[2];
         btn[0].nButtonID = 622;
         btn[0].pszButtonText = T(L"Show the changed files");
@@ -26678,7 +26900,7 @@ static void backup_all_previewed(job *p)
         tc.dwCommonButtons = TDCBF_CANCEL_BUTTON;
         tc.pszWindowTitle = APP_NAME;
         tc.pszMainIcon = TD_WARNING_ICON;
-        tc.pszMainInstruction = T(L"Many files changed at once. Back up to every plugged-in drive?");
+        tc.pszMainInstruction = T(L"Many files changed since the last backup. Back up to every plugged-in drive?");
         tc.pszContent = q.p ? q.p : L"";
         tc.cButtons = 2;
         tc.pButtons = btn;
@@ -26692,6 +26914,7 @@ static void backup_all_previewed(job *p)
                 accepted = 1;
                 break;
             }
+            if (g_table_restored) { free(changed.p); return; }
             continue;
         }
         free(changed.p);
@@ -27886,13 +28109,13 @@ static void header_refresh(void)
             wchar_t mc[COUNT_CAP];
             count_str(mass_files, mc);
             swprintf(g_verdict_sub, 600,
-                     TN(mass_files, L"%ls file changed or was deleted since its last backup, at once with many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version.",
-                        L"%ls files changed or were deleted since their last backup, all at once; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."),
+                     TN(mass_files, L"%ls file changed or was deleted since its last backup, as did many others; its earlier version is on your drives. Look at the change before you back up: if you did not make it, restore the earlier version.",
+                        L"%ls files changed or were deleted since their last backup; their earlier versions are on your drives. Look at the change before you back up: if you did not make it, restore the earlier versions."),
                      mc);
             swprintf(btn, 200, L"%ls", T(L"Review the changed files..."));
             g_next_kind = NEXT_CHANGED;
             g_next_id = mass_id;
-            swprintf(g_verdict, 400, L"%ls", T(L"Many files changed at once"));
+            swprintf(g_verdict, 400, L"%ls", T(L"Many files changed since the last backup"));
         }
         if (f->risk.roots_not_scanned > 0) {
             size_t len = wcslen(g_verdict_sub);
@@ -30191,6 +30414,25 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         /* Copies on the disk of the files are no backup (U216). */
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", T(L"Backup finished, but these copies do not count"));
+    } else if (j->kind == JOB_RESTORE && j->offline > 0) {
+        /* Some files wait for a drive: said, with the button that goes on
+         * (critique 0.26.0, 110). */
+        wchar_t next[900];
+        g_jp_state = JP_PROBLEM;
+        swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
+        continue_words(j, next, COUNT_OF(next));
+        if (next[0]) {
+            size_t len = wcslen(g_jp_line);
+            swprintf(g_jp_line + len, SUMMARY_LEN + 400 - len, L" %ls", next);
+            g_jp_line[SUMMARY_LEN + 399] = 0;
+            g_jp_act[0] = JA_CONTINUE;
+            SetWindowTextW(g_jp_btn[0], T(L"Continue the restore"));
+        }
+        if (j->n_problems > 0) {
+            int k2 = g_jp_act[0] == JA_NONE ? 0 : 1;
+            g_jp_act[k2] = JA_REPORTS;
+            SetWindowTextW(g_jp_btn[k2], T(L"Show what went wrong"));
+        }
     } else if (j->n_problems > 0) {
         g_jp_state = JP_PROBLEM;
         swprintf(g_jp_title, 600, L"%ls", headline && headline[0] ? headline : T(g_job_done_title[k]));
@@ -30225,9 +30467,11 @@ static void jp_result(const job *j, const wchar_t *headline, int stopped, int dr
         wchar_t *dw = widen(j->dest);
         swprintf(g_jp_dest, 600, L"%ls", dw ? dw : L"");
         free(dw);
-        int k2 = g_jp_act[0] == JA_NONE ? 0 : 1;
-        g_jp_act[k2] = JA_OPEN_DEST;
-        SetWindowTextW(g_jp_btn[k2], T(L"Open the folder"));
+        int k2 = g_jp_act[0] == JA_NONE ? 0 : g_jp_act[1] == JA_NONE || g_jp_act[0] != JA_CONTINUE ? 1 : -1;
+        if (k2 >= 0) {
+            g_jp_act[k2] = JA_OPEN_DEST;
+            SetWindowTextW(g_jp_btn[k2], T(L"Open the folder"));
+        }
         if (k2 == 0 && j->n_conf > 0) {
             wchar_t b[120];
             swprintf(b, 120, TN(j->n_conf, L"Compare the %d left alone...", L"Compare the %d left alone..."), j->n_conf);
@@ -30324,6 +30568,9 @@ static void jp_action(int k)
         break;
     case JA_ACCEPT_OLD:
         if (g_cat && g_jp_arg[k]) accept_old_ui(g_jp_arg[k]);
+        break;
+    case JA_CONTINUE:
+        if (g_cat) continue_restore();
         break;
     case JA_BACKUP_AGAIN:
         if (g_cat && g_jp_arg[k]) {

@@ -819,3 +819,71 @@ void bd_size_text(int64_t n, char *out, size_t cap)
     else if (tenths == (double)(int64_t)tenths) snprintf(out, cap, "%.0f %s", tenths, units[u]);
     else snprintf(out, cap, "%.1f %s", tenths, units[u]);
 }
+
+/* ---- How far a job is and how long it still takes ------------------------ */
+
+void bd_eta_reset(bd_eta *e) { memset(e, 0, sizeof(*e)); }
+
+/* Before a job has shown what a file and a megabyte cost it, they are
+ * taken to cost this: as on a USB hard drive. */
+#define ETA_FILE_S 0.005
+#define ETA_MB_S (1.0 / 80.0)
+/* That counts as much as having seen this many files and megabytes. */
+#define ETA_FILES 20.0
+#define ETA_MBS 20.0
+
+void bd_eta_add(bd_eta *e, int64_t now_ms, int64_t files_done, int64_t bytes_done)
+{
+    if (!e->started || files_done < e->files || bytes_done < e->bytes || now_ms < e->last_ms) {
+        bd_eta_reset(e);
+        e->started = 1;
+        e->start_ms = e->last_ms = now_ms;
+        e->files = files_done;
+        e->bytes = bytes_done;
+        return;
+    }
+    if (now_ms - e->last_ms < 200) return; /* too short to measure: with the next */
+    double t = (double)(now_ms - e->last_ms) / 1000.0, f = (double)(files_done - e->files);
+    double b = (double)(bytes_done - e->bytes) / (1024.0 * 1024.0);
+    /* What ran long ago counts less: a drive slows down as it fills. */
+    double keep = t >= 120 ? 0 : 1.0 - t / 120.0;
+    e->ff = e->ff * keep + f * f;
+    e->fb = e->fb * keep + f * b;
+    e->bb = e->bb * keep + b * b;
+    e->ft = e->ft * keep + f * t;
+    e->bt = e->bt * keep + b * t;
+    e->last_ms = now_ms;
+    e->files = files_done;
+    e->bytes = bytes_done;
+}
+
+int64_t bd_eta_left_ms(const bd_eta *e, int64_t files_left, int64_t bytes_left)
+{
+    if (!e->started || e->last_ms - e->start_ms < 5000) return -1;
+    if (files_left < 0) files_left = 0;
+    if (bytes_left < 0) bytes_left = 0;
+    if (!files_left && !bytes_left) return 0;
+    /* The two costs that fit what was measured best (least squares). */
+    double ff = e->ff + ETA_FILES * ETA_FILES, bb = e->bb + ETA_MBS * ETA_MBS, fb = e->fb;
+    double ft = e->ft + ETA_FILES * ETA_FILES * ETA_FILE_S, bt = e->bt + ETA_MBS * ETA_MBS * ETA_MB_S;
+    double det = ff * bb - fb * fb;
+    double per_file = det > 0 ? (ft * bb - bt * fb) / det : 0, per_mb = det > 0 ? (bt * ff - ft * fb) / det : 0;
+    /* Neither is ever less than nothing: then the other is all of it. */
+    if (per_file < 0) {
+        per_file = 0;
+        per_mb = bt / bb;
+    } else if (per_mb < 0) {
+        per_mb = 0;
+        per_file = ft / ff;
+    }
+    double s = per_file * (double)files_left + per_mb * ((double)bytes_left / (1024.0 * 1024.0));
+    return s > 1e12 ? -1 : (int64_t)(s * 1000.0);
+}
+
+int bd_eta_percent(int64_t files_done, int64_t files_total, int64_t bytes_done, int64_t bytes_total)
+{
+    double all = (double)bytes_total + (double)files_total * BD_ETA_FILE_BYTES;
+    if (all <= 0) return 0;
+    double p = ((double)bytes_done + (double)files_done * BD_ETA_FILE_BYTES) * 100.0 / all;
+    return p < 0 ? 0 : p > 100 ? 100 : (int)p;
+}

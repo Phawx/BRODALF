@@ -371,6 +371,7 @@ enum {
     WM_APP_FILESEL,           /* what is selected in the file list changed: show its details once */
     WM_APP_SEARCH,            /* lParam: search_run*, a search made while a job had the database */
     WM_APP_GOAL,              /* to the settings window, lParam: goal_count*, files short of the goal in its boxes */
+    WM_APP_FIT,               /* to a dialog: the screen or its scaling changed, make it fit again (dialog_fit) */
     WM_APP_ROOM               /* the window is lower than its tabs' lists need: made as high as g_layout_need_h (U82) */
 };
 
@@ -992,6 +993,319 @@ static void fit_right_button(HWND dlg, int btn, int label, const wchar_t *const 
     int left = br.right - need;
     SetWindowPos(b, NULL, left, br.top, need, br.bottom - br.top, SWP_NOZORDER | SWP_NOACTIVATE);
     if (lr.right > left - pr.bottom) SetWindowPos(l, NULL, 0, 0, left - pr.bottom - lr.left, lr.bottom - lr.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+/* ---- Dialogs and the screen ----------------------------------------------
+ *
+ * A dialog has the size its text needs, which on a small screen or with
+ * larger text (150 % and up) can be more than the screen has: its buttons
+ * would then lie under the taskbar. dialog_fit makes every dialog fit, just
+ * before it shows (theme_dialog, which all of them call): cut-off text gets
+ * its room, a dialog too wide is made narrower, one too tall gives up rows
+ * of its lists, and what is still too tall scrolls, with the buttons at the
+ * bottom always in sight. */
+typedef struct {
+    int pos, view, full;    /* scrolled by; how much of the body shows; its height */
+    int full_w, full_h;     /* the client's size without scrolling */
+    int n;
+    struct { HWND h; RECT r; } c[160]; /* the body's controls, as placed when not scrolled */
+} dlg_scroll;
+#define DLG_SCROLL_PROP L"BrodalfScroll"
+#define DLG_FIT_PROP L"BrodalfFit"
+
+static dlg_scroll *dlg_scroll_of(HWND dlg) { return (dlg_scroll *)GetPropW(dlg, DLG_SCROLL_PROP); }
+
+/* Put the body where it is scrolled to. A control that reaches over the
+ * buttons' row is cut off there. */
+static void dlg_scroll_place(HWND dlg, dlg_scroll *s)
+{
+    for (int i = 0; i < s->n; i++) {
+        RECT r = s->c[i].r;
+        int w = r.right - r.left, h = r.bottom - r.top, y = r.top - s->pos, seen = s->view - y;
+        SetWindowPos(s->c[i].h, NULL, r.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
+        SetWindowRgn(s->c[i].h, seen >= h ? NULL : CreateRectRgn(0, 0, w, seen > 0 ? seen : 0), FALSE);
+    }
+    SCROLLINFO si;
+    memset(&si, 0, sizeof(si));
+    si.cbSize = sizeof(si);
+    si.fMask = SIF_RANGE | SIF_PAGE | SIF_POS;
+    si.nMax = s->full - 1;
+    si.nPage = (UINT)s->view;
+    si.nPos = s->pos;
+    SetScrollInfo(dlg, SB_VERT, &si, TRUE);
+    RedrawWindow(dlg, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+static void dlg_scroll_to(HWND dlg, dlg_scroll *s, int pos)
+{
+    if (pos > s->full - s->view) pos = s->full - s->view;
+    if (pos < 0) pos = 0;
+    if (pos == s->pos) return;
+    s->pos = pos;
+    dlg_scroll_place(dlg, s);
+}
+
+/* The keyboard moved to a control of the body: it comes into sight. */
+static LRESULT CALLBACK dlg_focus_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR ref)
+{
+    (void)ref;
+    if (msg == WM_SETFOCUS) {
+        HWND dlg = GetParent(h);
+        dlg_scroll *s = dlg_scroll_of(dlg);
+        for (int i = 0; s && i < s->n; i++) {
+            if (s->c[i].h != h) continue;
+            int top = s->c[i].r.top, bottom = s->c[i].r.bottom, room = (bottom - top) / 2;
+            if (bottom + room > s->pos + s->view) dlg_scroll_to(dlg, s, bottom + room - s->view);
+            if (top - room < s->pos) dlg_scroll_to(dlg, s, top - room);
+            break;
+        }
+    } else if (msg == WM_NCDESTROY)
+        RemoveWindowSubclass(h, dlg_focus_proc, id);
+    return DefSubclassProc(h, msg, wp, lp);
+}
+
+/* Twice: a scroll bar that comes or goes changes the client as well. */
+static void dlg_client_size(HWND dlg, int w, int h)
+{
+    for (int i = 0; i < 2; i++) {
+        RECT wr, cl;
+        GetWindowRect(dlg, &wr);
+        GetClientRect(dlg, &cl);
+        SetWindowPos(dlg, NULL, 0, 0, wr.right - wr.left + w - cl.right, wr.bottom - wr.top + h - cl.bottom,
+                     SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    }
+}
+
+/* As it was before it had to scroll. */
+static void dialog_unscroll(HWND dlg)
+{
+    dlg_scroll *s = dlg_scroll_of(dlg);
+    if (!s) return;
+    s->pos = 0;
+    s->view = s->full;
+    dlg_scroll_place(dlg, s);
+    RECT cl;
+    GetClientRect(dlg, &cl);
+    int w = s->full_w, h = s->full_h;
+    fit_ctl c[160];
+    int n = fit_read(dlg, c, 160);
+    for (int i = 0; i < n; i++) { /* the buttons' row goes down again */
+        int body = 0;
+        for (int k = 0; k < s->n; k++) body |= s->c[k].h == c[i].h;
+        if (!body) OffsetRect(&c[i].r, 0, h - cl.bottom);
+    }
+    for (int i = 0; i < s->n; i++) RemoveWindowSubclass(s->c[i].h, dlg_focus_proc, 9);
+    RemovePropW(dlg, DLG_SCROLL_PROP);
+    free(s);
+    fit_write(dlg, c, n, 0, 0);
+    SetWindowLongW(dlg, GWL_STYLE, GetWindowLongW(dlg, GWL_STYLE) & ~WS_VSCROLL);
+    dlg_client_size(dlg, w, h);
+}
+
+/* A dialog wider than w: everything in it gives up its share, but a push
+ * button keeps the width of its words. Buttons that then have no room on
+ * one row go on two. */
+static void dialog_narrow(HWND dlg, int w)
+{
+    fit_ctl c[160];
+    int n = fit_read(dlg, c, 160), grow = 0;
+    RECT cl, m = {0, 0, 10, 6};
+    GetClientRect(dlg, &cl);
+    MapDialogRect(dlg, &m);
+    int was = cl.right, side = was;
+    char push[160] = {0};
+    for (int i = 0; i < n; i++) {
+        wchar_t cls[16], text[512];
+        GetClassNameW(c[i].h, cls, 16);
+        LONG k = GetWindowLongW(c[i].h, GWL_STYLE) & BS_TYPEMASK;
+        push[i] = _wcsicmp(cls, L"Button") == 0 && (k == BS_PUSHBUTTON || k == BS_DEFPUSHBUTTON);
+        side = min(side, (int)c[i].r.left);
+        c[i].r.left = MulDiv(c[i].r.left, w, was);
+        c[i].r.right = MulDiv(c[i].r.right, w, was);
+        if (push[i] && GetWindowTextW(c[i].h, text, 512) > 0) {
+            int need = min(fit_text_w(c[i].h, text) + (int)m.right, (int)(c[i].r0.right - c[i].r0.left));
+            if (need > c[i].r.right - c[i].r.left) c[i].r.right = c[i].r.left + need;
+        }
+        if (_wcsicmp(cls, WC_LISTVIEWW) == 0) {
+            HWND hd = ListView_GetHeader(c[i].h);
+            int cols = hd ? Header_GetItemCount(hd) : 0;
+            for (int j = 0; j < cols; j++)
+                ListView_SetColumnWidth(c[i].h, j, MulDiv(ListView_GetColumnWidth(c[i].h, j), w, was));
+        }
+    }
+    side = MulDiv(side, w, was);
+    int gap = m.right / 2;
+    char done[160] = {0};
+    for (int i = 0; i < n; i++) {
+        if (!push[i] || done[i]) continue;
+        /* The push buttons level with this one, from the left. */
+        int row[32], nr = 0, all = 0;
+        for (int j = 0; j < n && nr < 32; j++)
+            if (push[j] && !done[j] && abs((int)c[j].r0.top - (int)c[i].r0.top) <= 2) {
+                int at = nr++;
+                while (at > 0 && c[row[at - 1]].r0.left > c[j].r0.left) {
+                    row[at] = row[at - 1];
+                    at--;
+                }
+                row[at] = j;
+                done[j] = 1;
+                all += c[j].r.right - c[j].r.left;
+            }
+        int first = 0;
+        if (nr > 1 && all + gap * (nr - 1) > w - 2 * side) {
+            /* The last ones (Close, or OK and Cancel) go on a row below. */
+            first = nr - 1;
+            while (first > 1 && (c[row[first - 1]].id == IDOK || c[row[first - 1]].id == IDCANCEL)) first--;
+            int dy = c[row[0]].r.bottom - c[row[0]].r.top + m.bottom, top = c[row[0]].r.top;
+            for (int j = 0; j < n; j++) {
+                int stays = c[j].r.top < top - 2;
+                for (int a = 0; a < first; a++) stays |= row[a] == j;
+                if (!stays) OffsetRect(&c[j].r, 0, dy);
+            }
+            grow += dy;
+        }
+        for (int part = 0; part < 2; part++) {
+            int a0 = part ? first : 0, a1 = part ? nr : first, right = w - side;
+            for (int a = a0 + 1; a < a1; a++) {
+                int dx = (int)c[row[a - 1]].r.right + gap - (int)c[row[a]].r.left;
+                if (dx > 0) OffsetRect(&c[row[a]].r, dx, 0);
+            }
+            for (int a = a1 - 1; a >= a0; a--) {
+                int dx = (int)c[row[a]].r.right - right;
+                if (dx > 0) OffsetRect(&c[row[a]].r, -dx, 0);
+                right = (int)c[row[a]].r.left - gap;
+            }
+        }
+    }
+    fit_write(dlg, c, n, 0, 0);
+    dlg_client_size(dlg, w, cl.bottom + grow);
+}
+
+/* A dialog taller than h: its lists and long texts give up rows, down to a
+ * few each; then what is over the buttons scrolls. */
+static void dialog_lower(HWND dlg, int h, int max_w)
+{
+    fit_ctl c[160];
+    int n = fit_read(dlg, c, 160), least[160], give = 0;
+    RECT cl, m = {0, 0, 4, 52};
+    GetClientRect(dlg, &cl);
+    MapDialogRect(dlg, &m); /* a heading and three rows */
+    for (int i = 0; i < n; i++) {
+        wchar_t cls[24];
+        GetClassNameW(c[i].h, cls, 24);
+        int ch = c[i].r.bottom - c[i].r.top;
+        int rows = _wcsicmp(cls, WC_LISTVIEWW) == 0 || _wcsicmp(cls, WC_LISTBOXW) == 0 ||
+                   (_wcsicmp(cls, WC_EDITW) == 0 && (GetWindowLongW(c[i].h, GWL_STYLE) & ES_MULTILINE));
+        least[i] = rows && ch > m.bottom ? m.bottom : ch;
+        give += ch - least[i];
+    }
+    int over = cl.bottom - h, take = min(over, give);
+    if (take > 0) {
+        int left = take, rest = give;
+        for (int i = 0; i < n; i++) {
+            int can = c[i].r.bottom - c[i].r.top - least[i];
+            if (can <= 0) continue;
+            int cut = rest > 0 ? MulDiv(left, can, rest) : 0, at = c[i].r.bottom;
+            rest -= can;
+            left -= cut;
+            c[i].r.bottom -= cut;
+            for (int j = 0; j < n; j++)
+                if (j != i && c[j].r.top >= at - 2) OffsetRect(&c[j].r, 0, -cut);
+        }
+        fit_write(dlg, c, n, 0, 0);
+        dlg_client_size(dlg, cl.right, cl.bottom - take);
+    }
+    over -= take;
+    if (over <= 0) return;
+    dlg_scroll *s = calloc(1, sizeof(*s));
+    if (!s) return;
+    n = fit_read(dlg, c, 160);
+    GetClientRect(dlg, &cl);
+    int row_top = INT_MAX, body = 0;
+    for (int i = 0; i < n; i++)
+        if (c[i].id == IDOK || c[i].id == IDCANCEL) row_top = min(row_top, (int)c[i].r.top);
+    for (int i = 0; i < n; i++) {
+        if (row_top != INT_MAX && c[i].r.top >= row_top - 2) {
+            OffsetRect(&c[i].r, 0, -over); /* the buttons stay in sight */
+            continue;
+        }
+        s->c[s->n].h = c[i].h;
+        s->c[s->n++].r = c[i].r;
+        body = max(body, (int)c[i].r.bottom);
+    }
+    s->full_w = cl.right;
+    s->full_h = cl.bottom;
+    s->full = row_top != INT_MAX ? (body + row_top) / 2 : cl.bottom;
+    s->view = s->full - over;
+    fit_write(dlg, c, n, 0, 0);
+    SetWindowLongW(dlg, GWL_STYLE, GetWindowLongW(dlg, GWL_STYLE) | WS_VSCROLL);
+    /* Wider by the scroll bar, where the screen has the room. */
+    dlg_client_size(dlg, min(s->full_w, max_w - metric(SM_CXVSCROLL)), h);
+    SetPropW(dlg, DLG_SCROLL_PROP, (HANDLE)s);
+    for (int i = 0; i < s->n; i++) SetWindowSubclass(s->c[i].h, dlg_focus_proc, 9, 0);
+    if (g_dark) SetWindowTheme(dlg, L"DarkMode_Explorer", NULL);
+    dlg_scroll_place(dlg, s);
+}
+
+/* The dialog as large as its texts need and no larger than the screen. */
+static void dialog_fit(HWND dlg)
+{
+    dialog_unscroll(dlg);
+    fit_dialog_text(dlg);
+    MONITORINFO mi;
+    memset(&mi, 0, sizeof(mi));
+    mi.cbSize = sizeof(mi);
+    if (!GetMonitorInfoW(MonitorFromWindow(dlg, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    RECT wa = mi.rcWork, wr, cl;
+    GetWindowRect(dlg, &wr);
+    GetClientRect(dlg, &cl);
+    int fw = wr.right - wr.left - cl.right, fh = wr.bottom - wr.top - cl.bottom;
+    int max_w = wa.right - wa.left, max_h = wa.bottom - wa.top;
+    if (cl.right > max_w - fw) {
+        dialog_narrow(dlg, max_w - fw);
+        fit_dialog_text(dlg);
+        GetClientRect(dlg, &cl);
+    }
+    if (cl.bottom > max_h - fh) dialog_lower(dlg, max_h - fh, max_w - fw);
+    int cx = (wr.left + wr.right) / 2, cy = (wr.top + wr.bottom) / 2;
+    GetWindowRect(dlg, &wr);
+    int w = wr.right - wr.left, h = wr.bottom - wr.top;
+    int x = max((int)wa.left, min(cx - w / 2, (int)wa.right - w)), y = max((int)wa.top, min(cy - h / 2, (int)wa.bottom - h));
+    if (x != wr.left || y != wr.top) SetWindowPos(dlg, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+/* The messages of a dialog that scrolls; 1 when one was handled. */
+static int dialog_scroll_msg(HWND dlg, UINT msg, WPARAM wp)
+{
+    dlg_scroll *s = dlg_scroll_of(dlg);
+    if (!s) return 0;
+    RECT line = {0, 0, 4, 14};
+    MapDialogRect(dlg, &line);
+    if (msg == WM_MOUSEWHEEL) {
+        dlg_scroll_to(dlg, s, s->pos - MulDiv((short)HIWORD(wp), line.bottom * 3, WHEEL_DELTA));
+        return 1;
+    }
+    if (msg == WM_VSCROLL) {
+        SCROLLINFO si;
+        memset(&si, 0, sizeof(si));
+        si.cbSize = sizeof(si);
+        si.fMask = SIF_TRACKPOS;
+        GetScrollInfo(dlg, SB_VERT, &si);
+        int pos = s->pos;
+        switch (LOWORD(wp)) {
+        case SB_LINEUP: pos -= line.bottom; break;
+        case SB_LINEDOWN: pos += line.bottom; break;
+        case SB_PAGEUP: pos -= s->view - line.bottom; break;
+        case SB_PAGEDOWN: pos += s->view - line.bottom; break;
+        case SB_THUMBTRACK:
+        case SB_THUMBPOSITION: pos = si.nTrackPos; break;
+        case SB_TOP: pos = 0; break;
+        case SB_BOTTOM: pos = s->full; break;
+        }
+        dlg_scroll_to(dlg, s, pos);
+        return 1;
+    }
+    return 0;
 }
 
 /* A file dialog's filter from pairs of a name (translated) and a pattern. */
@@ -2278,23 +2592,71 @@ static int theme_ctlcolor(UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)
 }
 
 /* A dialog's own messages: put its text in the chosen language as it is
- * made, theme it as it is first shown, and colour its controls. Each
- * dialog procedure calls this first. */
+ * made, make it fit the screen and theme it as it is first shown, scroll
+ * it if it has to, and colour its controls. Each dialog procedure calls
+ * this first. */
 static int theme_dialog(HWND dlg, UINT msg, WPARAM wp, LPARAM lp, INT_PTR *out)
 {
     if (msg == WM_INITDIALOG) lang_dialog(dlg); /* before the dialog sets its own text */
+    if (msg == WM_SHOWWINDOW && wp && !GetPropW(dlg, DLG_FIT_PROP)) {
+        SetPropW(dlg, DLG_FIT_PROP, (HANDLE)1);
+        dialog_fit(dlg); /* its texts are in: all of it on the screen */
+    }
+    if (msg == WM_DPICHANGED || msg == WM_DISPLAYCHANGE) {
+        /* Another monitor or another scaling: Windows resizes it, then it
+         * is made to fit again. */
+        if (msg == WM_DPICHANGED) dialog_unscroll(dlg);
+        PostMessageW(dlg, WM_APP_FIT, 0, 0);
+        return 0;
+    }
+    if (msg == WM_APP_FIT) dialog_fit(dlg);
+    if (dialog_scroll_msg(dlg, msg, wp)) {
+        *out = TRUE;
+        return 1;
+    }
     if (msg == WM_SHOWWINDOW && wp && g_dark && !GetPropW(dlg, L"BrodalfDark")) {
         SetPropW(dlg, L"BrodalfDark", (HANDLE)1);
         theme_window(dlg);
         return 0;
     }
-    if (msg == WM_DESTROY) RemovePropW(dlg, L"BrodalfDark");
+    if (msg == WM_DESTROY) {
+        RemovePropW(dlg, L"BrodalfDark");
+        RemovePropW(dlg, DLG_FIT_PROP);
+        free(RemovePropW(dlg, DLG_SCROLL_PROP));
+    }
     LRESULT r;
     if (theme_ctlcolor(msg, wp, lp, &r)) {
         *out = (INT_PTR)r;
         return 1;
     }
     return 0;
+}
+
+/* Painting off screen, shown in one go, so that nothing flickers. */
+typedef struct { HDC to, dc; HBITMAP bmp; HGDIOBJ old; RECT rc; } off_screen;
+
+static HDC off_begin(off_screen *o, HDC to, const RECT *rc)
+{
+    memset(o, 0, sizeof(*o));
+    o->to = to;
+    o->rc = *rc;
+    o->dc = CreateCompatibleDC(to);
+    o->bmp = o->dc ? CreateCompatibleBitmap(to, rc->right > 0 ? rc->right : 1, rc->bottom > 0 ? rc->bottom : 1) : NULL;
+    if (!o->bmp) { /* no memory for it: on the screen, then */
+        if (o->dc) DeleteDC(o->dc);
+        return o->dc = to;
+    }
+    o->old = SelectObject(o->dc, o->bmp);
+    return o->dc;
+}
+
+static void off_end(off_screen *o)
+{
+    if (o->dc == o->to) return;
+    BitBlt(o->to, 0, 0, o->rc.right, o->rc.bottom, o->dc, 0, 0, SRCCOPY);
+    SelectObject(o->dc, o->old);
+    DeleteObject(o->bmp);
+    DeleteDC(o->dc);
 }
 
 /* The tabs, painted: the tab control has no dark look of its own. */
@@ -2305,9 +2667,11 @@ static LRESULT CALLBACK dark_tab_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UI
     if (g_dark && msg == WM_ERASEBKGND) return 1;
     if (g_dark && msg == WM_PAINT) {
         PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
+        HDC to = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
+        off_screen off;
+        HDC dc = off_begin(&off, to, &rc);
         FillRect(dc, &rc, g_br_bg);
         RECT disp = rc;
         TabCtrl_AdjustRect(h, FALSE, &disp);
@@ -2343,6 +2707,7 @@ static LRESULT CALLBACK dark_tab_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp, UI
             }
         }
         if (old) SelectObject(dc, old);
+        off_end(&off);
         EndPaint(h, &ps);
         return 0;
     }
@@ -2362,9 +2727,11 @@ static LRESULT CALLBACK dark_status_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
     if (g_dark && msg == WM_ERASEBKGND) return 1;
     if (g_dark && msg == WM_PAINT) {
         PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
+        HDC to = BeginPaint(h, &ps);
         RECT rc;
         GetClientRect(h, &rc);
+        off_screen off;
+        HDC dc = off_begin(&off, to, &rc);
         FillRect(dc, &rc, g_br_bg);
         RECT line = rc;
         line.bottom = line.top + 1;
@@ -2390,6 +2757,7 @@ static LRESULT CALLBACK dark_status_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp,
             free(text);
         }
         if (old) SelectObject(dc, old);
+        off_end(&off);
         EndPaint(h, &ps);
         return 0;
     }
@@ -3693,11 +4061,49 @@ static void draw_str(HDC dc, HFONT f, COLORREF c, const wchar_t *s, RECT r, UINT
     SelectObject(dc, o);
 }
 
+/* What is drawn next stays inside a rounded box, and inside what the
+ * window or list lets be painted. A clip region is in the device's units,
+ * not the drawing's: a list drawn off screen has its corner elsewhere.
+ * clip_end with what this gave takes it off again. */
+static int clip_round(HDC dc, const RECT *r, int radius)
+{
+    int saved = SaveDC(dc);
+    RECT d = *r;
+    LPtoDP(dc, (POINT *)&d, 2);
+    HRGN clip = CreateRoundRectRgn(d.left, d.top, d.right + 1, d.bottom + 1, radius, radius);
+    if (clip) {
+        ExtSelectClipRgn(dc, clip, RGN_AND);
+        DeleteObject(clip);
+    }
+    return saved;
+}
+
+static void clip_end(HDC dc, int saved)
+{
+    if (saved) RestoreDC(dc, saved);
+}
+
+/* Stripes in one colour on another. */
+static void fill_stripes(HDC dc, const RECT *r, COLORREF line, COLORREF under)
+{
+    HBRUSH hb = CreateHatchBrush(HS_BDIAGONAL, line);
+    int om = SetBkMode(dc, OPAQUE);
+    COLORREF ob = SetBkColor(dc, under);
+    FillRect(dc, r, hb);
+    SetBkColor(dc, ob);
+    SetBkMode(dc, om);
+    DeleteObject(hb);
+}
+
+/* How wide a chip with these words is: room for them and a margin each
+ * side, each margin rounded as it is drawn. */
+static int chip_w(HDC dc, const wchar_t *s) { return text_w(dc, g_font, s) + 2 * S(6); }
+
 /* A chip: a word on a tinted, rounded background, at most maxw wide (0:
  * any), its words ending in "..." when they do not fit. Returns its width. */
 static int draw_chip(HDC dc, int x, int y, int h, const wchar_t *s, int tone, int maxw)
 {
-    int w = text_w(dc, g_font, s) + S(12);
+    int w = chip_w(dc, s);
     if (maxw > 0 && w > maxw) w = maxw;
     RECT r = {x, y, x + w, y + h};
     if (g_hc) round_box(dc, &r, S(6), GetSysColor(COLOR_WINDOW), GetSysColor(COLOR_WINDOWTEXT));
@@ -5554,28 +5960,39 @@ static void post_busy_text(const wchar_t *text)
 
 /* The data rate over the last few seconds: a ring of (time, bytes). */
 #define RATE_SAMPLES 16
-static struct { int64_t t[RATE_SAMPLES], b[RATE_SAMPLES]; int n, head; } g_rate;
+static struct { int64_t t[RATE_SAMPLES], b[RATE_SAMPLES], f[RATE_SAMPLES]; int n, head; } g_rate;
+static bd_eta g_eta; /* what a file and a byte cost the job that runs */
 
-static void rate_reset(void) { memset(&g_rate, 0, sizeof(g_rate)); }
+static void rate_reset(void)
+{
+    memset(&g_rate, 0, sizeof(g_rate));
+    bd_eta_reset(&g_eta);
+}
 
-static double rate_add(int64_t bytes)
+/* Bytes a second; -1 while not known, or among many small files, where it
+ * says nothing about how fast it goes. */
+static double rate_add(int64_t files, int64_t bytes)
 {
     int64_t now = GetTickCount64();
+    bd_eta_add(&g_eta, now, files, bytes);
     g_rate.t[g_rate.head] = now;
     g_rate.b[g_rate.head] = bytes;
+    g_rate.f[g_rate.head] = files;
     g_rate.head = (g_rate.head + 1) % RATE_SAMPLES;
     if (g_rate.n < RATE_SAMPLES) g_rate.n++;
     int oldest = g_rate.n < RATE_SAMPLES ? 0 : g_rate.head;
     int64_t dt = now - g_rate.t[oldest], db = bytes - g_rate.b[oldest];
-    return dt >= 500 && db >= 0 ? (double)db * 1000.0 / (double)dt : -1.0;
+    if (dt < 500 || db < 0) return -1.0;
+    double r = (double)db * 1000.0 / (double)dt;
+    return r < 1024 * 1024 && (files - g_rate.f[oldest]) * 1000 > dt * 5 ? -1.0 : r;
 }
 
-/* "about 3 minutes left" from what is left and the rate. */
-static void format_left(int64_t bytes_left, double rate, wchar_t *out, size_t n)
+/* "about 3 minutes left"; nothing while it is not known (-1). */
+static void format_left(int64_t ms, wchar_t *out, size_t n)
 {
     out[0] = 0;
-    if (rate <= 0 || bytes_left <= 0) return;
-    double secs = (double)bytes_left / rate;
+    if (ms < 0) return;
+    double secs = (double)ms / 1000.0;
     if (secs < 60) swprintf(out, n, T(L", less than a minute left"));
     else if (secs < 3600) {
         int mins = (int)(secs / 60 + 0.5);
@@ -5723,12 +6140,13 @@ static void job_progress(void *ctx, const bd_progress *p)
     swprintf(m->title, 400, L"%ls", verb);
     wchar_t done[64], total[64], rate[64] = L"", left[64] = L"", *c = widen(p->current);
     format_bytes(p->bytes_done, done, 64);
-    double r = p->done ? -1.0 : rate_add(p->bytes_done);
+    double r = p->done ? -1.0 : rate_add(p->files_done, p->bytes_done);
     if (r >= 0) { format_bytes((int64_t)r, rate, 64); wcsncat(rate, L"/s", 63 - wcslen(rate)); }
     if (p->bytes_total > 0) {
         format_bytes(p->bytes_total, total, 64);
-        format_left(p->bytes_total - p->bytes_done, r, left, 64);
-        m->percent = (int)(p->bytes_done * 100 / p->bytes_total);
+        if (!p->done && (p->bytes_total > p->bytes_done || p->files_total > p->files_done))
+            format_left(bd_eta_left_ms(&g_eta, p->files_total - p->files_done, p->bytes_total - p->bytes_done), left, 64);
+        m->percent = bd_eta_percent(p->files_done, p->files_total, p->bytes_done, p->bytes_total);
         swprintf(m->text, 1024, T(L"%ls: %lld of %lld %ls, %ls of %ls%ls%ls%ls."), verb, (long long)p->files_done,
                  (long long)p->files_total, unit, done, total, *rate ? L", " : L"", rate, left);
     } else if (p->files_total > 0) {
@@ -7591,6 +8009,58 @@ static void layout(void);
 static job *new_job(job_kind kind);
 
 static int g_refocus; /* Stop had the focus when it was hidden */
+
+/* ---- Moving the window's parts ------------------------------------------
+ *
+ * MoveWindow copies a control's pixels to its new place at once, but what
+ * is around it is only painted once the window has no more messages to
+ * handle, and after a job ends that can take a while: until then pieces of
+ * the old and the new places lie over each other. So everything that lays
+ * the window out moves its parts with put_at and put_shown, between
+ * place_begin and place_end: nothing on the screen changes while they
+ * move, and then what holds them is painted whole, at once, if anything
+ * did move. */
+static HWND g_place_root;
+static int g_place_depth, g_place_moved;
+static int g_filling, g_files_filling; /* >0 while lists refill, not to be painted yet */
+
+static void place_begin(HWND root)
+{
+    if (g_place_depth++) return; /* part of a bigger layout, which paints it */
+    g_place_root = root;
+    g_place_moved = 0;
+}
+
+static void put_at(HWND h, int x, int y, int w, int hh)
+{
+    if (!h) return;
+    if (w < 0) w = 0;
+    if (hh < 0) hh = 0;
+    RECT r;
+    GetWindowRect(h, &r);
+    MapWindowPoints(NULL, GetParent(h), (POINT *)&r, 2);
+    if (r.left == x && r.top == y && r.right - r.left == w && r.bottom - r.top == hh) return;
+    g_place_moved = 1;
+    SetWindowPos(h, NULL, x, y, w, hh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
+}
+
+static void put_shown(HWND h, int on)
+{
+    if (!h || is_shown(h) == !!on) return;
+    g_place_moved = 1;
+    SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW |
+                                          (on ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+}
+
+static void place_end(void)
+{
+    if (--g_place_depth || !g_place_moved || !g_place_root) return;
+    RedrawWindow(g_place_root, NULL, NULL, RDW_INVALIDATE | RDW_ERASE);
+    for (HWND c = GetWindow(g_place_root, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
+        RedrawWindow(c, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+    /* Now, not when the messages allow it; but not a list half filled. */
+    if (!g_filling && !g_files_filling) RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+}
 
 static HWND focus_now(void)
 {
@@ -11452,8 +11922,8 @@ static void show_detail(void)
         free(dl.items);
         versions_fit_cols();
     }
-    layout_detail();
     SendMessageW(g_detail, WM_SETREDRAW, TRUE, 0);
+    layout_detail();
     InvalidateRect(g_detail, NULL, TRUE);
 }
 
@@ -14790,7 +15260,7 @@ static INT_PTR CALLBACK pass_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                                                                      : T(L"That passphrase is not right."));
                     if (g_pass_wrong_hint) {
                         SetDlgItemTextW(dlg, IDC_PASS_TEXT, g_pass_wrong_hint);
-                        fit_dialog_text(dlg);
+                        dialog_fit(dlg);
                     }
                     pass_select(dlg, IDC_PASS_EDIT);
                     return TRUE;
@@ -24886,7 +25356,7 @@ static void encrypt_cost_text(int64_t bytes, wchar_t *out, size_t cap)
 
 static int mv(HWND h, int x, int y, int w, int hh)
 {
-    MoveWindow(h, x, y, w > 0 ? w : 0, hh > 0 ? hh : 0, TRUE);
+    put_at(h, x, y, w, hh);
     return hh;
 }
 
@@ -24993,8 +25463,6 @@ static int line_height(void)
 static int flow(const int *ids, int n, int x, int y, int w)
 {
     int cx = x, cy = y, bh = S(26), gap = S(6);
-    /* All of a row's buttons move at once, so none is drawn half-way. */
-    HDWP dw = BeginDeferWindowPos(n);
     for (int i = 0; i < n; i++) {
         HWND b = CTL(ids[i]);
         int bw = button_width(b);
@@ -25002,11 +25470,9 @@ static int flow(const int *ids, int n, int x, int y, int w)
             cx = x;
             cy += bh + gap;
         }
-        if (dw) dw = DeferWindowPos(dw, b, NULL, cx, cy, bw, bh, SWP_NOZORDER | SWP_NOACTIVATE);
-        else MoveWindow(b, cx, cy, bw, bh, TRUE);
+        put_at(b, cx, cy, bw, bh);
         cx += bw + gap;
     }
-    if (dw) EndDeferWindowPos(dw);
     return n ? cy + bh - y : 0;
 }
 
@@ -25070,10 +25536,11 @@ static int detail_three_lines(void)
 static void layout_detail(void)
 {
     if (!g_detail || !g_list || IsRectEmpty(&g_detail_area)) return;
+    place_begin(g_page[TAB_DB]);
     int rx = g_detail_area.left, rw = g_detail_area.right - g_detail_area.left, y = g_detail_area.top;
     int body = g_detail_area.bottom - y, gap = S(6), n = ListView_GetItemCount(g_list);
     if (n == 0) {
-        ShowWindow(g_list, SW_HIDE);
+        put_shown(g_list, 0);
         mv(g_detail, rx, y, rw, body);
     } else {
         int row = font_h(g_font) + S(8);
@@ -25087,14 +25554,16 @@ static void layout_detail(void)
         int detail_h = body - list_h - gap;
         mv(g_detail, rx, y, rw, detail_h);
         mv(g_list, rx, y + detail_h + gap, rw, list_h);
-        ShowWindow(g_list, SW_SHOWNA);
+        put_shown(g_list, 1);
     }
     detail_fit_cols();
+    place_end();
 }
 
 static void layout_pages(void)
 {
     if (!g_page[0]) return;
+    place_begin(g_page[g_tab]);
     RECT rc;
     GetClientRect(g_page[0], &rc);
     int w = rc.right, h = rc.bottom, pad = S(8), gap = S(6), iw = w - pad * 2, y, part;
@@ -25143,7 +25612,15 @@ static void layout_pages(void)
     /* Next backup */
     int lw = button_width(CTL(ID_NEXT_FOR_LABEL)) - S(18);
     mv(CTL(ID_NEXT_FOR_LABEL), pad, pad + S(4), lw, S(20));
-    MoveWindow(CTL(ID_NEXT_FOR), pad + lw + S(6), pad, iw - lw - S(6) < S(560) ? iw - lw - S(6) : S(560), S(320), TRUE);
+    {
+        /* Its height is its list's: one that only stays is not moved. */
+        HWND cb = CTL(ID_NEXT_FOR);
+        int cx = pad + lw + S(6), cw = iw - lw - S(6) < S(560) ? iw - lw - S(6) : S(560);
+        RECT r;
+        GetWindowRect(cb, &r);
+        MapWindowPoints(NULL, GetParent(cb), (POINT *)&r, 2);
+        if (r.left != cx || r.top != pad || r.right - r.left != cw) put_at(cb, cx, pad, cw, S(320));
+    }
     y = pad + S(28) + gap;
     {
         /* As tall as its lines, measured at the width it now has. */
@@ -25254,11 +25731,7 @@ static void layout_pages(void)
     y += flow(g_rest_btns2, COUNT_OF(g_rest_btns2), pad, y, iw) + gap;
     mv(CTL(ID_REST_LIST), pad, y, iw, h - y - pad);
 
-    /* Whatever moved is drawn again whole: a button whose text got longer
-     * pushes the rest of its row along, and a page drawn only in parts
-     * shows pieces of the buttons where they were. */
-    for (int i = 0; i < N_TABS; i++)
-        if (g_page[i]) RedrawWindow(g_page[i], NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    place_end();
 }
 
 /* The least height a page w wide needs for the lists on Starred files,
@@ -26239,7 +26712,7 @@ static void local_fit_cols(void)
         int w0 = text_w(dc, g_font_semi, v->name), w1 = text_w(dc, g_font, v->where);
         int x = S(10) + S(24) + S(10) + (w0 > w1 ? w0 : w1) + S(8);
         if (x > need[0]) need[0] = x;
-        w0 = text_w(dc, g_font, v->chip) + S(12);
+        w0 = chip_w(dc, v->chip);
         w1 = text_w(dc, g_font, v->state2) + S(2);
         x = pad + (w0 > w1 ? w0 : w1);
         if (x > need[1]) need[1] = x;
@@ -26316,8 +26789,7 @@ static void space_bar(HDC dc, RECT r, const local_view *v)
     round_box(dc, &r, S(4), ui_track(), CLR_INVALID);
     int w = r.right - r.left;
     if (w <= 0 || v->total <= 0) return;
-    HRGN clip = CreateRoundRectRgn(r.left, r.top, r.right + 1, r.bottom + 1, S(4), S(4));
-    SelectClipRgn(dc, clip);
+    int clip = clip_round(dc, &r, S(4));
     int held_w = (int)((long long)w * v->held / v->total), other_w = (int)((long long)w * v->other / v->total);
     if (v->held > 0 && held_w < S(2)) held_w = S(2);
     int64_t res = v->reserve < v->freeb ? v->reserve : v->freeb;
@@ -26331,16 +26803,9 @@ static void space_bar(HDC dc, RECT r, const local_view *v)
     fill_color(dc, &b, g_hc ? GetSysColor(COLOR_GRAYTEXT) : g_dark ? RGB(125, 125, 125) : RGB(165, 165, 165));
     if (res_w > 0) {
         RECT k = {r.right - res_w, r.top, r.right, r.bottom};
-        HBRUSH hb = CreateHatchBrush(HS_BDIAGONAL, g_hc ? GetSysColor(COLOR_WINDOWTEXT) : g_dark ? RGB(150, 150, 150) : RGB(130, 130, 130));
-        int om = SetBkMode(dc, OPAQUE);
-        COLORREF ob = SetBkColor(dc, ui_track());
-        FillRect(dc, &k, hb);
-        SetBkColor(dc, ob);
-        SetBkMode(dc, om);
-        DeleteObject(hb);
+        fill_stripes(dc, &k, g_hc ? GetSysColor(COLOR_WINDOWTEXT) : g_dark ? RGB(150, 150, 150) : RGB(130, 130, 130), ui_track());
     }
-    SelectClipRgn(dc, NULL);
-    DeleteObject(clip);
+    clip_end(dc, clip);
 }
 
 static void local_paint_row(NMLVCUSTOMDRAW *cd, int pos, const local_view *v)
@@ -29865,7 +30330,7 @@ static int header_measure(int w, int place)
     int bx = left_r, btn_y = below ? y + row_h + S(8) : y + (row_h - S(32)) / 2;
     for (int i = 0; i < nb; i++) {
         bx -= bws[i];
-        if (place) MoveWindow(btns[i], bx, btn_y, bws[i], S(32), TRUE);
+        if (place) put_at(btns[i], bx, btn_y, bws[i], S(32));
         bx -= S(8);
     }
     SetRect(&g_hd_icon, x, y + (row_h - icon) / 2, x + icon, y + (row_h - icon) / 2 + icon);
@@ -30005,9 +30470,11 @@ static void header_layout(void)
     if (!g_header) return;
     RECT rc;
     GetClientRect(g_header, &rc);
+    place_begin(g_header);
     header_measure(rc.right, 1);
     header_tooltips();
     InvalidateRect(g_header, NULL, FALSE);
+    place_end();
 }
 
 /* ---- Header painting ------------------------------------------------------ */
@@ -30097,8 +30564,7 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
     for (int i = 0; i < b->nseg; i++) sum += b->seg[i].files;
     if (sum > b->files_total) sum = b->files_total;
     int64_t acc = 0;
-    HRGN clip = CreateRoundRectRgn(br.left, br.top, br.right + 1, br.bottom + 1, S(6), S(6));
-    SelectClipRgn(dc, clip);
+    int clip = clip_round(dc, &br, S(6));
     for (int i = 0; i < b->nseg; i++) {
         acc += b->seg[i].files;
         if (acc > b->files_total) acc = b->files_total;
@@ -30107,7 +30573,8 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
         const hd_card *c = card_by_id(b->seg[i].media_id);
         int tone = job_uses(b->seg[i].media_id) && g_running_kind == JOB_BACKUP ? TONE_WORK : complete ? TONE_SAFE : TONE_WARN;
         COLORREF fill = tone_fill(tone);
-        if (c && !c->connected && tone != TONE_WORK && !g_hc) fill = mix(fill, ui_card(), 35);
+        int pale = c && !c->connected && tone != TONE_WORK && !g_hc, striped = 0;
+        if (pale) fill = mix(fill, ui_card(), 35);
         RECT sr = {px, br.top, end, br.bottom};
         fill_color(dc, &sr, fill);
         if (b->seg[i].unread > 0 && b->seg[i].files > 0) {
@@ -30115,26 +30582,29 @@ static void paint_bar_row(HDC dc, const hd_bar *b, int y)
             int from = end - (int)((long long)(end - px) * un / b->seg[i].files);
             if (from < end) {
                 RECT ur = {from, br.top, end, br.bottom};
-                fill_color(dc, &ur, g_hc ? ui_card() : mix(fill, ui_card(), 45));
-                HBRUSH hb = CreateHatchBrush(HS_BDIAGONAL, g_hc ? GetSysColor(COLOR_WINDOWTEXT) : fill);
-                int om = SetBkMode(dc, TRANSPARENT);
-                FillRect(dc, &ur, hb);
-                SetBkMode(dc, om);
-                DeleteObject(hb);
+                fill_stripes(dc, &ur, g_hc ? GetSysColor(COLOR_WINDOWTEXT) : fill, g_hc ? ui_card() : mix(fill, ui_card(), 60));
+                striped = 1;
             }
         }
         if (i + 1 < b->nseg && end < br.right) {
             RECT sep = {end - S(1) > px ? end - S(1) : end, br.top, end + S(1), br.bottom};
             fill_color(dc, &sep, ui_card());
         }
-        if (c && end - px > text_w(dc, g_font, c->name) + S(10)) {
+        int nw = c ? text_w(dc, g_font, c->name) : 0;
+        if (c && end - px > nw + S(14)) {
             RECT nr = {px + S(6), br.top, end - S(4), br.bottom};
-            draw_str(dc, g_font, tone_on_fill(tone), c->name, nr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            /* Over stripes the name stands on a plain patch: letters and
+             * stripes together cannot be read. */
+            if (striped) {
+                RECT patch = {nr.left - S(3), br.top + S(1), nr.left + nw + S(4), br.bottom - S(1)};
+                round_box(dc, &patch, S(4), ui_card(), CLR_INVALID);
+            }
+            draw_str(dc, g_font, striped ? ui_text() : pale && !g_dark ? RGB(0, 0, 0) : tone_on_fill(tone), c->name, nr,
+                     DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
         px = end;
     }
-    SelectClipRgn(dc, NULL);
-    DeleteObject(clip);
+    clip_end(dc, clip);
 }
 
 static void paint_card(HDC dc, int i)
@@ -30336,14 +30806,9 @@ static void paint_buffered(HWND hwnd, HDC target, void (*fn)(HDC, const RECT *))
     RECT rc;
     GetClientRect(hwnd, &rc);
     if (rc.right <= 0 || rc.bottom <= 0) return;
-    HDC mem = CreateCompatibleDC(target);
-    HBITMAP bmp = CreateCompatibleBitmap(target, rc.right, rc.bottom);
-    HGDIOBJ old = SelectObject(mem, bmp);
-    fn(mem, &rc);
-    BitBlt(target, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-    SelectObject(mem, old);
-    DeleteObject(bmp);
-    DeleteDC(mem);
+    off_screen off;
+    fn(off_begin(&off, target, &rc), &rc);
+    off_end(&off);
 }
 
 /* A panel's buttons draw their corners from what is behind them. */
@@ -30502,6 +30967,7 @@ static void warn_layout(void)
 {
     if (!g_warnbar) return;
     RECT rc;
+    place_begin(g_warnbar);
     GetClientRect(g_warnbar, &rc);
     int max = g_warn_all ? WARN_SHOWN : warn_lim(), row = 0;
     for (int i = 0; i < g_nwarn && row < max; i++) {
@@ -30518,14 +30984,14 @@ static void warn_layout(void)
         for (int k = 1; k >= 0; k--) {
             HWND b = g_warn_btns[row][k];
             if (!g_warns[i].btn[k][0]) {
-                ShowWindow(b, SW_HIDE);
+                put_shown(b, 0);
                 continue;
             }
-            SetWindowTextW(b, g_warns[i].btn[k]);
+            set_text_changed(b, g_warns[i].btn[k]);
             int bw = button_width(b) + S(8);
             bx -= bw;
-            MoveWindow(b, bx, y + S(6), bw, S(28), TRUE);
-            ShowWindow(b, SW_SHOWNA);
+            put_at(b, bx, y + S(6), bw, S(28));
+            put_shown(b, 1);
             bx -= S(6);
         }
         g_warn_rc[row].right = bx; /* the text stops before the buttons */
@@ -30548,8 +31014,8 @@ static void warn_layout(void)
     }
     set_text_changed(g_warnbar, keys);
     for (int r = row; r < WARN_SHOWN; r++) {
-        ShowWindow(g_warn_btns[r][0], SW_HIDE);
-        ShowWindow(g_warn_btns[r][1], SW_HIDE);
+        put_shown(g_warn_btns[r][0], 0);
+        put_shown(g_warn_btns[r][1], 0);
     }
     g_warn_rows = row;
     int n = warn_visible_count(), lim = warn_lim();
@@ -30559,6 +31025,7 @@ static void warn_layout(void)
     } else
         SetRectEmpty(&g_warn_more);
     InvalidateRect(g_warnbar, NULL, FALSE);
+    place_end();
 }
 
 static void warn_paint(HDC dc, const RECT *rc)
@@ -31279,8 +31746,8 @@ static int jp_buttons(int w, int y, int move, int *left1)
         bx -= bw;
         if (rows == 1 && left1) *left1 = bx;
         if (move) {
-            MoveWindow(b, bx, y, bw, bh, TRUE);
-            ShowWindow(b, SW_SHOWNA);
+            put_at(b, bx, y, bw, bh);
+            put_shown(b, 1);
         }
         bx -= S(6);
         inrow++;
@@ -31343,6 +31810,7 @@ static void jobpanel_layout(void)
 {
     if (!g_jobpanel) return;
     RECT rc;
+    place_begin(g_jobpanel);
     GetClientRect(g_jobpanel, &rc);
     int pad = S(10), bx = rc.right - pad, y = pad, bh = S(28);
     if (g_jp_state == JP_IDLE || g_jp_state == JP_OK) y = (rc.bottom - bh) / 2; /* one line: as high as the panel lets it */
@@ -31356,11 +31824,12 @@ static void jobpanel_layout(void)
         HWND b = order[i];
         if (b && !jp_btn_shown(b) && is_shown(b)) {
             if (GetFocus() == b) g_refocus = 1;
-            ShowWindow(b, SW_HIDE);
+            put_shown(b, 0);
         }
     }
     jp_buttons(rc.right, y, 1, NULL);
     InvalidateRect(g_jobpanel, NULL, FALSE);
+    place_end();
 }
 
 static void jobpanel_paint(HDC dc, const RECT *rc)
@@ -32221,6 +32690,7 @@ static void layout(void)
 {
     if (!g_main || !g_status) return;
     RECT rc;
+    place_begin(g_main);
     GetClientRect(g_main, &rc);
     SendMessageW(g_status, WM_SIZE, 0, 0);
     RECT sr;
@@ -32239,7 +32709,7 @@ static void layout(void)
             x = pad;
             y += bar + gap;
         }
-        MoveWindow(g_buttons[i], x, y, bw, bar, TRUE);
+        put_at(g_buttons[i], x, y, bw, bar);
         x += bw + gap;
     }
     int top = y + bar + gap, hw = w - pad * 2;
@@ -32312,19 +32782,19 @@ static void layout(void)
         if (pass == 0 && g_hd_compact) pass = 1; /* compact already: fold next */
     }
     if (g_header) {
-        MoveWindow(g_header, pad, top, hw, hh, TRUE);
+        put_at(g_header, pad, top, hw, hh);
         header_layout();
         top += hh + gap;
     }
     if (g_warnbar) {
         if (wh) {
-            MoveWindow(g_warnbar, pad, top, hw, wh, TRUE);
-            ShowWindow(g_warnbar, SW_SHOWNA);
+            put_at(g_warnbar, pad, top, hw, wh);
+            put_shown(g_warnbar, 1);
             warn_layout();
             warn_tooltips();
             top += wh + gap;
         } else
-            ShowWindow(g_warnbar, SW_HIDE);
+            put_shown(g_warnbar, 0);
     }
 
     /* Then the log gives up some of its height: down to what the tabs
@@ -32341,15 +32811,15 @@ static void layout(void)
     }
     if (body_h < S(80)) body_h = S(80);
     /* The tabs, each page over the tab control's display area. */
-    MoveWindow(g_tabs, pad, top, hw, body_h, TRUE);
+    put_at(g_tabs, pad, top, hw, body_h);
     RECT tr = {pad, top, w - pad, top + body_h};
     TabCtrl_AdjustRect(g_tabs, FALSE, &tr);
-    for (int i = 0; i < N_TABS; i++) MoveWindow(g_page[i], tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top, TRUE);
+    for (int i = 0; i < N_TABS; i++) put_at(g_page[i], tr.left, tr.top, tr.right - tr.left, tr.bottom - tr.top);
     layout_pages();
     /* Under the tabs, what runs now or how the last job ended; then the log. */
     int py = top + body_h + gap;
     if (g_jobpanel) {
-        MoveWindow(g_jobpanel, pad, py, hw, jh, TRUE);
+        put_at(g_jobpanel, pad, py, hw, jh);
         jobpanel_layout();
         py += jh + gap;
     }
@@ -32358,17 +32828,13 @@ static void layout(void)
     if (log_h) SetRect(&g_split_rc, pad, top + body_h, w - pad, top + body_h + gap);
     else SetRectEmpty(&g_split_rc);
     if (log_h) {
-        MoveWindow(g_log, pad, py, hw, log_h, TRUE);
-        if (!is_shown(g_log)) ShowWindow(g_log, SW_SHOWNA);
+        put_at(g_log, pad, py, hw, log_h);
+        put_shown(g_log, 1);
     } else if (is_shown(g_log)) {
         if (GetFocus() == g_log) SetFocus(g_tabs);
-        ShowWindow(g_log, SW_HIDE);
+        put_shown(g_log, 0);
     }
-    /* What is above and below the tabs moves: paint those strips afresh,
-     * so nothing is left of where a line was. */
-    RECT above = {0, 0, w, top}, below = {0, top + body_h, w, h};
-    RedrawWindow(g_main, &above, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
-    RedrawWindow(g_main, &below, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    place_end();
 }
 
 /* The tree has the folders, as Explorer's: after a name come a star when
@@ -32394,15 +32860,7 @@ static COLORREF star_color(void) { return g_hc ? GetSysColor(COLOR_WINDOWTEXT) :
 /* A chip no wider than max: its words end in ... if they do not fit. */
 static int draw_chip_fit(HDC dc, int x, int y, int h, const wchar_t *s, int tone, int max)
 {
-    int w = text_w(dc, g_font, s) + S(12);
-    if (w > max) w = max;
-    if (w < S(16)) return 0;
-    RECT r = {x, y, x + w, y + h};
-    if (g_hc) round_box(dc, &r, S(6), GetSysColor(COLOR_WINDOW), GetSysColor(COLOR_WINDOWTEXT));
-    else round_box(dc, &r, S(6), tone_tint(tone), CLR_INVALID);
-    RECT t = {x + S(6), y, x + w - S(6), y + h};
-    draw_str(dc, g_font, tone_text(tone), s, t, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    return w;
+    return max < S(16) ? 0 : draw_chip(dc, x, y, h, s, tone, max);
 }
 
 /* A small padlock in lines, size s high. Returns its width. */
@@ -32596,7 +33054,7 @@ static void files_paint_cells(HDC dc, RECT row, const node_ref *r, const int *cw
              * Spanish: the two numbers whole, not the words cut off in the
              * middle of them (critique 0.21.0, 26). The details and a screen
              * reader still give the whole sentence. */
-            if (chip == buf && r->is_dir && r->files_total > 0 && text_w(dc, g_font, chip) + S(12) > cell.right - cell.left) {
+            if (chip == buf && r->is_dir && r->files_total > 0 && chip_w(dc, chip) > cell.right - cell.left) {
                 wchar_t c1[COUNT_CAP], c2[COUNT_CAP], full[300];
                 count_str(r->files_available, c1);
                 count_str(r->files_total, c2);

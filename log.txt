@@ -1,0 +1,295 @@
+windows: [('my.brodalf - BRODALF', 'BrodalfMain')]
+
+======== bitrot  [21:10:37]
+--- a-0
+shot a-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Look for damaged files on this PC?
+    Text: Checking for damage that shows no error reads every file in your backup roots again and compares it with its checksum, to find files that changed although their size and time did not. It takes as long as the first scan did. Nothing is changed or backed up.
+    Button: Start the check
+    Button: Cancel
+    | 9:10:32 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+    | 9:10:32 PM   2 backup drives are plugged in.
+    | 9:10:32 PM   Blue (location: Box 2) is plugged in.
+    | 9:10:32 PM   Red (location: Box 1) is plugged in.
+    | 9:10:32 PM   Scanning C:\work\Documents
+    | 9:10:32 PM   Scanning C:\work\Photos
+    | 9:10:32 PM   Scan done: 170 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+    | 9:10:37 PM   Scanning C:\work\Documents
+    | 9:10:37 PM   Scanning C:\work\Photos
+    | 9:10:37 PM   Scan done: 170 files. Since the last scan: 0 new, 1 changed, 0 moved or renamed, 0 deleted; 195 KB read.
+    | 9:10:40 PM   Backing up to Blue (1 of 2).
+    | 9:10:40 PM   Backing up to Red (2 of 2).
+    | 9:10:40 PM   Blue (location: Box 2): 1 file copied (195 KB), 0 already there, 0 failed.
+    | 9:10:40 PM   Red (location: Box 1): 1 file copied (195 KB), 0 already there, 0 failed.
+    | 9:10:40 PM   Backup to 2 drives done, one after another: 2 files copied (391 KB) in all, 0 failed. 2 went alongside older copies (under .versions): nothing there was overwritten.
+--- a-1
+shot a-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Look for damaged files on this PC?
+    Text: Checking for damage that shows no error reads every file in your backup roots again and compares it with its checksum, to find files that changed although their size and time did not. It takes as long as the first scan did. Nothing is changed or backed up.
+    Button: Start the check
+    Button: Cancel
+CLEAR ['BRODALF']
+--- a-2
+shot a-2
+
+--- a-3
+shot a-3
+
+    | 9:10:47 PM   Backing up to Blue (1 of 2).
+    | 9:10:47 PM   Backing up to Red (2 of 2).
+    | 9:10:48 PM   Blue (location: Box 2): already up to date, nothing needed copying.
+    | 9:10:48 PM   Red (location: Box 1): already up to date, nothing needed copying.
+    | 9:10:48 PM   Backup to 2 drives done: everything was already up to date, so nothing needed copying.
+--- a-4
+shot a-4
+  DIALOG #32770 'Damaged files' enabled=True
+    Text: The files have not been checked for damage yet. Tools > Check files for damage... reads every file again to look for them.
+    Button: Back up this version
+    Button: Restore the good copy...
+!! no button 'Put the good'; dialogs:
+  DIALOG #32770 'Damaged files' enabled=True
+    Text: The files have not been checked for damage yet. Tools > Check files for damage... reads every file again to look for them.
+    Button: Back up this version
+    Button: Restore the good copy...
+    Button: Close
+    Button: Close
+--- a-5
+shot a-5
+  DIALOG #32770 'Damaged files' enabled=True
+    Text: The files have not been checked for damage yet. Tools > Check files for damage... reads every file again to look for them.
+    Button: Back up this version
+    Button: Restore the good copy...
+--- a-6
+shot a-6
+  DIALOG #32770 'Damaged files' enabled=True
+    Text: The files have not been checked for damage yet. Tools > Check files for damage... reads every file again to look for them.
+    Button: Back up this version
+    Button: Restore the good copy...
+CLEAR ['Damaged files']
+fixed False []
+--- a-7
+shot a-7
+
+
+======== rotdrive  [21:10:55]
+damaged Z:\BRODALF\290838f9-e1d2-4521-bc2c-37970bf1631d\Photos\2024\IMG_0007.jpg
+list 237: 2 rows
+ROW Red (location: Box 1)
+--- b-0
+shot b-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Check finished with 1 problem.
+    Text: Check done: 171 copies checked, 170 good, 1 damaged, 0 missing. The next backup to this drive writes it again. The newest copy of the database on it reads fine.
+    Button: Show what went wrong
+    Button: Back up to Red now to repair it
+    | 9:10:57 PM   Damaged on the drive: Photos\2024\IMG_0007.jpg
+    | 9:11:00 PM   Check finished with 1 problem. Check done: 171 copies checked, 170 good, 1 damaged, 0 missing. The next backup to this drive writes it again. The newest copy of the database on it reads fine.
+PRESS 'Back up to Red'
+--- b-1
+shot b-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Backup finished with 1 problem.
+    Text: Backup to Red (location: Box 1) done: 0 files copied (0 bytes), 0 already there, 1 failed. 1 file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.
+    Button: Show what went wrong
+    | 9:11:02 PM   The copy found damaged was moved aside (under .versions on the drive), to make room for a good one: Photos\2024\IMG_0007.jpg
+    | 9:11:02 PM   Changed while it was being copied; scan again: C:\work\Photos\2024\IMG_0007.jpg
+    | 9:11:02 PM   Backup finished with 1 problem. Backup to Red (location: Box 1) done: 0 files copied (0 bytes), 0 already there, 1 failed. 1 file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.
+CLEAR ['BRODALF']
+--- b-2
+shot b-2
+
+Red [('BRODALF\\290838f9-e1d2-4521-bc2c-37970bf1631d\\.versions\\Photos\\2024\\IMG_0007.damaged.jpg', False)]
+Blue [('BRODALF\\290838f9-e1d2-4521-bc2c-37970bf1631d\\Photos\\2024\\IMG_0007.jpg', True)]
+
+======== delback  [21:11:05]
+--- c-0
+shot c-0
+
+    | 9:11:05 PM   Scanning C:\work\Documents
+    | 9:11:05 PM   Scanning C:\work\Photos
+    | 9:11:05 PM   Scan done: 168 files. Since the last scan: 0 new, 1 changed, 0 moved or renamed, 2 deleted; 195 KB read.
+list 129: 30 rows
+ROW doc 001.txt
+--- c-1
+shot c-1
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Where should the 1 deleted file go?
+    Button: Put it back where it was
+    Button: Choose another folder...
+    Button: Cancel
+PRESS 'Put it back'
+--- c-2
+shot c-2
+
+    | 9:11:13 PM   Put 1 file (1.5 KB) back where it was.
+    | 9:11:13 PM   Scanning C:\work\Documents
+    | 9:11:13 PM   Scanning C:\work\Photos
+    | 9:11:13 PM   Scan done: 169 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 KB read. 1 deleted file is back as it was.
+back True
+1 deleted
+--- c-3
+shot c-3
+  DIALOG #32770 'Deleted files' enabled=True
+    Text: 1 file deleted from your backup roots. 1 is new. Select files to restore them, mark them as seen (they stay restorable, in the database and on your drives), or forget them (BRODALF stops tracking them; nothing on the drives is deleted).
+    Text: New
+    Text: Documents\y1\doc 005.txt
+    Text: 12/22/2026 9:10 PM
+    Text: 1.5 KB
+    Text: Blue (plugged in), Red (plugged in)
+    Button: Restore selected files...
+    Button: Restore their folders...
+    Button: Mark as seen
+    Button: Forget selected...
+PRESS 'Restore'
+--- c-4
+shot c-4
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Where should the 1 deleted file go?
+    Button: Put it back where it was
+    Button: Choose another folder...
+    Button: Cancel
+PRESS 'Put'
+--- c-5
+shot c-5
+
+    | 9:11:21 PM   Putting deleted files back where they were.
+    | 9:11:21 PM   Put 1 file (1.5 KB) back where it was.
+    | 9:11:21 PM   Scanning C:\work\Documents
+    | 9:11:21 PM   Scanning C:\work\Photos
+    | 9:11:21 PM   Scan done: 170 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 1.5 KB read. 1 deleted file is back as it was.
+--- c-6
+shot c-6
+
+back True
+--- c-7
+shot c-7
+
+    | 9:11:24 PM   Scanning C:\work\Documents
+    | 9:11:24 PM   Scanning C:\work\Photos
+    | 9:11:24 PM   Scan done: 170 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.
+
+======== clone  [21:11:26]
+--- d-0
+shot d-0
+  DIALOG #32770 'BRODALF' enabled=True
+    Text: Is Blue (location: Box 2) a copy of another disk?
+    Text: Files copied to it last are not on it, and its newest copy of the database is from before them. That happens when the drive was cloned and this is the other disk, or when an older image of it was put back. So its copies do not count until a check reads every copy on it.
+    Button: Check it now
+    Button: Not now
+    | 9:11:28 PM   1 backup drive is plugged in.
+    | 9:11:32 PM   2 backup drives are plugged in.
+    | 9:11:32 PM   Blue (location: Box 2) is plugged in.
+    | 9:11:35 PM   Scanning C:\work\Documents
+    | 9:11:35 PM   Scanning C:\work\Photos
+    | 9:11:35 PM   Scan done: 171 files. Since the last scan: 1 new, 1 changed, 0 moved or renamed, 0 deleted; 53 KB read.
+    | 9:11:37 PM   Backing up to Blue (1 of 2).
+    | 9:11:38 PM   Backing up to Red (2 of 2).
+    | 9:11:38 PM   An older copy is gone from the drive: Photos\2024\IMG_0007.jpg
+    | 9:11:38 PM   Blue (location: Box 2): 3 files copied (249 KB), 0 already there, 0 failed.
+    | 9:11:38 PM   Red (location: Box 1): 3 files copied (249 KB), 0 already there, 0 failed.
+    | 9:11:38 PM   Backup to 2 drives done, one after another: 6 files copied (497 KB) in all, 0 failed. 4 went alongside older copies (under .versions): nothing there was overwritten.
+    | 9:11:41 PM   1 backup drive is plugged in.
+    | 9:11:48 PM   Files copied to Blue last are not on it, and its newest copy of the database is from before them. This is an older copy of the drive (cloned, or put back from an image), or it lost what was written last. Its copies do not count until every copy on it is checked.
+    | 9:11:48 PM   2 backup drives are plugged in.
+    | 9:11:48 PM   Blue (location: Box 2) is plugged in.
+CLEAR ['BRODALF']
+--- d-1
+shot d-1
+
+list 237: 2 rows
+ROW Blue (location: Box 2)
+Blue
+    Kept in: Box 2
+    Plugged in now at Y:\
+    Holds 646 MB of copies; 174 not checked yet (the oldest written 12/22/2026 9:10 PM)
+    Set up 12/22/2026 9:10 PM, 174 copies recorded
+
+Where it stands
+    171 files as they are now (646 MB)
+    3 older versions kept on it (392 KB)
+    Last backup 12/22/2026 9:11 PM: finished, 3 files copied
+    174 copies were never checked since they were written (Check drive...)
+    Database copy on it: version 26, written 12/22/2026 9:11 PM
+    Database copies: 4 (141 KB; one more at each backup, none is ever removed)
+    BRODALF's other files: 9.2 MB: the lists beside the database copies, the program and READ ME.txt
+
+Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned, or it is an older copy of the drive. A check of every copy on it makes them count again.
+Disk: Msft Virtual Disk, 2 GB, Virtual disk file
+Volume "Blue" (NTFS, serial 56D8-8024)
+Read from the drive 12/22/2026 9:11 PM
+1.3 GB free of 2 GB when last seen
+
+--- d-2
+shot d-2
+
+    | 9:11:56 PM   Blue is left out of this backup: its ID turned up on another disk too, so its copies do not count.
+    | 9:11:57 PM   Backup to Red (location: Box 1) done: it was already up to date, so nothing needed copying.
+--- d-3
+shot d-3
+
+['BRODALF\\290838f9-e1d2-4521-bc2c-37970bf1631d\\Documents\\y0\\doc 000.txt']
+
+======== para  [21:11:59]
+--- e-0
+shot e-0
+  DIALOG #32770 'Settings' enabled=True
+    Text: Copies
+    Text: Copies of every file to keep:
+    Edit: Copies of every file to keep:
+    Button: More
+    Button: Less
+    Text: Different places they must be in:
+    Edit: Different places they must be in:
+    Button: More
+    Button: Less
+    Text: Each separate drive is a place of its own, and folders on one disk count once.
+    Text: With this goal, 183 files are short of copies now.
+    Text: Checks
+    Text: A plugged-in drive offers a check of its copies:
+    ComboBox: A plugged-in drive offers a check of its copies:
+    Text: A plugged-in drive offers a check of its copies:
+    Button: Open
+    Text: Check copies not checked lately reads:
+    ComboBox: Check copies not checked lately reads:
+    Text: Check copies not checked lately reads:
+    Button: Open
+    Text: Backups
+    RadioButton: One drive after another (easier on this PC)
+    RadioButton: Several drives at once
+    Text: Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.
+    CheckBox: Let other programs come first while a job runs
+    Text: Space kept free on each drive for the database's copies:
+    ComboBox: Space kept free on each drive for the database's copies:
+    Text: Space kept free on each drive for the database's copies:
+    Button: Open
+    Button: What to leave out... (takes effect now)
+    Text: Passphrase
+    Text: This database has no passphrase, so nothing is encrypted.
+    Button: Set a passphrase... (takes effect now)
+    CheckBox: Encrypt the database file
+    CheckBox: Don't keep the passphrase in memory; ask when needed
+    Button: OK
+    Button: Cancel
+    | 9:12:02 PM   Scanning C:\work\Documents
+    | 9:12:02 PM   Scanning C:\work\Photos
+    | 9:12:02 PM   Scan done: 183 files. Since the last scan: 12 new, 0 changed, 0 moved or renamed, 0 deleted; 384 MB read.
+PRESS 'Several'
+PRESS 'OK'
+--- e-0b
+shot e-0b
+
+    | 9:12:08 PM   Backups to every plugged-in drive now write to all of them at once.
+--- e-1
+shot e-1
+
+    | 9:12:09 PM   Blue is left out of this backup: its ID turned up on another disk too, so its copies do not count.
+--- e-2
+shot e-2
+
+    | 9:12:12 PM   Backup to Red (location: Box 1) done: 12 files copied (384 MB), 0 already there, 0 failed.
+    | 9:12:12 PM   1 backup drive is plugged in.
+--- e-3
+shot e-3
+

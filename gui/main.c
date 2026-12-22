@@ -1039,9 +1039,21 @@ static SIZE dlg_unit(HWND dlg)
     return z;
 }
 
-/* Put the body where it is scrolled to. A control that reaches over the
- * buttons' row is cut off there, and one all under it is put below the
- * window (a region that shows nothing of it does not hide it). */
+/* Whether part of it can show by itself: long text and lists. */
+static int dlg_can_cut(HWND h)
+{
+    wchar_t cls[24];
+    LONG st = GetWindowLongW(h, GWL_STYLE);
+    GetClassNameW(h, cls, 24);
+    if (_wcsicmp(cls, L"Button") == 0) return (st & BS_TYPEMASK) == BS_GROUPBOX;
+    if (_wcsicmp(cls, WC_EDITW) == 0) return (st & ES_MULTILINE) != 0;
+    return _wcsicmp(cls, L"Static") == 0 || _wcsicmp(cls, WC_LISTVIEWW) == 0 || _wcsicmp(cls, WC_LISTBOXW) == 0;
+}
+
+/* Put the body where it is scrolled to. Nothing of it reaches over the
+ * buttons' row: long text and lists end above it, and anything else waits
+ * below the window until all of it fits (a window region does not cut off
+ * these controls). */
 static void dlg_scroll_place(HWND dlg, dlg_scroll *s)
 {
     RECT cl;
@@ -1049,9 +1061,11 @@ static void dlg_scroll_place(HWND dlg, dlg_scroll *s)
     for (int i = 0; i < s->n; i++) {
         RECT r = s->c[i].r;
         int w = r.right - r.left, h = r.bottom - r.top, y = r.top - s->pos, seen = s->view - y;
-        if (seen <= 0) y += max(0, (int)cl.bottom - s->view);
-        SetWindowPos(s->c[i].h, NULL, r.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
-        SetWindowRgn(s->c[i].h, seen >= h || seen <= 0 ? NULL : CreateRectRgn(0, 0, w, seen), FALSE);
+        int cut = dlg_can_cut(s->c[i].h);
+        if (seen <= 0 || (seen < h && !cut)) y = max(y, (int)cl.bottom);
+        else if (seen < h) h = seen;
+        SetWindowPos(s->c[i].h, NULL, r.left, y, w, h,
+                     (cut ? 0 : SWP_NOSIZE) | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
     }
     SCROLLINFO si;
     memset(&si, 0, sizeof(si));
@@ -8196,6 +8210,32 @@ static int layout_held(void)
     return g_layout_hold != 0;
 }
 
+/* Paints a window and all in it off the screen, and shows it in one go:
+ * painted one after the other, its controls showed the old and the new
+ * places side by side for a moment. 0 when Windows cannot. */
+static int paint_at_once(HWND root)
+{
+    RECT rc;
+    GetClientRect(root, &rc);
+    if (rc.right <= 0 || rc.bottom <= 0) return 0;
+    HDC dc = GetDCEx(root, NULL, DCX_CACHE); /* over its controls as well */
+    HDC mem = dc ? CreateCompatibleDC(dc) : NULL;
+    HBITMAP bmp = mem ? CreateCompatibleBitmap(dc, rc.right, rc.bottom) : NULL;
+    int ok = 0;
+    if (bmp) {
+        HGDIOBJ old = SelectObject(mem, bmp);
+        int caret = HideCaret(NULL);
+        ok = PrintWindow(root, mem, PW_CLIENTONLY) && BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
+        if (ok) RedrawWindow(root, NULL, NULL, RDW_VALIDATE | RDW_NOERASE | RDW_NOFRAME | RDW_ALLCHILDREN);
+        if (caret) ShowCaret(NULL);
+        SelectObject(mem, old);
+        DeleteObject(bmp);
+    }
+    if (mem) DeleteDC(mem);
+    if (dc) ReleaseDC(root, dc);
+    return ok;
+}
+
 static void place_end(void)
 {
     if (--g_place_depth || !g_place_moved || !g_place_root) return;
@@ -8203,7 +8243,8 @@ static void place_end(void)
     for (HWND c = GetWindow(g_place_root, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
         RedrawWindow(c, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
     /* Now, not when the messages allow it; but not a list half filled. */
-    if (!g_filling && !g_files_filling && is_shown(g_detail)) RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    if (!g_filling && !g_files_filling && is_shown(g_detail) && IsWindowVisible(g_place_root) && !paint_at_once(g_place_root))
+        RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
 }
 
 static HWND focus_now(void)

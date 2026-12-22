@@ -4,7 +4,7 @@ name: winlab
 on:
   push:
 permissions:
-  contents: read
+  contents: write
   actions: read
 concurrency:
   group: winlab-${{ github.ref }}-${{ github.sha }}
@@ -44,11 +44,16 @@ jobs:
           mkdir -p out
           set -o pipefail
           timeout 2100 python main.py 2>&1 | tee out/log.txt
-      - uses: actions/upload-artifact@v4
+      # The results go to a branch of their own, replaced at each run.
+      - name: Hand over the results
         if: always()
-        with:
-          name: out
-          path: |
-            out
-            !out/**/*.vhdx
-          retention-days: 5
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && find out -name '*.vhdx' -delete; find out -size +20M -delete
+          echo "$GITHUB_SHA" > out/for-commit.txt
+          cd out && git init -q -b "$GITHUB_REF_NAME-out" && git add -A
+          git -c user.name=winlab -c user.email=noreply@anthropic.com commit -q -m "results of $GITHUB_SHA"
+          for i in 1 2 3 4 5; do
+            git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" "$GITHUB_REF_NAME-out" && break; sleep 5; done

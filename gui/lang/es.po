@@ -2824,7 +2824,7 @@ msgstr "Ese lugar no está en la base de datos."
 msgid ""
 "%ls: this drive does not say that it can write out its cache on request. A power cut, or pulling it out right after a backup, can lose its last copies."
 msgstr ""
-"%ls: esta unidad no indica que pueda vaciar su caché cuando se le pide. Un corte de luz, o desconectarla justo después de una copia de seguridad, puede perder sus últimas copias."
+"%ls: esta unidad no indica que pueda vaciar su caché cuando se le pide. Si hay un corte de luz, o si la desconectas justo después de una copia de seguridad, pueden perderse sus últimas copias."
 
 #: gui/main.c:4791
 #, c-format
@@ -5423,7 +5423,7 @@ msgstr "El disco no ha confirmado el guardado."
 msgid ""
 "What was done is in the database file, but a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
 msgstr ""
-"Lo hecho está en el archivo de base de datos, pero un corte de luz pronto aún podría perderlo. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
+"Lo hecho está en el archivo de base de datos, pero si pronto hubiera un corte de luz, aún podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
 
 #: gui/main.c:7819
 msgid "A drive was unplugged or stopped answering during the job."
@@ -5449,13 +5449,13 @@ msgstr "Mostrar el registro de la aplicación"
 msgid ""
 "The database file holds what was done, but the disk did not confirm that it lasts, so a power cut soon after it closes could still lose it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
 msgstr ""
-"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado que se conserve, así que un corte de luz poco después de cerrarse aún podría perderlo. Tus archivos y las copias que ya están en tus unidades no se tocan: un análisis y una copia de seguridad lo ponen al día."
+"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado que se conserve, así que con un corte de luz poco después de cerrarse aún podría perderse. Tus archivos y las copias que ya están en tus unidades no se tocan: un análisis y una copia de seguridad lo ponen al día."
 
 #: gui/main.c:7880
 msgid ""
 "What was just done is in the database file, but the disk did not confirm that it lasts, so a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
 msgstr ""
-"Lo que se acaba de hacer está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que un corte de luz pronto aún podría perderlo. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
+"Lo que se acaba de hacer está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que si pronto hubiera un corte de luz, aún podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
 
 #: gui/main.c:7882
 msgid ""
@@ -5467,7 +5467,7 @@ msgstr ""
 msgid ""
 "What was just done shows in this window, but it is not in the database file yet, so a power cut now would lose it. BRODALF tries again with your next change, and when it closes."
 msgstr ""
-"Lo que se acaba de hacer se ve en esta ventana, pero aún no está en el archivo de base de datos, así que un corte de luz ahora lo perdería. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
+"Lo que se acaba de hacer se ve en esta ventana, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería. BRODALF lo vuelve a intentar con tu próximo cambio, y al cerrarse."
 
 #: gui/main.c:7890
 msgid ""
@@ -5573,13 +5573,13 @@ msgstr "La base de datos está guardada."
 msgid ""
 "The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut could still lose it, and with it every copy encrypted with it. So the backup does not start until the disk confirms a save."
 msgstr ""
-"La frase de contraseña que has establecido está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que un corte de luz aún podría perderla, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que el disco confirme un guardado."
+"La frase de contraseña que has establecido está en el archivo de base de datos, pero el disco no ha confirmado que se conserve, así que con un corte de luz aún podría perderse, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que el disco confirme un guardado."
 
 #: gui/main.c:8213
 msgid ""
 "The passphrase you set is not in the database file yet, so a power cut would lose it, and with it every copy encrypted with it. So the backup does not start until the database is saved."
 msgstr ""
-"La frase de contraseña que has establecido aún no está en el archivo de base de datos, así que un corte de luz la perdería, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que se guarde la base de datos."
+"La frase de contraseña que has establecido aún no está en el archivo de base de datos, así que con un corte de luz se perdería, y con ella cada copia cifrada con ella. Por eso la copia de seguridad no empieza hasta que se guarde la base de datos."
 
 #: gui/main.c:8221
 msgid ""
@@ -9029,7 +9029,7 @@ msgstr ""
 msgid ""
 "The passphrase is set in BRODALF, but it is not in the database file yet, so a power cut now would lose it. Until it is saved, no backup starts, so nothing is encrypted with a key that could be lost. BRODALF tries again with your next change, before a backup, and when it closes."
 msgstr ""
-"La frase de contraseña está establecida en BRODALF, pero aún no está en el archivo de base de datos, así que un corte de luz ahora la perdería. Hasta que se guarde, no empieza ninguna copia de seguridad, para que nada se cifre con una clave que podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, antes de una copia de seguridad y al cerrarse."
+"La frase de contraseña está establecida en BRODALF, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería. Hasta que se guarde, no empieza ninguna copia de seguridad, para que nada se cifre con una clave que podría perderse. BRODALF lo vuelve a intentar con tu próximo cambio, antes de una copia de seguridad y al cerrarse."
 
 #: gui/main.c:14834
 msgid ""
@@ -15945,7 +15945,7 @@ msgstr[1] ""
 msgid ""
 "It is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one. A drive on another disk keeps a copy that counts."
 msgstr ""
-"Está en el mismo disco que %ls, así que un fallo del disco perdería las dos: las copias en ambas cuentan como una. Una unidad en otro disco guarda una copia que sí cuenta."
+"Está en el mismo disco que %ls, así que, si falla el disco, se pierden las dos: las copias en ambas cuentan como una. Una unidad en otro disco guarda una copia que sí cuenta."
 
 #: gui/main.c:28192
 msgid ""
@@ -17199,7 +17199,7 @@ msgstr "%ls, pero el guardado no está confirmado"
 msgid ""
 "The disk did not confirm the database's save: %ls. What the job did is in the database file, but a power cut soon could still lose it."
 msgstr ""
-"El disco no ha confirmado el guardado de la base de datos: %ls. Lo que hizo la tarea está en el archivo de base de datos, pero un corte de luz pronto aún podría perderlo."
+"El disco no ha confirmado el guardado de la base de datos: %ls. Lo que hizo la tarea está en el archivo de base de datos, pero si pronto hubiera un corte de luz, aún podría perderse."
 
 #: gui/main.c:31337
 #, c-format
@@ -17211,7 +17211,7 @@ msgstr "%ls, pero aún sin guardar"
 msgid ""
 "The database could not be saved: %ls. What the job did shows in this window, but it is not in the database file yet, so a power cut now would lose it."
 msgstr ""
-"No se ha podido guardar la base de datos: %ls. Lo que hizo la tarea se ve en esta ventana, pero aún no está en el archivo de base de datos, así que un corte de luz ahora lo perdería."
+"No se ha podido guardar la base de datos: %ls. Lo que hizo la tarea se ve en esta ventana, pero aún no está en el archivo de base de datos, así que con un corte de luz ahora se perdería."
 
 #: gui/main.c:31345
 msgid "Save now"
@@ -17545,7 +17545,7 @@ msgstr ""
 msgid ""
 " This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose it: %ls"
 msgstr ""
-" Esto está en el archivo de base de datos, pero el disco no ha confirmado el guardado, así que un corte de luz pronto aún podría perderlo: %ls"
+" Esto está en el archivo de base de datos, pero el disco no ha confirmado el guardado, así que si pronto hubiera un corte de luz, aún podría perderse: %ls"
 
 #: gui/main.c:33301
 #, c-format
@@ -17778,7 +17778,7 @@ msgstr "Recuperar de una unidad de copia de seguridad..."
 msgid ""
 "The database file holds what was done, but the disk did not confirm its last save as it closed, so a power cut soon could still lose what was done since the save before: %ls"
 msgstr ""
-"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado su último guardado al cerrarse, así que un corte de luz pronto aún podría perder lo hecho desde el guardado anterior: %ls"
+"El archivo de base de datos tiene lo hecho, pero el disco no ha confirmado su último guardado al cerrarse, así que si pronto hubiera un corte de luz, aún podría perderse lo hecho desde el guardado anterior: %ls"
 
 #: gui/main.c:33752
 #, c-format

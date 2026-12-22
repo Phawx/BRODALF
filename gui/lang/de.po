@@ -2839,7 +2839,7 @@ msgstr "Dieser Ort ist nicht in der Datenbank."
 msgid ""
 "%ls: this drive does not say that it can write out its cache on request. A power cut, or pulling it out right after a backup, can lose its last copies."
 msgstr ""
-"%ls: Dieses Laufwerk gibt nicht an, dass es seinen Cache auf Anforderung ausschreiben kann. Ein Stromausfall oder das Abziehen direkt nach einer Sicherung kann seine letzten Kopien verlieren."
+"%ls: Dieses Laufwerk gibt nicht an, dass es seinen Cache auf Anforderung ausschreiben kann. Bei einem Stromausfall oder wenn Sie es direkt nach einer Sicherung abziehen, können seine letzten Kopien verloren gehen."
 
 #: gui/main.c:4791
 #, c-format
@@ -5458,7 +5458,7 @@ msgstr "Der Datenträger hat das Speichern nicht bestätigt."
 msgid ""
 "What was done is in the database file, but a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
 msgstr ""
-"Was getan wurde, ist in der Datenbankdatei, aber ein Stromausfall könnte es bald noch verlieren. BRODALF versucht es bei Ihrer nächsten Änderung erneut und wenn es geschlossen wird."
+"Was getan wurde, ist in der Datenbankdatei, aber bei einem baldigen Stromausfall könnte es noch verloren gehen. BRODALF versucht es bei Ihrer nächsten Änderung erneut und wenn es geschlossen wird."
 
 #: gui/main.c:7819
 msgid "A drive was unplugged or stopped answering during the job."
@@ -5485,13 +5485,13 @@ msgstr "App-Protokoll anzeigen"
 msgid ""
 "The database file holds what was done, but the disk did not confirm that it lasts, so a power cut soon after it closes could still lose it. Your files and the copies already on your drives are not touched: a scan and a backup catch up."
 msgstr ""
-"Die Datenbankdatei enthält, was getan wurde, aber der Datenträger hat nicht bestätigt, dass es dauerhaft gespeichert ist, sodass ein Stromausfall kurz nach dem Schließen es noch verlieren könnte. Ihre Dateien und die Kopien, die schon auf Ihren Laufwerken sind, bleiben unberührt: Ein Scan und eine Sicherung holen es nach."
+"Die Datenbankdatei enthält, was getan wurde, aber der Datenträger hat nicht bestätigt, dass es dauerhaft gespeichert ist, sodass es bei einem Stromausfall kurz nach dem Schließen noch verloren gehen könnte. Ihre Dateien und die Kopien, die schon auf Ihren Laufwerken sind, bleiben unberührt: Ein Scan und eine Sicherung holen es nach."
 
 #: gui/main.c:7880
 msgid ""
 "What was just done is in the database file, but the disk did not confirm that it lasts, so a power cut soon could still lose it. BRODALF tries again with your next change, and when it closes."
 msgstr ""
-"Was gerade getan wurde, ist in der Datenbankdatei, aber der Datenträger hat nicht bestätigt, dass es dauerhaft gespeichert ist, sodass ein Stromausfall es bald noch verlieren könnte. BRODALF versucht es bei Ihrer nächsten Änderung erneut und wenn es geschlossen wird."
+"Was gerade getan wurde, ist in der Datenbankdatei, aber der Datenträger hat nicht bestätigt, dass es dauerhaft gespeichert ist, sodass es bei einem baldigen Stromausfall noch verloren gehen könnte. BRODALF versucht es bei Ihrer nächsten Änderung erneut und wenn es geschlossen wird."
 
 #: gui/main.c:7882
 msgid ""
@@ -5610,7 +5610,7 @@ msgstr "Die Datenbank ist gespeichert."
 msgid ""
 "The passphrase you set is in the database file, but the disk did not confirm that it lasts, so a power cut could still lose it, and with it every copy encrypted with it. So the backup does not start until the disk confirms a save."
 msgstr ""
-"Die Passphrase, die Sie festgelegt haben, ist in der Datenbankdatei, aber der Datenträger hat nicht bestätigt, dass sie dauerhaft gespeichert ist, sodass ein Stromausfall sie noch verlieren könnte – und mit ihr jede damit verschlüsselte Kopie. Deshalb beginnt die Sicherung erst, wenn der Datenträger ein Speichern bestätigt."
+"Die Passphrase, die Sie festgelegt haben, ist in der Datenbankdatei, aber der Datenträger hat nicht bestätigt, dass sie dauerhaft gespeichert ist, sodass sie bei einem Stromausfall noch verloren gehen könnte – und mit ihr jede damit verschlüsselte Kopie. Deshalb beginnt die Sicherung erst, wenn der Datenträger ein Speichern bestätigt."
 
 #: gui/main.c:8213
 msgid ""
@@ -15987,7 +15987,7 @@ msgstr[1] ""
 msgid ""
 "It is on the same disk as %ls, so one disk failure would lose both: copies on the two count as one. A drive on another disk keeps a copy that counts."
 msgstr ""
-"Es liegt auf demselben Datenträger wie %ls, ein Ausfall des Datenträgers verlöre also beide: Kopien auf den beiden zählen als eine. Ein Laufwerk auf einem anderen Datenträger hält eine Kopie, die zählt."
+"Es liegt auf demselben Datenträger wie %ls, bei einem Ausfall des Datenträgers wären also beide verloren: Kopien auf den beiden zählen als eine. Ein Laufwerk auf einem anderen Datenträger hält eine Kopie, die zählt."
 
 #: gui/main.c:28192
 msgid ""
@@ -17243,7 +17243,7 @@ msgstr "%ls, aber das Speichern ist nicht bestätigt"
 msgid ""
 "The disk did not confirm the database's save: %ls. What the job did is in the database file, but a power cut soon could still lose it."
 msgstr ""
-"Der Datenträger hat das Speichern der Datenbank nicht bestätigt: %ls. Was der Vorgang getan hat, ist in der Datenbankdatei, aber ein Stromausfall könnte es bald noch verlieren."
+"Der Datenträger hat das Speichern der Datenbank nicht bestätigt: %ls. Was der Vorgang getan hat, ist in der Datenbankdatei, aber bei einem baldigen Stromausfall könnte es noch verloren gehen."
 
 #: gui/main.c:31337
 #, c-format
@@ -17592,7 +17592,7 @@ msgstr ""
 msgid ""
 " This is in the database file, but the disk did not confirm the save, so a power cut soon could still lose it: %ls"
 msgstr ""
-" Dies ist in der Datenbankdatei, aber der Datenträger hat das Speichern nicht bestätigt, sodass ein Stromausfall es bald noch verlieren könnte: %ls"
+" Dies ist in der Datenbankdatei, aber der Datenträger hat das Speichern nicht bestätigt, sodass es bei einem baldigen Stromausfall noch verloren gehen könnte: %ls"
 
 #: gui/main.c:33301
 #, c-format
@@ -17824,7 +17824,7 @@ msgstr "Von einem Sicherungslaufwerk zurückholen..."
 msgid ""
 "The database file holds what was done, but the disk did not confirm its last save as it closed, so a power cut soon could still lose what was done since the save before: %ls"
 msgstr ""
-"Die Datenbankdatei enthält, was getan wurde, aber der Datenträger hat ihr letztes Speichern beim Schließen nicht bestätigt, sodass ein Stromausfall bald noch verlieren könnte, was seit dem Speichern davor getan wurde: %ls"
+"Die Datenbankdatei enthält, was getan wurde, aber der Datenträger hat ihr letztes Speichern beim Schließen nicht bestätigt, sodass bei einem baldigen Stromausfall noch verloren gehen könnte, was seit dem Speichern davor getan wurde: %ls"
 
 #: gui/main.c:33752
 #, c-format

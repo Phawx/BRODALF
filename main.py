@@ -1,44 +1,49 @@
 from kit import *
-files(120,0)
-os.makedirs(W+r"\out")
-R=Drive("Red",mb=1500); B=Drive("Blue",mb=1500)
-cli("new",DB,W+r"\Documents",W+r"\Photos",quiet=True); cli("scan",DB,quiet=True)
-cli("drive",DB,R.root,"Red","--location","Box 1",quiet=True); cli("drive",DB,B.root,"Blue","--location","Box 2",quiet=True)
-cli("backup",DB,"--plugged",quiet=True)
-D=W+r"\Documents"; orig={**{"Documents\\"+k:v for k,v in tree(D).items()},**{"Photos\\"+k:v for k,v in tree(W+r"\Photos").items()}}
-T0=tree(D)
+R,B=base(120,4); S=src(); T0=tree(W+r"\Documents")
 a=A(DB); a.maxi(); a.idle()
-def folder_():
-    a.sel(r"\Documents".strip("\\"),"y1"); a.menu("Tools->Restore what is selected..."); a.flow("a-folder","@"+W+r"\out\one"); a.clear()
-    cmp(D+r"\y1",W+r"\out\one"); print(list(tree(W+r"\out\one"))[:3])
-def mk(): os.makedirs(W+r"\out\one"); os.makedirs(W+r"\out\all"); os.makedirs(W+r"\out\del"); os.makedirs(W+r"\out\file"); os.makedirs(W+r"\out\chg")
-def edit():
-    for i in range(3): put(rf"{D}\y0\doc {i*4:03}.txt",b"changed"*50)
-    for i in range(3): os.remove(rf"{D}\y1\doc {i*4+1:03}.txt")
-    shutil.rmtree(D+r"\y3")
-    a.menu("Tools->Scan the backup roots for changes now"); a.idle(); a.see("b-scan",10); a.clear()
-def one_older():
-    a.sel("Documents","y0"); a.row(129,"doc 000"); a.see("c-filesel"); 
-    a.row(104,"","select"); 
+def drivesel(n): a.tab(3); a.row(237,n)
+def scan(): a.menu("Tools->Scan the backup roots for changes now"); a.idle()
+def allback(): a.menu("Tools->Back up to every plugged-in drive"); a.idle()
+def damage():
+    damage_(R,("doc 003.txt","IMG_0004.jpg","clip02.mp4")); os.remove([R.root+k for k in copies(R) if k.endswith("doc 007.txt")][0])
+    drivesel("Red"); a.button("Check every copy"); a.see("a-1"); a.press("Check every",quiet=True); a.idle(); a.see("a-checked"); a.press("Close",quiet=True); a.clear()
+    a.tab(3); a.see("a-local"); a.sel("Documents","y3"); a.row(129,"doc 003"); a.see("a-file")
+def damaged_restore():  # damage the only plugged copy of a file, not known, and restore
+    B.unplug(); time.sleep(3); a.clear(); damage_(R,("doc 010.txt",)); a.sel("Documents"); a.menu("Tools->Restore what is selected..."); a.flow("b-rest","@"+out("b")); a.press("Restore",quiet=True); a.idle(); a.see("b-end"); a.clear(); cmp(T0,W+r"\out\b\Documents" if os.path.exists(W+r"\out\b\Documents") else W+r"\out\b","T0","b")
+    B.plug(); time.sleep(4); a.see("b-plugB"); a.tab(6); a.see("b-tab"); 
+    try: a.button("Continue the restore"); a.idle(); a.see("b-cont")
+    except Exception as e: print(e)
+    cmp(T0,W+r"\out\b","T0","b")
+def repair():
+    a.clear(); allback(); a.see("c-repair"); a.clear(); print([k for k in copies(R) if "damaged" in k]); drivesel("Red"); a.button("Check every copy"); a.press("Check every",quiet=True); a.idle(); a.see("c-checked"); a.clear(); a.see("c-header")
+def older():
+    p=W+r"\Documents\y0\doc 000.txt"
+    for v in range(2,4): put(p,b"version %d "%v*100); scan(); allback(); a.clear()
+    a.sel("Documents","y0"); a.row(129,"doc 000"); a.see("d-file")
     c=a.rows(104)
     for i in range(c.item_count()): print("   det",[c.get_item(i,j).text() for j in range(c.column_count())])
-    a.menu("Tools->Restore what is selected..."); a.flow("c-one","@"+W+r"\out\file"); a.clear(); print({k:v==T0.get("y0\\"+os.path.basename(k)) for k,v in tree(W+r"\out\file").items()})
-def deleted():
-    a.menu("Tools->Restore deleted files..."); a.see("d-del"); a.press("Put"); a.idle(); a.see("d-del2"); a.clear(); print("back?",{k:os.path.exists(D+"\\"+k) for k in T0 if k.startswith("y3") or k in(r"y1\doc 001.txt",r"y1\doc 005.txt")} )
-def everything():
-    a.tab(6); a.button("Restore everything"); a.flow("e-all","@"+W+r"\out\all"); a.clear(); cmp(orig,W+r"\out\all","orig","all")
-def again():
-    a.tab(6); a.button("Restore everything"); a.flow("f-again","@"+W+r"\out\all"); a.clear()
-def ransom():
-    for b,_,fs in os.walk(D):
-        for f in fs: 
-            p=os.path.join(b,f); d=open(p,"rb").read(); open(p,"wb").write(bytes(x^0x5a for x in d)); os.rename(p,p+".locked")
-    put(D+r"\READ_ME_TO_DECRYPT.txt",b"pay")
-    a.menu("Tools->Scan the backup roots for changes now"); a.idle(); a.see("g-ransomscan",12); a.clear()
-    a.menu("Tools->Back up to every plugged-in drive"); a.idle(20); a.see("g-guard",12); a.press("Show the changed"); a.see("g-list"); a.press("Restore all of these"); a.flow("g-rest","@"+W+r"\out\chg"); a.clear()
-    cmp(T0,W+r"\out\chg","T0","chg")
-    for r in(R,B): print(r.label, sum(1 for b,_,f in os.walk(r.root+"BRODALF") for x in f if ".locked" in x),"locked on drive")
-def after():
-    a.see("h-after",12); a.tab(6); a.see("h-resttab"); print(a.alltext(271)); cli("status",DB); cli("changed",DB)
-for f in(mk,folder_,edit,one_older,deleted,everything,again,ransom,after): step(f); a.clear()
+    for w in a.win.descendants(class_name="SysListView32"): print(w.control_id(),w.is_visible(),w.item_count())
+    a.keys("{TAB}"); 
+def older2():
+    for cid in (104,105,106):
+        try: 
+            c=a.rows(cid)
+            for i in range(c.item_count()):
+                if "Version 1" in c.get_item(i).text() or c.get_item(i).text().strip() in("1","v1"): print("found",cid,i); a.row(cid,c.get_item(i).text(),"right"); a.see("d-vermenu"); a.keys("{DOWN}{ENTER}"); a.see("d-verask"); a.folder(out("ver")); a.see("d-v2"); a.press("Restore",quiet=True); a.idle(); a.see("d-v3"); a.clear(); print({k:v==T0["y0\\doc 000.txt"] for k,v in tree(W+r"\out\ver").items()}); return
+        except Exception as e: print(cid,e)
+def wiped():
+    a.clear(); L=B.root; print(ps(f"Format-Volume -DriveLetter {L[0]} -FileSystem NTFS -NewFileSystemLabel New -Force -Confirm:$false")); B.unplug(); time.sleep(2); a.see("e-gone"); B.plug(); time.sleep(5); a.see("e-wiped"); 
+    a.press("Set it up",quiet=True); a.see("e-w2"); a.press("Yes",quiet=True); a.press("It is the same",quiet=True); a.press("Blue",quiet=True); a.see("e-w3"); a.keys("{ENTER}"); time.sleep(2); a.see("e-w4"); a.press("Back up now",quiet=True); a.idle(); a.see("e-w5"); a.clear(); a.tab(3); a.see("e-local")
+def dead():
+    a.clear(); R.unplug(); time.sleep(3); drivesel("Red"); a.see("f-sel"); a.cmd(0); a.button("More"); a.see("f-more"); a.keys("{ESC}")
+    a.button("Mark it lost") if False else None
+    print(a.texts())
+def lostmark():
+    drivesel("Red"); a.button("Drives"); a.see("g-drives"); a.keys("{ESC}"); a.clear()
+    for w in a.win.menu().items(): pass
+    print([x for x in a.menus().splitlines() if "ost" in x])
+for f in(damage,damaged_restore,repair,older,older2,wiped,dead,lostmark): 
+    step(f)
+    try: a.clear()
+    except Exception as e: print(e)
 a.kill()

@@ -23,6 +23,7 @@ def files(n=120,mb=0):
     for i in range(n): put(rf"{W}\Documents\y{i%4}\doc {i:03}.txt",R.randbytes(1500+i*10))
     for i in range(30): put(rf"{W}\Photos\2024\IMG_{i:04}.jpg",R.randbytes(200000))
     for i in range(mb): put(rf"{W}\Photos\video\clip{i:02}.mp4",R.randbytes(1<<20)*32)
+SEEN=[]
 class A(App):
     def uiw(self,h): return Application(backend="uia").connect(process=self.p.pid).window(handle=h)
     def fulldlg(self):
@@ -44,7 +45,11 @@ class A(App):
         print(f"--- {name}"); 
         try: self.shot(name)
         except Exception as e: print("shot",e)
-        print(self.fulldlg()); print(self.log(n))
+        d=self.fulldlg(); L=d.splitlines()
+        L=[x for x in L if not re.match(r"    (Button: (Line|Page|Column|Close|Minimize|Maximize)|ListItem)",x)]
+        print("\n".join(L[:45]))
+        for x in (self.log(400) or "").splitlines():
+            if x not in SEEN: SEEN.append(x); print(x)
     def press(self,text,wait=1.0,quiet=False):
         for w in reversed(self.dialogs()):
             if not w.is_enabled(): continue
@@ -68,13 +73,15 @@ class A(App):
                         for b in w.descendants(class_name="Button"):
                             if b.window_text().replace("&","") in("Choose this folder","Select Folder","OK","Save","Open"): b.click(); time.sleep(1.5); print("FOLDER",path); return True
         print("!! no folder dialog\n"+self.fulldlg()); return False
-    def idle(self,t=90,job=None):
-        """waits until the log stays unchanged 2 s and the job Stop is grey"""
-        last=None; same=0; e=time.time()+t
+    def busy(self):
+        try: return any(c.is_visible() and c.window_text().replace("&","")=="Stop" for c in self.win.descendants(class_name="Button"))
+        except Exception: return False
+    def idle(self,t=120):
+        e=time.time()+t; same=0; last=None
         while time.time()<e:
-            x=self.log(4); same=same+1 if x==last else 0; last=x
-            if same>=5: return
-            time.sleep(.5)
+            x=self.log(4); b=self.busy(); same=same+1 if(x==last and not b) else 0; last=x
+            if same>=4 : return
+            time.sleep(.4)
         print("!! idle timeout")
     def tab(self,n): self.win.set_focus(); self.keys("^%d"%n); time.sleep(.8)
     def cmd(self,id): self.win.post_message(0x111,id,0); time.sleep(1.2)
@@ -114,3 +121,27 @@ def step(f,*a):
     print(f"\n======== {f.__name__}  [{time.strftime('%H:%M:%S')}]")
     try: return f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)
+
+def base(n=120,mb=0,rmb=1500,bmb=1500,backup=True):
+    global R,B
+    files(n,mb); os.makedirs(W+r"\out",exist_ok=True)
+    R=Drive("Red",mb=rmb); B=Drive("Blue",mb=bmb)
+    cli("new",DB,W+r"\Documents",W+r"\Photos",quiet=True); cli("scan",DB,quiet=True)
+    cli("drive",DB,R.root,"Red","--location","Box 1",quiet=True); cli("drive",DB,B.root,"Blue","--location","Box 2",quiet=True)
+    if backup: cli("backup",DB,"--plugged",quiet=True)
+    return R,B
+def src():
+    return {**{"Documents\\"+k:v for k,v in tree(W+r"\Documents").items()},**{"Photos\\"+k:v for k,v in tree(W+r"\Photos").items()}}
+def out(n): p=W+"\\out\\"+n; os.makedirs(p,exist_ok=True); return p
+def damage_(d,names):
+    for b,_,fs in os.walk(d.root+"BRODALF"):
+        for f in fs:
+            if f in names:
+                p=os.path.join(b,f); st=os.stat(p)
+                with open(p,"r+b") as h: h.seek(700); h.write(b"\0BAD\0")
+                os.utime(p,ns=(st.st_atime_ns,st.st_mtime_ns)); print("damaged",p)
+def copies(d):
+    r={}
+    for b,_,fs in os.walk(d.root+"BRODALF"):
+        for f in fs: r[os.path.join(b,f)[len(d.root):]]=os.path.getsize(os.path.join(b,f))
+    return r

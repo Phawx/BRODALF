@@ -190,19 +190,19 @@ msgstr ""
 msgid ""
 "Its recovery key was never shown: the command that made it was cut off. Make a new recovery key (Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>)."
 msgstr ""
-"Su clave de recuperación no se mostró nunca: la orden que la creó se interrumpió. Crea una clave de recuperación nueva (pestaña Cifrado: Crear una clave de recuperación nueva..., o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>)."
+"Su clave de recuperación no se mostró nunca: la orden que la creó se interrumpió. Crea una clave de recuperación nueva (pestaña \"Cifrado\": \"Crear una clave de recuperación nueva...\", o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>)."
 
 #: gui/main.c:1021
 msgid ""
 "Its recovery key is only on the sheet printed when the key was made: keep that sheet. To print a sheet with a key on it, make a new recovery key (Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>)."
 msgstr ""
-"Su clave de recuperación solo está en la hoja que se imprimió al crear la clave: guarda esa hoja. Para imprimir una hoja con una clave, crea una clave de recuperación nueva (pestaña Cifrado: Crear una clave de recuperación nueva..., o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>)."
+"Su clave de recuperación solo está en la hoja que se imprimió al crear la clave: guarda esa hoja. Para imprimir una hoja con una clave, crea una clave de recuperación nueva (pestaña \"Cifrado\": \"Crear una clave de recuperación nueva...\", o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>)."
 
 #: gui/main.c:1024
 msgid ""
 "It has no recovery key yet: make one (Encryption tab: Make a new recovery key..., or <b>brodalf-cli recovery-key</b> with <b>--sheet</b>), so that a forgotten passphrase is not the end of your backups."
 msgstr ""
-"Todavía no tiene clave de recuperación: crea una (pestaña Cifrado: Crear una clave de recuperación nueva..., o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>), para que olvidar la frase de contraseña no sea el fin de tus copias de seguridad."
+"Todavía no tiene clave de recuperación: crea una (pestaña \"Cifrado\": \"Crear una clave de recuperación nueva...\", o <b>brodalf-cli recovery-key</b> con <b>--sheet</b>), para que olvidar la frase de contraseña no sea el fin de tus copias de seguridad."
 
 #: gui/main.c:1027
 msgid "Backup drives"
@@ -296,8 +296,8 @@ msgid ""
 "base de datos de una unidad de copia de seguridad...\n"
 msgstr ""
 "Para restaurar archivos con BRODALF: inicia el programa brodalf de esta carpeta (o uno más\n"
-"reciente), abre tu base de datos y usa la pestaña Restaurar. Si se perdió la propia base de\n"
-"datos, elige Archivo > Recuperar la base de datos de una unidad de copia de seguridad... y\n"
+"reciente), abre tu base de datos y usa la pestaña \"Restaurar\". Si se perdió la propia base de\n"
+"datos, elige \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\" y\n"
 "elige esta unidad\n"
 "(en la línea de comandos: brodalf-cli recover <esta unidad> <nuevo archivo de base de datos>).\n"
 "En inglés, BRODALF las llama pestaña Restore y File > Recover the database from a backup\n"
@@ -743,7 +743,7 @@ msgstr ""
 msgid ""
 "Backup root %ls was pointed at %ls, but its files are not there as they were in %ls, nor in a folder inside it, so %ls of the lines in its list of what to leave out cannot follow them. It is not scanned or backed up until they can. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out for it (right-click it) so that they are left out where they are now."
 msgstr ""
-"La carpeta de origen %ls se apuntó a %ls, pero sus archivos no están allí como estaban en %ls, ni en ninguna carpeta dentro, así que %ls de las líneas de su lista de lo que se deja fuera no pueden seguirlos. No se analiza ni se copia hasta que puedan. Apúntala a la carpeta que tiene sus archivos con Cambiar la ubicación de una carpeta de origen, o cambia Qué excluir para ella (clic derecho sobre ella) para que se dejen fuera donde están ahora."
+"La carpeta de origen %ls se apuntó a %ls, pero sus archivos no están allí como estaban en %ls, ni en ninguna carpeta dentro, así que %ls de las líneas de su lista de lo que se deja fuera no pueden seguirlos. No se analiza ni se copia hasta que puedan. Apúntala a la carpeta que tiene sus archivos con \"Cambiar la ubicación de una carpeta de origen\", o cambia \"Qué excluir\" para ella (clic derecho sobre ella) para que se dejen fuera donde están ahora."
 
 #: gui/main.c:4039
 #, c-format
@@ -892,14 +892,14 @@ msgstr ""
 msgid ""
 "Backup root %ls is a link now, to %ls, and BRODALF does not follow links. If the folder was moved there, point the root at it with Change where a backup root is. It was skipped, and nothing in it was marked deleted."
 msgstr ""
-"La carpeta de origen %ls es ahora un enlace a %ls, y BRODALF no sigue enlaces. Si la carpeta se movió allí, apunta la carpeta de origen a ella con Cambiar la ubicación de una carpeta de origen. Se omitió, y nada de su contenido se marcó como eliminado."
+"La carpeta de origen %ls es ahora un enlace a %ls, y BRODALF no sigue enlaces. Si la carpeta se movió allí, apunta la carpeta de origen a ella con \"Cambiar la ubicación de una carpeta de origen\". Se omitió, y nada de su contenido se marcó como eliminado."
 
 #: gui/main.c:4089
 #, c-format
 msgid ""
 "Backup root %ls cannot be found, though the disk or share it is on is there. If its folder was renamed or moved, say where it is now with Change where a backup root is. It was skipped, and nothing in it was marked deleted."
 msgstr ""
-"No se encuentra la carpeta de origen %ls, aunque el disco o recurso compartido en el que está sí está. Si su carpeta se cambió de nombre o se movió, indica dónde está ahora con Cambiar la ubicación de una carpeta de origen. Se omitió, y nada de su contenido se marcó como eliminado."
+"No se encuentra la carpeta de origen %ls, aunque el disco o recurso compartido en el que está sí está. Si su carpeta se cambió de nombre o se movió, indica dónde está ahora con \"Cambiar la ubicación de una carpeta de origen\". Se omitió, y nada de su contenido se marcó como eliminado."
 
 #: gui/main.c:4092
 #, c-format
@@ -1464,7 +1464,7 @@ msgstr ""
 msgid ""
 "%ls: which of its earlier versions was current last is not known (the database is from before BRODALF 0.23.0), so this is the newest of them. If you wanted another, select the file on the Restore tab and restore that version."
 msgstr ""
-"%ls: no se sabe cuál de sus versiones anteriores fue la última vigente (la base de datos es de antes de BRODALF 0.23.0), así que esta es la más reciente de ellas. Si querías otra, selecciona el archivo en la pestaña Restaurar y restaura esa versión."
+"%ls: no se sabe cuál de sus versiones anteriores fue la última vigente (la base de datos es de antes de BRODALF 0.23.0), así que esta es la más reciente de ellas. Si querías otra, selecciona el archivo en la pestaña \"Restaurar\" y restaura esa versión."
 
 #: gui/main.c:4269
 #, c-format
@@ -1604,7 +1604,7 @@ msgstr ""
 msgid ""
 "Backup root %ls is left out of this backup: it was pointed at a folder where its files are not as they were, so %ls of the lines in its list of what to leave out cannot follow them. Point it at the folder that holds its files with Change where a backup root is, or change What to leave out for it so that they are left out where they are now, then scan."
 msgstr ""
-"La carpeta de origen %ls queda fuera de esta copia de seguridad: se apuntó a una carpeta donde sus archivos no están como estaban, así que %ls de las líneas de su lista de lo que se deja fuera no pueden seguirlos. Apúntala a la carpeta que tiene sus archivos con Cambiar la ubicación de una carpeta de origen, o cambia Qué excluir para ella para que se dejen fuera donde están ahora, y luego analiza."
+"La carpeta de origen %ls queda fuera de esta copia de seguridad: se apuntó a una carpeta donde sus archivos no están como estaban, así que %ls de las líneas de su lista de lo que se deja fuera no pueden seguirlos. Apúntala a la carpeta que tiene sus archivos con \"Cambiar la ubicación de una carpeta de origen\", o cambia \"Qué excluir\" para ella para que se dejen fuera donde están ahora, y luego analiza."
 
 #: gui/main.c:4319
 #, c-format
@@ -3991,9 +3991,9 @@ msgid ""
 msgid_plural ""
 " %lld files are probably damaged on this PC's disk, so they were not copied. Restore their good copies: View > Damaged files (found by the damage check)..."
 msgstr[0] ""
-" %lld archivo está probablemente dañado en el disco de este PC, así que no se ha copiado. Restaura su copia buena: Ver > Archivos dañados (encontrados por la comprobación de daños)..."
+" %lld archivo está probablemente dañado en el disco de este PC, así que no se ha copiado. Restaura su copia buena: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
 msgstr[1] ""
-" %lld archivos están probablemente dañados en el disco de este PC, así que no se han copiado. Restaura sus copias buenas: Ver > Archivos dañados (encontrados por la comprobación de daños)..."
+" %lld archivos están probablemente dañados en el disco de este PC, así que no se han copiado. Restaura sus copias buenas: \"Ver > Archivos dañados (encontrados por la comprobación de daños)...\""
 
 #: gui/main.c:6043 gui/main.c:9865
 msgid " and "
@@ -4065,9 +4065,9 @@ msgid ""
 msgid_plural ""
 "%ls: %lld stars match nothing now, so their files did not go there. See Starred files and extra places."
 msgstr[0] ""
-"%ls: %lld destacado ya no coincide con nada, así que sus archivos no fueron allí. Consulta Destacados y lugares adicionales."
+"%ls: %lld destacado ya no coincide con nada, así que sus archivos no fueron allí. Consulta \"Destacados y lugares adicionales\"."
 msgstr[1] ""
-"%ls: %lld destacados ya no coinciden con nada, así que sus archivos no fueron allí. Consulta Destacados y lugares adicionales."
+"%ls: %lld destacados ya no coinciden con nada, así que sus archivos no fueron allí. Consulta \"Destacados y lugares adicionales\"."
 
 #: gui/main.c:6145
 #, c-format
@@ -4124,7 +4124,7 @@ msgstr "una tras otra"
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
 msgstr ""
-" La base de datos de este PC está dañada, así que no se ha copiado en las unidades: las copias que ya tienen se quedan como estaban. Recupérala desde una unidad con Archivo > Recuperar la base de datos de una unidad de copia de seguridad..."
+" La base de datos de este PC está dañada, así que no se ha copiado en las unidades: las copias que ya tienen se quedan como estaban. Recupérala desde una unidad con \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\""
 
 #: gui/main.c:6174
 #, c-format
@@ -4416,9 +4416,9 @@ msgid ""
 msgid_plural ""
 " %lld files are encrypted by Windows, but their copies on drives that are not encrypted would not be. Set their folders to be encrypted by BRODALF (Encrypt it...) to keep them encrypted."
 msgstr[0] ""
-" %lld archivo está cifrado por Windows, pero sus copias en unidades sin cifrar no lo estarían. Haz que BRODALF cifre su carpeta (Cifrar...) para que sigan cifradas."
+" %lld archivo está cifrado por Windows, pero sus copias en unidades sin cifrar no lo estarían. Haz que BRODALF cifre su carpeta (\"Cifrar...\") para que sigan cifradas."
 msgstr[1] ""
-" %lld archivos están cifrados por Windows, pero sus copias en unidades sin cifrar no lo estarían. Haz que BRODALF cifre sus carpetas (Cifrar...) para que sigan cifradas."
+" %lld archivos están cifrados por Windows, pero sus copias en unidades sin cifrar no lo estarían. Haz que BRODALF cifre sus carpetas (\"Cifrar...\") para que sigan cifradas."
 
 #: gui/main.c:6482
 #, c-format
@@ -4585,9 +4585,9 @@ msgid ""
 msgid_plural ""
 " %lld files encrypted by Windows were copied without encryption, so anyone with this drive can read them. Set their folders to be encrypted by BRODALF (Encrypt it...) to encrypt their next copies."
 msgstr[0] ""
-" %lld archivo cifrado por Windows se ha copiado sin cifrar, así que cualquiera con esta unidad puede leerlo. Haz que BRODALF cifre su carpeta (Cifrar...) para cifrar sus próximas copias."
+" %lld archivo cifrado por Windows se ha copiado sin cifrar, así que cualquiera con esta unidad puede leerlo. Haz que BRODALF cifre su carpeta (\"Cifrar...\") para cifrar sus próximas copias."
 msgstr[1] ""
-" %lld archivos cifrados por Windows se han copiado sin cifrar, así que cualquiera con esta unidad puede leerlos. Haz que BRODALF cifre sus carpetas (Cifrar...) para cifrar sus próximas copias."
+" %lld archivos cifrados por Windows se han copiado sin cifrar, así que cualquiera con esta unidad puede leerlos. Haz que BRODALF cifre sus carpetas (\"Cifrar...\") para cifrar sus próximas copias."
 
 #: gui/main.c:6669
 #, c-format
@@ -4670,7 +4670,7 @@ msgstr[1] ""
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
 msgstr ""
-" La base de datos de este PC está dañada, así que no se ha copiado en la unidad: las copias que ya tiene se quedan como estaban. Recupérala desde la unidad con Archivo > Recuperar la base de datos de una unidad de copia de seguridad..."
+" La base de datos de este PC está dañada, así que no se ha copiado en la unidad: las copias que ya tiene se quedan como estaban. Recupérala desde la unidad con \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\""
 
 #: gui/main.c:6728
 msgid ""
@@ -4703,9 +4703,9 @@ msgid ""
 msgid_plural ""
 " %lld stars match nothing now, so their files did not come here: see Starred files and extra places."
 msgstr[0] ""
-" %lld destacado ya no coincide con nada, así que sus archivos no vinieron aquí: consulta Destacados y lugares adicionales."
+" %lld destacado ya no coincide con nada, así que sus archivos no vinieron aquí: consulta \"Destacados y lugares adicionales\"."
 msgstr[1] ""
-" %lld destacados ya no coinciden con nada, así que sus archivos no vinieron aquí: consulta Destacados y lugares adicionales."
+" %lld destacados ya no coinciden con nada, así que sus archivos no vinieron aquí: consulta \"Destacados y lugares adicionales\"."
 
 #: gui/main.c:6771
 #, c-format
@@ -4800,7 +4800,7 @@ msgstr[1] ""
 msgid ""
 " Its copies still do not count: it is marked lost or broken. If it is back, choose Found it."
 msgstr ""
-" Sus copias siguen sin contar: está marcada como perdida o averiada. Si vuelve a estar, elige Ha aparecido."
+" Sus copias siguen sin contar: está marcada como perdida o averiada. Si vuelve a estar, elige \"Ha aparecido\"."
 
 #: gui/main.c:6891
 #, c-format
@@ -4992,9 +4992,9 @@ msgid ""
 msgid_plural ""
 " %lld are only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."
 msgstr[0] ""
-" %lld solo está en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido."
+" %lld solo está en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\"."
 msgstr[1] ""
-" %lld solo están en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido."
+" %lld solo están en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\"."
 
 #: gui/main.c:7125
 #, c-format
@@ -5314,7 +5314,7 @@ msgstr "Deteniendo..."
 msgid ""
 "(Older lines were taken out of this pane to make room. The app log keeps them all: Help > Show the app log.)"
 msgstr ""
-"(Se quitaron las líneas más antiguas de este panel para dejar sitio. El registro de la aplicación las guarda todas: Ayuda > Mostrar el registro de la aplicación.)"
+"(Se quitaron las líneas más antiguas de este panel para dejar sitio. El registro de la aplicación las guarda todas: \"Ayuda > Mostrar el registro de la aplicación\".)"
 
 #: gui/main.c:7729
 #, c-format
@@ -5360,7 +5360,7 @@ msgstr "BRODALF no pudo leer o escribir un archivo o una unidad."
 msgid ""
 "A drive may be full, unplugged or failing, or another program may have the file open. What was done until then is kept. Check the drive and try again; the app log (Help > Show the app log) says more."
 msgstr ""
-"Puede que una unidad esté llena, desconectada o fallando, o que otro programa tenga el archivo abierto. Se conserva lo que se había hecho hasta entonces. Revisa la unidad y vuelve a intentarlo; el registro de la aplicación (Ayuda > Mostrar el registro de la aplicación) da más detalles."
+"Puede que una unidad esté llena, desconectada o fallando, o que otro programa tenga el archivo abierto. Se conserva lo que se había hecho hasta entonces. Revisa la unidad y vuelve a intentarlo; el registro de la aplicación (\"Ayuda > Mostrar el registro de la aplicación\") da más detalles."
 
 #: gui/main.c:7778
 msgid "Something BRODALF needed was not there."
@@ -5703,7 +5703,7 @@ msgstr[1] "   - %d archivos pueden estar dañados"
 
 #: gui/main.c:8501
 msgid "   - may be damaged (see Damaged files...)"
-msgstr "   - puede estar dañado (ver Archivos dañados...)"
+msgstr "   - puede estar dañado (ver \"Archivos dañados...\")"
 
 #: gui/main.c:8505
 msgid "   ★ starred"
@@ -6198,7 +6198,7 @@ msgstr ""
 msgid ""
 "Select a file or folder to see its versions and which drives hold them. Help > What the file list shows draws what each name and state means."
 msgstr ""
-"Selecciona un archivo o una carpeta para ver sus versiones y qué unidades las tienen. Ayuda > Qué muestra la lista de archivos dibuja lo que significa cada nombre y cada estado."
+"Selecciona un archivo o una carpeta para ver sus versiones y qué unidades las tienen. \"Ayuda > Qué muestra la lista de archivos\" dibuja lo que significa cada nombre y cada estado."
 
 #: gui/main.c:10892 gui/main.c:24854 gui/main.c:32397
 msgid "Folder"
@@ -6406,7 +6406,7 @@ msgstr "Sí. BRODALF también cifra sus copias."
 msgid ""
 "Yes, but its copies on drives that are not encrypted are not. Set its folder to be encrypted by BRODALF (Encrypt it...) to encrypt them."
 msgstr ""
-"Sí, pero sus copias en unidades sin cifrar no lo están. Haz que BRODALF cifre su carpeta (Cifrar...) para cifrarlas."
+"Sí, pero sus copias en unidades sin cifrar no lo están. Haz que BRODALF cifre su carpeta (\"Cifrar...\") para cifrarlas."
 
 #: gui/main.c:11017
 msgid "Empty space"
@@ -6588,7 +6588,8 @@ msgstr "%ls    Última comprobación %ls: %ls\r\n"
 #: gui/main.c:11192
 #, c-format
 msgid "%ls    Its copies were never checked (Check drive...)\r\n"
-msgstr "%ls    Nunca se han comprobado sus copias (Comprobar unidad...)\r\n"
+msgstr ""
+"%ls    Nunca se han comprobado sus copias (\"Comprobar unidad...\")\r\n"
 
 #: gui/main.c:11196
 #, c-format
@@ -6641,9 +6642,9 @@ msgid ""
 msgid_plural ""
 "%ls    %lld copies were never checked since they were written (Check drive...)\r\n"
 msgstr[0] ""
-"%ls    %lld copia nunca se ha comprobado desde que se escribió (Comprobar unidad...)\r\n"
+"%ls    %lld copia nunca se ha comprobado desde que se escribió (\"Comprobar unidad...\")\r\n"
 msgstr[1] ""
-"%ls    %lld copias nunca se han comprobado desde que se escribieron (Comprobar unidad...)\r\n"
+"%ls    %lld copias nunca se han comprobado desde que se escribieron (\"Comprobar unidad...\")\r\n"
 
 #: gui/main.c:11221
 #, c-format
@@ -6941,7 +6942,8 @@ msgstr "Archivos destacados"
 
 #: gui/main.c:11416
 msgid "None yet: star files or folders on the Files tab"
-msgstr "Todavía ninguno: destaca archivos o carpetas en la pestaña Archivos"
+msgstr ""
+"Todavía ninguno: destaca archivos o carpetas en la pestaña \"Archivos\""
 
 #: gui/main.c:11418
 #, c-format
@@ -7085,7 +7087,7 @@ msgstr "%ls: %ls (solo las copias no comprobadas últimamente)"
 
 #: gui/main.c:11499
 msgid "Never: Check drive... checks its copies"
-msgstr "Nunca: Comprobar unidad... comprueba sus copias"
+msgstr "Nunca: \"Comprobar unidad...\" comprueba sus copias"
 
 #: gui/main.c:11501 gui/main.c:11506
 msgid "Wiped"
@@ -7328,13 +7330,13 @@ msgstr "esta unidad"
 msgid ""
 "BRODALF no longer copies starred files there. Your full copies do not change: extra places never count toward them. If it is back, choose Found it."
 msgstr ""
-"BRODALF ya no copia archivos destacados ahí. Tus copias completas no cambian: los lugares adicionales nunca cuentan para ellas. Si vuelve a estar, elige Ha aparecido."
+"BRODALF ya no copia archivos destacados ahí. Tus copias completas no cambian: los lugares adicionales nunca cuentan para ellas. Si vuelve a estar, elige \"Ha aparecido\"."
 
 #: gui/main.c:11693
 msgid ""
 "Its copies still restore if it turns up, but they no longer count toward your full copies, so the files it held are backed up again to your other drives. If you find it, choose Found it."
 msgstr ""
-"Sus copias se pueden seguir restaurando si aparece, pero ya no cuentan para tus copias completas, así que los archivos que contenía se vuelven a copiar en tus otras unidades. Si la encuentras, elige Ha aparecido."
+"Sus copias se pueden seguir restaurando si aparece, pero ya no cuentan para tus copias completas, así que los archivos que contenía se vuelven a copiar en tus otras unidades. Si la encuentras, elige \"Ha aparecido\"."
 
 #: gui/main.c:11701 gui/main.c:16940 gui/main.c:26691 gui/main.c:27673
 msgid "Found it"
@@ -7387,7 +7389,7 @@ msgstr "Primero conecta una unidad de copia de seguridad."
 msgid ""
 "You have no backup drives yet. Set one up with Set up a drive... under Local backups, or Tools > Backup drives and extra places > Set up an external or removable drive..."
 msgstr ""
-"Aún no tienes unidades de copia de seguridad. Configura una con Configurar una unidad... en Copias de seguridad locales, o con Herramientas > Unidades de copia de seguridad y lugares adicionales > Configurar una unidad externa o extraíble..."
+"Aún no tienes unidades de copia de seguridad. Configura una con \"Configurar una unidad...\" en \"Copias de seguridad locales\", o con \"Herramientas > Unidades de copia de seguridad y lugares adicionales > Configurar una unidad externa o extraíble...\""
 
 #: gui/main.c:11817 gui/main.c:22055
 msgid "  - extra place for starred files"
@@ -7668,9 +7670,9 @@ msgid ""
 msgid_plural ""
 "They are still in their folders, but no longer backed up. Keep tracking them or forget them; to back them up again, take the rule away in What to leave out."
 msgstr[0] ""
-"Sigue en su carpeta, pero ya no tiene copia de seguridad. Sigue controlándolo u olvídalo; para volver a copiarlo, quita la regla en Qué excluir."
+"Sigue en su carpeta, pero ya no tiene copia de seguridad. Sigue controlándolo u olvídalo; para volver a copiarlo, quita la regla en \"Qué excluir\"."
 msgstr[1] ""
-"Siguen en sus carpetas, pero ya no tienen copia de seguridad. Sigue controlándolos u olvídalos; para volver a copiarlos, quita la regla en Qué excluir."
+"Siguen en sus carpetas, pero ya no tienen copia de seguridad. Sigue controlándolos u olvídalos; para volver a copiarlos, quita la regla en \"Qué excluir\"."
 
 #: gui/main.c:12207
 #, c-format
@@ -7753,12 +7755,12 @@ msgstr[1] "%d copias, objetivo %d"
 msgid ""
 "Changed in the cloud, not on this PC: set it to Always keep on this device. "
 msgstr ""
-"Cambiado en la nube, no está en este PC: ponlo en Mantener siempre en este dispositivo. "
+"Cambiado en la nube, no está en este PC: ponlo en \"Mantener siempre en este dispositivo\". "
 
 #: gui/main.c:12516
 msgid "Online-only, never on this PC: set it to Always keep on this device. "
 msgstr ""
-"Solo en línea, nunca en este PC: ponlo en Mantener siempre en este dispositivo. "
+"Solo en línea, nunca en este PC: ponlo en \"Mantener siempre en este dispositivo\". "
 
 #: gui/main.c:12517
 msgid "Changed since its last backup, and the scan could not read it. "
@@ -8133,7 +8135,7 @@ msgstr "%lspendiente de comprobación"
 #: gui/main.c:13069
 msgid "No drives yet. Use Back up to set one up."
 msgstr ""
-"Aún no hay unidades. Usa Hacer copia de seguridad para configurar una."
+"Aún no hay unidades. Usa \"Hacer copia de seguridad\" para configurar una."
 
 #: gui/main.c:13072
 msgid ""
@@ -8154,7 +8156,7 @@ msgstr "Aún no hay archivos. Añade una carpeta de origen y analízala."
 msgid ""
 "The largest files in your backup roots, largest first (the top 200): where the space on your drives goes. To stop backing one up, pick it and choose Leave it out."
 msgstr ""
-"Los archivos más grandes de tus carpetas de origen, de mayor a menor (los 200 primeros): adónde va el espacio de tus unidades. Para dejar de copiar uno, elígelo y pulsa Excluir..."
+"Los archivos más grandes de tus carpetas de origen, de mayor a menor (los 200 primeros): adónde va el espacio de tus unidades. Para dejar de copiar uno, elígelo y pulsa \"Excluir...\""
 
 #: gui/main.c:13115
 msgid ""
@@ -8178,7 +8180,7 @@ msgstr "Ningún archivo tiene aún una versión anterior en tus unidades."
 msgid ""
 "Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one. These files' older versions take the most space, most first (the top 200; \"Space they use\" is on all your drives together). To stop backing one up, pick it and choose Leave it out."
 msgstr ""
-"Cada cambio en un archivo añade una copia completa de él a tus unidades, y BRODALF nunca quita ninguna. Las versiones anteriores de estos archivos son las que más espacio ocupan, de mayor a menor (los 200 primeros; \"Espacio que ocupan\" suma todas tus unidades). Para dejar de copiar uno, elígelo y pulsa Excluir..."
+"Cada cambio en un archivo añade una copia completa de él a tus unidades, y BRODALF nunca quita ninguna. Las versiones anteriores de estos archivos son las que más espacio ocupan, de mayor a menor (los 200 primeros; \"Espacio que ocupan\" suma todas tus unidades). Para dejar de copiar uno, elígelo y pulsa \"Excluir...\""
 
 #: gui/main.c:13152
 msgid ""
@@ -8195,7 +8197,7 @@ msgid ""
 msgstr ""
 "¿Excluir %ls de las copias de seguridad a partir de ahora?\n"
 "\n"
-"No se elimina nada: las copias que ya están en tus unidades se quedan ahí y se pueden seguir restaurando. Tras el próximo análisis aparecerá entre los archivos eliminados. Para volver a copiarlo, quítalo de Qué excluir en su carpeta de origen."
+"No se elimina nada: las copias que ya están en tus unidades se quedan ahí y se pueden seguir restaurando. Tras el próximo análisis aparecerá entre los archivos eliminados. Para volver a copiarlo, quítalo de \"Qué excluir\" en su carpeta de origen."
 
 #: gui/main.c:13166 gui/main.c:23501 gui/main.c:34635
 msgid "Leave it out"
@@ -8251,13 +8253,13 @@ msgstr "No hay archivos dañados."
 msgid ""
 "These files changed although their size and modified time did not: damage (a failing disk, bit rot), or a program that keeps a file's dates when it changes it? Pick a file. If the change is yours, press Back up this version. If not, press Restore the good copy... to get the copy on your drives back."
 msgstr ""
-"Estos archivos cambiaron aunque su tamaño y su fecha de modificación no: ¿un daño (un disco que falla, deterioro), o un programa que conserva las fechas de un archivo al cambiarlo? Elige un archivo. Si el cambio es tuyo, pulsa Hacer copia de seguridad de esta versión. Si no, pulsa Restaurar la copia buena... para recuperar la copia de tus unidades."
+"Estos archivos cambiaron aunque su tamaño y su fecha de modificación no: ¿un daño (un disco que falla, deterioro), o un programa que conserva las fechas de un archivo al cambiarlo? Elige un archivo. Si el cambio es tuyo, pulsa \"Hacer copia de seguridad de esta versión\". Si no, pulsa \"Restaurar la copia buena...\" para recuperar la copia de tus unidades."
 
 #: gui/main.c:13267 gui/main.c:13270
 msgid ""
 "Tools > Check files for damage... reads every file again to look for them."
 msgstr ""
-"Herramientas > Comprobar si hay daños en los archivos... vuelve a leer todos los archivos para buscarlos."
+"\"Herramientas > Comprobar si hay daños en los archivos...\" vuelve a leer todos los archivos para buscarlos."
 
 #: gui/main.c:13269
 msgid "The files have not been checked for damage yet."
@@ -8291,7 +8293,7 @@ msgstr "La última restauración no omitió nada."
 msgid ""
 "The last restore left these alone because another file was already where each would go: nothing was overwritten. Compare them, then pick one and press Restore the file... to put it beside the one there, or in another folder."
 msgstr ""
-"La última restauración omitió estos archivos porque ya había otro archivo donde iba cada uno: no se sobrescribió nada. Compáralos y luego elige uno y pulsa Restaurar el archivo... para ponerlo junto al que está allí o en otra carpeta."
+"La última restauración omitió estos archivos porque ya había otro archivo donde iba cada uno: no se sobrescribió nada. Compáralos y luego elige uno y pulsa \"Restaurar el archivo...\" para ponerlo junto al que está allí o en otra carpeta."
 
 #: gui/main.c:13303
 msgid ""
@@ -8671,7 +8673,7 @@ msgstr "Conecta %ls y luego continúa la restauración."
 msgid ""
 "Plug in a drive that holds them (the Restore tab lists which), then continue the restore."
 msgstr ""
-"Conecta una unidad que los contenga (la pestaña Restaurar dice cuáles) y luego continúa la restauración."
+"Conecta una unidad que los contenga (la pestaña \"Restaurar\" dice cuáles) y luego continúa la restauración."
 
 #: gui/main.c:13891 gui/main.c:31170 gui/main.c:31179 gui/main.c:31248 ...
 msgid "Show what went wrong"
@@ -9090,7 +9092,7 @@ msgstr "Guardarla para imprimir"
 msgid ""
 "There is no recovery key yet: if the passphrase is forgotten, your encrypted copies can never be read. File > Save a recovery sheet to print... makes one."
 msgstr ""
-"Aún no hay clave de recuperación: si se olvida la frase de contraseña, tus copias cifradas no se podrán leer nunca. Archivo > Guardar una hoja de recuperación para imprimir... crea una."
+"Aún no hay clave de recuperación: si se olvida la frase de contraseña, tus copias cifradas no se podrán leer nunca. \"Archivo > Guardar una hoja de recuperación para imprimir...\" crea una."
 
 #: gui/main.c:14901
 msgid ""
@@ -9184,7 +9186,7 @@ msgid ""
 "You can test the drive later: select it under Local backups and choose More, then Test the drive..."
 msgstr ""
 "Hacer la copia de seguridad ahora\n"
-"Puedes probar la unidad más tarde: selecciónala en Copias de seguridad locales y elige Más, luego Probar la unidad..."
+"Puedes probar la unidad más tarde: selecciónala en \"Copias de seguridad locales\" y elige \"Más\", luego \"Probar la unidad...\""
 
 #: gui/main.c:15149
 msgid ""
@@ -9203,7 +9205,7 @@ msgid ""
 msgstr ""
 "Esta unidad tiene %ls libres, así que no cabrá nada en ella. %ls\n"
 "\n"
-"Haz sitio en la unidad, usa una más grande o reserva menos espacio (Configuración, en Copias de seguridad). Sigue configurada."
+"Haz sitio en la unidad, usa una más grande o reserva menos espacio (Configuración, en \"Copias de seguridad\"). Sigue configurada."
 
 #: gui/main.c:15197
 #, c-format
@@ -9238,16 +9240,16 @@ msgid ""
 msgid_plural ""
 " %lld of its test files could not be removed: select the drive under Local backups and choose More, then Test the drive... to remove them."
 msgstr[0] ""
-" No se pudo quitar %lld de sus archivos de prueba: selecciona la unidad en Copias de seguridad locales y elige Más, luego Probar la unidad... para quitarlo."
+" No se pudo quitar %lld de sus archivos de prueba: selecciona la unidad en \"Copias de seguridad locales\" y elige \"Más\", luego \"Probar la unidad...\" para quitarlo."
 msgstr[1] ""
-" No se pudieron quitar %lld de sus archivos de prueba: selecciona la unidad en Copias de seguridad locales y elige Más, luego Probar la unidad... para quitarlos."
+" No se pudieron quitar %lld de sus archivos de prueba: selecciona la unidad en \"Copias de seguridad locales\" y elige \"Más\", luego \"Probar la unidad...\" para quitarlos."
 
 #: gui/main.c:15226
 #, c-format
 msgid ""
 "The test data is gone from %ls, so there was nothing to read back. The drive did not fail, and the test is forgotten. Plug the drive in, select it under Local backups and choose More, then Test the drive... to test it again.%ls"
 msgstr ""
-"Los datos de prueba ya no están en %ls, así que no había nada que releer. La unidad no ha fallado, y la prueba se descarta. Conecta la unidad, selecciónala en Copias de seguridad locales y elige Más, luego Probar la unidad... para volver a probarla.%ls"
+"Los datos de prueba ya no están en %ls, así que no había nada que releer. La unidad no ha fallado, y la prueba se descarta. Conecta la unidad, selecciónala en \"Copias de seguridad locales\" y elige \"Más\", luego \"Probar la unidad...\" para volver a probarla.%ls"
 
 #: gui/main.c:15232
 #, c-format
@@ -9312,13 +9314,13 @@ msgstr[1] ""
 msgid ""
 " Windows may still hold some of what was just written in memory. To read it from the drive itself instead, eject the drive, plug it in again, and then choose Check drive..."
 msgstr ""
-" Puede que Windows aún tenga en memoria parte de lo que se acaba de escribir. Para leerlo en su lugar de la propia unidad, expulsa la unidad, vuelve a conectarla y luego elige Comprobar unidad..."
+" Puede que Windows aún tenga en memoria parte de lo que se acaba de escribir. Para leerlo en su lugar de la propia unidad, expulsa la unidad, vuelve a conectarla y luego elige \"Comprobar unidad...\""
 
 #: gui/main.c:15345
 msgid ""
 "The drive is not plugged in any more. Plug it in, then press Check drive... to check its copies."
 msgstr ""
-"La unidad ya no está conectada. Conéctala y pulsa Comprobar unidad... para comprobar sus copias."
+"La unidad ya no está conectada. Conéctala y pulsa \"Comprobar unidad...\" para comprobar sus copias."
 
 #: gui/main.c:15362
 #, c-format
@@ -9400,7 +9402,7 @@ msgstr "no es una unidad de BRODALF de esta base de datos."
 msgid ""
 "%ls is marked %ls, so nothing is backed up to it. If it is back and working, open Drives..., choose it and press Found it."
 msgstr ""
-"%ls está marcada como %ls, así que no se hace ninguna copia de seguridad en ella. Si ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido."
+"%ls está marcada como %ls, así que no se hace ninguna copia de seguridad en ella. Si ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\"."
 
 #: gui/main.c:15565
 #, c-format
@@ -9557,7 +9559,7 @@ msgstr ""
 msgid ""
 "Plug in another backup drive (or set up a new one with Back up... > Another drive or folder) and back up to it. Each drive gets whatever it is missing."
 msgstr ""
-"Conecta otra unidad de copia de seguridad (o configura una nueva con Hacer copia de seguridad... > Otra unidad o carpeta) y haz la copia de seguridad en ella. Cada unidad recibe lo que le falte."
+"Conecta otra unidad de copia de seguridad (o configura una nueva con \"Hacer copia de seguridad... > Otra unidad o carpeta\") y haz la copia de seguridad en ella. Cada unidad recibe lo que le falte."
 
 #: gui/main.c:15769 gui/main.c:21152
 #, c-format
@@ -9620,9 +9622,9 @@ msgid ""
 msgid_plural ""
 "%lld files are only on encrypted copies. Press Continue on the Restore tab and enter the passphrase to restore them."
 msgstr[0] ""
-"%lld archivo solo está en copias cifradas. Pulsa Continuar en la pestaña Restaurar e introduce la frase de contraseña para restaurarlo."
+"%lld archivo solo está en copias cifradas. Pulsa \"Continuar\" en la pestaña \"Restaurar\" e introduce la frase de contraseña para restaurarlo."
 msgstr[1] ""
-"%lld archivos solo están en copias cifradas. Pulsa Continuar en la pestaña Restaurar e introduce la frase de contraseña para restaurarlos."
+"%lld archivos solo están en copias cifradas. Pulsa \"Continuar\" en la pestaña \"Restaurar\" e introduce la frase de contraseña para restaurarlos."
 
 #: gui/main.c:15900
 #, c-format
@@ -9633,10 +9635,10 @@ msgid_plural ""
 "%lld files are on drives that are not plugged in. Plug these in, one at a time, and press Restore... after each to continue:\r\n"
 "%ls"
 msgstr[0] ""
-"%lld archivo está en unidades que no están conectadas. Conéctalas de una en una y pulsa Restaurar... después de cada una para continuar:\r\n"
+"%lld archivo está en unidades que no están conectadas. Conéctalas de una en una y pulsa \"Restaurar...\" después de cada una para continuar:\r\n"
 "%ls"
 msgstr[1] ""
-"%lld archivos están en unidades que no están conectadas. Conéctalas de una en una y pulsa Restaurar... después de cada una para continuar:\r\n"
+"%lld archivos están en unidades que no están conectadas. Conéctalas de una en una y pulsa \"Restaurar...\" después de cada una para continuar:\r\n"
 "%ls"
 
 #: gui/main.c:15921
@@ -9774,7 +9776,7 @@ msgstr ""
 msgid ""
 "If %ls was wiped or is gone for good, mark it lost in Drives...: until then its copies keep counting."
 msgstr ""
-"Si %ls se borró o se ha perdido para siempre, márcala como perdida en Unidades...: hasta entonces sus copias siguen contando."
+"Si %ls se borró o se ha perdido para siempre, márcala como perdida en \"Unidades...\": hasta entonces sus copias siguen contando."
 
 #: gui/main.c:16287 gui/main.c:19455 gui/main.c:19687
 #, c-format
@@ -9789,11 +9791,11 @@ msgid_plural ""
 msgstr[0] ""
 "¿Volver a configurar este disco como %ls?\n"
 "\n"
-"Su %lld copia antigua se fue con el borrado: deja de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar ese archivo en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige Cancelar.%ls%ls"
+"Su %lld copia antigua se fue con el borrado: deja de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar ese archivo en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige \"Cancelar\".%ls%ls"
 msgstr[1] ""
 "¿Volver a configurar este disco como %ls?\n"
 "\n"
-"Sus %lld copias antiguas se fueron con el borrado: dejan de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar esos archivos en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige Cancelar.%ls%ls"
+"Sus %lld copias antiguas se fueron con el borrado: dejan de contar para las copias que quieres, y la próxima copia de seguridad vuelve a copiar esos archivos en el disco. Las versiones anteriores y los archivos eliminados que solo tenía ella se han perdido para siempre. Si al final el disco no se borró, elige \"Cancelar\".%ls%ls"
 
 #: gui/main.c:16294 gui/main.c:19462 gui/main.c:19694
 msgid "Set it up again"
@@ -9835,7 +9837,7 @@ msgstr "Esta unidad tiene copias de seguridad de otra base de datos"
 msgid ""
 "This drive is too small for BRODALF: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies, so none of your files would fit on it. Use a bigger drive, or keep less space free (Settings, under Backups)."
 msgstr ""
-"Esta unidad es demasiado pequeña para BRODALF: tiene %ls libres, y BRODALF reserva %ls libres en cada unidad para sus copias de la base de datos, así que no cabría ninguno de tus archivos. Usa una unidad más grande o reserva menos espacio (Configuración, en Copias de seguridad)."
+"Esta unidad es demasiado pequeña para BRODALF: tiene %ls libres, y BRODALF reserva %ls libres en cada unidad para sus copias de la base de datos, así que no cabría ninguno de tus archivos. Usa una unidad más grande o reserva menos espacio (Configuración, en \"Copias de seguridad\")."
 
 #: gui/main.c:16445
 #, c-format
@@ -9885,7 +9887,7 @@ msgid ""
 "Settings... can ask about it again."
 msgstr ""
 "No volver a preguntar por esta unidad\n"
-"Desde Configuración... puedes volver a activar la pregunta."
+"Desde \"Configuración...\" puedes volver a activar la pregunta."
 
 #: gui/main.c:16476
 msgid "This drive is too small for BRODALF. Use it anyway?"
@@ -10030,7 +10032,7 @@ msgid ""
 msgstr ""
 "%ls tiene dos copias distintas de la versión %lld de esta base de datos: dos copias de ella se usaron por separado, por ejemplo una en este PC y otra recuperada o llevada a otro sitio. Cada una tiene copias de seguridad que la otra no conoce.\n"
 "\n"
-"Las dos se quedan en la unidad; no se sobrescribió nada. Para ver lo que tiene la otra, usa Archivo > Recuperar la base de datos de una unidad de copia de seguridad... y elige esa unidad."
+"Las dos se quedan en la unidad; no se sobrescribió nada. Para ver lo que tiene la otra, usa \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad...\" y elige esa unidad."
 
 #: gui/main.c:16697
 #, c-format
@@ -10074,7 +10076,7 @@ msgid ""
 "Its copies do not count until it is checked. Check every copy under Local backups checks it."
 msgstr ""
 "Ahora no\n"
-"Sus copias no cuentan hasta que se compruebe. Comprobar todas las copias, en Copias de seguridad locales, la comprueba."
+"Sus copias no cuentan hasta que se compruebe. \"Comprobar todas las copias\", en \"Copias de seguridad locales\", la comprueba."
 
 #: gui/main.c:16758
 #, c-format
@@ -10118,7 +10120,7 @@ msgid ""
 "Check every copy under Local backups checks it later."
 msgstr ""
 "Ahora no\n"
-"Comprobar todas las copias, en Copias de seguridad locales, la comprueba más tarde."
+"\"Comprobar todas las copias\", en \"Copias de seguridad locales\", la comprueba más tarde."
 
 #: gui/main.c:16810
 #, c-format
@@ -10165,7 +10167,7 @@ msgstr "No se ha podido marcar la unidad."
 msgid ""
 "The drive ID file on %ls is damaged, so BRODALF cannot tell which drive it is and does not use it. To use the disk again, choose Set up a drive... under Local backups and pick it."
 msgstr ""
-"El archivo de identificador de unidad en %ls está dañado, así que BRODALF no puede saber qué unidad es y no la usa. Para volver a usar el disco, elige Configurar una unidad... en Copias de seguridad locales y selecciónalo."
+"El archivo de identificador de unidad en %ls está dañado, así que BRODALF no puede saber qué unidad es y no la usa. Para volver a usar el disco, elige \"Configurar una unidad...\" en \"Copias de seguridad locales\" y selecciónalo."
 
 #: gui/main.c:16892
 #, c-format
@@ -10181,13 +10183,13 @@ msgstr "%ls está conectada."
 msgid ""
 " It is marked lost or broken, so its copies do not count: if it is back and working, open Drives..., choose it and press Found it."
 msgstr ""
-" Está marcada como perdida o averiada, así que sus copias no cuentan: si ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido."
+" Está marcada como perdida o averiada, así que sus copias no cuentan: si ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\"."
 
 #: gui/main.c:16901
 msgid ""
 " It holds files for the restore that is waiting: press Restore... to continue it."
 msgstr ""
-" Contiene archivos de la restauración pendiente: pulsa Restaurar... para continuarla."
+" Contiene archivos de la restauración pendiente: pulsa \"Restaurar...\" para continuarla."
 
 #: gui/main.c:16936
 #, c-format
@@ -10267,7 +10269,7 @@ msgid ""
 msgstr ""
 "¿Dejar de cifrar el archivo de base de datos?\n"
 "\n"
-"Mientras el archivo está cifrado, la base de datos guarda tu clave de recuperación, para poder volver a imprimir la hoja de recuperación. Un archivo sin cifrar nunca la contiene, así que la clave se quita de la base de datos. Sigue funcionando: conserva la hoja en la que está. Si no tienes ninguna hoja, pulsa \"Cancelar\" y guarda antes una: Archivo > Guardar una hoja de recuperación para imprimir..."
+"Mientras el archivo está cifrado, la base de datos guarda tu clave de recuperación, para poder volver a imprimir la hoja de recuperación. Un archivo sin cifrar nunca la contiene, así que la clave se quita de la base de datos. Sigue funcionando: conserva la hoja en la que está. Si no tienes ninguna hoja, pulsa \"Cancelar\" y guarda antes una: \"Archivo > Guardar una hoja de recuperación para imprimir...\""
 
 #: gui/main.c:17126
 msgid "Stop encrypting it"
@@ -10352,12 +10354,12 @@ msgstr ""
 msgid ""
 "Check copies not checked lately now reads the copies not checked in %d days, and new ones."
 msgstr ""
-"Comprobar las copias no comprobadas últimamente ahora lee las copias que no se han comprobado en %d días, y las nuevas."
+"\"Comprobar las copias no comprobadas últimamente\" ahora lee las copias que no se han comprobado en %d días, y las nuevas."
 
 #: gui/main.c:17185 gui/main.c:17461
 msgid "Check copies not checked lately now reads every copy on the drive."
 msgstr ""
-"Comprobar las copias no comprobadas últimamente ahora lee todas las copias de la unidad."
+"\"Comprobar las copias no comprobadas últimamente\" ahora lee todas las copias de la unidad."
 
 #: gui/main.c:17193 gui/main.c:17452
 #, c-format
@@ -11082,7 +11084,7 @@ msgid ""
 msgstr ""
 "%ls está vacía. Si BRODALF hace copia de seguridad de esta carpeta, todos los archivos de \"%ls\" parecerán eliminados.\n"
 "\n"
-"Para recuperar los archivos, elige No y restaura la carpeta de origen desde tus unidades.\n"
+"Para recuperar los archivos, elige \"No\" y restaura la carpeta de origen desde tus unidades.\n"
 "\n"
 "¿Usar esta carpeta vacía de todos modos?"
 
@@ -11181,7 +11183,7 @@ msgstr "Hacer copia desde aquí"
 #: gui/main.c:18831
 msgid "Pick the backup root on the Files tab first, then choose this again."
 msgstr ""
-"Elige primero la carpeta de origen en la pestaña Archivos y luego vuelve a elegir esto."
+"Elige primero la carpeta de origen en la pestaña \"Archivos\" y luego vuelve a elegir esto."
 
 #: gui/main.c:18862
 #, c-format
@@ -11619,7 +11621,7 @@ msgstr "Releer ahora"
 msgid ""
 "The copies were not read back now. Check drive... reads them when you choose."
 msgstr ""
-"Las copias no se han releído ahora. Comprobar unidad... las lee cuando lo elijas."
+"Las copias no se han releído ahora. \"Comprobar unidad...\" las lee cuando lo elijas."
 
 #: gui/main.c:19639
 #, c-format
@@ -11904,10 +11906,10 @@ msgid_plural ""
 "%lld files are only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it.\n"
 msgstr[0] ""
 "\n"
-"%lld archivo solo está en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido.\n"
+"%lld archivo solo está en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\".\n"
 msgstr[1] ""
 "\n"
-"%lld archivos solo están en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido.\n"
+"%lld archivos solo están en unidades marcadas como perdidas o averiadas: si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\".\n"
 
 #: gui/main.c:20192
 msgid ""
@@ -11940,7 +11942,7 @@ msgstr[1] ""
 msgid ""
 "Pick what to restore on the Files tab first: a backup root, a folder inside it, or a file. Then choose Restore again."
 msgstr ""
-"Elige primero qué restaurar en la pestaña Archivos: una carpeta de origen, una carpeta dentro de ella o un archivo. Luego vuelve a elegir Restaurar."
+"Elige primero qué restaurar en la pestaña \"Archivos\": una carpeta de origen, una carpeta dentro de ella o un archivo. Luego vuelve a elegir \"Restaurar\"."
 
 #: gui/main.c:20252
 #, c-format
@@ -12031,7 +12033,7 @@ msgstr[1] ""
 msgid ""
 "No drive is needed as things are: each file already has a file where it would go, as below. Keep both would copy them from the drives the Restore tab lists."
 msgstr ""
-"Tal como están las cosas, no hace falta ninguna unidad: cada archivo ya tiene otro archivo donde iría, como se ve abajo. Conservar ambos los copiaría desde las unidades que muestra la pestaña Restaurar."
+"Tal como están las cosas, no hace falta ninguna unidad: cada archivo ya tiene otro archivo donde iría, como se ve abajo. \"Conservar ambos\" los copiaría desde las unidades que muestra la pestaña \"Restaurar\"."
 
 #: gui/main.c:20331
 #, c-format
@@ -12058,10 +12060,10 @@ msgid_plural ""
 "%lld other files are already where restored files would go. BRODALF never overwrites them: unless you tick Keep both, they are left alone and listed on the Restore tab, to compare.\n"
 msgstr[0] ""
 "\n"
-"%lld archivo más ya está donde iría un archivo restaurado. BRODALF nunca lo sobrescribe: a menos que marques Conservar ambos, se deja como está y se muestra en la pestaña Restaurar, para compararlo.\n"
+"%lld archivo más ya está donde iría un archivo restaurado. BRODALF nunca lo sobrescribe: a menos que marques \"Conservar ambos\", se deja como está y se muestra en la pestaña \"Restaurar\", para compararlo.\n"
 msgstr[1] ""
 "\n"
-"%lld archivos más ya están donde irían archivos restaurados. BRODALF nunca los sobrescribe: a menos que marques Conservar ambos, se dejan como están y se muestran en la pestaña Restaurar, para compararlos.\n"
+"%lld archivos más ya están donde irían archivos restaurados. BRODALF nunca los sobrescribe: a menos que marques \"Conservar ambos\", se dejan como están y se muestran en la pestaña \"Restaurar\", para compararlos.\n"
 
 #: gui/main.c:20343
 #, c-format
@@ -12099,7 +12101,7 @@ msgid ""
 "BRODALF restores what the plugged-in drives hold now. Then plug in each other drive and press Continue the restore that waits for drives on the Restore tab to go on with its files.\n"
 msgstr ""
 "\n"
-"BRODALF restaura lo que contienen ahora las unidades conectadas. Después, conecta cada una de las demás unidades y pulsa Continuar la restauración que espera unidades en la pestaña Restaurar para seguir con sus archivos.\n"
+"BRODALF restaura lo que contienen ahora las unidades conectadas. Después, conecta cada una de las demás unidades y pulsa \"Continuar la restauración que espera unidades\" en la pestaña \"Restaurar\" para seguir con sus archivos.\n"
 
 #: gui/main.c:20386
 #, c-format
@@ -12119,9 +12121,9 @@ msgid ""
 msgid_plural ""
 "    (none: what is left, %lld files, is only on drives marked lost or broken. If one is back and working, open Drives..., choose it and press Found it. Continue ends this restore without them)\n"
 msgstr[0] ""
-"    (ninguna: lo que falta, %lld archivo, solo está en unidades marcadas como perdidas o averiadas. Si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido. Continuar termina esta restauración sin él)\n"
+"    (ninguna: lo que falta, %lld archivo, solo está en unidades marcadas como perdidas o averiadas. Si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\". \"Continuar\" termina esta restauración sin él)\n"
 msgstr[1] ""
-"    (ninguna: lo que falta, %lld archivos, solo está en unidades marcadas como perdidas o averiadas. Si una ha vuelto y funciona, abre Unidades..., elígela y pulsa Ha aparecido. Continuar termina esta restauración sin ellos)\n"
+"    (ninguna: lo que falta, %lld archivos, solo está en unidades marcadas como perdidas o averiadas. Si una ha vuelto y funciona, abre \"Unidades...\", elígela y pulsa \"Ha aparecido\". \"Continuar\" termina esta restauración sin ellos)\n"
 
 #: gui/main.c:20463
 #, c-format
@@ -12301,9 +12303,9 @@ msgid ""
 msgid_plural ""
 "They are still in their folders. To back them up again, take the rule away in What to leave out."
 msgstr[0] ""
-"Sigue en su carpeta. Para volver a copiarlo, quita la regla en Qué excluir."
+"Sigue en su carpeta. Para volver a copiarlo, quita la regla en \"Qué excluir\"."
 msgstr[1] ""
-"Siguen en sus carpetas. Para volver a copiarlos, quita la regla en Qué excluir."
+"Siguen en sus carpetas. Para volver a copiarlos, quita la regla en \"Qué excluir\"."
 
 #: gui/main.c:20820
 #, c-format
@@ -12312,9 +12314,9 @@ msgid ""
 msgid_plural ""
 " %lld of them are not deleted but left out by a skip rule: they are still in their folders. To back them up again, take the rule away in What to leave out."
 msgstr[0] ""
-" %lld de ellos no está eliminado, sino fuera por una regla de exclusión: sigue en su carpeta. Para volver a copiarlo, quita la regla en Qué excluir."
+" %lld de ellos no está eliminado, sino fuera por una regla de exclusión: sigue en su carpeta. Para volver a copiarlo, quita la regla en \"Qué excluir\"."
 msgstr[1] ""
-" %lld de ellos no están eliminados, sino fuera por una regla de exclusión: siguen en sus carpetas. Para volver a copiarlos, quita la regla en Qué excluir."
+" %lld de ellos no están eliminados, sino fuera por una regla de exclusión: siguen en sus carpetas. Para volver a copiarlos, quita la regla en \"Qué excluir\"."
 
 #: gui/main.c:20838
 msgid "Last seen"
@@ -12471,7 +12473,7 @@ msgid ""
 "BRODALF restores what the plugged-in drives hold now. For the rest, plug in another drive and restore them again from Deleted files.\n"
 msgstr ""
 "\n"
-"BRODALF restaura lo que contienen ahora las unidades conectadas. Para el resto, conecta otra unidad y vuelve a restaurarlos desde Archivos eliminados.\n"
+"BRODALF restaura lo que contienen ahora las unidades conectadas. Para el resto, conecta otra unidad y vuelve a restaurarlos desde \"Archivos eliminados\".\n"
 
 #: gui/main.c:21190
 msgid "Putting deleted files back where they were."
@@ -12678,10 +12680,10 @@ msgid_plural ""
 "The snapshot could not read them either. Close the program that has them open, then press Scan now, and Back up if you were backing up."
 msgstr[0] ""
 "\n"
-"La instantánea tampoco ha podido leerlo. Cierra el programa que lo tiene abierto y pulsa Analizar ahora, y luego Hacer copia de seguridad si estabas haciendo una copia de seguridad."
+"La instantánea tampoco ha podido leerlo. Cierra el programa que lo tiene abierto y pulsa \"Analizar ahora\", y luego \"Hacer copia de seguridad\" si estabas haciendo una copia de seguridad."
 msgstr[1] ""
 "\n"
-"La instantánea tampoco ha podido leerlos. Cierra el programa que los tiene abiertos y pulsa Analizar ahora, y luego Hacer copia de seguridad si estabas haciendo una copia de seguridad."
+"La instantánea tampoco ha podido leerlos. Cierra el programa que los tiene abiertos y pulsa \"Analizar ahora\", y luego \"Hacer copia de seguridad\" si estabas haciendo una copia de seguridad."
 
 #: gui/main.c:21990 gui/main.c:23459
 msgid "Read it from a snapshot"
@@ -13100,7 +13102,7 @@ msgid ""
 msgstr ""
 "¿Dejar de contar las copias de %ls?\n"
 "\n"
-"Esta versión de BRODALF no puede leer ni escribir en las cuentas en la nube de versiones anteriores, así que una restauración no puede usarlas. BRODALF deja de contar sus copias y vuelve a copiar esos archivos en tus unidades. No se elimina nada de la cuenta, y Ha aparecido deshace esto."
+"Esta versión de BRODALF no puede leer ni escribir en las cuentas en la nube de versiones anteriores, así que una restauración no puede usarlas. BRODALF deja de contar sus copias y vuelve a copiar esos archivos en tus unidades. No se elimina nada de la cuenta, y \"Ha aparecido\" deshace esto."
 
 #: gui/main.c:22353
 msgid "Stop counting it"
@@ -13132,7 +13134,7 @@ msgstr ""
 msgid ""
 "BRODALF stops copying starred files there. Your full copies do not change: extra places never count toward them. Nothing there is deleted, and Found it undoes this."
 msgstr ""
-"BRODALF deja de copiar archivos destacados ahí. Tus copias completas no cambian: los lugares adicionales nunca cuentan para ellas. No se elimina nada ahí, y Ha aparecido lo deshace."
+"BRODALF deja de copiar archivos destacados ahí. Tus copias completas no cambian: los lugares adicionales nunca cuentan para ellas. No se elimina nada ahí, y \"Ha aparecido\" lo deshace."
 
 #: gui/main.c:22392
 #, c-format
@@ -13151,7 +13153,7 @@ msgstr ""
 msgid ""
 "%ls holds no copies, so nothing changes in your full copies. Nothing on any drive is deleted, and you can undo this with Found it.\n"
 msgstr ""
-"%ls no contiene copias, así que no cambia nada en tus copias completas. No se elimina nada de ninguna unidad, y puedes deshacerlo con Ha aparecido.\n"
+"%ls no contiene copias, así que no cambia nada en tus copias completas. No se elimina nada de ninguna unidad, y puedes deshacerlo con \"Ha aparecido\".\n"
 
 #: gui/main.c:22421
 msgid ""
@@ -13239,11 +13241,11 @@ msgid_plural ""
 msgstr[0] ""
 "¿Marcar %ls también como %ls?\n"
 "\n"
-"Está en el mismo disco que %ls. Si todo el disco está %ls, también lo está esa unidad, y sus copias dejan de contar en cuanto se marque. Si solo %ls está %ls, elige Ahora no. No se elimina nada de ninguna unidad, y Ha aparecido lo deshace."
+"Está en el mismo disco que %ls. Si todo el disco está %ls, también lo está esa unidad, y sus copias dejan de contar en cuanto se marque. Si solo %ls está %ls, elige \"Ahora no\". No se elimina nada de ninguna unidad, y \"Ha aparecido\" lo deshace."
 msgstr[1] ""
 "¿Marcar %ls también como %ls?\n"
 "\n"
-"Están en el mismo disco que %ls. Si todo el disco está %ls, también lo están esas unidades, y sus copias dejan de contar en cuanto se marquen. Si solo %ls está %ls, elige Ahora no. No se elimina nada de ninguna unidad, y Ha aparecido lo deshace."
+"Están en el mismo disco que %ls. Si todo el disco está %ls, también lo están esas unidades, y sus copias dejan de contar en cuanto se marquen. Si solo %ls está %ls, elige \"Ahora no\". No se elimina nada de ninguna unidad, y \"Ha aparecido\" lo deshace."
 
 #: gui/main.c:22527
 msgid "Mark it too"
@@ -13303,7 +13305,7 @@ msgstr "No se ha podido cambiar la unidad."
 msgid ""
 "This drive is marked lost or broken, so its copies are left as they are. If it turned up again and works, mark it found first."
 msgstr ""
-"Esta unidad está marcada como perdida o averiada, así que sus copias se dejan como están. Si ha vuelto a aparecer y funciona, elige primero Ha aparecido."
+"Esta unidad está marcada como perdida o averiada, así que sus copias se dejan como están. Si ha vuelto a aparecer y funciona, elige primero \"Ha aparecido\"."
 
 #: gui/main.c:22686
 msgid "Plug the drive in first."
@@ -13508,7 +13510,7 @@ msgstr ""
 msgid ""
 "%ls failed the drive test, so nothing is backed up to it. If you think the test went wrong, test it again from Local backups: select the drive and choose More, then Test the drive... Once it passes, its copies count again."
 msgstr ""
-"%ls no ha superado la prueba de la unidad, así que no se hace ninguna copia de seguridad en ella. Si crees que la prueba salió mal, vuelve a probarla desde Copias de seguridad locales: selecciona la unidad y elige Más, luego Probar la unidad... Cuando la supere, sus copias volverán a contar."
+"%ls no ha superado la prueba de la unidad, así que no se hace ninguna copia de seguridad en ella. Si crees que la prueba salió mal, vuelve a probarla desde \"Copias de seguridad locales\": selecciona la unidad y elige \"Más\", luego \"Probar la unidad...\" Cuando la supere, sus copias volverán a contar."
 
 #: gui/main.c:22924
 msgid "BRODALF opens the last database when it starts, without asking."
@@ -13769,15 +13771,15 @@ msgid ""
 msgid_plural ""
 "%ls. No drive can take them, so they are not backed up. Leave them out of backups, or back them up once you have a bigger drive. Leaving them out deletes nothing: you can take them off What to leave out later."
 msgstr[0] ""
-"%ls. Ninguna unidad puede guardarlo, así que no tiene copia de seguridad. Exclúyelo de las copias de seguridad, o haz su copia de seguridad cuando tengas una unidad más grande. Excluirlo no elimina nada: más adelante puedes quitarlo de Qué excluir."
+"%ls. Ninguna unidad puede guardarlo, así que no tiene copia de seguridad. Exclúyelo de las copias de seguridad, o haz su copia de seguridad cuando tengas una unidad más grande. Excluirlo no elimina nada: más adelante puedes quitarlo de \"Qué excluir\"."
 msgstr[1] ""
-"%ls. Ninguna unidad puede guardarlos, así que no tienen copia de seguridad. Exclúyelos de las copias de seguridad, o haz su copia de seguridad cuando tengas una unidad más grande. Excluirlos no elimina nada: más adelante puedes quitarlos de Qué excluir."
+"%ls. Ninguna unidad puede guardarlos, así que no tienen copia de seguridad. Exclúyelos de las copias de seguridad, o haz su copia de seguridad cuando tengas una unidad más grande. Excluirlos no elimina nada: más adelante puedes quitarlos de \"Qué excluir\"."
 
 #: gui/main.c:23524
 msgid ""
 "Files in use are no longer shown after each scan and backup. On the Files tab, More lists them: In use at the last scan..."
 msgstr ""
-"Los archivos en uso ya no se muestran después de cada análisis y copia de seguridad. En la pestaña Archivos, Más los enumera: En uso en el último análisis..."
+"Los archivos en uso ya no se muestran después de cada análisis y copia de seguridad. En la pestaña \"Archivos\", \"Más\" los enumera: \"En uso en el último análisis...\""
 
 #: gui/main.c:23554
 msgid "BRODALF will not ask again about the folder that link leads to."
@@ -14047,11 +14049,11 @@ msgstr ""
 
 #: gui/main.c:24838
 msgid "Star what is selected in Files"
-msgstr "Destacar la selección de Archivos"
+msgstr "Destacar la selección de \"Archivos\""
 
 #: gui/main.c:24840 gui/main.c:24877
 msgid "Show it in Files"
-msgstr "Mostrar en Archivos"
+msgstr "Mostrar en \"Archivos\""
 
 #: gui/main.c:24842 gui/main.c:24879
 msgid "Backup root"
@@ -14149,7 +14151,7 @@ msgstr ""
 
 #: gui/main.c:24874
 msgid "Encrypt what is selected in Files"
-msgstr "Cifrar la selección de Archivos"
+msgstr "Cifrar la selección de \"Archivos\""
 
 #: gui/main.c:24875
 msgid "Choose a folder to encrypt..."
@@ -14171,7 +14173,7 @@ msgstr ""
 
 #: gui/main.c:24888
 msgid "Restore what is selected in Files..."
-msgstr "Restaurar la selección de Archivos..."
+msgstr "Restaurar la selección de \"Archivos\"..."
 
 #: gui/main.c:24889
 msgid "Restore everything..."
@@ -14267,7 +14269,7 @@ msgid ""
 "Left out: backup root %ls, because it was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
 "\r\n"
-"Queda fuera: la carpeta de origen %ls, porque se apuntó a una carpeta donde sus archivos no están como estaban. Apúntala a la carpeta que los tiene con Cambiar la ubicación de una carpeta de origen, o cambia Qué excluir para ella, y luego analiza."
+"Queda fuera: la carpeta de origen %ls, porque se apuntó a una carpeta donde sus archivos no están como estaban. Apúntala a la carpeta que los tiene con \"Cambiar la ubicación de una carpeta de origen\", o cambia \"Qué excluir\" para ella, y luego analiza."
 
 #: gui/main.c:25016
 #, c-format
@@ -14575,7 +14577,7 @@ msgid ""
 "Your backup roots have not been scanned yet, so there is nothing to copy. Press Scan now."
 msgstr ""
 "\r\n"
-"Tus carpetas de origen aún no se han analizado, así que no hay nada que copiar. Pulsa Analizar ahora."
+"Tus carpetas de origen aún no se han analizado, así que no hay nada que copiar. Pulsa \"Analizar ahora\"."
 
 #: gui/main.c:25339
 #, c-format
@@ -14587,10 +14589,10 @@ msgid_plural ""
 "%lld files are in folders you chose to encrypt, so they wait for the passphrase. Back up asks for it."
 msgstr[0] ""
 "\r\n"
-"%lld archivo está en una carpeta que elegiste cifrar, así que espera la frase de contraseña. Hacer copia de seguridad la pide."
+"%lld archivo está en una carpeta que elegiste cifrar, así que espera la frase de contraseña. \"Hacer copia de seguridad\" la pide."
 msgstr[1] ""
 "\r\n"
-"%lld archivos están en carpetas que elegiste cifrar, así que esperan la frase de contraseña. Hacer copia de seguridad la pide."
+"%lld archivos están en carpetas que elegiste cifrar, así que esperan la frase de contraseña. \"Hacer copia de seguridad\" la pide."
 
 #: gui/main.c:25344
 #, c-format
@@ -14599,7 +14601,7 @@ msgid ""
 "Warning: %lld of the %lld files whose copies on your drives were up to date have changed or were deleted since, and this drive holds too few of them to tell them apart. That can mean ransomware. Look at Changed since its last backup... before backing up."
 msgstr ""
 "\r\n"
-"Atención: %lld de los %lld archivos cuyas copias en tus unidades estaban al día han cambiado o se han eliminado desde entonces, y esta unidad tiene muy pocos de ellos para distinguirlos. Eso puede indicar ransomware. Revisa Cambiado desde su última copia de seguridad... antes de hacer la copia de seguridad."
+"Atención: %lld de los %lld archivos cuyas copias en tus unidades estaban al día han cambiado o se han eliminado desde entonces, y esta unidad tiene muy pocos de ellos para distinguirlos. Eso puede indicar ransomware. Revisa \"Cambiado desde su última copia de seguridad...\" antes de hacer la copia de seguridad."
 
 #: gui/main.c:25349
 #, c-format
@@ -14611,10 +14613,10 @@ msgid_plural ""
 "Warning: of the %lld files whose copies on this drive were up to date, %lld have changed and %lld were deleted since. That can mean ransomware. Look at Changed since its last backup... before backing up."
 msgstr[0] ""
 "\r\n"
-"Atención: de los %lld archivos cuyas copias en esta unidad estaban al día, han cambiado desde entonces %lld y se ha eliminado %lld. Eso puede indicar ransomware. Revisa Cambiado desde su última copia de seguridad... antes de hacer la copia de seguridad."
+"Atención: de los %lld archivos cuyas copias en esta unidad estaban al día, han cambiado desde entonces %lld y se ha eliminado %lld. Eso puede indicar ransomware. Revisa \"Cambiado desde su última copia de seguridad...\" antes de hacer la copia de seguridad."
 msgstr[1] ""
 "\r\n"
-"Atención: de los %lld archivos cuyas copias en esta unidad estaban al día, han cambiado desde entonces %lld y se han eliminado %lld. Eso puede indicar ransomware. Revisa Cambiado desde su última copia de seguridad... antes de hacer la copia de seguridad."
+"Atención: de los %lld archivos cuyas copias en esta unidad estaban al día, han cambiado desde entonces %lld y se han eliminado %lld. Eso puede indicar ransomware. Revisa \"Cambiado desde su última copia de seguridad...\" antes de hacer la copia de seguridad."
 
 #: gui/main.c:25355
 #, c-format
@@ -14623,7 +14625,7 @@ msgid ""
 "Warning: %lld of the %lld files whose copies on this drive were up to date have changed since. That can mean ransomware. Look at Changed since its last backup... before backing up."
 msgstr ""
 "\r\n"
-"Atención: %lld de los %lld archivos cuyas copias en esta unidad estaban al día han cambiado desde entonces. Eso puede indicar ransomware. Revisa Cambiado desde su última copia de seguridad... antes de hacer la copia de seguridad."
+"Atención: %lld de los %lld archivos cuyas copias en esta unidad estaban al día han cambiado desde entonces. Eso puede indicar ransomware. Revisa \"Cambiado desde su última copia de seguridad...\" antes de hacer la copia de seguridad."
 
 #: gui/main.c:25367
 msgid ""
@@ -14682,7 +14684,7 @@ msgid ""
 "Nothing is starred yet: star files or folders on the Files tab."
 msgstr ""
 "\r\n"
-"Aún no hay nada destacado: destaca archivos o carpetas en la pestaña Archivos."
+"Aún no hay nada destacado: destaca archivos o carpetas en la pestaña \"Archivos\"."
 
 #: gui/main.c:25409
 msgid ""
@@ -14820,7 +14822,7 @@ msgstr ""
 msgid ""
 "No backup drives yet. Set up a drive... makes one: an external or removable drive, or a folder on one."
 msgstr ""
-"Aún no hay unidades de copia de seguridad. Configurar una unidad... crea una: una unidad externa o extraíble, o una carpeta en una de ellas."
+"Aún no hay unidades de copia de seguridad. \"Configurar una unidad...\" crea una: una unidad externa o extraíble, o una carpeta en una de ellas."
 
 #: gui/main.c:25983
 #, c-format
@@ -14895,7 +14897,7 @@ msgstr[1] ""
 
 #: gui/main.c:26191
 msgid ". None yet: Add an extra place... sets one up."
-msgstr ". Aún no hay ninguno: Añadir un lugar adicional... crea uno."
+msgstr ". Aún no hay ninguno: \"Añadir un lugar adicional...\" crea uno."
 
 #: gui/main.c:26193
 #, c-format
@@ -14907,7 +14909,7 @@ msgstr ""
 #: gui/main.c:26194
 msgid ". No extra place yet: Add an extra place... sets one up."
 msgstr ""
-". Todavía no hay ningún lugar adicional: Añadir un lugar adicional... crea uno."
+". Todavía no hay ningún lugar adicional: \"Añadir un lugar adicional...\" crea uno."
 
 #: gui/main.c:26200
 #, c-format
@@ -15118,12 +15120,12 @@ msgstr ""
 msgid ""
 "Select a backup root, a folder or a file on the Files tab to see which drives restoring it needs.\n"
 msgstr ""
-"Selecciona una carpeta de origen, una carpeta o un archivo en la pestaña Archivos para ver qué unidades hacen falta para restaurarlo.\n"
+"Selecciona una carpeta de origen, una carpeta o un archivo en la pestaña \"Archivos\" para ver qué unidades hacen falta para restaurarlo.\n"
 
 #: gui/main.c:26530
 #, c-format
 msgid "Selected on the Files tab: %ls\n"
-msgstr "Seleccionado en la pestaña Archivos: %ls\n"
+msgstr "Seleccionado en la pestaña \"Archivos\": %ls\n"
 
 #: gui/main.c:26544
 msgid "    There is nothing in it to restore.\n"
@@ -15142,7 +15144,7 @@ msgstr ""
 msgid ""
 "BRODALF restores what the plugged-in drives hold first; then plug in each other drive and press Continue.\n"
 msgstr ""
-"BRODALF restaura primero lo que tienen las unidades conectadas; después conecta cada una de las demás unidades y pulsa Continuar.\n"
+"BRODALF restaura primero lo que tienen las unidades conectadas; después conecta cada una de las demás unidades y pulsa \"Continuar\".\n"
 
 #: gui/main.c:26556
 #, c-format
@@ -15166,7 +15168,7 @@ msgstr ""
 
 #: gui/main.c:26565
 msgid "    (none: it can finish now; press Continue)\n"
-msgstr "    (ninguna: puede terminar ya; pulsa Continuar)\n"
+msgstr "    (ninguna: puede terminar ya; pulsa \"Continuar\")\n"
 
 #: gui/main.c:26569
 #, c-format
@@ -15236,7 +15238,7 @@ msgstr "Cambiar la frase de contraseña..."
 msgid ""
 "Nothing is selected yet. Pick files on the Files tab, or search for them there."
 msgstr ""
-"Aún no hay nada seleccionado. Elige archivos en la pestaña Archivos, o búscalos allí."
+"Aún no hay nada seleccionado. Elige archivos en la pestaña \"Archivos\", o búscalos allí."
 
 #: gui/main.c:26829
 msgid "Could not star it."
@@ -15260,7 +15262,7 @@ msgstr ""
 msgid ""
 "Add an extra place on the Starred files and extra places tab to give it a second, secondary copy there."
 msgstr ""
-"Añade un lugar adicional en la pestaña Destacados y lugares adicionales para darle allí una segunda copia, secundaria."
+"Añade un lugar adicional en la pestaña \"Destacados y lugares adicionales\" para darle allí una segunda copia, secundaria."
 
 #: gui/main.c:26837
 #, c-format
@@ -15282,13 +15284,13 @@ msgstr "Añadir un lugar adicional"
 #: gui/main.c:26853 gui/main.c:26968
 msgid "Select a backup root, a folder or a file on the Files tab first."
 msgstr ""
-"Selecciona primero una carpeta de origen, una carpeta o un archivo en la pestaña Archivos."
+"Selecciona primero una carpeta de origen, una carpeta o un archivo en la pestaña \"Archivos\"."
 
 #: gui/main.c:26859
 msgid ""
 "It is already starred, with a folder above it. Unstar that folder on the Starred files and extra places tab to change it."
 msgstr ""
-"Ya está destacado mediante una carpeta superior. Quita el destacado de esa carpeta en la pestaña Destacados y lugares adicionales para cambiarlo."
+"Ya está destacado mediante una carpeta superior. Quita el destacado de esa carpeta en la pestaña \"Destacados y lugares adicionales\" para cambiarlo."
 
 #: gui/main.c:26888
 #, c-format
@@ -15402,7 +15404,7 @@ msgstr[1] ""
 msgid ""
 "It is already encrypted, with a folder above it. Change that folder on the Encryption tab."
 msgstr ""
-"Ya está cifrado mediante una carpeta superior. Cambia esa carpeta en la pestaña Cifrado."
+"Ya está cifrado mediante una carpeta superior. Cambia esa carpeta en la pestaña \"Cifrado\"."
 
 #: gui/main.c:26986
 msgid ""
@@ -15549,7 +15551,7 @@ msgstr[1] ""
 msgid ""
 "Nothing is starred yet. Star files or folders on the Files tab (Star it, or right-click), then back up to the extra place."
 msgstr ""
-"Aún no hay nada destacado. Destaca archivos o carpetas en la pestaña Archivos (Destacar, o con el botón derecho) y después haz copia de seguridad en el lugar adicional."
+"Aún no hay nada destacado. Destaca archivos o carpetas en la pestaña \"Archivos\" (\"Destacar\", o con el botón derecho) y después haz copia de seguridad en el lugar adicional."
 
 #: gui/main.c:27292
 #, c-format
@@ -15605,7 +15607,7 @@ msgstr ""
 msgid ""
 "Nothing is backed up to the drives plugged in now: %ls. Right-click each under Local backups to see what to do."
 msgstr ""
-"No se hace ninguna copia de seguridad en las unidades conectadas ahora: %ls. Haz clic derecho en cada una en Copias de seguridad locales para ver qué hacer."
+"No se hace ninguna copia de seguridad en las unidades conectadas ahora: %ls. Haz clic derecho en cada una en \"Copias de seguridad locales\" para ver qué hacer."
 
 #: gui/main.c:27437
 msgid ""
@@ -15760,7 +15762,7 @@ msgid ""
 "\n"
 "Restore everything instead?"
 msgstr ""
-"Hay una restauración esperando más unidades. Restaurar todo la descarta (lo que ya restauró se conserva).\n"
+"Hay una restauración esperando más unidades. \"Restaurar todo\" la descarta (lo que ya restauró se conserva).\n"
 "\n"
 "¿Restaurar todo en su lugar?"
 
@@ -15949,13 +15951,13 @@ msgstr ""
 msgid ""
 "Click to see it on Starred files and extra places. Right-click for what you can do with it."
 msgstr ""
-"Haz clic para verlo en Destacados y lugares adicionales. Haz clic derecho para ver lo que puedes hacer con él."
+"Haz clic para verlo en \"Destacados y lugares adicionales\". Haz clic derecho para ver lo que puedes hacer con él."
 
 #: gui/main.c:28193
 msgid ""
 "Click to see it on Local backups. Right-click for what you can do with it."
 msgstr ""
-"Haz clic para verla en Copias de seguridad locales. Haz clic derecho para ver lo que puedes hacer con ella."
+"Haz clic para verla en \"Copias de seguridad locales\". Haz clic derecho para ver lo que puedes hacer con ella."
 
 #: gui/main.c:28245
 #, c-format
@@ -15991,9 +15993,9 @@ msgid ""
 msgid_plural ""
 "Written, not read back yet (the hatched part of the bar): %lld files. Check drive... reads them back from the drive."
 msgstr[0] ""
-"Escrito, aún sin releer (la parte rayada de la barra): %lld archivo. Comprobar unidad... lo relee de la unidad."
+"Escrito, aún sin releer (la parte rayada de la barra): %lld archivo. \"Comprobar unidad...\" lo relee de la unidad."
 msgstr[1] ""
-"Escritos, aún sin releer (la parte rayada de la barra): %lld archivos. Comprobar unidad... los relee de la unidad."
+"Escritos, aún sin releer (la parte rayada de la barra): %lld archivos. \"Comprobar unidad...\" los relee de la unidad."
 
 #: gui/main.c:28270
 #, c-format
@@ -16009,9 +16011,9 @@ msgid ""
 msgid_plural ""
 "Written, not read back yet (the hatched part of the bar): %lld files (%ls). Their checksums were right as they were written; Check drive... reads them back from the drive, best after the drive was unplugged and plugged in again."
 msgstr[0] ""
-"Escrito, aún sin releer (la parte rayada de la barra): %lld archivo (%ls). Su suma de comprobación era correcta al escribirse; Comprobar unidad... lo relee de la unidad, mejor después de desconectarla y volver a conectarla."
+"Escrito, aún sin releer (la parte rayada de la barra): %lld archivo (%ls). Su suma de comprobación era correcta al escribirse; \"Comprobar unidad...\" lo relee de la unidad, mejor después de desconectarla y volver a conectarla."
 msgstr[1] ""
-"Escritos, aún sin releer (la parte rayada de la barra): %lld archivos (%ls). Sus sumas de comprobación eran correctas al escribirse; Comprobar unidad... los relee de la unidad, mejor después de desconectarla y volver a conectarla."
+"Escritos, aún sin releer (la parte rayada de la barra): %lld archivos (%ls). Sus sumas de comprobación eran correctas al escribirse; \"Comprobar unidad...\" los relee de la unidad, mejor después de desconectarla y volver a conectarla."
 
 #: gui/main.c:28295
 #, c-format
@@ -16031,7 +16033,7 @@ msgstr "No hay ninguna base de datos abierta"
 msgid ""
 "A database lists the files you back up and which drives hold a copy. Create a new one, or open yours. To start again from a backup drive, use File > Recover the database from a backup drive."
 msgstr ""
-"Una base de datos lista los archivos de los que haces copia de seguridad y qué unidades tienen una copia. Crea una nueva o abre la tuya. Para empezar de nuevo desde una unidad de copia de seguridad, usa Archivo > Recuperar la base de datos de una unidad de copia de seguridad."
+"Una base de datos lista los archivos de los que haces copia de seguridad y qué unidades tienen una copia. Crea una nueva o abre la tuya. Para empezar de nuevo desde una unidad de copia de seguridad, usa \"Archivo > Recuperar la base de datos de una unidad de copia de seguridad\"."
 
 #: gui/main.c:28505
 msgid "Reading where your files stand..."
@@ -16069,7 +16071,7 @@ msgstr "BRODALF no ha podido saber cuántas copias tienen tus archivos"
 msgid ""
 "Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out again."
 msgstr ""
-"Ha fallado la lectura de las cifras de la base de datos; el registro de la aplicación (Ayuda > Mostrar el registro de la aplicación) indica por qué. Analizar ahora las vuelve a calcular."
+"Ha fallado la lectura de las cifras de la base de datos; el registro de la aplicación (\"Ayuda > Mostrar el registro de la aplicación\") indica por qué. \"Analizar ahora\" las vuelve a calcular."
 
 #: gui/main.c:28539
 #, c-format
@@ -16096,7 +16098,7 @@ msgstr "Aún no se han encontrado archivos"
 msgid ""
 "The last scan found no files in your backup roots. Scan now looks again."
 msgstr ""
-"El último análisis no encontró archivos en tus carpetas de origen. Analizar ahora vuelve a buscar."
+"El último análisis no encontró archivos en tus carpetas de origen. \"Analizar ahora\" vuelve a buscar."
 
 #: gui/main.c:28560
 #, c-format
@@ -16289,14 +16291,14 @@ msgstr "Están en %ls (%ls), que vuelve a estar: analízala primero."
 msgid ""
 "They are in %ls (%ls), which was pointed at a folder where its files are not as they were. Point it at the folder that holds them with Change where a backup root is, or change What to leave out for it, then scan."
 msgstr ""
-"Están en %ls (%ls), que se apuntó a una carpeta donde sus archivos no están como estaban. Apúntala a la carpeta que los tiene con Cambiar la ubicación de una carpeta de origen, o cambia Qué excluir para ella, y luego analiza."
+"Están en %ls (%ls), que se apuntó a una carpeta donde sus archivos no están como estaban. Apúntala a la carpeta que los tiene con \"Cambiar la ubicación de una carpeta de origen\", o cambia \"Qué excluir\" para ella, y luego analiza."
 
 #: gui/main.c:28730
 #, c-format
 msgid ""
 "They are in %ls (%ls), which cannot be found, though the disk or share it is on is there: it, or a folder above it, was renamed or moved. Say where it is now with Change where a backup root is."
 msgstr ""
-"Están en %ls (%ls), que no se encuentra, aunque el disco o recurso compartido en el que está sí está: ella, o una carpeta superior, se cambió de nombre o se movió. Indica dónde está ahora con Cambiar la ubicación de una carpeta de origen."
+"Están en %ls (%ls), que no se encuentra, aunque el disco o recurso compartido en el que está sí está: ella, o una carpeta superior, se cambió de nombre o se movió. Indica dónde está ahora con \"Cambiar la ubicación de una carpeta de origen\"."
 
 #: gui/main.c:28735
 #, c-format
@@ -16390,9 +16392,9 @@ msgid ""
 msgid_plural ""
 "Their only copies are on a drive that does not count, such as one on the same disk as your files (Local backups says why). Set up a backup drive on another disk."
 msgstr[0] ""
-"Su única copia está en una unidad que no cuenta, como una en el mismo disco que tus archivos (Copias de seguridad locales indica por qué). Configura una unidad de copia de seguridad en otro disco."
+"Su única copia está en una unidad que no cuenta, como una en el mismo disco que tus archivos (\"Copias de seguridad locales\" indica por qué). Configura una unidad de copia de seguridad en otro disco."
 msgstr[1] ""
-"Sus únicas copias están en una unidad que no cuenta, como una en el mismo disco que tus archivos (Copias de seguridad locales indica por qué). Configura una unidad de copia de seguridad en otro disco."
+"Sus únicas copias están en una unidad que no cuenta, como una en el mismo disco que tus archivos (\"Copias de seguridad locales\" indica por qué). Configura una unidad de copia de seguridad en otro disco."
 
 #: gui/main.c:28845
 msgid "Set up a second drive to give this file its next copy."
@@ -16504,7 +16506,7 @@ msgstr "Crear la hoja de recuperación..."
 msgid ""
 "The encrypted database file has no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr ""
-"El archivo de base de datos cifrado aún no tiene clave de recuperación: Archivo > Guardar una hoja de recuperación para imprimir... crea una."
+"El archivo de base de datos cifrado aún no tiene clave de recuperación: \"Archivo > Guardar una hoja de recuperación para imprimir...\" crea una."
 
 #: gui/main.c:28940
 msgid "Some copies are encrypted and there is no recovery key yet"
@@ -16520,7 +16522,7 @@ msgstr ""
 msgid ""
 "Encrypted copies have no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr ""
-"Las copias cifradas aún no tienen clave de recuperación: Archivo > Guardar una hoja de recuperación para imprimir... crea una."
+"Las copias cifradas aún no tienen clave de recuperación: \"Archivo > Guardar una hoja de recuperación para imprimir...\" crea una."
 
 #: gui/main.c:28956
 #, c-format
@@ -16548,9 +16550,9 @@ msgid ""
 msgid_plural ""
 "Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr[0] ""
-"Una unidad cifrada aún no tiene clave de recuperación: Archivo > Guardar una hoja de recuperación para imprimir... crea una."
+"Una unidad cifrada aún no tiene clave de recuperación: \"Archivo > Guardar una hoja de recuperación para imprimir...\" crea una."
 msgstr[1] ""
-"Hay unidades cifradas que aún no tienen clave de recuperación: Archivo > Guardar una hoja de recuperación para imprimir... crea una."
+"Hay unidades cifradas que aún no tienen clave de recuperación: \"Archivo > Guardar una hoja de recuperación para imprimir...\" crea una."
 
 #: gui/main.c:28980
 #, c-format
@@ -16846,7 +16848,7 @@ msgstr "Volver a probarla..."
 msgid ""
 " It waits on the Restore tab: continue it to finish it. What is already restored stays as it is, and nothing is overwritten."
 msgstr ""
-" Está pendiente en la pestaña Restaurar: continúala para terminarla. Lo que ya está restaurado se queda como está, y no se sobrescribe nada."
+" Está pendiente en la pestaña \"Restaurar\": continúala para terminarla. Lo que ya está restaurado se queda como está, y no se sobrescribe nada."
 
 #: gui/main.c:30209
 msgid ""
@@ -17054,7 +17056,7 @@ msgstr "Ya puedes desconectar %ls de forma segura"
 msgid ""
 "Windows did not eject %ls: a program or window still uses it, such as a File Explorer window open on it. Close it and press Eject again. Do not unplug the drive until it is ejected."
 msgstr ""
-"Windows no ha expulsado %ls: un programa o una ventana aún la usa, como una ventana del Explorador de archivos abierta en ella. Ciérrala y vuelve a pulsar Expulsar. No desconectes la unidad hasta que se haya expulsado."
+"Windows no ha expulsado %ls: un programa o una ventana aún la usa, como una ventana del Explorador de archivos abierta en ella. Ciérrala y vuelve a pulsar \"Expulsar\". No desconectes la unidad hasta que se haya expulsado."
 
 #: gui/main.c:31074
 #, c-format
@@ -17078,7 +17080,7 @@ msgstr "%ls: %ls se desconectó o dejó de responder"
 msgid ""
 "What was done until then is kept. Plug %ls in again, then press Back up again: it copies only what the drive is still missing."
 msgstr ""
-"Lo hecho hasta entonces se conserva. Vuelve a conectar %ls y pulsa Volver a hacer copia de seguridad: solo copia lo que aún le falta a la unidad."
+"Lo hecho hasta entonces se conserva. Vuelve a conectar %ls y pulsa \"Volver a hacer copia de seguridad\": solo copia lo que aún le falta a la unidad."
 
 #: gui/main.c:31147
 msgid "Back up again"
@@ -17219,12 +17221,12 @@ msgstr "Guardar ahora"
 msgid ""
 "That drive cannot be backed up to now: it was marked lost or broken, is not plugged in, or has nothing left to repair. Local backups shows where it stands."
 msgstr ""
-"Ahora no se puede hacer copia de seguridad en esa unidad: se marcó como perdida o averiada, no está conectada o no le queda nada que reparar. Copias de seguridad locales muestra cómo está."
+"Ahora no se puede hacer copia de seguridad en esa unidad: se marcó como perdida o averiada, no está conectada o no le queda nada que reparar. \"Copias de seguridad locales\" muestra cómo está."
 
 #: gui/main.c:31399
 #, c-format
 msgid "Plug %ls in first, then press Back up again."
-msgstr "Conecta primero %ls y pulsa Volver a hacer copia de seguridad."
+msgstr "Conecta primero %ls y pulsa \"Volver a hacer copia de seguridad\"."
 
 #: gui/main.c:31449 gui/main.c:31521 gui/main.c:31561
 msgid "Hide the log"
@@ -17788,7 +17790,7 @@ msgstr ""
 #: gui/main.c:33825
 msgid "The database is closed. File > Open database... opens one."
 msgstr ""
-"La base de datos está cerrada. Archivo > Abrir base de datos... abre una."
+"La base de datos está cerrada. \"Archivo > Abrir base de datos...\" abre una."
 
 #: gui/main.c:33841
 #, c-format
@@ -17812,13 +17814,13 @@ msgstr ""
 msgid ""
 "New database. Scanning your backup roots for the first time. Nothing is backed up until you press Back up."
 msgstr ""
-"Base de datos nueva. Analizando tus carpetas de origen por primera vez. No se hace ninguna copia de seguridad hasta que pulses Hacer copia de seguridad."
+"Base de datos nueva. Analizando tus carpetas de origen por primera vez. No se hace ninguna copia de seguridad hasta que pulses \"Hacer copia de seguridad\"."
 
 #: gui/main.c:33881
 msgid ""
 "Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up."
 msgstr ""
-"Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses Hacer copia de seguridad."
+"Base de datos abierta. Analizando tus carpetas de origen para ver qué ha cambiado desde el último análisis. No se hace ninguna copia de seguridad hasta que pulses \"Hacer copia de seguridad\"."
 
 #: gui/main.c:33893
 #, c-format
@@ -17827,16 +17829,16 @@ msgid ""
 msgid_plural ""
 "BRODALF now leaves out %d more kinds of files by default, so they were added to your list in What to leave out. Files already backed up that they match show among the deleted files after the scan."
 msgstr[0] ""
-"BRODALF ahora excluye de forma predeterminada %d tipo de archivo más, así que se ha añadido a tu lista en Qué excluir. Los archivos ya copiados que coincidan con él aparecen entre los archivos eliminados tras el análisis."
+"BRODALF ahora excluye de forma predeterminada %d tipo de archivo más, así que se ha añadido a tu lista en \"Qué excluir\". Los archivos ya copiados que coincidan con él aparecen entre los archivos eliminados tras el análisis."
 msgstr[1] ""
-"BRODALF ahora excluye de forma predeterminada %d tipos de archivo más, así que se han añadido a tu lista en Qué excluir. Los archivos ya copiados que coincidan con ellos aparecen entre los archivos eliminados tras el análisis."
+"BRODALF ahora excluye de forma predeterminada %d tipos de archivo más, así que se han añadido a tu lista en \"Qué excluir\". Los archivos ya copiados que coincidan con ellos aparecen entre los archivos eliminados tras el análisis."
 
 #: gui/main.c:33905
 #, c-format
 msgid ""
 "A restore into %ls is still waiting for drives. Plug them in and press Continue on the Restore tab."
 msgstr ""
-"Una restauración en %ls sigue esperando unidades. Conéctalas y pulsa Continuar en la pestaña Restaurar."
+"Una restauración en %ls sigue esperando unidades. Conéctalas y pulsa \"Continuar\" en la pestaña \"Restaurar\"."
 
 #: gui/main.c:33922
 #, c-format
@@ -17849,7 +17851,7 @@ msgstr ""
 msgid ""
 "It has no backup roots yet: use Add backup root to choose what to back up."
 msgstr ""
-"Aún no tiene carpetas de origen: usa Añadir carpeta de origen para elegir de qué hacer copia de seguridad."
+"Aún no tiene carpetas de origen: usa \"Añadir carpeta de origen\" para elegir de qué hacer copia de seguridad."
 
 #: gui/main.c:33962
 #, c-format
@@ -17886,7 +17888,7 @@ msgid ""
 msgstr ""
 "¿Recuperar esta copia en lugar de abrirla?\n"
 "\n"
-"Es una copia de una base de datos en una unidad de copia de seguridad. Abrirla guardaría tus cambios encima, y BRODALF nunca cambia lo que hay en una unidad de copia de seguridad. Con Recuperarla, se copia a este PC y se abre esa copia; la de la unidad se queda como está."
+"Es una copia de una base de datos en una unidad de copia de seguridad. Abrirla guardaría tus cambios encima, y BRODALF nunca cambia lo que hay en una unidad de copia de seguridad. Con \"Recuperarla\", se copia a este PC y se abre esa copia; la de la unidad se queda como está."
 
 #: gui/main.c:34002 gui/main.c:34599
 msgid "Recover it"
@@ -17972,7 +17974,7 @@ msgid ""
 msgstr ""
 "BRODALF ha buscado en la raíz de cada unidad conectada a este PC y en las unidades de copia de seguridad de la base de datos abierta. Cada copia de seguridad guarda la copia más reciente de la base de datos en la carpeta BRODALF de su unidad.\n"
 "\n"
-"Conecta una de tus unidades de copia de seguridad y pulsa Volver a buscar. Si haces la copia de seguridad en una carpeta en lugar de en una unidad entera, pulsa Elegir la carpeta y elígela."
+"Conecta una de tus unidades de copia de seguridad y pulsa \"Volver a buscar\". Si haces la copia de seguridad en una carpeta en lugar de en una unidad entera, pulsa \"Elegir la carpeta\" y elígela."
 
 #: gui/main.c:34316
 msgid ""
@@ -17982,7 +17984,7 @@ msgid ""
 msgstr ""
 "BRODALF ha buscado en la raíz de cada unidad conectada a este PC. Cada copia de seguridad guarda la copia más reciente de la base de datos en la carpeta BRODALF de su unidad.\n"
 "\n"
-"Conecta una de tus unidades de copia de seguridad y pulsa Volver a buscar. Si haces la copia de seguridad en una carpeta en lugar de en una unidad entera, pulsa Elegir la carpeta y elígela."
+"Conecta una de tus unidades de copia de seguridad y pulsa \"Volver a buscar\". Si haces la copia de seguridad en una carpeta en lugar de en una unidad entera, pulsa \"Elegir la carpeta\" y elígela."
 
 #: gui/main.c:34351
 #, c-format
@@ -18108,7 +18110,7 @@ msgid ""
 msgstr ""
 "¿Excluir de tus copias de seguridad el archivo de base de datos antiguo?\n"
 "\n"
-"%ls es la base de datos que usabas antes, dentro de la carpeta de origen %ls. La base de datos recuperada es la que se usa ahora, así que copiar el archivo antiguo solo ocupa espacio en tus unidades. Las copias que ya se hicieron se conservan. Puedes volver a quitarlo de la lista en Qué excluir."
+"%ls es la base de datos que usabas antes, dentro de la carpeta de origen %ls. La base de datos recuperada es la que se usa ahora, así que copiar el archivo antiguo solo ocupa espacio en tus unidades. Las copias que ya se hicieron se conservan. Puedes volver a quitarlo de la lista en \"Qué excluir\"."
 
 #: gui/main.c:34635
 msgid "Keep backing it up"
@@ -18118,13 +18120,13 @@ msgstr "Seguir copiándolo"
 msgid ""
 "The old database file is left out of backups from now on (What to leave out)."
 msgstr ""
-"El archivo de base de datos antiguo queda excluido de las copias de seguridad a partir de ahora (Qué excluir)."
+"El archivo de base de datos antiguo queda excluido de las copias de seguridad a partir de ahora (\"Qué excluir\")."
 
 #: gui/main.c:34651
 msgid ""
 "The old database file could not be added to What to leave out. Add it there yourself."
 msgstr ""
-"No se ha podido añadir el archivo de base de datos antiguo a Qué excluir. Añádelo tú allí."
+"No se ha podido añadir el archivo de base de datos antiguo a \"Qué excluir\". Añádelo tú allí."
 
 #: gui/main.c:34681
 #, c-format

@@ -297,8 +297,8 @@ msgid ""
 msgstr ""
 "So holen Sie Dateien mit BRODALF zurück: Starten Sie das Programm brodalf in diesem Ordner\n"
 "(oder ein neueres), öffnen Sie Ihre Datenbank und verwenden Sie die Registerkarte\n"
-"„Wiederherstellung“. Ist die Datenbank selbst verloren, wählen Sie Datei > Datenbank von einem\n"
-"Sicherungslaufwerk zurückholen... und dann dieses Laufwerk\n"
+"„Wiederherstellung“. Ist die Datenbank selbst verloren, wählen Sie „Datei > Datenbank von einem\n"
+"Sicherungslaufwerk zurückholen...“ und dann dieses Laufwerk\n"
 "(in der Befehlszeile: brodalf-cli recover <dieses Laufwerk> <neue Datenbankdatei>).\n"
 "Auf Englisch heißen sie in BRODALF Registerkarte Restore und File > Recover the database\n"
 "from a backup drive...; auf Spanisch Registerkarte Restaurar und Archivo > Recuperar la\n"
@@ -4147,7 +4147,7 @@ msgstr "nacheinander"
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
 msgstr ""
-" Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf die Laufwerke kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von einem Laufwerk zurückzuholen, wählen Sie Datei > Datenbank von einem Sicherungslaufwerk zurückholen..."
+" Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf die Laufwerke kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von einem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
 
 #: gui/main.c:6174
 #, c-format
@@ -4696,7 +4696,7 @@ msgstr[1] ""
 msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
 msgstr ""
-" Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf das Laufwerk kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von diesem Laufwerk zurückzuholen, wählen Sie Datei > Datenbank von einem Sicherungslaufwerk zurückholen..."
+" Die Datenbank auf diesem PC ist beschädigt, daher wurde sie nicht auf das Laufwerk kopiert: Die Kopien, die schon darauf sind, bleiben unverändert. Um sie von diesem Laufwerk zurückzuholen, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“"
 
 #: gui/main.c:6728
 msgid ""
@@ -5345,7 +5345,7 @@ msgstr "Wird abgebrochen..."
 msgid ""
 "(Older lines were taken out of this pane to make room. The app log keeps them all: Help > Show the app log.)"
 msgstr ""
-"(Ältere Zeilen wurden aus diesem Bereich genommen, um Platz zu schaffen. Das App-Protokoll enthält sie alle: Hilfe > App-Protokoll anzeigen.)"
+"(Ältere Zeilen wurden aus diesem Bereich genommen, um Platz zu schaffen. Das App-Protokoll enthält sie alle: „Hilfe > App-Protokoll anzeigen“.)"
 
 #: gui/main.c:7729
 #, c-format
@@ -5392,7 +5392,7 @@ msgstr ""
 msgid ""
 "A drive may be full, unplugged or failing, or another program may have the file open. What was done until then is kept. Check the drive and try again; the app log (Help > Show the app log) says more."
 msgstr ""
-"Ein Laufwerk ist vielleicht voll, nicht angeschlossen oder defekt, oder ein anderes Programm hat die Datei geöffnet. Was bis dahin erledigt war, bleibt erhalten. Prüfen Sie das Laufwerk und versuchen Sie es erneut; das App-Protokoll (Hilfe > App-Protokoll anzeigen) sagt mehr."
+"Ein Laufwerk ist vielleicht voll, nicht angeschlossen oder defekt, oder ein anderes Programm hat die Datei geöffnet. Was bis dahin erledigt war, bleibt erhalten. Prüfen Sie das Laufwerk und versuchen Sie es erneut; das App-Protokoll („Hilfe > App-Protokoll anzeigen“) sagt mehr."
 
 #: gui/main.c:7778
 msgid "Something BRODALF needed was not there."
@@ -6236,7 +6236,7 @@ msgstr ""
 msgid ""
 "Select a file or folder to see its versions and which drives hold them. Help > What the file list shows draws what each name and state means."
 msgstr ""
-"Wählen Sie eine Datei oder einen Ordner, um die Versionen zu sehen und welche Laufwerke sie enthalten. Hilfe > Was die Dateiliste zeigt stellt dar, was jeder Name und jeder Zustand bedeutet."
+"Wählen Sie eine Datei oder einen Ordner, um die Versionen zu sehen und welche Laufwerke sie enthalten. „Hilfe > Was die Dateiliste zeigt“ stellt dar, was jeder Name und jeder Zustand bedeutet."
 
 #: gui/main.c:10892 gui/main.c:24854 gui/main.c:32397
 msgid "Folder"
@@ -6630,7 +6630,7 @@ msgstr "%ls    Letzte Prüfung %ls: %ls\r\n"
 #: gui/main.c:11192
 #, c-format
 msgid "%ls    Its copies were never checked (Check drive...)\r\n"
-msgstr "%ls    Seine Kopien wurden nie geprüft (Laufwerk prüfen...)\r\n"
+msgstr "%ls    Seine Kopien wurden nie geprüft („Laufwerk prüfen...“)\r\n"
 
 #: gui/main.c:11196
 #, c-format
@@ -6683,9 +6683,9 @@ msgid ""
 msgid_plural ""
 "%ls    %lld copies were never checked since they were written (Check drive...)\r\n"
 msgstr[0] ""
-"%ls    %lld Kopie wurde seit dem Schreiben nie geprüft (Laufwerk prüfen...)\r\n"
+"%ls    %lld Kopie wurde seit dem Schreiben nie geprüft („Laufwerk prüfen...“)\r\n"
 msgstr[1] ""
-"%ls    %lld Kopien wurden seit dem Schreiben nie geprüft (Laufwerk prüfen...)\r\n"
+"%ls    %lld Kopien wurden seit dem Schreiben nie geprüft („Laufwerk prüfen...“)\r\n"
 
 #: gui/main.c:11221
 #, c-format
@@ -7425,7 +7425,7 @@ msgstr "Schließen Sie zuerst ein Sicherungslaufwerk an."
 msgid ""
 "You have no backup drives yet. Set one up with Set up a drive... under Local backups, or Tools > Backup drives and extra places > Set up an external or removable drive..."
 msgstr ""
-"Sie haben noch keine Sicherungslaufwerke. Richten Sie eines mit „Laufwerk einrichten...“ unter „Lokale Sicherungen“ ein, oder über Extras > Sicherungslaufwerke und Zusatzorte > Externes Laufwerk oder Wechsellaufwerk einrichten..."
+"Sie haben noch keine Sicherungslaufwerke. Richten Sie eines mit „Laufwerk einrichten...“ unter „Lokale Sicherungen“ ein, oder über „Extras > Sicherungslaufwerke und Zusatzorte > Externes Laufwerk oder Wechsellaufwerk einrichten...“"
 
 #: gui/main.c:11817 gui/main.c:22055
 msgid "  - extra place for starred files"
@@ -8295,7 +8295,7 @@ msgstr ""
 msgid ""
 "Tools > Check files for damage... reads every file again to look for them."
 msgstr ""
-"Extras > Dateien auf Schäden prüfen... liest jede Datei erneut, um solche zu finden."
+"„Extras > Dateien auf Schäden prüfen...“ liest jede Datei erneut, um solche zu finden."
 
 #: gui/main.c:13269
 msgid "The files have not been checked for damage yet."
@@ -9131,7 +9131,7 @@ msgstr "Zum Drucken speichern"
 msgid ""
 "There is no recovery key yet: if the passphrase is forgotten, your encrypted copies can never be read. File > Save a recovery sheet to print... makes one."
 msgstr ""
-"Es gibt noch keinen Wiederherstellungsschlüssel: Wird die Passphrase vergessen, können Ihre verschlüsselten Kopien nie mehr gelesen werden. Datei > Wiederherstellungsblatt zum Drucken speichern... erstellt einen."
+"Es gibt noch keinen Wiederherstellungsschlüssel: Wird die Passphrase vergessen, können Ihre verschlüsselten Kopien nie mehr gelesen werden. „Datei > Wiederherstellungsblatt zum Drucken speichern...“ erstellt einen."
 
 #: gui/main.c:14901
 msgid ""
@@ -9925,7 +9925,7 @@ msgid ""
 "Settings... can ask about it again."
 msgstr ""
 "Für dieses Laufwerk nie mehr fragen\n"
-"Unter Einstellungen... lässt sich das wieder rückgängig machen."
+"Unter „Einstellungen...“ lässt sich das wieder rückgängig machen."
 
 #: gui/main.c:16476
 msgid "This drive is too small for BRODALF. Use it anyway?"
@@ -10069,7 +10069,7 @@ msgid ""
 msgstr ""
 "%ls enthält zwei verschiedene Kopien von Version %lld dieser Datenbank: Zwei Kopien davon wurden getrennt benutzt, zum Beispiel eine auf diesem PC und eine zurückgeholte oder anderswohin mitgenommene. Jede enthält Sicherungen, von denen die andere nichts weiß.\n"
 "\n"
-"Beide bleiben auf dem Laufwerk; nichts wurde überschrieben. Um zu sehen, was die andere enthält, wählen Sie Datei > Datenbank von einem Sicherungslaufwerk zurückholen... und dann dieses Laufwerk."
+"Beide bleiben auf dem Laufwerk; nichts wurde überschrieben. Um zu sehen, was die andere enthält, wählen Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen...“ und dann dieses Laufwerk."
 
 #: gui/main.c:16697
 #, c-format
@@ -10307,7 +10307,7 @@ msgid ""
 msgstr ""
 "Die Datenbankdatei nicht mehr verschlüsseln?\n"
 "\n"
-"Solange die Datei verschlüsselt ist, bewahrt die Datenbank Ihren Wiederherstellungsschlüssel auf, damit das Wiederherstellungsblatt erneut gedruckt werden kann. Eine unverschlüsselte Datei enthält ihn nie, daher wird er aus der Datenbank entfernt. Er funktioniert weiterhin: Bewahren Sie das Blatt auf, auf dem er steht. Wenn Sie kein Blatt haben, klicken Sie auf „Abbrechen“ und speichern Sie zuerst eines: Datei > Wiederherstellungsblatt zum Drucken speichern..."
+"Solange die Datei verschlüsselt ist, bewahrt die Datenbank Ihren Wiederherstellungsschlüssel auf, damit das Wiederherstellungsblatt erneut gedruckt werden kann. Eine unverschlüsselte Datei enthält ihn nie, daher wird er aus der Datenbank entfernt. Er funktioniert weiterhin: Bewahren Sie das Blatt auf, auf dem er steht. Wenn Sie kein Blatt haben, klicken Sie auf „Abbrechen“ und speichern Sie zuerst eines: „Datei > Wiederherstellungsblatt zum Drucken speichern...“"
 
 #: gui/main.c:17126
 msgid "Stop encrypting it"
@@ -11122,7 +11122,7 @@ msgid ""
 msgstr ""
 "%ls ist leer. Wenn BRODALF diesen Ordner sichert, sehen alle Dateien von „%ls“ wie gelöscht aus.\n"
 "\n"
-"Um die Dateien stattdessen zurückzubekommen, wählen Sie Nein und stellen Sie den Quellordner von Ihren Laufwerken wieder her.\n"
+"Um die Dateien stattdessen zurückzubekommen, wählen Sie „Nein“ und stellen Sie den Quellordner von Ihren Laufwerken wieder her.\n"
 "\n"
 "Diesen leeren Ordner trotzdem verwenden?"
 
@@ -11661,7 +11661,7 @@ msgstr "Jetzt zurücklesen"
 msgid ""
 "The copies were not read back now. Check drive... reads them when you choose."
 msgstr ""
-"Die Kopien wurden jetzt nicht zurückgelesen. Laufwerk prüfen... liest sie, wann Sie es wählen."
+"Die Kopien wurden jetzt nicht zurückgelesen. „Laufwerk prüfen...“ liest sie, wann Sie es wählen."
 
 #: gui/main.c:19639
 #, c-format
@@ -13822,7 +13822,7 @@ msgstr[1] ""
 msgid ""
 "Files in use are no longer shown after each scan and backup. On the Files tab, More lists them: In use at the last scan..."
 msgstr ""
-"Verwendete Dateien werden nicht mehr nach jedem Scan und jeder Sicherung angezeigt. Auf der Registerkarte „Dateien“ listet „Mehr“ sie auf: Beim letzten Scan geöffnet..."
+"Verwendete Dateien werden nicht mehr nach jedem Scan und jeder Sicherung angezeigt. Auf der Registerkarte „Dateien“ listet „Mehr“ sie auf: „Beim letzten Scan geöffnet...“"
 
 #: gui/main.c:23554
 msgid "BRODALF will not ask again about the folder that link leads to."
@@ -14631,10 +14631,10 @@ msgid_plural ""
 "%lld files are in folders you chose to encrypt, so they wait for the passphrase. Back up asks for it."
 msgstr[0] ""
 "\r\n"
-"%lld Datei liegt in einem Ordner, den Sie verschlüsseln lassen, und wartet daher auf die Passphrase. Sichern fragt danach."
+"%lld Datei liegt in einem Ordner, den Sie verschlüsseln lassen, und wartet daher auf die Passphrase. „Sichern“ fragt danach."
 msgstr[1] ""
 "\r\n"
-"%lld Dateien liegen in Ordnern, die Sie verschlüsseln lassen, und warten daher auf die Passphrase. Sichern fragt danach."
+"%lld Dateien liegen in Ordnern, die Sie verschlüsseln lassen, und warten daher auf die Passphrase. „Sichern“ fragt danach."
 
 #: gui/main.c:25344
 #, c-format
@@ -16075,7 +16075,7 @@ msgstr "Keine Datenbank ist geöffnet"
 msgid ""
 "A database lists the files you back up and which drives hold a copy. Create a new one, or open yours. To start again from a backup drive, use File > Recover the database from a backup drive."
 msgstr ""
-"Eine Datenbank führt die Dateien auf, die Sie sichern, und welche Laufwerke eine Kopie haben. Erstellen Sie eine neue oder öffnen Sie Ihre. Um von einem Sicherungslaufwerk neu zu beginnen, verwenden Sie Datei > Datenbank von einem Sicherungslaufwerk zurückholen."
+"Eine Datenbank führt die Dateien auf, die Sie sichern, und welche Laufwerke eine Kopie haben. Erstellen Sie eine neue oder öffnen Sie Ihre. Um von einem Sicherungslaufwerk neu zu beginnen, verwenden Sie „Datei > Datenbank von einem Sicherungslaufwerk zurückholen“."
 
 #: gui/main.c:28505
 msgid "Reading where your files stand..."
@@ -16113,7 +16113,7 @@ msgstr "BRODALF konnte nicht feststellen, wie viele Kopien Ihre Dateien haben"
 msgid ""
 "Reading the figures from the database failed; the app log (Help > Show the app log) says why. Scan now works them out again."
 msgstr ""
-"Das Lesen der Zahlen aus der Datenbank ist fehlgeschlagen; das App-Protokoll (Hilfe > App-Protokoll anzeigen) nennt den Grund. „Jetzt scannen“ ermittelt sie neu."
+"Das Lesen der Zahlen aus der Datenbank ist fehlgeschlagen; das App-Protokoll („Hilfe > App-Protokoll anzeigen“) nennt den Grund. „Jetzt scannen“ ermittelt sie neu."
 
 #: gui/main.c:28539
 #, c-format
@@ -16547,7 +16547,7 @@ msgstr "Wiederherstellungsblatt erstellen..."
 msgid ""
 "The encrypted database file has no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr ""
-"Die verschlüsselte Datenbankdatei hat noch keinen Wiederherstellungsschlüssel: Datei > Wiederherstellungsblatt zum Drucken speichern... erstellt einen."
+"Die verschlüsselte Datenbankdatei hat noch keinen Wiederherstellungsschlüssel: „Datei > Wiederherstellungsblatt zum Drucken speichern...“ erstellt einen."
 
 #: gui/main.c:28940
 msgid "Some copies are encrypted and there is no recovery key yet"
@@ -16564,7 +16564,7 @@ msgstr ""
 msgid ""
 "Encrypted copies have no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr ""
-"Verschlüsselte Kopien haben noch keinen Wiederherstellungsschlüssel: Datei > Wiederherstellungsblatt zum Drucken speichern... erstellt einen."
+"Verschlüsselte Kopien haben noch keinen Wiederherstellungsschlüssel: „Datei > Wiederherstellungsblatt zum Drucken speichern...“ erstellt einen."
 
 #: gui/main.c:28956
 #, c-format
@@ -16593,9 +16593,9 @@ msgid ""
 msgid_plural ""
 "Encrypted drives have no recovery key yet: File > Save a recovery sheet to print... makes one."
 msgstr[0] ""
-"Ein verschlüsseltes Laufwerk hat noch keinen Wiederherstellungsschlüssel: Datei > Wiederherstellungsblatt zum Drucken speichern... erstellt einen."
+"Ein verschlüsseltes Laufwerk hat noch keinen Wiederherstellungsschlüssel: „Datei > Wiederherstellungsblatt zum Drucken speichern...“ erstellt einen."
 msgstr[1] ""
-"Verschlüsselte Laufwerke haben noch keinen Wiederherstellungsschlüssel: Datei > Wiederherstellungsblatt zum Drucken speichern... erstellt einen."
+"Verschlüsselte Laufwerke haben noch keinen Wiederherstellungsschlüssel: „Datei > Wiederherstellungsblatt zum Drucken speichern...“ erstellt einen."
 
 #: gui/main.c:28980
 #, c-format
@@ -17836,7 +17836,7 @@ msgstr ""
 #: gui/main.c:33825
 msgid "The database is closed. File > Open database... opens one."
 msgstr ""
-"Die Datenbank ist geschlossen. Datei > Datenbank öffnen... öffnet eine."
+"Die Datenbank ist geschlossen. „Datei > Datenbank öffnen...“ öffnet eine."
 
 #: gui/main.c:33841
 #, c-format

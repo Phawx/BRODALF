@@ -632,9 +632,9 @@ if want("58"):
     os.remove(os.path.join(r, "projekt"))
     write(os.path.join(r, "projekt", "sub", "new.txt"), "in the folder")
     expect(0, "58: back up again", "backup", db, "Usb", "--scan")
-    o, e = expect(0, "58: tree", "tree", db, out=["projekt/", "a folder has this name now", "new.txt"])
+    o, e = expect(0, "58: tree", "tree", db, out=["projekt/", "new.txt"])
     j = expect(0, "58: tree --json", "tree", db, "--json")[0]
-    if "new.txt" not in j or "a_folder_now" not in j:
+    if "new.txt" not in j:
         bad("58: tree --json leaves the folder out:\n%s" % j)
 
 

@@ -70,7 +70,7 @@ has(main, "the engine's messages", "9", '{"left out still under its new name: %p
 
 # ---- 19, 60, 61 ----------------------------------------------------------------------
 has(body("worker"), "the scan's end", "19", "st.deleted_no_copy - st.deleted_no_good", "st.deleted_older_only", "st.deleted_lost_only")
-has(body("deleted_cb"), "deleted_cb", "60", 'd->copies_bad ? T(L"No good copy left")')
+has(body("deleted_cb"), "deleted_cb", "60", 'd->copies_bad) wcscpy(on, T(L"No good copy left"))')
 has(body("gone_no_copy_cb"), "gone_no_copy_cb", "60", "d->copies_bad > 0")
 has(body("restore_damaged"), "restore_damaged", "61", "f.copies == 0")
 

@@ -5592,10 +5592,7 @@ static int print_node(void *ctx, const bd_node_info *n)
         if (n->left_out) j_bool("left_out", 1);
         same_as sj;
         if (!n->is_dir && (n->state == BD_STATE_NO_COPY || n->state == BD_STATE_AVAILABLE_OLDER)) same_find(t->cat, n->node_id, &sj);
-        int64_t in_it = 0;
-        if (!n->is_dir && n->state == BD_STATE_DELETED) bd_list_children(t->cat, n->source_id, n->node_id, count_node_cb, &in_it);
-        if (in_it) j_bool("a_folder_now", 1);
-        if (n->is_dir || in_it) {
+        if (n->is_dir) {
             J_ARR("children");
             bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
             J_END_ARR();
@@ -5639,17 +5636,6 @@ static int print_node(void *ctx, const bd_node_info *n)
         bd_list_children(t->cat, n->source_id, n->node_id, tree_key_cb, &ck);
         bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
         keys_free(&ck);
-    } else if (n->state == BD_STATE_DELETED) {
-        /* A folder has the deleted file's name now: its files are listed
-         * under a line of its own (critique 0.26.0, 58). */
-        int64_t in_it = 0;
-        bd_list_children(t->cat, n->source_id, n->node_id, count_node_cb, &in_it);
-        if (in_it) {
-            printf("   %*s%s/  [a folder has this name now]\n", t->depth * 2, "", shown_name(n->name));
-            bd_list_children(t->cat, n->source_id, n->node_id, tree_key_cb, &ck);
-            bd_list_children(t->cat, n->source_id, n->node_id, print_node, &child);
-            keys_free(&ck);
-        }
     }
     return 0;
 }
@@ -7153,9 +7139,9 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         printf("%s kept on drives, %s\n", count_of(del_kept, "deleted file is", "deleted files are"),
                few_of(del_kept, del_short, t.copies, fewer, sizeof(fewer)));
     if (st.left_out_kept)
-        printf("%s by a skip rule (still in %s folder%s) kept on drives, %s\n",
-               count_of(st.left_out_kept, "file left out", "files left out"), st.left_out_kept == 1 ? "its" : "their",
-               st.left_out_kept == 1 ? " is" : "s are", few_of(st.left_out_kept, st.left_out_short, t.copies, fewer, sizeof(fewer)));
+        printf("%s by a skip rule (still in %s) %s kept on drives, %s\n",
+               count_of(st.left_out_kept, "file left out", "files left out"), st.left_out_kept == 1 ? "its folder" : "their folders",
+               st.left_out_kept == 1 ? "is" : "are", few_of(st.left_out_kept, st.left_out_short, t.copies, fewer, sizeof(fewer)));
     if (st.old_versions_kept)
         printf("%s kept on drives, %s\n", count_of(st.old_versions_kept, "older version is", "older versions are"),
                few_of(st.old_versions_kept, st.old_versions_short, t.copies, fewer, sizeof(fewer)));

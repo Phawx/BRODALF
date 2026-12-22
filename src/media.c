@@ -3985,19 +3985,23 @@ static int64_t own_save_ms(bd_catalog *cat, int64_t revision)
  * drive before the open database made its own save of that revision is
  * another copy's too: that much is told without the passphrase (full pass
  * 0.23.0, U99). */
-static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate)
+static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate, int64_t *saved_ms)
 {
+    *saved_ms = dc->written_ms; /* the file's time, unless the copy says */
     /* Two copies of that revision: the records cannot say which is whose. */
     int64_t rec = separate ? 0 : recorded_copy_revision(cat, media_id);
     if (rec > 0 && dc->revision <= rec) return 1;
     sqlite3_stmt *q;
     int own = -2;
     bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS copy_origin(path TEXT PRIMARY KEY, written_ms INTEGER NOT NULL,"
-                 " own INTEGER NOT NULL);");
-    if (sqlite3_prepare_v2(cat->db, "SELECT own FROM temp.copy_origin WHERE path=? AND written_ms=?", -1, &q, NULL) == SQLITE_OK) {
+                 " own INTEGER NOT NULL, saved_ms INTEGER NOT NULL);");
+    if (sqlite3_prepare_v2(cat->db, "SELECT own, saved_ms FROM temp.copy_origin WHERE path=? AND written_ms=?", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 2, dc->written_ms);
-        if (sqlite3_step(q) == SQLITE_ROW) own = sqlite3_column_int(q, 0);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            own = sqlite3_column_int(q, 0);
+            *saved_ms = sqlite3_column_int64(q, 1);
+        }
         sqlite3_finalize(q);
     }
     if (own != -2) return own;
@@ -4013,13 +4017,19 @@ static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_
     } else if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, or unreadable */
     else if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, theirs) == 0) own = 1;
     else own = bd_catalog_own_save(cat, theirs, dc->revision);
+    if (own == 0 && s == BD_OK) {
+        char when[32];
+        if (bd_catalog_copy_meta(cat, dc->path, "saved_ms", when, sizeof(when)) == BD_OK && atoll(when) > 0) *saved_ms = atoll(when);
+        memcpy(cat->err, keep, sizeof(keep));
+    }
     /* Locked: the answer may change once the passphrase is entered. */
     if (own != -3 &&
-        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own) VALUES(?,?,?)", -1, &q, NULL) ==
+        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own, saved_ms) VALUES(?,?,?,?)", -1, &q, NULL) ==
             SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 2, dc->written_ms);
         sqlite3_bind_int(q, 3, own);
+        sqlite3_bind_int64(q, 4, *saved_ms);
         sqlite3_step(q);
         sqlite3_finalize(q);
     }
@@ -4147,14 +4157,16 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
          * from an older drive passes a newer drive's revision after a few
          * saves, and its number no longer tells. */
         if (origin) {
-            int own = newest_copy_origin(cat, media_id, out, out->separate);
+            int64_t saved;
+            int own = newest_copy_origin(cat, media_id, out, out->separate, &saved);
             /* Saved before the open one, under a higher number: another
              * line's, whoever it does not say (saved by 0.14.0 or older). */
-            if (own == -1 && out->newer && out->written_ms > 0 && out->written_ms + 5000 < out->open_saved_ms) own = 0;
+            if (own != 1 && out->newer && saved > 0 && saved + 5000 < out->open_saved_ms) {
+                if (own == -1) own = 0;
+                out->newer = 0;
+            }
             out->other_copy = own == 0;
             out->other_copy_locked = own == -3;
-            /* A number tells which is newer only within one line. */
-            if (own == 0 || own == -3) out->newer = 0;
             high_copy h = {0, NULL, 0, 0};
             if (own == 1 && !out->newer) h = passed_line_copy(cat, media_id);
             if (h.path) {

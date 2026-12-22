@@ -2766,9 +2766,13 @@ bd_status bd_catalog_copies_pick(bd_copy_try *c, int n, const char *secret, int 
         if (c[i].locked) continue;
         if ((s = pick_open(&x, i, &x.base->db, &image)) == BD_OK) ref = i;
         else if (s == BD_ERR_NOMEM) goto done;
-        else pick_bad(&x, i);
+        else {
+            /* One damaged copy ends nothing: the next may wait for the
+             * secret (above), which is no failure either. */
+            pick_bad(&x, i);
+            s = BD_OK;
+        }
     }
-    s = BD_OK;
     for (int pass = 0; ref >= 0; pass++) {
         c[ref].line = 1;
         c[ref].saved_ms = bd_catalog_saved_ms(x.base);

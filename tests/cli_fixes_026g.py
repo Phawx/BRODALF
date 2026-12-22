@@ -3,7 +3,7 @@
 fixes themselves. A full disk at a file's last bytes, left-out names with a
 wildcard, slow scans and backups, a clock that was ahead, what restore
 --changed brings back, files no scan could read, and the drive test. Each
-block is named g1 to g14.
+block is named g1 to g15.
 
 Run as  cli_fixes_026g.py <brodalf-cli-hw> <empty work folder>
         [--fail=<fail_io.so>] [gN ...]
@@ -333,6 +333,24 @@ if want("g14"):
     expect(None, "g14: tree", "tree", db, "--json")
     if time.time() - t > 2:
         bad("g14: tree --json took %.1f s" % (time.time() - t))
+
+# ---- g15: the newest database copy of an encrypted database is damaged --------------------------------------
+if want("g15"):
+    b, db, rs = setup("g15", copies=1)
+    fill(rs["R"], 3)
+    pw = {"BRODALF_PASSPHRASE": "one two three four"}
+    expect(0, "g15: a passphrase", "passphrase", db, env=dict(pw, BRODALF_NEW_PASSPHRASE=pw["BRODALF_PASSPHRASE"]))
+    expect(0, "g15: encrypt the database", "encrypt-database", db, "on", env=pw)
+    expect(0, "g15: back up", "backup", db, "One", "--scan", env=pw)
+    write(os.path.join(rs["R"], "more.txt"), "more")
+    expect(0, "g15: back up again", "backup", db, "One", "--scan", env=pw)
+    held = [os.path.join(x, f) for x, _, fs in os.walk(os.path.join(b, "One")) for f in fs if f.startswith("catalog-r")]
+    newest = max(held)
+    size = os.path.getsize(newest)
+    with open(newest, "wb") as f:
+        f.write(b"\0" * size)
+    expect(0, "g15: an older copy is recovered", "recover", os.path.join(b, "One"), os.path.join(b, "rec.brodalf"), env=pw,
+           err="does not open")
 
 # ---- g6: what restore --changed brings back, and that it is not nothing ------------------------------------
 if want("g6"):

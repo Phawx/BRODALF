@@ -1652,10 +1652,11 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
     sqlite3_stmt *q;
     char label[256] = "", last[4096] = "", was_model[128] = "", was_serial[128] = "", was_vol[64] = "";
     int64_t was_bytes = -1, own_rev = 0, was_total = 0;
+    int disk_known = 0;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT m.label, m.last_root, h.model, h.serial, h.disk_bytes, h.volume_serial,"
-                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id), COALESCE(m.total_bytes,0)"
-                           " FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
+                           " (SELECT revision FROM media_catalog mc WHERE mc.media_id=m.id), COALESCE(m.total_bytes,0),"
+                           " h.media_id IS NOT NULL FROM media m LEFT JOIN media_hardware h ON h.media_id=m.id WHERE m.id=?",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, media_id);
@@ -1668,6 +1669,7 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
         if (sqlite3_column_text(q, 5)) snprintf(was_vol, sizeof(was_vol), "%s", (const char *)sqlite3_column_text(q, 5));
         own_rev = sqlite3_column_int64(q, 6);
         was_total = sqlite3_column_int64(q, 7);
+        disk_known = sqlite3_column_int(q, 8);
     }
     sqlite3_finalize(q);
     bd_drive_hw hw;
@@ -1689,10 +1691,12 @@ int bd_media_setup_again_check(bd_catalog *cat, int64_t media_id, const char *ro
     }
     /* A disk that says nothing to compare, as the empty folder a drive was
      * mounted at does while it is not: on the files' own disk, or a volume
-     * of quite another size (critique 0.26.0, 35). */
+     * of quite another size (critique 0.26.0, 35). Which disk the drive was
+     * on is not known after a power cut in the middle of setting it up
+     * again: that is no other disk. */
     int told = (serial_tells(was_serial) && serial_tells(hw.serial)) || (was_bytes > 0 && hw.disk_bytes > 0);
     char on_root[256];
-    if (!told && root_on_disk(cat, media_id, &hw, on_root, sizeof(on_root))) {
+    if (!told && disk_known && root_on_disk(cat, media_id, &hw, on_root, sizeof(on_root))) {
         snprintf(why, cap, "%s is on the same disk as your files in \"%s\", and \"%s\" was not: the drive itself is most likely "
                            "not mounted there now", root, on_root, label);
         return 2;

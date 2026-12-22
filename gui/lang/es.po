@@ -253,6 +253,14 @@ msgstr "Tamaño"
 msgid "Free"
 msgstr "Libre"
 
+#: gui/main.c:1035
+msgid "the size limit you set"
+msgstr "el límite de tamaño que pusiste"
+
+#: gui/main.c:1036
+msgid "left under the limit"
+msgstr "libre hasta el límite"
+
 #: gui/main.c:1039
 msgid "What is on it"
 msgstr "Qué contiene"
@@ -345,38 +353,37 @@ msgstr "%lld bytes"
 
 #: gui/main.c:1190
 #, c-format
-msgid "%ls for BRODALF's own files there"
-msgstr "%ls para los archivos propios de BRODALF que hay allí"
+msgid "BRODALF needs %ls there for its own files."
+msgstr "BRODALF necesita %ls allí para sus propios archivos."
 
 #: gui/main.c:1193
 #, c-format
-msgid "%ls (as set in Settings), and %ls for BRODALF's own files there"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings), and %ls more there for its own files."
 msgstr ""
-"%ls (según la Configuración) y %ls para los archivos propios de BRODALF que hay allí"
+"BRODALF reserva %ls libres en cada unidad para las copias de su base de datos (Configuración), y %ls más allí para sus propios archivos."
 
 #: gui/main.c:1195
 #, c-format
-msgid "%ls (as set in Settings)"
-msgstr "%ls (según la Configuración)"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings)."
+msgstr ""
+"BRODALF reserva %ls libres en cada unidad para las copias de su base de datos (Configuración)."
 
 #: gui/main.c:1207
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."
-msgstr ""
-"BRODALF reserva allí %ls, y los %ls que quedan no bastan para ninguno de los archivos."
+msgid "%ls The %ls left past that is too little for any of the files."
+msgstr "%ls Los %ls que quedan no bastan para ninguno de los archivos."
 
 #: gui/main.c:1209
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on each drive, and this drive has less free than that."
-msgstr ""
-"BRODALF reserva en cada unidad %ls, y esta unidad tiene menos espacio libre que eso."
+msgid "%ls This drive has less free than that."
+msgstr "%ls Esta unidad tiene menos espacio libre que eso."
 
 #: gui/main.c:1210
 #, c-format
-msgid "BRODALF needs %ls, and this place has less free than that."
-msgstr "BRODALF necesita %ls, y este lugar tiene menos espacio libre que eso."
+msgid "%ls This place has less free than that."
+msgstr "%ls Este lugar tiene menos espacio libre que eso."
 
 #: gui/main.c:1243
 msgid "today"
@@ -6950,7 +6957,7 @@ msgstr "Detalles del lugar adicional"
 msgid ""
 "Description (at least two words, like \"Dropbox folder on the laptop\"):"
 msgstr ""
-"Descripción (al menos dos palabras, como \"Carpeta de Dropbox en el portátil\"):"
+"Descripción (al menos dos palabras, como \"Carpeta de Dropbox del portátil\"):"
 
 #: gui/main.c:11124
 msgid "Where it is (optional):"
@@ -8534,15 +8541,15 @@ msgstr ""
 #: gui/main.c:14296
 #, c-format
 msgid ""
-"Back up to the drive at %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
+"Back up to %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
 msgstr ""
-"¿Hacer ahora la copia de seguridad en la unidad de %ls, o probarla primero? Si tiene menos capacidad de la que indica, la prueba puede sobrescribir los archivos que ya hay en ella."
+"¿Hacer ahora la copia de seguridad en %ls, o probar la unidad primero? Si tiene menos capacidad de la que indica, la prueba puede sobrescribir los archivos que ya hay en ella."
 
 #: gui/main.c:14298
 #, c-format
-msgid "Back up to the drive at %ls now, or test it first?"
+msgid "Back up to %ls now, or test it first?"
 msgstr ""
-"¿Hacer ahora la copia de seguridad en la unidad de %ls, o probarla primero?"
+"¿Hacer ahora la copia de seguridad en %ls, o probar la unidad primero?"
 
 #: gui/main.c:14301
 #, c-format
@@ -8570,11 +8577,11 @@ msgstr ""
 #: gui/main.c:14341
 #, c-format
 msgid ""
-"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n"
+"This drive has %ls free, so nothing will fit on it. %ls\n"
 "\n"
 "Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."
 msgstr ""
-"Esta unidad tiene %ls libres, pero BRODALF reserva %ls libres en cada unidad para su base de datos, así que no cabrá nada en ella.\n"
+"Esta unidad tiene %ls libres, así que no cabrá nada en ella. %ls\n"
 "\n"
 "Haz sitio en la unidad, usa una más grande o reserva menos espacio (Configuración, en Copias de seguridad). Sigue configurada."
 
@@ -10599,6 +10606,13 @@ msgid_plural "%lld copies, last checked %ls"
 msgstr[0] "%lld copia, comprobada por última vez %ls"
 msgstr[1] "%lld copias, comprobadas por última vez %ls"
 
+#: gui/main.c:18160
+#, c-format
+msgid "%lld copy, never checked"
+msgid_plural "%lld copies, never checked"
+msgstr[0] "%lld copia, nunca comprobada"
+msgstr[1] "%lld copias, nunca comprobadas"
+
 #: gui/main.c:18150
 #, c-format
 msgid "extra place, %lld starred file to copy (%ls)"
@@ -11942,7 +11956,7 @@ msgstr "  - encontrada"
 
 #: gui/main.c:21005
 msgid "No backup drives yet"
-msgstr "Aún no hay unidades de copia de seguridad"
+msgstr "Todavía no hay unidades de copia de seguridad"
 
 #: gui/main.c:21007
 msgid "Set up an external or removable drive..."
@@ -12042,7 +12056,7 @@ msgstr "B&uscar un archivo o carpeta"
 
 #: gui/main.c:21045
 msgid "Status of every &drive..."
-msgstr "&Estado de todas las unidades..."
+msgstr "&Estado de cada unidad..."
 
 #: gui/main.c:21046
 msgid "Files at ris&k, and which drive to plug in..."
@@ -14057,9 +14071,9 @@ msgstr ""
 
 #: gui/main.c:25129
 msgid ""
-"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it. Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read."
+"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
 msgstr ""
-"Nadie que encuentre o se lleve las copias cifradas, o un archivo de base de datos cifrado, puede leerlos. No se cifra nada a menos que lo elijas. Guarda bien tu frase de contraseña y tu hoja de recuperación: sin ellas, las copias cifradas no se podrán leer nunca."
+"Guarda bien tu frase de contraseña y tu hoja de recuperación: sin ellas, las copias cifradas no se podrán leer nunca. Nadie que encuentre o se lleve las copias cifradas, o un archivo de base de datos cifrado, puede leerlos. No se cifra nada a menos que lo elijas."
 
 #: gui/main.c:25138
 msgid ""
@@ -14837,8 +14851,8 @@ msgstr "No se encuentra ahora"
 #, c-format
 msgid "%lld starred file to copy"
 msgid_plural "%lld starred files to copy"
-msgstr[0] "%lld archivo destacado por copiar"
-msgstr[1] "%lld archivos destacados por copiar"
+msgstr[0] "%lld archivo por copiar"
+msgstr[1] "%lld archivos por copiar"
 
 #: gui/main.c:26669 gui/main.c:26727
 msgid "Nothing fits"
@@ -14848,8 +14862,8 @@ msgstr "No cabe nada"
 #, c-format
 msgid "%lld starred file over the limit"
 msgid_plural "%lld starred files over the limit"
-msgstr[0] "%lld archivo destacado fuera del límite"
-msgstr[1] "%lld archivos destacados fuera del límite"
+msgstr[0] "%lld archivo fuera del límite"
+msgstr[1] "%lld archivos fuera del límite"
 
 #: gui/main.c:26675 gui/main.c:26754
 msgid "Up to date"
@@ -14861,7 +14875,7 @@ msgstr "Encontrado"
 
 #: gui/main.c:26684
 msgid "Failed the drive test"
-msgstr "No ha superado la prueba de la unidad"
+msgstr "Prueba no superada"
 
 #: gui/main.c:26690
 msgid "Test data to read back"
@@ -14877,7 +14891,7 @@ msgstr "Aviso de salud"
 
 #: gui/main.c:26708
 msgid "Same disk as your files"
-msgstr "Mismo disco que tus archivos"
+msgstr "En tu disco de archivos"
 
 #: gui/main.c:26708
 msgid "Copies do not count"
@@ -14908,7 +14922,7 @@ msgstr "Algunas copias no cuentan"
 
 #: gui/main.c:26751
 msgid "Up to date for what could be read"
-msgstr "Al día con lo que se pudo leer"
+msgstr "Al día en lo legible"
 
 #: gui/main.c:26766
 msgid "Encrypted: what is on it can only be read with the passphrase."
@@ -14931,7 +14945,7 @@ msgstr "Marcada como perdida: sus copias no cuentan."
 #: gui/main.c:26774
 #, c-format
 msgid "Not plugged in. Last seen %ls."
-msgstr "No conectada. Vista por última vez: %ls."
+msgstr "No conectada. Última conexión: %ls."
 
 #: gui/main.c:26782
 #, c-format
@@ -15963,7 +15977,7 @@ msgstr "Prueba de la unidad terminada"
 
 #: gui/main.c:28952
 msgid "Your changes are saved"
-msgstr "Tus cambios se han guardado"
+msgstr "Tus cambios están guardados"
 
 #: gui/main.c:28953
 msgid "Looking for drives stopped"
@@ -17366,7 +17380,7 @@ msgstr "Varias unidades a la vez"
 msgid ""
 "Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive."
 msgstr ""
-"Más rápido con dos o más unidades, pero este PC trabaja más mientras dura, otros programas pueden ir más lentos y la copia de seguridad va al ritmo de la unidad más lenta."
+"Más rápido con dos o más unidades, pero mientras tanto este PC trabaja más, otros programas pueden ir más lentos y la copia de seguridad va al ritmo de la unidad más lenta."
 
 #: gui/brodalf.rc:52
 msgid "Let other programs come first while a job runs"

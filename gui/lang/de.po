@@ -253,6 +253,14 @@ msgstr "Größe"
 msgid "Free"
 msgstr "Frei"
 
+#: gui/main.c:1035
+msgid "the size limit you set"
+msgstr "das von Ihnen festgelegte Größenlimit"
+
+#: gui/main.c:1036
+msgid "left under the limit"
+msgstr "noch frei bis zum Limit"
+
 #: gui/main.c:1039
 msgid "What is on it"
 msgstr "Inhalt"
@@ -344,38 +352,37 @@ msgstr "%lld Bytes"
 
 #: gui/main.c:1190
 #, c-format
-msgid "%ls for BRODALF's own files there"
-msgstr "%ls für BRODALFs eigene Dateien dort"
+msgid "BRODALF needs %ls there for its own files."
+msgstr "BRODALF braucht dort %ls für seine eigenen Dateien."
 
 #: gui/main.c:1193
 #, c-format
-msgid "%ls (as set in Settings), and %ls for BRODALF's own files there"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings), and %ls more there for its own files."
 msgstr ""
-"%ls (wie in den Einstellungen festgelegt) und %ls für BRODALFs eigene Dateien dort"
+"BRODALF hält auf jedem Laufwerk %ls für Kopien seiner Datenbank frei (Einstellungen) und dort weitere %ls für seine eigenen Dateien."
 
 #: gui/main.c:1195
 #, c-format
-msgid "%ls (as set in Settings)"
-msgstr "%ls (wie in den Einstellungen festgelegt)"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings)."
+msgstr ""
+"BRODALF hält auf jedem Laufwerk %ls für Kopien seiner Datenbank frei (Einstellungen)."
 
 #: gui/main.c:1207
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."
-msgstr ""
-"BRODALF hält darauf %ls frei, und die übrigen %ls reichen für keine der Dateien."
+msgid "%ls The %ls left past that is too little for any of the files."
+msgstr "%ls Die übrigen %ls reichen für keine der Dateien."
 
 #: gui/main.c:1209
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on each drive, and this drive has less free than that."
-msgstr ""
-"BRODALF hält auf jedem Laufwerk %ls frei, und dieses Laufwerk hat weniger frei."
+msgid "%ls This drive has less free than that."
+msgstr "%ls So viel ist auf diesem Laufwerk nicht frei."
 
 #: gui/main.c:1210
 #, c-format
-msgid "BRODALF needs %ls, and this place has less free than that."
-msgstr "BRODALF braucht %ls, und dieser Ort hat weniger frei."
+msgid "%ls This place has less free than that."
+msgstr "%ls So viel ist an diesem Ort nicht frei."
 
 #: gui/main.c:1243
 msgid "today"
@@ -8568,21 +8575,21 @@ msgstr ""
 #: gui/main.c:14296
 #, c-format
 msgid ""
-"Back up to the drive at %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
+"Back up to %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
 msgstr ""
-"Jetzt auf das Laufwerk unter %ls sichern oder es zuerst testen? Wenn es weniger fasst, als es angibt, kann der Test die Dateien überschreiben, die schon darauf sind."
+"Jetzt auf %ls sichern oder das Laufwerk zuerst testen? Wenn es weniger fasst, als es angibt, kann der Test die Dateien überschreiben, die schon darauf sind."
 
 #: gui/main.c:14298
 #, c-format
-msgid "Back up to the drive at %ls now, or test it first?"
-msgstr "Jetzt auf das Laufwerk unter %ls sichern oder es zuerst testen?"
+msgid "Back up to %ls now, or test it first?"
+msgstr "Jetzt auf %ls sichern oder das Laufwerk zuerst testen?"
 
 #: gui/main.c:14301
 #, c-format
 msgid ""
 "Some drives say they are bigger than they are and lose what goes past their real size. The test fills the %ls free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive."
 msgstr ""
-"Manche Laufwerke geben sich größer aus, als sie sind, und verlieren, was über ihre echte Größe hinausgeht. Der Test füllt die %ls freien Platz auf dem Laufwerk, abzüglich dessen, was BRODALF dort frei hält, und liest sie zurück, was auf einem großen Laufwerk Stunden dauert."
+"Manche Laufwerke geben sich größer aus, als sie sind, und verlieren, was über ihre echte Größe hinausgeht. Der Test beschreibt den freien Platz auf dem Laufwerk (%ls, abzüglich dessen, was BRODALF dort frei hält) mit Testdaten und liest diese zurück, was auf einem großen Laufwerk Stunden dauert."
 
 #: gui/main.c:14305
 msgid ""
@@ -8603,11 +8610,11 @@ msgstr ""
 #: gui/main.c:14341
 #, c-format
 msgid ""
-"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n"
+"This drive has %ls free, so nothing will fit on it. %ls\n"
 "\n"
 "Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."
 msgstr ""
-"Dieses Laufwerk hat %ls frei, aber BRODALF hält auf jedem Laufwerk %ls für seine Datenbank frei, daher passt nichts darauf.\n"
+"Dieses Laufwerk hat %ls frei, daher passt nichts darauf. %ls\n"
 "\n"
 "Schaffen Sie Platz auf dem Laufwerk, verwenden Sie ein größeres oder halten Sie weniger Platz frei (Einstellungen, unter „Sicherungen“). Es bleibt eingerichtet."
 
@@ -10631,6 +10638,13 @@ msgid_plural "%lld copies, last checked %ls"
 msgstr[0] "%lld Kopie, zuletzt geprüft %ls"
 msgstr[1] "%lld Kopien, zuletzt geprüft %ls"
 
+#: gui/main.c:18160
+#, c-format
+msgid "%lld copy, never checked"
+msgid_plural "%lld copies, never checked"
+msgstr[0] "%lld Kopie, nie geprüft"
+msgstr[1] "%lld Kopien, nie geprüft"
+
 #: gui/main.c:18150
 #, c-format
 msgid "extra place, %lld starred file to copy (%ls)"
@@ -12078,7 +12092,7 @@ msgstr "Datei oder &Ordner suchen"
 
 #: gui/main.c:21045
 msgid "Status of every &drive..."
-msgstr "Stat&us aller Laufwerke..."
+msgstr "Stand aller La&ufwerke..."
 
 #: gui/main.c:21046
 msgid "Files at ris&k, and which drive to plug in..."
@@ -14095,9 +14109,9 @@ msgstr ""
 
 #: gui/main.c:25129
 msgid ""
-"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it. Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read."
+"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
 msgstr ""
-"Verschlüsselte Kopien und eine verschlüsselte Datenbankdatei kann niemand lesen, der sie findet oder mitnimmt. Nichts wird verschlüsselt, wenn Sie es nicht wählen. Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie lassen sich verschlüsselte Kopien nie mehr lesen."
+"Bewahren Sie Ihre Passphrase und Ihr Wiederherstellungsblatt sicher auf: Ohne sie lassen sich verschlüsselte Kopien nie mehr lesen. Verschlüsselte Kopien und eine verschlüsselte Datenbankdatei kann niemand lesen, der sie findet oder mitnimmt. Nichts wird verschlüsselt, wenn Sie es nicht wählen."
 
 #: gui/main.c:25138
 msgid ""
@@ -14852,7 +14866,7 @@ msgstr "%ls um %ls"
 
 #: gui/main.c:26652
 msgid "Broken, now plugged in"
-msgstr "Defekt, jetzt angeschlossen"
+msgstr "Defekt, angeschlossen"
 
 #: gui/main.c:26652
 msgid "Lost, now plugged in"
@@ -14874,8 +14888,8 @@ msgstr "Derzeit nicht gefunden"
 #, c-format
 msgid "%lld starred file to copy"
 msgid_plural "%lld starred files to copy"
-msgstr[0] "%lld Datei mit Stern zu kopieren"
-msgstr[1] "%lld Dateien mit Stern zu kopieren"
+msgstr[0] "%lld Datei zu kopieren"
+msgstr[1] "%lld Dateien zu kopieren"
 
 #: gui/main.c:26669 gui/main.c:26727
 msgid "Nothing fits"
@@ -14885,8 +14899,8 @@ msgstr "Nichts passt"
 #, c-format
 msgid "%lld starred file over the limit"
 msgid_plural "%lld starred files over the limit"
-msgstr[0] "%lld Datei mit Stern über dem Limit"
-msgstr[1] "%lld Dateien mit Stern über dem Limit"
+msgstr[0] "%lld Datei über dem Limit"
+msgstr[1] "%lld Dateien über dem Limit"
 
 #: gui/main.c:26675 gui/main.c:26754
 msgid "Up to date"
@@ -14898,7 +14912,7 @@ msgstr "Gefunden"
 
 #: gui/main.c:26684
 msgid "Failed the drive test"
-msgstr "Laufwerkstest nicht bestanden"
+msgstr "Test nicht bestanden"
 
 #: gui/main.c:26690
 msgid "Test data to read back"
@@ -14914,7 +14928,7 @@ msgstr "Zustandswarnung"
 
 #: gui/main.c:26708
 msgid "Same disk as your files"
-msgstr "Selbe Platte wie Ihre Dateien"
+msgstr "Auf Ihrer Datenplatte"
 
 #: gui/main.c:26708
 msgid "Copies do not count"
@@ -14945,7 +14959,7 @@ msgstr "Einige Kopien zählen nicht"
 
 #: gui/main.c:26751
 msgid "Up to date for what could be read"
-msgstr "Aktuell für das, was gelesen werden konnte"
+msgstr "Aktuell, soweit lesbar"
 
 #: gui/main.c:26766
 msgid "Encrypted: what is on it can only be read with the passphrase."

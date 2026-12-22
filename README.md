@@ -378,6 +378,10 @@ check or restore), with how many files and how much data, the data rate
 and a **Stop** button, then the **file** being copied or read right now,
 then the log. In a low window the log starts closed (**Show the log**
 opens it) and the top area gets smaller: each drive card is one line.
+Lower still, the warnings fold into their "N warnings" line, then the
+drive cards make way (the **Local backups** tab has the drives), and in a
+wide window the full-copy bars move up beside the verdict in their place;
+only in a window that is both narrow and low do the bars fold away too.
 Drag the strip between the tabs and the job to give the log more or less
 room; BRODALF remembers both.
 
@@ -534,6 +538,16 @@ yours, **Back up these changes** in that list goes ahead. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
+"Many" means a quarter or more of the files whose copies on that drive
+were up to date, counted over all your backup roots together and over
+each root on its own, and only once there are at least 50 such files: a
+root of fewer than 50 files never trips it on its own, however many of
+them change. A drive that holds fewer than 50 of your files, such as a
+new one, is counted over every drive instead. A file counts as changed
+when its contents changed (by its checksum, not its date) or it is gone
+from its folder. A smaller change than that is backed up without a
+question, as any other edit is.
+
 A backup never fills a drive to the last byte: it leaves room for the
 database's own copies (512 MB by default; **Settings > Space kept free on
 each drive for the database's copies**), and on top of that for the lists
@@ -668,8 +682,9 @@ drive: **Set it up as a backup drive**, **Not now**, or **Never ask about
 this drive**. Setting it up asks for a name (the disk's own label to start
 with), then makes BRODALF's own folder on it, touches
 nothing else on the disk and backs up to it. For a whole drive it first asks
-whether to test the drive (below): **Test it first** or **Back up without
-testing**. Whether the drive is encrypted
+whether to test the drive (below): **Back up now** (the default; the
+test can be run later from the drive's **More** menu) or **Test it
+first**. Whether the drive is encrypted
 is chosen then and cannot be changed later. **Settings > Ask again about
 the drives you said never to ask about** (shown when there are any) undoes
 **Never ask**.

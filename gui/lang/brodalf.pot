@@ -230,6 +230,14 @@ msgstr ""
 msgid "Free"
 msgstr ""
 
+#: gui/main.c:1035
+msgid "the size limit you set"
+msgstr ""
+
+#: gui/main.c:1036
+msgid "left under the limit"
+msgstr ""
+
 #: gui/main.c:1039
 msgid "What is on it"
 msgstr ""
@@ -307,34 +315,34 @@ msgstr ""
 
 #: gui/main.c:1190
 #, c-format
-msgid "%ls for BRODALF's own files there"
+msgid "BRODALF needs %ls there for its own files."
 msgstr ""
 
 #: gui/main.c:1193
 #, c-format
-msgid "%ls (as set in Settings), and %ls for BRODALF's own files there"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings), and %ls more there for its own files."
 msgstr ""
 
 #: gui/main.c:1195
 #, c-format
-msgid "%ls (as set in Settings)"
+msgid ""
+"BRODALF keeps %ls free on each drive for copies of its database (Settings)."
 msgstr ""
 
 #: gui/main.c:1207
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."
+msgid "%ls The %ls left past that is too little for any of the files."
 msgstr ""
 
 #: gui/main.c:1209
 #, c-format
-msgid ""
-"BRODALF keeps %ls free on each drive, and this drive has less free than that."
+msgid "%ls This drive has less free than that."
 msgstr ""
 
 #: gui/main.c:1210
 #, c-format
-msgid "BRODALF needs %ls, and this place has less free than that."
+msgid "%ls This place has less free than that."
 msgstr ""
 
 #: gui/main.c:1243
@@ -7739,12 +7747,12 @@ msgstr ""
 #: gui/main.c:14296
 #, c-format
 msgid ""
-"Back up to the drive at %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
+"Back up to %ls now, or test it first? If it holds less than it says, the test can overwrite the files already on it."
 msgstr ""
 
 #: gui/main.c:14298
 #, c-format
-msgid "Back up to the drive at %ls now, or test it first?"
+msgid "Back up to %ls now, or test it first?"
 msgstr ""
 
 #: gui/main.c:14301
@@ -7768,7 +7776,7 @@ msgstr ""
 #: gui/main.c:14341
 #, c-format
 msgid ""
-"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n"
+"This drive has %ls free, so nothing will fit on it. %ls\n"
 "\n"
 "Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."
 msgstr ""
@@ -9460,6 +9468,13 @@ msgstr ""
 #, c-format
 msgid "%lld copy, last checked %ls"
 msgid_plural "%lld copies, last checked %ls"
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c:18160
+#, c-format
+msgid "%lld copy, never checked"
+msgid_plural "%lld copies, never checked"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12506,7 +12521,7 @@ msgstr ""
 
 #: gui/main.c:25129
 msgid ""
-"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it. Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read."
+"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is encrypted unless you choose it."
 msgstr ""
 
 #: gui/main.c:25138

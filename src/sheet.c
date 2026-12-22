@@ -37,10 +37,11 @@ static void put_html(FILE *f, const char *s)
 
 static void put_bytes(FILE *f, int64_t b)
 {
-    /* As BRODALF shows sizes everywhere else (UX review D). */
-    char t[32];
-    bd_size_text(b, t, sizeof(t));
-    fputs(t, f);
+    /* As BRODALF shows sizes everywhere else (UX review D), in the window
+     * app's language when it writes the sheet (critique 0.25.0, W27). */
+    char t[64];
+    bd_size_words(b, t, sizeof(t));
+    put_html(f, t);
 }
 
 static void put_time(FILE *f, int64_t ms)
@@ -72,6 +73,7 @@ typedef struct {
     int rows;
     bd_catalog *key_cat; /* set when the sheet holds a new recovery key */
     int key_new;         /* ... one not kept in the database yet: no drive has it */
+    bd_catalog *cat;     /* the database the sheet is for */
 } sheet_ctx;
 
 static int drive_row(void *ctx, const bd_media_info *m)
@@ -123,10 +125,29 @@ static int drive_row(void *ctx, const bd_media_info *m)
         fputs("</i>", f);
     }
     fputs("</td><td>", f);
-    if (m->total_bytes > 0) put_bytes(f, m->total_bytes);
-    else fputs(W("unknown"), f);
+    /* An extra place with a size limit: the limit and the room left under
+     * it, not its whole disk (critique 0.25.0, W27). */
+    bd_place_status ps;
+    int limited = m->secondary && m->limit_bytes > 0 && c->cat &&
+                  bd_place_status_get(c->cat, m->media_id, &ps) == BD_OK && ps.limit_bytes > 0;
+    if (limited) {
+        put_bytes(f, ps.limit_bytes);
+        fputs("<br><small>", f);
+        fputs(W("the size limit you set"), f);
+        fputs("</small>", f);
+    } else if (m->total_bytes > 0)
+        put_bytes(f, m->total_bytes);
+    else
+        fputs(W("unknown"), f);
     fputs("</td><td>", f);
-    if (m->space_ms > 0) {
+    if (limited) {
+        int64_t left = ps.limit_bytes > ps.used_bytes ? ps.limit_bytes - ps.used_bytes : 0;
+        if (m->space_ms > 0 && m->free_bytes < left) left = m->free_bytes;
+        put_bytes(f, left);
+        fputs("<br><small>", f);
+        fputs(W("left under the limit"), f);
+        fputs("</small>", f);
+    } else if (m->space_ms > 0) {
         put_bytes(f, m->free_bytes);
         fputs("<br><small>", f);
         fputs(W("on"), f);
@@ -490,7 +511,7 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
     /* Noted before anything is in it: a write cut short leaves it where a
      * sheet made under another name finds it (U208). */
     sheet_list_add(cat, tmp);
-    sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL, key_new};
+    sheet_ctx c = {f, NULL, NULL, 0, recovery_key && *recovery_key && bd_catalog_has_passphrase(cat) ? cat : NULL, key_new, cat};
     sqlite3_prepare_v2(cat->db,
                        "SELECT s.name, COUNT(*), COALESCE(SUM(v.size),0) FROM copies k"
                        " JOIN versions v ON v.id=k.version_id JOIN nodes n ON n.id=v.node_id JOIN sources s ON s.id=n.source_id"

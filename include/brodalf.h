@@ -2923,6 +2923,12 @@ const char *bd_version(void);
  * keeps both in English. */
 typedef const char *(*bd_words_fn)(const char *one, const char *many, long long n);
 void bd_set_words(bd_words_fn fn, const char *lang);
+/* The sizes on the recovery sheet as that language writes them ("205
+ * Bytes", "1,9 GB"; critique 0.25.0, W27): fn writes n bytes, as UTF-8,
+ * into out. Set with bd_set_words; NULL (the default, and the command
+ * line) keeps bd_size_text. */
+typedef void (*bd_size_words_fn)(int64_t n, char *out, size_t cap);
+void bd_set_size_words(bd_size_words_fn fn);
 
 /* Where the app log goes by default: %LOCALAPPDATA%\BRODALF\brodalf.log on
  * Windows, $XDG_STATE_HOME/brodalf/brodalf.log (or ~/.local/state/...)

@@ -67,6 +67,21 @@ const char *bd_words_lang(void)
     return g_words_lang;
 }
 
+static bd_size_words_fn g_size_words_fn;
+
+void bd_set_size_words(bd_size_words_fn fn)
+{
+    g_size_words_fn = fn;
+}
+
+void bd_size_words(int64_t n, char *out, size_t cap)
+{
+    if (!cap) return;
+    out[0] = 0;
+    if (g_size_words_fn) g_size_words_fn(n, out, cap);
+    if (!out[0]) bd_size_text(n, out, cap);
+}
+
 const char *bd_version(void)
 {
     static char v[64];

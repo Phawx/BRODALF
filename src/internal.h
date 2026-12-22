@@ -103,6 +103,7 @@ struct bd_catalog {
      * needs a check (bd_needs_check) only such a one is replaced or
      * removed. */
     int job_ours;
+    int job_private; /* the catalog file is encrypted: the marker names nothing in plain text (jobcut.c) */
     /* The last failure came from a disk that is full, read-only or refused
      * the write (the errno; 0: some other failure), for
      * bd_catalog_failed_on_disk. */
@@ -512,6 +513,10 @@ int bd_unwrap_key_block(const char *pass, const uint8_t block[BD_KEY_BLOCK], uin
 extern int bd_test_random_fail;
 /* The master key wrapped by the recovery key, when there is one. 0 or -1. */
 int bd_catalog_recovery_block(bd_catalog *cat, uint8_t block[BD_KEY_BLOCK]);
+/* A short text sealed with the master key, in hex (malloc'd), and back
+ * (crypto.c). */
+char *bd_text_seal(bd_catalog *cat, const char *text);
+int bd_text_unseal(bd_catalog *cat, const char *sealed, char *out, size_t cap);
 int bd_unwrap_recovery_block(const char *recovery_key, const uint8_t block[BD_KEY_BLOCK], uint8_t key[32]); /* -1 nomem, -3 wrong */
 void bd_catalog_set_key(bd_catalog *cat, const uint8_t key[32]);
 /* Move an open catalog's database from its working copy in the temp folder

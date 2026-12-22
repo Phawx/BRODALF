@@ -20,7 +20,11 @@
  * one job line for each job, in the order they started; kind is "backup",
  * "restore", "check", "read back", "compress", "uncompress" or "drive
  * test"; drive id and name are empty for a job without a drive (a
- * restore), detail is where a restore writes, else empty. In each field a
+ * restore), detail is where a restore writes, else empty. Beside an
+ * encrypted catalog file nothing readable is written: the drive's name is
+ * left empty (its ID finds it once the catalog is open), and the folder is
+ * "sealed:" and the text sealed with the master key (critique 0.26.0, 75).
+ * In each field a
  * backslash, tab, line feed and carriage return are written \\, \t, \n and
  * \r. A reader takes the job lines it can read and leaves out other lines,
  * and fields after the sixth, so later formats can add some. A marker that
@@ -98,7 +102,9 @@ static void put_field(text *t, const char *s)
     }
 }
 
-static void put_job(text *t, const bd_job_cut *j)
+#define SEALED "sealed:"
+
+static void put_job(text *t, bd_catalog *cat, const bd_job_cut *j)
 {
     char when[32];
     snprintf(when, sizeof(when), "%lld", (long long)j->started_ms);
@@ -106,8 +112,15 @@ static void put_job(text *t, const bd_job_cut *j)
     put_field(t, when);
     put_field(t, j->kind);
     put_field(t, j->media_uuid);
-    put_field(t, j->media_label);
-    put_field(t, j->detail);
+    put_field(t, cat->job_private ? "" : j->media_label);
+    if (cat->job_private && strcmp(j->kind, "restore") == 0 && j->detail[0]) {
+        char *b = bd_text_seal(cat, j->detail), *v = b ? bd_sprintf(SEALED "%s", b) : NULL;
+        put_field(t, v ? v : "");
+        free(v);
+        free(b);
+    } else {
+        put_field(t, j->detail);
+    }
     put(t, "\n", 1);
 }
 
@@ -117,14 +130,15 @@ static char *marker_text(bd_catalog *cat, size_t *len)
 {
     text t = {NULL, 0, 0, 0};
     char head[64];
+    if (cat->db) cat->job_private = bd_catalog_file_encrypted(cat);
     snprintf(head, sizeof(head), MARKER_HEAD "%d\n", MARKER_FORMAT);
     puts_t(&t, head);
     puts_t(&t, "catalog");
     put_field(&t, cat->uuid);
     put(&t, "\n", 1);
-    for (size_t i = 0; i < cat->n_jobs_cut; i++) put_job(&t, &cat->jobs_cut[i]);
-    for (size_t i = 0; i < cat->n_jobs_ended; i++) put_job(&t, &cat->jobs_ended[i].job);
-    for (size_t i = 0; i < cat->n_jobs_running; i++) put_job(&t, &cat->jobs_running[i].job);
+    for (size_t i = 0; i < cat->n_jobs_cut; i++) put_job(&t, cat, &cat->jobs_cut[i]);
+    for (size_t i = 0; i < cat->n_jobs_ended; i++) put_job(&t, cat, &cat->jobs_ended[i].job);
+    for (size_t i = 0; i < cat->n_jobs_running; i++) put_job(&t, cat, &cat->jobs_running[i].job);
     if (t.failed) {
         free(t.s);
         return NULL;
@@ -359,6 +373,16 @@ void bd_jobs_close(bd_catalog *cat)
     jobs_unlock(cat);
 }
 
+/* The drive's name now, for a marker that leaves it out. */
+static void label_by_id(bd_catalog *cat, int64_t media_id, char *out, size_t cap)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT label FROM media WHERE id=?", -1, &q, NULL) != SQLITE_OK) return;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0)) snprintf(out, cap, "%s", (const char *)sqlite3_column_text(q, 0));
+    sqlite3_finalize(q);
+}
+
 void bd_jobs_read(bd_catalog *cat)
 {
     if (!cat || !cat->job_path) return;
@@ -397,11 +421,15 @@ void bd_jobs_read(bd_catalog *cat)
             get_field(&q, eol, j.kind, sizeof(j.kind));
             get_field(&q, eol, j.media_uuid, sizeof(j.media_uuid));
             get_field(&q, eol, j.media_label, sizeof(j.media_label));
-            get_field(&q, eol, j.detail, sizeof(j.detail));
+            char wide[2 * sizeof(j.detail) + 128];
+            get_field(&q, eol, wide, sizeof(wide));
+            if (strncmp(wide, SEALED, strlen(SEALED)) == 0) bd_text_unseal(cat, wide + strlen(SEALED), j.detail, sizeof(j.detail));
+            else snprintf(j.detail, sizeof(j.detail), "%.*s", (int)sizeof(j.detail) - 1, wide);
             j.started_ms = strtoll(when, NULL, 10);
             /* The drive by its ID, which a name shared or changed since
              * does not mislead. */
             if (j.media_uuid[0]) j.media_id = bd_media_id_for_uuid(cat, j.media_uuid);
+            if (j.media_id && !j.media_label[0]) label_by_id(cat, j.media_id, j.media_label, sizeof(j.media_label));
             bd_job_cut *more = j.kind[0] ? realloc(found, (nfound + 1) * sizeof(*more)) : NULL;
             if (more) {
                 found = more;

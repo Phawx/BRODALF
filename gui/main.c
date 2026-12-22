@@ -6641,6 +6641,16 @@ static DWORD WINAPI worker(LPVOID arg)
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
+        /* Those found damaged or missing before and not read now stand
+         * (critique 0.26.0, 33). */
+        if (s == BD_OK) {
+            bd_media_status ms;
+            memset(&ms, 0, sizeof(ms));
+            int64_t still = bd_media_status_get(g_cat, j->media_id, &ms) == BD_OK ? ms.copies_bad - cs.bad - cs.missing : 0;
+            if (still > 0)
+                say(j, TN(still, L" %lld copy found damaged or missing before still is.", L" %lld copies found damaged or missing before still are."),
+                    (long long)still);
+        }
         j->n_problems = j->n_tell = cs.bad + cs.missing;
         break;
     }
@@ -14024,6 +14034,11 @@ static int away_names_cb(void *ctx, const bd_media_info *m)
  * copies on the drives plugged in now take it, and the log says how many,
  * and which drives and places get it only at their next backup, when any
  * (full pass 0.23.0, U85, U172). had_key: a recovery key was there before. */
+static int away_earlier_cb(void *ctx, const bd_media_info *m)
+{
+    return bd_media_opens_with_earlier(g_cat, m->media_id, 0) ? away_names_cb(ctx, m) : 0;
+}
+
 static void db_copies_take_new(int pass, int had_key)
 {
     int failed = 0, places = 0, done = copy_db_to_plugged(&failed, &places);
@@ -14045,6 +14060,27 @@ static void db_copies_take_new(int pass, int had_key)
                               L"A copy of the database could not be put on %d drives plugged in now; the log above says why."),
                  failed);
         log_append(msg);
+    }
+    /* Those whose copy opens only with an earlier passphrase, with a new
+     * passphrase or since one before: kept until their next backup, that
+     * one is the only way in (critique 0.26.0, 23). */
+    away_names old = {{NULL, 0, 0}, 0};
+    bd_list_media(g_cat, away_earlier_cb, &old);
+    if (old.n) {
+        const wchar_t *fmt = TN(old.n, L"The copy of the database on %ls opens only with the earlier passphrase until its next backup. "
+                                       L"Keep both passphrases until then: if this PC were lost, the new one would not open that drive.",
+                                L"The copies of the database on %ls open only with the earlier passphrase until their next backup. "
+                                L"Keep both passphrases until then: if this PC were lost, the new one would not open those drives.");
+        size_t n = wcslen(fmt) + (old.t.p ? wcslen(old.t.p) : 0) + 16;
+        wchar_t *line = malloc(n * sizeof(wchar_t));
+        if (line) {
+            swprintf(line, n, fmt, old.t.p ? old.t.p : L"");
+            line[n - 1] = 0;
+            log_append(line);
+            MessageBoxW(g_main, line, APP_NAME, MB_ICONWARNING);
+            free(line);
+        }
+        free(old.t.p);
     }
     away_names a = {{NULL, 0, 0}, 0};
     bd_list_media(g_cat, away_names_cb, &a);
@@ -16483,6 +16519,16 @@ static void settings_command(int cmd)
     } else if (cmd == ID_MENU_ENCRYPT_CATALOG) {
         int on = !bd_catalog_file_encrypted(g_cat);
         if (on && !unlock_ui(T(L"Enter the passphrase to encrypt the database file."))) return;
+        /* An encrypted database keeps its recovery key; a plain file never
+         * holds it, so it goes, which is said first (critique 0.26.0, 71). */
+        if (!on && bd_catalog_has_kept_recovery_key(g_cat) &&
+            ask_verbs(g_main,
+                      T(L"Stop encrypting the database file?\n\nWhile its file is encrypted, the database keeps your recovery key, so the "
+                        L"recovery sheet can be printed again. A file that is not encrypted never holds it, so the key goes from the "
+                        L"database. It still works: keep the sheet it is on. If you have no sheet, press Cancel and save one first: "
+                        L"Encryption > Save the recovery sheet to print..."),
+                      MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Stop encrypting it"), T(L"Cancel")) != IDYES)
+            return;
         /* All or nothing: saved now, or taken back whole (the keys as they
          * were just before). */
         bd_keys_snapshot *snap = bd_catalog_keys_snapshot(g_cat);
@@ -33792,7 +33838,19 @@ static int recover_copy(const char *path, int exact)
             else swprintf(dest, MAX_PATH * 2, L"%ls", T(L"My backups (recovered).brodalf"));
         }
     }
-    if (!save_dialog(dest, MAX_PATH * 2, T(L"Choose where to keep your database on this PC"))) return 0;
+    for (;;) {
+        if (!save_dialog(dest, MAX_PATH * 2, T(L"Choose where to keep your database on this PC"))) return 0;
+        /* Among a drive's database copies the next recovery would take it
+         * for one of them (critique 0.25.0, 40). */
+        char *to = narrow(dest);
+        int among = to && bd_path_leads_to_drive_copy(to);
+        free(to);
+        if (!among) break;
+        MessageBoxW(g_main,
+                    T(L"That folder is on a backup drive, among its copies of the database, or the name is that of one, so the next recovery "
+                      L"would take the new database for a copy. Choose a folder on this PC."),
+                    APP_NAME, MB_ICONWARNING);
+    }
     rev_paths rp;
     memset(&rp, 0, sizeof(rp));
     char *folder = copy_folder(path);

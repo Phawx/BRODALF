@@ -770,11 +770,13 @@ static bd_status write_sheet(bd_catalog *cat, const char *path, const char *reco
 
 bd_status bd_write_recovery_sheet(bd_catalog *cat, const char *path, const char *recovery_key)
 {
+    if (!path || !*path) return bd_fail(cat, BD_ERR_INVALID, "give the recovery sheet a file name");
     return write_sheet(cat, path, recovery_key, 0, NULL);
 }
 
 bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE])
 {
+    if (!path || !*path) return bd_fail(cat, BD_ERR_INVALID, "give the recovery sheet a file name");
     /* Written down first, and the sheet in its place on the disk
      * (write_sheet): a key kept before its sheet is there would replace the
      * old one with a key that no sheet holds, when the sheet then cannot be
@@ -790,6 +792,7 @@ bd_status bd_catalog_new_recovery_sheet(bd_catalog *cat, const char *path, char 
 bd_status bd_catalog_new_recovery_sheet_staged(bd_catalog *cat, const char *path, char out[BD_RECOVERY_KEY_SIZE],
                                                char **staged)
 {
+    if (!path || !*path) return bd_fail(cat, BD_ERR_INVALID, "give the recovery sheet a file name");
     *staged = NULL;
     bd_status s = bd_catalog_new_recovery_key(cat, out);
     if (s == BD_OK) s = write_sheet(cat, path, out, 1, staged);

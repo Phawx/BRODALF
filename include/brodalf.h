@@ -224,6 +224,9 @@ bd_status bd_catalog_check_sound(bd_catalog *cat);
  * BRODALF/<catalog id> folder. Opening it would save over it, so it is
  * recovered instead (bd_catalog_recover). */
 int bd_path_is_drive_copy(const char *path);
+/* The same of where path leads, through a link to a folder too (critique
+ * 0.25.0, 40): a new file is not put there. */
+int bd_path_leads_to_drive_copy(const char *path);
 
 /* 1 if the file at path is an encrypted catalog (needs a passphrase).
  * When there is no file at path but "<path>.saving" is there (a save that
@@ -1691,6 +1694,11 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
  * gets a copy with the new one at its next backup, or from
  * bd_catalog_copy_to_media. */
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery);
+/* 1 when that copy is encrypted and opens only with the passphrase (or, of
+ * the two keys, the recovery key) the database had before: it cannot be
+ * recovered from with the one of now until its next backup (critique
+ * 0.26.0, 23). */
+int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery);
 
 /* What BRODALF's own files take on a drive or an extra place, beside the
  * copies of your files: every copy of the database put there (one more at

@@ -940,6 +940,44 @@ void bd_wipe(void *p, size_t n)
     crypto_wipe(p, n);
 }
 
+/* A short text sealed with the master key, for a file beside an encrypted
+ * catalog (jobcut.c): nonce(24) mac(16) and the text, in hex; malloc'd.
+ * NULL without the key. */
+#define TEXT_AD "BRODALF sealed text v1"
+
+char *bd_text_seal(bd_catalog *cat, const char *text)
+{
+    size_t n = strlen(text);
+    uint8_t *b = cat->have_key ? malloc(40 + n + 1) : NULL;
+    char *out = b ? malloc((40 + n) * 2 + 1) : NULL;
+    if (!out || random_bytes(b, 24) != 0) {
+        free(b);
+        free(out);
+        return NULL;
+    }
+    crypto_aead_lock(b + 40, b + 24, cat->key, b, (const uint8_t *)TEXT_AD, strlen(TEXT_AD), (const uint8_t *)text, n);
+    to_hex(b, 40 + n, out);
+    free(b);
+    return out;
+}
+
+/* The text back, into out (cut to cap). 0, or -1. */
+int bd_text_unseal(bd_catalog *cat, const char *sealed, char *out, size_t cap)
+{
+    size_t n = strlen(sealed) / 2;
+    if (cap) out[0] = '\0';
+    if (!cat->have_key || n < 40) return -1;
+    uint8_t *b = malloc(n), *t = malloc(n);
+    int rc = b && t && from_hex(sealed, b, n) == 0 &&
+                     crypto_aead_unlock(t, b + 24, cat->key, b, (const uint8_t *)TEXT_AD, strlen(TEXT_AD), b + 40, n - 40) == 0
+                 ? 0 : -1;
+    if (rc == 0) snprintf(out, cap, "%.*s", (int)(n - 40), (const char *)t);
+    if (t) crypto_wipe(t, n);
+    free(b);
+    free(t);
+    return rc;
+}
+
 /* ---- Recovery key -------------------------------------------------------- *
  * A second way to unlock: 30 random characters from an alphabet with no
  * look-alikes (150 bits), shown once for the recovery sheet. The master key

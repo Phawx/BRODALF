@@ -3214,6 +3214,9 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         }
         sqlite3_finalize(t);
     }
+    /* Nothing was due: nothing is read, so no check is recorded, and what
+     * the last one found stands (critique 0.26.0, 33). */
+    if (mode != CHECK_EVERY && !total_files) goto done;
     const char *what = mode == CHECK_EVERY ? "check" : "read-back";
     bd_progress_begin(cat, mode == CHECK_EVERY ? "check" : "verify", total_files, total_bytes);
     int64_t job = bd_job_start(cat, mode == CHECK_EVERY ? "check" : "read back", media_id);
@@ -3884,6 +3887,13 @@ int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
     int64_t rev = known_copy_revision(cat, media_id);
     if (rev <= 0) return -1;
     return rev >= since;
+}
+
+int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
+{
+    /* A copy that is not encrypted opens without either. */
+    if (!bd_catalog_file_encrypted(cat) && !bd_media_encrypted(cat, media_id)) return 0;
+    return bd_media_copy_has_key(cat, media_id, recovery) == 0;
 }
 
 /* Drives whose last copy of the database this session went on without

@@ -812,6 +812,33 @@ int bd_path_is_drive_copy(const char *path)
     return 0;
 }
 
+int bd_path_leads_to_drive_copy(const char *path)
+{
+    if (bd_path_is_drive_copy(path)) return 1;
+    char *full = path ? bd_full_path(path) : NULL;
+    if (!full) return 0;
+    int hit = bd_path_is_drive_copy(full);
+    /* The nearest folder on the way that is there, by its real name. */
+    char *cut = bd_strdup(full);
+    size_t n = cut ? strlen(cut) : 0;
+    while (!hit && n > 0) {
+        char *real = bd_real_path(cut);
+        if (real) {
+            char *to = bd_sprintf("%s%s%s", real, full[n] && !is_sep(full[n]) ? "/" : "", full + n);
+            hit = to && bd_path_is_drive_copy(to);
+            free(to);
+            free(real);
+            break;
+        }
+        while (n > 0 && !is_sep(cut[n - 1])) n--;
+        while (n > 0 && is_sep(cut[n - 1])) n--;
+        cut[n] = '\0';
+    }
+    free(cut);
+    free(full);
+    return hit;
+}
+
 bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *ctx)
 {
     bd_stat_t st;

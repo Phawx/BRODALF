@@ -481,6 +481,235 @@ if want("20"):
     if (json_of(o) or {}).get("later_files_may_be_in") != folder:
         bad("20: restore --json lacks later_files_may_be_in\n" + o)
 
+# ---- 23: after a passphrase change each drive that still needs the earlier
+# one is named, by passphrase, by recovery-key and in --json.
+if want("23"):
+    b, r, db, ds = setup("f23", ("Offen",))
+    expect(0, "23: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    for n in ("Desk", "Tresor", "Dritte"):
+        ds[n] = os.path.join(b, n)
+        os.makedirs(ds[n])
+        disk(ds[n], "f23" + n)
+        expect(0, "23: drive", "drive", db, ds[n], n, "--encrypt", env=pw(P1))
+    expect(0, "23: back up", "backup", db, "Desk", "Tresor", "Dritte", "Offen", "--scan", env=pw(P1))
+    for n in ("Tresor", "Dritte", "Offen"):
+        unplug(ds[n])
+    o, e = expect(0, "23: change it", "passphrase", db, env=pw(P1, P2),
+                  any_=["only with the earlier passphrase", "Keep both passphrases"])
+    line = [l for l in (o + e).splitlines() if "only with the earlier passphrase" in l]
+    for n, there in (("Tresor", True), ("Dritte", True), ("Desk", False), ("Offen", False)):
+        if ('"%s"' % n in line[0]) != there:
+            bad("23: passphrase: %s %s named\n%s" % (n, "is not" if there else "is", line[0]))
+    o, e = expect(0, "23: recovery-key", "recovery-key", db, env=pw(P2),
+                  any_=['"Tresor"', "only with the earlier passphrase", "Keep both passphrases"])
+    o, _ = expect(0, "23: recovery-key --json", "recovery-key", db, "--yes", "--json", env=pw(P2))
+    if sorted(d["drive"] for d in (json_of(o) or {}).get("drives_open_with_earlier_passphrase", [])) != ["Dritte", "Tresor"]:
+        bad("23: --json does not name the drives\n" + o)
+    for n in ("Tresor", "Dritte", "Offen"):
+        plug(ds[n])
+    # As said: Tresor opens with the earlier one only, until its next backup.
+    rec = os.path.join(b, "rec.brodalf")
+    expect(1, "23: Tresor with the new one", "recover", ds["Tresor"], rec, env=pw(P2))
+    expect(0, "23: Tresor with the earlier one", "recover", ds["Tresor"], rec, env=pw(P1))
+    expect(0, "23: back up", "backup", db, "Tresor", "Dritte", "--scan", env=pw(P2))
+    expect(0, "23: none left", "recovery-key", db, "--yes", env=pw(P2), no_any="only with the earlier passphrase")
+
+# ---- 33: a verify that reads nothing records no check, and one on a drive
+# with known damaged copies exits 2.
+if want("33"):
+    b, r, db, ds = setup("f33", ("D",))
+    expect(0, "33: back up", "backup", db, "D", "--scan")
+    copy = glob.glob(os.path.join(ds["D"], "BRODALF", "*", "R", "f000.txt"))[0]
+    with open(copy, "r+b") as f:
+        f.write(b"XX")
+    expect(2, "33: check", "check", db, "D")
+    o1, _ = expect(None, "33: status", "status", db, out="found damaged or missing copies")
+    for extra in ((), ("--unread",)):
+        o, _ = expect(2, "33: verify with nothing due", "verify", db, "D", *extra, out=["nothing was read", "1 copy found damaged"])
+        expect(None, "33: status after", "status", db, out="found damaged or missing copies", no_out="nothing wrong found")
+    o, _ = expect(2, "33: verify --json", "verify", db, "D", "--json")
+    if (json_of(o) or {}).get("damaged_before") != 1 or (json_of(o) or {}).get("read_back") != 0:
+        bad("33: --json\n" + o)
+    b, r, db, ds = setup("f33b", ("D",))
+    expect(0, "33: back up", "backup", db, "D", "--scan")
+    expect(0, "33: read back", "verify", db, "D", "--unread")
+    o1, _ = expect(None, "33: status", "status", db)
+    expect(0, "33: nothing due, nothing wrong", "verify", db, "D", out="nothing was read")
+
+# ---- 70: an empty file name for the sheet changes nothing.
+if want("70"):
+    b, r, db, _ = setup("f70")
+    expect(0, "70: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    o, _ = expect(0, "70: a key", "recovery-key", db, env=pw(P1))
+    key = re.search(r"([0-9A-Z]{5}(-[0-9A-Z]{5}){5})", o).group(1)
+    for args in (("recovery-key", db, "--yes", "--sheet", ""), ("sheet", db, ""), ("export", db, "")):
+        expect(1, "70: %s with an empty name" % args[0], *args, env=pw(P1), err="file name", no_any=["error report", "wrote the"])
+    expect(0, "70: the key still works", "passphrase", db, "--recovery-key",
+           env={"BRODALF_RECOVERY_KEY": key, "BRODALF_NEW_PASSPHRASE": P2})
+    if glob.glob(os.path.join(WORK, "*brodalf-tmp*")) or glob.glob(os.path.join(WORK, ".brodalf-tmp*")):
+        bad("70: a sheet is left in a temp file")
+
+# ---- 71: encrypt-database off says that the kept recovery key goes.
+if want("71"):
+    b, r, db, _ = setup("f71")
+    expect(0, "71: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    expect(0, "71: on", "encrypt-database", db, "on", env=pw(P1))
+    expect(0, "71: off, no key kept", "encrypt-database", db, "off", env=pw(P1), no_any="kept its recovery key")
+    expect(0, "71: on", "encrypt-database", db, "on", env=pw(P1))
+    expect(0, "71: a key", "recovery-key", db, env=pw(P1))
+    o, e = expect(0, "71: off", "encrypt-database", db, "off", env=pw(P1), any_=["kept its recovery key", "make a new one"])
+    expect(0, "71: on", "encrypt-database", db, "on", env=pw(P1))
+    expect(0, "71: a key", "recovery-key", db, "--yes", env=pw(P1))
+    o, _ = expect(0, "71: off --json", "encrypt-database", db, "off", "--json", env=pw(P1))
+    if (json_of(o) or {}).get("recovery_key_no_longer_kept") is not True:
+        bad("71: --json\n" + o)
+
+# ---- 72: printed commands quote a folder with a space.
+if want("72"):
+    b = os.path.join(WORK, "f 72")
+    os.makedirs(b)
+    db, d, r = os.path.join(b, "mein db.brodalf"), os.path.join(b, "dr 3"), os.path.join(b, "R R")
+    os.makedirs(d)
+    disk(d, "f72")
+    disk(r, "f72R")
+    fill(r, 3)
+    expect(0, "72: new", "new", db)
+    o, _ = expect(0, "72: roots", "roots", db)
+    words = hint_after(o, "brodalf-cli add ")
+    if not words or words[2] != db:
+        bad("72: roots: %r" % o)
+    expect(0, "72: add", "add", db, r)
+    expect(0, "72: drive", "drive", db, d, "D 3")
+    expect(0, "72: back up", "backup", db, "D 3", "--scan")
+    o, _ = expect(0, "72: sheet", "sheet", db, os.path.join(b, "s.html"))
+    words = hint_after(o, "brodalf-cli recovery-key ")
+    if not words or words[2] != db:
+        bad("72: sheet: %r" % o)
+    rec = os.path.join(b, "rec db.brodalf")
+    o, e = expect(0, "72: recover", "recover", d, rec)
+    words = hint_after(o + e, "brodalf-cli check ")
+    if not words or words[2:] != [rec, "D 3"]:
+        bad("72: recover's check command: %r" % words)
+    else:
+        run_hint("72: check", words)
+    # The recovered line goes on; the drive's copies then are another line's for the first database.
+    write(os.path.join(r, "n.txt"), "n")
+    expect(0, "72: back up the recovered one", "backup", rec, "D 3", "--scan")
+    o, e = expect(None, "72: the first database", "preview", db, "D 3")
+    words = hint_after(o + e, "brodalf-cli recover ")
+    if not words or words[2] != d:
+        bad("72: the newer copy's command: %r\n%s" % (words, o + e))
+
+# ---- 73: a set-up that fails suggests no recovery key.
+if want("73"):
+    b, r, db, _ = setup("f73")
+    new = {"BRODALF_NEW_PASSPHRASE": P1}
+    f = os.path.join(b, "F")
+    os.makedirs(f)
+    disk(f, "f73")
+    for args in (("drive", db, os.path.join(b, "nodir"), "Foo", "--encrypt"), ("drive", db, f, "a\"b", "--encrypt"),
+                 ("place", db, os.path.join(b, "nodir"), "Foo", "--encrypt"), ("place", db, f, "a\"b", "--encrypt"),
+                 ("encrypt-folder", db, "R", "no such folder")):
+        expect(1, "73: " + " ".join(args[2:]), *args, env=new, no_any="recovery-key")
+    expect(0, "73: one that works", "drive", db, f, "Foo", "--encrypt", env=new, any_="recovery-key")
+
+# ---- 74: help and refusals name what the commands take.
+if want("74"):
+    b, r, db, _ = setup("f74")
+    expect(1, "74: --verison", "--verison", err="did you mean --version")
+    expect(0, "74: help of two commands", "help", "scan", "backup", out=["  scan ", "  backup "])
+    expect(1, "74: help of a command there is not", "help", "scan", "bakcup", err="did you mean")
+    expect(0, "74: sheet --help", "sheet", "--help", no_out="go ahead without asking", out="--recovery-key")
+    expect(1, "74: roots --bad", "roots", db, "--bad", err="--recovery-key")
+    expect(1, "74: the name typed", "encrypt-database", db, "--id", "3", err="encrypt-database does not take", no_err="encrypt-catalog")
+    expect(0, "74: no folder set", "encrypted-folders", db, out="no folder is set to be encrypted", no_out="Set to be encrypted:")
+    expect(0, "74: nothing starred", "stars", db, out="nothing is starred")
+
+# ---- 75: the marker of a job cut short names nothing in plain text beside an
+# encrypted database, and the job is still told in full.
+if want("75") and KILL:
+    b, r, db, ds = setup("f75", ("Geheimname",))
+    expect(0, "75: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    expect(0, "75: encrypt", "encrypt-database", db, "on", env=pw(P1))
+    expect(0, "75: scan", "scan", db, env=pw(P1))
+
+    def killed(tail, *args):
+        rc, o, e = run(*args, env=dict(pw(P1), LD_PRELOAD=KILL, KILL_AT_RENAME=tail))
+        if rc not in (137, -9):
+            bad("75: killed %s: exit %d\n%s%s" % (args[0], rc, o, e))
+        with open(db + ".job", encoding="utf-8") as f:
+            return f.read()
+    marker = killed("f002.txt", "backup", db, "Geheimname")
+    if "Geheimname" in marker or "\tbackup\t" not in marker:
+        bad("75: the marker of a backup: " + marker)
+    expect(None, "75: told", "status", db, env=pw(P1), any_='"Geheimname"')
+    expect(0, "75: backed up", "backup", db, "Geheimname", env=pw(P1))
+    out = os.path.join(b, "wohin damit")
+    marker = killed("f002.txt", "restore", db, out)
+    if "wohin" in marker or "\trestore\t" not in marker or "sealed:" not in marker:
+        bad("75: the marker of a restore: " + marker)
+    expect(None, "75: told", "status", db, env=pw(P1), any_=out)
+
+# ---- 40 of 0.25.0: through a link, a new database does not go among a
+# drive's copies.
+if want("40o"):
+    b, r, db, ds = setup("f40", ("D",))
+    expect(0, "40o: back up", "backup", db, "D", "--scan")
+    copies_in = os.path.dirname(copies(ds["D"])[-1])
+    link = os.path.join(b, "link")
+    os.symlink(copies_in, link)
+    top = os.path.join(b, "top")
+    os.symlink(ds["D"], top)
+    for dest in (os.path.join(link, "x.brodalf"), os.path.join(link, "sub", "x.brodalf"),
+                 os.path.join(top, "BRODALF", os.path.basename(copies_in), "x.brodalf")):
+        expect(1, "40o: recover to " + dest, "recover", ds["D"], dest, err="among the database copies")
+        expect(1, "40o: new " + dest, "new", dest, r)
+        if glob.glob(os.path.join(copies_in, "x*")) or os.path.exists(os.path.join(copies_in, "sub")):
+            bad("40o: something was made in the drive's folder")
+    expect(1, "40o: open a copy through a link", "scan", os.path.join(link, os.path.basename(copies(ds["D"])[-1])),
+           err="copy of a database on a backup drive")
+
+# ---- 54 of 0.25.0: a place below a file, and an empty folder among several.
+if want("54o"):
+    b, r, db, ds = setup("f54", ("D",))
+    expect(0, "54o: back up", "backup", db, "D", "--scan")
+    write(os.path.join(b, "file"), "a file")
+    _, e = expect(1, "54o: below a file", "recover", ds["D"], os.path.join(b, "file", "x.brodalf"), no_any="error report")
+    if e.count("cannot write the recovered database") != 1:
+        bad("54o: said %d times\n%s" % (e.count("cannot write the recovered database"), e))
+    empty = os.path.join(b, "leer")
+    os.makedirs(empty)
+    expect(0, "54o: an empty folder among several", "recover", ds["D"], empty, os.path.join(b, "rec.brodalf"),
+           any_="no copy of a database there")
+
+# ---- 55 of 0.25.0: --recovery-key is named wherever something waits for the
+# passphrase and only BRODALF_RECOVERY_KEY is set.
+if want("55o"):
+    b, r, db, ds = setup("f55", ("Plain",))
+    expect(0, "55o: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": P1})
+    o, _ = expect(0, "55o: key", "recovery-key", db, env=pw(P1))
+    key = re.search(r"([0-9A-Z]{5}(-[0-9A-Z]{5}){5})", o).group(1)
+    write(os.path.join(r, "geheim", "g.txt"), "g")
+    expect(0, "55o: encrypt a folder", "scan", db)
+    expect(0, "55o: encrypt a folder", "encrypt-folder", db, "R", "geheim", env=pw(P1))
+    d = os.path.join(b, "Enc")
+    os.makedirs(d)
+    disk(d, "f55E")
+    expect(0, "55o: drive", "drive", db, d, "Enc", "--encrypt", env=pw(P1))
+    K = {"BRODALF_RECOVERY_KEY": key}
+    hint = "used only with --recovery-key"
+    expect(2, "55o: backup, encrypted drive", "backup", db, "Enc", "--scan", env=K, any_=hint)
+    expect(None, "55o: backup, both", "backup", db, "Enc", "Plain", env=K, any_=hint)
+    expect(None, "55o: backup, files waiting", "backup", db, "Plain", env=K, any_=hint)
+    expect(None, "55o: preview", "preview", db, "Plain", env=K, any_=hint)
+    expect(0, "55o: backup with the key", "backup", db, "Enc", "Plain", "--recovery-key", env=K, no_any=hint)
+    expect(None, "55o: check, copies not read", "check", db, "Plain", env=K, any_=hint)
+    expect(None, "55o: verify", "verify", db, "Plain", "--days", "1", "--unread", env=K, no_any="error")
+    unplug(ds["Plain"])
+    expect(None, "55o: restore", "restore", db, os.path.join(b, "o"), env=K, any_=hint)
+    expect(None, "55o: restore-version", "restore-version", db, "R", "geheim/g.txt", "1", os.path.join(b, "o2"), env=K, any_=hint)
+    expect(0, "55o: restore with it", "restore", db, os.path.join(b, "o3"), "--recovery-key", env=K, no_any=hint)
+
 if failures:
     print("\n%d failure(s)" % len(failures))
     sys.exit(1)

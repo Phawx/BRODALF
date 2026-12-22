@@ -495,6 +495,7 @@ static const struct { const char *opt, *what; } g_option_words[] = {
     {"--take-in", "--take-in         a folder that holds backup roots takes them in: they become part of it, and\n"
                   "                      nothing is copied again"},
     {"--changed", "--changed         only the files a mass change changed or deleted, as they were before it"},
+    {"--recovery-key", "--recovery-key    unlock the database with the recovery key instead of the passphrase"},
     {"--before", "--before WHEN     every file as it was at that time (like 2026-12-01 or \"2026-12-01 14:30\")"},
 };
 
@@ -540,6 +541,9 @@ static int command_help(FILE *out, const char *cmd)
             int takes = 0;
             for (const char *p = opts; (p = strstr(p, o)) != NULL; p += on)
                 if ((p == opts || p[-1] == ' ') && (p[on] == ' ' || !p[on])) takes = 1;
+            /* Every command that opens a database takes it (critique
+             * 0.26.0, 74). */
+            if (!strcmp(o, "--recovery-key") && strcmp(cmd, "new") != 0) takes = 1;
             if (!takes || has_option_word(shown, shown_len, o)) continue;
             if (first) fprintf(out, "  also:\n");
             first = 0;
@@ -607,7 +611,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"restore-plan", "--root --source --path --dest --deleted --keep-both --drive --changed --before"},
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes --key-in-backups"},
-    {"sheet", "--yes --key-in-backups"},
+    {"sheet", "--key-in-backups"},
     {"export", "--replace"},
     {"passphrase", "--drive"},
 };
@@ -1645,12 +1649,16 @@ static size_t split_words(const char *list, char words[][32], const char **out, 
  * option is fine. argv is in order: the command, the database, the rest. */
 static int options_known(int argc, char **argv)
 {
-    const char *cmd = argv[1], *own = command_options(cmd);
+    /* Said by the name typed: encrypt-database, not its old one. */
+    const char *cmd = argv[1], *own = command_options(cmd), *typed = g_cmd ? g_cmd : cmd;
     char all[600];
     snprintf(all, sizeof(all), "%s %s", own, g_every_command);
     for (int i = 3; i < argc; i++) {
         const char *a = argv[i];
         if (!is_option_arg(a)) continue;
+        /* It answers nothing there, but a script that gives it still runs
+         * (critique 0.26.0, 74). */
+        if (strcmp(cmd, "sheet") == 0 && strcmp(a, "--yes") == 0) continue;
         if (in_words(all, a)) {
             if (option_takes_value(a)) {
                 if (i + 1 >= argc) {
@@ -1665,18 +1673,22 @@ static int options_known(int argc, char **argv)
         const char *list[40];
         size_t n = split_words(own, words, list, 40);
         const char *guess = nearest(a, list, n);
+        if (!guess) {
+            static const char *const every[] = {"--json", "--recovery-key", "--help"};
+            guess = nearest(a, every, 3);
+        }
         if (option_known_anywhere(a))
-            fprintf(stderr, "brodalf: %s does not take %s%s%s%s", cmd, a, guess ? " (did you mean " : "", guess ? guess : "",
+            fprintf(stderr, "brodalf: %s does not take %s%s%s%s", typed, a, guess ? " (did you mean " : "", guess ? guess : "",
                     guess ? "?)" : "");
         else
             fprintf(stderr, "brodalf: there is no option %s%s%s%s", a, guess ? " (did you mean " : "", guess ? guess : "",
                     guess ? "?)" : "");
         if (n) {
-            fprintf(stderr, "; %s takes ", cmd);
+            fprintf(stderr, "; %s takes ", typed);
             for (size_t k = 0; k < n; k++) fprintf(stderr, "%s%s", k ? (k + 1 == n ? " and " : ", ") : "", list[k]);
-            fprintf(stderr, " (brodalf-cli help %s says what each does)\n", help_name(cmd));
+            fprintf(stderr, ", and --json and --recovery-key as every command (brodalf-cli help %s says what each does)\n", help_name(cmd));
         } else {
-            fprintf(stderr, "; %s takes no options but --json\n", cmd);
+            fprintf(stderr, "; %s takes no options but --json and --recovery-key\n", typed);
         }
         return 0;
     }
@@ -2122,16 +2134,24 @@ static void no_secret_given(const char *what, const char *env)
                         "(for a script or scheduled task), or run the command in a terminal\n", what, env);
 }
 
+/* The recovery key opens it too, with --recovery-key: said once, wherever
+ * something waits for the passphrase and only BRODALF_RECOVERY_KEY is set
+ * (critique 0.25.0, 55). */
+static void say_key_env(void)
+{
+    static int said;
+    if (said || g_recovery || env_set("BRODALF_PASSPHRASE") || !env_set("BRODALF_RECOVERY_KEY")) return;
+    said = 1;
+    fprintf(stderr, "BRODALF_RECOVERY_KEY is set, but the recovery key is used only with --recovery-key: add\n"
+                    "--recovery-key to the command to use it instead\n");
+}
+
 static int get_passphrase(char *buf, size_t cap)
 {
     if (env_secret("BRODALF_PASSPHRASE", buf, cap) == 0) return 0;
     if (read_secret("Passphrase: ", buf, cap) == 0) return 0;
     no_secret_given("passphrase", "BRODALF_PASSPHRASE");
-    /* The recovery key opens it too, with --recovery-key (critique
-     * 0.25.0, 55). */
-    if (env_set("BRODALF_RECOVERY_KEY"))
-        fprintf(stderr, "BRODALF_RECOVERY_KEY is set, but the recovery key is used only with --recovery-key: add\n"
-                        "--recovery-key to the command to use it instead\n");
+    say_key_env();
     return -1;
 }
 
@@ -2199,6 +2219,8 @@ static int g_setting_passphrase; /* the passphrase command: it says the rest its
 
 /* The first passphrase was just set: the moment to make a recovery key, the
  * second way to unlock it if the passphrase is forgotten. */
+static int g_suggest_key; /* after what set the passphrase is saved (critique 0.26.0, 73) */
+
 static void suggest_recovery_key(bd_catalog *cat)
 {
     if (bd_catalog_has_recovery_key(cat)) return;
@@ -3480,6 +3502,44 @@ static int plain_drive_json_cb(void *ctx, const bd_media_info *m)
     j_bool("extra_place", m->secondary);
     J_END();
     return 0;
+}
+
+/* The drives and places whose newest copy of the database is encrypted and
+ * opens only with an earlier passphrase: until their next backup that one
+ * is the only way in, should this computer be lost (critique 0.26.0, 23). */
+typedef struct { not_plugged_ctx u; bd_catalog *cat; int json; } earlier_pass;
+
+static int earlier_pass_cb(void *ctx, const bd_media_info *m)
+{
+    earlier_pass *e = ctx;
+    if (m->lost_ms || strcmp(m->kind, "drive") != 0 || !bd_media_opens_with_earlier(e->cat, m->media_id, 0)) return 0;
+    if (e->json) {
+        J_OBJ(NULL);
+        j_str("drive", m->label);
+        j_bool("extra_place", m->secondary);
+        J_END();
+        return 0;
+    }
+    size_t len = strlen(e->u.out);
+    if (e->u.n < 10) snprintf(e->u.out + len, e->u.cap - len, "%s\"%s\"", e->u.n ? ", " : "", m->label);
+    else if (e->u.n == 10) snprintf(e->u.out + len, e->u.cap - len, " and more (drives lists them)");
+    e->u.n++;
+    return 0;
+}
+
+/* Says so, naming each; in JSON as an array. How many. */
+static int say_earlier_pass(bd_catalog *cat)
+{
+    char names[1200] = "";
+    earlier_pass e = {{names, sizeof(names), 0}, cat, g_json};
+    if (g_json) J_ARR("drives_open_with_earlier_passphrase");
+    bd_list_media(cat, earlier_pass_cb, &e);
+    if (g_json) J_END_ARR();
+    if (e.u.n)
+        fprintf(msg_out(), "note: %s: the copy of the database there opens only with the earlier passphrase until %s next backup.\n"
+                           "Keep both passphrases until then: with this computer lost, the new one does not open %s.\n",
+                names, e.u.n == 1 ? "its" : "their", e.u.n == 1 ? "that drive" : "those drives");
+    return e.u.n;
 }
 
 static int not_plugged_names(bd_catalog *cat, char *out, size_t cap)
@@ -5591,6 +5651,7 @@ static void print_preview(bd_catalog *cat, const char *label, const bd_backup_pr
         printf("of those, %lld file%s (%s) will not fit because %s\n", (long long)p->files_too_big,
                p->files_too_big == 1 ? "" : "s", size, p->too_big_why);
     }
+    if (p->files_need_passphrase) say_key_env();
     if (p->files_need_passphrase == p->files_to_copy && p->files_to_copy)
         puts("they need the passphrase: enter it to back them up (BRODALF_PASSPHRASE for scripts)");
     else if (p->files_need_passphrase)
@@ -6326,6 +6387,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
+    if (st.files_need_passphrase) say_key_env();
     if (st.files_need_passphrase)
         printf("%lld of them %s set to be encrypted and wait%s for the passphrase: plugging in a drive\n"
                "alone does not back %s up (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts)\n",
@@ -6486,6 +6548,7 @@ static void lacks_json(bd_catalog *cat)
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
     int conflicts = 0;
+    if (rs->files_need_passphrase) say_key_env();
     if (g_json) {
         J_OBJ(NULL);
         j_int("files_restored", rs->files_restored);
@@ -6837,7 +6900,7 @@ static int cmd_recover(int argc, char **argv)
     }
     /* Among a drive's database copies (or named like one), the next
      * recover takes it for the drive's newest copy (critique 0.25.0, 40). */
-    if (bd_path_is_drive_copy(dest)) {
+    if (bd_path_leads_to_drive_copy(dest)) {
         char m[4600];
         snprintf(m, sizeof(m), "%s is in a backup drive's BRODALF folder, among the database copies, or is named like one: the "
                                "next recover would take it for a copy of the database. Give the new database a place on this "
@@ -6913,7 +6976,13 @@ static int cmd_recover(int argc, char **argv)
             const char *drive = i < 0 ? from : pos[i];
             if (!g_json) fprintf(msg_out(), "looking for database copies in %s\n", drive);
             f.drive_now = drive;
+            int before = f.n;
             bd_find_catalog_copies(drive, copies_cb, &f);
+            /* One of several with nothing in it is no reason to stop, but it
+             * is said (critique 0.25.0, 54). */
+            if (npos > 1 && f.n == before)
+                fprintf(msg_out(), "  no copy of %s there: the wrong folder, or a drive not backed up to?\n",
+                        f.want ? "that database" : "a database");
         }
         if (g_json) J_END_ARR();
         if (f.n == 0) {
@@ -7418,6 +7487,13 @@ static int plain_media_json_cb(void *ctx, const char *label, int extra_place, in
     j_bool("extra_place", extra_place);
     j_int("copies", copies);
     J_END();
+    return 0;
+}
+
+static int count_mark_cb(void *ctx, const bd_mark_info *m)
+{
+    (void)m;
+    ++*(int *)ctx;
     return 0;
 }
 
@@ -9088,6 +9164,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
          * (a scheduled task), what needs it waits and the rest is backed
          * up: exit 2, even when that leaves nothing. */
         int at_hand = secret_at_hand();
+        if (!at_hand && (encrypted || waiting)) say_key_env();
         if (at_hand && (encrypted || waiting)) {
             g_unlock_tail = ", so nothing was backed up";
             int r = ensure_unlocked(cat);
@@ -9459,6 +9536,19 @@ static int run(int argc, char **argv)
         else if (!di) di = i;
     }
     const char *word = ci ? argv[ci] : NULL;
+    /* A mistyped option with no command: refused as with one (critique
+     * 0.26.0, 74). */
+    for (int i = 1; !word && i < argc; i++) {
+        static const char *const alone[] = {"--version", "--help"};
+        if (!is_option_arg(argv[i]) || strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) continue;
+        const char *guess = nearest(argv[i], alone, 2);
+        if (option_known_anywhere(argv[i]))
+            fprintf(stderr, "brodalf: %s goes with a command; brodalf-cli help lists them\n", argv[i]);
+        else
+            fprintf(stderr, "brodalf: there is no option %s%s%s%s; brodalf-cli help lists the commands\n", argv[i],
+                    guess ? " (did you mean " : "", guess ? guess : "", guess ? "?)" : "");
+        return 1;
+    }
     if (!word) {
         if (help) {
             fputs(g_usage_text, stdout);
@@ -9482,14 +9572,18 @@ static int run(int argc, char **argv)
     }
     /* Help and the version: on stdout, done (exit 0). */
     if (strcmp(word, "help") == 0) {
-        const char *about = di ? argv[di] : NULL;
-        if (about) {
-            if (command_known(about) && command_help(stdout, about)) return 0;
+        /* Each command named, one after another. */
+        int told = 0;
+        for (int i = di; di && i < argc; i++) {
+            const char *about = argv[i];
+            if (is_option_arg(about)) continue;
+            if (command_known(about) && command_help(stdout, about)) { told = 1; continue; }
             const char *guess = command_near(about);
             fprintf(stderr, "brodalf: there is no command \"%s\"%s%s%s; brodalf-cli help lists them\n", about,
                     guess ? " (did you mean \"" : "", guess ? guess : "", guess ? "\"?)" : "");
             return 1;
         }
+        if (told) return 0;
         fputs(g_usage_text, stdout);
         return 0;
     }
@@ -9595,6 +9689,17 @@ static int run(int argc, char **argv)
                            : (strcmp(cmd, "sheet") == 0 || strcmp(cmd, "export") == 0) && npos > 0 ? pos[0]
                            : strcmp(cmd, "recovery-key") == 0                     ? opt(argc, argv, "--sheet")
                                                                                   : NULL;
+        if (file && !*file) return refuse(NULL, strcmp(cmd, "new") == 0 ? "give the new database a file name; nothing was made"
+                                                : strcmp(cmd, "recovery-key") == 0
+                                                    ? "--sheet needs a file name; no recovery key was made, and one there still works"
+                                                    : "give a file name; nothing was written");
+        if (file && strcmp(cmd, "new") == 0 && bd_path_leads_to_drive_copy(file)) {
+            char m[4600];
+            snprintf(m, sizeof(m), "%s is in a backup drive's BRODALF folder, among the database copies, or is named like one: the "
+                                   "next recover would take it for a copy. Give the new database a place on this computer. "
+                                   "Nothing was made", file);
+            return refuse(NULL, m);
+        }
         if (file && parent_missing(file)) {
             char m[1400];
             snprintf(m, sizeof(m), "the folder %s is not there: make it first, or give a file in a folder that is there; "
@@ -9682,7 +9787,7 @@ static int run(int argc, char **argv)
 
     /* A catalog's copy on a backup drive: opening it would save over it,
      * and nothing on a drive is ever changed. */
-    if (bd_path_is_drive_copy(path))
+    if (bd_path_leads_to_drive_copy(path))
         return refuse(NULL, "that is a copy of a database on a backup drive, and opening it would change it. To start\n"
                             "again from it, recover it to a new database:  brodalf-cli recover <that file> <new database>");
     /* Not there, but its last save is, cut short before it got its name:
@@ -10475,12 +10580,17 @@ static int run(int argc, char **argv)
             return refuse(cat, m);
         }
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
+            if (!is_folder(pos[0])) {
+                char m[4300];
+                snprintf(m, sizeof(m), "%s is not a drive or folder; nothing was set up", pos[0]);
+                return refuse(cat, m);
+            }
             char pass[512];
             if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status s = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (s != BD_OK) return fail(cat, s, "cannot set passphrase");
-            suggest_recovery_key(cat);
+            g_suggest_key = 1;
         } else if (encrypt && ensure_unlocked(cat) != 0) {
             close_cat(cat);
             return 1;
@@ -10975,7 +11085,8 @@ static int run(int argc, char **argv)
             connect_plugged(cat, plugged, 64);
         }
         int copied = 0, failed = changing ? copy_db_to_drives(cat, "the new passphrase", &copied) : 0;
-        if (changing && !copied && !failed)
+        int earlier = changing && !g_json ? say_earlier_pass(cat) : 0;
+        if (changing && !copied && !failed && !earlier)
             fprintf(msg_out(), "note: your drives get a copy of the database with the new passphrase at their next backup; until "
                                "then the copy on each opens with the earlier one.\n");
         if (changing && !g_json) report_earlier_copies(cat, 1);
@@ -10984,6 +11095,7 @@ static int run(int argc, char **argv)
             j_bool("passphrase", 1);
             j_int("drives_copied", copied);
             j_int("drives_failed", failed);
+            if (changing) say_earlier_pass(cat);
             if (changing) report_earlier_copies(cat, 1);
             J_END();
         }
@@ -10994,7 +11106,7 @@ static int run(int argc, char **argv)
         const char *sheet = make ? opt(argc, argv, "--sheet") : (npos ? pos[0] : NULL);
         if (!make && !sheet) { usage(); close_cat(cat); return 1; }
         char key[BD_RECOVERY_KEY_SIZE] = "";
-        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0;
+        int copied = 0, failed = 0, kept = 0, first_key = 0, unshown = 0, unplaced = 0;
         if (make) {
             if (!bd_catalog_has_passphrase(cat)) return refuse(cat, "set a passphrase first: a recovery key is a second way to unlock it");
             /* A file there may be the sheet of the key that works now (one
@@ -11114,6 +11226,7 @@ static int run(int argc, char **argv)
             if (staged && bd_recovery_sheet_place(cat, staged, sheet) != BD_OK) {
                 fprintf(stderr, "brodalf: %s: note the key below\n", bd_catalog_error(cat));
                 problems = 1;
+                unplaced = 1;
             } else if (staged) {
                 bd_recovery_sheet_tidy(cat, sheet);
             }
@@ -11166,6 +11279,7 @@ static int run(int argc, char **argv)
                 j_str("recovery_key", key);
                 j_int("drives_copied", copied);
                 j_int("drives_failed", failed);
+                say_earlier_pass(cat);
             }
             if (sheet) j_str("sheet", sheet);
             if (sheet && !make) j_bool("recovery_key_on_sheet", kept);
@@ -11178,8 +11292,13 @@ static int run(int argc, char **argv)
                     fprintf(msg_out(), "note: not plugged in now: %s. They get this key at their next backup; until then their "
                                        "copies of the database open only with %s.\n",
                             names, first_key ? "your passphrase" : "your passphrase or the old key");
+                /* One not backed up to since the passphrase changed opens
+                 * with neither (critique 0.26.0, 23). */
+                say_earlier_pass(cat);
             }
-            if (sheet && make)
+            if (unplaced)
+                fprintf(stderr, "brodalf: the recovery sheet is not in its place: the key above is the one that works now\n");
+            else if (sheet && make)
                 printf("wrote the recovery sheet to %s; print it and keep it somewhere safe, away from the drives and the PC, "
                        "then delete the file\n", sheet);
             else if (sheet && kept)
@@ -11238,6 +11357,9 @@ static int run(int argc, char **argv)
         }
         if (on && !bd_catalog_has_passphrase(cat)) return refuse(cat, CATT("set a passphrase first (brodalf-cli passphrase <database>)"));
         if (on && ensure_unlocked(cat) != 0) { close_cat(cat); return 1; }
+        /* Turned off, the recovery key an encrypted database keeps goes: a
+         * plain file never holds it (critique 0.26.0, 71). */
+        int key_kept = !on && bd_catalog_has_kept_recovery_key(cat);
         bd_keys_snapshot *snap = bd_catalog_keys_snapshot(cat);
         if (!snap) return die(cat, "cannot read the database's keys, so the database file is as it was");
         if (bd_catalog_set_file_encrypted(cat, on) != BD_OK) {
@@ -11264,6 +11386,7 @@ static int run(int argc, char **argv)
                 J_ARR("plain_copies_to");
                 bd_list_media(cat, plain_drive_json_cb, NULL);
                 J_END_ARR();
+                j_bool("recovery_key_no_longer_kept", key_kept);
             }
             J_END();
         } else {
@@ -11277,6 +11400,10 @@ static int run(int argc, char **argv)
                        "terminal to ask on, needs BRODALF_PASSPHRASE set, or it stops and backs up nothing, also to plain\n"
                        "drives.\n");
             if (on) report_earlier_copies(cat, 0);
+            if (key_kept)
+                printf("The database kept its recovery key, to print a sheet again: a file that is not encrypted never holds it, so\n"
+                       "it is gone from the database. The key itself still works: keep the sheet, or the note, it is on. If you\n"
+                       "have neither, make a new one:  brodalf-cli recovery-key %s --sheet <new file>\n", sh_word(path));
             /* Turned off: where the copies are readable from now on (full
              * pass 0.23.0, U69). */
             char names[1200];
@@ -11696,6 +11823,13 @@ static int run(int argc, char **argv)
             }
             if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so what the check found was not kept");
+            /* Copies found damaged or missing before that this one did not
+             * read: they stand (critique 0.26.0, 33). */
+            int64_t standing = 0;
+            bd_media_status mst;
+            memset(&mst, 0, sizeof(mst));
+            if (verify && bd_media_status_get(cat, media_id, &mst) == BD_OK) standing = mst.copies_bad - cs.bad - cs.missing;
+            if (standing < 0) standing = 0;
             if (g_json) {
                 J_OBJ(NULL);
                 j_int("copies", cs.copies);
@@ -11707,14 +11841,24 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 j_int("not_checked", cs.skipped);
+                if (verify) j_int("damaged_before", standing);
                 J_END();
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
                  * checked (critique 0.22.0, 23). */
                 char unchecked[80] = "";
                 if (cs.skipped > 0) snprintf(unchecked, sizeof(unchecked), ", %lld not checked", (long long)cs.skipped);
+                if (verify && !cs.copies) {
+                    if (unread) printf("verify: nothing was read: every copy on it was read back since it was written\n");
+                    else printf("verify: nothing was read: every copy on it was read back in the last %s, so none is due\n",
+                                count_of(days, "day", "days"));
+                } else
                 printf("%s: %s: %lld read back ok, %lld damaged, %lld missing%s\n", verify ? "verify" : "check",
                        count_of(cs.copies, "copy", "copies"), (long long)cs.ok, (long long)cs.bad, (long long)cs.missing, unchecked);
+                if (standing)
+                    printf(CATF("%s found damaged or missing before still %s so (brodalf-cli check <database> %s names %s)\n"),
+                           count_of(standing, "copy", "copies"), standing == 1 ? "is" : "are", sh_word(label_of(cat, media_id)),
+                           standing == 1 ? "it" : "them");
                 if (cs.skipped)
                     printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
                            "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
@@ -11767,7 +11911,8 @@ static int run(int argc, char **argv)
                                (long long)cs.leftovers, size, sh_word(pos[0]));
                 }
             }
-            if (cs.missing || cs.bad || cs.skipped) problems = 1;
+            if (cs.skipped) say_key_env();
+            if (cs.missing || cs.bad || cs.skipped || standing) problems = 1;
         } else if (strcmp(cmd, "preview") == 0) {
             /* As restore: with BRODALF_PASSPHRASE the files that need it
              * are not counted as waiting for it (U124). */
@@ -11899,7 +12044,7 @@ static int run(int argc, char **argv)
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
-            suggest_recovery_key(cat);
+            g_suggest_key = 1;
         }
         bd_status s = star ? bd_star_set(cat, source_id, rel, on) : bd_encrypt_path_set(cat, source_id, rel, on);
         if (s == BD_ERR_NOT_FOUND && rel[0]) return refuse_no_such_path(cat, rel, pos[0]);
@@ -11956,7 +12101,14 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "stars") == 0 || strcmp(cmd, "encrypted-folders") == 0) {
         int star = strcmp(cmd, "stars") == 0;
         if (g_json) { J_OBJ(NULL); J_ARR(star ? "stars" : "folders"); }
-        else puts(star ? "Starred:" : "Set to be encrypted:");
+        else {
+            int marks = 0;
+            if (star) bd_list_stars(cat, count_mark_cb, &marks);
+            else bd_list_encrypt_paths(cat, count_mark_cb, &marks);
+            puts(marks ? (star ? "Starred:" : "Set to be encrypted:")
+                 : star ? CATT("nothing is starred (star <database> <root> <path> adds a file or folder)")
+                        : CATT("no folder is set to be encrypted (encrypt-folder <database> <root> <folder> sets one)"));
+        }
         bd_status s = star ? bd_list_stars(cat, print_mark, NULL) : bd_list_encrypt_paths(cat, print_mark, NULL);
         if (g_json) J_END_ARR();
         if (s != BD_OK) return die(cat, "cannot list them");
@@ -12024,12 +12176,17 @@ static int run(int argc, char **argv)
         int hide = has_flag(argc, argv, "--hide-names");
         int encrypt = has_flag(argc, argv, "--encrypt") || hide;
         if (encrypt && !bd_catalog_has_passphrase(cat)) {
+            if (!is_folder(pos[0])) {
+                char m[4300];
+                snprintf(m, sizeof(m), "%s is not a folder; nothing was set up", pos[0]);
+                return refuse(cat, m);
+            }
             char pass[512];
             if (get_new_passphrase(pass, sizeof(pass)) != 0) { close_cat(cat); return 1; }
             bd_status ps = bd_catalog_set_passphrase(cat, pass);
             memset(pass, 0, sizeof(pass));
             if (ps != BD_OK) return fail(cat, ps, "cannot set passphrase");
-            suggest_recovery_key(cat);
+            g_suggest_key = 1;
         } else if (encrypt && ensure_unlocked(cat) != 0) {
             close_cat(cat);
             return 1;
@@ -12718,6 +12875,7 @@ static int run(int argc, char **argv)
              * not for a drive: plugging one in alone backs none of them up
              * (critique 0.21.0, 12). */
             int64_t pw = rs.files_need_passphrase;
+            if (pw) say_key_env();
             if (rs.files_at_risk && pw >= rs.files_at_risk) {
                 printf("%s set to be encrypted, so plugging in a drive alone backs %s up: back up\n"
                        "with the passphrase (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts):\n",
@@ -12997,6 +13155,7 @@ static int run(int argc, char **argv)
                 "files already in the database that %s leaves out stay in their folders, but are no longer backed up from the next scan\n",
                 added, added == 1 ? "" : "s", added == 1 ? "it" : "they");
     if (save == 1) forget_cut(cat);
+    if (g_suggest_key) suggest_recovery_key(cat);
     set_cat(NULL);
     close_cat(cat);
     return problems ? 2 : 0;

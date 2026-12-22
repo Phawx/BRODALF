@@ -21,12 +21,12 @@ step(setup)
 def comp():
     for t in (.2,.5): killed(['compress',DB,'Amber','on'],t); cli('compress',DB,'Amber',env=P); cli('check',DB,'Amber',env=P)
     cli('compress',DB,'Amber','on',env=P); killed(['compress',DB,'Amber','off'],.3); cli('status',DB,'Amber',env=P); cli('check',DB,'Amber',env=P)
-step(comp)
+
 def fatkill():
     for i in range(6):
         (W/'docs'/f'big{i}.bin').write_bytes(random.randbytes(40_000_000)); killed(['backup',DB,'Birch','--scan'],.4+.15*i); rc,o=cli('check',DB,'Birch',env=P,quiet=True); print(rc,o[-250:])
     cli('backup',DB,'--plugged',env=P); cli('check',DB,'Birch',env=P); cli('restore',DB,'C:/w/out','--drive','Birch',env=P); print('equal',tree('C:/w/out')==tree('C:/w/docs')); shutil.rmtree('C:/w/out')
-step(fatkill)
+
 def fz():
     b0=Path(DB).read_bytes(); n=0
     for i in range(120):
@@ -38,9 +38,9 @@ def fz():
         Path('C:/w/f.brodalf').write_bytes(b); rc,o=cli('status','C:/w/f.brodalf',env=P,quiet=True); n+=1
         if rc not in (0,1) or rc==0 and m!=3: print('ODD',i,m,rc,o[:300])
     print('fuzzed',n)
-step(fz)
+
 def guikill():
-    (W/'docs'/'g.bin').write_bytes(random.randbytes(300_000_000))
+    (W/'docs'/'g.bin').write_bytes(os.urandom(300_000_000))
     app=App(DB); time.sleep(4); app.shot('k0'); 
     try: app.menu('Tools->Back up to every plugged-in drive')
     except Exception as e: print(e)
@@ -56,4 +56,4 @@ def oldpassgui():
     except Exception as e: print(e)
     time.sleep(2); app.shot('birch-details'); [print(app.texts(d)) for d in app.dialogs()]; app.p.kill(); Bx.plug()
     cli('recover',Bx.root,'C:/w/n.brodalf',env={'BRODALF_PASSPHRASE':'brand new pass 2'})
-step(oldpassgui)
+

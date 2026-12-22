@@ -5331,7 +5331,7 @@ static int print_risk_held(void *ctx, const bd_risk_held *h)
     }
     if (!c->indent) return 0; /* only counted */
     if (h->needs_check && g_cat && bd_media_twice_now((bd_catalog *)g_cat, h->media_id, NULL))
-        printf("%s\"%s\" would help %s, but it is plugged in at two places, so its copies do not count (see above)\n", c->indent, h->label,
+        printf("%s\"%s\" would help %s, but its copies do not count (see above)\n", c->indent, h->label,
                count_of(h->files, "file", "files"));
     else if (h->needs_check)
         printf(CATF("%s\"%s\" would help %s, but its copies do not count until every copy on it is checked:\n"

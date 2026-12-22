@@ -753,7 +753,9 @@ Export the file list (CSV)** writes every file and the drives holding it,
 for a spreadsheet.
 
 A drive that is lost or broken can be marked so (**Mark it lost or
-broken**). BRODALF first shows what that does to each full copy; once
+broken**). BRODALF first shows what that does to each full copy, and how
+many files then have no copy that counts on any other drive (one that is
+lost, or looks wiped, has none); once
 marked, its copies stop counting, and the current version of each file
 it held is backed up again to the other drives; older versions that only it
 held are not, since they are no longer in the backup roots. If it turns up
@@ -805,7 +807,13 @@ its copies stop counting, the window offers **Set it up again...**, and
 the command (`need`, `at-risk` and `backup --plugged` end with 2). Where
 the disk does not say which it is, such as a folder nothing is mounted at,
 they only ask, and its copies count. A drive that turns up again with its
-BRODALF folder counts again.
+BRODALF folder counts again, as it did before.
+Nothing waits for a drive that looks wiped: a restore, `restore-plan`,
+`tree`, `search` and `versions` say which files were only on it instead of
+asking for it, and `preview` says that a backup copies its files again once
+it is set up. If its disk is set up as a new drive instead, the old drive's
+copies are gone for good; mark that one lost (`drive-lost`). While no file
+is short of the copies you want, it is not a problem to look at.
 
 On Linux, as on Windows, a drive folder on the same file system as your
 files counts as the same disk (its file system UUID, read from
@@ -2448,6 +2456,7 @@ limits of the new work:
   drive is overwritten, and since they hold the files' key, so does every
   encrypted copy, those made after the change too (the command line and
   the window say so); BRODALF lists which drives hold them and how many,
+  going by the key in each copy, whichever copy of the database wrote it,
   and leaves removing them to you. In the same way, turning on **Encrypt
   the database file** leaves the earlier plain copies on the drives as they
   were, and BRODALF lists them. A new key for later copies would make the database unreadable

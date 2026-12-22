@@ -32,12 +32,23 @@ typedef enum {
     BD_ERR_PASSPHRASE, /* a passphrase is needed, or the one given is wrong */
     BD_ERR_CANCELLED,  /* stopped by bd_catalog_cancel; what was done until then is kept */
     BD_ERR_DRIVE_GONE, /* a drive the job was using was unplugged, stopped answering or was
-                          swapped for another: the job stopped, what it finished is kept,
-                          and nothing on that drive was marked missing or damaged */
+                          swapped for another, or it was formatted or emptied: the job
+                          stopped, what it finished is kept, and nothing on that drive was
+                          marked missing or damaged (bd_media_look says which it was) */
     BD_ERR_NOT_CONFIRMED /* a save reached its place (the file there now holds it, and
                             opens with it) but the disk did not confirm it lasts: nothing
                             is to be taken back; saving again tries to make it last */
 } bd_status;
+
+/* What there is of a drive that was plugged in. */
+typedef enum {
+    BD_DRIVE_THERE,       /* plugged in: its ID file reads */
+    BD_DRIVE_AWAY,        /* unplugged, not answering, or another disk is there now */
+    BD_DRIVE_WIPED,       /* its disk is there without its BRODALF folder: formatted or emptied. Its copies
+                             do not count (bd_media_note_wiped) */
+    BD_DRIVE_MAYBE_WIPED, /* a disk is there without its BRODALF folder, and says too little to tell whether it is it */
+    BD_DRIVE_NO_ID        /* its BRODALF folder is there, but its drive ID file is gone or damaged */
+} bd_drive_now;
 
 typedef void (*bd_log_fn)(void *ctx, const char *message);
 
@@ -1379,6 +1390,10 @@ typedef struct {
     /* To an extra place: stars that match nothing now (bd_list_stars_lost),
      * each named in the log; their files go to no extra place (U164). */
     int64_t stars_lost;
+    /* What became of the drive during the backup: BD_DRIVE_THERE, or why
+     * nothing more was copied to it. With several drives the backup went on
+     * to the others. */
+    bd_drive_now went;
 } bd_backup_stats;
 
 /* The size of the biggest backup drive that counts (not lost or broken,
@@ -1860,6 +1875,17 @@ int bd_media_suspect(bd_catalog *cat, int64_t media_id, char **root, char **othe
  * the disk says too little to tell: bd_media_info.maybe_wiped, for this
  * session (fix check 0.26.0, 20). */
 void bd_media_note_wiped(bd_catalog *cat);
+
+/* Looks at a plugged-in drive again: its ID file, one small file, is read.
+ * A drive formatted, emptied or pulled out since it was connected does not
+ * count as plugged in after it (nothing tells BRODALF of a format), and one
+ * found wiped does not count at all. For one that is not plugged in, says
+ * what there is where it was last. Not while a job uses the drive. */
+bd_drive_now bd_media_look(bd_catalog *cat, int64_t media_id);
+/* The same for every plugged-in drive and extra place; how many are not
+ * there any more. Run it before and after a job, and before what counts is
+ * shown as good. */
+int bd_media_look_all(bd_catalog *cat);
 
 /* A drive that is lost or broken (why: "lost" or "broken"). Its copies no
  * longer count toward the copies you want, so the progress toward N full

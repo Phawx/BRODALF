@@ -159,7 +159,7 @@ static bd_status drive_root(bd_catalog *cat, int64_t media_id, char **root)
     if (!bd_media_present(cat, media_id)) {
         free(*root);
         *root = NULL;
-        return bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive is not answering or was unplugged; plug it in again");
+        return bd_fail_drive_gone(cat, media_id, "\"%s\" is not answering or was unplugged; plug it in again", NULL);
     }
     return BD_OK;
 }
@@ -564,7 +564,7 @@ bd_status bd_drive_test_write(bd_catalog *cat, int64_t media_id, bd_drive_test_s
         /* What it wrote stays recorded, to be read back or removed. */
         bd_status saved = bd_catalog_save(cat);
         if (saved != BD_OK) bd_logf(log, log_ctx, "%s: %s", bd_save_failed_words(saved), bd_catalog_error(cat));
-        s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was written");
+        s = bd_fail_drive_gone(cat, media_id, "\"%s\" stopped answering or was unplugged while the test data was written", NULL);
     } else if (stats->write_failed && stats->bytes_written == 0) {
         /* Refused from the first file on: a drive that takes nothing, as
          * one that is read-only or write-protected, says nothing of its
@@ -750,7 +750,7 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
     } else if (cancelled) {
         s = bd_fail_cancelled(cat);
     } else if (gone) {
-        s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was read back");
+        s = bd_fail_drive_gone(cat, media_id, "\"%s\" stopped answering or was unplugged while the test data was read back", NULL);
     } else if (missing && !stats->bytes_bad) {
         /* Test files gone (some or all), and those there read back right:
          * gone, not read back wrong. Only test data that is there and
@@ -758,7 +758,7 @@ bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_st
         if (bd_media_present(cat, media_id))
             s = test_data_gone(cat, media_id, dir, stats, log, log_ctx);
         else
-            s = bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive stopped answering or was unplugged while the test data was read back");
+            s = bd_fail_drive_gone(cat, media_id, "\"%s\" stopped answering or was unplugged while the test data was read back", NULL);
     } else if (written < meant && !stats->bytes_bad && stats->bytes_good == written) {
         /* A test cut short, by a drive that went away or was full before
          * its time: a fault may be in the part that was never written.

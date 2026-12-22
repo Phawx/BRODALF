@@ -509,6 +509,14 @@ int bd_media_lost(bd_catalog *cat, int64_t media_id);
  * drive. 0 if it was unplugged, stopped answering or another drive took
  * its place: then what cannot be found on it is not missing. */
 int bd_media_present(bd_catalog *cat, int64_t media_id);
+/* A drive's or extra place's name, malloc'd; "?" when it is not known. */
+char *bd_media_label_of(bd_catalog *cat, int64_t media_id);
+/* BD_ERR_DRIVE_GONE for a drive a job could not go on with. away: the
+ * message (a format with one %s, its name) when it was unplugged or stopped
+ * answering; one that is there but was formatted or emptied, or lost its ID
+ * file, is said so instead, with what to do (bd_media_look, whose answer
+ * goes in *now). Not inside a transaction. */
+bd_status bd_fail_drive_gone(bd_catalog *cat, int64_t media_id, const char *away, bd_drive_now *now);
 /* Tests only: called just before a backup group's copies are flushed and
  * named on the drive, as when a drive is pulled out right then. */
 extern void (*bd_test_before_settle)(void *ctx);

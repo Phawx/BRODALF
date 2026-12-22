@@ -4329,7 +4329,6 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"No starred file fits on %ls: it has %ls free, and BRODALF's own files there (the next copy of the database) take %ls.")},
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
-    {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
     {"cannot record the copies found gone: %e", N_(L"Could not record the copies found gone: %ls")},
     {"cannot record the copies found damaged or missing: %e", N_(L"Could not record the copies found damaged or missing: %ls")},
     {"cannot record the copies: %e", N_(L"Could not record the copies: %ls")},
@@ -4437,9 +4436,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
      N_(L"No starred file fits on the extra place: it has %ls free, and BRODALF's own files there (the next copy of the database) "
         L"take %ls.")},
-    {"the drive stopped answering or was unplugged: the backup stops", N_(L"The drive stopped answering or was unplugged, so the backup stops.")},
-    {"the drive stopped answering or was unplugged: nothing on it was marked missing or damaged",
-     N_(L"The drive stopped answering or was unplugged. Nothing on it was marked missing or damaged.")},
+    {"\"%s\" stopped answering or was unplugged: nothing on it was marked missing or damaged",
+     N_(L"%ls stopped answering or was unplugged. Nothing on it was marked missing or damaged.")},
     {"backup root %p is left out of this backup: the last scan did not find %n of its files in the folder there. Say where it is now, "
      "or scan again",
      N_(L"Backup root %ls is left out of this backup: the last scan did not find %ls of its files in its folder. Say where it is now, or "
@@ -4621,8 +4619,18 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The database was not copied to the place: the copy would go past the %ls limit you set there."), 0},
     {"\"%s\" is not plugged in", N_(L"%ls is not plugged in.")},
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
-    {"the drive is not answering or was unplugged; plug it in again",
-     N_(L"The drive is not answering or was unplugged. Plug it in again.")},
+    {"\"%s\" looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then "
+     "back up to it",
+     N_(L"%ls looks wiped: its disk is there, but without its BRODALF folder, so its copies do not count. Set it up again, then "
+        L"back up to it.")},
+    {"the disk at %p, where \"%s\" was, is there without its BRODALF folder: if it was formatted or emptied, set it up again, then "
+     "back up to it",
+     N_(L"The disk at %ls, where %ls was, is there without its BRODALF folder. If it was formatted or emptied, set it up again, then "
+        L"back up to it.")},
+    {"\"%s\" is there, but its drive ID file (BRODALF.media) is gone or damaged, so nothing was done with it. Set it up again: its "
+     "copies can stay",
+     N_(L"%ls is there, but its drive ID file (BRODALF.media) is gone or damaged, so nothing was done with it. Set it up again: its "
+        L"copies can stay.")},
     {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %e",
      N_(L"The disk did not confirm the database's save during the backup (it is saved at the end): %ls")},
     {"the catalog could not be saved during the backup (it is saved at the end): %e",
@@ -4645,10 +4653,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "nothing on it was marked missing; plug it in again and back up again",
      N_(L"%ls stopped answering or was unplugged during the backup. The copies finished before are kept, and "
         L"nothing on it was marked missing. Plug it in again and back up again.")},
-    {"the drive stopped answering or was unplugged during the backup. The copies finished before are kept and "
-     "nothing on it was marked missing; plug it in again and back up again",
-     N_(L"The drive stopped answering or was unplugged during the backup. The copies finished before are kept, "
-        L"and nothing on it was marked missing. Plug it in again and back up again.")},
+    {"%n drives stopped answering or were unplugged during the backup: %s. The copies finished on them before are kept and "
+     "nothing on them was marked missing; plug them in again and back up again",
+     N_(L"%ls drives stopped answering or were unplugged during the backup: %ls. The copies finished on them before are kept, and "
+        L"nothing on them was marked missing. Plug them in again and back up again.")},
     {"another file is already at %p, so it was restored beside it as %p",
      N_(L"Another file is already at %ls, so it was restored beside it as %ls")},
     {"%p is already there, but the disk did not confirm that it lasts: a power cut soon could undo it; restore again to make sure",
@@ -4821,13 +4829,13 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"The disk did not confirm the database's save, so nothing on the drive was changed: %ls")},
     {"the catalog could not be saved, so nothing on the drive was changed: %e",
      N_(L"The database could not be saved, so nothing on the drive was changed: %ls")},
-    {"the drive was unplugged or stopped answering", N_(L"The drive was unplugged or stopped answering.")},
+    {"\"%s\" was unplugged or stopped answering", N_(L"%ls was unplugged or stopped answering.")},
     {"the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten",
      N_(L"The drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten.")},
     {"cannot change BRODALF's folder on the drive", N_(L"Could not change BRODALF's folder on the drive.")},
-    {"the drive was unplugged or stopped answering: what was changed until then stays, and the next check "
+    {"\"%s\" was unplugged or stopped answering: what was changed until then stays, and the next check "
      "reads it",
-     N_(L"The drive was unplugged or stopped answering. What was changed until then stays, and the next check "
+     N_(L"%ls was unplugged or stopped answering. What was changed until then stays, and the next check "
         L"reads it.")},
     {"use a passphrase of at least 8 characters", N_(L"Use a passphrase of at least 8 characters.")},
     {"cannot make a key: the system gave no random numbers; nothing was changed",
@@ -4907,15 +4915,15 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive took none of the test data: it may be read-only or write-protected; nothing was tested",
      N_(L"The drive took none of the test data: it may be read-only or write-protected. Nothing was tested.")},
     {"cannot make a folder for the test data on the drive", N_(L"Could not make a folder for the test data on the drive.")},
-    {"the drive stopped answering or was unplugged while the test data was written",
-     N_(L"The drive stopped answering or was unplugged while the test data was written.")},
+    {"\"%s\" stopped answering or was unplugged while the test data was written",
+     N_(L"%ls stopped answering or was unplugged while the test data was written.")},
     {"the drive was full before any test data could be written", N_(L"The drive was full before any test data could be written.")},
     {"the test data is gone from the drive, so there is nothing to read back: the test is forgotten",
      N_(L"The test data is gone from the drive, so there is nothing to read back. The test is forgotten.")},
     {"the test data is gone from the drive; test it again", N_(L"The test data is gone from the drive. Test the drive again.")},
     {"no test data waits to be read back on that drive", N_(L"No test data waits to be read back on that drive.")},
-    {"the drive stopped answering or was unplugged while the test data was read back",
-     N_(L"The drive stopped answering or was unplugged while the test data was read back.")},
+    {"\"%s\" stopped answering or was unplugged while the test data was read back",
+     N_(L"%ls stopped answering or was unplugged while the test data was read back.")},
     {"no such backup root", N_(L"That backup root is not in the database.")},
     {"set a passphrase first: encrypted copies are locked with it", N_(L"Set a passphrase first: encrypted copies are locked with it.")},
     {"that is not an extra place for starred files", N_(L"That is not an extra place for starred files.")},
@@ -5010,13 +5018,13 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "%p",
      N_(L"The copy was on the drive under its temporary name (it had not taken its own name for good). It has its "
         L"name now: %ls")},
-    {"the drive stopped answering or was unplugged during the check, so nothing on it was marked missing or "
+    {"\"%s\" stopped answering or was unplugged during the check, so nothing on it was marked missing or "
      "damaged; plug it in again and run the check again",
-     N_(L"The drive stopped answering or was unplugged during the check, so nothing on it was marked missing or "
+     N_(L"%ls stopped answering or was unplugged during the check, so nothing on it was marked missing or "
         L"damaged. Plug it in again and run the check again.")},
-    {"the drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
+    {"\"%s\" stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
      "or damaged; plug it in again and run the read-back again",
-     N_(L"The drive stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
+     N_(L"%ls stopped answering or was unplugged during the read-back, so nothing on it was marked missing "
         L"or damaged. Plug it in again and run the read-back again.")},
     {"the database on this PC is damaged, so it was not copied to the drive: the copies already there stay as "
      "they are. Recover the database from the newest copy on a drive (%s)",

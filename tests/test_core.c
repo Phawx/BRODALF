@@ -3354,6 +3354,8 @@ static void test_drive_gone(void)
         CHECK(count_rows(cat, pass ? "SELECT COUNT(*) FROM jobs WHERE kind='read back' AND status='failed'"
                                    : "SELECT COUNT(*) FROM jobs WHERE kind='check' AND status='failed'") == 1);
         CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+        /* Gone, it is not plugged in any more until it is connected again. */
+        REQUIRE_OK(bd_media_connect(cat, at("dg/drive"), NULL, quiet, NULL), cat);
     }
     REQUIRE_OK(bd_media_check(cat, drive, &cs, quiet, NULL), cat);
     CHECK(cs.copies == 12 && cs.ok == 12);
@@ -3364,6 +3366,7 @@ static void test_drive_gone(void)
     CHECK(bd_backup(cat, drive, 0, &bs, quiet, NULL) == BD_ERR_DRIVE_GONE);
     CHECK(!exists(at("dg/drive")));
     CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+    REQUIRE_OK(bd_media_connect(cat, at("dg/drive"), NULL, quiet, NULL), cat);
 
     /* Every file changes, and the drive goes halfway through the backup:
      * the older copies it can no longer see are not marked missing, and
@@ -3391,7 +3394,7 @@ static void test_drive_gone(void)
     CHECK(bs.files_copied < 12);
     /* Said once, not once for each file it could not take (UX review
      * 0.19.0, 20); those still count as failed, never as copied. */
-    CHECK(strstr(gone_log.text, "the drive stopped answering or was unplugged: the backup stops") != NULL);
+    CHECK(strstr(gone_log.text, "stopped answering or was unplugged: nothing more is copied to it") != NULL);
     {
         int lines = 0;
         for (const char *t = gone_log.text; (t = strstr(t, "cannot write the copy of")) != NULL; t++) lines++;
@@ -3402,6 +3405,7 @@ static void test_drive_gone(void)
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM jobs WHERE kind='backup' AND status='failed'") == 1);
     CHECK(!exists(at("dg/drive")));
     CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+    REQUIRE_OK(bd_media_connect(cat, at("dg/drive"), NULL, quiet, NULL), cat);
     int64_t first = bs.files_copied;
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(first + bs.files_copied == 12 && bs.files_failed == 0);
@@ -3477,9 +3481,10 @@ static void test_drive_gone(void)
     CHECK(st == BD_ERR_DRIVE_GONE);
     CHECK(bs.files_copied == 0 && bs.files_failed == 12);
     CHECK(strstr(gone_log.text, "cannot write the copy of") == NULL);
-    CHECK(strstr(gone_log.text, "the drive stopped answering or was unplugged: the backup stops") != NULL);
+    CHECK(strstr(gone_log.text, "stopped answering or was unplugged: nothing more is copied to it") != NULL);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies") == copies_before);
     CHECK(bd_rename_noreplace(at("dg/drive-away"), at("dg/drive")) == 0);
+    REQUIRE_OK(bd_media_connect(cat, at("dg/drive"), NULL, quiet, NULL), cat);
     REQUIRE_OK(bd_backup(cat, drive, 0, &bs, quiet, NULL), cat);
     CHECK(bs.files_copied == 12 && bs.files_failed == 0);
     check_drive_consistent(cat, drive, "dg/drive");
@@ -3540,6 +3545,7 @@ static void test_restore_fallback(void)
     CHECK(rs.files_restored == 2 && rs.files_failed == 0);
     CHECK(count_rows(cat, "SELECT COUNT(*) FROM copies WHERE state<>'ok'") == 0);
     CHECK(bd_rename_noreplace(at("rf/d1-away"), at("rf/d1")) == 0);
+    REQUIRE_OK(bd_media_connect(cat, at("rf/d1"), NULL, quiet, NULL), cat);
 
     /* On the drive tried first, a's copy rots (same size, other bytes) and
      * b's is lost. The restore reads them from the second drive. */

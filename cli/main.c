@@ -1367,17 +1367,6 @@ static int ends_with(const char *s, const char *end)
     return n >= m && !strcmp(s + n - m, end);
 }
 
-/* The drives that went away during a backup of several at once. */
-static char g_gone_labels[16][128];
-static int g_n_gone;
-
-static int went_away(const char *label)
-{
-    for (int i = 0; i < g_n_gone; i++)
-        if (label && !strcmp(g_gone_labels[i], label)) return 1;
-    return 0;
-}
-
 /* A name as printed in a list: a control character (a newline in a file's
  * name) as \n, \t, \r or \xNN, so each file stays on one line (critique
  * 0.25.0, 46). One of 4 buffers, in turn. */
@@ -1404,19 +1393,12 @@ static void log_line(void *ctx, const char *msg)
      * skips it) and the files a restore left alone (listed at the end). */
     /* A drive that went away during a backup: the command says it once at
      * the end, with how far the backup got (UX review 0.19.0, 20). */
-    if (!strcmp(msg, "the drive stopped answering or was unplugged: the backup stops")) return;
+    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) return;
     /* The same for a check or read-back: said once, by check_gone (U78). */
-    if (!strcmp(msg, "the drive stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
+    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing on it was marked missing or damaged")) return;
     /* Said once, by drive-test read, with what to do (full pass 0.23.0,
      * U123). */
     if (!strcmp(msg, "the test data is gone from the drive, so there is nothing to read back: the test is forgotten")) return;
-    if (msg[0] == '"' && ends_with(msg, "\" stopped answering or was unplugged: nothing more is copied to it")) {
-        if (g_n_gone < 16) {
-            size_t len = strlen(msg) - strlen("\" stopped answering or was unplugged: nothing more is copied to it") - 1;
-            snprintf(g_gone_labels[g_n_gone++], sizeof(g_gone_labels[0]), "%.*s", (int)len, msg + 1);
-        }
-        return;
-    }
     /* Files changed since the scan: the result says how many (critique
      * 0.22.0, 22). */
     if (!strcmp(msg, "files changed since the scan are read again and backed up as they are now")) return;
@@ -3895,6 +3877,37 @@ static void say_backup_stopped(bd_catalog *cat, const int64_t *ids, int n, const
     }
 }
 
+static int last_root_cb(void *ctx, const bd_media_info *m)
+{
+    snprintf(ctx, 1024, "%s", m->last_root ? m->last_root : "");
+    return 1;
+}
+
+/* A drive a job could not go on with that is not away: formatted or
+ * emptied, or without its ID file. What to do, with the command; 0 when it
+ * is simply not there. */
+static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char *out, size_t cap)
+{
+    if (now != BD_DRIVE_WIPED && now != BD_DRIVE_MAYBE_WIPED && now != BD_DRIVE_NO_ID) return 0;
+    char at[1024] = "", folder[2200], name[700];
+    bd_media_get(cat, id, 0, last_root_cb, at);
+    snprintf(folder, sizeof(folder), "%s", sh_word(at[0] ? at : "?"));
+    snprintf(name, sizeof(name), "%s", sh_word(label_of(cat, id)));
+    if (now == BD_DRIVE_WIPED)
+        snprintf(out, cap, CATF("\"%s\" looks wiped: its disk is at %s, but without its BRODALF folder, so its copies do not\n"
+                                "count. Set it up again as that drive, then back up to it:\n"
+                                "  brodalf-cli drive <database> %s --wiped %s"), label_of(cat, id), at, folder, name);
+    else if (now == BD_DRIVE_MAYBE_WIPED)
+        snprintf(out, cap, CATF("the disk at %s, where \"%s\" was, is there without its BRODALF folder. If it was formatted or\n"
+                                "emptied, set it up again as that drive, then back up to it:\n"
+                                "  brodalf-cli drive <database> %s --wiped %s"), at, label_of(cat, id), folder, name);
+    else
+        snprintf(out, cap, CATF("\"%s\" is at %s, but its drive ID file (BRODALF.media) is gone or damaged. Set it up again with its\n"
+                                "copies still on it:\n"
+                                "  brodalf-cli drive <database> %s --same %s"), label_of(cat, id), at, folder, name);
+    return 1;
+}
+
 /* A drive was unplugged or stopped answering during a job: what the job
  * finished is kept and nothing on the drive was taken for missing. Not a
  * fault in BRODALF, so no error report. */
@@ -3917,13 +3930,14 @@ static int check_gone(bd_catalog *cat, int verify, int64_t media_id, const char 
 {
     clear_progress();
     fail_kind("drive_gone");
-    char line[1800];
+    char line[4600];
     /* The command as it can be run again, with the database and the
      * drive (critique 0.25.0, 51). */
-    snprintf(line, sizeof(line),
-             CATF("the drive stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
+    if (!drive_there_line(cat, media_id, bd_media_look(cat, media_id), line, sizeof(line)))
+        snprintf(line, sizeof(line),
+             CATF("\"%s\" stopped answering or was unplugged during the %s, so nothing on it was marked missing or damaged; "
                   "plug it in again and run it again:  brodalf-cli %s <database> %s%s"),
-             verify ? "read-back" : "check", verify ? "verify" : "check", sh_word(label_of(cat, media_id)), extra);
+             label_of(cat, media_id), verify ? "read-back" : "check", verify ? "verify" : "check", sh_word(label_of(cat, media_id)), extra);
     fprintf(stderr, "brodalf: %s\n", line);
     bd_applog("%s", line);
     set_cat(NULL);
@@ -3935,12 +3949,14 @@ static int check_gone(bd_catalog *cat, int verify, int64_t media_id, const char 
 
 /* The one line for a drive that went away during its backup, said once
  * instead of a line for each file it could not take (UX review 0.19.0, 20). */
-static void say_went_away(const char *label, const bd_backup_stats *bs, int64_t to_copy, int others)
+static void say_went_away(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy, int others)
 {
+    const char *label = label_of(cat, id);
     clear_progress();
     if (to_copy < bs->files_copied) to_copy = bs->files_copied;
-    char line[700];
-    snprintf(line, sizeof(line), "\"%s\" went away; %lld of %lld file%s copied first%s", label, (long long)bs->files_copied,
+    char line[4600];
+    if (!drive_there_line(cat, id, bs->went, line, sizeof(line)))
+        snprintf(line, sizeof(line), "\"%s\" went away; %lld of %lld file%s copied first%s", label, (long long)bs->files_copied,
              (long long)to_copy, to_copy == 1 ? " was" : "s were",
              others                ? " (the backup went on to the other drives)"
              : bs->files_copied > 0 ? ". Plug it in again and back up again: what was copied is kept"
@@ -3953,7 +3969,7 @@ static void say_went_away(const char *label, const bd_backup_stats *bs, int64_t 
 static int backup_gone(bd_catalog *cat, int64_t id, const bd_backup_stats *bs, int64_t to_copy)
 {
     fail_kind("drive_gone");
-    say_went_away(label_of(cat, id), bs, to_copy, 0);
+    say_went_away(cat, id, bs, to_copy, 0);
     set_cat(NULL);
     if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database");
     forget_cut(cat);
@@ -10684,16 +10700,15 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
              * Exit 2 when one of them was backed up, 4 when all went away. */
             if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
             int stayed = 0;
-            for (int i = 0; i < n; i++) stayed += !went_away(label_of(cat, ids[i]));
-            if (!g_n_gone) stayed = 0; /* which one is not known: as if all went */
+            for (int i = 0; i < n; i++) stayed += bs[i].went == BD_DRIVE_THERE;
             if (g_json && stayed) J_ARR(NULL);
             for (int i = 0; i < n; i++)
-                if (!went_away(label_of(cat, ids[i])) && (stayed || !g_json)) print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
+                if (bs[i].went == BD_DRIVE_THERE) print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
             for (int i = 0; i < n; i++)
-                if (went_away(label_of(cat, ids[i]))) {
+                if (bs[i].went != BD_DRIVE_THERE) {
                     /* "went on" only when it went with files still to copy
                      * (critique 0.23.0, U78). */
-                    say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy,
+                    say_went_away(cat, ids[i], &bs[i], pv[i].files_to_copy,
                                   stayed && bs[i].files_copied < pv[i].files_to_copy);
                     if (g_json && stayed) {
                         J_OBJ(NULL);
@@ -10708,7 +10723,6 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 left_out_json();
                 J_END_ARR();
             }
-            if (!g_n_gone) return drive_gone(cat);
             if (stayed) {
                 *problems = 1;
                 return -1;
@@ -10753,7 +10767,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         }
         if (s == BD_ERR_DRIVE_GONE) {
             /* That drive only: the next ones are still backed up. */
-            say_went_away(label_of(cat, ids[i]), &bs[i], pv[i].files_to_copy, i < n - 1);
+            say_went_away(cat, ids[i], &bs[i], pv[i].files_to_copy, i < n - 1);
             gone++;
             if (g_json) {
                 J_OBJ(NULL);

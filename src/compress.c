@@ -281,16 +281,16 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
     int top = fs_set_compressed(dir, w.on);
     if (top != 0) {
         /* No copy rewritten yet: it stops before any is. */
-        s = !bd_media_present(cat, media_id) ? bd_fail(cat, BD_ERR_DRIVE_GONE, "the drive was unplugged or stopped answering")
+        s = !bd_media_present(cat, media_id) ? bd_fail_drive_gone(cat, media_id, "\"%s\" was unplugged or stopped answering", NULL)
             : top == -2 ? bd_fail(cat, BD_ERR_IO, "the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten")
                         : bd_fail(cat, BD_ERR_IO, "cannot change BRODALF's folder on the drive");
     } else {
         w.counting = 0;
         int stopped = bd_walk(dir, compress_cb, NULL, &w) != 0;
         if (w.gone)
-            s = bd_fail(cat, BD_ERR_DRIVE_GONE,
-                        "the drive was unplugged or stopped answering: what was changed until then stays, and the next "
-                        "check reads it");
+            s = bd_fail_drive_gone(cat, media_id,
+                                   "\"%s\" was unplugged or stopped answering: what was changed until then stays, and the next "
+                                   "check reads it", NULL);
         else if (w.cancelled) s = bd_fail_cancelled(cat);
         else if (stopped) s = bd_fail(cat, BD_ERR_NOMEM, "out of memory");
     }

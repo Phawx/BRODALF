@@ -428,7 +428,7 @@ SRC = os.path.join(ROOT, 'src')
 HEADERS = [os.path.join(ROOT, 'include', 'brodalf.h'), os.path.join(SRC, 'internal.h')]
 
 # The calls that word a message, and which argument is the format.
-ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2, 'bd_fail_io': 3}
+ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2, 'bd_fail_io': 3, 'bd_fail_drive_gone': 2}
 # Callbacks handed what went wrong (bd_walk's err_cb: a folder that cannot be
 # read), and the line their caller makes of it (scan.c, scan_error). These
 # were missed, so "cannot open folder" stayed English (critique 0.26.0, 100).

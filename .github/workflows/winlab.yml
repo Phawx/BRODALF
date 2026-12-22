@@ -26,7 +26,7 @@ jobs:
           else
             gh run download "$what" -R "$GITHUB_REPOSITORY" -n brodalf-windows -D app
           fi
-          find app -name '*.exe'
+          mkdir -p out; find app > out/app.txt
       - name: Python packages
         run: python -m pip install -q pywinauto pillow
       - name: No crash windows

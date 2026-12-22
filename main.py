@@ -100,4 +100,15 @@ def earlier():
     app=App(db,wait=9); app.shot("pass-main"); print(app.menus())
     for n in range(1,9): app.keys("^%d"%n); time.sleep(1.5); app.shot(f"pass-tab{n}")
     print(app.texts()); app.close()
-for a in ((busy,),(quotes,),(earlier,),(blamed,),(usb_db,),(sync_client,7,"a","ntfs"),(sync_client,1,"b","exfat"),(other_command,)): step(*a)
+def details():
+    P={"BRODALF_PASSPHRASE":"first pass phrase"}
+    s,db=make("det",20); A=Drive("Amber",mb=600); B=Drive("Birch",mb=600)
+    cli("passphrase",db,env={"BRODALF_NEW_PASSPHRASE":"first pass phrase"}); cli("scan",db,env=P)
+    for d,n in ((A,"Amber"),(B,"Birch")): cli("drive",db,d.root,n,"--encrypt",env=P,quiet=True); cli("backup",db,n,env=P,quiet=True)
+    B.unplug(); cli("passphrase",db,env={**P,"BRODALF_NEW_PASSPHRASE":"second pass phrase"},quiet=True)
+    cli("sheet",db,"C:/w/sheet.html",env={"BRODALF_PASSPHRASE":"second pass phrase"}); import re; print(re.sub("<[^>]+>"," ",open("C:/w/sheet.html",encoding="utf8").read())[-1500:])
+    app=App(db,wait=9); app.keys("^3"); time.sleep(1)
+    for c in app.win.descendants(class_name="SysListView32"):
+        if c.is_visible(): c.set_focus(); app.keys("{HOME}{DOWN}"); break
+    time.sleep(2); app.shot("det-birch"); print(app.texts()); app.menu("View->Status of every drive..."); time.sleep(2); app.shot("det-status"); app.close()
+for a in ((busy,),(blamed,),(details,),(sync_client,1,"c","ntfs")): step(*a)

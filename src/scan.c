@@ -1610,6 +1610,12 @@ typedef struct {
     int low;        /* the low_priority option */
 } hash_pool;
 
+/* A row of unread_files, as the scan found it. */
+typedef struct {
+    int64_t node_id, size, version_id; /* version_id 0: never read */
+    int why;
+} unread_row;
+
 typedef struct {
     bd_catalog *cat;
     const skip_list *skip;      /* the catalog's list */
@@ -1626,6 +1632,11 @@ typedef struct {
     sqlite3_stmt *find_case, *rename_node, *note_new, *note_seen, *note_damaged, *clear_damaged;
     sqlite3_stmt *note_online, *note_link, *set_ctime, *set_traits, *clear_traits, *find_online, *saw_online, *clear_racy;
     int have_damaged; /* damaged_files has rows: a file read again may clear one */
+    /* This root's files the last scans could not read, by id (unread_files):
+     * a file read now, or found as it was, is taken off. */
+    unread_row *unread;
+    size_t n_unread;
+    sqlite3_stmt *note_unread, *clear_unread;
     char **failed_dirs; /* relative folders that could not be read */
     size_t failed_len, failed_cap;
     /* Paths that changed kind in this scan, a file that is a folder now or
@@ -1862,11 +1873,144 @@ static int racy_mark(scan_ctx *c, const hash_job *j)
     return 0;
 }
 
+static int cmp_unread(const void *a, const void *b)
+{
+    int64_t x = ((const unread_row *)a)->node_id, y = ((const unread_row *)b)->node_id;
+    return x < y ? -1 : x > y;
+}
+
+/* The files of this root unread_files lists. 0, or -1 on an error. */
+static int unread_load(scan_ctx *c)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT u.node_id, u.size, COALESCE(u.version_id,0), u.why FROM unread_files u"
+                                       " CROSS JOIN nodes n ON n.id=u.node_id WHERE n.source_id=? ORDER BY u.node_id",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    size_t cap = 0;
+    int rc;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (c->n_unread == cap) {
+            cap = cap ? cap * 2 : 32;
+            unread_row *more = realloc(c->unread, cap * sizeof(*more));
+            if (!more) { rc = SQLITE_NOMEM; break; }
+            c->unread = more;
+        }
+        unread_row *u = &c->unread[c->n_unread++];
+        u->node_id = sqlite3_column_int64(q, 0);
+        u->size = sqlite3_column_int64(q, 1);
+        u->version_id = sqlite3_column_int64(q, 2);
+        u->why = sqlite3_column_int(q, 3);
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? 0 : -1;
+}
+
+static unread_row *unread_find(scan_ctx *c, int64_t node_id)
+{
+    unread_row key = {node_id, 0, 0, 0};
+    return c->n_unread ? bsearch(&key, c->unread, c->n_unread, sizeof(key), cmp_unread) : NULL;
+}
+
+/* The file was read, or is as the catalog has it: no longer unread. 0, or
+ * -1 (db_error set). */
+static int unread_clear(scan_ctx *c, int64_t node_id)
+{
+    if (!unread_find(c, node_id)) return 0;
+    sqlite3_reset(c->clear_unread);
+    sqlite3_bind_int64(c->clear_unread, 1, node_id);
+    if (sqlite3_step(c->clear_unread) == SQLITE_DONE) return 0;
+    c->db_error = 1;
+    return -1;
+}
+
+/* A new or changed file that was not read, and why: kept until a scan
+ * reads it (critique 0.26.0, 1). A bit-rot scan reads files that are as
+ * they were; those are not marked. Written only when it says something
+ * new. */
+static void unread_mark(scan_ctx *c, const hash_job *j, bd_unread_why why)
+{
+    if (j->bitrot) return;
+    const unread_row *u = unread_find(c, j->node_id);
+    if (u && u->why == (int)why && u->size == j->size && u->version_id == j->old_version) return;
+    sqlite3_reset(c->note_unread);
+    sqlite3_bind_int64(c->note_unread, 1, j->node_id);
+    sqlite3_bind_int(c->note_unread, 2, (int)why);
+    sqlite3_bind_int64(c->note_unread, 3, j->size);
+    if (j->old_version) sqlite3_bind_int64(c->note_unread, 4, j->old_version);
+    else sqlite3_bind_null(c->note_unread, 4);
+    sqlite3_bind_int64(c->note_unread, 5, c->scan_ms);
+    if (sqlite3_step(c->note_unread) != SQLITE_DONE) c->db_error = 1;
+}
+
+/* The folders of this root the scan could not list are kept; with whole
+ * (the scan went through all of it), those it could list now are taken
+ * off. Nothing is written when nothing changed. 0, or -1. */
+static int unread_folders_keep(scan_ctx *c, int whole)
+{
+    sqlite3_stmt *q = NULL, *w = NULL;
+    int rc = -1;
+    char **old = NULL;
+    size_t n = 0, cap = 0;
+    if (sqlite3_prepare_v2(c->cat->db, "SELECT rel_path FROM unread_folders WHERE source_id=?", -1, &q, NULL) != SQLITE_OK) goto done;
+    sqlite3_bind_int64(q, 1, c->source_id);
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        if (n == cap) {
+            cap = cap ? cap * 2 : 8;
+            char **more = realloc(old, cap * sizeof(*more));
+            if (!more) goto done;
+            old = more;
+        }
+        if (!(old[n] = bd_strdup((const char *)sqlite3_column_text(q, 0)))) goto done;
+        n++;
+    }
+    for (size_t i = 0; i < n && whole; i++) {
+        int still = 0;
+        for (size_t k = 0; k < c->failed_len && !still; k++) still = strcmp(old[i], c->failed_dirs[k]) == 0;
+        if (still) continue;
+        if (!w && sqlite3_prepare_v2(c->cat->db, "DELETE FROM unread_folders WHERE source_id=? AND rel_path=?", -1, &w, NULL) != SQLITE_OK)
+            goto done;
+        sqlite3_reset(w);
+        sqlite3_bind_int64(w, 1, c->source_id);
+        sqlite3_bind_text(w, 2, old[i], -1, SQLITE_STATIC);
+        if (sqlite3_step(w) != SQLITE_DONE) goto done;
+    }
+    sqlite3_finalize(w);
+    w = NULL;
+    for (size_t k = 0; k < c->failed_len; k++) {
+        int known = 0;
+        for (size_t i = 0; i < n && !known; i++) known = strcmp(old[i], c->failed_dirs[k]) == 0;
+        if (known) continue;
+        if (!w && sqlite3_prepare_v2(c->cat->db, "INSERT OR IGNORE INTO unread_folders(source_id, rel_path, found_ms) VALUES(?,?,?)", -1,
+                                     &w, NULL) != SQLITE_OK)
+            goto done;
+        sqlite3_reset(w);
+        sqlite3_bind_int64(w, 1, c->source_id);
+        sqlite3_bind_text(w, 2, c->failed_dirs[k], -1, SQLITE_STATIC);
+        sqlite3_bind_int64(w, 3, c->scan_ms);
+        if (sqlite3_step(w) != SQLITE_DONE) goto done;
+    }
+    rc = 0;
+done:
+    sqlite3_finalize(q);
+    sqlite3_finalize(w);
+    for (size_t i = 0; i < n; i++) free(old[i]);
+    free(old);
+    return rc;
+}
+
 /* Record one hashed file, as the scan always did. Frees the job's strings. */
 static void apply_hash(scan_ctx *c, hash_job *j)
 {
     if (c->db_error) goto done;
-    if (j->rc == -4) { c->cancelled = 1; goto done; } /* the scan is being stopped */
+    if (j->rc == -4) { /* the scan is being stopped */
+        c->cancelled = 1;
+        unread_mark(c, j, BD_UNREAD_NOT_YET);
+        goto done;
+    }
+    if (j->rc != 0) unread_mark(c, j, j->in_use ? BD_UNREAD_IN_USE : BD_UNREAD_FAILED);
+    else if (unread_clear(c, j->node_id) != 0) goto done;
     if (j->rc != 0 && j->in_use) {
         bd_note_in_use(c->cat, j->full, j->size);
         c->stats->files_in_use++;
@@ -2700,6 +2844,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
                 had_ctime = 1;
                 old_ctime = ctime_ns;
             }
+            if (unread_clear(c, node_id) != 0) return 1;
             if (!c->bitrot || !old_hash[0] || st->online_only) {
                 if (was_deleted) c->stats->files_back++; /* back where it once was, as it was */
                 return 0;
@@ -2738,6 +2883,7 @@ static int scan_entry(void *ctx, const char *rel, const bd_stat_t *st)
             else sqlite3_bind_null(c->note_online, 3);
             sqlite3_step(c->note_online);
         }
+        if (unread_clear(c, node_id) != 0) return 1; /* the cloud's own mark says it */
         sqlite3_reset(c->saw_online);
         sqlite3_bind_int64(c->saw_online, 1, node_id);
         sqlite3_step(c->saw_online);
@@ -4098,6 +4244,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         {&c.note_link, "INSERT OR REPLACE INTO temp.links(source_id, rel_path, target, is_dir) VALUES(?,?,?,?)"},
         {&c.set_ctime, "INSERT INTO file_change_times(node_id, ctime_ns) VALUES(?1,?2)"
                        " ON CONFLICT(node_id) DO UPDATE SET ctime_ns=excluded.ctime_ns"},
+        {&c.note_unread, "INSERT INTO unread_files(node_id, why, size, version_id, found_ms) VALUES(?1,?2,?3,?4,?5)"
+                         " ON CONFLICT(node_id) DO UPDATE SET why=excluded.why, size=excluded.size,"
+                         " found_ms=CASE WHEN version_id IS excluded.version_id THEN found_ms ELSE excluded.found_ms END,"
+                         " version_id=excluded.version_id"},
+        {&c.clear_unread, "DELETE FROM unread_files WHERE node_id=?"},
         {&c.clear_racy, "DELETE FROM file_change_times WHERE node_id=? AND ctime_ns=-1"}, /* CTIME_RACY */
         {&c.set_traits, "INSERT INTO file_traits(node_id, efs, size, data_bytes) VALUES(?1,?2,?3,?4)"
                         " ON CONFLICT(node_id) DO UPDATE SET efs=excluded.efs, size=excluded.size, data_bytes=excluded.data_bytes"},
@@ -4118,6 +4269,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     c.have_damaged = sqlite3_step(any) == SQLITE_ROW;
     sqlite3_finalize(any);
+    if (unread_load(&c) != 0) {
+        s = bd_fail_db(cat, "prepare scan");
+        bd_exec(cat, "ROLLBACK");
+        goto done;
+    }
     /* Pointed one folder up or down with root-move: its settings go with
      * its files before the walk, so a left-out file is never read (U197). */
     int shifted = only ? 0 : follow_root_move(cat, source_id, root, stats, log, log_ctx);
@@ -4193,7 +4349,8 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         if (!partial_keepable(&c)) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
-        } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || bd_setting_set(cat, stop_key, "1") != 0 ||
+        } else if (seen_written(cat, scan_ms) != 0 || drop_online(&c, 1) != 0 || unread_folders_keep(&c, 0) != 0 ||
+                   bd_setting_set(cat, stop_key, "1") != 0 ||
                    bd_exec(cat, "COMMIT") != 0) {
             bd_exec(cat, "ROLLBACK");
             *stats = before;
@@ -4293,7 +4450,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         goto done;
     }
     if (s == BD_OK) s = mark_gone(&c, &gl);
-    if (s == BD_OK && drop_online(&c, 0) != 0) s = bd_fail_db(cat, "record scan results");
+    if (s == BD_OK && (drop_online(&c, 0) != 0 || unread_folders_keep(&c, 1) != 0)) s = bd_fail_db(cat, "record scan results");
     /* The scan changed nothing in the catalog for this root: when it was
      * scanned is bookkeeping, no change to save of its own
      * (bd_catalog_defer_bookkeeping). Not so for a root's first scan, or
@@ -4325,6 +4482,7 @@ done:
     for (size_t i = 0; i < n; i++) sqlite3_finalize(*stmts[i].st);
     for (size_t i = 0; i < c.failed_len; i++) free(c.failed_dirs[i]);
     free(c.failed_dirs);
+    free(c.unread);
     for (size_t i = 0; i < c.kind_len; i++) free(c.kind_paths[i]);
     free(c.kind_paths);
     for (int i = 0; i < c.n_own_keys; i++) free(c.own_keys[i]);

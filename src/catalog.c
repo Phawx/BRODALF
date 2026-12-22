@@ -254,6 +254,24 @@ static const char *SCHEMA_SQL =
     "  source_id INTEGER PRIMARY KEY REFERENCES sources(id) ON DELETE CASCADE,"
     "  model TEXT, serial TEXT, disk_bytes INTEGER,"
     "  read_ms INTEGER NOT NULL, volume_serial TEXT, disk_tag TEXT);"
+    /* What the scans could not read, until one does (critique 0.26.0, 1):
+     * files found new or changed (why, bd_unread_why; size as found), and
+     * folders that could not be listed (rel_path '' the root itself).
+     * version_id is the file's version then, NULL for a file never read:
+     * the entry stands only while that is still the file's version, and
+     * until then no copy counts as the file as it is now. Earlier versions
+     * of BRODALF do not know these tables and leave them be. */
+    "CREATE TABLE IF NOT EXISTS unread_files("
+    "  node_id INTEGER PRIMARY KEY REFERENCES nodes(id) ON DELETE CASCADE,"
+    "  why INTEGER NOT NULL,"
+    "  size INTEGER NOT NULL,"
+    "  version_id INTEGER,"
+    "  found_ms INTEGER NOT NULL);"
+    "CREATE TABLE IF NOT EXISTS unread_folders("
+    "  source_id INTEGER NOT NULL REFERENCES sources(id) ON DELETE CASCADE,"
+    "  rel_path TEXT NOT NULL,"
+    "  found_ms INTEGER NOT NULL,"
+    "  PRIMARY KEY(source_id, rel_path));"
     /* Damaged or missing copies of older versions (or of deleted files),
      * which no backup writes again, that the user said to stop listing
      * (bd_media_accept_old_bad). Earlier versions of BRODALF do not know

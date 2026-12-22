@@ -10,9 +10,11 @@
  * share) is a second line that never counts, so a file whose only copy is
  * there has a state of its own, BD_STATE_PLACE_ONLY (critique 0.23.0, U42). */
 #define ON_DRIVE(c) "NOT EXISTS(SELECT 1 FROM media pm WHERE pm.id=" c ".media_id AND pm.secondary<>0)"
+/* The file as it is now: not one that changed and no scan could read since,
+ * whose copies are of its older contents (critique 0.26.0, 1). */
 #define CUR_AVAILABLE \
-    "EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id" \
-    " WHERE c.version_id=n.current_version_id AND c.state='ok' AND " ON_DRIVE("c") ")"
+    "(EXISTS(SELECT 1 FROM copies c JOIN temp.connected k ON k.media_id=c.media_id" \
+    " WHERE c.version_id=n.current_version_id AND c.state='ok' AND " ON_DRIVE("c") ") AND NOT " BD_SQL_UNREAD("n") ")"
 #define ANY_AVAILABLE \
     "EXISTS(SELECT 1 FROM copies c JOIN versions v ON v.id=c.version_id JOIN temp.connected k ON k.media_id=c.media_id" \
     " WHERE v.node_id=n.id AND c.state='ok' AND " ON_DRIVE("c") ")"
@@ -70,8 +72,8 @@ static bd_node_state folder_state(int64_t total, int64_t available, int64_t with
 
 /* The good copies of the current version of a node n, on drives that count. */
 #define CUR_COPY \
-    "EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_USABLE("c") \
-    " AND " ON_DRIVE("c") ")"
+    "(EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_USABLE("c") \
+    " AND " ON_DRIVE("c") ") AND NOT " BD_SQL_UNREAD("n") ")"
 
 /* SQL: drive m is one to name where copies are: it is not marked lost or
  * broken, or it is plugged in now (a restore reads from it then). */
@@ -219,14 +221,14 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            " n.mtime_ns, COALESCE((SELECT mtime_ns FROM versions WHERE id=n.current_version_id),0),"
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
                            "   JOIN media m ON m.id=c.media_id WHERE c.version_id=n.current_version_id AND c.state='ok'"
-                           "   AND " NAMED_DRIVE " ORDER BY m.label COLLATE NOCASE)),"
+                           "   AND " NAMED_DRIVE " AND NOT " BD_SQL_UNREAD("n") " ORDER BY m.label COLLATE NOCASE)),"
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
                            "   JOIN media m ON m.id=c.media_id JOIN temp.connected k ON k.media_id=m.id"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok'"
+                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND NOT " BD_SQL_UNREAD("n")
                            "   ORDER BY m.label COLLATE NOCASE)),"
                            " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
                            "   JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
-                           "   WHERE v.node_id=n.id AND v.id<>COALESCE(n.current_version_id,0) AND c.state='ok'"
+                           "   WHERE v.node_id=n.id AND (v.id<>COALESCE(n.current_version_id,0) OR " BD_SQL_UNREAD("n") ") AND c.state='ok'"
                            "   AND " NAMED_DRIVE " ORDER BY m.label COLLATE NOCASE)),"
                            " CASE WHEN n.is_dir THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id AND d.parent_id=n.id"
                            "   AND d.is_dir=1) ELSE 0 END,"
@@ -241,7 +243,12 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
                            "  ELSE EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
                            "   AND d.left_out<>0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0')"
                            "  AND NOT EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
-                           "   AND d.left_out=0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0') END"
+                           "   AND d.left_out=0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0') END,"
+                           " CASE WHEN n.is_dir THEN CASE WHEN EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
+                           "   AND f.rel_path=n.rel_path) THEN 2 ELSE 0 END"
+                           "  WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id) THEN 4"
+                           "  ELSE COALESCE((SELECT u.why FROM unread_files u WHERE u.node_id=n.id AND u.version_id IS n.current_version_id),"
+                           "   CASE WHEN n.current_version_id IS NULL THEN 1 ELSE 0 END) END"
                            " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=? AND n.parent_id IS ?"
                            " ORDER BY n.is_dir DESC, n.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -288,6 +295,7 @@ bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_no
         info.efs = sqlite3_column_int(q, 20);
         info.data_bytes = sqlite3_column_int64(q, 21);
         info.left_out = sqlite3_column_int(q, 23);
+        info.unread = deleted ? 0 : (bd_unread_why)sqlite3_column_int(q, 24);
         info.mtime_ns = sqlite3_column_int64(q, info.is_dir ? 13 : 14);
         if (!info.mtime_ns) info.mtime_ns = sqlite3_column_int64(q, 13);
         char *label_copy = NULL, *all = NULL, *plugged = NULL;

@@ -1220,10 +1220,14 @@ typedef struct {
      * folder could not be found, or the last scan held them back. The same
      * number for every drive of a bd_backup_many. */
     int64_t roots_left_out;
-    /* Files the last scan could not read (in use, or no permission), in
-     * the roots backed up: never read, so never backed up; the same for
-     * every drive (critique 0.23.0, U25). */
+    /* Files of the roots backed up that no scan has read as they are now
+     * (bd_files_unread): never read, or changed since; the same for every
+     * drive (critique 0.23.0, U25; 0.26.0, 1). */
     int64_t files_unread;
+    /* Folders the last scan could not list, and backup roots that never
+     * finished a scan: what is in them is not known, so a backup takes none
+     * of it; the same for every drive (critique 0.26.0, 1, 8). */
+    int64_t folders_unread, roots_not_scanned;
     /* Files in folders set to be encrypted that were not copied because the
      * passphrase was not entered: they wait for it. Everything else was
      * backed up. */
@@ -1360,6 +1364,10 @@ typedef struct {
     const char *refused_why;
     int refused_lost;          /* of those, it is marked lost or broken */
     int64_t last_scan_ms;      /* the oldest of the roots' last scans: a backup copies what that found */
+    /* Of those roots, how many never finished a scan (last_scan_ms is then
+     * 0), and the oldest scan of the others; 0 when all of them are
+     * (critique 0.26.0, 8). */
+    int64_t roots_not_scanned, scanned_ms;
     /* Files whose good copy is on this drive, and of those how many have
      * changed contents (checksum) since or are gone from their folder.
      * A changed file counts only while its contents now have no good copy
@@ -1435,6 +1443,7 @@ typedef struct {
     int64_t bytes_fit;
     int64_t files_short;     /* of files_to_copy, short of the goal, and a copy there counts */
     int64_t files_short_fit; /* of those, the ones that fit */
+    int64_t holes_short;     /* of files_short_fit, bytes of empty space in files with holes, which take no room there */
 } bd_backup_fit_info;
 bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out);
 
@@ -1506,6 +1515,14 @@ bd_status bd_list_roots_left_out(bd_catalog *cat, int64_t source_id, bd_root_lef
 /* Why, in a few English words ("its folder cannot be found"). */
 const char *bd_root_out_text(bd_root_out_why why);
 
+/* Why the scan did not read a new or changed file (critique 0.26.0, 1, 25). */
+typedef enum {
+    BD_UNREAD_NOT_YET = 1, /* the scan was stopped before it came to it: the next one reads it */
+    BD_UNREAD_FAILED,      /* no permission, or the disk could not read it */
+    BD_UNREAD_IN_USE,      /* another program had it open */
+    BD_UNREAD_CLOUD        /* a cloud file not on this PC */
+} bd_unread_why;
+
 /* The files a backup would copy, one by one, for the Next backup tab.
  * media_id > 0: what the next backup to that drive copies. media_id 0:
  * every live file that does not yet have the copies you want. For each:
@@ -1526,14 +1543,49 @@ typedef struct {
     int starred;
     int encrypt;             /* in a folder set to be encrypted */
     int too_big;             /* media_id > 0: too big for that drive's file system, so it will not fit (BD_WHY_FAT32) */
+    /* bd_files_unread only: why no scan has read it as it is now, whether it
+     * was backed up before it changed (or may have: only its change time
+     * moved), and since when (0: not known). */
+    bd_unread_why unread;
+    int changed_unread;
+    int64_t unread_ms;
 } bd_pending_info;
 typedef int (*bd_pending_fn)(void *ctx, const bd_pending_info *info);
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total);
-/* Files of the roots a backup takes that the scan could not read (in use,
- * or no permission): known by name only, so never backed up (critique
- * 0.23.0, U25). Lists them to fn (size 0, copies 0) when given; -1 on a
- * database error. */
+/* Files of the roots backed up that no scan has read as they are now, with
+ * why: found and never read, so never backed up (critique 0.23.0, U25), or
+ * changed since they were backed up and not read then (in use, no
+ * permission; critique 0.26.0, 1). No copy counts as such a file until a
+ * scan reads it. Lists them to fn (size as the scan found it, 0 not known;
+ * copies 0) when given; -1 on a database error. */
 int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx);
+int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn fn, void *ctx); /* 0: every root */
+
+/* Folders the last scan could not list: what is new or changed in them is
+ * not known. rel_path "" is the root itself. -1 on a database error. */
+typedef struct {
+    int64_t source_id;
+    const char *source_name;
+    const char *rel_path;
+    int64_t since_ms;
+} bd_folder_unread;
+typedef int (*bd_folder_unread_fn)(void *ctx, const bd_folder_unread *folder);
+int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_fn fn, void *ctx);
+
+/* What the database does not know of the folders now, counted: for every
+ * view that says how much is backed up (critique 0.26.0, 1, 7, 8, 25).
+ * source_id 0: every root. */
+typedef struct {
+    int64_t files_not_yet;     /* BD_UNREAD_NOT_YET */
+    int64_t files_unreadable;  /* BD_UNREAD_FAILED and BD_UNREAD_IN_USE */
+    int64_t files_cloud;       /* BD_UNREAD_CLOUD */
+    int64_t folders;           /* bd_folders_unread */
+    int64_t roots_not_scanned; /* never finished a scan */
+    int64_t roots_not_found;   /* BD_ROOT_NOT_FOUND */
+    int64_t roots_held;        /* BD_ROOT_HELD and BD_ROOT_SKIP_AWAY */
+    int64_t roots_to_scan;     /* BD_ROOT_NOT_SCANNED: not found at the last scan, there now */
+} bd_unseen;
+bd_status bd_unseen_get(bd_catalog *cat, int64_t source_id, bd_unseen *out);
 
 /* The files counted in held_changed: the drive holds an older version
  * than the file's contents now and no drive holds those yet, or the file is gone from its folder and
@@ -2128,6 +2180,9 @@ typedef struct {
                                 where an older one is; "" if none */
     int64_t files_backed_up; /* folders: files inside with a good copy of the current version on a drive that counts */
     int64_t subfolders;      /* folders: how many folders are directly in it, deleted ones too */
+    /* Files: no scan has read it as it is now, and why (bd_files_unread);
+     * folders: BD_UNREAD_FAILED when the last scan could not list it. */
+    bd_unread_why unread;
     /* Files the last scan found online-only (a cloud file not on this PC):
      * 1 never read, 2 changed in the cloud since its last backup, so the
      * newest version is not backed up (bd_risk_info.online_only). */
@@ -2763,6 +2818,10 @@ typedef struct {
      * last backup. Set it to "Always keep on this device" and scan again to
      * back it up. 0 for any other file. */
     int online_only;
+    /* No scan has read it as it is now, and why; 0 for any other file
+     * (bd_files_unread). Its copies then do not count: older_copies says
+     * whether it was backed up before it changed. */
+    bd_unread_why unread;
 } bd_risk_info;
 
 typedef struct {
@@ -2798,6 +2857,10 @@ typedef struct {
     /* Of deleted_kept and deleted_short: files not deleted but left out by
      * a skip rule, still in their folders (critique 0.25.0, 39). */
     int64_t left_out_kept, left_out_short;
+    /* Of files_at_risk, those no scan has read as they are now
+     * (bd_risk_info.unread) and cloud files (online_only): no drive can
+     * help them until then. */
+    int64_t files_unread, files_cloud;
     /* Of files_no_copy, those changed since their last backup: no good copy
      * of the current version, but an older version has one, so they are not
      * files with "no copy" at all (critique 0.25.0, W7). */
@@ -2865,6 +2928,7 @@ typedef struct {
      * bd_suggest_drive passes over it (critique 0.23.0, U160). */
     int write_refused;
     int64_t write_refused_ms;
+    int64_t holes_bytes;     /* of bytes, empty space in files with holes, which takes no room there */
 } bd_risk_help;
 
 typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);
@@ -2876,6 +2940,8 @@ typedef int (*bd_risk_help_fn)(void *ctx, const bd_risk_help *info);
  * on a RAM disk and the files of roots a backup leaves out
  * (bd_risk_roots_away). */
 bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx);
+/* The same for the files of one root alone (0: all). */
+bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_help_fn fn, void *ctx);
 
 /* The files short of the goal that drives cannot help as things are, for
  * need (critique 0.23.0, U110): files_no_drive no drive of yours could give
@@ -2892,8 +2958,13 @@ typedef struct {
     int64_t drives_that_count;
     int copies_wanted;
     int64_t drives_more;
+    /* Files short of the goal that wait for a scan to read them
+     * (bd_risk_info.unread), or for the cloud (online_only): in none of
+     * the counts above, as no drive can take them until then. */
+    int64_t files_unread, files_cloud;
 } bd_risk_unhelped_info;
 bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out);
+bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhelped_info *out); /* one root's files; 0: all */
 
 /* The backup roots a backup leaves out (bd_list_roots_left_out) that hold
  * files short of the goal: each with how many and their size. No drive can
@@ -2901,6 +2972,7 @@ bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out);
  * given, gets them all together. */
 typedef int (*bd_risk_away_fn)(void *ctx, const bd_root_left_out *root, int64_t files, int64_t bytes);
 bd_status bd_risk_roots_away(bd_catalog *cat, bd_risk_away_fn fn, void *ctx, int64_t *files);
+bd_status bd_risk_roots_away_root(bd_catalog *cat, int64_t source_id, bd_risk_away_fn fn, void *ctx, int64_t *files); /* 0: all */
 
 /* The one drive to suggest for what is short of the target, using the free
  * space each drive had when last seen: the most helpful drive with room for

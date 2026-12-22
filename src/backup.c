@@ -73,7 +73,7 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
 
 /* Whether copies on the drive at root can have holes: not on FAT32 or
  * exFAT, which have none, nor where that cannot be told. */
-static int drive_keeps_holes(const char *root)
+int bd_drive_keeps_holes(const char *root)
 {
     if (bd_test_fs_name) {
         char up[16];
@@ -2400,8 +2400,13 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         for (int i = 0; i < n; i++)
             if (dests[i].secondary) stats[i].stars_lost = lost;
     }
-    int64_t unread = bd_files_unread(cat, NULL, NULL);
-    for (int i = 0; i < n; i++) stats[i].files_unread = unread > 0 ? unread : 0;
+    bd_unseen un;
+    if (bd_unseen_get(cat, 0, &un) != BD_OK) memset(&un, 0, sizeof(un));
+    for (int i = 0; i < n; i++) {
+        stats[i].files_unread = un.files_not_yet + un.files_unreadable + un.files_cloud;
+        stats[i].folders_unread = un.folders;
+        stats[i].roots_not_scanned = un.roots_not_scanned;
+    }
 
     /* Folders set to be encrypted need the key even on a plain drive.
      * Without it, their files wait for it and everything else is backed
@@ -2461,7 +2466,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         d->store->hide_names = bd_media_hides_names(cat, d->media_id, d->store->names_key);
         char *root = bd_connected_root(cat, d->media_id);
         d->max_file = bd_drive_file_limit(cat, d->media_id, root);
-        d->holes = drive_keeps_holes(root);
+        d->holes = bd_drive_keeps_holes(root);
         d->cluster = bd_test_cluster_bytes > 0 ? bd_test_cluster_bytes
                      : bd_test_free_bytes >= 0 || !root ? 0 : bd_fs_cluster_bytes(root);
         free(root);
@@ -3327,7 +3332,7 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     /* Each copy takes whole allocation units there, as the backup counts
      * them (?6, ?7): the room past their bytes is weighed too (critique
      * 0.25.0, 26). */
-    int keeps_holes = drive_keeps_holes(root);
+    int keeps_holes = bd_drive_keeps_holes(root);
     int64_t cluster = bd_test_cluster_bytes > 0 ? bd_test_cluster_bytes
                       : bd_test_free_bytes >= 0 || !root ? 0 : bd_fs_cluster_bytes(root);
     if (cluster < 1) cluster = 1;
@@ -3436,10 +3441,15 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
         }
     }
 
-    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(COALESCE(last_scan_ms,0)) FROM sources WHERE (?1=0 OR id=?1) AND active<>0"
+    if (sqlite3_prepare_v2(cat->db, "SELECT MIN(COALESCE(last_scan_ms,0)), SUM(COALESCE(last_scan_ms,0)=0),"
+                                " MIN(NULLIF(last_scan_ms,0)) FROM sources WHERE (?1=0 OR id=?1) AND active<>0"
                                 " AND id NOT IN (SELECT source_id FROM temp.pv_out)", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_int64(q, 1, source_id);
-        if (sqlite3_step(q) == SQLITE_ROW) out->last_scan_ms = sqlite3_column_int64(q, 0);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            out->last_scan_ms = sqlite3_column_int64(q, 0);
+            out->roots_not_scanned = sqlite3_column_int64(q, 1);
+            out->scanned_ms = sqlite3_column_int64(q, 2);
+        }
         sqlite3_finalize(q);
     }
 
@@ -3516,12 +3526,18 @@ bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id
     return BD_OK;
 }
 
-static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out,
-                          bd_wont_fit_fn fn, void *ctx);
+static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, const bd_backup_preview_info *pv,
+                          bd_backup_fit_info *out, bd_wont_fit_fn fn, void *ctx);
 
 bd_status bd_backup_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out)
 {
-    return fit_walk(cat, media_id, pv, out, NULL, NULL);
+    return fit_walk(cat, media_id, 0, pv, out, NULL, NULL);
+}
+
+bd_status bd_backup_fit_root(bd_catalog *cat, int64_t media_id, int64_t source_id, const bd_backup_preview_info *pv,
+                             bd_backup_fit_info *out)
+{
+    return fit_walk(cat, media_id, source_id, pv, out, NULL, NULL);
 }
 
 bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_wont_fit_fn fn, void *ctx)
@@ -3535,11 +3551,13 @@ bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_
     }
     if (pv->bytes_short <= 0) return BD_OK;
     bd_backup_fit_info fi;
-    return fit_walk(cat, media_id, pv, &fi, fn, ctx);
+    return fit_walk(cat, media_id, 0, pv, &fi, fn, ctx);
 }
 
-static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_preview_info *pv, bd_backup_fit_info *out,
-                          bd_wont_fit_fn fn, void *ctx)
+/* short_of: files short of the goal are counted in this root only (0: in
+ * all), though the backup takes every root's files. */
+static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, const bd_backup_preview_info *pv,
+                          bd_backup_fit_info *out, bd_wont_fit_fn fn, void *ctx)
 {
     memset(out, 0, sizeof(*out));
     if (!pv || pv->files_to_copy <= 0) return BD_OK;
@@ -3548,7 +3566,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
     bd_target_get(cat, &t);
     char *root = bd_connected_root(cat, media_id);
     int64_t max_file = bd_drive_file_limit(cat, media_id, root);
-    int drive_sealed = bd_media_encrypted(cat, media_id), holes_kept = drive_keeps_holes(root);
+    int drive_sealed = bd_media_encrypted(cat, media_id), holes_kept = bd_drive_keeps_holes(root);
     /* Each copy takes whole allocation units there, as the backup counts
      * them (room_taken): weighed by size alone, many small files seem to
      * fit that do not (critique 0.25.0, 26). */
@@ -3587,8 +3605,12 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
                            "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
                            "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
                            " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk, size, nid FROM ("
-                           " SELECT n.id AS nid,"
+                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk AND NOT stale AND (?11=0 OR sid=?11), size, nid,"
+                           " CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END FROM ("
+                           " SELECT n.id AS nid, n.source_id AS sid,"
+                           /* Changed and not read: a copy here is not the
+                            * file as it is now (critique 0.26.0, 1). */
+                           " " BD_SQL_NOT_CURRENT("n") " AS stale,"
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=?1 AND sd.source_id=n.source_id) AS ondisk, v.size AS size, " BD_SQL_MARKED("encrypt_paths", "n") " AS enc,"
                            " " BD_SQL_MARKED("stars", "n") " AS star,"
                            " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
@@ -3612,6 +3634,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
     sqlite3_bind_text(q, 8, disk, -1, SQLITE_STATIC);
     sqlite3_bind_int(q, 9, holes_kept);
     sqlite3_bind_int(q, 10, counts);
+    sqlite3_bind_int64(q, 11, short_of);
     /* As the backup goes: a file that would eat into the space kept free
      * waits, and smaller ones after it are still copied. */
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -3628,6 +3651,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, const bd_backup_pre
         out->files_fit++;
         out->bytes_fit += size;
         out->files_short_fit += is_short;
+        if (is_short) out->holes_short += sqlite3_column_int64(q, 5);
     }
     sqlite3_finalize(q);
     return BD_OK;
@@ -3682,15 +3706,33 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     " " BD_SQL_MARKED("stars", "n") " AS st, " BD_SQL_MARKED("encrypt_paths", "n") " AS en"             \
     " FROM nodes n JOIN sources s ON s.id=n.source_id JOIN versions v ON v.id=n.current_version_id"
 
+/* The files no scan read as they are now, in the roots backed up: never
+ * read, or changed since (unread_files). A never-read file with no entry
+ * was found by a scan stopped before it, or by an earlier BRODALF. */
 int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
+{
+    return bd_files_unread_root(cat, 0, fn, ctx);
+}
+
+int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn fn, void *ctx)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.source_id, s.name, n.rel_path FROM nodes n JOIN sources s ON s.id=n.source_id"
-                           " WHERE n.is_dir=0 AND n.deleted=0 AND n.current_version_id IS NULL AND s.active<>0"
+                           "SELECT n.id, n.source_id, s.name, n.rel_path, COALESCE(u.size,0), n.current_version_id IS NOT NULL,"
+                           " CASE WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id)"
+                           "  THEN ?2 ELSE COALESCE(u.why,?3) END, COALESCE(u.found_ms,0)"
+                           " FROM (SELECT id FROM nodes WHERE is_dir=0 AND current_version_id IS NULL"
+                           "  UNION SELECT node_id FROM unread_files) w JOIN nodes n ON n.id=w.id"
+                           " JOIN sources s ON s.id=n.source_id"
+                           " LEFT JOIN unread_files u ON u.node_id=n.id AND u.version_id IS n.current_version_id"
+                           " WHERE n.is_dir=0 AND n.deleted=0 AND s.active<>0 AND (?1=0 OR n.source_id=?1)"
+                           " AND (n.current_version_id IS NULL OR u.node_id IS NOT NULL)"
                            " ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
         return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    sqlite3_bind_int(q, 2, BD_UNREAD_CLOUD);
+    sqlite3_bind_int(q, 3, BD_UNREAD_NOT_YET);
     int64_t count = 0;
     int stop = 0;
     while (sqlite3_step(q) == SQLITE_ROW) {
@@ -3702,10 +3744,72 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
         info.source_id = sqlite3_column_int64(q, 1);
         info.source_name = (const char *)sqlite3_column_text(q, 2);
         info.rel_path = (const char *)sqlite3_column_text(q, 3);
+        info.size = sqlite3_column_int64(q, 4);
+        info.changed_unread = sqlite3_column_int(q, 5);
+        info.unread = (bd_unread_why)sqlite3_column_int(q, 6);
+        info.unread_ms = sqlite3_column_int64(q, 7);
         if (fn(ctx, &info)) stop = 1;
     }
     sqlite3_finalize(q);
     return count;
+}
+
+int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_fn fn, void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT f.source_id, s.name, f.rel_path, f.found_ms FROM unread_folders f JOIN sources s ON s.id=f.source_id"
+                           " WHERE s.active<>0 AND (?1=0 OR f.source_id=?1) ORDER BY s.name, f.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return -1;
+    sqlite3_bind_int64(q, 1, source_id);
+    int64_t count = 0;
+    int stop = 0;
+    while (sqlite3_step(q) == SQLITE_ROW) {
+        count++;
+        if (!fn || stop) continue;
+        bd_folder_unread f = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1),
+                              (const char *)sqlite3_column_text(q, 2), sqlite3_column_int64(q, 3)};
+        if (fn(ctx, &f)) stop = 1;
+    }
+    sqlite3_finalize(q);
+    return count;
+}
+
+static int unseen_file(void *ctx, const bd_pending_info *p)
+{
+    bd_unseen *u = ctx;
+    if (p->unread == BD_UNREAD_NOT_YET) u->files_not_yet++;
+    else if (p->unread == BD_UNREAD_CLOUD) u->files_cloud++;
+    else u->files_unreadable++;
+    return 0;
+}
+
+static int unseen_root(void *ctx, const bd_root_left_out *r)
+{
+    bd_unseen *u = ctx;
+    if (r->why == BD_ROOT_NOT_FOUND) u->roots_not_found++;
+    else if (r->why == BD_ROOT_HELD || r->why == BD_ROOT_SKIP_AWAY) u->roots_held++;
+    else if (r->why == BD_ROOT_NOT_SCANNED) u->roots_to_scan++;
+    return 0;
+}
+
+bd_status bd_unseen_get(bd_catalog *cat, int64_t source_id, bd_unseen *out)
+{
+    memset(out, 0, sizeof(*out));
+    int64_t files = bd_files_unread_root(cat, source_id, unseen_file, out), folders = bd_folders_unread(cat, source_id, NULL, NULL);
+    if (files < 0 || folders < 0) return bd_fail_db(cat, "list what the scans could not read");
+    out->folders = folders;
+    bd_status s = bd_list_roots_left_out(cat, source_id, unseen_root, out, NULL);
+    if (s != BD_OK) return s;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM sources WHERE active<>0 AND COALESCE(last_scan_ms,0)=0 AND (?1=0 OR id=?1)", -1,
+                           &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count backup roots not scanned yet");
+    sqlite3_bind_int64(q, 1, source_id);
+    if (sqlite3_step(q) == SQLITE_ROW) out->roots_not_scanned = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return BD_OK;
 }
 
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total)
@@ -3724,7 +3828,9 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
         drive_sealed = bd_media_encrypted(cat, media_id);
     }
     const char *inner = media_id > 0 ? PENDING_SELECT " WHERE" TODO_WHERE
-                                     : PENDING_SELECT " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n");
+                                     : PENDING_SELECT " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n")
+                                       /* Files no scan has read as they are now: bd_files_unread lists them. */
+                                       " AND NOT " BD_SQL_UNREAD("n");
     const char *outer_where = " WHERE (?1<>0 OR cp<?4 OR pl<?5)";
     for (int pass = 0; pass < 2; pass++) {
         if (pass == 0 && !total) continue;
@@ -3749,6 +3855,7 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
         }
         while (fn && sqlite3_step(q) == SQLITE_ROW) {
             bd_pending_info p;
+            memset(&p, 0, sizeof(p));
             p.node_id = sqlite3_column_int64(q, 0);
             p.source_id = sqlite3_column_int64(q, 1);
             p.source_name = (const char *)sqlite3_column_text(q, 2);

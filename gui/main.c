@@ -4367,6 +4367,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Not restored: the path stored for %ls could lead outside the folder you chose.")},
     {"%p: restored the version from before; the newer one has no good copy to restore from",
      N_(L"%ls: restored an older version; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from before; the newer one could not be read by any scan, so it was never backed up",
+     N_(L"%ls: restored an older version; no scan could read the newer one, so it was never backed up.")},
     {"%p: restored the version from before; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from before; the newer one was never backed up", N_(L"%ls: restored an older version; the newer one was never backed up.")},
@@ -4376,6 +4378,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"What it found then is kept as an older version.")}, /* U111 */
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from %s; the newer one could not be read by any scan, so it was never backed up",
+     N_(L"%ls: restored the version from %ls; no scan could read the newer one, so it was never backed up.")},
     {"%p: restored the version from %s; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
@@ -7283,6 +7287,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_older_version += one.files_older_version;
             rs.files_older_damaged += one.files_older_damaged;
             rs.files_older_retired += one.files_older_retired;
+            rs.files_older_unread += one.files_older_unread;
             rs.files_before_burst += one.files_before_burst;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
@@ -7360,7 +7365,7 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)rs.files_conflict);
         /* Its newest contents were backed up, but no copy of them is good:
          * not "never backed up" (U71). */
-        int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired;
+        int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired - rs.files_older_unread;
         if (older_never > 0)
             say(j, TN(older_never,
                       L" %lld file came back as an older version, because its newest contents were never backed up (the log names it).",
@@ -7381,6 +7386,11 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files came back as an older version, because their newest contents are only on drives marked lost or "
                       L"broken (the log names them)."),
                 (long long)rs.files_older_retired);
+        if (rs.files_older_unread)
+            say(j, TN(rs.files_older_unread,
+                      L" %lld file came back as an older version, because no scan could read its newest contents (the log names it).",
+                      L" %lld files came back as an older version, because no scan could read their newest contents (the log names them)."),
+                (long long)rs.files_older_unread);
         if (rs.files_before_burst) /* fix check 0.24.0, U111 */
             say(j, TN(rs.files_before_burst,
                       L" %lld file went back to how it was before an earlier burst of the same change (the log names it); what "
@@ -9603,7 +9613,7 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     it.mask = LVIF_TEXT | LVIF_PARAM;
     it.iItem = *row;
     it.lParam = *row;
-    swprintf(buf, 512, c->is_current ? T(L"v%d (current)") : T(L"v%d"), c->version_no);
+    swprintf(buf, 512, c->is_current && !c->changed_unread ? T(L"v%d (current)") : T(L"v%d"), c->version_no);
     it.pszText = buf;
     SendMessageW(g_list, LVM_INSERTITEMW, 0, (LPARAM)&it);
     it.mask = LVIF_TEXT;

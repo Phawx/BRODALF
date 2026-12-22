@@ -316,6 +316,61 @@ if want("g6"):
     expect(0, "g6: the hint", "restore", db, os.path.join(b, "back"), "--changed", out="56 restored")
     expect(5, "g6: a backup says the same", "backup", db, "Two", any_="WARNING")
 
+# ---- g7: a file that changed and that no scan could read --------------------------------------------------
+if want("g7"):
+    b, db, rs = setup("g7")
+    r = rs["R"]
+    expect(0, "g7: back up", "backup", db, "One", "Two", "--scan")
+    before = open(os.path.join(r, "R001.txt")).read()
+    time.sleep(1.1)
+    write(os.path.join(r, "R001.txt"), "changed, and longer than it was before")
+    lock = {"BRODALF_TEST_UNREADABLE": "R001.txt"}
+    expect(None, "g7: scan", "scan", db, env=lock)
+    expect(None, "g7: back up", "backup", db, "One", "Two")
+
+    def older(what, code, *args, n=1, **kw):
+        out = os.path.join(b, "out-" + re.sub(r"\W", "", what))
+        expect(code, "g7: " + what, "restore", db, out, *args, any_=["back as an older version", "none could read the newest"], **kw)
+        if open(os.path.join(out, "R001.txt")).read() != before:
+            bad("g7: %s: other contents" % what)
+        j = js("g7: %s --json" % what, code, "restore", db, out + "-json", *args)
+        if (j["files_older_version"], j["files_older_unread"]) != (n, n):
+            bad("g7: %s --json: %r" % (what, j))
+        expect(None, "g7: %s, planned" % what, "restore-plan", db, *args, out="older version")
+        j = js("g7: %s, planned --json" % what, None, "restore-plan", db, *args)
+        if j["files_older_version"] != n:
+            bad("g7: %s, planned --json: %r" % (what, j))
+
+    def versions(what):
+        o, _ = expect(0, "g7: versions, " + what, "versions", db, "R", "R001.txt", out=["the file changed since v1", "older version"])
+        if " current " in o:
+            bad("g7: versions, %s: %s" % (what, o))
+        if any(x["current"] or not x["changed_since_read"] for x in js("g7: versions --json", 0, "versions", db, "R", "R001.txt")):
+            bad("g7: versions --json, %s" % what)
+    older("all", 2)
+    versions("there")
+    expect(0, "g7: another file is current", "versions", db, "R", "R002.txt", out=" current ", no_out="changed since")
+    os.unlink(os.path.join(r, "R001.txt"))
+    os.unlink(os.path.join(r, "R002.txt"))
+    expect(None, "g7: scan", "scan", db)
+    o, _ = expect(0, "g7: deleted", "deleted", db)
+    line = {l.split("/")[1][:8]: l for l in o.split("\n") if "R/R00" in l}
+    if "an older version is on One, Two" not in line["R001.txt"] or "read" not in line["R001.txt"] or "older" in line["R002.txt"]:
+        bad("g7: deleted\n" + o)
+    j = {d["path"]: d for d in js("g7: deleted --json", 0, "deleted", db)}
+    if j["R001.txt"]["drives"] or j["R001.txt"]["older_version_drives"] != ["One", "Two"] or j["R001.txt"]["backed_up"] or \
+            not j["R001.txt"]["changed_since_read"] or j["R002.txt"]["drives"] != ["One", "Two"]:
+        bad("g7: deleted --json: %r" % j)
+    older("deleted ones", 2, "--deleted")
+    versions("deleted")
+    j = js("g7: at-risk", None, "at-risk", db)
+    if j.get("deleted_kept", 1) != 1:
+        bad("g7: at-risk --json: %r" % j)
+    # Read after all, it is the current version again.
+    write(os.path.join(r, "R001.txt"), "changed, and longer than it was before")
+    expect(0, "g7: back up", "backup", db, "One", "Two", "--scan")
+    expect(0, "g7: whole", "restore", db, os.path.join(b, "whole"), no_any="older version")
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

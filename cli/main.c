@@ -5838,13 +5838,14 @@ static int media_lost_why(int64_t media_id)
 
 /* versions: the version a restore brings back now (U40, U41). */
 static int64_t g_restore_vid;
-typedef struct { int64_t vid; int no, cur_no; } vno_find;
+typedef struct { int64_t vid; int no, cur_no, unread; } vno_find; /* unread: cur_no, when the file changed since unread */
 
 static int vno_cb(void *ctx, const bd_copy_info *c)
 {
     vno_find *f = ctx;
     if (c->version_id == f->vid) f->no = c->version_no;
     if (c->is_current) f->cur_no = c->version_no;
+    if (c->changed_unread) f->unread = c->version_no;
     return 0;
 }
 
@@ -5854,7 +5855,8 @@ static int print_copy(void *ctx, const bd_copy_info *c)
     if (g_json) {
         J_OBJ(NULL);
         j_int("version", c->version_no);
-        j_bool("current", c->is_current);
+        j_bool("current", c->is_current && !c->changed_unread);
+        if (c->changed_unread) j_bool("changed_since_read", 1);
         j_bool("restore_gives", g_restore_vid && c->version_id == g_restore_vid);
         j_int("bytes", c->size);
         j_str("checksum", c->hash);
@@ -5875,7 +5877,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
         J_END();
         return 0;
     }
-    printf("v%-3d %s %12lld bytes  %.16s...", c->version_no, c->is_current ? "current" : "       ", (long long)c->size, c->hash);
+    printf("v%-3d %s %12lld bytes  %.16s...", c->version_no, c->is_current && !c->changed_unread ? "current" : "       ", (long long)c->size, c->hash);
     if (c->media_id)
         printf("  on %s (%s%s%s%s%s%s%s%s%s) %s", c->media_label, c->copy_state, c->connected ? ", connected" : ", offline",
                c->read_back || strcmp(c->copy_state, "ok") != 0 ? "" : ", not read back yet", c->encrypted ? ", encrypted" : "",
@@ -6630,6 +6632,7 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
         j_drive_names_as(g_list_cat, "older_version_drives", d->older_drives, ", ", 0);
         j_bool("connected", d->connected);
         j_bool("backed_up", d->backed_up);
+        if (d->last_unread) j_bool("changed_since_read", 1);
         j_bool("seen", d->acknowledged);
         j_bool("left_out", d->left_out);
         /* The drives of it that failed the drive test: their copies do not
@@ -6677,8 +6680,9 @@ static int print_deleted(void *ctx, const bd_deleted_info *d)
     /* Its last contents were never backed up, but an older version was
      * (U163): a restore brings that back, so it is not "on no drive". */
     if (!d->drives[0] && d->older_drives[0])
-        printf("%s %s/%s (%s), last seen %s: an older version is on %s (its last contents were never backed up)\n",
-               d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when, older);
+        printf("%s %s/%s (%s), last seen %s: an older version is on %s (its last contents %s)\n",
+               d->acknowledged ? " " : "*", d->source_name, shown_name(d->rel_path), size, when, older,
+               d->last_unread ? "could not be read by a scan, so they were never backed up" : "were never backed up");
     else if (retired) {
         char rw[1400];
         retired_words(&rn, rw, sizeof(rw));
@@ -7521,6 +7525,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         j_int("files_older_version", rs->files_older_version);
         j_int("files_older_damaged", rs->files_older_damaged);
         j_int("files_older_retired", rs->files_older_retired);
+        j_int("files_older_unread", rs->files_older_unread);
         j_int("files_beside", rs->files_beside);
         j_int("files_cannot_write", rs->files_cannot_write);
         j_int("files_not_confirmed", rs->files_not_confirmed);
@@ -7552,7 +7557,7 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
     printf("%lld failed\n", (long long)rs->files_failed);
     /* Its newest contents were backed up, but no copy of them is good:
      * not "never backed up" (U71). */
-    int64_t older_never = rs->files_older_version - rs->files_older_damaged - rs->files_older_retired;
+    int64_t older_never = rs->files_older_version - rs->files_older_damaged - rs->files_older_retired - rs->files_older_unread;
     if (older_never > 0)
         printf("%lld file%s back as an older version: %s newest contents were never backed up"
                " (each is named above)\n", (long long)older_never, older_never == 1 ? " came" : "s came",
@@ -7565,6 +7570,11 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s back as an older version: %s newest contents are only on drives marked lost or broken"
                " (each is named above; drive-found if one is back)\n", (long long)rs->files_older_retired,
                rs->files_older_retired == 1 ? " came" : "s came", rs->files_older_retired == 1 ? "its" : "their");
+    if (rs->files_older_unread)
+        printf("%lld file%s back as an older version: %s changed since a scan last read %s, and none could read the newest\n"
+               "contents (in use, no permission, or only online), so they were never backed up (each is named above)\n",
+               (long long)rs->files_older_unread, rs->files_older_unread == 1 ? " came" : "s came",
+               rs->files_older_unread == 1 ? "it" : "they", rs->files_older_unread == 1 ? "it" : "them");
     if (rs->files_before_burst)
         /* Not their latest backed-up contents: those came from an earlier
          * burst of the same change (U111). */
@@ -13768,8 +13778,11 @@ static int run(int argc, char **argv)
         bd_list_copies(cat, node_id, print_copy, NULL);
         if (g_json) J_END_ARR();
         /* Which of them restore brings back, when not the current one (U40, U41). */
-        vno_find vf = {g_restore_vid, 0, 0};
-        if (!g_json && g_restore_vid) bd_list_copies(cat, node_id, vno_cb, &vf);
+        vno_find vf = {g_restore_vid, 0, 0, 0};
+        if (!g_json) bd_list_copies(cat, node_id, vno_cb, &vf);
+        if (!g_json && vf.unread)
+            printf("the file changed since v%d, and no scan could read it then (in use, no permission, or only online), so\n"
+                   "v%d is an older version of it: what it held last is on no drive\n", vf.unread, vf.unread);
         if (!g_json && vf.no && vf.cur_no && vf.no != vf.cur_no) {
             printf("what restore gives now: v%d (v%d, the current one, has no good copy to restore from)\n", vf.no, vf.cur_no);
             if (order_unknown)
@@ -13966,6 +13979,7 @@ static int run(int argc, char **argv)
                     more.files_older_version += rs.files_older_version;
                     more.files_older_damaged += rs.files_older_damaged;
                     more.files_older_retired += rs.files_older_retired;
+                    more.files_older_unread += rs.files_older_unread;
                     rs = more;
                 }
             }
@@ -14081,8 +14095,8 @@ static int run(int argc, char **argv)
                 printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
             /* As the restore will say it (critique 0.25.0, 42). */
             if (counts.files_older)
-                printf("%lld of them %s back only as an older version (%s newest contents were never backed up, have no\n"
-                       "good copy left, or are only on drives marked lost or broken)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
+                printf("%lld of them %s back only as an older version (%s newest contents were never backed up or read by\n"
+                       "a scan, have no good copy left, or are only on drives marked lost or broken)\n", (long long)counts.files_older, counts.files_older == 1 ? "comes" : "come",
                        counts.files_older == 1 ? "its" : "their");
             if (g_rs_before) say_not_sure(cat, source_id, rel, counts.files_not_sure, 1);
             retired_names rn;

@@ -615,7 +615,8 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " COALESCE(m.location,''), v.id, m.retired_ms IS NOT NULL, c.last_full_check_ms IS NOT NULL,"
                            " " BD_SQL_TEST_FAILED("c.media_id") ","
                            " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id AND sd.source_id=n.source_id),"
-                           " COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=c.media_id),0)"
+                           " COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=c.media_id),0),"
+                           " v.id=n.current_version_id AND " BD_SQL_NOT_CURRENT("n")
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"
                            " LEFT JOIN temp.connected k ON k.media_id=c.media_id"
@@ -645,6 +646,7 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
         info.test_failed = info.media_id ? sqlite3_column_int(q, 17) : 0;
         info.same_disk = info.media_id ? sqlite3_column_int(q, 18) : 0;
         info.uncounted = info.media_id ? sqlite3_column_int(q, 19) : 0;
+        info.changed_unread = sqlite3_column_int(q, 20);
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
@@ -1397,8 +1399,11 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
                            "   WHERE c.version_id=v.id AND c.state='ok' AND m.retired_ms IS NULL ORDER BY m.label)),"
                            " EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id)"
                            "  AND NOT EXISTS(SELECT 1 FROM versions bv JOIN copies c ON c.version_id=bv.id WHERE bv.node_id=n.id"
-                           "   AND c.state='ok')"
+                           "   AND c.state='ok'), " BD_SQL_NOT_CURRENT("n")
+                           /* No v when no scan could read what it held last: all
+                            * its versions are older ones. */
                            " FROM nodes n JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=n.current_version_id"
+                           "  AND NOT " BD_SQL_NOT_CURRENT("n")
                            DELETED_WHERE
                            " ORDER BY n.last_seen_ms DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1420,6 +1425,7 @@ bd_status bd_list_deleted(bd_catalog *cat, int64_t source_id, int new_only, bd_d
         info.older_drives = info.drives[0] || sqlite3_column_type(q, 10) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 10);
         info.left_out = sqlite3_column_int(q, 11);
         info.copies_bad = sqlite3_column_int(q, 13);
+        info.last_unread = sqlite3_column_int(q, 14);
         info.drives_plugged = sqlite3_column_type(q, 12) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 12);
         if (fn(ctx, &info) != 0) break;
     }

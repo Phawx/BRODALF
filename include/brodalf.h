@@ -2038,6 +2038,8 @@ typedef struct {
                                     (U71) */
     int64_t files_older_retired; /* of files_older_version: good copies of the newest are only on drives marked lost or
                                     broken (critique 0.26.0, 6) */
+    int64_t files_older_unread; /* of files_older_version: they changed since a scan last read them, and none could
+                                   read the newest contents (in use, no permission, or online only) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
@@ -2416,6 +2418,8 @@ typedef struct {
     int same_disk;           /* that drive is on the same disk as the file's backup root: the copy does not count
                                 (critique 0.25.0, 41) */
     int uncounted;           /* that drive does not count by its disk (bd_media_info.uncounted), 0 when it does */
+    int changed_unread;      /* is_current: the last version a scan read, but the file changed since and none could
+                                read it (in use, no permission, or online only), so it is an older one */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings
@@ -2650,6 +2654,9 @@ typedef struct {
     /* No drive holds a good copy of any version, but copies of it were
      * found damaged or missing: backed up once (critique 0.26.0, 60). */
     int copies_bad;
+    /* It changed after a scan last read it, and none could read it before it
+     * was gone: what the drives hold is an older version (older_drives). */
+    int last_unread;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

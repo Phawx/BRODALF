@@ -121,7 +121,8 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
         sqlite3_finalize(q);
         /* Deleted files (their last version) and older versions. */
         if (sqlite3_prepare_v2(cat->db,
-                               "WITH k AS (SELECT n.deleted AS del, n.left_out<>0 AS lo, v.id IS NOT n.current_version_id AS old,"
+                               "WITH k AS (SELECT n.deleted AS del, n.left_out<>0 AS lo, (v.id IS NOT n.current_version_id"
+                               "  OR " BD_SQL_NOT_CURRENT("n") ") AS old,"
                                "  (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok'"
                                "   AND " BD_SQL_COUNTS("c") ") AS cp"
                                "  FROM versions v JOIN nodes n ON n.id=v.node_id"

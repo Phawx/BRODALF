@@ -4431,6 +4431,15 @@ static void then_path_take(const char *then, char **root_name, char **rel)
     IN_EARLIER_BURST("ov") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " BD_SQL_RESTORE_VERSION("n") ")" \
     " ELSE " BD_SQL_RESTORE_VERSION("n") " END)"
 
+/* SQL: what is brought back of node n, version v, is not what it held last:
+ * it changed since a scan last read it, and none could read it then
+ * (BD_SQL_NOT_CURRENT), nor before it was deleted. With ?7 (before_ms):
+ * found changed so by then, and v the contents known then. */
+#define NEWEST_UNREAD(n, v)                                                                             \
+    "(CASE WHEN ?7>0 THEN " v ".id IS " n ".current_version_id AND EXISTS(SELECT 1 FROM unread_files uf"   \
+    "   WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id AND uf.found_ms<?7)"       \
+    "  WHEN ?4=3 AND " n ".deleted=0 THEN 0 ELSE " BD_SQL_NOT_CURRENT(n) " END)"
+
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
@@ -5009,8 +5018,10 @@ static void restore_say_older(int older, int newer_had_copies, const char *dest,
     stats->files_older_version++;
     if (newer_had_copies == 1) stats->files_older_damaged++;
     if (newer_had_copies == 2) stats->files_older_retired++; /* critique 0.26.0, 6 */
+    if (newer_had_copies == 3) stats->files_older_unread++;
     bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, when ? when : "before",
-            newer_had_copies == 2 ? "is only on drives marked lost or broken"
+            newer_had_copies == 3   ? "could not be read by any scan, so it was never backed up"
+            : newer_had_copies == 2 ? "is only on drives marked lost or broken"
             : newer_had_copies    ? "has no good copy to restore from"
                                   : "was never backed up");
     if (older == 2)
@@ -6066,9 +6077,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
                            /* With ?7 (before_ms), older than the version current then
                             * (critique 0.25.0, 12), else than the current one. */
-                           " n.btime_ns, CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id"
-                           "  AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
-                           " CASE WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
+                           " n.btime_ns, CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 1 WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n")
+                           "  WHEN v.id<>n.current_version_id AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
+                           " CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 3 WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
                            "  ELSE n.current_version_id END AND xc.state='ok') THEN 2"
                            " ELSE EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
                            "  ELSE n.current_version_id END) END,"
@@ -6506,8 +6517,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","
                            /* Comes back as an older version, as the restore
                             * counts it (critique 0.25.0, 42). */
-                           " CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id AND ?4<>3"
-                           "  THEN 1 ELSE 0 END"
+                           " CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 1 WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n")
+                           "  WHEN v.id<>n.current_version_id AND ?4<>3 THEN 1 ELSE 0 END"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",

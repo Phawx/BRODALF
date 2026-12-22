@@ -10339,7 +10339,7 @@ msgstr ""
 #: gui/main.c:17173
 msgid "Passphrase forgotten. BRODALF will ask for it again when it needs it."
 msgstr ""
-"Frase de contraseña olvidada. BRODALF te la volverá a pedir cuando la necesite."
+"Frase de contraseña quitada de la memoria. BRODALF te la volverá a pedir cuando la necesite."
 
 #: gui/main.c:17178
 msgid ""

@@ -191,6 +191,26 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
     return BD_OK;
 }
 
+/* Every live file's good copies that count, one for each disk that holds
+ * any (h, d, w: of two drives on one disk the copy read back, else the
+ * oldest drive's), each put in a full copy (r: k, on drive mid): the
+ * drives in one order for all files, the one that holds most first, then
+ * the oldest. So a drive that holds every file is a full copy of its own,
+ * whichever drive was checked last (critique 0.21.0, 10), and each full
+ * copy has its own drives' copies not read back (critique 0.26.0, 17). */
+/* A file that changed and could not be read, or changed in the cloud, has
+ * no copy as it is now (critique 0.26.0, 1). */
+#define SETS_CTE                                                                                                 \
+    "WITH h AS MATERIALIZED (SELECT n.id AS nid, " SIZE_NOW("n") " AS size, c.media_id AS mid, c.last_full_check_ms IS NOT NULL AS rb," \
+    "  " BD_SQL_DISK("c.media_id") " AS dk FROM nodes n"                                                             \
+    "  JOIN copies c ON c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c")                  \
+    "  WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND NOT " BD_SQL_NOT_CURRENT("n") "),"           \
+    " w AS MATERIALIZED (SELECT nid, size, mid, rb FROM (SELECT nid, size, mid, rb,"                               \
+    "  ROW_NUMBER() OVER (PARTITION BY nid, dk ORDER BY rb DESC, mid) AS j FROM h) WHERE j=1),"                     \
+    " o AS MATERIALIZED (SELECT mid, ROW_NUMBER() OVER (ORDER BY COUNT(*) DESC, mid) AS place FROM w GROUP BY mid)," \
+    " r AS (SELECT w.size, w.mid, w.rb, ROW_NUMBER() OVER (PARTITION BY w.nid ORDER BY o.place) AS k"               \
+    "  FROM w JOIN o ON o.mid=w.mid)"
+
 bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *sets)
 {
     bd_target t;
@@ -200,39 +220,35 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
     int n = t.copies < cap ? t.copies : cap;
     memset(out, 0, sizeof(*out) * (size_t)n);
     sqlite3_stmt *q;
-    /* A file that changed and could not be read, or changed in the cloud,
-     * has no copy as it is now, as at_risk counts it (critique 0.26.0, 1).
-     * cp: the file's good copies that count (by disk); rb: those of them
-     * read back since they were written. rb is looked for only when there
-     * are copies, through the same index. */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT cp, rb, COUNT(*), COALESCE(SUM(size),0) FROM ("
-                           " SELECT size, cp, CASE WHEN cp=0 THEN 0 ELSE (SELECT " BD_SQL_COPIES("c") " FROM copies c"
-                           "  WHERE c.version_id=v AND c.state='ok' AND c.last_full_check_ms IS NOT NULL AND " BD_SQL_COUNTS("c")
-                           ") END AS rb FROM ("
-                           " SELECT " SIZE_NOW("n") " AS size, n.current_version_id AS v,"
-                           " CASE WHEN " BD_SQL_NOT_CURRENT("n") " THEN 0 ELSE (SELECT " BD_SQL_COPIES("c") " FROM copies c"
-                           "  WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") END AS cp"
-                           " FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") "))"
-                           " GROUP BY cp, rb",
+                           "SELECT COUNT(*), COALESCE(SUM(" SIZE_NOW("n") "),0) FROM nodes n"
+                           " WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out the backup sets");
-    for (int k = 0; k < n; k++) out[k].set = k + 1;
+    int64_t files = 0, bytes = 0;
+    if (sqlite3_step(q) == SQLITE_ROW) {
+        files = sqlite3_column_int64(q, 0);
+        bytes = sqlite3_column_int64(q, 1);
+    }
+    sqlite3_finalize(q);
+    for (int k = 0; k < n; k++) {
+        out[k].set = k + 1;
+        out[k].files_total = files;
+        out[k].bytes_total = bytes;
+    }
+    if (sqlite3_prepare_v2(cat->db,
+                           SETS_CTE " SELECT k, COUNT(*), SUM(size), SUM(rb), SUM(CASE WHEN rb THEN size ELSE 0 END)"
+                                    " FROM r WHERE k<=?1 GROUP BY k",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "work out the backup sets");
+    sqlite3_bind_int(q, 1, n);
     while (sqlite3_step(q) == SQLITE_ROW) {
-        int cp = sqlite3_column_int(q, 0), rb = sqlite3_column_int(q, 1);
-        int64_t files = sqlite3_column_int64(q, 2), bytes = sqlite3_column_int64(q, 3);
-        for (int k = 0; k < n; k++) {
-            out[k].files_total += files;
-            out[k].bytes_total += bytes;
-            if (cp >= k + 1) {
-                out[k].files_done += files;
-                out[k].bytes_done += bytes;
-            }
-            if (cp >= k + 1 && rb >= k + 1) {
-                out[k].files_read_back += files;
-                out[k].bytes_read_back += bytes;
-            }
-        }
+        int k = sqlite3_column_int(q, 0) - 1;
+        if (k < 0 || k >= n) continue;
+        out[k].files_done = sqlite3_column_int64(q, 1);
+        out[k].bytes_done = sqlite3_column_int64(q, 2);
+        out[k].files_read_back = sqlite3_column_int64(q, 3);
+        out[k].bytes_read_back = sqlite3_column_int64(q, 4);
     }
     sqlite3_finalize(q);
     return BD_OK;
@@ -243,21 +259,9 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
     if (n) *n = 0;
     if (!out || cap <= 0) return BD_OK;
     sqlite3_stmt *q;
-    /* A file has one copy of a version on a drive (UNIQUE(version_id,
-     * media_id)): rb is whether that copy was read back. Copies count by
-     * disk, as bd_backup_sets counts them: of a file's copies on two
-     * drives on one disk (two partitions) only one is ranked, so a drive
-     * whose disk already gave the file a copy is never named for a
-     * further full copy (critique 0.22.0, 2). That one is the copy read
-     * back, else the one on the oldest drive. */
     if (sqlite3_prepare_v2(cat->db,
-                           "WITH h AS (SELECT n.id AS nid, c.media_id AS mid, c.last_full_check_ms IS NOT NULL AS rb,"
-                           "  " BD_SQL_DISK("c.media_id") " AS dk FROM nodes n"
-                           "  JOIN copies c ON c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c")
-                           "  WHERE n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") " AND NOT " BD_SQL_NOT_CURRENT("n") "),"
-                           " d AS (SELECT nid, mid, rb, ROW_NUMBER() OVER (PARTITION BY nid, dk ORDER BY rb DESC, mid) AS j FROM h),"
-                           " r AS (SELECT mid, rb, ROW_NUMBER() OVER (PARTITION BY nid ORDER BY rb DESC, mid) AS k FROM d WHERE j=1)"
-                           " SELECT k, mid, COUNT(*), COALESCE(SUM(1-rb),0) FROM r GROUP BY k, mid ORDER BY k, mid",
+                           SETS_CTE " SELECT r.k, r.mid, COUNT(*), SUM(1-r.rb) FROM r JOIN o ON o.mid=r.mid"
+                                    " GROUP BY r.k, r.mid ORDER BY r.k, o.place",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drives make up each full copy");
     int got = 0;
@@ -338,7 +342,10 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
                            " FROM nodes n JOIN sources s ON s.id=n.source_id AND s.active=1"
                            " LEFT JOIN versions cv ON cv.id=n.current_version_id"
                            " JOIN versions v ON v.node_id=n.id AND v.id IS NOT n.current_version_id"
+                           /* Not on a drive marked lost or broken (critique
+                            * 0.26.0, 52). */
                            " JOIN copies c ON c.version_id=v.id AND c.state<>'missing'"
+                           " AND NOT EXISTS(SELECT 1 FROM media lm WHERE lm.id=c.media_id AND lm.retired_ms IS NOT NULL)"
                            " WHERE n.is_dir=0 AND n.deleted=0"
                            " GROUP BY n.id ORDER BY used DESC, n.id LIMIT ?",
                            -1, &q, NULL) != SQLITE_OK)

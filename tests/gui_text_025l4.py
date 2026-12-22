@@ -158,8 +158,8 @@ translated("W15", "Save the file list inside a backup root?",
            "BRODALF's log on this PC still names your files in plain text: encrypting the database file does not change the log.")
 
 # W16: Forget does not promise copies that are not there.
-translated("W16", "Forget %d deleted file?\n\nIt was never backed up, so there is no copy of it. BRODALF stops tracking it. This "
-                  "cannot be undone.")
+translated("W16", "Forget %d deleted file?\n\nNone of your drives has a copy of it. BRODALF stops tracking it. This cannot be "
+                  "undone.")
 if "backed_up" not in body("deleted_cb"):
     bad("W16: the deleted files list does not keep which files have copies")
 
@@ -182,7 +182,7 @@ if "c->mtime_ns" not in body("add_copy_row"):
     bad("W19: the versions list does not show the version's own modified time")
 
 # W22: a backup with nothing to copy says the drive was already up to date.
-translated("W22", "Backup done: the drive was already up to date, so nothing needed copying.")
+translated("W22", "Backup to %ls done: it was already up to date, so nothing needed copying.")
 
 if failures:
     print("%d check(s) failed" % len(failures))

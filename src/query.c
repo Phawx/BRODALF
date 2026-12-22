@@ -1492,11 +1492,32 @@ bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten
                                " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
                                " INSERT OR IGNORE INTO forgotten_copies(media_id, path_on_media)"
                                " SELECT c.media_id, c.path_on_media FROM copies c JOIN versions v ON v.id=c.version_id"
-                               " JOIN nodes n ON n.id=v.node_id WHERE n.id IN (SELECT id FROM t) AND n.deleted<>0",
+                               " JOIN nodes n ON n.id=v.node_id WHERE n.id IN (SELECT id FROM t) AND n.deleted<>0"
+                               " AND c.state<>'missing'",
                                -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, node_id);
             krc = sqlite3_step(q);
             sqlite3_finalize(q);
+        }
+        /* Those in folders set to be encrypted, still readable there, by
+         * where the file was (critique 0.26.0, 15). */
+        if (krc == SQLITE_DONE) {
+            krc = SQLITE_ERROR;
+            if (sqlite3_prepare_v2(cat->db,
+                                   "WITH RECURSIVE t(id) AS (SELECT id FROM nodes WHERE deleted<>0 AND (?1=0 OR id=?1)"
+                                   " UNION SELECT c.id FROM nodes c JOIN t ON c.parent_id=t.id)"
+                                   " INSERT OR REPLACE INTO plain_left(media_id, path_on_media, source_id, rel_path)"
+                                   " SELECT p.media_id, p.path_on_media, n.source_id, n.rel_path FROM"
+                                   " (SELECT c.version_id, c.media_id, c.path_on_media FROM copies c JOIN media m ON m.id=c.media_id"
+                                   "   AND m.encrypted=0 WHERE c.encrypted=0 AND c.state<>'missing'"
+                                   "  UNION ALL SELECT l.version_id, l.media_id, l.path_on_media FROM plain_left l) p"
+                                   " JOIN versions v ON v.id=p.version_id JOIN nodes n ON n.id=v.node_id"
+                                   " WHERE n.id IN (SELECT id FROM t) AND n.deleted<>0 AND " BD_SQL_MARKED("encrypt_paths", "n"),
+                                   -1, &q, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(q, 1, node_id);
+                krc = sqlite3_step(q);
+                sqlite3_finalize(q);
+            }
         }
         if (krc != SQLITE_DONE) {
             sqlite3_exec(cat->db, "ROLLBACK", NULL, NULL, NULL);

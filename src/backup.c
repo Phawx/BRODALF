@@ -282,7 +282,7 @@ static int ensure_parent_dir(const char *path)
  * once used, so none is left running between uses, and sql_end finalizes
  * them when the backup ends. What they do, and the transactions they run
  * in, are as before. */
-enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_COUNT };
+enum { SQL_CLAIMED, SQL_RECORD, SQL_BY_CASE, SQL_HELD, SQL_MISSING, SQL_AT_PATH, SQL_LEFT, SQL_COUNT };
 
 static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_CLAIMED: path_claimed */
@@ -306,6 +306,11 @@ static const char *const SQL_TEXT[SQL_COUNT] = {
     /* SQL_AT_PATH: dest_prepare */
     "SELECT c.id, c.version_id, c.state='missing', c.stored_size, c.encrypted, v.hash, c.state='bad' FROM copies c"
     " JOIN versions v ON v.id=c.version_id WHERE c.media_id=? AND c.path_on_media=?",
+    /* SQL_LEFT: record_copy, the plain file whose record it is about to take */
+    "INSERT OR REPLACE INTO plain_left(media_id, path_on_media, version_id, source_id, rel_path)"
+    " SELECT c.media_id, c.path_on_media, v.id, n.source_id, n.rel_path FROM copies c JOIN versions v ON v.id=c.version_id"
+    " JOIN nodes n ON n.id=v.node_id JOIN media m ON m.id=c.media_id AND m.encrypted=0"
+    " WHERE c.version_id=? AND c.media_id=? AND c.path_on_media<>? AND c.encrypted=0 AND c.state<>'missing'",
 };
 
 typedef struct {
@@ -477,6 +482,16 @@ static char *tagged_free_path(backup_sql *sq, bd_store *store, const char *dest_
 static int record_copy(backup_sql *sq, int64_t version_id, int64_t media_id, const char *rel, const bd_remote_stat *st,
                        int sealed, int read_back)
 {
+    /* The plain file it had there stays on the drive: it stays known
+     * (critique 0.26.0, 15). */
+    sqlite3_stmt *l = sql_get(sq, SQL_LEFT);
+    if (!l) return -1;
+    sqlite3_bind_int64(l, 1, version_id);
+    sqlite3_bind_int64(l, 2, media_id);
+    sqlite3_bind_text(l, 3, rel, -1, SQLITE_STATIC);
+    int lrc = sqlite3_step(l);
+    sql_done(l);
+    if (lrc != SQLITE_DONE) return -1;
     sqlite3_stmt *u = sql_get(sq, SQL_RECORD);
     if (!u) return -1;
     int64_t now = bd_now_ms();
@@ -1504,6 +1519,7 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
         if (mv == 0) {
             use_main = 1;
             p->repaired = 1;
+            if (!row_sealed) bd_plain_left_add(cat, it->version_id, media_id, aside);
             bd_logf(log, log_ctx, "the copy found damaged was moved aside, under .versions, to make room for a good one: %s",
                     shown);
         } else if (mv == -2) {
@@ -3911,6 +3927,9 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
         c.deleted = sqlite3_column_int(q, 8);
         c.version_id_on_drive = sqlite3_column_int64(q, 9);
         c.gone_ms = c.deleted ? sqlite3_column_int64(q, 10) : 0;
+        /* Deleted when a scan found it gone, not when its last version was
+         * first seen (critique 0.26.0, 85). */
+        if (c.deleted) c.changed_ms = c.gone_ms;
         if (fn(ctx, &c) != 0) break;
     }
     sqlite3_finalize(q);

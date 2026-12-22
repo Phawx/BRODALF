@@ -157,23 +157,23 @@ static void test_counts(void)
     CHECK(sp[1].files_read_back == 2 && sp[1].bytes_read_back == 18);
 
     /* The first drive's copies were rewritten (as after a damaged copy):
-     * written again, not read back; the read-back ones on the second
-     * drive now make the first full copy. */
+     * written again, not read back. Each drive stays the full copy it was,
+     * with its own copies not read back (critique 0.26.0, 17). */
     CHECK(bd_exec(cat, "UPDATE copies SET last_full_check_ms=NULL WHERE media_id=(SELECT id FROM media WHERE label='One')") == 0);
     sets(cat, sp, &n);
-    CHECK(sp[0].files_done == 2 && sp[0].files_read_back == 2);
-    CHECK(sp[1].files_done == 2 && sp[1].files_read_back == 0);
+    CHECK(sp[0].files_done == 2 && sp[0].files_read_back == 0);
+    CHECK(sp[1].files_done == 2 && sp[1].files_read_back == 2);
     REQUIRE_OK(bd_backup_set_drives(cat, sd, 8, &nd), cat);
-    e = set_drive(sd, nd, 1, d2);
-    CHECK(e && e->files == 2 && e->files_unread == 0);
-    e = set_drive(sd, nd, 2, d1);
+    e = set_drive(sd, nd, 1, d1);
     CHECK(e && e->files == 2 && e->files_unread == 2);
+    e = set_drive(sd, nd, 2, d2);
+    CHECK(e && e->files == 2 && e->files_unread == 0);
 
     /* A changed file has no copy of its new contents: neither shade. */
     write_file(at("c/Src/a.txt"), "ALPHA!");
     REQUIRE_OK(bd_scan(cat, &ss, quiet, NULL), cat);
     sets(cat, sp, &n);
-    CHECK(sp[0].files_done == 1 && sp[0].files_read_back == 1 && sp[0].bytes_read_back == 13);
+    CHECK(sp[0].files_done == 1 && sp[0].files_read_back == 0 && sp[0].bytes_read_back == 0);
     bd_catalog_close(cat);
 }
 
@@ -295,7 +295,7 @@ static void test_same_disk(void)
     bd_check_stats cs;
     REQUIRE_OK(bd_media_verify_unread(cat, tb, &cs, quiet, NULL), cat);
     REQUIRE_OK(bd_backup_set_drives(cat, sd, 8, &nd), cat);
-    e = set_drive(sd, nd, 1, tb);
+    e = set_drive(sd, nd, 2, tb);
     CHECK(e && e->files == 3 && e->files_unread == 0);
     for (int i = 0; i < nd; i++) CHECK(sd[i].media_id != ta);
     bd_catalog_close(cat);

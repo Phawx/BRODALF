@@ -302,9 +302,10 @@ roots: copy 1 is done when every file has at least one good copy, copy 2
 when every file has two, and so on up to the number of copies you want.
 Each bar has two shades: solid for copies already read back from the drive
 by a check, striped and lighter for copies written but not read back yet
-(their checksums were right as they were written). As on the command line,
-copies read back fill the first full copies first, so **Check drive** on
-any drive makes copy 1 solid before copy 2. A written copy counts
+(their checksums were right as they were written). Each bar shows the
+copies of the drives it is named for, as `sets` does on the command line:
+a drive that holds every file is a full copy of its own, and **Check
+drive** on it makes its bar solid. A written copy counts
 toward its full copy either way; pointing at a bar says how many of each
 there are, and **Check drive** turns the striped part solid.
 
@@ -594,8 +595,9 @@ there are and how much space they take, and warn when the free space is
 getting near what is kept free for them. On an extra place they count
 against the size limit you set, with the lists beside them and the
 program, and the limit keeps room for the next one. The program goes to
-an extra place only while it fits under its limit, so a small limit is
-not broken by BRODALF itself.
+an extra place with a limit only while it fits there beside the starred
+files that still wait, so BRODALF itself never takes a small limit's room
+from them.
 
 A file that is mostly empty space that takes no room (a virtual machine's
 disk, some databases: a *sparse* file) keeps that empty space out of its
@@ -1021,7 +1023,8 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   on the PC (see [When something goes wrong](#when-something-goes-wrong))
   is not encrypted and still names files; **Export the file list (CSV)**
   into a backup root asks first, since the next backup would copy that
-  list to the drives.
+  list to the drives, and so does one onto a drive or into an extra place;
+  on the command line `export` asks the same (`--yes` answers it).
 - **The database copies on the drives**, which are always encrypted on an
   encrypted drive.
 

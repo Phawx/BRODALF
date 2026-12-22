@@ -217,11 +217,13 @@ written through). A log or a virtual disk that stays open would look
 unchanged for as long. So on those `bd_walk` asks each file of a listing for
 its own (`own_batch`, `src/platform_win32.c`): on NTFS and ReFS with
 `NtQueryInformationByName`, elsewhere with `NtQueryFullAttributesFile`, by a
-few threads in a big folder. No file is opened. 50,000 files cost about 0.2
-seconds of a rescan of 0.85. A share of a Windows PC is asked too, over the
-network, by more threads; a NAS makes its listings from the files, and is
-taken at its word. A file written through memory gets its date only when the
-program closes or flushes it: until then only a bit-rot scan sees the change.
+few threads in a big folder. No file is opened. 50,000 files cost 0.2 to 0.4
+seconds of a rescan of about a second. A share of a Windows PC is asked too,
+by more threads, but each file is a question over the network (some 6 seconds
+for 50,000, where the listing takes 1); a NAS makes its listings from the
+files, and is taken at its word. A file written through memory gets its date
+only when the program closes or flushes it: until then only a bit-rot scan
+sees the change.
 
 A name on Windows may hold half an emoji (a UTF-16 surrogate alone). It is
 kept as the three bytes UTF-8's scheme gives that half, so it goes to the

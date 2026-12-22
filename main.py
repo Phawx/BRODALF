@@ -69,7 +69,7 @@ def btn(a,text):
 def paint():
     for theme in (1,2):
         reg(Language="en",Appearance=theme,LastTab=0,LogOpen=1); a=App(DB,wait=4); idle(a); closeall(a); size(a,1240,840); front(a); redraw_ms(a)
-        for i in range(5): burst(a,f"scan{theme}{i}",2.5,lambda:cmdpost(a,701 if False else menuid(a,"Scan"))); idle(a); stale(a,f"scan{theme}{i}")
+        for i in range(8): burst(a,f"scan{theme}{i}",2.5,lambda:cmdpost(a,701 if False else menuid(a,"Scan"))); idle(a); stale(a,f"scan{theme}{i}")
         for i in range(2):
             idc,b=btn(a,"Hide the log" if i==0 else "Show the log"); burst(a,f"log{theme}{i}",1,lambda:win32gui.PostMessage(b,0xF5,0,0)); stale(a,f"log{theme}{i}")
         for n in (2,3,4,5,6,1): burst(a,f"tab{theme}",.6,lambda:a.keys(f"^{n}")); stale(a,f"tab{theme}{n}")
@@ -149,9 +149,9 @@ def setdlg(tag,lang,theme,w,h):
         if any("#32770"==win32gui.GetClassName(x) and win32gui.GetDlgItem(x,1) and [c for c in kids(x) if win32gui.GetClassName(c).startswith("DUIView")] for x in tops(a)): send_keys("{ENTER}"); time.sleep(2)
     os.makedirs(r"C:\Users\Anna\Dropbox",exist_ok=True); os.makedirs(r"C:\Users\Anna\Stick",exist_ok=True)
     a.keys("^4"); time.sleep(.5)
-    for i,p,n in ((menuid(a,"Add an extra"),r"C:\Users\Anna\Dropbox","place"),(menuid(a,"Set up an external"),r"C:\Users\Anna\Stick","label")) if lang=="de" and 0 else ():
+    for i,p,n in ((menuid(a,"Add an extra"),r"C:\Users\Anna\Dropbox","place"),(menuid(a,"Set up an external"),r"C:\Users\Anna\Stick","label")) if lang=="en" else ():
         print("id",i,n); front(a); cmdpost(a,i); pick(p); look(n)
         for x in tops(a): wheel(x,9)
         look(n+"-end"); closeall(a); time.sleep(1); closeall(a)
     a.close(); sheets()
-step(paint); step(live)
+step(paint); step(setdlg,"en100","en",1,1240,840)

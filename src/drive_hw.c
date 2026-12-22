@@ -781,6 +781,34 @@ int bd_drive_hw_identity(const char *root, bd_drive_hw *hw)
 }
 #endif
 
+int (*bd_test_plugged_key)(const char *root, char *out, size_t cap) = NULL;
+
+int bd_drive_plugged_key(const char *root, char *out, size_t cap)
+{
+    if (cap) out[0] = '\0';
+    if (bd_test_plugged_key) return bd_test_plugged_key(root, out, cap);
+#ifdef __linux__
+    /* The start of the system, and the disk's number in the order disks
+     * turned up since: a disk plugged in again gets a new one. */
+    struct stat st;
+    char link[64], dev[PATH_MAX], probe[PATH_MAX + 16], boot[64], seq[32];
+    if (stat(root, &st) != 0) return -1;
+    snprintf(link, sizeof(link), "/sys/dev/block/%u:%u", major(st.st_dev), minor(st.st_dev));
+    if (!realpath(link, dev)) return -1;
+    for (int depth = 0; depth < 8 && first_slave(dev); depth++) {}
+    snprintf(probe, sizeof(probe), "%s/partition", dev);
+    if (stat(probe, &st) == 0) { char *slash = strrchr(dev, '/'); if (slash) *slash = '\0'; }
+    if (read_sys(dev, "diskseq", seq, sizeof(seq)) != 0 ||
+        read_sys("/proc/sys/kernel/random", "boot_id", boot, sizeof(boot)) != 0)
+        return -1;
+    int w = snprintf(out, cap, "%s/%s", boot, seq);
+    return w > 0 && (size_t)w < cap ? 0 : -1;
+#else
+    (void)root;
+    return -1; /* Windows says nothing sure of it */
+#endif
+}
+
 #ifndef _WIN32
 #include <sys/stat.h>
 

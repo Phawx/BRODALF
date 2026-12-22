@@ -6832,6 +6832,9 @@ static DWORD WINAPI worker(LPVOID arg)
     bd_status s = BD_OK;
     wchar_t size[64];
 
+    /* How old what a backup copies from is, as it starts. */
+    int64_t old_scan = j->kind == JOB_BACKUP ? bd_oldest_scan_ms(g_cat) : 0;
+    if (!scan_is_old(old_scan)) old_scan = 0;
     switch (j->kind) {
     case JOB_DRIVES: {
         int gone = bd_media_look_all(g_cat); /* unplugged, formatted or emptied since */
@@ -7710,6 +7713,11 @@ static DWORD WINAPI worker(LPVOID arg)
     }
     }
     j->status = s;
+    if (s == BD_OK && old_scan) { /* what changed since is on no drive: not left for the person to find out */
+        wchar_t when[96];
+        friendly_time(old_scan, when, 96);
+        say(j, T(L" It copied your files as the scan %ls found them: what changed since is not in it. Scan, then back up again."), when);
+    }
     if (s == BD_ERR_DRIVE_GONE || s == BD_ERR_IO || s == BD_ERR_NOT_FOUND) {
         /* A drive the job used went: which, and whether it was unplugged,
          * or formatted or emptied. */
@@ -9874,7 +9882,7 @@ static void clear_copy_rows(void)
 static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size_t cap)
 {
     const wchar_t *w;
-    if (strcmp(c->copy_state, "missing") == 0) w = T(L"Missing from the drive");
+    if (strcmp(c->copy_state, "missing") == 0) w = T(L"Missing from drive");
     else if (strcmp(c->copy_state, "ok") != 0) w = T(L"Damaged");
     else if (c->media_lost) w = T(L"Drive marked lost or broken: does not count");
     else if (c->uncounted == 5) w = T(L"Drive looks wiped: this copy is gone");
@@ -17684,11 +17692,12 @@ static void unread_id_warnings(void)
         for (int k = 0; g_figs && k < g_figs->dl.n; k++)
             if (g_figs->dl.items[k].connected && same_root8(g_figs->dl.items[k].root, root)) used = 1;
         if (used) continue;
-        wchar_t *w = widen(root), key[80];
+        wchar_t *w = widen(root), key[80], at[120];
         raw_swprintf(key, 80, L"noid:%d:%.60ls", damaged, w ? w : L"");
+        swprintf(at, 120, L"%.110ls", w ? w : L"");
         warn_item *it = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (it) {
-            swprintf(it->title, 200, damaged ? T(L"The drive ID file on %.120ls is damaged") : T(L"The drive ID file on %.120ls is missing"), w ? w : L"");
+            swprintf(it->title, 200, damaged ? T(L"The drive ID file on %ls is damaged") : T(L"The drive ID file on %ls is missing"), at);
             swprintf(it->text, 900, L"%ls",
                      T(L"BRODALF cannot tell which of your drives it is, so it does not use it, and that drive shows as not plugged in. "
                        L"Set it up again and say which drive it is: its copies are still on it."));

@@ -6025,6 +6025,17 @@ static void print_scan_age(int64_t last_scan_ms, int up_to_date, int64_t left_ou
                (long long)hours);
 }
 
+/* The counts of what has its copies are as the last scan found the files:
+ * said with them once that is a while ago, as before a backup. */
+static void say_scan_old(bd_catalog *cat)
+{
+    int64_t ms = bd_oldest_scan_ms(cat), hours = ms > 0 ? ((int64_t)time(NULL) * 1000 - ms) / 3600000 : 0;
+    if (hours < SCAN_OLD_HOURS) return;
+    char when[32];
+    format_day(ms, when, sizeof(when));
+    printf("this is as of the scan of %s, %lld hours ago: files changed since are not counted (scan first)\n", when, (long long)hours);
+}
+
 /* The backup roots a backup leaves out, and why. */
 static int print_left_out(void *ctx, const bd_root_left_out *r)
 {
@@ -7349,6 +7360,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
         j_int("target_places", t.places);
         j_int("files_total", st.files_total);
         j_int("files_at_risk", st.files_at_risk);
+        j_int("oldest_scan_ms", bd_oldest_scan_ms(cat));
         j_int("files_no_copy", st.files_no_copy);
         j_int("files_uncounted_only", st.files_uncounted_only);
         j_int("bytes_at_risk", st.bytes_at_risk);
@@ -7394,6 +7406,7 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all, int n_w
     if (st.files_uncounted_only)
         printf(", %lld with copies only on drives that do not count (drives says why)", (long long)st.files_uncounted_only);
     putchar('\n');
+    say_scan_old(cat);
     /* What those wait for is the passphrase, not a drive (critique 0.21.0, 12). */
     if (st.files_need_passphrase) say_key_env();
     if (st.files_need_passphrase)
@@ -14369,6 +14382,7 @@ static int run(int argc, char **argv)
             if (mass && mass_on[0]) j_str("mass_change_drive", mass_on);
             j_int("files_total", rs.files_total);
             j_int("files_at_risk", rs.files_at_risk);
+            j_int("oldest_scan_ms", bd_oldest_scan_ms(cat));
             j_int("bytes_at_risk", rs.bytes_at_risk);
             j_int("roots_not_scanned", rs.roots_not_scanned);
             j_int("files_need_passphrase", rs.files_need_passphrase);
@@ -14403,6 +14417,7 @@ static int run(int argc, char **argv)
                 printf("%lld of %s (%s) %s fewer than %s in %s\n", (long long)rs.files_at_risk,
                        count_of(rs.files_total, "file", "files"), size, rs.files_at_risk == 1 ? "has" : "have",
                        count_of(t.copies, "copy", "copies"), count_of(t.places, "place", "places"));
+            say_scan_old(cat);
             /* g_left is empty here: only the stopped roots (U148). */
             bd_list_sources(cat, status_left_out, NULL);
             say_not_scanned(cat, rs.roots_not_scanned, stdout);

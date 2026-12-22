@@ -158,6 +158,19 @@ static void drives_under(sqlite3_stmt *q, int64_t source_id, const char *rel, in
     *plugged = p.p ? p.p : bd_strdup("");
 }
 
+static int oldest_scan_cb(void *ctx, const bd_source_info *s)
+{
+    int64_t *oldest = ctx;
+    if (s->active && !s->missing && s->last_scan_ms > 0 && (!*oldest || s->last_scan_ms < *oldest)) *oldest = s->last_scan_ms;
+    return 0;
+}
+
+int64_t bd_oldest_scan_ms(bd_catalog *cat)
+{
+    int64_t oldest = 0;
+    return cat && bd_list_sources(cat, oldest_scan_cb, &oldest) == BD_OK ? oldest : 0;
+}
+
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
 {
     sqlite3_stmt *q;

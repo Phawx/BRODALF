@@ -2656,6 +2656,10 @@ typedef int (*bd_node_fn)(void *ctx, const bd_node_info *info);
 typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
 
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
+/* When the backup root scanned longest ago was scanned, of those backed up
+ * and there at their last scan: what is known of the files, what a backup
+ * copies and how many copies each has, is as of then. 0 when none was. */
+int64_t bd_oldest_scan_ms(bd_catalog *cat);
 
 /* How many backup roots the catalog has, without the totals that
  * bd_list_sources works out for each. */

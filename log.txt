@@ -1,0 +1,116 @@
+
+RealTimeProtectionEnabled
+-------------------------
+                    False
+                         
+                         
+
+
+ver : The term 'ver' is not recognized as the name of a cmdlet, function, script file, or operable program. Check the 
+spelling of the name, or if a path was included, verify that the path is correct and try again.
+At line:1 char:58
++ Get-MpComputerStatus | select RealTimeProtectionEnabled; ver; [Enviro ...
++                                                          ~~~
+    + CategoryInfo          : ObjectNotFound: (ver:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+ 
+
+$ bench C:\t50 
+
+$ bench C:\t50 
+
+ntfs true 6000 1797975129.5096228
+$ bench Z:\s show 
+   mode 1 a.txt: st 00000000 listing size 16 mtime 134424487310111372 | file size 16 mtime 134424487310111372 ctime 134424487310111372 links 2 tag 0
+   mode 1 hard.txt: st 00000000 listing size 3 mtime 134424487295096228 | file size 16 mtime 134424487310111372 ctime 134424487310111372 links 2 tag 0
+   mode 1 open.log: st 00000000 listing size 0 mtime 134424487265081115 | file size 6000 mtime 134424487295096228 ctime 134424487295096228 links 1 tag 0
+   mode 2 a.txt: st 00000000 listing size 16 mtime 134424487310111372 | file size 16 mtime 134424487310111372 ctime 134424487310111372 links 2 tag 0
+   mode 2 hard.txt: st 00000000 listing size 16 mtime 134424487310111372 | file size 16 mtime 134424487310111372 ctime 134424487310111372 links 2 tag 0
+   mode 2 open.log: st 00000000 listing size 0 mtime 134424487265081115 | file size 6000 mtime 134424487295096228 ctime 134424487295096228 links 1 tag 0
+
+exfat true 6000 1797975134.25
+$ bench Y:\s show 
+   mode 1 open.log: st c000000d listing size 1000 mtime 134424487342500000 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 2 open.log: st 00000000 listing size 1000 mtime 134424487342500000 | file size 6000 mtime 134424487342500000 ctime 0 links 0 tag 0
+
+$ bench Y:\t 
+round 0 listing only, 1 thread(s): 10000 files 0.009 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 4425 files 0.005 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 10000 files 0.129 s bad 10000 (c000000d)
+round 0 by name, 4 thread(s): 9802 files 0.395 s bad 9802 (c000000d)
+round 0 by handle, 1 thread(s): 10000 files 0.149 s bad 0 (c000000d)
+round 0 by handle, 4 thread(s): 9904 files 1.120 s bad 0 (c000000d)
+round 1 listing only, 1 thread(s): 10000 files 0.008 s bad 0 (c000000d)
+round 1 listing only, 4 thread(s): 4780 files 0.004 s bad 0 (c000000d)
+round 1 by name, 1 thread(s): 10000 files 18.678 s bad 10000 (c000000d)
+round 1 by name, 4 thread(s): 9905 files 0.405 s bad 9905 (c000000d)
+round 1 by handle, 1 thread(s): 10000 files 0.154 s bad 0 (c000000d)
+round 1 by handle, 4 thread(s): 9802 files 0.406 s bad 0 (c000000d)
+round 2 listing only, 1 thread(s): 10000 files 0.008 s bad 0 (c000000d)
+round 2 listing only, 4 thread(s): 4632 files 0.005 s bad 0 (c000000d)
+round 2 by name, 1 thread(s): 10000 files 0.130 s bad 10000 (c000000d)
+round 2 by name, 4 thread(s): 9593 files 0.392 s bad 9592 (c000000d)
+round 2 by handle, 1 thread(s): 10000 files 0.167 s bad 0 (c000000d)
+round 2 by handle, 4 thread(s): 9607 files 0.400 s bad 0 (c000000d)
+
+fat32 true 6000 1797975228.0
+$ bench X:\s show 
+   mode 1 open.log: st c000000d listing size 1000 mtime 134424488280000000 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 2 open.log: st 00000000 listing size 1000 mtime 134424488280000000 | file size 6000 mtime 134424488280000000 ctime 0 links 0 tag 0
+
+$ bench X:\t 
+round 0 listing only, 1 thread(s): 10000 files 0.004 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 6386 files 0.003 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 10000 files 0.117 s bad 10000 (c000000d)
+round 0 by name, 4 thread(s): 9998 files 0.422 s bad 9997 (c000000d)
+round 0 by handle, 1 thread(s): 10000 files 0.140 s bad 0 (c000000d)
+round 0 by handle, 4 thread(s): 9910 files 0.423 s bad 0 (c000000d)
+round 1 listing only, 1 thread(s): 10000 files 0.004 s bad 0 (c000000d)
+round 1 listing only, 4 thread(s): 8701 files 0.005 s bad 0 (c000000d)
+round 1 by name, 1 thread(s): 10000 files 0.116 s bad 10000 (c000000d)
+round 1 by name, 4 thread(s): 9801 files 0.408 s bad 9801 (c000000d)
+round 1 by handle, 1 thread(s): 10000 files 0.140 s bad 0 (c000000d)
+round 1 by handle, 4 thread(s): 9707 files 0.411 s bad 0 (c000000d)
+round 2 listing only, 1 thread(s): 10000 files 0.004 s bad 0 (c000000d)
+round 2 listing only, 4 thread(s): 8010 files 0.004 s bad 0 (c000000d)
+round 2 by name, 1 thread(s): 10000 files 0.116 s bad 10000 (c000000d)
+round 2 by name, 4 thread(s): 10000 files 0.425 s bad 10000 (c000000d)
+round 2 by handle, 1 thread(s): 10000 files 0.141 s bad 0 (c000000d)
+round 2 by handle, 4 thread(s): 10000 files 0.426 s bad 0 (c000000d)
+
+
+DriveLetter FriendlyName FileSystemType DriveType HealthStatus OperationalStatus SizeRemaining    Size
+----------- ------------ -------------- --------- ------------ ----------------- -------------    ----
+W           REFS         ReFS           Fixed     Healthy      OK                      1.42 GB 2.44 GB
+
+
+
+refs true 6000 1797975316.8005798
+$ bench W:\s show 
+   mode 1 a.txt: st 00000000 listing size 16 mtime 134424489183016219 | file size 16 mtime 134424489183016219 ctime 134424489183016219 links 2 tag 0
+   mode 1 hard.txt: st 00000000 listing size 3 mtime 134424489168011946 | file size 16 mtime 134424489183016219 ctime 134424489183016219 links 2 tag 0
+   mode 1 open.log: st 00000000 listing size 6000 mtime 134424489168005797 | file size 6000 mtime 134424489168005797 ctime 134424489168005797 links 1 tag 0
+   mode 2 a.txt: st 00000000 listing size 16 mtime 134424489183016219 | file size 16 mtime 134424489183016219 ctime 134424489183016219 links 2 tag 0
+   mode 2 hard.txt: st 00000000 listing size 16 mtime 134424489183016219 | file size 16 mtime 134424489183016219 ctime 134424489183016219 links 2 tag 0
+   mode 2 open.log: st 00000000 listing size 6000 mtime 134424489168005797 | file size 6000 mtime 134424489168005797 ctime 134424489168005797 links 1 tag 0
+
+$ bench W:\t 
+round 0 listing only, 1 thread(s): 10000 files 0.015 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 6266 files 0.003 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 10000 files 0.188 s bad 0 (00000000)
+round 0 by name, 4 thread(s): 9918 files 0.079 s bad 0 (00000000)
+round 0 by handle, 1 thread(s): 10000 files 0.210 s bad 0 (00000000)
+round 0 by handle, 4 thread(s): 9765 files 0.103 s bad 0 (00000000)
+round 1 listing only, 1 thread(s): 10000 files 0.006 s bad 0 (00000000)
+round 1 listing only, 4 thread(s): 8094 files 0.003 s bad 0 (00000000)
+round 1 by name, 1 thread(s): 10000 files 0.182 s bad 0 (00000000)
+round 1 by name, 4 thread(s): 9897 files 0.076 s bad 0 (00000000)
+round 1 by handle, 1 thread(s): 10000 files 0.228 s bad 0 (00000000)
+round 1 by handle, 4 thread(s): 9701 files 0.100 s bad 0 (00000000)
+round 2 listing only, 1 thread(s): 10000 files 0.006 s bad 0 (00000000)
+round 2 listing only, 4 thread(s): 5682 files 0.003 s bad 0 (00000000)
+round 2 by name, 1 thread(s): 10000 files 0.185 s bad 0 (00000000)
+round 2 by name, 4 thread(s): 9815 files 0.077 s bad 0 (00000000)
+round 2 by handle, 1 thread(s): 10000 files 0.204 s bad 0 (00000000)
+round 2 by handle, 4 thread(s): 9817 files 0.099 s bad 0 (00000000)
+

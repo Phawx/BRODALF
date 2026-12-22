@@ -378,15 +378,17 @@ static int win_errno(DWORD e);
  * it failed, and only then: a file that is read-only, or a folder nobody
  * may write to, is refused at once. */
 #define HELD_WAIT_MS 6000
-/* Once a wait ran out, the next ones are short until one succeeds, so that
- * many files held for good do not each cost the whole wait. */
+/* For a minute after a wait ran out the next ones are short, unless one
+ * succeeds, so that many files held for good do not each cost the whole
+ * wait. */
 #define HELD_WAIT_SHORT_MS 300
+#define HELD_SHORT_FOR_MS 60000
 
 typedef struct {
     ULONGLONG since; /* 0: not waited yet */
     DWORD most, step;
 } held_wait;
-static volatile LONG held_ran_out;
+static volatile LONG64 held_ran_out; /* when (GetTickCount64), 0 none */
 
 /* Wait a little before the next try: 1 try again, 0 the time is up. */
 static int held_again(held_wait *h)
@@ -394,11 +396,14 @@ static int held_again(held_wait *h)
     ULONGLONG now = GetTickCount64();
     if (!h->since) {
         h->since = now ? now : 1;
-        if (!h->most) h->most = InterlockedCompareExchange(&held_ran_out, 0, 0) ? HELD_WAIT_SHORT_MS : HELD_WAIT_MS;
+        if (!h->most) {
+            ULONGLONG out = (ULONGLONG)InterlockedCompareExchange64(&held_ran_out, 0, 0);
+            h->most = out && now - out < HELD_SHORT_FOR_MS ? HELD_WAIT_SHORT_MS : HELD_WAIT_MS;
+        }
         h->step = 5;
     }
     if (now - h->since >= h->most) {
-        InterlockedExchange(&held_ran_out, 1);
+        InterlockedExchange64(&held_ran_out, (LONG64)now);
         return 0;
     }
     Sleep(h->step);
@@ -409,7 +414,7 @@ static int held_again(held_wait *h)
 /* It worked: after a wait, the next one may be long again. */
 static void held_over(const held_wait *h)
 {
-    if (h->since) InterlockedExchange(&held_ran_out, 0);
+    if (h->since) InterlockedExchange64(&held_ran_out, 0);
 }
 
 /* The name is of a file already deleted that a program still has open: it
@@ -614,8 +619,9 @@ FILE *bd_fopen(const char *path, const char *mode)
     size_t i = 0;
     for (; mode[i] && i < 7; i++) wmode[i] = (wchar_t)mode[i];
     wmode[i] = 0;
-    /* Written: one of BRODALF's own files. */
-    held_wait wait = {0, 0, 0};
+    /* Written: one of BRODALF's own files, the database's among them:
+     * always the whole wait. */
+    held_wait wait = {0, HELD_WAIT_MS, 0};
     FILE *f;
     int why = 0;
     for (;;) {

@@ -4084,6 +4084,8 @@ enum { CL_ROOTS_MISSING = 1, CL_CONFLICTS, CL_SAVED_SO_FAR, CL_COMPRESSED, CL_UN
        CL_LONG_PATHS, CL_LONG_PATHS_ON, CL_REVIVED };
 static const struct { const char *pat; const wchar_t *say; int plural; } g_core_lines[] = {
     /* The engine says "catalog"; the window says "database" (UX review 9). */
+    {"cannot save the database at %p: another program has the file open. Close that program, or wait until it is done, then try again",
+     N_(L"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again.")},
     {"the database %p is on %p, which is not there now: plug in the disk (or connect the share) it is on, then try again",
      N_(L"The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again.")},
     {"%p is not a BRODALF catalog this version can read", N_(L"%ls was made by a newer BRODALF, or is not a BRODALF database.")},

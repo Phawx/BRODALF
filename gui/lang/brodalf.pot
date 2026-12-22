@@ -460,6 +460,12 @@ msgstr ""
 #: gui/main.c:4088
 #, c-format
 msgid ""
+"The database at %ls cannot be saved: another program has the file open. Close that program, or wait until it is done, then try again."
+msgstr ""
+
+#: gui/main.c:4090
+#, c-format
+msgid ""
 "The database %ls is on %ls, which is not there now. Plug in the disk (or connect the share) it is on, then try again."
 msgstr ""
 
@@ -1167,13 +1173,13 @@ msgid ""
 "The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls"
 msgstr ""
 
-#: gui/main.c:4346
+#: gui/main.c:4348
 #, c-format
 msgid ""
 "The database on this PC could not be saved, so no copy of it went to the drive: %ls"
 msgstr ""
 
-#: gui/main.c:4348
+#: gui/main.c:4350
 #, c-format
 msgid ""
 "The database on this PC could not be saved, so no copy of it went to %ls: %ls"
@@ -3775,7 +3781,7 @@ msgstr[1] ""
 msgid ", some did not fit"
 msgstr ""
 
-#: gui/main.c:6340
+#: gui/main.c:6342
 #, c-format
 msgid ""
 "%ls: the database on this PC could not be saved at the end of the backup, so no copy of it went there. Nothing is wrong with the drive. Another program may have held the database: back up again."
@@ -3867,7 +3873,7 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drives: the copies already on them stay as they were. Recover it from a drive with File > Recover the database from a backup drive..."
 msgstr ""
 
-#: gui/main.c:6409
+#: gui/main.c:6411
 msgid ""
 " The database on this PC could not be saved at the end of the backup, so no copy of it went to the drives. Nothing is wrong with the drives. Another program may have held the database: back up again."
 msgstr ""
@@ -4357,7 +4363,7 @@ msgid ""
 " The database on this PC is damaged, so it was not copied to the drive: the copies already on it stay as they were. Recover it from the drive with File > Recover the database from a backup drive..."
 msgstr ""
 
-#: gui/main.c:6997
+#: gui/main.c:6999
 msgid ""
 " The database on this PC could not be saved at the end of the backup, so no copy of it went to the drive. Nothing is wrong with the drive. Another program may have held the database: back up again."
 msgstr ""
@@ -6256,7 +6262,7 @@ msgid ""
 "%ls    It gave no permission to write at its last backup (%ls): nothing could be written to it. Make it writable, then back up to it\r\n"
 msgstr ""
 
-#: gui/main.c:11621
+#: gui/main.c:11623
 #, c-format
 msgid ""
 "%ls    The latest change to the database could not be copied to it %ls. Its next backup puts a new copy there\r\n"
@@ -6274,7 +6280,7 @@ msgid ""
 "%ls    The database could not be copied to it %ls: back up to it again to put one there\r\n"
 msgstr ""
 
-#: gui/main.c:11631
+#: gui/main.c:11633
 #, c-format
 msgid ""
 "%ls    What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then\r\n"
@@ -6749,7 +6755,7 @@ msgstr ""
 msgid "Database copy failed"
 msgstr ""
 
-#: gui/main.c:11934
+#: gui/main.c:11936
 #, c-format
 msgid ""
 "%ls: the latest change to the database is not on it. Its next backup puts a new copy there"
@@ -6770,7 +6776,7 @@ msgstr ""
 msgid "Passphrase"
 msgstr ""
 
-#: gui/main.c:11946
+#: gui/main.c:11948
 msgid ""
 "What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then"
 msgstr ""
@@ -7601,7 +7607,7 @@ msgstr ""
 msgid "full at its last backup: the database could not be copied to it"
 msgstr ""
 
-#: gui/main.c:13424
+#: gui/main.c:13426
 msgid ""
 "opens only with the earlier passphrase until its next backup: keep both"
 msgstr ""
@@ -8384,7 +8390,7 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
-#: gui/main.c:15075
+#: gui/main.c:15077
 #, c-format
 msgid ""
 "What is encrypted on %ls opens only with the earlier passphrase until its next backup. Keep both passphrases until then: if this PC were lost, the new one would not open that drive."
@@ -13662,13 +13668,13 @@ msgstr ""
 msgid "Each kind of encryption needs one: Set a passphrase... above."
 msgstr ""
 
-#: gui/main.c:26939
+#: gui/main.c:26941
 #, c-format
 msgid ""
 "Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. BRODALF can encrypt, and read encrypted copies, until you press \"Don't keep the passphrase in memory\" or close it."
 msgstr ""
 
-#: gui/main.c:26942
+#: gui/main.c:26944
 #, c-format
 msgid ""
 "Keep the earlier passphrase too, until the next backup to %ls: what is encrypted there opens only with that one. Not entered now: BRODALF asks for the passphrase when a job needs it."
@@ -13738,7 +13744,7 @@ msgstr ""
 msgid " (extra place)"
 msgstr ""
 
-#: gui/main.c:26984
+#: gui/main.c:26986
 msgid ""
 "What is encrypted on it opens only with the earlier passphrase until its next backup: keep both passphrases until then."
 msgstr ""
@@ -16243,7 +16249,7 @@ msgid ""
 "A file with that name is already there. BRODALF does not overwrite it, so it proposes a free name beside it instead."
 msgstr ""
 
-#: gui/main.c:34411 gui/main.c:34796
+#: gui/main.c:34413 gui/main.c:34798
 msgid ""
 "Try again\n"
 "Once the disk is plugged in, or the share connected"
@@ -16289,7 +16295,7 @@ msgid ""
 "A database records every file in your backup roots and which drives hold a copy of it. It never holds the files themselves."
 msgstr ""
 
-#: gui/main.c:34443
+#: gui/main.c:34445
 #, c-format
 msgid ""
 "%ls is on %ls, which is not there now. Plug in that disk, or connect the share. Recover the database from a backup drive only if the disk is lost: that goes on from an older copy."
@@ -16301,7 +16307,7 @@ msgid ""
 "%ls was moved, renamed or deleted, or the drive it is on is not connected."
 msgstr ""
 
-#: gui/main.c:34449
+#: gui/main.c:34451
 msgid "The disk your last database is on is not there"
 msgstr ""
 
@@ -16434,13 +16440,13 @@ msgstr ""
 msgid "Show the details"
 msgstr ""
 
-#: gui/main.c:34798
+#: gui/main.c:34800
 msgid ""
 "Recover it from a backup drive...\n"
 "Only if that disk is lost: BRODALF goes on from an older copy"
 msgstr ""
 
-#: gui/main.c:34809
+#: gui/main.c:34811
 msgid "The disk this database is on is not there"
 msgstr ""
 

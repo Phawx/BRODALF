@@ -306,7 +306,8 @@ if want("U36") and KILL:
         behind = json.loads(o).get("drives_copy_behind")
     except ValueError:
         behind = None
-    if behind != [{"drive": "Moth", "database_copy_failed": True, "list_missing_revision": 0}]:
+    if behind != [{"drive": "Moth", "database_copy_failed": True, "list_missing_revision": 0,
+                   "opens_with_earlier_passphrase": False}]:
         bad("U36: need --json does not name Moth's copy: %s" % o)
     expect(None, "U36: a reading command keeps it", "at-risk", cat)
     expect(0, "U36: status Moth again", "status", cat, "Moth", out=failed)

@@ -1624,7 +1624,16 @@ bd_status bd_catalog_can_save(bd_catalog *cat)
     if (bd_stat(cat->path, &st) == 0) {
         size = st.size;
         FILE *f = bd_fopen(cat->path, "r+b");
-        if (!f) return bd_fail_io(cat, BD_ERR_IO, errno, "cannot save the database at %s", cat->path);
+        int e = errno;
+        if (!f && bd_open_was_in_use()) {
+            bd_fail(cat, BD_ERR_IO,
+                    "cannot save the database at %s: another program has the file open. Close that program, or wait until it is "
+                    "done, then try again",
+                    cat->path);
+            cat->fail_errno = e ? e : EACCES;
+            return BD_ERR_IO;
+        }
+        if (!f) return bd_fail_io(cat, BD_ERR_IO, e, "cannot save the database at %s", cat->path);
         fclose(f);
     } else if (say_disk_gone(cat)) {
         return BD_ERR_IO;

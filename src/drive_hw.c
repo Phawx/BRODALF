@@ -455,7 +455,7 @@ static void read_disk_id(HANDLE h, bd_drive_hw *hw)
 }
 
 /* "disk:<number>@<volume>": the physical disk, then the volume on it, as
- * media.c's same_disk_now and same_volume_now read it (the Linux reader's
+ * media.c's same_disk_now reads it (the Linux reader's
  * "blk:<disk>@<volume>"), the same whether or not the disk itself opened. */
 static void disk_now_of(bd_drive_hw *hw, DWORD disk, const wchar_t *volume)
 {
@@ -615,7 +615,8 @@ static int read_sys(const char *dir, const char *name, char *out, size_t cap)
  * serial number are told to be on one disk (critique 0.21.0, 16). Nothing
  * where there is no such list (no udev, as in a container) or the file
  * system is not on a block device of its own (tmpfs, overlay, a btrfs
- * subvolume): two such folders are then told apart as before. by_name (a
+ * subvolume): two such folders on a block device are then told to be on
+ * one disk by the device (disk_now, critique 0.25.0, 28). by_name (a
  * made-up list, for tests): a link names the device by its kernel name,
  * kname, as udev's links do, and is not opened. */
 static void read_fs_uuid(dev_t dev, const char *list, const char *kname, int by_name, char *out, size_t cap)
@@ -727,8 +728,8 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
     /* The whole disk as plugged in now: its block device number, then
      * the volume's, so that two partitions of one disk are told to be on
      * one disk even when it says no model, no serial and no volume serial
-     * (fix check 0.24.0, U104), and two folders on one volume are not
-     * taken for two partitions. */
+     * (fix check 0.24.0, U104), and two folders on one volume too
+     * (critique 0.25.0, 28). */
     if (read_sys(under, "dev", devno, sizeof(devno)) == 0)
         snprintf(hw->disk_now, sizeof(hw->disk_now), "blk:%s@%u:%u", devno, maj, min);
     snprintf(device, sizeof(device), "%s/device", dev);

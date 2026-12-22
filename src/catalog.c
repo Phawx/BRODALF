@@ -2230,6 +2230,25 @@ bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *ke
     return found ? BD_OK : BD_ERR_NOT_FOUND;
 }
 
+bd_status bd_catalog_copy_saved_time(const char *path, int64_t *saved_ms)
+{
+    *saved_ms = 0;
+    bd_catalog *tmp = calloc(1, sizeof(*tmp)); /* no key: an encrypted copy is not read */
+    if (!tmp) return BD_ERR_NOMEM;
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = copy_image_open(tmp, path, &db, &image);
+    if (s == BD_OK) {
+        char v[32];
+        *saved_ms = copy_meta_get(db, "saved_ms", v, sizeof(v)) ? atoll(v) : 0;
+        if (*saved_ms <= 0) s = BD_ERR_FORMAT;
+        sqlite3_close(db);
+        image_free(&image);
+    }
+    free(tmp);
+    return s;
+}
+
 /* bd_catalog_copy_line for a copy open as db. */
 static int copy_db_line(bd_catalog *cat, sqlite3 *db, int64_t *revision, int64_t *saved_ms)
 {

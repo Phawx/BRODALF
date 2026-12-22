@@ -671,9 +671,16 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     size_t renamed = 0;
     for (size_t i = 0; i < n; i++) {
         if (err) err[i] = failed[i];
-        if (failed[i]) continue;
         char *b = dup_native(to[i]);
         struct stat sb;
+        /* Its temp file gone or unreadable, and a file at its name: one
+         * written there meanwhile (another backup to the same drive, say),
+         * left alone (critique 0.25.0, 57). */
+        if (failed[i]) {
+            if (b && lstat(b, &sb) == 0) result[i] = 1;
+            free(b);
+            continue;
+        }
         errno = 0;
         if (b && lstat(b, &sb) == 0) result[i] = 1;
         else if (b && rename_noreplace_now_native(from[i], b) == 0) { result[i] = 0; renamed++; }

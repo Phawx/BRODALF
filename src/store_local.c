@@ -186,20 +186,21 @@ static char *parent_dir(const char *path)
     return p;
 }
 
-static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
+static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result, int *why)
 {
     char **a = calloc(n, sizeof(*a)), **b = calloc(n, sizeof(*b));
     char **ga = calloc(n, sizeof(*ga)), **gb = calloc(n, sizeof(*gb));
-    int *gr = calloc(n, sizeof(*gr));
+    int *gr = calloc(n, sizeof(*gr)), *ge = calloc(n, sizeof(*ge));
     size_t *at = calloc(n, sizeof(*at));
     int rc = -1;
-    if (!a || !b || !ga || !gb || !gr || !at) goto out;
+    if (!a || !b || !ga || !gb || !gr || !ge || !at) goto out;
     rc = 0;
     /* The folders above each new name, made once per folder. */
     char *ready = NULL;
     size_t k = 0;
     for (size_t i = 0; i < n; i++) {
         result[i] = -1;
+        if (why) why[i] = 0;
         a[i] = full(s, from[i]);
         b[i] = full(s, to[i]);
         if (!a[i] || !b[i]) continue;
@@ -218,13 +219,14 @@ static int l_settle(bd_store *s, char **from, char **to, size_t n, int *result)
         at[k++] = i;
     }
     free(ready);
-    bd_settle_files(ga, gb, k, gr, NULL);
+    bd_settle_files(ga, gb, k, gr, ge);
     /* No folder is removed on a drive that needs a check (bd_needs_check):
      * asked once, when one could be left empty. */
     int check = -1;
     for (size_t j = 0; j < k; j++) {
         size_t i = at[j];
         result[i] = gr[j];
+        if (why && gr[j] < 0) why[i] = ge[j];
         if (gr[j] != 0) continue;
         /* Renamed within its folder (a copy's temp name is beside its own
          * name): no folder was left empty. */
@@ -247,6 +249,7 @@ out:
     free(ga);
     free(gb);
     free(gr);
+    free(ge);
     free(at);
     return rc;
 }

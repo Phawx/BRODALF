@@ -3015,7 +3015,10 @@ static void test_stars_and_places(void)
     bd_media_own own;
     REQUIRE_OK(bd_media_own_get(cat, place, &own), cat);
     CHECK(own.db_copies >= 1 && own.db_newest_bytes > 0 && own.db_bytes >= own.db_newest_bytes && own.other_bytes > 0);
-    REQUIRE_OK(bd_place_set_limit(cat, place, own.db_bytes + own.other_bytes + own.db_newest_bytes + 30), cat);
+    /* The room kept for the next copy is a little more than the newest
+     * one, as the next one is bigger (critique 0.25.0, 25). */
+    REQUIRE_OK(bd_place_set_limit(cat, place, own.db_bytes + own.other_bytes + bd_next_db_copy_room(cat, own.db_newest_bytes) + 30),
+               cat);
 
     /* The limit lets one of the two starred files in. */
     bd_place_status pst;

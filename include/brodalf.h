@@ -137,6 +137,12 @@ int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t writte
  * a copy's), and its modified time. BD_ERR_NOT_FOUND when there is no file
  * there. */
 bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t *saved_ms);
+/* When the plain catalog copy at path says it was saved (its own
+ * saved_ms), read from inside it, not from its file's modified time, which
+ * a copy touched or moved by hand does not keep (critique 0.25.0, 47).
+ * BD_ERR_PASSPHRASE for an encrypted copy (it cannot be read without the
+ * key), BD_ERR_FORMAT when it is damaged or does not say. */
+bd_status bd_catalog_copy_saved_time(const char *path, int64_t *saved_ms);
 
 /* The drive ID file (BRODALF.media) beside the database copy at copy_path:
  * the database id it is for (catalog_id holds 37) and the drive's label.
@@ -1407,6 +1413,10 @@ typedef struct {
      * room removes first, so it counts as free (fix check 0.24.0, U08).
      * Counted only when the drive is short of room. */
     int64_t leftover_bytes;
+    /* Of bytes_to_copy, the empty space in files with holes (sparse files)
+     * that their copies here leave out, as this drive keeps holes: it
+     * takes no room there (critique 0.25.0, 32). */
+    int64_t holes_bytes;
 } bd_backup_preview_info;
 
 bd_status bd_backup_preview(bd_catalog *cat, int64_t media_id, int64_t source_id, bd_backup_preview_info *out);
@@ -2148,6 +2158,9 @@ typedef struct {
     int read_back;           /* the copy has been read back from the drive and its checksum found right
                                 since it was written; 0: not yet (bd_media_verify_unread reads those) */
     int test_failed;         /* that drive failed the drive test: its copies do not count, and are read last */
+    int same_disk;           /* that drive is on the same disk as the file's backup root: the copy does not count
+                                (critique 0.25.0, 41) */
+    int uncounted;           /* that drive does not count by its disk (bd_media_info.uncounted), 0 when it does */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings
@@ -2376,6 +2389,12 @@ bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id);
  * BRODALF never deletes anything there. node_id 0 forgets every deleted
  * file. BD_ERR_INVALID if the file is not deleted. *forgotten may be NULL. */
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten);
+/* 1 if the deleted file node_id has good copies, and every one of them
+ * (of any version, on a drive not marked lost or broken) is encrypted or on
+ * a drive that hides names: once forgotten, nothing names it there, so
+ * BRODALF can no longer find or restore it (critique 0.25.0, 48). 0 if
+ * not, or it has no copy. */
+int bd_deleted_sealed_only(bd_catalog *cat, int64_t node_id);
 
 /* Every version of a file and every copy of each version. */
 bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *ctx);
@@ -2470,8 +2489,17 @@ typedef struct {
     int64_t files_waiting;       /* with no encrypted copy anywhere yet */
     int64_t drives_encrypted;    /* drives and places set up as encrypted, in use */
     int64_t bytes_per_second;    /* how fast this PC encrypts (bd_crypto_speed) */
+    int64_t files_plain_only;    /* of files_waiting, those whose copies are plain copies made before they were set:
+                                    those stay, and no encrypted copy takes their place on that drive until the
+                                    file changes; the rest get one at the next backup (critique 0.25.0, 29) */
 } bd_encrypt_stats;
 bd_status bd_encrypt_stats_get(bd_catalog *cat, bd_encrypt_stats *out);
+/* The drives and extra places (not marked lost or broken) that hold plain
+ * copies of files set to be encrypted, as they are now, readable by anyone
+ * who has the drive: each once, by name, with how many (critique 0.25.0,
+ * 29). Nonzero from fn stops. */
+typedef int (*bd_plain_copies_fn)(void *ctx, const char *label, int extra_place, int64_t copies);
+bd_status bd_encrypt_plain_media(bd_catalog *cat, bd_plain_copies_fn fn, void *ctx);
 
 /* Files Windows itself encrypts (EFS), as the last scans found them: live
  * files of the backup roots still backed up (source_id 0: all of them).
@@ -2548,6 +2576,11 @@ typedef struct {
      * (bd_media_accept_old_bad) are in neither, nor in copies_bad. */
     int64_t copies_bad_old;
     int64_t copies_bad_old_elsewhere;
+    /* Copies its last backup found already there, written by an earlier
+     * run that could not record them, and took in (it copied none of them):
+     * new rows of the drive's copies recorded while it ran, less those it
+     * copied (critique 0.25.0, 32). */
+    int64_t last_backup_adopted;
 } bd_media_status;
 
 /* The damaged or missing copies of older versions (or of deleted files) on

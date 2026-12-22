@@ -554,7 +554,9 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
                            " COALESCE(c.media_id,0), m.label, c.path_on_media, c.state, k.media_id IS NOT NULL,"
                            " MAX(COALESCE(c.last_full_check_ms,0), COALESCE(c.last_quick_check_ms,0)), COALESCE(c.encrypted<>0 OR m.encrypted<>0,0),"
                            " COALESCE(m.location,''), v.id, m.retired_ms IS NOT NULL, c.last_full_check_ms IS NOT NULL,"
-                           " " BD_SQL_TEST_FAILED("c.media_id")
+                           " " BD_SQL_TEST_FAILED("c.media_id") ","
+                           " EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id AND sd.source_id=n.source_id),"
+                           " COALESCE((SELECT uc.why FROM temp.uncounted uc WHERE uc.media_id=c.media_id),0)"
                            " FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " LEFT JOIN copies c ON c.version_id=v.id LEFT JOIN media m ON m.id=c.media_id"
                            " LEFT JOIN temp.connected k ON k.media_id=c.media_id"
@@ -582,6 +584,8 @@ bd_status bd_list_copies(bd_catalog *cat, int64_t node_id, bd_copy_fn fn, void *
         info.media_lost = info.media_id ? sqlite3_column_int(q, 15) : 0;
         info.read_back = info.media_id ? sqlite3_column_int(q, 16) : 0;
         info.test_failed = info.media_id ? sqlite3_column_int(q, 17) : 0;
+        info.same_disk = info.media_id ? sqlite3_column_int(q, 18) : 0;
+        info.uncounted = info.media_id ? sqlite3_column_int(q, 19) : 0;
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
@@ -1356,6 +1360,22 @@ bd_status bd_deleted_ack(bd_catalog *cat, int64_t node_id)
     sqlite3_finalize(q);
     if (rc != SQLITE_DONE) return bd_fail_db(cat, "mark deleted files as seen");
     return BD_OK;
+}
+
+int bd_deleted_sealed_only(bd_catalog *cat, int64_t node_id)
+{
+    sqlite3_stmt *q;
+    int only = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT COUNT(*), COALESCE(SUM(c.encrypted<>0 OR m.encrypted<>0 OR m.hide_names<>0),0)"
+                           " FROM versions v JOIN copies c ON c.version_id=v.id AND c.state='ok'"
+                           " JOIN media m ON m.id=c.media_id AND m.retired_ms IS NULL WHERE v.node_id=?1",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, node_id);
+    if (sqlite3_step(q) == SQLITE_ROW) only = sqlite3_column_int64(q, 0) > 0 && sqlite3_column_int64(q, 0) == sqlite3_column_int64(q, 1);
+    sqlite3_finalize(q);
+    return only;
 }
 
 bd_status bd_deleted_forget(bd_catalog *cat, int64_t node_id, int64_t *forgotten)

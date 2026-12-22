@@ -388,7 +388,9 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
                                      " FROM media m JOIN r WHERE 1"
                                      " AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=r.source_id)"
                                      " AND " HELPS
-                                     " GROUP BY m.id ORDER BY 6 DESC, 7 DESC, m.label COLLATE NOCASE",
+                                     /* Of drives that help as much, a plugged-in one
+                                      * first (critique 0.25.0, 38). */
+                                     " GROUP BY m.id ORDER BY 6 DESC, 7 DESC, 5 DESC, m.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drive helps");
     bind_target(q, &t, 0);

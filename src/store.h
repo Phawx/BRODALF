@@ -40,7 +40,7 @@ typedef struct {
      * data on the disk first, then the names, never over a file there.
      * result[i] as bd_settle_files gives it. 0, or -1 when nothing was
      * done (out of memory). */
-    int (*settle)(bd_store *s, char **from, char **to, size_t n, int *result);
+    int (*settle)(bd_store *s, char **from, char **to, size_t n, int *result, int *why);
 } bd_store_ops;
 
 struct bd_store {

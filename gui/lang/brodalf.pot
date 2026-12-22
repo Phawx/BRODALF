@@ -998,6 +998,12 @@ msgid ""
 "A file appeared at %ls while it was being copied, so it was left alone. Back up again."
 msgstr ""
 
+#: gui/main.c
+#, c-format
+msgid ""
+"The copy of %ls was gone from the drive before it got its name, perhaps taken by another backup to it at the same time. Back up again."
+msgstr ""
+
 #: gui/main.c:4119
 #, c-format
 msgid "Could not finish writing %ls: %ls"
@@ -3359,6 +3365,15 @@ msgid ""
 " Note: %lld starred file (%ls) is over the %ls limit you set for %ls, so it was not copied there. Raise the limit or star less."
 msgid_plural ""
 " Note: %lld starred files (%ls) are over the %ls limit you set for %ls, so they were not copied there. Raise the limit or star less."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid ""
+" Note: %lld starred file (%ls) is over the %ls limit you set for %ls, so it was not copied there. BRODALF's own files there, its copies of the database with room for the next one, already take %ls of it: raise the limit."
+msgid_plural ""
+" Note: %lld starred files (%ls) are over the %ls limit you set for %ls, so they were not copied there. BRODALF's own files there, its copies of the database with room for the next one, already take %ls of it: raise the limit."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12461,6 +12476,15 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: gui/main.c
+#, c-format
+msgid ""
+"%lld file has only plain copies, made before you chose to encrypt it: no encrypted copy takes their place on those drives until the file changes."
+msgid_plural ""
+"%lld files have only plain copies, made before you chose to encrypt them: no encrypted copy takes their place on those drives until the files change."
+msgstr[0] ""
+msgstr[1] ""
+
 #: gui/main.c:25158
 #, c-format
 msgid ""
@@ -12469,6 +12493,12 @@ msgid_plural ""
 "%lld plain copies were made before you chose to encrypt them. They stay as they are, since BRODALF never overwrites or deletes anything on a drive."
 msgstr[0] ""
 msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid ""
+"Anyone who has the drive can read them. They are on: %ls."
+msgstr ""
 
 #: gui/main.c:25229
 msgid ""
@@ -14957,6 +14987,13 @@ msgstr ""
 #, c-format
 msgid ""
 "Database saved %ls, %ls (%ls)\n"
+"%ls"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid ""
+"Database file dated %ls, %ls (%ls)\n"
 "%ls"
 msgstr ""
 

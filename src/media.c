@@ -406,17 +406,12 @@ static int same_text_nocase(const char *a, const char *b)
 
 /* hw->disk_now names the physical disk, then, after an '@', the volume on
  * it (Linux: "blk:<disk>@<volume>", both as major:minor); no '@' when the
- * volume is not told. Two readings on one disk, and on one volume. */
+ * volume is not told. Two readings on one disk (one volume is one disk
+ * too: critique 0.25.0, 28). */
 static int same_disk_now(const char *a, const char *b)
 {
     size_t na = strcspn(a, "@"), nb = strcspn(b, "@");
     return na && na == nb && strncmp(a, b, na) == 0;
-}
-
-static int same_volume_now(const char *a, const char *b)
-{
-    const char *va = strchr(a, '@'), *vb = strchr(b, '@');
-    return va && vb && va[1] && strcmp(va, vb) == 0 && same_disk_now(a, b);
 }
 
 /* Every drive and backup root tagged old_tag is tagged tag from now on:
@@ -450,8 +445,8 @@ static void retag(bd_catalog *cat, const char *old_tag, const char *tag)
  * also when it says nothing else about itself: no model, no serial and no
  * volume serial, as a loop or card-reader disk with no udev (fix check
  * 0.24.0, U104, U223); a volume serial that cannot be read now is taken as
- * last read. Two folders on one volume that tells no serial are told apart
- * as before. A drive counts as plugged in when its ID file reads at its
+ * last read. Two folders on one volume are on one disk, also when the
+ * volume tells no serial (critique 0.25.0, 28). A drive counts as plugged in when its ID file reads at its
  * last place. media_id 0: a disk not set up yet (bd_media_same_disk), and
  * nothing is written. *same_id: the drive found on the same disk, else 0.
  * "" when nothing is learnt. */
@@ -510,9 +505,8 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
         if (serial_tells(oh.serial) || !oh.disk_now[0]) continue;
         const char *their_vol = oh.volume_serial[0] ? oh.volume_serial : o[i].vol;
         if (same_disk_now(oh.disk_now, hw->disk_now)) {
-            /* One volume, and neither tells its serial: two folders, as
-             * before (the case the volume serial is for). */
-            if (same_volume_now(oh.disk_now, hw->disk_now) && !oh.volume_serial[0] && !hw->volume_serial[0]) continue;
+            /* One volume, also when neither tells its serial: two folders
+             * on one file system are on one disk (critique 0.25.0, 28). */
             char t[128];
             snprintf(t, sizeof(t), "%s", lasting[0] ? lasting : o[i].tag[0] ? o[i].tag : "");
             if (!t[0]) snprintf(t, sizeof(t), "p:%s", o[i].uuid);
@@ -576,7 +570,6 @@ static void disk_tag_now(bd_catalog *cat, int64_t media_id, const char *root, co
         hw_reader(path, &rh);
         if (serial_tells(rh.serial) || !rh.disk_now[0]) continue;
         if (!same_disk_now(rh.disk_now, hw->disk_now)) continue;
-        if (same_volume_now(rh.disk_now, hw->disk_now) && !rh.volume_serial[0] && !hw->volume_serial[0]) continue;
         if (!tag[0]) {
             const char *rt = (const char *)sqlite3_column_text(q, 2);
             if (rt && *rt) snprintf(tag, cap, "%s", rt);
@@ -625,7 +618,6 @@ void bd_media_root_disk_tag(bd_catalog *cat, const bd_drive_hw *hw, const char *
         hw_reader(at, &dh);
         if (serial_tells(dh.serial) || !dh.disk_now[0]) continue;
         if (!same_disk_now(dh.disk_now, hw->disk_now)) continue;
-        if (same_volume_now(dh.disk_now, hw->disk_now) && !dh.volume_serial[0] && !hw->volume_serial[0]) continue;
         const char *dt = (const char *)sqlite3_column_text(q, 3);
         if (dt && *dt) snprintf(tag, cap, "%s", dt);
         else {

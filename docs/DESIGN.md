@@ -258,7 +258,20 @@ the files only an encrypted copy covers (`bd_restore_step.files_sealed`), so
 the passphrase is asked for those alone. A file found in the way of a
 restore is checked against what a bit-rot scan read
 (`bd_conflict_info.damaged`), so the list says when it is the damaged one.
-A destination is compared with the backup roots as a full path, so a
+A file with no copy of its own that can be read, whose contents another
+file's copy holds, comes back from that one; the plan, `search`, `tree` and
+`versions` count it too (`BD_SQL_RESTORABLE`, `temp.same_now`). A file that
+comes back older because good copies of its newest contents are only on
+drives marked lost or broken is counted in `files_older_retired`, not as
+damaged. Holes of a sparse file are left out again where the destination
+keeps them (`bd_hash_copy_holes`), and the room is weighed without them. A
+file with no room there is counted and the ones after it that fit are still
+restored; the restore then ends as failed and says how many had none. A
+destination that is empty, a file, or below a file is refused before
+anything else (`bd_restore_dest_ok`). A restore that matches no file says
+why (`bd_restore_nothing_get`), in `restore`, `restore-plan` and `--json`. A
+database that cannot be saved (its disk full or read-only) does not stop a
+restore. A destination is compared with the backup roots as a full path, so a
 relative one inside a root is warned about too. Restoring as of a date was taken out in
 0.7.0 and came back as `before_ms`.
 
@@ -374,6 +387,8 @@ steps of a job is not lost when the next step clears the flag.
   system each time (on Windows a fresh mapping, given back on free),
   which cost more than reading a small file: on CI a check of 20,000
   small files on Windows took 7 to 9 s with it and 2.3 s without.
+- A read-back with nothing due is no check: it is not recorded as one, and
+  copies known to be damaged or missing still count as problems (exit 2).
 - A check reads copies back a few at once (`check_read`, on a pool of up
   to four threads, `bd_pool`), up to 64 files or 16 MB at a time, then
   takes what was found in the catalog's order, one by one, as if each had
@@ -1347,6 +1362,10 @@ A bit-rot scan (`bd_scan_ex` with `bitrot`) also reads files whose size and
 time did not change. One whose hash changed anyway is not taken as a new
 version; it is listed in `temp.damaged` (`bd_list_damaged`) for the user to
 restore from a drive or accept as changed on purpose (`bd_damaged_accept`).
+A backup that reads other contents than the catalog has from a file whose
+size and dates are still those of the last scan does not call it in use by a
+program: it says the file is probably damaged on the PC and counts it in
+`files_damaged` (critique 0.26.0, 14).
 
 A backup root can be stopped (`bd_source_set_active`, `sources.active`): it
 is not scanned or backed up and its files do not count toward the full
@@ -1667,6 +1686,12 @@ Native Win32 in `gui/main.c`, with comctl32 v6 and a DPI-aware manifest.
     The database keeps one waiting restore: while one waits, another
     restore runs without being kept, and never writes over the record of
     the one that waits; the log says so, and to continue that one first.
+    Files only on drives marked lost or broken do not make it wait. While
+    files wait for a drive, the job panel and the message say "Restore not
+    finished", for which drive, with Continue as the main button. "Restore
+    all of these as they were..." in the changed files' list
+    (`bd_restore_opts.changed_only`) is not kept waiting: which files it
+    means changes with the next scan.
   - A save that fails is never "kept". At a job's end the job panel says
     "..., but not saved yet" with Save now; a save in the background asks
     Try again or Not now. A decision that changes what counts or how copies

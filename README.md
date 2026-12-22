@@ -550,7 +550,10 @@ ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
 then, and backed up as they are); if the changes are
-yours, **Back up these changes** in that list goes ahead. **Back up
+yours, **Back up these changes** in that list goes ahead. If they are not,
+**Restore all of these as they were...** brings back every one of them, as
+it was before the change, into a folder you choose (`restore --changed` on
+the command line); nothing is overwritten. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
@@ -951,11 +954,17 @@ existing file's size and modified time side by side, and which is newer.
 
 When the files live on several drives, BRODALF first shows which drives it
 needs, in order, with where each is kept, and restores what the plugged-in
-drives hold. Plug in the next drive and restore again for the rest.
+drives hold. Plug in the next drive and press **Continue the restore** for
+the rest. It does not wait for a drive marked lost or broken: files only on
+such a drive are counted apart.
 Each file is read back from the first good copy that checks out: a copy
 that does not is marked damaged and the next drive's copy is tried. When a
 file's newest contents were never backed up (after ransomware, say), the
 newest version that was is restored, and the summary counts those files.
+So it does when the newest is only on a drive marked lost or broken. When no
+drive holds a file itself but one holds the same contents under another
+name, those are restored. A restore also runs when the disk the database is
+on is full or read-only: it then says that what it noted was not saved.
 **Restore deleted files** brings back deleted files as they were
 last seen, and right-clicking a version restores just that one.
 

@@ -1,0 +1,139 @@
+
+###### setup 21:10:49
+--- killed drive 0.03 ended before: None 
+$ brodalf-cli status C:/w/my.brodalf Birch
+brodalf: no drive named "Birch" (drives lists them; the folder a drive is plugged in at works too)
+[exit 1]
+
+['System Volume Information']
+--- killed drive 0.08 ended before: None 
+$ brodalf-cli status C:/w/my.brodalf Birch
+brodalf: no drive named "Birch" (drives lists them; the folder a drive is plugged in at works too)
+[exit 1]
+
+['System Volume Information']
+--- killed drive 0.15 ended before: None 
+$ brodalf-cli status C:/w/my.brodalf Birch
+brodalf: no drive named "Birch" (drives lists them; the folder a drive is plugged in at works too)
+[exit 1]
+
+['System Volume Information']
+--- killed drive 0.25 ended before: None 
+$ brodalf-cli status C:/w/my.brodalf Birch
+brodalf: Putting a copy of the database on "Birch", started 2026-12-22 21:10, was cut short, by a power cut, a crash or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:/w/my.brodalf "Birch"
+  re-registered drive "Birch"
+Birch  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   never
+  last check:    never
+  database copy: none known
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:/w/my.brodalf --sheet FILE.html makes one and its sheet to print.
+[exit 0]
+
+['System Volume Information', 'BRODALF']
+$ brodalf-cli drive C:/w/my.brodalf Y:\ Birch --encrypt
+brodalf: Putting a copy of the database on "Birch", started 2026-12-22 21:10, was cut short, by a power cut, a crash or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:/w/my.brodalf "Birch"
+Y:\ already is the drive "Birch"; nothing to do
+[exit 0]
+
+$ brodalf-cli backup C:/w/my.brodalf --plugged --scan
+brodalf: Putting a copy of the database on "Birch", started 2026-12-22 21:10, was cut short, by a power cut, a crash or BRODALF being ended.
+  The copy of the database there (and its list of newest copies) may be missing or behind, without
+  what was done since the last one. Back up to it again to put one there:  brodalf-cli backup C:/w/my.brodalf "Birch"
+"Amber" is plugged in at Z:\, "Birch" at Y:\
+  scanning C:/w/docs
+scanned 300 files in 6 folders: 300 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Amber: 300 copied (61 MB), 0 already there, 0 failed
+Birch: 300 copied (61 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  300 of 300 files, 61 MB of 61 MB, on "Amber"; 300 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  300 of 300 files, 61 MB of 61 MB, on "Birch"; 300 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/w/my.brodalf "Amber" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+###### guikill 21:11:10
+windows: [('C:/w/my.brodalf - BRODALF', 'BrodalfMain')]
+shot k0
+shot k1
+['BRODALF\\e69ee67b-9f99-42de-a280-f073832d038c\\docs\\g.bin.brodalf-tmp'] [] ['docs', 'my.brodalf', 'my.brodalf.job']
+windows: [('C:/w/my.brodalf - BRODALF', 'BrodalfMain')]
+shot k2
+d=200 Button enabled=True 'Add backup root...'
+  id=201 Button enabled=True 'Star it'
+  id=202 Button enabled=True 'Encrypt it...'
+  id=205 Button enabled=True 'What to leave out...'
+  id=212 Button enabled=True 'More ▾'
+  id=130 Edit enabled=True 'C:\\w\\docs'
+  id=114 Edit enabled=True ''
+  id=100 SysTreeView32 enabled=True ''
+  id=129 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=131 Static enabled=True '6 items'
+  id=104 SysListView32 enabled=True ''
+  id=0 SysHeader32 enabled=True ''
+  id=150 SysTabControl32 enabled=True ''
+  id=124 BrodalfJob enabled=True ''
+  id=128 Button enabled=True 'Hide the log'
+  id=102 Edit enabled=True '9:11:30 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.\r\n9:11:30 PM   A backup to Amber was cut short. It started today at 9:11 PM and did not finish: a power cut, a crash or BRODALF being shut down cut it short. What it finished and saved before then is kept. Some drives lose what was written to them last when the power goes, so read back the copies on it that were not read back yet.\r\n9:11:30 PM   2 backup drives are plugged in.\r\n9:11:30 PM   Amber is plugged in.\r\n9:11:30 PM   Birch is plugged in.\r\n9:11:30 PM   Scanning C:\\w\\docs\r\n9:11:30 PM   Scan done: 301 files. Since the last scan: 0 new, 0 changed, 0 moved or renamed, 0 deleted; 0 bytes read.\r\n'
+  id=103 msctls_statusbar32 enabled=True 'Database: C:/w/my.brodalf'
+$ brodalf-cli status C:/w/my.brodalf
+Amber  [plugged in at Z:\]
+  up to date:    300 files (61 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (286 MB)
+  last backup:   2026-12-22 21:10: 300 copied
+  last check:    never
+  database copy: revision 8, written 2026-12-22 21:10
+  database:      2 copies of the database (60 KB; the newest 55 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 300 copies written, not read back from the drive yet
+
+Birch  [plugged in at Y:\]
+  up to date:    300 files (61 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (286 MB)
+  last backup:   2026-12-22 21:10: 300 copied
+  last check:    never
+  database copy: revision 10, written 2026-12-22 21:11
+  database:      1 copy of the database (65 KB; the newest 65 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 300 copies written, not read back from the drive yet
+
+warning: a drive is encrypted and there is no recovery key yet: if the passphrase is forgotten, its copies can never be read, by you or anyone. brodalf-cli recovery-key C:/w/my.brodalf --sheet FILE.html makes one and its sheet to print.
+Full copies
+backup 1: [+++.................]  17%  300 of 301 files, 61 MB of 347 MB, on "Amber"; 300 written, not read back yet
+backup 2: [+++.................]  17%  300 of 301 files, 61 MB of 347 MB, on "Birch"; 300 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/w/my.brodalf "Amber" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli backup C:/w/my.brodalf --plugged
+"Amber" is plugged in at Z:\, "Birch" at Y:\
+Amber: 1 copied (286 MB), 0 already there, 0 failed
+Birch: 1 copied (286 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  301 of 301 files, 347 MB of 347 MB, on "Amber"; 301 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  301 of 301 files, 347 MB of 347 MB, on "Birch"; 301 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:/w/my.brodalf "Amber" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli check C:/w/my.brodalf Amber
+check: 301 copies: 301 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli check C:/w/my.brodalf Birch
+check: 301 copies: 301 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+[]

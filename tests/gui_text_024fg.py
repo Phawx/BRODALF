@@ -159,7 +159,7 @@ has(core_h, "int left_out;\n} bd_node_info;", "include/brodalf.h", "U142")
 # U226: Recover says the copy came from a folder renamed from the database's
 # ID, and what to name it.
 has(body("renamed_folder_note"), "bd_catalog_copy_folder_info(copy_path, id, label, sizeof(label))", "renamed_folder_note", "U226")
-if main.count("renamed_folder_note(rp.paths[used]);") != 1:
+if main.count("renamed_folder_note(used->path);") != 1:
     bad("U226: Recover does not say where the copy it opened came from")
 said("The copy opened came from a folder renamed from this database's ID, %ls. BRODALF finds drive \"%ls\" only by a folder "
      "named for the ID, so until it is named so again the drive counts as not plugged in: rename the folder to %ls.", "U226")

@@ -260,7 +260,9 @@ has:
   newest, and asks where to save it. Plug a backup drive in first, or point
   it at a folder. A copy that does not open, or that SQLite's own check
   finds damaged inside, is passed over for the next older one, on that
-  drive or another one plugged in, and BRODALF says which it opened. It
+  drive or another one plugged in, and BRODALF says which it opened, and
+  where the files backed up later are. The passphrase you enter is tried on
+  every copy found; if it opens only an older one, BRODALF asks first. It
   names the drive by the name you gave it in BRODALF, not by its Windows
   label.
 
@@ -988,7 +990,10 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   copy there. **Stop encrypting it** makes the next new copies plain again.
 - **The database file itself** (**Encrypt the database file**). While
   BRODALF has it open it stays in memory, so nothing of it is written to
-  the disk unencrypted, not even by a crash or a power cut. BRODALF's log
+  the disk unencrypted, not even by a crash or a power cut. A save or a
+  backup that needs the passphrase asks for it. While the file is
+  encrypted it also keeps your recovery key; when you stop encrypting it,
+  the key goes from it, so keep the sheet the key is on. BRODALF's log
   on the PC (see [When something goes wrong](#when-something-goes-wrong))
   is not encrypted and still names files; **Export the file list (CSV)**
   into a backup root asks first, since the next backup would copy that
@@ -1270,8 +1275,17 @@ puts the key where others can read it: that is asked apart, with the file
 taken as the one it names (a relative path, a link or another drive letter
 on the way), and `--yes` does not answer it; without a terminal only
 `--key-in-backups` does. The window app warns the same way.
+`recover` takes the newest copy of the database in the folders and on the
+drives given, by when each was saved: after a recovery from an older copy
+that is not always the one with the highest number. When copies of the
+database that were used apart are there, it says so and names the others.
+It asks for the passphrase (or recovery key) before it makes anything, so
+Ctrl+C there leaves nothing, and tries it on every different one the copies
+have.
 `recover` says when a newer copy of the database is on a drive it was not
-given, or which drives it could not look at, and what an older copy lacks.
+given, or which drives it could not look at, and what an older copy lacks;
+when a later copy was damaged, also the folder and the list that name the
+files backed up after it.
 When the newest copy does not open with the passphrase (or recovery key)
 given, as after a change, and only an older one does, it makes nothing and
 says which revision needs the newer one; to take the older copy all the

@@ -88,9 +88,11 @@ has(main, "rs.files_not_confirmed += one.files_not_confirmed;", "the restore's s
 
 # U74: Recover says the copy's version, its file's time as the file's date,
 # and once open, the time the copy itself says it was saved.
-has(body("ask_recover_found"), "The newest copy there is version %lld; its file is dated %ls (%ls).", "ask_recover_found", "U74")
+has(body("ask_recover_found"), "The copy there with the highest version is version %lld; its file is dated ",
+    "ask_recover_found", "U74")
+has(body("ask_recover_found"), "The newest copy there is version %lld, saved %ls (%ls).", "ask_recover_found", "U74")
 lacks(main, "The newest copy there was saved %ls (%ls).", "gui/main.c", "U74")
-has(main, "if (bd_catalog_saved_ms(nc) > 0) rp.saved[used] = bd_catalog_saved_ms(nc);", "recover_copy", "U74")
+has(main, "int64_t used_saved = bd_catalog_saved_ms(nc) > 0 ? bd_catalog_saved_ms(nc) : used->file_ms;", "recover_copy", "U74")
 
 
 # U81: no "0 starred files (0 bytes)", and over the goal not "4 of 2".

@@ -935,7 +935,9 @@ bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
         bd_status s = bd_catalog_keep_in_memory(cat);
         if (s != BD_OK) return s;
     }
+    int was = bd_catalog_file_encrypted(cat);
     if (bd_setting_set(cat, "encrypt_catalog", on ? "1" : "0") != 0) return bd_fail_db(cat, "change catalog encryption");
+    if (on && !was) note_key_change(cat, "encrypt_catalog_rev"); /* copies before it are not (bd_media_opens_with_earlier) */
     /* A plain file never keeps the recovery key (see below). */
     if (!on) forget_kept_recovery_key(cat);
     return BD_OK;
@@ -944,6 +946,44 @@ bd_status bd_catalog_set_file_encrypted(bd_catalog *cat, int on)
 void bd_wipe(void *p, size_t n)
 {
     crypto_wipe(p, n);
+}
+
+/* A short text sealed with the master key, for a file beside an encrypted
+ * catalog (jobcut.c): nonce(24) mac(16) and the text, in hex; malloc'd.
+ * NULL without the key. */
+#define TEXT_AD "BRODALF sealed text v1"
+
+char *bd_text_seal(bd_catalog *cat, const char *text)
+{
+    size_t n = strlen(text);
+    uint8_t *b = cat->have_key ? malloc(40 + n + 1) : NULL;
+    char *out = b ? malloc((40 + n) * 2 + 1) : NULL;
+    if (!out || random_bytes(b, 24) != 0) {
+        free(b);
+        free(out);
+        return NULL;
+    }
+    crypto_aead_lock(b + 40, b + 24, cat->key, b, (const uint8_t *)TEXT_AD, strlen(TEXT_AD), (const uint8_t *)text, n);
+    to_hex(b, 40 + n, out);
+    free(b);
+    return out;
+}
+
+/* The text back, into out (cut to cap). 0, or -1. */
+int bd_text_unseal(bd_catalog *cat, const char *sealed, char *out, size_t cap)
+{
+    size_t n = strlen(sealed) / 2;
+    if (cap) out[0] = '\0';
+    if (!cat->have_key || n < 40) return -1;
+    uint8_t *b = malloc(n), *t = malloc(n);
+    int rc = b && t && from_hex(sealed, b, n) == 0 &&
+                     crypto_aead_unlock(t, b + 24, cat->key, b, (const uint8_t *)TEXT_AD, strlen(TEXT_AD), b + 40, n - 40) == 0
+                 ? 0 : -1;
+    if (rc == 0) snprintf(out, cap, "%.*s", (int)(n - 40), (const char *)t);
+    if (t) crypto_wipe(t, n);
+    free(b);
+    free(t);
+    return rc;
 }
 
 /* ---- Recovery key -------------------------------------------------------- *
@@ -1186,7 +1226,7 @@ bd_status bd_catalog_unlock_recovery(bd_catalog *cat, const char *recovery_key)
  * whole. */
 
 static const char *const KEY_SETTINGS[] = {"key_block", "recovery_block", "passphrase_rev", "recovery_key_rev", "encrypt_catalog",
-                                            "recovery_key_kept", "recovery_key_unshown", "passphrase_first_rev"};
+                                            "recovery_key_kept", "recovery_key_unshown", "passphrase_first_rev", "encrypt_catalog_rev"};
 #define KEY_SETTINGS_N (sizeof(KEY_SETTINGS) / sizeof(KEY_SETTINGS[0]))
 
 struct bd_keys_snapshot {

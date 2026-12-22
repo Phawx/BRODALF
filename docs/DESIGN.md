@@ -828,8 +828,19 @@ as `catalog-r<revision>-<tag>.brodalf`, the tag being the first 8
 characters of its `save_id`, the clash is kept in table `media_catalog` and
 the window says the drive holds two. Its list of newest copies gets the
 same tag (`newest-copies-r<revision>-<tag>.txt`) and names the copy it goes
-with. Recovery takes the copy written last; 0.14.0 and older skip tagged
-names.
+with. Recovery takes the newest copy of the line saved last (see
+[Recovering a lost database](#recovering-a-lost-database)); 0.14.0 and
+older skip tagged names.
+
+A catalog recovered from an older copy and used on counts on from that
+copy's revision, so on a drive that holds the copies of the line it left,
+its own would sort below them. A backup to such a drive therefore first
+raises the catalog's next revision above them (`pass_other_line` in
+`src/media.c`), only when the copy with the highest revision there is
+surely another line's and was saved before this catalog's last save. The
+setting `other_line.<media id>` ("<their revision> <this one's then>") keeps
+the note that the drive holds another line's copies for as many saves as
+it would have taken to pass them.
 
 A scan also leaves out BRODALF's own store inside a backup root: a folder
 named `BRODALF` that holds this catalog's `BRODALF.media` (an extra place
@@ -1002,7 +1013,11 @@ one `job` line per job, in the order they started. kind is `backup`,
 `restore`, `check`, `read back`, `compress`, `uncompress` or
 `drive test`; a restore has no drive and its detail is the folder it
 writes to, every other detail is empty. In a field a backslash, tab, line
-feed and carriage return are written `\\`, `\t`, `\n` and `\r`. A reader
+feed and carriage return are written `\\`, `\t`, `\n` and `\r`. Beside an
+encrypted catalog the marker names nothing in plain text: the drive name
+is empty (the drive ID says which) and a restore's folder is
+`sealed:<hex>`, sealed with the master key, read once the catalog is
+unlocked. A reader
 takes the job lines it can read and skips other lines and fields after
 the sixth; a marker naming another catalog (one once at that path), or
 one that does not start with the first line, is left out and left be.
@@ -1195,14 +1210,33 @@ with the database on its own.
 ## Recovering a lost database
 
 `bd_find_catalog_copies` lists, for each catalog folder on a drive, its
-newest copy: the highest `catalog-r<revision>.brodalf`, or
-`catalog-backup.brodalf` (revision 0) on a drive written by 0.6.0 or older.
-Revisions of one catalog compare across drives. The GUI's "Recover the
+highest `catalog-r<revision>.brodalf`, or `catalog-backup.brodalf`
+(revision 0) on a drive written by 0.6.0 or older. That is not always the
+newest: a catalog recovered from an older copy and used on made copies with
+lower revisions. So the CLI and the GUI give every copy of the catalog
+found (`bd_find_catalog_revisions`, in each folder and on each drive looked
+at) to `bd_catalog_copies_pick`, which takes the newest copy of the line
+saved last, by what the copies say of themselves (`saved_ms`, `save_ids`),
+and names the newest copy of each other line. A passphrase or recovery key
+is tried once on each different key block among the copies; the first that
+opens gives the master key, which reads them all, since a new passphrase
+wraps the same one. No line is judged that no key opens: then the encrypted
+copy with the highest revision stands until there is one, and a copy whose
+file is dated after the best readable one is told (`unread`). When the
+secret opens only an older copy than the one saved last (`newer_locked`),
+nothing is made without the person's word. Nothing is written before a copy
+is known to open.
+
+When a later copy did not open, `recover_lacks` ("<saved ms><TAB><that
+copy>") keeps that files backed up after the one recovered may be on that
+drive without the catalog knowing, and `bd_recover_lacks` gives the folder
+and the plain list there; recover, restore and the GUI say so until a scan
+has found every backup root. The GUI's "Recover the
 database from a backup drive" looks on every drive letter (C: to Z:, not
 CD drives), offers the newest copy of each catalog, or a folder the user
 picks, and `bd_catalog_recover` copies it to a new file the user names
-(never over an existing one; written as `<name>.recovering` and renamed at
-the end). Where `<name>.saving` is there, a save of a catalog at that
+(never over an existing one, nor among a drive's catalog copies, through a
+link either; written as `<name>.recovering` and renamed at the end). Where `<name>.saving` is there, a save of a catalog at that
 name was cut short: the recover is refused (`BD_ERR_EXISTS`), since
 opening that catalog finishes the save and a recovered file in its place
 would keep it from doing so; the command line says to open it, or to
@@ -1510,7 +1544,8 @@ copies on an encrypted drive.
   never keeps it, so there it is shown once; while the database file itself
   is encrypted, the key is kept in it too, sealed with the encryption key, and
   `sheet` (or the window app's recovery sheet) prints it again on a new sheet
-  once the database is unlocked. It wraps
+  once the database is unlocked. Turning the file's encryption off takes the
+  kept key out, which the CLI and the GUI say. It wraps
   the same master key the same way as the passphrase (Argon2id with its own
   salt, then XChaCha20-Poly1305); the block is kept as `recovery_block` in
   `settings`, and an encrypted `.brodalf` file also carries it in the header
@@ -1520,7 +1555,8 @@ copies on an encrypted drive.
   old one; changing the passphrase keeps it.
 - A change of keys touches several settings at once (`key_block`,
   `recovery_block`, `passphrase_rev`, `recovery_key_rev`,
-  `encrypt_catalog`) and the master key in memory, which cannot be undone
+  `encrypt_catalog`, and `encrypt_catalog_rev`, the first revision whose
+  copies are encrypted) and the master key in memory, which cannot be undone
   one by one. `bd_catalog_keys_snapshot` copies them all (taken right after
   a save, just before the change) and `bd_catalog_keys_restore` writes them
   all back in one SQLite savepoint, or none, and only then the key in

@@ -612,7 +612,7 @@ if want("33"):
         f.write(b"ZZZ")
     expect(2, "33: check finds it", "check", db, "Usb")
     before_ = [l for l in run("status", db)[1].splitlines() if "last check" in l]
-    o, e = expect(2, "33: verify", "verify", db, "Usb", out=["nothing was due", "1 copy was found damaged or missing by an earlier"])
+    o, e = expect(2, "33: verify", "verify", db, "Usb", out=["nothing was read", "1 copy found damaged or missing before"])
     if [l for l in run("status", db)[1].splitlines() if "last check" in l] != before_:
         bad("33: status shows the read-back that read nothing as a check")
     j = json_of(run("verify", db, "Usb", "--json")[1]) or {}

@@ -5923,6 +5923,9 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     int64_t not_found = stats->roots_missing - stats->roots_waiting - stats->roots_emptied;
     if (not_found > 0)
         bd_logf(log, log_ctx, "%lld backup root(s) could not be found; nothing in them was marked deleted", (long long)not_found);
+    /* Every root is here and read: what a recovery from an older copy
+     * lacked of them is known again (critique 0.26.0, 20). */
+    if (s == BD_OK && !only_in_use && len > 0 && !stats->roots_missing) bd_recover_lacks_scanned(cat);
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
     began = bd_exec(cat, "BEGIN") == 0;

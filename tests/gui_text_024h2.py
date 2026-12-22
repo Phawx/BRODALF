@@ -81,7 +81,7 @@ has(offer, "bd_media_catalog_compare(g_cat, id, &dc)", "offer_drive_database", "
 has(offer, "if (dc.newer || dc.other_copy || maybe)", "offer_drive_database", "U99")
 has(offer, "has no record of saving: version", "offer_drive_database", "U99")
 has(offer, "This drive may have another copy of this database: recover from it?", "offer_drive_database", "U99")
-has(offer, "recover_copy(dc.path)", "offer_drive_database", "U99")
+has(offer, "recover_copy(dc.path, 1)", "offer_drive_database", "U99")
 for start in ("%ls holds an encrypted copy of this database that the open one has no record of saving. Enter",
               "%ls holds an encrypted copy of this database that the open one has no record of saving: version",
               "This drive may have another copy of this database: recover from it?"):

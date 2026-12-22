@@ -99,8 +99,9 @@ bd_status bd_check_stored_paths(bd_catalog *cat, bd_log_fn log, void *log_ctx, i
  * drive, its BRODALF folder, or one catalog's folder on it. For each
  * catalog (one folder per catalog id) fn gets its newest copy: the highest
  * catalog-r<revision>.brodalf, or catalog-backup.brodalf (revision 0) on a
- * drive written by 0.6.0 or older. Revisions of one catalog compare across
- * drives: the highest is the newest. BD_ERR_NOT_FOUND if there is none. */
+ * drive written by 0.6.0 or older. That is the newest unless a database
+ * recovered from an older copy was used on: bd_catalog_copies_pick tells.
+ * BD_ERR_NOT_FOUND if there is none. */
 typedef struct {
     const char *catalog_id;  /* the folder's name: the catalog's id */
     const char *path;        /* the newest copy in it */
@@ -125,12 +126,60 @@ bd_status bd_find_catalog_revisions(const char *folder, bd_catalog_copy_fn fn, v
  * own revision and save time (0 when it does not say) in *revision and
  * *saved_ms. */
 int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, int64_t *saved_ms);
+/* Which of the copies found (every one bd_find_catalog_revisions gives, in
+ * each folder and on each drive looked at) a recovery takes: the newest of
+ * the line of the database saved last. A line's number does not tell it: a
+ * database recovered from an older copy and used on goes on counting from
+ * there, below the numbers of the line it left (critique 0.26.0, 4).
+ * secret: the passphrase, or with recovery the recovery key; NULL: none
+ * given. It is tried once on each different key among the copies, and no
+ * line is judged that no key opens. Nothing is written. A copy that is
+ * damaged is marked bad (with why) and passed over; the caller marks one
+ * bad that would not open after all, and asks again. */
+typedef struct {
+    const char *path;      /* in: the copy, its revision and file time, as found */
+    int64_t revision, file_ms;
+    int bad;               /* in and out: it does not open */
+    int locked;            /* 1: encrypted, and the secret does not open it (or none was given) */
+    int line;              /* how it stands to the one picked, as bd_catalog_copy_line; -3 not looked at */
+    int other_line;        /* 1: the newest copy of another line in its folder, to be named */
+    int64_t own_revision, saved_ms; /* as the copy itself says; 0 when not read */
+    char why[400];         /* bad: why */
+} bd_copy_try;
+typedef struct {
+    int best;          /* the copy to open; -1 none (need_secret, wrong_secret, or all are bad) */
+    int encrypted;     /* how many are encrypted, and of those how many the secret could open: */
+    int with_secret;   /* every one for the passphrase, those with a recovery key for that */
+    int secrets;       /* how many different passphrases (or recovery keys) those have */
+    int need_secret;   /* 1: the newest is encrypted and no secret was given */
+    int wrong_secret;  /* 1: the secret opens none of the encrypted ones */
+    int plain;         /* with best -1 for want of the secret: the newest copy that is not encrypted; -1 none */
+    int newer_locked;  /* the copy saved last, when the secret does not open it and best is an older one; -1 */
+    int unread;        /* an encrypted copy not read for want of the secret, its file dated after best was saved; -1 */
+    int switched;      /* 1: a copy with a higher number is of a line saved before best */
+    int other_lines;   /* how many have other_line */
+} bd_copies_pick;
+bd_status bd_catalog_copies_pick(bd_copy_try *copies, int n, const char *secret, int recovery, bd_copies_pick *out);
+
 /* A copy of the database (revision, the copy file's modified time) found
  * damaged when recovering from it: kept in the database, so a drive's
  * newest copy is taken to be the one before it (bd_media_catalog_compare)
  * and no hint sends the user back to it. Saved with the next save. */
 void bd_catalog_copy_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
 int bd_catalog_copy_is_damaged(bd_catalog *cat, int64_t revision, int64_t written_ms);
+
+/* The copy at path, of that revision, is one the open catalog made or was
+ * recovered from: recorded with the drive it is on, so that no later look
+ * at the drive takes it for another database's (critique 0.26.0, 34). */
+void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision);
+/* Recovered from a copy saved at saved_ms because the later one at
+ * lost_copy did not open: kept until a scan finds every backup root.
+ * bd_recover_lacks: 1 while files backed up after *saved_ms may be on that
+ * copy's drive and not in the catalog, with the folder the copy is in and
+ * the newest plain list there of where each file's newest copy is ("" when
+ * there is none, or the drive is not plugged in). */
+void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_copy);
+int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t cap, char *list, size_t list_cap);
 
 /* One copy file given by itself (recover from a copy): its revision from
  * its name as bd_find_catalog_revisions reads it (-1 when the name is not
@@ -143,6 +192,12 @@ bd_status bd_catalog_copy_file_info(const char *path, int64_t *revision, int64_t
  * BD_ERR_PASSPHRASE for an encrypted copy (it cannot be read without the
  * key), BD_ERR_FORMAT when it is damaged or does not say. */
 bd_status bd_catalog_copy_saved_time(const char *path, int64_t *saved_ms);
+
+/* What the plain catalog copy at path is of, to tell two databases apart by
+ * more than an ID: its backup roots' names (the first four, by commas; how
+ * many in *nroots) and how many files it has. As bd_catalog_copy_saved_time
+ * for one that is encrypted or damaged. */
+bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *nroots, int64_t *files);
 
 /* The drive ID file (BRODALF.media) beside the database copy at copy_path:
  * the database id it is for (catalog_id holds 37) and the drive's label.
@@ -169,6 +224,9 @@ bd_status bd_catalog_check_sound(bd_catalog *cat);
  * BRODALF/<catalog id> folder. Opening it would save over it, so it is
  * recovered instead (bd_catalog_recover). */
 int bd_path_is_drive_copy(const char *path);
+/* The same of where path leads, through a link to a folder too (critique
+ * 0.25.0, 40): a new file is not put there. */
+int bd_path_leads_to_drive_copy(const char *path);
 
 /* 1 if the file at path is an encrypted catalog (needs a passphrase).
  * When there is no file at path but "<path>.saving" is there (a save that
@@ -1626,7 +1684,8 @@ typedef struct {
     int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
-    int other_copy;       /* 1: the newest copy was not saved by the open database or one it was saved from,
+    int other_copy;       /* 1: the newest copy (or, where this database went on above another line's numbers,
+                             that line's newest one: revision and path are then its) was not saved by the open database or one it was saved from,
                              whatever its revision: another copy of this database was used apart from this one
                              (one recovered from an older drive, say) and backed up to this drive. 0 when it
                              is the open database's own, or when that cannot be told (a copy from BRODALF
@@ -1649,6 +1708,11 @@ int bd_media_copy_clash(bd_catalog *cat, int64_t media_id, int64_t *revision);
  * gets a copy with the new one at its next backup, or from
  * bd_catalog_copy_to_media. */
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery);
+/* 1 when that copy is encrypted and opens only with the passphrase (or, of
+ * the two keys, the recovery key) the database had before: it cannot be
+ * recovered from with the one of now until its next backup (critique
+ * 0.26.0, 23). */
+int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery);
 
 /* What BRODALF's own files take on a drive or an extra place, beside the
  * copies of your files: every copy of the database put there (one more at

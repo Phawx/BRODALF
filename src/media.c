@@ -3636,6 +3636,101 @@ static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_
     return own;
 }
 
+/* ---- Another line's higher numbers on a drive -------------------------- */
+
+/* A database recovered from an older copy goes on counting from there. On
+ * a drive that holds the copies of the line it left, with higher numbers,
+ * its own would sort below them, and whatever takes the highest number for
+ * the newest (an older BRODALF, the lists' own words, a person) would take
+ * the line left behind. So a backup to such a drive goes on above them
+ * (critique 0.26.0, 4). Only past a copy that is another line's for sure
+ * and was saved before this database's last save. The setting
+ * "other_line.<media id>" keeps "<that copy's revision> <this one's then>":
+ * the note that the drive holds another line's copies goes on for as many
+ * saves as it would have taken to pass them. */
+typedef struct { int64_t revision; char *path; int64_t written_ms; int64_t want; } high_copy;
+
+static int high_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    high_copy *h = ctx;
+    if (h->want && info->revision != h->want) return info->revision < h->want;
+    h->revision = info->revision;
+    h->written_ms = info->saved_ms;
+    h->path = bd_strdup(info->path);
+    return 1; /* newest first */
+}
+
+static high_copy drive_copy(bd_catalog *cat, int64_t media_id, int64_t want)
+{
+    high_copy h = {0, NULL, 0, want};
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+    if (dir) bd_find_catalog_revisions(dir, high_copy_cb, &h);
+    free(dir);
+    free(root);
+    return h;
+}
+
+/* 1 when the catalog's next save was put above another line's copies on
+ * the drive. */
+static int pass_other_line(bd_catalog *cat, int64_t media_id)
+{
+    int64_t mine = bd_catalog_revision(cat), next = mine + (bd_catalog_unsaved(cat) ? 1 : 0), rev = 0, ms = 0;
+    high_copy h = drive_copy(cat, media_id, 0);
+    int passed = 0;
+    if (h.path && h.revision > next && bd_catalog_copy_line(cat, h.path, &rev, &ms) == 0 && ms > 0 && ms < bd_catalog_saved_ms(cat)) {
+        char key[48], v[64];
+        snprintf(key, sizeof(key), "other_line.%lld", (long long)media_id);
+        snprintf(v, sizeof(v), "%lld %lld", (long long)h.revision, (long long)mine);
+        passed = bd_setting_set(cat, key, v) == 0 && bd_catalog_revision_past(cat, h.revision) == 0;
+        if (passed)
+            bd_applog("the drive holds revision %lld of another line of this database: this one goes on above it, from revision %lld",
+                      (long long)h.revision, (long long)mine);
+    }
+    free(h.path);
+    return passed;
+}
+
+/* The other line's copy this database went on above (pass_other_line), for
+ * as long as it is noted; h.path NULL when there is none. */
+static high_copy passed_line_copy(bd_catalog *cat, int64_t media_id)
+{
+    high_copy none = {0, NULL, 0, 0};
+    char key[48], v[64];
+    long long theirs = 0, then = 0;
+    snprintf(key, sizeof(key), "other_line.%lld", (long long)media_id);
+    if (!bd_setting_get(cat, key, v, sizeof(v)) || sscanf(v, "%lld %lld", &theirs, &then) != 2) return none;
+    if (bd_catalog_revision(cat) - theirs > theirs - then) return none;
+    return drive_copy(cat, media_id, theirs);
+}
+
+void bd_catalog_copy_is_own(bd_catalog *cat, const char *path, int64_t revision)
+{
+    char *dir = path && revision > 0 ? bd_strdup(path) : NULL;
+    size_t n = dir ? strlen(dir) : 0;
+    while (n > 0 && dir[n - 1] != '/' && dir[n - 1] != '\\') n--;
+    if (n > 0) dir[n] = '\0';
+    char *id = n ? bd_path_join(dir, BD_MEDIA_FILE) : NULL;
+    bd_media_file mf;
+    bd_stat_t st;
+    sqlite3_stmt *q;
+    if (id && bd_media_file_read(id, &mf) == 0 && strcmp(mf.catalog_uuid, cat->uuid) == 0 && bd_stat(path, &st) == 0 &&
+        sqlite3_prepare_v2(cat->db,
+                           "INSERT INTO media_catalog(media_id, revision, written_ms) SELECT id, ?2, ?3 FROM media"
+                           " WHERE uuid=?1 COLLATE NOCASE"
+                           " ON CONFLICT(media_id) DO UPDATE SET revision=excluded.revision, written_ms=excluded.written_ms"
+                           " WHERE COALESCE(media_catalog.revision,0)<excluded.revision",
+                           -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, mf.media_uuid, -1, SQLITE_STATIC);
+        sqlite3_bind_int64(q, 2, revision);
+        sqlite3_bind_int64(q, 3, st.mtime_ns / 1000000);
+        sqlite3_step(q);
+        sqlite3_finalize(q);
+    }
+    free(id);
+    free(dir);
+}
+
 static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out, int origin)
 {
     memset(out, 0, sizeof(*out));
@@ -3665,6 +3760,15 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
             int own = newest_copy_origin(cat, media_id, out, out->separate);
             out->other_copy = own == 0;
             out->other_copy_locked = own == -3;
+            high_copy h = {0, NULL, 0, 0};
+            if (own == 1 && !out->newer) h = passed_line_copy(cat, media_id);
+            if (h.path) {
+                free(out->path);
+                out->path = h.path;
+                out->revision = h.revision;
+                out->written_ms = h.written_ms;
+                out->other_copy = 1;
+            }
         }
     }
     return BD_OK;
@@ -3821,6 +3925,29 @@ int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
     int64_t rev = known_copy_revision(cat, media_id);
     if (rev <= 0) return -1;
     return rev >= since;
+}
+
+int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
+{
+    /* A copy that is not encrypted opens without either: one from before the
+     * first passphrase, or from before the database file was encrypted, on a
+     * drive that is not. */
+    int sealed_drive = bd_media_encrypted(cat, media_id);
+    if (!bd_catalog_file_encrypted(cat) && !sealed_drive) return 0;
+    if (bd_media_copy_has_key(cat, media_id, recovery) != 0) return 0;
+    char v[32];
+    int64_t rev = known_copy_revision(cat, media_id);
+    if (bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
+    if (!sealed_drive && bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
+    char *root = bd_connected_root(cat, media_id);
+    bd_drive_catalog dc;
+    int plain = 0;
+    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
+        plain = dc.path && !bd_catalog_file_needs_passphrase(dc.path);
+        free(dc.path);
+    }
+    free(root);
+    return !plain;
 }
 
 /* Drives whose last copy of the database this session went on without
@@ -4195,6 +4322,7 @@ bd_status bd_catalog_copy_to_media(bd_catalog *cat, int64_t media_id)
     /* What the copies put on the drives were is no change to save as a
      * new revision of its own: it goes with the next save. */
     int only_noted = cat->copies_noted_at && cat->changes == cat->copies_noted_at && cat->saved_changes != cat->changes;
+    if (pass_other_line(cat, media_id)) only_noted = 0;
     bd_status s = only_noted ? BD_OK : bd_catalog_save(cat);
     /* A database damaged inside is not put on a drive: the copies there
      * stay the last good ones, to recover from. */

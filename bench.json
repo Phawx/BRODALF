@@ -1,0 +1,565 @@
+{
+ "program": "brodalf-cli 0.27.0",
+ "label": "real Windows (GitHub runner), drives on virtual disks",
+ "system": "Windows-2025Server-10.0.26100-SP0",
+ "processors": 4,
+ "when": "2026-12-22 23:09",
+ "load_at_start": null,
+ "seconds": "wall clock, the shortest of the runs",
+ "files": {
+  "20000": {
+   "commands": {
+    "new": {
+     "seconds": 0.109,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 175,
+     "command": "new C:\\bench\\20000\\Files"
+    },
+    "scan: first": {
+     "seconds": 1.2972,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 143,
+     "command": "scan"
+    },
+    "scan: nothing changed, no drive": {
+     "seconds": 0.3327,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 139,
+     "command": "scan"
+    },
+    "drive: set up": {
+     "seconds": 0.596,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 223,
+     "command": "drive Z:\\bench20000 Red"
+    },
+    "preview: new drive": {
+     "seconds": 0.1615,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 286,
+     "command": "preview Red"
+    },
+    "backup: new drive": {
+     "seconds": 24.074,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 469,
+     "command": "backup Red"
+    },
+    "backup: second new drive": {
+     "seconds": 20.3929,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 576,
+     "command": "backup Blue"
+    },
+    "backup: nothing to do": {
+     "seconds": 0.7376,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 681,
+     "command": "backup Red"
+    },
+    "scan: nothing changed": {
+     "seconds": 0.4343,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 139,
+     "command": "scan"
+    },
+    "scan: 1% changed": {
+     "seconds": 1.1341,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 9731,
+     "command": "scan"
+    },
+    "preview: 1% changed": {
+     "seconds": 0.1761,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 369,
+     "command": "preview Red"
+    },
+    "backup: 1% changed": {
+     "seconds": 1.1279,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 654,
+     "command": "backup Red"
+    },
+    "roots": {
+     "seconds": 0.1474,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 94,
+     "command": "roots"
+    },
+    "drives": {
+     "seconds": 0.1349,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 977,
+     "command": "drives"
+    },
+    "status": {
+     "seconds": 0.1599,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1709,
+     "command": "status"
+    },
+    "status Red": {
+     "seconds": 0.1596,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 596,
+     "command": "status Red"
+    },
+    "sets": {
+     "seconds": 0.1778,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 496,
+     "command": "sets"
+    },
+    "need": {
+     "seconds": 0.2983,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 285,
+     "command": "need"
+    },
+    "at-risk": {
+     "seconds": 0.2125,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 3514,
+     "command": "at-risk"
+    },
+    "at-risk --all": {
+     "seconds": 0.2248,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 14161,
+     "command": "at-risk --all"
+    },
+    "pending": {
+     "seconds": 0.149,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 3179,
+     "command": "pending"
+    },
+    "pending Blue --all": {
+     "seconds": 0.2111,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 13654,
+     "command": "pending Blue --all"
+    },
+    "preview: nothing to do": {
+     "seconds": 0.1779,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 244,
+     "command": "preview Red"
+    },
+    "changed": {
+     "seconds": 0.2184,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 10592,
+     "command": "changed"
+    },
+    "changed Blue": {
+     "seconds": 0.2243,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 10400,
+     "command": "changed Blue"
+    },
+    "deleted": {
+     "seconds": 0.1262,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 8444,
+     "command": "deleted"
+    },
+    "largest": {
+     "seconds": 0.1038,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1320,
+     "command": "largest"
+    },
+    "old-versions": {
+     "seconds": 0.1384,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1962,
+     "command": "old-versions"
+    },
+    "search: one name": {
+     "seconds": 0.1482,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 112,
+     "command": "search file010000"
+    },
+    "search: every file": {
+     "seconds": 0.184,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 27527,
+     "command": "search file"
+    },
+    "versions": {
+     "seconds": 0.1118,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 458,
+     "command": "versions Files d000/s02/file000200.txt"
+    },
+    "tree": {
+     "seconds": 0.2993,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 510924,
+     "command": "tree"
+    },
+    "tree --json": {
+     "seconds": 0.2554,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1962430,
+     "command": "tree --json"
+    },
+    "restore-plan": {
+     "seconds": 0.2498,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 188,
+     "command": "restore-plan"
+    },
+    "restore-plan --path": {
+     "seconds": 0.143,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 184,
+     "command": "restore-plan --path Files/d000/s01"
+    },
+    "restore-plan --deleted": {
+     "seconds": 0.1261,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 184,
+     "command": "restore-plan --deleted"
+    },
+    "restore-plan --before": {
+     "seconds": 0.339,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 188,
+     "command": "restore-plan --before 2100-01-01"
+    },
+    "skip": {
+     "seconds": 0.1222,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 896,
+     "command": "skip"
+    },
+    "stars": {
+     "seconds": 0.1517,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 84,
+     "command": "stars"
+    },
+    "places": {
+     "seconds": 0.1599,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 68,
+     "command": "places"
+    },
+    "encrypted-folders": {
+     "seconds": 0.3812,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 475,
+     "command": "encrypted-folders"
+    },
+    "target": {
+     "seconds": 0.1085,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 53,
+     "command": "target"
+    },
+    "option": {
+     "seconds": 0.0985,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 653,
+     "command": "option"
+    },
+    "leftovers": {
+     "seconds": 0.2762,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 32,
+     "command": "leftovers Red"
+    },
+    "export": {
+     "seconds": 0.2982,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 46,
+     "command": "export C:\\bench\\20000\\list.csv --replace --yes"
+    },
+    "sheet": {
+     "seconds": 0.1876,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 310,
+     "command": "sheet C:\\bench\\20000\\sheet2.html"
+    },
+    "save: drive-rename": {
+     "seconds": 0.2391,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 25,
+     "command": "drive-rename Red Red2"
+    },
+    "save: drive-location": {
+     "seconds": 0.257,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 27,
+     "command": "drive-location Red shelf 2"
+    },
+    "save: star": {
+     "seconds": 0.2344,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 187,
+     "command": "star Files d000/s02/file000202.txt"
+    },
+    "save: unstar": {
+     "seconds": 0.2358,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 50,
+     "command": "unstar Files d000/s02/file000202.txt"
+    },
+    "save: target": {
+     "seconds": 0.3015,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 254,
+     "command": "target 3"
+    },
+    "save: option": {
+     "seconds": 0.2489,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 114,
+     "command": "option check_days 102"
+    },
+    "save: skip --add": {
+     "seconds": 0.2371,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1110,
+     "command": "skip --add *.none2"
+    },
+    "save: wait": {
+     "seconds": 0.2604,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 265,
+     "command": "wait Files on"
+    },
+    "save: encrypt-folder": {
+     "seconds": 0.0951,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 189,
+     "command": "encrypt-folder Files d000/s12"
+    },
+    "save: deleted-ack": {
+     "seconds": 0.2434,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 71,
+     "command": "deleted-ack Files d000/s00/file000005.txt"
+    },
+    "save: deleted-ack --all": {
+     "seconds": 0.2514,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 74,
+     "command": "deleted-ack --all"
+    },
+    "save: add": {
+     "seconds": 0.3119,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 35,
+     "command": "add C:\\bench\\20000\\Small"
+    },
+    "save: root-stop": {
+     "seconds": 0.2233,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 90,
+     "command": "root-stop Small"
+    },
+    "save: root-resume": {
+     "seconds": 0.2362,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 130,
+     "command": "root-resume Small"
+    },
+    "save: drive-lost": {
+     "seconds": 0.3249,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 475,
+     "command": "drive-lost Blue lost --yes"
+    },
+    "save: drive-found": {
+     "seconds": 0.2608,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 219,
+     "command": "drive-found Blue"
+    },
+    "check": {
+     "seconds": 1.3409,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 63,
+     "command": "check Red"
+    },
+    "verify: nothing due": {
+     "seconds": 0.2816,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 94,
+     "command": "verify Red"
+    },
+    "restore": {
+     "seconds": 28.907,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 376,
+     "command": "restore C:\\bench\\20000\\Out"
+    },
+    "restore: nothing to do": {
+     "seconds": 2.6599,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 377,
+     "command": "restore C:\\bench\\20000\\Out"
+    },
+    "restore-version": {
+     "seconds": 0.3376,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 177,
+     "command": "restore-version Files d000/s02/file000200.txt 1 C:\\bench\\20000\\One2"
+    },
+    "recover": {
+     "seconds": 0.6976,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 846,
+     "command": "recover Z:\\bench20000 C:\\bench\\20000\\recovered2.brodalf"
+    },
+    "scan --bitrot": {
+     "seconds": 0.6024,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 196,
+     "command": "scan --bitrot"
+    },
+    "save: deleted-forget --all": {
+     "seconds": 0.2873,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 128,
+     "command": "deleted-forget --all --yes"
+    },
+    "root-move": {
+     "seconds": 0.3603,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 91,
+     "command": "root-move Files C:\\bench\\20000\\Files2"
+    },
+    "scan: after root-move": {
+     "seconds": 0.4501,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 173,
+     "command": "scan"
+    },
+    "passphrase": {
+     "seconds": 0.4463,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 209,
+     "command": "passphrase"
+    },
+    "encrypt-database on": {
+     "seconds": 0.3676,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 710,
+     "command": "encrypt-database on"
+    },
+    "status: encrypted database": {
+     "seconds": 0.2703,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 1836,
+     "command": "status"
+    },
+    "save: encrypted database": {
+     "seconds": 0.2887,
+     "runs": 3,
+     "load": null,
+     "output_bytes": 25,
+     "command": "drive-location Red box 2"
+    },
+    "drive --encrypt: set up": {
+     "seconds": 0.6881,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 236,
+     "command": "drive X:\\bench20000 Green --encrypt"
+    },
+    "backup: new encrypted drive": {
+     "seconds": 18.4846,
+     "runs": 1,
+     "load": null,
+     "output_bytes": 543,
+     "command": "backup Green"
+    }
+   },
+   "notes": [
+    "database file at the end: 4149457 bytes"
+   ],
+   "load_at_end": null
+  }
+ }
+}

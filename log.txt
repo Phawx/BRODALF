@@ -1,0 +1,231 @@
+usage(total=160939618304, used=134242033664, free=26697584640)
+D usage(total=236205371392, used=184418304, free=236020953088)
+20000 files, load None
+  new                                    0.109
+  scan: first                            1.297
+  scan: nothing changed, no drive        0.333
+  drive: set up                          0.596
+  preview: new drive                     0.162
+  backup: new drive                     24.074
+  backup: second new drive              20.393
+  backup: nothing to do                  0.738
+  scan: nothing changed                  0.434
+  scan: 1% changed                       1.134
+  preview: 1% changed                    0.176
+  backup: 1% changed                     1.128
+  roots                                  0.147
+  drives                                 0.135
+  status                                 0.160
+  status Red                             0.160
+  sets                                   0.178
+  need                                   0.298
+  at-risk                                0.212
+  at-risk --all                          0.225
+  pending                                0.149
+  pending Blue --all                     0.211
+  preview: nothing to do                 0.178
+  changed                                0.218
+  changed Blue                           0.224
+  deleted                                0.126
+  largest                                0.104
+  old-versions                           0.138
+  search: one name                       0.148
+  search: every file                     0.184
+  versions                               0.112
+  tree                                   0.299
+  tree --json                            0.255
+  restore-plan                           0.250
+  restore-plan --path                    0.143
+  restore-plan --deleted                 0.126
+  restore-plan --before                  0.339
+  skip                                   0.122
+  stars                                  0.152
+  places                                 0.160
+  encrypted-folders                      0.381
+  target                                 0.108
+  option                                 0.099
+  leftovers                              0.276
+  export                                 0.298
+  sheet                                  0.188
+  save: drive-rename                     0.239
+  save: drive-location                   0.257
+  save: star                             0.234
+  save: unstar                           0.236
+  save: target                           0.301
+  save: option                           0.249
+  save: skip --add                       0.237
+  save: wait                             0.260
+  save: encrypt-folder                   0.095
+  save: deleted-ack                      0.243
+  save: deleted-ack --all                0.251
+  save: add                              0.312
+  save: root-stop                        0.223
+  save: root-resume                      0.236
+  save: drive-lost                       0.325
+  save: drive-found                      0.261
+  check                                  1.341
+  verify: nothing due                    0.282
+  restore                               28.907
+  restore: nothing to do                 2.660
+  restore-version                        0.338
+  recover                                0.698
+  scan --bitrot                          0.602
+  save: deleted-forget --all             0.287
+  root-move                              0.360
+  scan: after root-move                  0.450
+  passphrase                             0.446
+  encrypt-database on                    0.368
+  status: encrypted database             0.270
+  save: encrypted database               0.289
+  drive --encrypt: set up                0.688
+  backup: new encrypted drive           18.485
+
+brodalf-cli 0.27.0 on Windows-2025Server-10.0.26100-SP0
+
+seconds                             20000 files
+new                                       0.109
+scan: first                               1.297
+scan: nothing changed, no drive           0.333
+drive: set up                             0.596
+preview: new drive                        0.162
+backup: new drive                        24.074
+backup: second new drive                 20.393
+backup: nothing to do                     0.738
+scan: nothing changed                     0.434
+scan: 1% changed                          1.134
+preview: 1% changed                       0.176
+backup: 1% changed                        1.128
+roots                                     0.147
+drives                                    0.135
+status                                    0.160
+status Red                                0.160
+sets                                      0.178
+need                                      0.298
+at-risk                                   0.212
+at-risk --all                             0.225
+pending                                   0.149
+pending Blue --all                        0.211
+preview: nothing to do                    0.178
+changed                                   0.218
+changed Blue                              0.224
+deleted                                   0.126
+largest                                   0.104
+old-versions                              0.138
+search: one name                          0.148
+search: every file                        0.184
+versions                                  0.112
+tree                                      0.299
+tree --json                               0.255
+restore-plan                              0.250
+restore-plan --path                       0.143
+restore-plan --deleted                    0.126
+restore-plan --before                     0.339
+skip                                      0.122
+stars                                     0.152
+places                                    0.160
+encrypted-folders                         0.381
+target                                    0.108
+option                                    0.099
+leftovers                                 0.276
+export                                    0.298
+sheet                                     0.188
+save: drive-rename                        0.239
+save: drive-location                      0.257
+save: star                                0.234
+save: unstar                              0.236
+save: target                              0.301
+save: option                              0.249
+save: skip --add                          0.237
+save: wait                                0.260
+save: encrypt-folder                      0.095
+save: deleted-ack                         0.243
+save: deleted-ack --all                   0.251
+save: add                                 0.312
+save: root-stop                           0.223
+save: root-resume                         0.236
+save: drive-lost                          0.325
+save: drive-found                         0.261
+check                                     1.341
+verify: nothing due                       0.282
+restore                                  28.907
+restore: nothing to do                    2.660
+restore-version                           0.338
+recover                                   0.698
+scan --bitrot                             0.602
+save: deleted-forget --all                0.287
+root-move                                 0.360
+scan: after root-move                     0.450
+passphrase                                0.446
+encrypt-database on                       0.368
+status: encrypted database                0.270
+save: encrypted database                  0.289
+drive --encrypt: set up                   0.688
+backup: new encrypted drive              18.485
+
+load now None; files under C:\bench
+exit 0
+$ brodalf-cli new C:\bench\20000\w.brodalf C:\bench\20000\Files2
+will back up C:\bench\20000\Files2
+created C:\bench\20000\w.brodalf (database f43e415b-ca5f-49a5-91a7-137ffb88d468)
+scan it next:  brodalf-cli scan C:\bench\20000\w.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\bench\20000\w.brodalf
+  scanning C:\bench\20000\Files2
+scanned 19920 files in 204 folders: 19920 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\bench\20000\w.brodalf Z:\w Red one
+set up Z:\w as "Red one"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\bench\20000\w.brodalf Z:\w write
+[exit 0]
+
+$ brodalf-cli drive C:\bench\20000\w.brodalf Y:\w Blue one
+set up Y:\w as "Blue one"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\bench\20000\w.brodalf Y:\w write
+[exit 0]
+
+$ brodalf-cli backup C:\bench\20000\w.brodalf Red one
+backup: 19920 copied (779 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  19920 of 19920 files, 779 KB of 779 KB, on "Red one"; 19920 written, not read back yet
+backup 2: [....................]   0%  0 of 19920 files, 0 bytes of 779 KB
+  # read back from the drive, + written but not read back yet: verify C:\bench\20000\w.brodalf "Red one" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\bench\20000\w.brodalf Blue one
+backup: 19920 copied (779 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  19920 of 19920 files, 779 KB of 779 KB, on "Red one"; 19920 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  19920 of 19920 files, 779 KB of 779 KB, on "Blue one"; 19920 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\bench\20000\w.brodalf "Blue one" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli scan C:\bench\20000\w.brodalf
+  scanning C:\bench\20000\Files2
+scanned 19921 files in 204 folders: 1 new, 1 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli scan C:\bench\20000\w.brodalf
+  scanning C:\bench\20000\Files2
+scanned 19920 files in 204 folders: 0 new, 0 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+windows: [('w.brodalf - BRODALF', 'BrodalfMain')]
+shot 1-open
+alive True
+trees 1
+root Files2
+   d000
+   d001
+   moved
+shot 2-folder
+shot 3-expanded
+shot 4-deep
+alive True

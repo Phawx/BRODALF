@@ -97,9 +97,10 @@ translated("Anyone who has the drive can read them. They are on: %ls.", "29")
 
 # ---- 47 ----------------------------------------------------------------------------------------------
 b = body("pick_found")
-has(b, "bd_catalog_copy_saved_time", "pick_found", "47")
-has(b, 'L"Database file dated %ls, %ls (%ls)\\n%ls"', "pick_found", "47")
-translated("Database file dated %ls, %ls (%ls)", "47")
+has(b, 'c->known ? T(L"%ls\\nSaved %ls, %ls (%ls), on %ls")', "pick_found", "47")
+has(b, 'T(L"%ls\\nFile dated %ls, %ls (%ls), on %ls")', "pick_found", "47")
+has(body("found_settle"), "f->known = t->saved_ms > 0;", "found_settle", "47")
+translated("%ls\nFile dated %ls, %ls (%ls), on %ls", "47")
 
 # ---- 57 ----------------------------------------------------------------------------------------------
 has(main, '"the copy of %p was gone from the drive before it got its name', "g_core_lines", "57")

@@ -4924,6 +4924,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* The most general lines, after every line they could be taken for. */
     {"cannot open %p", N_(L"Could not open %ls.")},
     {"cannot put the recovery sheet at %p; it is at %p", N_(L"Could not put the recovery sheet at %ls. It is at %ls."), 0},
+    {"give the recovery sheet a file name", N_(L"Give the recovery sheet a file name"), 0},
     {"cannot write %p: %e", N_(L"Could not write %ls: %ls.")},
     {"cannot write %p", N_(L"Could not write %ls.")},
     {"cannot replace %p: no permission to change it. The file is set read-only or locked against changes, or another program "
@@ -16526,7 +16527,7 @@ static void settings_command(int cmd)
                       T(L"Stop encrypting the database file?\n\nWhile its file is encrypted, the database keeps your recovery key, so the "
                         L"recovery sheet can be printed again. A file that is not encrypted never holds it, so the key goes from the "
                         L"database. It still works: keep the sheet it is on. If you have no sheet, press Cancel and save one first: "
-                        L"Encryption > Save the recovery sheet to print..."),
+                        L"File > Save a recovery sheet to print..."),
                       MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Stop encrypting it"), T(L"Cancel")) != IDYES)
             return;
         /* All or nothing: saved now, or taken back whole (the keys as they
@@ -33390,7 +33391,7 @@ static int pick_found(const found_list *l)
             free(wr);
         } else {
             swprintf(what, COUNT_OF(what), L"%ls",
-                     as == BD_ERR_PASSPHRASE ? T(L"Encrypted: which backup roots it is of shows once it is open")
+                     as == BD_ERR_PASSPHRASE ? T(L"Encrypted: its backup roots show once it is open")
                      : as == BD_OK           ? T(L"No backup roots yet")
                                              : T(L"This copy is damaged; BRODALF will try an older one"));
         }

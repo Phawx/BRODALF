@@ -1764,7 +1764,8 @@ typedef struct {
     int64_t revision;     /* the newest copy's revision; -1 when the drive has none */
     int64_t written_ms;   /* when that copy was written to the drive */
     char *path;           /* that copy (free it); NULL when none */
-    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks */
+    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks.
+                             0 when it was saved before the open one: another line's, whose numbers do not tell */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
     int other_copy;       /* 1: the newest copy (or, where this database went on above another line's numbers,
@@ -1877,8 +1878,9 @@ typedef struct {
     int64_t left_out;
     /* Files as they are now with a good copy on the drive: how many have
      * fewer copies that count elsewhere than you want, so a backup copies
-     * them again, and how many have no good copy anywhere else (critique
-     * 0.26.0, 94). */
+     * them again, and how many have no copy that counts anywhere else (on
+     * a drive that looks wiped or fails, or an extra place, is not one;
+     * critique 0.26.0, 94). */
     int64_t files, files_short, files_none;
 } bd_lost_impact;
 typedef int (*bd_impact_drive_fn)(void *ctx, int64_t media_id, const char *label, int64_t items);
@@ -1993,14 +1995,18 @@ int64_t bd_restore_version_of(bd_catalog *cat, int64_t node_id, int *order_unkno
  * (U40). 1 with its name in label. */
 int bd_order_drive_away(bd_catalog *cat, char *label, size_t label_len);
 
-/* The drives marked lost or broken, not plugged in now, that hold a good
- * copy of a file: of node node_id, or (node_id 0) of any file under
+/* The drives nothing can be restored from, not plugged in now, that held a
+ * good copy of a file: of node node_id, or (node_id 0) of any file under
  * rel_prefix ("" or NULL: all) in source_id (0: every root). fn gets each
- * drive's name and why it was marked: "lost" or "broken". What a restore
- * counts in files_retired waits on these (full pass 0.23.0, U29). */
+ * drive's name and why: "lost" or "broken" as it was marked, or "wiped"
+ * (bd_media_info.wiped). What a restore counts in files_retired waits on
+ * these (full pass 0.23.0, U29). */
 typedef int (*bd_retired_fn)(void *ctx, const char *label, const char *why);
 bd_status bd_list_retired_holding(bd_catalog *cat, int64_t source_id, const char *rel_prefix, int64_t node_id, bd_retired_fn fn,
                                   void *ctx);
+/* How many drives, not marked lost or broken, look wiped now: what
+ * files_retired and files_older_retired count may be only on one of them. */
+int bd_drives_wiped(bd_catalog *cat);
 
 typedef struct {
     int64_t files_restored;
@@ -2532,6 +2538,15 @@ typedef struct {
      * wiped, or another one, or none (a folder a disk is mounted at). Its
      * copies still count. As bd_media_note_wiped last looked. */
     int maybe_wiped;
+    /* 1: found wiped (uncounted 5, or 2 or 4 when that is said first), until
+     * it is set up again or turns up. wiped_place_of: another drive of
+     * yours at the folder it was found wiped at, there since ("" none), so
+     * it cannot be set up again there; wiped_set_up_new 1: that is its own
+     * disk, set up as a new drive, so this one is gone for good: mark it
+     * lost. */
+    int wiped;
+    const char *wiped_place_of;
+    int wiped_set_up_new;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
      * disk, by name, ", " between them; its copies of their files do not
      * count. same_disk_all_roots is 1 when that is every root, so none of
@@ -3180,6 +3195,8 @@ typedef struct {
 } bd_risk_held;
 typedef int (*bd_risk_held_fn)(void *ctx, const bd_risk_held *info);
 bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx);
+/* The same for the files of one root alone (0: all). */
+bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx);
 
 /* The files short of the goal that drives cannot help as things are, for
  * need (critique 0.23.0, U110): files_no_drive no drive of yours could give

@@ -609,7 +609,8 @@ if want("72"):
     expect(0, "72: back up the recovered one", "backup", rec, "D 3", "--scan")
     o, e = expect(None, "72: the first database", "preview", db, "D 3")
     words = hint_after(o + e, "brodalf-cli recover ")
-    if not words or words[2] != d:
+    # That very copy, not the folder, where the newest line's would open (round 2, h9).
+    if not words or not words[2].startswith(d + os.sep) or not os.path.isfile(words[2]):
         bad("72: the newer copy's command: %r\n%s" % (words, o + e))
 
 # ---- 73: a set-up that fails suggests no recovery key.

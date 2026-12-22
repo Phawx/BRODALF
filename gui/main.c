@@ -4369,6 +4369,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls: restored an older version; the newer one has no good copy to restore from.")},
     {"%p: restored the version from before; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken.")},
+    {"%p: restored the version from before; the newer one is only on drives marked lost or broken, or found wiped",
+     N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken, or found wiped.")},
     {"%p: restored the version from before; the newer one was never backed up", N_(L"%ls: restored an older version; the newer one was never backed up.")},
     {"%p: brought back as it was before %s, when a scan found it and many of the other changed files rewritten at once; "
      "what it found then is kept (versions lists it)",
@@ -4378,6 +4380,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
     {"%p: restored the version from %s; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken.")},
+    {"%p: restored the version from %s; the newer one is only on drives marked lost or broken, or found wiped",
+     N_(L"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken, or found wiped.")},
     {"%p: restored the version from %s; the newer one was never backed up", N_(L"%ls: restored the version from %ls; the newer one was never backed up.")},
     {"%p is a file where a folder must go: nothing is restored into it, so what goes in it is left alone. Move the file aside and "
      "restore again",
@@ -6490,6 +6494,20 @@ static void put_back_words(const job *j, wchar_t *out, size_t cap)
     free(aside);
 }
 
+/* After what is only on drives nothing can come back from: a drive that
+ * looks wiped is one of them, and Found it is no help for that one. "" when
+ * there is none. */
+static const wchar_t *wiped_among(void)
+{
+    return bd_drives_wiped(g_cat) ? T(L"A drive that looks wiped counts among them: nothing comes back from it.") : L"";
+}
+
+static void say_wiped(job *j)
+{
+    const wchar_t *w = wiped_among();
+    if (*w) say(j, L" %ls", w);
+}
+
 static void put_back_say(job *j)
 {
     if (j->put_back_end == PUT_BACK_NONE) return;
@@ -7320,6 +7338,7 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld are only on drives marked lost or broken: if one is back and working, open Drives..., "
                       L"choose it and press Found it."),
                 (long long)rs.files_retired);
+        if (rs.files_retired || rs.files_older_retired) say_wiped(j);
         int64_t never = rs.files_no_copy - rs.files_no_good_copy;
         if (never > 0) say(j, TN(never, L" %lld was never backed up.", L" %lld were never backed up."), (long long)never);
         /* Backed up, but every copy is damaged or missing (U71). */
@@ -9626,6 +9645,7 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     if (!c->media_id) swprintf(buf, 512, L"");
     else if (strcmp(c->copy_state, "ok") != 0) swprintf(buf, 512, strcmp(c->copy_state, "missing") == 0 ? T(L"Missing from drive") : T(L"Damaged"));
     else if (c->media_lost) swprintf(buf, 512, T(L"Drive marked lost or broken: does not count"));
+    else if (c->uncounted == 5) swprintf(buf, 512, T(L"Drive looks wiped: this copy is gone"));
     else if (!c->read_back)
         swprintf(buf, 512, c->connected ? T(L"Good, plugged in; not checked yet") : T(L"Good, drive not plugged in; not checked yet"));
     else swprintf(buf, 512, c->connected ? T(L"Good, plugged in") : T(L"Good, drive not plugged in"));
@@ -9692,6 +9712,8 @@ typedef struct {
     char same_disk_lost[256]; /* a drive marked lost or broken on its disk, it not marked (critique 0.25.0, W2); "" none */
     char maybe_same_disk[256]; /* a drive it may share a disk with, told once it is plugged in (fix check 0.26.0, 4); "" none */
     int maybe_wiped;      /* its place is there without its BRODALF folder, on a disk that does not say which it is */
+    char wiped_place[256]; /* found wiped: another drive of yours at that place now, so it cannot be set up again there; "" none */
+    int wiped_new;         /* ... which is its own disk, set up as a new drive */
     int64_t same_disk_id; /* its id (the one set up first), 0 none */
     char same_disk_roots[256]; /* with uncounted 1: the backup roots on its disk (bd_media_info) */
     int same_disk_all_roots;   /* 1: every backup root is there, so none of its copies count */
@@ -9745,6 +9767,8 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     snprintf(d->same_disk_lost, sizeof(d->same_disk_lost), "%s", m->same_disk_lost_as ? m->same_disk_lost_as : "");
     snprintf(d->maybe_same_disk, sizeof(d->maybe_same_disk), "%s", m->maybe_same_disk_as ? m->maybe_same_disk_as : "");
     d->maybe_wiped = m->maybe_wiped;
+    snprintf(d->wiped_place, sizeof(d->wiped_place), "%s", m->wiped_place_of ? m->wiped_place_of : "");
+    d->wiped_new = m->wiped_set_up_new;
     d->same_disk_id = m->same_disk_id;
     d->last_seen_ms = m->last_seen_ms;
     d->total = m->total_bytes;
@@ -10423,6 +10447,13 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
     if (d->uncounted == 3)
         return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned, or it is an "
                  L"older copy of the drive. A check of every copy on it makes them count again.");
+    if (d->uncounted == 5 && d->wiped_new) {
+        wchar_t *other = widen(d->wiped_place);
+        swprintf(buf, n, T(L"Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have "
+                           L"it out of the way."), other ? other : L"");
+        free(other);
+        return buf;
+    }
     if (d->uncounted == 5)
         return T(L"Its copies do not count: its disk was found without its BRODALF folder, so it looks wiped. Set it up again as "
                  L"this drive, and the next backup copies its files to it.");
@@ -13179,7 +13210,12 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
         problem_add(out, cap, buf);
     }
     if (d->uncounted == 2) problem_add(out, cap, T(L"its health data says the disk is failing: its copies do not count"));
-    if (d->uncounted == 5) problem_add(out, cap, T(L"it looks wiped: its copies do not count until it is set up again"));
+    if (d->uncounted == 5 && d->wiped_new) {
+        wchar_t buf[400], *w = widen(d->wiped_place);
+        swprintf(buf, 400, T(L"it was wiped, and its disk is your drive %ls now: mark this one lost"), w ? w : L"");
+        free(w);
+        problem_add(out, cap, buf);
+    } else if (d->uncounted == 5) problem_add(out, cap, T(L"it looks wiped: its copies do not count until it is set up again"));
     if (*d->maybe_same_disk) {
         wchar_t buf[400], *w = widen(d->maybe_same_disk);
         swprintf(buf, 400, T(L"it may be on the same disk as %ls: plug it in once to tell"), w ? w : L"");
@@ -20392,6 +20428,7 @@ static void add_short_words(wtext *t, const bd_restore_counts *rc, int older, in
                L"\n%lld files are only on drives marked lost or broken: if one is back and working, open Drives..., choose it and "
                L"press Found it.\n");
         wadd(t, f + (skip && *f == L'\n'), (long long)rc->files_retired);
+        if (*wiped_among()) wadd(t, L"%ls\n", wiped_among());
     }
 }
 
@@ -22660,8 +22697,8 @@ static void mark_lost_ui(const drive_snap *d)
     else if (!holds_none)
         wadd(&t, L"%ls\n", T(L"No full copy changes."));
     if (now.files_none)
-        wadd(&t, TN(now.files_none, L"%ls file will have no copy on any other drive or extra place until then.\n",
-                    L"%ls files will have no copy on any other drive or extra place until then.\n"), count_str(now.files_none, again_s));
+        wadd(&t, TN(now.files_none, L"%ls file will have no copy that counts on any other drive until then.\n",
+                    L"%ls files will have no copy that counts on any other drive until then.\n"), count_str(now.files_none, again_s));
     lost_impact_text(d->id, &t);
     bd_media_found(g_cat, d->id);
     /* The drives on its disk: if the whole disk went, they went with it,
@@ -25349,7 +25386,8 @@ static void fill_next(void)
             /* Its copies count as one with another drive's, or not at
              * all: said first, as its card and the Back up menu say it
              * (critique 0.25.0, W5). */
-            if (!d->secondary && !o->held && (disk_counted_elsewhere(d) || (d->uncounted == 1 && d->same_disk_all_roots))) {
+            if (!d->secondary && !o->held &&
+                (disk_counted_elsewhere(d) || d->uncounted == 5 || (d->uncounted == 1 && d->same_disk_all_roots))) {
                 const wchar_t *note = count_note(d, disk_buf, 400);
                 if (note) swprintf(disk_note, 400, L"%ls", note);
             }
@@ -28586,7 +28624,9 @@ static void header_refresh(void)
                     primaries++;
                     if (d->connected && !d->lost_ms) plugged++;
                     if (d->connected && d->lost_ms) lost_plugged++;
-                    if (!d->lost_ms && d->uncounted == 5 && !wiped_id && *d->root) {
+                    /* Not while another drive is where it was: it cannot
+                     * be set up again there. */
+                    if (!d->lost_ms && d->uncounted == 5 && !*d->wiped_place && !wiped_id && *d->root) {
                         wchar_t *at = widen(d->root);
                         if (at && GetFileAttributesW(at) != INVALID_FILE_ATTRIBUTES) {
                             wchar_t *w = widen(d->label);

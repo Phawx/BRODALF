@@ -26,24 +26,24 @@
  * last backup, with no copies of that version. So does a file that changed
  * and that the scan could not read (unread_files; critique 0.26.0, 1). "oo"
  * is 1 for a cloud file never on this PC, 2 for one changed in the cloud,
- * 3 for one changed here and not read, 4 for any other never read. */
+ * 3 for one changed here and not read, 4 for any other never read. Each
+ * disk with a copy is a place (BD_SQL_PLACE), so the places are the copies.
+ * g is made once: its counts are read in several places below it. */
 #define FILES_CTE                                                                                        \
-    "WITH g AS (SELECT n.id, n.source_id, n.rel_path, " SIZE_NOW("n") " AS size, n.current_version_id AS v," \
+    "WITH g AS MATERIALIZED (SELECT n.id, n.source_id, n.rel_path, " SIZE_NOW("n") " AS size, n.current_version_id AS v," \
     "  COALESCE((SELECT o.changed+1 FROM online_only o WHERE o.node_id=n.id"                              \
     "   AND o.version_id IS n.current_version_id),"                                                      \
     "   CASE WHEN n.current_version_id IS NULL THEN 4 WHEN " BD_SQL_UNREAD("n") " THEN 3 ELSE 0 END) AS oo,"  \
     "  (SELECT " BD_SQL_COPIES("c") " FROM copies c"                                                 \
     "    WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp0,"    \
-    "  (SELECT COUNT(DISTINCT " PLACE("m") ") FROM copies c JOIN media m ON m.id=c.media_id"             \
-    "    WHERE c.version_id=n.current_version_id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS pl0,"    \
     "  (NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.state='ok')"     \
     "   AND EXISTS(SELECT 1 FROM copies c JOIN versions ov ON ov.id=c.version_id"                        \
     "    WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND c.state='ok')) AS older0"       \
     "  FROM nodes n WHERE n.is_dir=0 AND n.deleted=0 AND (?3=0 OR n.source_id=?3)"                       \
     "  AND " BD_SQL_ACTIVE("n") "),"                                                                     \
     " f AS (SELECT id, source_id, rel_path, size, v, oo,"                                                \
-    "  CASE WHEN oo>=2 THEN 0 ELSE cp0 END AS cp, CASE WHEN oo>=2 THEN 0 ELSE MIN(pl0,cp0) END AS pl,"   \
-    "  CASE WHEN oo>=2 THEN 0 ELSE (cp0>=?1 AND MIN(pl0,cp0)<?2) END AS unk,"                            \
+    "  CASE WHEN oo>=2 THEN 0 ELSE cp0 END AS cp, CASE WHEN oo>=2 THEN 0 ELSE cp0 END AS pl,"            \
+    "  CASE WHEN oo>=2 THEN 0 ELSE (cp0>=?1 AND cp0<?2) END AS unk,"                                     \
     "  CASE WHEN oo>=2 THEN EXISTS(SELECT 1 FROM copies c JOIN versions ov ON ov.id=c.version_id"         \
     "    WHERE ov.node_id=g.id AND c.state='ok') ELSE older0 END AS older FROM g),"                       \
     " r AS (SELECT * FROM f WHERE cp<?1 OR pl<?2) "
@@ -97,8 +97,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
                                FILES_CTE "SELECT (SELECT COUNT(*) FROM f), COUNT(*), COALESCE(SUM(cp=0),0),"
                                          " COALESCE(SUM(size),0),"
                                          " COALESCE(SUM(CASE WHEN cp=0 AND oo<2 THEN EXISTS(SELECT 1 FROM copies c"
-                                         "  JOIN media um ON um.id=c.media_id"
-                                         "  WHERE c.version_id=r.v AND c.state='ok' AND um.retired_ms IS NULL"
+                                         "  WHERE c.version_id=r.v AND c.state='ok' AND " BD_SQL_USABLE("c")
                                          "  AND (EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=c.media_id)"
                                          "   OR EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=c.media_id"
                                          "    AND sd.source_id=r.source_id))) ELSE 0 END),0),"
@@ -591,6 +590,11 @@ bd_status bd_suggest_drive(bd_catalog *cat, bd_risk_help *out)
 
 bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
 {
+    return bd_list_risk_held_root(cat, 0, fn, ctx);
+}
+
+bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx)
+{
     bd_target t;
     bd_target_get(cat, &t);
     if (bd_roots_left_out_fill(cat) < 0) return bd_fail_db(cat, "list the backup roots left out");
@@ -619,7 +623,7 @@ bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
                                      " GROUP BY h.id ORDER BY 5 DESC, 3 DESC, h.label COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drive would help");
-    bind_target(q, &t, 0);
+    bind_target(q, &t, source_id);
     while (sqlite3_step(q) == SQLITE_ROW) {
         bd_risk_held h = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2),
                           sqlite3_column_int(q, 3), sqlite3_column_int64(q, 4)};
@@ -710,16 +714,16 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
      * (with others it may fit even less), as it is stored there: its data
      * alone where holes are kept (critique 0.26.0, 37). */
     if (sqlite3_prepare_v2(cat->db,
-                           FILES_CTE ", e AS (SELECT r.size AS size,"
-                                     " EXISTS(SELECT 1 FROM media m JOIN temp.help_room hr ON hr.media_id=m.id WHERE " HELPS ") AS some,"
-                                     " EXISTS(SELECT 1 FROM media m JOIN temp.help_room hr ON hr.media_id=m.id WHERE " HELPS
-                                     "  AND (hr.room IS NULL OR hr.room>=r.size - CASE WHEN hr.holes AND NOT hr.sealed"
+                           /* lvl: 2 a drive that helps has the room, 1 one helps, 0 none. */
+                           FILES_CTE ", e AS MATERIALIZED (SELECT r.size AS size, COALESCE((SELECT MAX(CASE WHEN hr.room IS NULL"
+                                     "   OR hr.room>=r.size - CASE WHEN hr.holes AND NOT hr.sealed"
                                      "   AND NOT " BD_SQL_MARKED("encrypt_paths", "r") " THEN COALESCE((SELECT tr.size-tr.data_bytes"
                                      "   FROM file_traits tr WHERE tr.node_id=r.id AND tr.size=r.size AND tr.data_bytes IS NOT NULL"
-                                     "   AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL "),0) ELSE 0 END)) AS roomy"
+                                     "   AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL "),0) ELSE 0 END THEN 2 ELSE 1 END)"
+                                     "  FROM media m JOIN temp.help_room hr ON hr.media_id=m.id WHERE " HELPS "),0) AS lvl"
                                      " FROM r WHERE r.oo=0 AND NOT EXISTS(SELECT 1 FROM temp.pv_out lo WHERE lo.source_id=r.source_id))"
-                                     " SELECT COALESCE(SUM(NOT some),0), COALESCE(SUM(some AND NOT roomy),0),"
-                                     " COALESCE(SUM(CASE WHEN some AND NOT roomy THEN size ELSE 0 END),0) FROM e",
+                                     " SELECT COALESCE(SUM(lvl=0),0), COALESCE(SUM(lvl=1),0),"
+                                     " COALESCE(SUM(CASE WHEN lvl=1 THEN size ELSE 0 END),0) FROM e",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which files no drive can take");
     bind_target(q, &t, source_id);

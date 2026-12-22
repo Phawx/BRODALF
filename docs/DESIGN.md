@@ -292,7 +292,7 @@ a scan was stopped before it; the size it has now, when it was found) and
 `BD_SQL_UNREAD` and `BD_SQL_NOT_CURRENT` (`src/internal.h`) are in every
 query of current copies, risk, sets, pending and the next backup, and
 `bd_files_unread`, `bd_folders_unread` and `bd_unseen_get` say what is
-there. An older BRODALF does not read these tables, and counts as it did. (0.5.0 read such files from a VSS shadow copy
+there. The tree and the search never show such a folder as available. An older BRODALF does not read these tables, and counts as it did. (0.5.0 read such files from a VSS shadow copy
 through an elevated helper; 0.6.0 took that out, and 0.9.0 brings it back
 as an offer, below.)
 
@@ -867,7 +867,11 @@ raises the catalog's next revision above them (`pass_other_line` in
 surely another line's and was saved before this catalog's last save. The
 setting `other_line.<media id>` ("<their revision> <this one's then>") keeps
 the note that the drive holds another line's copies for as many saves as
-it would have taken to pass them.
+it would have taken to pass them. That note names the copy's own file, since
+`recover` with the drive takes the line saved last, and calls it newer only
+when it was saved after the open catalog. Which copies open with an earlier
+passphrase is told by the wrapped key in each, not by its revision
+(`own_count`): another line's numbers say nothing about it.
 
 A scan also leaves out BRODALF's own store inside a backup root: a folder
 named `BRODALF` that holds this catalog's `BRODALF.media` (an extra place
@@ -1452,7 +1456,15 @@ copies, but they stay in the database and their copies restore.
 ## Drive hardware
 
 `media.location` holds the optional "where it is kept" text, a note only:
-it does not change how places are counted. `media_hardware`
+it does not change how places are counted. Whether a drive's copies count
+is worked out once for each drive, not for each copy: the session table
+`drive_now` (`src/media.c`, never saved) holds its disk, `off` (lost, held
+back, on the files' own disk, wiped...) and `gone` (lost or wiped: nothing
+can be restored from it), triggers and `bd_refresh_uncounted` keep it, and
+`BD_SQL_COUNTS` and `BD_SQL_USABLE` (`src/internal.h`) read it. A drive held
+back until it is looked at is in `media_suspect`. Found wiped replaces any
+other reason; the one before is kept beside it (`was_why` and the like) and
+holds again if the drive turns up. `media_hardware`
 holds the last reading of each drive, taken whenever it is plugged in
 (`src/drive_hw.c`): on Windows the volume is mapped to its physical disk
 (`IOCTL_STORAGE_GET_DEVICE_NUMBER`), then `IOCTL_STORAGE_QUERY_PROPERTY` gives

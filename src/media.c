@@ -342,24 +342,61 @@ static int same_serial(const char *a, const char *b)
  * the drive last (note_older_disk). Its copies stop counting until a check of
  * every copy on it (bd_media_check). Why 4: its disk was found without its
  * BRODALF folder (bd_media_note_wiped); they stop counting until it is set
- * up again, or turns up with its ID file. */
-static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
+ * up again, or turns up with its ID file. 4 takes the place of the others,
+ * which is kept (was_why) for when it turns up. 1 when anything changed. */
+static int note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
 {
     sqlite3_stmt *q;
+    int changed = 0;
+    if (why == 4 && sqlite3_prepare_v2(cat->db,
+                                       "UPDATE media_suspect SET was_why=why, was_found_ms=found_ms, was_root=root,"
+                                       " was_other_root=other_root, why=4, found_ms=?2, root=?3, other_root=NULL"
+                                       " WHERE media_id=?1 AND why<>4",
+                                       -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, bd_now_ms());
+        text_or_null(q, 3, root);
+        changed = sqlite3_step(q) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(q);
+    }
     /* Two disks at once says more than a new serial number: it is kept. */
-    if (sqlite3_prepare_v2(cat->db,
-                           why == 1 ? "INSERT OR REPLACE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)"
-                                    : "INSERT OR IGNORE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)",
-                           -1, &q, NULL) != SQLITE_OK)
-        return;
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_int(q, 2, why);
-    sqlite3_bind_int64(q, 3, bd_now_ms());
-    text_or_null(q, 4, root);
-    text_or_null(q, 5, other_root);
-    sqlite3_step(q);
-    sqlite3_finalize(q);
-    bd_refresh_uncounted(cat);
+    if (!changed) {
+        if (sqlite3_prepare_v2(cat->db,
+                               why == 1 ? "INSERT OR REPLACE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)"
+                                        : "INSERT OR IGNORE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)",
+                               -1, &q, NULL) != SQLITE_OK)
+            return 0;
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int(q, 2, why);
+        sqlite3_bind_int64(q, 3, bd_now_ms());
+        text_or_null(q, 4, root);
+        text_or_null(q, 5, other_root);
+        changed = sqlite3_step(q) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(q);
+    }
+    if (changed) bd_refresh_uncounted(cat);
+    return changed;
+}
+
+/* The drive is here with its ID file: not wiped after all. What it was
+ * suspect for before that holds again. */
+static void not_wiped(bd_catalog *cat, int64_t media_id)
+{
+    static const char *const sql[] = {
+        "UPDATE media_suspect SET why=was_why, found_ms=COALESCE(was_found_ms, found_ms), root=was_root, other_root=was_other_root,"
+        " was_why=NULL, was_found_ms=NULL, was_root=NULL, was_other_root=NULL WHERE media_id=?1 AND why=4 AND was_why IS NOT NULL",
+        "DELETE FROM media_suspect WHERE media_id=?1 AND why=4",
+    };
+    int gone = 0;
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) continue;
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_step(u);
+        gone |= sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(u);
+    }
+    if (gone) bd_refresh_uncounted(cat);
 }
 
 typedef struct { int64_t revision, saved_ms; } newest_seen;
@@ -899,6 +936,33 @@ static bd_status fail_locked(bd_catalog *cat, const char *root);
 static bd_status fail_id_file(bd_catalog *cat, const char *root, int state);
 void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;
 
+/* One drive's row of temp.drive_now, from media m (internal.h). */
+#define DRIVE_NOW_ROWS                                                                                             \
+    "INSERT OR REPLACE INTO drive_now(media_id, disk, off, gone) SELECT m.id, " BD_SQL_DISK_READ("m.id") ","       \
+    " m.retired_ms IS NOT NULL OR m.secondary<>0 OR EXISTS(SELECT 1 FROM uncounted uc WHERE uc.media_id=m.id),"    \
+    " m.retired_ms IS NOT NULL OR EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why=4)"      \
+    " FROM media m"
+
+/* A trigger that keeps it. Its row is deleted first: within a trigger the
+ * outer statement's OR IGNORE would hold for the INSERT too. */
+#define DRIVE_NOW_TRIGGER(name, when, id)                                                                          \
+    "CREATE TEMP TRIGGER IF NOT EXISTS " name " AFTER " when " BEGIN DELETE FROM drive_now WHERE media_id=" id ";" \
+    " " DRIVE_NOW_ROWS " WHERE m.id=" id "; END;"
+
+int bd_drives_now_fill(bd_catalog *cat)
+{
+    return bd_exec(cat,
+                   "CREATE TEMP TABLE IF NOT EXISTS drive_now(media_id INTEGER PRIMARY KEY, disk TEXT NOT NULL,"
+                   " off INTEGER NOT NULL, gone INTEGER NOT NULL);"
+                   DRIVE_NOW_TRIGGER("drive_now_new", "INSERT ON main.media", "NEW.id")
+                   DRIVE_NOW_TRIGGER("drive_now_set", "UPDATE OF retired_ms, secondary ON main.media", "NEW.id")
+                   DRIVE_NOW_TRIGGER("drive_now_del", "DELETE ON main.media", "OLD.id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_new", "INSERT ON main.media_hardware", "NEW.media_id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_set", "UPDATE ON main.media_hardware", "NEW.media_id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_del", "DELETE ON main.media_hardware", "OLD.media_id")
+                   "DELETE FROM temp.drive_now;" DRIVE_NOW_ROWS);
+}
+
 void bd_refresh_uncounted(bd_catalog *cat)
 {
     /* A drive on a backup root's disk: only its copies of that root's
@@ -912,7 +976,8 @@ void bd_refresh_uncounted(bd_catalog *cat)
                  " WHERE h.health='failing';"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, CASE why WHEN 4 THEN 5 ELSE 3 END FROM media_suspect;"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 4 FROM media_test"
-                 " WHERE result='failed';");
+                 " WHERE result='failed';"
+                 DRIVE_NOW_ROWS);
 }
 
 static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
@@ -1135,6 +1200,10 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
         return fail_id_file(cat, root, state);
     }
 
+    /* A drive last seen here is wiped, if this is its disk: told now, as
+     * once the new drive is here nothing shows it, and the old one's copies
+     * would go on counting. */
+    if (!secondary) bd_media_note_wiped(cat);
     char *dir = bd_media_catalog_dir(cat, root);
     if (!dir || bd_mkdirs(dir) != 0) {
         /* With its cause: a read-only or full drive is no fault in BRODALF
@@ -1268,11 +1337,11 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(cp<?2),0), COALESCE(SUM(none),0) FROM (SELECT"
+                           /* None that counts: a wiped or failing drive, or one
+                            * on the files' own disk, is nothing to rely on. */
+                           "SELECT COUNT(*), COALESCE(SUM(cp<?2),0), COALESCE(SUM(cp=0),0) FROM (SELECT"
                            "  (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=h.version_id AND c.state='ok'"
-                           "   AND c.media_id<>?1 AND " BD_SQL_COUNTS("c") ") AS cp,"
-                           "  NOT EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=h.version_id"
-                           "   AND c.state='ok' AND c.media_id<>?1 AND m.retired_ms IS NULL) AS none"
+                           "   AND c.media_id<>?1 AND " BD_SQL_COUNTS("c") ") AS cp"
                            "  FROM copies h JOIN versions v ON v.id=h.version_id JOIN nodes n ON n.current_version_id=v.id AND n.id=v.node_id"
                            "  WHERE h.media_id=?1 AND h.state='ok' AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1520,8 +1589,7 @@ void bd_media_note_wiped(bd_catalog *cat)
             int is = wiped_disk_is(cat, a[i].id, root);
             char *at = is ? bd_media_find_any(cat, a[i].id, root) : NULL;
             if (is == 2 && !at) {
-                note_suspect(cat, a[i].id, 4, root, NULL);
-                found = 1;
+                found |= note_suspect(cat, a[i].id, 4, root, NULL);
             } else if (is == 1 && !at) {
                 sqlite3_stmt *u;
                 if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.maybe_wiped(media_id) VALUES(?)", -1, &u, NULL) == SQLITE_OK) {
@@ -2603,17 +2671,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
     if (s != BD_OK) { sqlite3_free(state); return s; }
-    /* Here with its ID file: not wiped after all (bd_media_note_wiped). */
-    {
-        sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM media_suspect WHERE media_id=? AND why=4", -1, &u, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(u, 1, id);
-            sqlite3_step(u);
-            int gone = sqlite3_changes(cat->db) > 0;
-            sqlite3_finalize(u);
-            if (gone) bd_refresh_uncounted(cat);
-        }
-    }
+    not_wiped(cat, id);
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in
@@ -3927,19 +3985,23 @@ static int64_t own_save_ms(bd_catalog *cat, int64_t revision)
  * drive before the open database made its own save of that revision is
  * another copy's too: that much is told without the passphrase (full pass
  * 0.23.0, U99). */
-static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate)
+static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_catalog *dc, int separate, int64_t *saved_ms)
 {
+    *saved_ms = dc->written_ms; /* the file's time, unless the copy says */
     /* Two copies of that revision: the records cannot say which is whose. */
     int64_t rec = separate ? 0 : recorded_copy_revision(cat, media_id);
     if (rec > 0 && dc->revision <= rec) return 1;
     sqlite3_stmt *q;
     int own = -2;
     bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS copy_origin(path TEXT PRIMARY KEY, written_ms INTEGER NOT NULL,"
-                 " own INTEGER NOT NULL);");
-    if (sqlite3_prepare_v2(cat->db, "SELECT own FROM temp.copy_origin WHERE path=? AND written_ms=?", -1, &q, NULL) == SQLITE_OK) {
+                 " own INTEGER NOT NULL, saved_ms INTEGER NOT NULL);");
+    if (sqlite3_prepare_v2(cat->db, "SELECT own, saved_ms FROM temp.copy_origin WHERE path=? AND written_ms=?", -1, &q, NULL) == SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 2, dc->written_ms);
-        if (sqlite3_step(q) == SQLITE_ROW) own = sqlite3_column_int(q, 0);
+        if (sqlite3_step(q) == SQLITE_ROW) {
+            own = sqlite3_column_int(q, 0);
+            *saved_ms = sqlite3_column_int64(q, 1);
+        }
         sqlite3_finalize(q);
     }
     if (own != -2) return own;
@@ -3955,13 +4017,19 @@ static int newest_copy_origin(bd_catalog *cat, int64_t media_id, const bd_drive_
     } else if (s != BD_OK) own = -1; /* saved by 0.14.0 or older, or unreadable */
     else if (bd_catalog_save_id(cat, mine, sizeof(mine)) && strcmp(mine, theirs) == 0) own = 1;
     else own = bd_catalog_own_save(cat, theirs, dc->revision);
+    if (own == 0 && s == BD_OK) {
+        char when[32];
+        if (bd_catalog_copy_meta(cat, dc->path, "saved_ms", when, sizeof(when)) == BD_OK && atoll(when) > 0) *saved_ms = atoll(when);
+        memcpy(cat->err, keep, sizeof(keep));
+    }
     /* Locked: the answer may change once the passphrase is entered. */
     if (own != -3 &&
-        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own) VALUES(?,?,?)", -1, &q, NULL) ==
+        sqlite3_prepare_v2(cat->db, "INSERT OR REPLACE INTO temp.copy_origin(path, written_ms, own, saved_ms) VALUES(?,?,?,?)", -1, &q, NULL) ==
             SQLITE_OK) {
         sqlite3_bind_text(q, 1, dc->path, -1, SQLITE_STATIC);
         sqlite3_bind_int64(q, 2, dc->written_ms);
         sqlite3_bind_int(q, 3, own);
+        sqlite3_bind_int64(q, 4, *saved_ms);
         sqlite3_step(q);
         sqlite3_finalize(q);
     }
@@ -4089,7 +4157,14 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
          * from an older drive passes a newer drive's revision after a few
          * saves, and its number no longer tells. */
         if (origin) {
-            int own = newest_copy_origin(cat, media_id, out, out->separate);
+            int64_t saved;
+            int own = newest_copy_origin(cat, media_id, out, out->separate, &saved);
+            /* Saved before the open one, under a higher number: another
+             * line's, whoever it does not say (saved by 0.14.0 or older). */
+            if (own != 1 && out->newer && saved > 0 && saved + 5000 < out->open_saved_ms) {
+                if (own == -1) own = 0;
+                out->newer = 0;
+            }
             out->other_copy = own == 0;
             out->other_copy_locked = own == -3;
             high_copy h = {0, NULL, 0, 0};
@@ -4250,8 +4325,50 @@ static int64_t known_copy_revision(bd_catalog *cat, int64_t media_id)
     return rev;
 }
 
+/* The copy of the database written to a plugged-in drive last: by its
+ * file's time, not its number, which another line of the database may have
+ * driven higher (critique 0.26.0, 4). */
+typedef struct { char *path; int64_t ms; const char *damaged; } last_copy;
+
+static int last_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    last_copy *l = ctx;
+    if ((l->path && info->saved_ms <= l->ms) || copy_known_damaged(l->damaged, info->revision, info->saved_ms)) return 0;
+    free(l->path);
+    l->path = bd_strdup(info->path);
+    l->ms = info->saved_ms;
+    return 0;
+}
+
+static char *last_copy_on(bd_catalog *cat, int64_t media_id)
+{
+    char damaged[2048] = "";
+    last_copy l = {NULL, 0, damaged};
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+    bd_setting_get(cat, "damaged_db_copies", damaged, sizeof(damaged));
+    if (dir) bd_find_catalog_revisions(dir, last_copy_cb, &l);
+    free(dir);
+    free(root);
+    return l.path;
+}
+
+/* The key as the open database holds it, wrapped by the passphrase or the
+ * recovery key of now; 0 none. */
+static int block_now(bd_catalog *cat, int recovery, uint8_t block[BD_KEY_BLOCK])
+{
+    return (recovery ? bd_catalog_recovery_block(cat, block) : bd_catalog_key_block(cat, block)) == 0;
+}
+
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
 {
+    /* The key itself tells, on a drive plugged in: the revisions of two
+     * lines of the database do not compare. */
+    uint8_t now[BD_KEY_BLOCK], there[BD_KEY_BLOCK];
+    char *path = block_now(cat, recovery, now) ? last_copy_on(cat, media_id) : NULL;
+    int has = path ? bd_catalog_copy_block(path, recovery, there, NULL) : -1;
+    free(path);
+    if (has >= 0) return has && memcmp(now, there, sizeof(now)) == 0;
     char v[32];
     int64_t since = bd_setting_get(cat, recovery ? "recovery_key_rev" : "passphrase_rev", v, sizeof(v)) ? atoll(v) : 0;
     int64_t rev = known_copy_revision(cat, media_id);
@@ -4264,6 +4381,14 @@ int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
     /* A copy that is not encrypted opens without either: one from before the
      * first passphrase, or from before the database file was encrypted, on a
      * drive that is not. */
+    uint8_t now[BD_KEY_BLOCK], there[BD_KEY_BLOCK];
+    if (!block_now(cat, recovery, now)) return 0;
+    char *path = last_copy_on(cat, media_id);
+    int known = path != NULL, sealed = known && bd_catalog_file_needs_passphrase(path);
+    int has = sealed ? bd_catalog_copy_block(path, recovery, there, NULL) : -1;
+    free(path);
+    if (has >= 0) return !has || memcmp(now, there, sizeof(now)) != 0;
+    if (known) return 0; /* plain, or it cannot be read */
     int sealed_drive = bd_media_encrypted(cat, media_id);
     if (!bd_catalog_file_encrypted(cat) && !sealed_drive) return 0;
     if (bd_media_copy_has_key(cat, media_id, recovery) != 0) return 0;
@@ -4271,15 +4396,7 @@ int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
     int64_t rev = known_copy_revision(cat, media_id);
     if (bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
     if (!sealed_drive && bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
-    char *root = bd_connected_root(cat, media_id);
-    bd_drive_catalog dc;
-    int plain = 0;
-    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
-        plain = dc.path && !bd_catalog_file_needs_passphrase(dc.path);
-        free(dc.path);
-    }
-    free(root);
-    return !plain;
+    return 1;
 }
 
 /* Drives whose last copy of the database this session went on without
@@ -4444,7 +4561,21 @@ static int64_t passphrase_first(bd_catalog *cat)
     return bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) ? atoll(v) : 0;
 }
 
-typedef struct { bd_media_own *o; int64_t since, first; } own_ctx;
+/* A plain copy of the database that this one did not write: which key it
+ * holds only it says itself. */
+typedef struct { char *path; int64_t revision; int block; } foreign_copy;
+
+typedef struct {
+    bd_catalog *cat;
+    bd_media_own *o;
+    int64_t since, first;
+    int has_key;
+    uint8_t now[BD_KEY_BLOCK];
+    foreign_copy *f; /* newest first */
+    int nf, cap;
+    uint8_t (*blocks)[BD_KEY_BLOCK]; /* the different ones read */
+    int nblocks;
+} own_ctx;
 
 static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 {
@@ -4456,18 +4587,66 @@ static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
     c->o->db_bytes += st.size;
     FILE *in = bd_fopen(info->path, "rb");
     unsigned char header[16];
-    int sealed = -1;
+    uint8_t block[BD_KEY_BLOCK];
+    int sealed = -1, has = 0;
     if (in) {
         if (fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, "BRODALF\x1a", 8) == 0)
             sealed = (header[12] | header[13] << 8 | header[14] << 16 | (uint32_t)header[15] << 24) & 1u;
+        if (sealed == 1) has = fread(block, 1, sizeof(block), in) == sizeof(block);
         fclose(in);
     }
     if (sealed == 0) c->o->db_plain++;
     /* A copy from before the last change holds the key wrapped by an
      * earlier passphrase, sealed or not: one that is not encrypted gives
-     * it as readily (full pass 0.23.0, U34). */
-    if (sealed >= 0 && c->since > 0 && info->revision < c->since && info->revision >= c->first) c->o->db_old_key++;
+     * it as readily (full pass 0.23.0, U34). A sealed one's header says
+     * which; a plain one of this database's own, its revision. */
+    if (!c->has_key || sealed < 0) return 0;
+    if (sealed) {
+        if (has && memcmp(block, c->now, sizeof(block)) != 0) c->o->db_old_key++;
+    } else if (!bd_catalog_copy_foreign(c->cat, info->revision, info->saved_ms)) {
+        if (c->since > 0 && info->revision < c->since && info->revision >= c->first) c->o->db_old_key++;
+    } else {
+        if (c->nf == c->cap) {
+            foreign_copy *more = realloc(c->f, sizeof(*c->f) * (size_t)(c->cap = c->cap ? c->cap * 2 : 8));
+            if (!more) return 0;
+            c->f = more;
+        }
+        c->f[c->nf].path = bd_strdup(info->path);
+        c->f[c->nf].revision = info->revision;
+        c->f[c->nf++].block = -2;
+    }
     return 0;
+}
+
+/* Which key copy i holds: an index of c->blocks, -1 none. Read once. */
+static int foreign_block(own_ctx *c, int i)
+{
+    foreign_copy *f = &c->f[i];
+    if (f->block != -2) return f->block;
+    uint8_t block[BD_KEY_BLOCK];
+    f->block = -1;
+    if (!f->path || bd_catalog_copy_block(f->path, 0, block, NULL) != 1) return -1;
+    for (int k = 0; k < c->nblocks; k++)
+        if (memcmp(c->blocks[k], block, sizeof(block)) == 0) return f->block = k;
+    uint8_t (*more)[BD_KEY_BLOCK] = realloc(c->blocks, (size_t)(c->nblocks + 1) * sizeof(*c->blocks));
+    if (!more) return -1;
+    c->blocks = more;
+    memcpy(c->blocks[c->nblocks], block, sizeof(block));
+    return f->block = c->nblocks++;
+}
+
+/* Those from first to last, whose ends hold the same key, all hold it: a
+ * long row of copies is not read one by one. */
+static void foreign_between(own_ctx *c, int first, int last)
+{
+    int a = foreign_block(c, first), b = foreign_block(c, last);
+    if (last - first < 2) return;
+    if (a == b) {
+        for (int i = first + 1; i < last; i++) c->f[i].block = a;
+        return;
+    }
+    foreign_between(c, first, first + (last - first) / 2);
+    foreign_between(c, first + (last - first) / 2, last);
 }
 
 static int own_other_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -4494,9 +4673,22 @@ static void own_count(bd_catalog *cat, const char *root, bd_media_own *o)
     memset(o, 0, sizeof(*o));
     char *dir = bd_media_catalog_dir(cat, root);
     char *top = bd_path_join(root, BD_MEDIA_DIR);
-    own_ctx c = {o, passphrase_since(cat), passphrase_first(cat)};
+    own_ctx c;
+    memset(&c, 0, sizeof(c));
+    c.cat = cat;
+    c.o = o;
+    c.since = passphrase_since(cat);
+    c.first = passphrase_first(cat);
+    c.has_key = block_now(cat, 0, c.now);
     if (dir) {
         bd_find_catalog_revisions(dir, own_copy_cb, &c);
+        if (c.nf) foreign_between(&c, 0, c.nf - 1);
+        for (int i = 0; i < c.nf; i++) {
+            if (c.f[i].block >= 0 && memcmp(c.blocks[c.f[i].block], c.now, sizeof(c.now)) != 0) o->db_old_key++;
+            free(c.f[i].path);
+        }
+        free(c.f);
+        free(c.blocks);
         bd_walk(dir, own_other_cb, own_walk_quiet, &o->other_bytes);
     }
     if (top) bd_walk(top, own_other_cb, own_walk_quiet, &o->other_bytes); /* the program and READ ME.txt */

@@ -1893,9 +1893,11 @@ typedef struct {
  * encrypted waits for the passphrase (files_need_passphrase) and the
  * rest are restored. What cannot be written where it goes is the
  * destination's fault, not the copy's: it is logged with the reason and
- * no other drive is tried for it; when the disk there is full or
- * read-only the restore stops (BD_ERR_IO, the message says so) and keeps
- * what it restored. */
+ * no other drive is tried for it. When the disk there has no room for a
+ * file, those after it that do fit are still restored, and the restore
+ * ends with BD_ERR_IO; when nothing can be written there it stops
+ * (BD_ERR_IO, the message says so). Either way what it restored is kept.
+ * Holes (empty ranges) of a file are kept where the file system can. */
 bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                      bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
 
@@ -2016,6 +2018,7 @@ typedef struct {
                                  before_ms, the one current then) was never backed up or has no good copy (critique
                                  0.25.0, 42) */
     int64_t files_not_sure;   /* of files, as bd_restore_stats.files_not_sure */
+    int64_t bytes_holes;      /* with dest_root: of the steps' bytes, holes that take no room there (critique 0.26.0, 32) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);

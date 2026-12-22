@@ -597,7 +597,9 @@ disk, some databases: a *sparse* file) keeps that empty space out of its
 plain copies too, on drives that allow it, and whether it fits is weighed
 by the room it really takes. FAT32 and exFAT drives cannot leave space out,
 so there it takes its full size. Its checksum is of every byte, and it
-reads and restores the same either way.
+reads the same either way. A restore leaves the empty space out again where
+the disk it goes to allows it, and weighs the room by the data alone. When a
+file does not fit there, the ones after it that do are still restored.
 
 ![Drive full](docs/images/gui-drive-full.png)
 

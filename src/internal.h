@@ -187,6 +187,10 @@ int bd_hash_copy_multi(const char *path, FILE *const *copy_to, const uint8_t *co
 int bd_hash_copy_many(const char *path, FILE *const *copy_to, const uint8_t *const *dst_keys, const int *holes, int n,
                       char hex_out[BD_HASH_HEX_LEN + 1], int64_t *sizes, int *failed);
 
+/* bd_hash_copy to a plain copy that may have holes (bd_file_allow_holes). */
+int bd_hash_copy_holes(const char *path, const uint8_t *src_key, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1],
+                       int64_t *size_out);
+
 /* Streaming encryption (see crypto.c for the format). */
 typedef struct bd_sealer bd_sealer;
 typedef struct bd_opener bd_opener;

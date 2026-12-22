@@ -12447,8 +12447,9 @@ static int run(int argc, char **argv)
             char a[32], b[32];
             human_bytes(need, a, sizeof(a));
             human_bytes(freeb, b, sizeof(b));
-            fprintf(stderr, "warning: this restore needs %s, but only %s is free there: it stops once the disk is full,"
-                            " and keeps what it restored\n", a, b);
+            fprintf(stderr, one ? "warning: this restore needs %s, but only %s is free there\n"
+                                : "warning: this restore needs %s, but only %s is free there: files it has no room for are left"
+                                  " out, and the others restored\n", a, b);
         }
         /* Files that come from an encrypted drive plugged in: the
          * passphrase now, before anything starts. */

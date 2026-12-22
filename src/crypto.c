@@ -458,6 +458,12 @@ int bd_hash_copy(const char *path, const uint8_t *src_key, FILE *copy_to, const 
     return hash_copy(path, 0, src_key, copy_to, dst_key, 0, hex_out, size_out);
 }
 
+int bd_hash_copy_holes(const char *path, const uint8_t *src_key, FILE *copy_to, char hex_out[BD_HASH_HEX_LEN + 1],
+                       int64_t *size_out)
+{
+    return hash_copy(path, 0, src_key, copy_to, NULL, 1, hex_out, size_out);
+}
+
 int bd_hash_copy_fresh(const char *path, const uint8_t *src_key, char hex_out[BD_HASH_HEX_LEN + 1], int64_t *size_out)
 {
     return hash_copy(path, 1, src_key, NULL, NULL, 0, hex_out, size_out);

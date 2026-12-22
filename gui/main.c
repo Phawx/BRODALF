@@ -4495,6 +4495,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "folder, and run the same restore again",
      N_(L"%ls is full, so the restore stopped. What was restored is kept. Make room there, or choose another "
         L"folder, and run the same restore again.")},
+    {"%p has no room for %n of the files. The others were restored, and are kept; make room there, or choose another folder, and run the same restore again",
+     N_(L"%ls has no room for %ls of the files. The others were restored, and are kept. Make room there, or choose another folder, and run the same restore again.")},
     {"%p cannot be written to (%e), so the restore stopped. What was restored is kept",
      N_(L"Nothing can be written to %ls (%ls), so the restore stopped. What was restored is kept.")},
     {"no such version", N_(L"That version is not in the database.")},
@@ -15307,7 +15309,7 @@ static int restore_fits(int64_t need, int64_t freeb, const char *dest)
     format_bytes(freeb, b, 64);
     swprintf(msg, MAX_PATH * 2 + 800,
              T(L"This restore needs %ls, but only %ls is free where it goes (%ls).\n\nFree up space there, or choose another folder. If "
-               L"you restore anyway, it stops once the disk is full and keeps what it restored; nothing there is overwritten."),
+               L"you restore anyway, files it has no room for are left out, and the others are restored; nothing there is overwritten."),
              a, b, where ? where : L"");
     free(where);
     return ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING, T(L"Restore anyway"), T(L"Cancel")) == IDYES;

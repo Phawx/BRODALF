@@ -559,6 +559,49 @@ if want("18"):
     plug(ds["Two"])
 
 
+# ---- 32: a sparse file comes back with its holes, and one too big does not stop the rest -
+if want("32"):
+    b, r, db, ds = setup("p32", ("Usb",), n=3)
+    disk_file = os.path.join(r, "a disk.vhd")
+    with open(disk_file, "wb") as f:
+        f.write(b"start of the disk")
+        f.truncate(300 << 20)
+        f.seek(200 << 20)
+        f.write(b"data in the middle" * 1000)
+    expect(0, "32: back up", "backup", db, "Usb", "--scan")
+    if os.stat(disk_file).st_blocks * 512 < 20 << 20:  # the file system here keeps holes
+        out = os.path.join(b, "out")
+        SPACE[out] = 40 << 20
+        os.makedirs(out)
+        expect(0, "32: restore", "restore", db, out, no_any="only 4")
+        SPACE.clear()
+        got = os.path.join(out, "a disk.vhd")
+        if os.stat(got).st_blocks * 512 > 20 << 20:
+            bad("32: the restored file takes %d bytes on the disk" % (os.stat(got).st_blocks * 512))
+        if subprocess.run(["cmp", got, disk_file]).returncode:
+            bad("32: the restored file differs")
+        j = json_of(run("restore-plan", db, "--dest", os.path.join(b, "elsewhere"), "--json")[1]) or {}
+        if not 0 < j.get("bytes_needed", 0) < 20 << 20:
+            bad("32: restore-plan needs %r bytes" % j.get("bytes_needed"))
+        os.makedirs(os.path.join(b, "one"))
+        expect(0, "32: one version", "restore-version", db, "R", "a disk.vhd", "1", os.path.join(b, "one"))
+        if os.stat(os.path.join(b, "one", "a disk.vhd")).st_blocks * 512 > 20 << 20:
+            bad("32: restore-version fills the holes")
+    if FAIL:
+        b, r, db, ds = setup("p33", ("Usb",), n=0)
+        write(os.path.join(r, "00 big.bin"), "x" * 900000)
+        for i in range(4):
+            write(os.path.join(r, "small%d.txt" % i), "small %d" % i)
+        write(os.path.join(r, "zz big.bin"), "y" * 900000)
+        expect(0, "32: back up", "backup", db, "Usb", "--scan")
+        out = os.path.join(b, "full")
+        o, e = expect(1, "32: a disk with no room for the big ones", "restore", db, out,
+                      env={"LD_PRELOAD": FAIL, "FULL_DIR": out, "FULL_BYTES": "100000"},
+                      any_="has no room for 2 of the files. The others were restored")
+        if sorted(tree_of(out)) != ["small%d.txt" % i for i in range(4)]:
+            bad("32: what did fit: %r" % sorted(tree_of(out)))
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

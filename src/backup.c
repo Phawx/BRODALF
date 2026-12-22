@@ -432,13 +432,14 @@ static FILE *new_temp(const char *dest, char **tmp_out)
 /* Copy src (size bytes) to a temp file next to dest while hashing; keep
  * the temp file only if the hash matches. src_key decrypts the source,
  * dst_key encrypts the copy. sync: flushed to the disk before it is
- * closed; otherwise the caller flushes it (restore_settle). Returns 0 and sets *tmp_out on success, 1 on
+ * closed; otherwise the caller flushes it (restore_settle). holes: empty
+ * ranges take no room in the copy. Returns 0 and sets *tmp_out on success, 1 on
  * hash mismatch or a damaged encrypted source, -1 when the source cannot
  * be read, -2 when dest's folder cannot be written (*werr: the errno that
  * says why, 0 when the system did not say), -4 if the job was stopped
  * (the temp file is removed in every case but success). */
 static int copy_verified(const char *src, const uint8_t *src_key, const char *dest, const uint8_t *dst_key,
-                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync,
+                         const char *expected, int64_t size, int64_t mtime_ns, int64_t btime_ns, int sync, int holes,
                          char **tmp_out, int64_t *bytes, int *werr)
 {
     *tmp_out = NULL;
@@ -464,7 +465,8 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
         errno = ENOSPC;
     } else {
         if (bd_test_dest_room >= 0) bd_test_dest_room -= size;
-        rc = bd_hash_copy(src, src_key, out, dst_key, hash, bytes);
+        rc = holes && !dst_key && bd_file_allow_holes(out) == 0 ? bd_hash_copy_holes(src, src_key, out, hash, bytes)
+                                                                : bd_hash_copy(src, src_key, out, dst_key, hash, bytes);
     }
     if (rc == -2) *werr = errno;
     if (rc == -3) rc = 1;
@@ -4257,6 +4259,13 @@ static void note_conflict(bd_catalog *cat, int64_t version_id, const char *sourc
     sqlite3_finalize(u);
 }
 
+/* How much of a file is data, the rest holes, when a scan found it so and
+ * it has the size (?2) of the version restored: its file is node ?1, or the
+ * one version ?3 is of. */
+#define TRAITS_SQL                                                                                      \
+    "SELECT data_bytes FROM file_traits WHERE node_id=COALESCE(NULLIF(?1,0),(SELECT node_id FROM versions WHERE id=?3))" \
+    " AND data_bytes IS NOT NULL AND size=?2 AND size-data_bytes>=" BD_HOLES_MIN_SQL
+
 /* "1|<dest_root>": the place restore_checked's rows are for. */
 static char *checked_place(int flat, const char *dest_root)
 {
@@ -4311,6 +4320,9 @@ typedef struct {
     char day[16];              /* the day the restore started, for a name beside another file */
     int64_t max_file;          /* the biggest file the file system there holds, or -1 */
     int stop_errno;            /* the restore stopped, nothing can be written there: why */
+    int holes;                 /* the file system there keeps holes in files */
+    sqlite3_stmt *traits;      /* TRAITS_SQL */
+    int64_t no_room;           /* files that did not fit there: the rest is restored (critique 0.26.0, 32) */
     int grouped;               /* files are flushed in groups (restore_settle), not one by one */
     restore_pending *pending;  /* written, waiting for their group's flush */
     size_t npending, cappending;
@@ -4476,6 +4488,15 @@ static int64_t dest_file_limit(const char *dest_root)
     }
     if (!fs[0] || !fs_is_fat(fs)) return -1;
     return bd_test_fat_limit > 0 ? bd_test_fat_limit : FAT_MAX_FILE;
+}
+
+/* Whether files restored to dest_root can have holes. */
+static int dest_keeps_holes(const char *dest_root)
+{
+    char *dir = nearest_folder(dest_root);
+    int keeps = dir && drive_keeps_holes(dir);
+    free(dir);
+    return keeps;
 }
 
 /* After a file could not be written where a restore writes: can a new file
@@ -4868,7 +4889,9 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
             char buf[64];
             bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", p->target, dest_error_text(w, buf, sizeof(buf)));
             int w2 = 0;
-            if (!result && (disk_full(w) || w == EROFS)) {
+            if (r->grouped && disk_full(w)) {
+                r->no_room++; /* those that do fit go on */
+            } else if (!result && (disk_full(w) || w == EROFS)) {
                 r->stop_errno = w;
                 result = 3;
             } else if (!result && !dest_writable(r->dest_root, &w2)) {
@@ -4946,6 +4969,36 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
     return 1;
 }
 
+/* Free space at path, or at the nearest folder above it that is there. */
+static int64_t free_at(const char *path)
+{
+    if (bd_test_free_bytes >= 0) return bd_test_free_bytes;
+    char *p = path ? bd_strdup(path) : NULL;
+    int64_t total = 0, freeb = -1;
+    for (int tries = 0; p && *p && tries < 256; tries++) {
+        if (bd_disk_space(p, &total, &freeb) == 0) break;
+        freeb = -1;
+        size_t n = strlen(p);
+        while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\') && !(n == 3 && p[1] == ':')) p[--n] = '\0';
+        char *x = strrchr(p, '/'), *y = strrchr(p, '\\');
+        char *cut = !x ? y : !y ? x : x > y ? x : y;
+        if (!cut || cut[1] == '\0') break; /* the top, and it cannot be read */
+        if (cut == p || (cut == p + 2 && p[1] == ':')) cut[1] = '\0'; /* keep "/" or "C:\\" */
+        else *cut = '\0';
+    }
+    free(p);
+    return freeb;
+}
+
+/* A file the disk where the files go has no room for: named (the first
+ * hundred), counted as one that could not be written, and gone past. */
+static void restore_no_room(restore_run *r, const char *target, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+{
+    stats->files_failed++;
+    stats->files_cannot_write++;
+    if (++r->no_room <= 100) bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
+}
+
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
                         bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -5012,6 +5065,26 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                 target);
         free(beside);
         return 0;
+    }
+    /* A file with holes gets them back, and needs room for its data alone. */
+    int64_t data = -1;
+    if (r->holes && it->size >= BD_HOLES_MIN && r->traits) {
+        sqlite3_reset(r->traits);
+        sqlite3_bind_int64(r->traits, 1, it->node_id);
+        sqlite3_bind_int64(r->traits, 2, it->size);
+        sqlite3_bind_int64(r->traits, 3, it->version_id);
+        if (sqlite3_step(r->traits) == SQLITE_ROW) data = sqlite3_column_int64(r->traits, 0);
+        sqlite3_reset(r->traits);
+    }
+    /* The disk there was full once: a file with no room is told before it is
+     * written; smaller ones after it are still restored. */
+    if (r->no_room) {
+        int64_t room = free_at(r->dest_root);
+        if (room >= 0 && (data >= 0 ? data : it->size) > room) {
+            restore_no_room(r, target, stats, log, log_ctx);
+            free(beside);
+            return 0;
+        }
     }
     restore_copy *copies = NULL;
     size_t nc = 0, cap = 0;
@@ -5120,8 +5193,11 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         int64_t bytes = 0;
         int got = r->store ? bd_store_fetch(r->store, c->rel, &src, &src_temp) : -1;
         if (got == 0) {
+            /* The copy has holes too when the drive keeps them. */
+            bd_stat_t cs;
+            int holes = data >= 0 || (r->holes && it->size >= BD_HOLES_MIN && !c->sealed && bd_stat(src, &cs) == 0 && cs.sparse);
             rc = copy_verified(src, c->sealed ? cat->key : NULL, target, NULL, it->hash, it->size, it->mtime, it->btime,
-                               !r->grouped, &tmp, &bytes, &w);
+                               !r->grouped, holes, &tmp, &bytes, &w);
             if (rc == 0) {
                 restore_pending p = {tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
                                      (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
@@ -5178,6 +5254,9 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     if (nomem) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "out of memory: cannot restore %s", target);
+    } else if (write_failed && disk_full(werr) && r->grouped) {
+        /* The files that do fit are still restored (critique 0.26.0, 32). */
+        restore_no_room(r, target, stats, log, log_ctx);
     } else if (write_failed) {
         stats->files_failed++;
         stats->files_cannot_write++;
@@ -5306,6 +5385,8 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     r->dest_root = bd_strdup(dest_root ? dest_root : "");
     if (!r->dest_root) return BD_ERR_NOMEM;
     r->max_file = dest_file_limit(dest_root);
+    r->holes = dest_keeps_holes(dest_root);
+    if (r->holes && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &r->traits, NULL) != SQLITE_OK) r->traits = NULL;
     time_t now = time(NULL);
     struct tm tm;
 #ifdef _WIN32
@@ -5368,7 +5449,8 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     free(r->dest_root);
     free(r->link_said);
     r->link_said = NULL;
-    r->find = r->any = r->same = r->elsewhere = r->checked = NULL;
+    sqlite3_finalize(r->traits);
+    r->find = r->any = r->same = r->elsewhere = r->checked = r->traits = NULL;
     r->rows = NULL;
     r->nrows = r->caprows = 0;
     r->dest_root = NULL;
@@ -5696,6 +5778,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_report(cat, files_seen, NULL, 1);
     bd_progress_end(cat);
     int stop_errno = run.stop_errno;
+    int64_t no_room = run.no_room;
     restore_run_end(cat, &run, log, log_ctx);
     bd_job_finish(cat, job,
                   gone || full ? "failed" : cancelled ? "stopped"
@@ -5703,6 +5786,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
     if (gone) s = restore_gone(cat, &run);
     else if (full) s = restore_cannot_write(cat, dest_root, stop_errno);
+    else if (no_room && !cancelled)
+        s = bd_fail(cat, BD_ERR_IO, "%s has no room for %lld of the files. The others were restored, and are kept; make room"
+                    " there, or choose another folder, and run the same restore again", dest_root, (long long)no_room);
     else if (cancelled) s = bd_fail_cancelled(cat);
 done:
     sqlite3_finalize(q);
@@ -5849,27 +5935,6 @@ static int add_step_bytes(void *ctx, const bd_restore_step *st)
     return 0;
 }
 
-/* Free space at path, or at the nearest folder above it that is there. */
-static int64_t free_at(const char *path)
-{
-    if (bd_test_free_bytes >= 0) return bd_test_free_bytes;
-    char *p = path ? bd_strdup(path) : NULL;
-    int64_t total = 0, freeb = -1;
-    for (int tries = 0; p && *p && tries < 256; tries++) {
-        if (bd_disk_space(p, &total, &freeb) == 0) break;
-        freeb = -1;
-        size_t n = strlen(p);
-        while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\') && !(n == 3 && p[1] == ':')) p[--n] = '\0';
-        char *x = strrchr(p, '/'), *y = strrchr(p, '\\');
-        char *cut = !x ? y : !y ? x : x > y ? x : y;
-        if (!cut || cut[1] == '\0') break; /* the top, and it cannot be read */
-        if (cut == p || (cut == p + 2 && p[1] == ':')) cut[1] = '\0'; /* keep "/" or "C:\\" */
-        else *cut = '\0';
-    }
-    free(p);
-    return freeb;
-}
-
 bd_status bd_restore_room(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                           const bd_restore_opts *opts, int64_t version_id, int64_t *bytes_needed, int64_t *bytes_free)
 {
@@ -5883,8 +5948,17 @@ bd_status bd_restore_room(bd_catalog *cat, int64_t source_id, const char *rel_pr
         if (sqlite3_step(q) == SQLITE_ROW) need = sqlite3_column_int64(q, 0);
         else s = bd_fail(cat, BD_ERR_NOT_FOUND, "no such version");
         sqlite3_finalize(q);
+        if (need >= BD_HOLES_MIN && dest_root && dest_keeps_holes(dest_root) &&
+            sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &q, NULL) == SQLITE_OK) {
+            sqlite3_bind_int64(q, 2, need);
+            sqlite3_bind_int64(q, 3, version_id);
+            if (sqlite3_step(q) == SQLITE_ROW) need = sqlite3_column_int64(q, 0);
+            sqlite3_finalize(q);
+        }
     } else {
-        s = bd_restore_plan_ex(cat, source_id, rel_prefix, dest_root, opts, add_step_bytes, &need, NULL, NULL);
+        bd_restore_counts counts;
+        s = bd_restore_plan_counts(cat, source_id, rel_prefix, dest_root, opts, add_step_bytes, &need, &counts);
+        need -= counts.bytes_holes;
     }
     if (bytes_needed) *bytes_needed = need;
     if (bytes_free) *bytes_free = free_at(dest_root);
@@ -5978,7 +6052,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     while (plen > 0 && prefix[plen - 1] == '/') prefix[--plen] = '\0';
 
     bd_status s = BD_OK;
-    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL, *aq = NULL, *wq = NULL;
+    sqlite3_stmt *mq = NULL, *fq = NULL, *cq = NULL, *kq = NULL, *aq = NULL, *wq = NULL, *xq = NULL;
     plan_media *media = NULL;
     size_t nm = 0;
     int64_t *fsize = NULL;
@@ -6047,6 +6121,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                                     " OR c.version_id IN (SELECT v.id FROM versions v WHERE v.node_id=?2) LIMIT 1",
                            -1, &wq, NULL) != SQLITE_OK)
         wq = NULL;
+    if (dest_root && *dest_root && dest_keeps_holes(dest_root) && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &xq, NULL) != SQLITE_OK)
+        xq = NULL;
     sqlite3_bind_int64(fq, 1, source_id);
     sqlite3_bind_text(fq, 2, prefix, -1, SQLITE_STATIC);
     sqlite3_bind_int64(fq, 3, 0);
@@ -6156,6 +6232,13 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
             np++;
             any = 1;
         }
+        if (any && xq) { /* its holes take no room there */
+            sqlite3_reset(xq);
+            sqlite3_bind_int64(xq, 1, sqlite3_column_int64(fq, 0));
+            sqlite3_bind_int64(xq, 2, size);
+            sqlite3_bind_int64(xq, 3, sqlite3_column_int64(fq, 4));
+            if (sqlite3_step(xq) == SQLITE_ROW) counts->bytes_holes += size - sqlite3_column_int64(xq, 0);
+        }
         if (!any) counts->files_no_copy++;
         if (!any && retired) counts->files_retired++;
         else if (!any && wq) {
@@ -6238,6 +6321,7 @@ done:
     sqlite3_finalize(kq);
     sqlite3_finalize(aq);
     sqlite3_finalize(wq);
+    sqlite3_finalize(xq);
     for (size_t i = 0; i < nm; i++) {
         free(media[i].label);
         free(media[i].kind);

@@ -1684,6 +1684,9 @@ typedef struct {
     int64_t old_versions_short, deleted_short;
     int64_t old_versions_none, deleted_none;
     int copies_wanted;
+    /* Of deleted: files not deleted but left out by a skip rule, still in
+     * their folders (critique 0.25.0, 39). */
+    int64_t left_out;
 } bd_lost_impact;
 typedef int (*bd_impact_drive_fn)(void *ctx, int64_t media_id, const char *label, int64_t items);
 bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact *out, bd_impact_drive_fn fn, void *ctx);
@@ -1918,7 +1921,7 @@ typedef struct {
     const char *dest;
     int64_t want_size;
     int64_t want_mtime_ns;
-    int64_t have_size;      /* -1: a folder is there */
+    int64_t have_size;      /* -1: a folder is there; -2: a link (critique 0.25.0, 49) */
     int64_t have_mtime_ns;
     int64_t version_id;     /* the version it was going to put there, to restore it elsewhere (bd_restore_version) */
     int damaged;            /* 1: the file there is the one a bit-rot scan found damaged (its checksum is
@@ -1974,6 +1977,9 @@ typedef struct {
                                    files_retired) were never backed up (U71) */
     int64_t files_link;       /* of files, left alone: on the way to where they go a folder is a link or junction, or
                                  a file is where a folder must go (bd_restore_stats.files_link) (U112, U129) */
+    int64_t files_older;      /* of files, those a restore brings back only as an older version: the newest (or, with
+                                 before_ms, the one current then) was never backed up or has no good copy (critique
+                                 0.25.0, 42) */
 } bd_restore_counts;
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts);
@@ -2543,6 +2549,9 @@ typedef struct {
      * (bd_media_accept_old_bad) are in neither, nor in copies_bad. */
     int64_t copies_bad_old;
     int64_t copies_bad_old_elsewhere;
+    /* Of deleted_kept: files not deleted but left out by a skip rule, still
+     * in their folders (critique 0.25.0, 39). */
+    int64_t left_out_kept;
 } bd_media_status;
 
 /* The damaged or missing copies of older versions (or of deleted files) on
@@ -2745,6 +2754,9 @@ typedef struct {
      * for it, so what they need first is the passphrase, not a drive
      * (critique 0.21.0, 12). 0 when it is entered or there is none. */
     int64_t files_need_passphrase;
+    /* Of deleted_kept and deleted_short: files not deleted but left out by
+     * a skip rule, still in their folders (critique 0.25.0, 39). */
+    int64_t left_out_kept, left_out_short;
 } bd_risk_stats;
 
 typedef int (*bd_risk_fn)(void *ctx, const bd_risk_info *info);

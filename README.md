@@ -871,7 +871,11 @@ even one still at its old path in the new folder. Every backup, `need`,
 until then; `scan --gone` is not the way on here, since its files are not
 gone. A file that is newly left out is still in its folder, so the
 scan says it is now left out by a skip rule, not that it was deleted; it
-shows among the deleted files, with its copies, for you to keep or forget. When a newer BRODALF leaves out more by default,
+shows among the deleted files, with its copies, for you to keep or forget,
+and `deleted` names the command that shows the rule (`skip --root NAME` for
+a root's own list); drive details count such files apart from deleted ones.
+`skip --add` can be given more than once, and a line that would leave
+nothing out (`/`, or only spaces) is refused. When a newer BRODALF leaves out more by default,
 opening a database adds those lines to its list for every backup root,
 even one you changed, but never a line you took out, and says once how
 many it added; a list you emptied stays empty. **Largest files** and **Older versions using the

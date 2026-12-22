@@ -508,6 +508,12 @@ if(BRODALF_BUILD_TESTS)
             add_test(NAME cli_fixes_025c
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025c.py
                              $<TARGET_FILE:brodalf-cli> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025c)
+            # Helper l3 of the 0.25.0 critique's Low findings: wording, skip
+            # lists and small things (27, 31, 33, 34, 39, 42, 46, 49, 60, 61).
+            add_test(NAME cli_fixes_025l3
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l3.py
+                             $<TARGET_FILE:brodalf-cli> $<TARGET_FILE:brodalf-cli-hw>
+                             ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l3 --kill=$<TARGET_FILE:kill_at_rename>)
             # Group d of the 0.25.0 critique's fixes: encryption and the
             # recovery key (findings 2, 8, 11, 18 and W3).
             add_test(NAME cli_fixes_025d
@@ -556,6 +562,10 @@ if(BRODALF_BUILD_TESTS)
             # The window app's side of the critique of 0.25.0, helper b.
             add_test(NAME gui_text_025b
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025b.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper l3 of the 0.25.0 critique's Low
+            # findings (31, 33, 39, 42, 49).
+            add_test(NAME gui_text_025l3
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l3.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper g of the 0.25.0 critique fixes.
             add_test(NAME gui_text_025g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025g.py ${CMAKE_CURRENT_SOURCE_DIR})

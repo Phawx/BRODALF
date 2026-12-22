@@ -1113,7 +1113,7 @@ bd_status bd_media_found(bd_catalog *cat, int64_t media_id)
 /* The older versions and deleted files with a good copy on the drive, and
  * what is left of them elsewhere (?1 the drive). */
 #define IMPACT_CTE                                                                                                     \
-    "WITH k AS (SELECT DISTINCT v.id AS vid, n.deleted AS del, v.id IS NOT n.current_version_id AS old,"             \
+    "WITH k AS (SELECT DISTINCT v.id AS vid, n.deleted AS del, n.left_out<>0 AS lo, v.id IS NOT n.current_version_id AS old,"\
     "  (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND c.media_id<>?1"       \
     "   AND " BD_SQL_COUNTS("c") ") AS cp"                                                                              \
     "  FROM copies h JOIN versions v ON v.id=h.version_id JOIN nodes n ON n.id=v.node_id"                              \
@@ -1128,7 +1128,8 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
     if (sqlite3_prepare_v2(cat->db,
                            IMPACT_CTE " SELECT COALESCE(SUM(old),0), COALESCE(SUM(del AND NOT old),0),"
                                       " COALESCE(SUM(old AND cp<?2),0), COALESCE(SUM(del AND NOT old AND cp<?2),0),"
-                                      " COALESCE(SUM(old AND cp=0),0), COALESCE(SUM(del AND NOT old AND cp=0),0) FROM k",
+                                      " COALESCE(SUM(old AND cp=0),0), COALESCE(SUM(del AND NOT old AND cp=0),0),"
+                                      " COALESCE(SUM(del AND lo AND NOT old),0) FROM k",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count what the drive holds");
     sqlite3_bind_int64(q, 1, media_id);
@@ -1140,6 +1141,7 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
         out->deleted_short = sqlite3_column_int64(q, 3);
         out->old_versions_none = sqlite3_column_int64(q, 4);
         out->deleted_none = sqlite3_column_int64(q, 5);
+        out->left_out = sqlite3_column_int64(q, 6);
     }
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
@@ -3010,7 +3012,14 @@ bd_status bd_media_check(bd_catalog *cat, int64_t media_id, bd_check_stats *stat
     free(dir);
     free(root);
     leftovers(cat, media_id, 0, left_before_ms(cat, LEFT_ALL), &stats->leftovers, &stats->leftover_bytes);
-    if (stats->leftovers && bd_media_needs_check(cat, media_id) == 1)
+    /* One is "1 half-written file" (critique 0.25.0, 31). */
+    if (stats->leftovers == 1 && bd_media_needs_check(cat, media_id) == 1)
+        bd_logf(log, log_ctx, "1 half-written file from a copy that stopped is on the drive (%lld bytes); it stays until the drive "
+                "is checked", (long long)stats->leftover_bytes);
+    else if (stats->leftovers == 1)
+        bd_logf(log, log_ctx, "1 half-written file from a copy that stopped is on the drive (%lld bytes); it can be removed",
+                (long long)stats->leftover_bytes);
+    else if (stats->leftovers && bd_media_needs_check(cat, media_id) == 1)
         bd_logf(log, log_ctx,
                 "%lld half-written files from a copy that stopped are on the drive (%lld bytes); they stay until the drive "
                 "is checked",

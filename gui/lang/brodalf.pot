@@ -761,6 +761,16 @@ msgid ""
 "Half-written files from a copy that stopped are on the drive: %ls (%ls bytes). They stay until the drive is checked."
 msgstr ""
 
+#: gui/main.c
+#, c-format
+msgid "A half-written file from a copy that stopped is on the drive (%ls bytes). It can be removed."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "A half-written file from a copy that stopped is on the drive (%ls bytes). It stays until the drive is checked."
+msgstr ""
+
 #: gui/main.c:4027
 #, c-format
 msgid "A link was not followed, so %ls is not backed up: %ls"
@@ -799,6 +809,16 @@ msgstr ""
 #, c-format
 msgid ""
 "Backup root %ls is there, but %ls of the %ls files the database knows in it are not, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is there, but the one file the database knows in it is not, so it was left as it was. Nothing was marked deleted. It was removed, or this is another folder with the same name."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is there, but none of the %ls files the database knows in it are, so it was left as it was. Nothing was marked deleted. Its files were removed, or it is another folder with the same name."
 msgstr ""
 
 #: gui/main.c:4046
@@ -1594,6 +1614,11 @@ msgstr ""
 #, c-format
 msgid ""
 "Backup root %ls is left out of this backup: the last scan did not find most of its files in its folder."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "Backup root %ls is left out of this backup: the last scan did not find most or all of its files in its folder."
 msgstr ""
 
 #: gui/main.c:4362
@@ -2714,6 +2739,16 @@ msgstr ""
 #, c-format
 msgid ""
 "%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A folder can be in only one backup root. Stop backing up %ls first, or choose another folder."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls holds %ls, which is already a backup root. A folder can be in only one backup root."
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%ls holds %ls, which is already a backup root, though by another path (a link or a mapped drive). A folder can be in only one backup root."
 msgstr ""
 
 #: gui/main.c:4824
@@ -5521,6 +5556,13 @@ msgid_plural "%ls    %lld deleted from their folders, still kept on it\r\n"
 msgstr[0] ""
 msgstr[1] ""
 
+#: gui/main.c
+#, c-format
+msgid "%ls    %lld left out by a skip rule (still in its folder), still kept on it\r\n"
+msgid_plural "%ls    %lld left out by a skip rule (still in their folders), still kept on it\r\n"
+msgstr[0] ""
+msgstr[1] ""
+
 #: gui/main.c:10614
 #, c-format
 msgid "%ls    %lld older version kept on it (%ls)\r\n"
@@ -5954,6 +5996,17 @@ msgstr[1] ""
 #: gui/main.c:10899
 msgid "Deleted, still kept"
 msgstr ""
+
+#: gui/main.c
+msgid "Left out, still kept"
+msgstr ""
+
+#: gui/main.c
+#, c-format
+msgid "%lld file left out by a skip rule"
+msgid_plural "%lld files left out by a skip rule"
+msgstr[0] ""
+msgstr[1] ""
 
 #: gui/main.c:10899
 #, c-format
@@ -6679,6 +6732,13 @@ msgid_plural "%lld deleted files (%lld short of the goal)"
 msgstr[0] ""
 msgstr[1] ""
 
+#: gui/main.c
+#, c-format
+msgid " %lld file left out by a skip rule is kept too (%lld short of the goal)."
+msgid_plural " %lld files left out by a skip rule are kept too (%lld short of the goal)."
+msgstr[0] ""
+msgstr[1] ""
+
 #: gui/main.c:12039
 #, c-format
 msgid "%lld older version (%lld short)"
@@ -7000,6 +7060,10 @@ msgstr ""
 
 #: gui/main.c:12609 gui/main.c:25300
 msgid "a folder"
+msgstr ""
+
+#: gui/main.c
+msgid "a link"
 msgstr ""
 
 #: gui/main.c:12620
@@ -9962,6 +10026,13 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: gui/main.c
+#, c-format
+msgid "\n%lld file comes back only as an older version: its newest contents were never backed up, or have no good copy left.\n"
+msgid_plural "\n%lld files come back only as an older version: their newest contents were never backed up, or have no good copy left.\n"
+msgstr[0] ""
+msgstr[1] ""
+
 #: gui/main.c:19341
 #, c-format
 msgid ""
@@ -10803,6 +10874,13 @@ msgstr[1] ""
 #, c-format
 msgid " and %ls deleted file."
 msgid_plural " and %ls deleted files."
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid " It also holds %ls file left out by a skip rule, still in its folder."
+msgid_plural " It also holds %ls files left out by a skip rule, still in their folders."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -12073,11 +12151,17 @@ msgid ""
 "An extra place takes only starred files, as a second, secondary backup; its copies do not count toward your full copies."
 msgstr ""
 
-#: gui/main.c:24147
+#: gui/main.c
 #, c-format
-msgid "%lld starred file (%ls) in all; %lld of them is there as it is now."
-msgid_plural ""
-"%lld starred files (%ls) in all; %lld of them are there as they are now."
+msgid "%lld starred file (%ls) in all; "
+msgid_plural "%lld starred files (%ls) in all; "
+msgstr[0] ""
+msgstr[1] ""
+
+#: gui/main.c
+#, c-format
+msgid "%lld is there as it is now."
+msgid_plural "%lld are there as they are now."
 msgstr[0] ""
 msgstr[1] ""
 

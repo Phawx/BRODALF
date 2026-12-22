@@ -71,7 +71,9 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
                            "   JOIN nodes n ON n.id=v.node_id"
                            "   WHERE c.media_id=?1 AND c.state='ok' AND v.id IS NOT n.current_version_id),"
                            " (SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'),"
-                           " (SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='ok' AND last_full_check_ms IS NULL)",
+                           " (SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state='ok' AND last_full_check_ms IS NULL),"
+                           " (SELECT COUNT(*) FROM nodes n WHERE n.is_dir=0 AND n.deleted=1 AND n.left_out<>0 AND EXISTS("
+                           "   SELECT 1 FROM copies c WHERE c.version_id=n.current_version_id AND c.media_id=?1 AND c.state='ok'))",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the copies on the drive");
     sqlite3_bind_int64(q, 1, media_id);
@@ -82,6 +84,7 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         out->old_bytes = sqlite3_column_int64(q, 2);
         out->copies_bad = sqlite3_column_int64(q, 3);
         out->copies_never_read = sqlite3_column_int64(q, 4);
+        out->left_out_kept = sqlite3_column_int64(q, 5);
     }
     sqlite3_finalize(q);
 
@@ -175,6 +178,21 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
             out->list_missing_rev = sqlite3_column_int64(q, 4);
         }
         sqlite3_finalize(q);
+    }
+    /* A cut just after the list took its name leaves the note behind: on a
+     * drive plugged in now, a list of that revision at its own name is
+     * there, so it is not missing (critique 0.25.0, 60). */
+    if (out->list_missing_rev > 0) {
+        char *root = bd_connected_root(cat, media_id);
+        char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+        char name[64];
+        snprintf(name, sizeof(name), "newest-copies-r%08lld.txt", (long long)out->list_missing_rev);
+        char *p = dir ? bd_path_join(dir, name) : NULL;
+        bd_stat_t st;
+        if (p && bd_stat(p, &st) == 0 && st.is_file && st.size > 0) out->list_missing_rev = 0;
+        free(p);
+        free(dir);
+        free(root);
     }
     if (sqlite3_prepare_v2(cat->db, "SELECT COALESCE(write_refused,0), COALESCE(write_refused_ms,0) FROM media WHERE id=?", -1, &q,
                            NULL) == SQLITE_OK) {

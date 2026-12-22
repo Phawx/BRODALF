@@ -791,6 +791,15 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          * (critique 0.25.0, 3, 4). An older BRODALF leaves both be. */
         {"SELECT disk_id FROM media_hardware LIMIT 0", "ALTER TABLE media_hardware ADD COLUMN disk_id TEXT"},
         {"SELECT setup_ms FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN setup_ms INTEGER"},
+        /* Before the fixes of the 0.26.0 critique a drive test cut off partway passed: nothing said how
+         * much it meant to write. planned_seed is the seed of the test
+         * that planned_bytes is of: an older BRODALF leaves both be when it
+         * starts a test (critique 0.26.0, 3). */
+        {"SELECT planned_seed FROM media_test LIMIT 0",
+         "ALTER TABLE media_test ADD COLUMN planned_bytes INTEGER; ALTER TABLE media_test ADD COLUMN planned_seed TEXT"},
+        /* Which plugging in of the drive its test data was written in
+         * (bd_drive_plugged_key; critique 0.26.0, 46). */
+        {"SELECT written_plug FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN written_plug TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);

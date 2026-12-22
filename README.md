@@ -1425,6 +1425,17 @@ small files, and its check and restore of the big files fell to 41 and
 and 154. On Linux: back up 184 and 274, restore 176 and 261. Writing
 through to the disk is the limit there.
 
+On exFAT and FAT32, the usual formats of USB sticks, small files take
+longer than on NTFS with any program. 10,000 files of 500 bytes on
+Windows, on virtual disks of one machine; `robocopy` leaves its files in
+the PC's memory, so the time to get them onto the disk is given with it:
+
+| 10,000 small files | `robocopy`, then a flush | BRODALF, back up | BRODALF, restore onto it |
+| --- | ---: | ---: | ---: |
+| NTFS | 6 s + 2 s | 20 s | 22 s |
+| exFAT | 61 s + 20 s | 114 s | 151 s |
+| FAT32 | 10 s + 86 s | 128 s | 107 s |
+
 Where the time went, and what changed (see the
 [design notes](docs/DESIGN.md#speed)):
 

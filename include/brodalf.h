@@ -1877,8 +1877,9 @@ typedef struct {
     int64_t left_out;
     /* Files as they are now with a good copy on the drive: how many have
      * fewer copies that count elsewhere than you want, so a backup copies
-     * them again, and how many have no good copy anywhere else (critique
-     * 0.26.0, 94). */
+     * them again, and how many have no copy that counts anywhere else (on
+     * a drive that looks wiped or fails, or an extra place, is not one;
+     * critique 0.26.0, 94). */
     int64_t files, files_short, files_none;
 } bd_lost_impact;
 typedef int (*bd_impact_drive_fn)(void *ctx, int64_t media_id, const char *label, int64_t items);
@@ -2532,6 +2533,15 @@ typedef struct {
      * wiped, or another one, or none (a folder a disk is mounted at). Its
      * copies still count. As bd_media_note_wiped last looked. */
     int maybe_wiped;
+    /* 1: found wiped (uncounted 5, or 2 or 4 when that is said first), until
+     * it is set up again or turns up. wiped_place_of: another drive of
+     * yours at the folder it was found wiped at, there since ("" none), so
+     * it cannot be set up again there; wiped_set_up_new 1: that is its own
+     * disk, set up as a new drive, so this one is gone for good: mark it
+     * lost. */
+    int wiped;
+    const char *wiped_place_of;
+    int wiped_set_up_new;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
      * disk, by name, ", " between them; its copies of their files do not
      * count. same_disk_all_roots is 1 when that is every root, so none of

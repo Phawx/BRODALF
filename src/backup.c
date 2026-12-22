@@ -3834,11 +3834,9 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
      * with none of its copies that count on this drive's disk, so a copy
      * here is one more that counts (?6 copies, ?7 places, ?8 the disk). */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
-                           "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
-                           " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
-                           " ?10<>0 AND (cp<?6 OR MIN(pl,cp)<?7) AND NOT here AND NOT ondisk AND NOT stale AND (?11=0 OR sid=?11), size, nid,"
-                           " CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END FROM ("
+                           /* Made once (its counts are read in several
+                            * places); each disk with a copy is a place. */
+                           "WITH f AS MATERIALIZED ("
                            " SELECT n.id AS nid, n.source_id AS sid,"
                            /* Changed and not read: a copy here is not the
                             * file as it is now (critique 0.26.0, 1). */
@@ -3848,12 +3846,15 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
                            " CASE WHEN tr.data_bytes IS NOT NULL AND tr.size=v.size AND tr.size-tr.data_bytes>=" BD_HOLES_MIN_SQL
                            "  THEN tr.size-tr.data_bytes ELSE 0 END AS holes,"
                            " (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS cp,"
-                           " (SELECT COUNT(DISTINCT " BD_SQL_PLACE("m") ") FROM copies c JOIN media m ON m.id=c.media_id"
-                           "   WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c") ") AS pl,"
                            " EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok' AND " BD_SQL_COUNTS("c")
                            "   AND " BD_SQL_DISK("c.media_id") "=?8) AS here"
                            " FROM nodes n JOIN versions v ON v.id=n.current_version_id LEFT JOIN file_traits tr ON tr.node_id=n.id"
-                           " WHERE" TODO_WHERE ") ORDER BY star DESC, cp>=?6, cp>0, size, nid",
+                           " WHERE" TODO_WHERE ")"
+                           " SELECT size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END"
+                           "  - CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END,"
+                           " ?4>=0 AND size + CASE WHEN ?5<>0 OR enc THEN size/1024 + 4096 ELSE 0 END > ?4,"
+                           " ?10<>0 AND (cp<?6 OR cp<?7) AND NOT here AND NOT ondisk AND NOT stale AND (?11=0 OR sid=?11), size, nid,"
+                           " CASE WHEN ?5=0 AND NOT enc AND ?9<>0 THEN holes ELSE 0 END FROM f ORDER BY star DESC, cp>=?6, cp>0, size, nid",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out what fits on the drive");
     sqlite3_bind_int64(q, 1, media_id);

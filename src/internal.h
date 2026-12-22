@@ -266,11 +266,12 @@ int64_t bd_drive_file_limit(bd_catalog *cat, int64_t media_id, const char *root)
  * starred files (a Dropbox folder, a share): those are a second line, not
  * one of the N full sets. */
 #define BD_SQL_COUNTS_MEDIA(mid) \
-    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" mid " AND (rm.retired_ms IS NOT NULL OR rm.secondary<>0))" \
-    " AND NOT EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=" mid ")"
+    "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" mid " AND dn.off)"
+/* +sd.source_id: the copy's root is looked up only for a drive on some
+ * root's disk, not for every copy. */
 #define BD_SQL_COUNTS(c) \
     BD_SQL_COUNTS_MEDIA(c ".media_id") \
-    " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=" c ".media_id AND sd.source_id=" \
+    " AND NOT EXISTS(SELECT 1 FROM temp.same_disk sd WHERE sd.media_id=" c ".media_id AND +sd.source_id=" \
     "(SELECT sn.source_id FROM versions sv JOIN nodes sn ON sn.id=sv.node_id WHERE sv.id=" c ".version_id))"
 /* Nor while it does not count by its disk (temp.uncounted, see
  * bd_refresh_uncounted): its health data says it is failing, its ID is on
@@ -317,8 +318,19 @@ int bd_plain_left_add(bd_catalog *cat, int64_t version_id, int64_t media_id, con
 struct bd_store;
 void bd_plain_left_check(bd_catalog *cat, struct bd_store *store, int64_t media_id);
 
+/* SQL: drive mid's disk, worked out once for each drive (temp.drive_now,
+ * bd_drives_now_fill) and not again for every copy: with 200,000 files
+ * that took most of at-risk, sets and status. */
 #define BD_SQL_DISK(mid) \
+    "COALESCE((SELECT dn.disk FROM temp.drive_now dn WHERE dn.media_id=" mid "),'m:'||" mid ")"
+/* ... from its row in media_hardware. */
+#define BD_SQL_DISK_READ(mid) \
     "COALESCE((SELECT " BD_SQL_VOL_KEY("dh") " FROM media_hardware dh WHERE dh.media_id=" mid "),'m:'||" mid ")"
+/* temp.drive_now: for each drive its disk, off 1 when none of its copies
+ * count (BD_SQL_COUNTS_MEDIA), gone 1 when nothing can come from it
+ * (BD_SQL_USABLE). Made when the database opens; kept right by triggers on
+ * media and media_hardware and by bd_refresh_uncounted. 0, or -1. */
+int bd_drives_now_fill(bd_catalog *cat);
 /* How many distinct disks hold the copies c (an aggregate). */
 #define BD_SQL_COPIES(c) "COUNT(DISTINCT " BD_SQL_DISK(c ".media_id") ")"
 /* The disk tag of a backup root's disk (root_disks.disk_tag) as hw reads
@@ -407,7 +419,7 @@ extern void (*bd_test_spoil_catalog_copy)(const char *path);
 /* SQL: a copy can still be restored from (its drive is not lost or broken),
  * extra places included. */
 #define BD_SQL_USABLE(c) \
-    "NOT EXISTS(SELECT 1 FROM media rm WHERE rm.id=" c ".media_id AND rm.retired_ms IS NOT NULL)"
+    "NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=" c ".media_id AND dn.gone)"
 /* SQL: the drive with id m failed the drive test: it holds less than it
  * says, so its copies are read last (critique 0.23.0, U113). */
 #define BD_SQL_TEST_FAILED(m) "EXISTS(SELECT 1 FROM media_test tf WHERE tf.media_id=" m " AND tf.result='failed')"

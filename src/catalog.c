@@ -225,14 +225,17 @@ static const char *SCHEMA_SQL =
      * (why 1) or on a disk with another serial number (why 2), as when a
      * drive is cloned, or on one without the files copied to it last (why
      * 3). Their copies do not count until a check of every copy on the
-     * drive. Why 4: found wiped, until it is set up again or turns up. Earlier versions of BRODALF do not know this
-     * table and leave it be. */
+     * drive. Why 4: found wiped, until it is set up again or turns up; was_
+     * is then what it was suspect for before, which holds again when it
+     * turns up. Earlier versions of BRODALF do not know this table, or
+     * those columns, and leave them be. */
     "CREATE TABLE IF NOT EXISTS media_suspect("
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  why INTEGER NOT NULL,"
     "  found_ms INTEGER NOT NULL,"
     "  root TEXT,"
-    "  other_root TEXT);"
+    "  other_root TEXT,"
+    "  was_why INTEGER, was_found_ms INTEGER, was_root TEXT, was_other_root TEXT);"
     /* This database's own saves (meta save_id), the last SAVE_HISTORY of
      * them: a copy of the database on a drive whose save id is not here
      * was saved by another copy of this database (media.c), whatever its
@@ -872,6 +875,10 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         /* Which plugging in of the drive its test data was written in
          * (bd_drive_plugged_key; critique 0.26.0, 46). */
         {"SELECT written_plug FROM media_test LIMIT 0", "ALTER TABLE media_test ADD COLUMN written_plug TEXT"},
+        /* What a drive found wiped was suspect for before (media.c). */
+        {"SELECT was_why FROM media_suspect LIMIT 0",
+         "ALTER TABLE media_suspect ADD COLUMN was_why INTEGER; ALTER TABLE media_suspect ADD COLUMN was_found_ms INTEGER;"
+         " ALTER TABLE media_suspect ADD COLUMN was_root TEXT; ALTER TABLE media_suspect ADD COLUMN was_other_root TEXT"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -1059,7 +1066,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE INDEX IF NOT EXISTS temp.same_contents_h ON same_contents(hash, size);"
                      "CREATE TEMP TABLE IF NOT EXISTS same_now(version_id INTEGER PRIMARY KEY);"
                      /* During a backup: the drives it writes to. */
-                     "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0)
+                     "CREATE TEMP TABLE IF NOT EXISTS bk_dests(media_id INTEGER PRIMARY KEY, secondary INTEGER NOT NULL);") != 0 ||
+        bd_drives_now_fill(cat) != 0)
         return bd_fail_db(cat, "cannot create session tables");
     bd_refresh_uncounted(cat);
     return BD_OK;

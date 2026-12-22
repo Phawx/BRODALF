@@ -342,24 +342,61 @@ static int same_serial(const char *a, const char *b)
  * the drive last (note_older_disk). Its copies stop counting until a check of
  * every copy on it (bd_media_check). Why 4: its disk was found without its
  * BRODALF folder (bd_media_note_wiped); they stop counting until it is set
- * up again, or turns up with its ID file. */
-static void note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
+ * up again, or turns up with its ID file. 4 takes the place of the others,
+ * which is kept (was_why) for when it turns up. 1 when anything changed. */
+static int note_suspect(bd_catalog *cat, int64_t media_id, int why, const char *root, const char *other_root)
 {
     sqlite3_stmt *q;
+    int changed = 0;
+    if (why == 4 && sqlite3_prepare_v2(cat->db,
+                                       "UPDATE media_suspect SET was_why=why, was_found_ms=found_ms, was_root=root,"
+                                       " was_other_root=other_root, why=4, found_ms=?2, root=?3, other_root=NULL"
+                                       " WHERE media_id=?1 AND why<>4",
+                                       -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int64(q, 2, bd_now_ms());
+        text_or_null(q, 3, root);
+        changed = sqlite3_step(q) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(q);
+    }
     /* Two disks at once says more than a new serial number: it is kept. */
-    if (sqlite3_prepare_v2(cat->db,
-                           why == 1 ? "INSERT OR REPLACE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)"
-                                    : "INSERT OR IGNORE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)",
-                           -1, &q, NULL) != SQLITE_OK)
-        return;
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_int(q, 2, why);
-    sqlite3_bind_int64(q, 3, bd_now_ms());
-    text_or_null(q, 4, root);
-    text_or_null(q, 5, other_root);
-    sqlite3_step(q);
-    sqlite3_finalize(q);
-    bd_refresh_uncounted(cat);
+    if (!changed) {
+        if (sqlite3_prepare_v2(cat->db,
+                               why == 1 ? "INSERT OR REPLACE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)"
+                                        : "INSERT OR IGNORE INTO media_suspect(media_id, why, found_ms, root, other_root) VALUES(?,?,?,?,?)",
+                               -1, &q, NULL) != SQLITE_OK)
+            return 0;
+        sqlite3_bind_int64(q, 1, media_id);
+        sqlite3_bind_int(q, 2, why);
+        sqlite3_bind_int64(q, 3, bd_now_ms());
+        text_or_null(q, 4, root);
+        text_or_null(q, 5, other_root);
+        changed = sqlite3_step(q) == SQLITE_DONE && sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(q);
+    }
+    if (changed) bd_refresh_uncounted(cat);
+    return changed;
+}
+
+/* The drive is here with its ID file: not wiped after all. What it was
+ * suspect for before that holds again. */
+static void not_wiped(bd_catalog *cat, int64_t media_id)
+{
+    static const char *const sql[] = {
+        "UPDATE media_suspect SET why=was_why, found_ms=COALESCE(was_found_ms, found_ms), root=was_root, other_root=was_other_root,"
+        " was_why=NULL, was_found_ms=NULL, was_root=NULL, was_other_root=NULL WHERE media_id=?1 AND why=4 AND was_why IS NOT NULL",
+        "DELETE FROM media_suspect WHERE media_id=?1 AND why=4",
+    };
+    int gone = 0;
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) continue;
+        sqlite3_bind_int64(u, 1, media_id);
+        sqlite3_step(u);
+        gone |= sqlite3_changes(cat->db) > 0;
+        sqlite3_finalize(u);
+    }
+    if (gone) bd_refresh_uncounted(cat);
 }
 
 typedef struct { int64_t revision, saved_ms; } newest_seen;
@@ -899,6 +936,33 @@ static bd_status fail_locked(bd_catalog *cat, const char *root);
 static bd_status fail_id_file(bd_catalog *cat, const char *root, int state);
 void (*bd_test_spoil_catalog_copy)(const char *path) = NULL;
 
+/* One drive's row of temp.drive_now, from media m (internal.h). */
+#define DRIVE_NOW_ROWS                                                                                             \
+    "INSERT OR REPLACE INTO drive_now(media_id, disk, off, gone) SELECT m.id, " BD_SQL_DISK_READ("m.id") ","       \
+    " m.retired_ms IS NOT NULL OR m.secondary<>0 OR EXISTS(SELECT 1 FROM uncounted uc WHERE uc.media_id=m.id),"    \
+    " m.retired_ms IS NOT NULL OR EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why=4)"      \
+    " FROM media m"
+
+/* A trigger that keeps it. Its row is deleted first: within a trigger the
+ * outer statement's OR IGNORE would hold for the INSERT too. */
+#define DRIVE_NOW_TRIGGER(name, when, id)                                                                          \
+    "CREATE TEMP TRIGGER IF NOT EXISTS " name " AFTER " when " BEGIN DELETE FROM drive_now WHERE media_id=" id ";" \
+    " " DRIVE_NOW_ROWS " WHERE m.id=" id "; END;"
+
+int bd_drives_now_fill(bd_catalog *cat)
+{
+    return bd_exec(cat,
+                   "CREATE TEMP TABLE IF NOT EXISTS drive_now(media_id INTEGER PRIMARY KEY, disk TEXT NOT NULL,"
+                   " off INTEGER NOT NULL, gone INTEGER NOT NULL);"
+                   DRIVE_NOW_TRIGGER("drive_now_new", "INSERT ON main.media", "NEW.id")
+                   DRIVE_NOW_TRIGGER("drive_now_set", "UPDATE OF retired_ms, secondary ON main.media", "NEW.id")
+                   DRIVE_NOW_TRIGGER("drive_now_del", "DELETE ON main.media", "OLD.id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_new", "INSERT ON main.media_hardware", "NEW.media_id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_set", "UPDATE ON main.media_hardware", "NEW.media_id")
+                   DRIVE_NOW_TRIGGER("drive_now_hw_del", "DELETE ON main.media_hardware", "OLD.media_id")
+                   "DELETE FROM temp.drive_now;" DRIVE_NOW_ROWS);
+}
+
 void bd_refresh_uncounted(bd_catalog *cat)
 {
     /* A drive on a backup root's disk: only its copies of that root's
@@ -912,7 +976,8 @@ void bd_refresh_uncounted(bd_catalog *cat)
                  " WHERE h.health='failing';"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, CASE why WHEN 4 THEN 5 ELSE 3 END FROM media_suspect;"
                  "INSERT OR IGNORE INTO temp.uncounted(media_id, why) SELECT media_id, 4 FROM media_test"
-                 " WHERE result='failed';");
+                 " WHERE result='failed';"
+                 DRIVE_NOW_ROWS);
 }
 
 static void read_hardware(bd_catalog *cat, int64_t media_id, const char *root, bd_log_fn log, void *log_ctx)
@@ -1135,6 +1200,10 @@ bd_status bd_media_init(bd_catalog *cat, const char *root, const char *label, un
         return fail_id_file(cat, root, state);
     }
 
+    /* A drive last seen here is wiped, if this is its disk: told now, as
+     * once the new drive is here nothing shows it, and the old one's copies
+     * would go on counting. */
+    if (!secondary) bd_media_note_wiped(cat);
     char *dir = bd_media_catalog_dir(cat, root);
     if (!dir || bd_mkdirs(dir) != 0) {
         /* With its cause: a read-only or full drive is no fault in BRODALF
@@ -1268,11 +1337,11 @@ bd_status bd_media_lost_impact(bd_catalog *cat, int64_t media_id, bd_lost_impact
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(cp<?2),0), COALESCE(SUM(none),0) FROM (SELECT"
+                           /* None that counts: a wiped or failing drive, or one
+                            * on the files' own disk, is nothing to rely on. */
+                           "SELECT COUNT(*), COALESCE(SUM(cp<?2),0), COALESCE(SUM(cp=0),0) FROM (SELECT"
                            "  (SELECT " BD_SQL_COPIES("c") " FROM copies c WHERE c.version_id=h.version_id AND c.state='ok'"
-                           "   AND c.media_id<>?1 AND " BD_SQL_COUNTS("c") ") AS cp,"
-                           "  NOT EXISTS(SELECT 1 FROM copies c JOIN media m ON m.id=c.media_id WHERE c.version_id=h.version_id"
-                           "   AND c.state='ok' AND c.media_id<>?1 AND m.retired_ms IS NULL) AS none"
+                           "   AND c.media_id<>?1 AND " BD_SQL_COUNTS("c") ") AS cp"
                            "  FROM copies h JOIN versions v ON v.id=h.version_id JOIN nodes n ON n.current_version_id=v.id AND n.id=v.node_id"
                            "  WHERE h.media_id=?1 AND h.state='ok' AND n.is_dir=0 AND n.deleted=0 AND " BD_SQL_ACTIVE("n") ")",
                            -1, &q, NULL) != SQLITE_OK)
@@ -1520,8 +1589,7 @@ void bd_media_note_wiped(bd_catalog *cat)
             int is = wiped_disk_is(cat, a[i].id, root);
             char *at = is ? bd_media_find_any(cat, a[i].id, root) : NULL;
             if (is == 2 && !at) {
-                note_suspect(cat, a[i].id, 4, root, NULL);
-                found = 1;
+                found |= note_suspect(cat, a[i].id, 4, root, NULL);
             } else if (is == 1 && !at) {
                 sqlite3_stmt *u;
                 if (sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.maybe_wiped(media_id) VALUES(?)", -1, &u, NULL) == SQLITE_OK) {
@@ -2603,17 +2671,7 @@ bd_status bd_media_connect(bd_catalog *cat, const char *root, int64_t *out_media
     free(was);
     bd_status s = bd_media_record_connected(cat, id, root);
     if (s != BD_OK) { sqlite3_free(state); return s; }
-    /* Here with its ID file: not wiped after all (bd_media_note_wiped). */
-    {
-        sqlite3_stmt *u;
-        if (sqlite3_prepare_v2(cat->db, "DELETE FROM media_suspect WHERE media_id=? AND why=4", -1, &u, NULL) == SQLITE_OK) {
-            sqlite3_bind_int64(u, 1, id);
-            sqlite3_step(u);
-            int gone = sqlite3_changes(cat->db) > 0;
-            sqlite3_finalize(u);
-            if (gone) bd_refresh_uncounted(cat);
-        }
-    }
+    not_wiped(cat, id);
     /* A rename in the app stays in the catalog: the ID file keeps the name
      * the drive was set up with. Writing it again would replace it, which
      * on FAT and exFAT is a delete and then a rename, and a power cut in

@@ -33,6 +33,7 @@ class A(App):
                 for e in self.uiw(w.handle).descendants():
                     ct=e.element_info.control_type; n=e.element_info.name
                     if ct in("Text","Button","CheckBox","RadioButton","Edit","ListItem","Hyperlink","DataItem","ComboBox","TreeItem","ProgressBar") and n: t.append(f"    {ct}: {n}")
+                if any("Choose this folder" in x or "Button: Organize" in x for x in t): t=["    (folder picker)"]
                 r.append(f"  DIALOG {w.class_name()} {w.window_text()!r} enabled={w.is_enabled()}\n"+"\n".join(t[:80]))
             except Exception as ex: r.append(f"  DIALOG {w.window_text()!r} err {ex}")
         return "\n".join(r)
@@ -65,7 +66,7 @@ class A(App):
                     if c.is_visible() and c.is_enabled():
                         c.set_text(path); time.sleep(.5)
                         for b in w.descendants(class_name="Button"):
-                            if b.window_text().replace("&","") in("Select Folder","OK","Save","Open"): b.click(); time.sleep(1.5); print("FOLDER",path); return True
+                            if b.window_text().replace("&","") in("Choose this folder","Select Folder","OK","Save","Open"): b.click(); time.sleep(1.5); print("FOLDER",path); return True
         print("!! no folder dialog\n"+self.fulldlg()); return False
     def idle(self,t=90,job=None):
         """waits until the log stays unchanged 2 s and the job Stop is grey"""
@@ -77,8 +78,39 @@ class A(App):
         print("!! idle timeout")
     def tab(self,n): self.win.set_focus(); self.keys("^%d"%n); time.sleep(.8)
     def cmd(self,id): self.win.post_message(0x111,id,0); time.sleep(1.2)
+    def flow(self,name,*bs):
+        for i,b in enumerate(bs):
+            self.see(f"{name}-{i}")
+            if b.startswith("@"): self.folder(b[1:])
+            elif b.startswith("#"): self.keys(b[1:])
+            else: self.press(b)
+        self.idle(); self.see(f"{name}-end")
+    def clear(self):
+        for _ in range(6):
+            if not self.dialogs(): return
+            print("CLEAR",[w.window_text() for w in self.dialogs()]); self.keys("{ESC}"); time.sleep(.6)
+    def sel(self,*path):
+        self.tab(1); t=[c for c in self.win.descendants(class_name="SysTreeView32")][0]
+        t.get_item(list(path)).select(); time.sleep(.8)
+    def rows(self,cid):
+        for c in self.win.descendants(class_name="SysListView32"):
+            if c.control_id()==cid:
+                n=c.item_count(); print(f"list {cid}: {n} rows"); return c
+    def row(self,cid,text,click="select"):
+        c=self.rows(cid)
+        for i in range(c.item_count()):
+            t=c.get_item(i).text()
+            if text in t:
+                it=c.get_item(i); it.ensure_visible(); r=it.rectangle(area="text")
+                c.click_input(button="right" if click=="right" else "left",coords=((r.left+r.right)//2,(r.top+r.bottom)//2),double=click=="double"); time.sleep(.8); print("ROW",t); return True
+        print("!! no row",text,[c.get_item(i).text() for i in range(min(40,c.item_count()))]); return False
+    def alltext(self,cid):
+        for c in self.win.descendants():
+            if c.control_id()==cid: return c.window_text()
+    def maxi(self): self.win.maximize(); time.sleep(1)
     def kill(self): self.p.kill(); self.p.wait()
 def step(f,*a):
+    global LAST
     print(f"\n======== {f.__name__}  [{time.strftime('%H:%M:%S')}]")
     try: return f(*a)
     except Exception: traceback.print_exc(file=sys.stdout)

@@ -2,31 +2,43 @@ from kit import *
 files(120,0)
 os.makedirs(W+r"\out")
 R=Drive("Red",mb=1500); B=Drive("Blue",mb=1500)
-cli("new",DB,W+r"\Documents",W+r"\Photos"); cli("scan",DB)
-cli("drive",DB,R.root,"Red","--location","Box 1"); cli("drive",DB,B.root,"Blue","--location","Box 2")
-a=None
-def s1():
-    global a
-    a=A(DB); a.idle(); a.see("01-open")
-    a.button("Back up"); a.see("02-backupmenu"); a.keys("{ESC}")
-    a.menu("Tools->Back up to every plugged-in drive"); a.idle(); a.see("03-backedup",20)
-def s2():
-    a.tab(6); a.see("04-restoretab"); print(a.texts())
-    a.button("Restore..."); a.see("05-restore"); a.keys("{ESC}{ESC}")
-def s3():
-    a.tab(1); a.menu("Tools->Restore what is selected..."); a.see("06-restsel"); a.folder(W+r"\out"); a.see("07-aftersel")
-def s4():
-    time.sleep(1); 
-    for i,b in enumerate(["Restore","Restore"]):
-        if a.dialogs(): a.press(b); a.see(f"08-{i}")
-    a.idle(); a.see("09"); cmp(W+r"\Documents",W+r"\out")
-def s5():
-    # change, delete, then list
-    for i in range(3): put(rf"{W}\Documents\y0\doc {i*4:03}.txt",b"changed"*50)
-    for i in range(3): os.remove(rf"{W}\Documents\y1\doc {i*4+1:03}.txt")
-    a.menu("Tools->Scan the backup roots for changes now"); a.idle(); a.see("10-scan")
-    for i in range(3):
-        if a.dialogs(): print("press close"); a.keys("{ESC}")
-    a.menu("Tools->Restore deleted files..."); a.see("11-restdel"); a.folder(W+r"\Documents"); a.see("12"); 
-for f in(s1,s2,s3,s4,s5): step(f)
+cli("new",DB,W+r"\Documents",W+r"\Photos",quiet=True); cli("scan",DB,quiet=True)
+cli("drive",DB,R.root,"Red","--location","Box 1",quiet=True); cli("drive",DB,B.root,"Blue","--location","Box 2",quiet=True)
+cli("backup",DB,"--plugged",quiet=True)
+D=W+r"\Documents"; orig={**{"Documents\\"+k:v for k,v in tree(D).items()},**{"Photos\\"+k:v for k,v in tree(W+r"\Photos").items()}}
+T0=tree(D)
+a=A(DB); a.maxi(); a.idle()
+def folder_():
+    a.sel(r"\Documents".strip("\\"),"y1"); a.menu("Tools->Restore what is selected..."); a.flow("a-folder","@"+W+r"\out\one"); a.clear()
+    cmp(D+r"\y1",W+r"\out\one"); print(list(tree(W+r"\out\one"))[:3])
+def mk(): os.makedirs(W+r"\out\one"); os.makedirs(W+r"\out\all"); os.makedirs(W+r"\out\del"); os.makedirs(W+r"\out\file"); os.makedirs(W+r"\out\chg")
+def edit():
+    for i in range(3): put(rf"{D}\y0\doc {i*4:03}.txt",b"changed"*50)
+    for i in range(3): os.remove(rf"{D}\y1\doc {i*4+1:03}.txt")
+    shutil.rmtree(D+r"\y3")
+    a.menu("Tools->Scan the backup roots for changes now"); a.idle(); a.see("b-scan",10); a.clear()
+def one_older():
+    a.sel("Documents","y0"); a.row(129,"doc 000"); a.see("c-filesel"); 
+    a.row(104,"","select"); 
+    c=a.rows(104)
+    for i in range(c.item_count()): print("   det",[c.get_item(i,j).text() for j in range(c.column_count())])
+    a.menu("Tools->Restore what is selected..."); a.flow("c-one","@"+W+r"\out\file"); a.clear(); print({k:v==T0.get("y0\\"+os.path.basename(k)) for k,v in tree(W+r"\out\file").items()})
+def deleted():
+    a.menu("Tools->Restore deleted files..."); a.see("d-del"); a.press("Put"); a.idle(); a.see("d-del2"); a.clear(); print("back?",{k:os.path.exists(D+"\\"+k) for k in T0 if k.startswith("y3") or k in(r"y1\doc 001.txt",r"y1\doc 005.txt")} )
+def everything():
+    a.tab(6); a.button("Restore everything"); a.flow("e-all","@"+W+r"\out\all"); a.clear(); cmp(orig,W+r"\out\all","orig","all")
+def again():
+    a.tab(6); a.button("Restore everything"); a.flow("f-again","@"+W+r"\out\all"); a.clear()
+def ransom():
+    for b,_,fs in os.walk(D):
+        for f in fs: 
+            p=os.path.join(b,f); d=open(p,"rb").read(); open(p,"wb").write(bytes(x^0x5a for x in d)); os.rename(p,p+".locked")
+    put(D+r"\READ_ME_TO_DECRYPT.txt",b"pay")
+    a.menu("Tools->Scan the backup roots for changes now"); a.idle(); a.see("g-ransomscan",12); a.clear()
+    a.menu("Tools->Back up to every plugged-in drive"); a.idle(20); a.see("g-guard",12); a.press("Show the changed"); a.see("g-list"); a.press("Restore all of these"); a.flow("g-rest","@"+W+r"\out\chg"); a.clear()
+    cmp(T0,W+r"\out\chg","T0","chg")
+    for r in(R,B): print(r.label, sum(1 for b,_,f in os.walk(r.root+"BRODALF") for x in f if ".locked" in x),"locked on drive")
+def after():
+    a.see("h-after",12); a.tab(6); a.see("h-resttab"); print(a.alltext(271)); cli("status",DB); cli("changed",DB)
+for f in(mk,folder_,edit,one_older,deleted,everything,again,ransom,after): step(f); a.clear()
 a.kill()

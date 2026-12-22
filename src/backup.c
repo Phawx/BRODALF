@@ -3618,7 +3618,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            HELD_CTE " SELECT n.id, s.name, n.rel_path, hv.version_no, COALESCE(cv.version_no, hv.version_no),"
-                           " hv.size, COALESCE(cv.size, hv.size), COALESCE(cv.first_seen_ms, 0), n.deleted<>0, hv.id"
+                           " hv.size, COALESCE(cv.size, hv.size), COALESCE(cv.first_seen_ms, 0), n.deleted<>0, hv.id, COALESCE(n.gone_ms, 0)"
                            " FROM h JOIN nodes n ON n.id=h.nid JOIN sources s ON s.id=n.source_id"
                            " JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " LEFT JOIN versions cv ON cv.id=n.current_version_id"
@@ -3642,6 +3642,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
         c.changed_ms = sqlite3_column_int64(q, 7);
         c.deleted = sqlite3_column_int(q, 8);
         c.version_id_on_drive = sqlite3_column_int64(q, 9);
+        c.gone_ms = c.deleted ? sqlite3_column_int64(q, 10) : 0;
         if (fn(ctx, &c) != 0) break;
     }
     sqlite3_finalize(q);

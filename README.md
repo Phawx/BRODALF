@@ -1062,10 +1062,12 @@ brodalf-cli drive family.brodalf G:\ "Grey Vault" --encrypt --hide-names   # nam
 brodalf-cli compress family.brodalf E:\ on            # Windows' own file compression for the copies on E:
 brodalf-cli scan  family.brodalf --shadow-copy         # as administrator: read files in use from a shadow copy (Windows only)
 
-brodalf-cli backup  family.brodalf --plugged          # every drive of the database that is plugged in
+brodalf-cli backup  family.brodalf --plugged          # every drive of the database that is plugged in (not one where nothing fits)
 brodalf-cli backup  family.brodalf "Blue WD 4TB" --scan   # scan first, then back up (by name: where it was last seen)
 brodalf-cli restore family.brodalf D:\restored --path "Pictures/2024"   # one folder, as search prints it
 brodalf-cli backup  family.brodalf E:\ --accept-changes   # back up even when many files changed at once
+brodalf-cli restore family.brodalf D:\restored --changed  # only the files changed at once, as they were before
+brodalf-cli restore family.brodalf D:\restored --before "2026-12-01 14:30"   # every file as it was then
 brodalf-cli wait    family.brodalf Pictures on        # a root on a network share or USB disk waits for it, until "off"
 brodalf-cli add     family.brodalf "C:\Users\me" --take-in   # the roots inside it become part of it
 brodalf-cli restore family.brodalf D:\restored --keep-both --drive E:\   # keep both when a file is there
@@ -1131,7 +1133,7 @@ The exit code says how it went, for scripts and the Task Scheduler:
 | ---: | --- |
 | 0 | done, and nothing was left undone |
 | 1 | an error: a mistyped command, a wrong passphrase, a name or file that is not there |
-| 2 | done, with problems to look at: files not read, copied or restored, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
+| 2 | done, with problems to look at: files not read, copied or restored, files that did not fit on the drive while a file is short of the copies you want, files restored only as an older version (their newest contents were never backed up), encrypted drives left out without the passphrase, a drive named that is not plugged in or went away while others were backed up, a drive left out because many files changed while the others were backed up, copies missing or damaged, files short of the copies you want (`need`, `at-risk`, `pending`) |
 | 3 | stopped with Ctrl+C; what it finished is kept |
 | 4 | not possible now: the drive is not plugged in, it went away during the job (what was copied first is kept, and the command says how many files that was), or the database is open elsewhere |
 | 5 | many files changed at once and nothing was backed up to any drive (look at them, then use `--accept-changes`); with several drives, only the drives it trips for are left out, each named with why, and the others are backed up (exit 2). Until you accept the change, it holds for every drive that would take the changed files, also one that holds none of them yet; a change large only on the drive left out holds for that drive, and `changed` and `restore --changed` keep listing and undoing it, though the other drives took it in |

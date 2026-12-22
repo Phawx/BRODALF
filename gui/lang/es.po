@@ -17268,3 +17268,13 @@ msgstr "Ocultar también los nombres de los archivos y carpetas de allí"
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr "Añadir"
+
+#: gui/main.c:10629
+#, c-format
+msgid "%ls    Not backed up to since it was set up again as wiped (%ls)\r\n"
+msgstr "%ls    No se ha hecho ninguna copia de seguridad en ella desde que se volvió a configurar como borrada (%ls)\r\n"
+
+#: gui/main.c:10920
+#, c-format
+msgid "None since it was set up again as wiped (%ls)"
+msgstr "Ninguna desde que se volvió a configurar como borrada (%ls)"

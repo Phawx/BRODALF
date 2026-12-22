@@ -15381,3 +15381,13 @@ msgstr ""
 #: gui/brodalf.rc:208
 msgid "Add it"
 msgstr ""
+
+#: gui/main.c:10629
+#, c-format
+msgid "%ls    Not backed up to since it was set up again as wiped (%ls)\r\n"
+msgstr ""
+
+#: gui/main.c:10920
+#, c-format
+msgid "None since it was set up again as wiped (%ls)"
+msgstr ""

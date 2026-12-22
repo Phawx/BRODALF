@@ -451,6 +451,20 @@ int bd_catalog_job_cut(bd_catalog *cat, bd_job_cut *out)
     return found;
 }
 
+int bd_catalog_job_cut_at(bd_catalog *cat, int i, bd_job_cut *out)
+{
+    if (out) memset(out, 0, sizeof(*out));
+    if (!cat || i < 0) return 0;
+    jobs_lock(cat);
+    int found = (size_t)i < cat->n_jobs_cut;
+    if (found && out) {
+        *out = cat->jobs_cut[i];
+        out->count = (int)cat->n_jobs_cut;
+    }
+    jobs_unlock(cat);
+    return found;
+}
+
 void bd_catalog_job_cut_seen(bd_catalog *cat)
 {
     if (!cat) return;

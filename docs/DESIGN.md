@@ -962,7 +962,11 @@ one that does not start with the first line, is left out and left be.
 
 As a catalog opens, once its lock is held, the marker gives
 `bd_catalog_job_cut`: the first job cut short and how many, with the
-drive this catalog has under that drive ID (`media_id`, 0 when none). They stay
+drive this catalog has under that drive ID (`media_id`, 0 when none), and
+`bd_catalog_job_cut_at` each of the others, so each is named with its own
+step (a backup cut short with the copy of the database it was putting on
+the drive names both, and the window counts only backups as more drives).
+They stay
 told, and stay in the marker (written with the jobs running), until
 `bd_catalog_job_cut_seen`, so a job started before the person is told
 does not wipe them out. The command line says which job, when it

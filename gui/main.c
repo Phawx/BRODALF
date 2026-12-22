@@ -7079,6 +7079,19 @@ static DWORD WINAPI worker(LPVOID arg)
         bd_check_stats cs;
         wchar_t note[600];
         memset(&cs, 0, sizeof(cs));
+        if (j->label) {
+            /* The copy of a drive on another disk, made a drive of its own
+             * first (offer_suspect_check). */
+            int64_t id = 0;
+            s = bd_media_split(g_cat, j->root, j->label, &id, NULL);
+            if (s != BD_OK) {
+                j->setup_failed = 1;
+                break;
+            }
+            free(j->label);
+            j->label = NULL; /* a retry must not do it again */
+            j->media_id = id;
+        }
         job_dest_drive(T(L"Checking every copy on %ls"), j->media_id);
         s = bd_media_check(g_cat, j->media_id, &cs, job_log, j);
         g_job_dest[0] = 0;
@@ -7088,6 +7101,9 @@ static DWORD WINAPI worker(LPVOID arg)
         if (cs.skipped)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
+        if (cs.twice)
+            say(j, T(L" Its copies do not count yet: another disk with its drive ID is plugged in too. Unplug the one you do not keep, "
+                     L"then check it again."));
         if (cs.catalog_copy == 1) say(j, T(L" The newest copy of the database on it reads fine."));
         else if (cs.catalog_copy < 0)
             say(j, T(L" The newest copy of the database on it is damaged: the next backup to it puts a new one there."));
@@ -9752,6 +9768,7 @@ typedef struct {
     int secondary;       /* an extra place for starred files */
     int64_t limit_bytes; /* its size limit; 0 none */
     int uncounted;       /* its copies do not count: 1 on a backup root's disk, 2 its health data says failing, 3 its ID is on two disks, 4 it failed a drive test, 5 found wiped */
+    int suspect;         /* why uncounted 3 (bd_media_info.suspect): 3 it is an older copy of itself */
     int drive_test;      /* BD_DRIVE_TEST_...: its drive test (test data waiting, passed, failed) */
     char same_disk[256]; /* another drive on the same physical disk; "" none */
     char same_disk_lost[256]; /* a drive marked lost or broken on its disk, it not marked (critique 0.25.0, W2); "" none */
@@ -9804,6 +9821,7 @@ static int drive_snap_cb(void *ctx, const bd_media_info *m)
     d->encrypted = m->encrypted;
     d->hide_names = m->hide_names;
     d->uncounted = m->uncounted;
+    d->suspect = m->suspect;
     snprintf(d->same_disk_roots, sizeof(d->same_disk_roots), "%s", m->same_disk_roots ? m->same_disk_roots : "");
     d->same_disk_all_roots = m->same_disk_all_roots;
     d->ram_disk = m->ram_disk;
@@ -10499,8 +10517,11 @@ static const wchar_t *count_note(const drive_snap *d, wchar_t *buf, size_t n)
         return buf;
     }
     if (d->uncounted == 3)
-        return T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned, or it is an "
-                 L"older copy of the drive. A check of every copy on it makes them count again.");
+        return d->suspect == 3
+                   ? T(L"Its copies do not count: files copied to it last are not on it, as when an older image of it was put back. "
+                       L"Check every copy on it, and they count again.")
+                   : T(L"Its copies do not count: its drive ID turned up on another disk too, as when a drive is cloned. Check every "
+                       L"copy on it, and they count again.");
     if (d->uncounted == 5 && d->wiped_new) {
         wchar_t *other = widen(d->wiped_place);
         swprintf(buf, n, T(L"Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have "
@@ -13365,7 +13386,11 @@ static void drive_problems(const drive_snap *d, const bd_media_status *ms, wchar
         free(w);
         problem_add(out, cap, buf);
     }
-    if (d->uncounted == 3) problem_add(out, cap, T(L"its ID turned up on another disk too: its copies do not count until a check"));
+    if (d->uncounted == 3)
+        problem_add(out, cap, d->suspect == 3 ? T(L"it is an older copy of the drive, or lost what was copied last: its copies do not "
+                                                  L"count until every copy on it is checked")
+                                              : T(L"its ID turned up on another disk too: its copies do not count until every copy on "
+                                                  L"it is checked"));
     if (d->ram_disk) problem_add(out, cap, T(L"on a RAM disk: nothing on it outlasts a restart"));
     /* As the drive's row and card say them (critique 0.26.0, 88). */
     const drive_fig *g = fig_of(d->id);
@@ -17145,31 +17170,52 @@ static int offer_drive_databases(void)
 static int64_t g_suspect_offered[64];
 static int g_n_suspect_offered;
 
+/* A name for a drive made of the copy of the one called label: "Red 2". */
+static void name_for_copy(const char *label, char *out, size_t cap)
+{
+    for (int k = 2; k < 1000; k++) {
+        snprintf(out, cap, "%.200s %d", label, k);
+        if (!bd_media_named(g_cat, out, 0)) return;
+    }
+}
+
 static void offer_suspect_check(int64_t id)
 {
-    char *root = NULL, *other = NULL;
+    char *root = NULL, *other = NULL, *copy = NULL;
     int why = bd_media_suspect(g_cat, id, &root, &other);
+    int twice = why == 1 && bd_media_twice_now(g_cat, id, &copy);
+    /* Asked again when the two are first seen together. */
+    int64_t key = twice ? -id : id;
     int asked = 0;
     for (int i = 0; i < g_n_suspect_offered; i++)
-        if (g_suspect_offered[i] == id) asked = 1;
+        if (g_suspect_offered[i] == key) asked = 1;
     if (!why || asked) {
         free(root);
         free(other);
+        free(copy);
         return;
     }
-    if (g_n_suspect_offered < 64) g_suspect_offered[g_n_suspect_offered++] = id;
+    if (g_n_suspect_offered < 64) g_suspect_offered[g_n_suspect_offered++] = key;
+    if (!twice) copy = bd_media_place(g_cat, id);
     media_one o;
     media_get(id, 0, &o);
-    wchar_t name[600], main_text[800], content[2400];
+    wchar_t name[600], main_text[800], content[2400], own[1200];
+    char fresh[300] = "";
     drive_name(o.label, o.location, name, 600);
-    wchar_t *r = widen(root), *w = widen(other);
+    name_for_copy(o.label, fresh, sizeof(fresh));
+    wchar_t *r = widen(root), *w = widen(other), *c = widen(copy), *f = widen(fresh);
     swprintf(main_text, 800, T(L"Is %ls a copy of another disk?"), name);
-    if (why == 1)
+    if (twice)
         swprintf(content, 2400,
                  T(L"It is plugged in twice, at %ls and at %ls. One of the two disks is most likely a copy of the other, made by "
-                   L"cloning it, and what BRODALF copies to one is not on the other. So its copies do not count until a check reads "
-                   L"every copy on it.\n\nUnplug the disk you do not keep as this drive first. BRODALF cannot tell two disks "
-                   L"with the same drive ID apart."),
+                   L"cloning it, and what BRODALF copies to one is not on the other. So its copies do not count for now.\n\nTo keep "
+                   L"one of the two, unplug the other and check it. To keep both, make the copy a drive of its own."),
+                 w ? w : L"", r ? r : L"");
+    else if (why == 1)
+        swprintf(content, 2400,
+                 T(L"It was plugged in twice, at %ls and at %ls, so one of the two disks is most likely a copy of the other, made by "
+                   L"cloning it, and what BRODALF copies to one is not on the other. Its copies do not count until a check reads every "
+                   L"copy on the disk you keep as this drive."),
                  w ? w : L"", r ? r : L"");
     else if (why == 3)
         /* Critique 0.26.0, 36. */
@@ -17182,14 +17228,20 @@ static void offer_suspect_check(int64_t id)
                  T(L"It is on a different disk than last time. That happens when a drive is cloned to a new disk, and also when a "
                    L"disk is put in another case or adapter. A clone does not hold what BRODALF copied to the other disk since, "
                    L"so its copies do not count until a check reads every copy on it."));
+    swprintf(own, 1200, T(L"Make the disk at %ls a drive of its own\nFor when you keep both disks. It is called %ls until you rename it, "
+                          L"and every copy on it is read now, so that they count too."), c ? c : L"", f ? f : L"");
     free(r);
     free(w);
+    free(c);
+    free(f);
     free(root);
     free(other);
-    TASKDIALOG_BUTTON b[2] = {
-        {4204, T(L"Check it now\nReads every copy on it and changes nothing there. Its copies count again once that is done.")},
-        {4205, T(L"Not now\nIts copies do not count until it is checked. Check every copy under Local backups checks it.")},
-    };
+    TASKDIALOG_BUTTON b[3];
+    int n = 0;
+    if (!twice)
+        b[n++] = (TASKDIALOG_BUTTON){4204, T(L"Check it now\nReads every copy on it and changes nothing there. Its copies count again once that is done.")};
+    if (copy && fresh[0] && !o.info.hide_names) b[n++] = (TASKDIALOG_BUTTON){4206, own};
+    b[n++] = (TASKDIALOG_BUTTON){4205, T(L"Not now\nIts copies do not count until it is checked. Check every copy under Local backups checks it.")};
     TASKDIALOGCONFIG tc;
     memset(&tc, 0, sizeof(tc));
     tc.cbSize = sizeof(tc);
@@ -17200,10 +17252,23 @@ static void offer_suspect_check(int64_t id)
     tc.pszMainIcon = TD_WARNING_ICON;
     tc.pszMainInstruction = main_text;
     tc.pszContent = content;
-    tc.cButtons = 2;
+    tc.cButtons = (UINT)n;
     tc.pButtons = b;
     int pressed = 4205;
-    if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL)) && pressed == 4204) enqueue_check(id);
+    if (SUCCEEDED(task_dialog(&tc, &pressed, NULL, NULL))) {
+        if (pressed == 4204) enqueue_check(id);
+        else if (pressed == 4206 &&
+                 (!media_encryption(id).encrypted || unlock_ui(T(L"This drive is encrypted. Enter the passphrase to check its copies.")))) {
+            job *k = new_job(JOB_CHECK);
+            if (k) {
+                k->media_id = id;
+                k->root = xstrdup(copy);
+                k->label = xstrdup(fresh);
+                enqueue(k);
+            }
+        }
+    }
+    free(copy);
 }
 
 /* Drives marked found this time BRODALF runs while not plugged in: a check
@@ -19459,7 +19524,10 @@ static const wchar_t *left_out_why(const drive_snap *d)
     if (d->drive_test == BD_DRIVE_TEST_WAITING) return T(L"its test data waits to be read back");
     if (!d->secondary && d->uncounted == 1 && d->same_disk_all_roots)
         return T(L"it is on the same disk as your files, so its copies do not count");
-    if (!d->secondary && d->uncounted == 3) return T(L"its ID turned up on another disk too, so its copies do not count");
+    if (!d->secondary && d->uncounted == 3)
+        return d->suspect == 3 ? T(L"it is an older copy of the drive, or lost what was copied last, so its copies do not count: check "
+                                   L"every copy on it first")
+                               : T(L"its ID turned up on another disk too, so its copies do not count: check every copy on it first");
     /* On the disk of a drive set up before it: a backup to it adds no copy
      * that counts for what that drive holds (critique 0.25.0, W5), unless
      * files wait that only this one can take now (fix check 0.26.0, W5). */

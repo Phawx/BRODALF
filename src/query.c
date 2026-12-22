@@ -792,7 +792,8 @@ static int64_t col_num(sqlite3_stmt *q, int col)
     " EXISTS(SELECT 1 FROM temp.maybe_wiped w WHERE w.media_id=m.id), 0,"                                         \
     " EXISTS(SELECT 1 FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why=4),"                                 \
     " (SELECT o.label FROM media o JOIN media_suspect ws WHERE " WIPED_PLACE_TAKEN "),"                              \
-    " (SELECT " WIPED_DISK_TAKEN " FROM media o JOIN media_suspect ws WHERE " WIPED_PLACE_TAKEN ")"                  \
+    " (SELECT " WIPED_DISK_TAKEN " FROM media o JOIN media_suspect ws WHERE " WIPED_PLACE_TAKEN "),"                 \
+    " COALESCE((SELECT ws.why FROM media_suspect ws WHERE ws.media_id=m.id AND ws.why<>4),0)"                      \
     " FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id LEFT JOIN media_hardware h ON h.media_id=m.id"
 
 /* A drive's totals over its copies. */
@@ -915,6 +916,7 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
         info.wiped = sqlite3_column_int(q, 55);
         info.wiped_place_of = sqlite3_column_type(q, 56) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 56);
         info.wiped_set_up_new = sqlite3_column_int(q, 57);
+        info.suspect = sqlite3_column_int(q, 58);
         /* A RAM disk keeps nothing past a restart (critique 0.23.0, U06):
          * told while its folder is there. */
         info.ram_disk = bd_on_ram_disk(info.last_root) == 1;

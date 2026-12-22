@@ -819,7 +819,8 @@ A drive whose own disk is found so, by its serial number, its partition
 table's ID, or its size with its volume's serial number, **looks wiped**:
 its copies stop counting, the window offers **Set it up again...**, and
 `need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
-the command (`need`, `at-risk` and `backup --plugged` end with 2). Where
+the command. It ends `need`, `at-risk` and `backup --plugged` with 2 only
+while a file is short of the copies you want. Where
 the disk does not say which it is, such as a folder nothing is mounted at,
 they only ask, and its copies count. A drive that turns up again with its
 BRODALF folder counts again, as it did before.
@@ -827,8 +828,7 @@ Nothing waits for a drive that looks wiped: a restore, `restore-plan`,
 `tree`, `search` and `versions` say which files were only on it instead of
 asking for it, and `preview` says that a backup copies its files again once
 it is set up. If its disk is set up as a new drive instead, the old drive's
-copies are gone for good; mark that one lost (`drive-lost`). While no file
-is short of the copies you want, it is not a problem to look at.
+copies are gone for good; mark that one lost (`drive-lost`).
 
 On Linux, as on Windows, a drive folder on the same file system as your
 files counts as the same disk (its file system UUID, read from

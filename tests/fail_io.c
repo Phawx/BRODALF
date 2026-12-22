@@ -23,6 +23,7 @@
  * SLOW_AT_OPEN=<path's part> sleeps SLOW_MS milliseconds (300 if not
  * given) at each opening of a path with that part, as a slow disk: so a
  * job's progress line is shown as each such file goes.
+ * CLOCK_AHEAD=<seconds> moves the PC's clock that far ahead (or behind).
  * Everything else is as usual. */
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -37,6 +38,8 @@
 #include <dirent.h>
 #include <stdio_ext.h>
 #include <sys/stat.h>
+#include <sys/time.h>
+#include <time.h>
 
 static int one_matches(const char *path, const char *want, size_t lw)
 {
@@ -326,6 +329,41 @@ int fclose(FILE *f)
     int late = late_full(f), rc = real(f);
     if (late) { errno = ENOSPC; return EOF; }
     return rc;
+}
+
+/* ---- CLOCK_AHEAD: the PC's clock is wrong -------------------------------- */
+
+static long ahead(void)
+{
+    const char *s = getenv("CLOCK_AHEAD");
+    return s ? atol(s) : 0;
+}
+
+int clock_gettime(clockid_t c, struct timespec *t)
+{
+    static int (*real)(clockid_t, struct timespec *);
+    if (!real) real = (int (*)(clockid_t, struct timespec *))dlsym(RTLD_NEXT, "clock_gettime");
+    int rc = real(c, t);
+    if (rc == 0 && c == CLOCK_REALTIME) t->tv_sec += ahead();
+    return rc;
+}
+
+int gettimeofday(struct timeval *restrict t, void *restrict z)
+{
+    static int (*real)(struct timeval *, void *);
+    if (!real) real = (int (*)(struct timeval *, void *))dlsym(RTLD_NEXT, "gettimeofday");
+    int rc = real(t, z);
+    if (rc == 0) t->tv_sec += ahead();
+    return rc;
+}
+
+time_t time(time_t *out)
+{
+    static time_t (*real)(time_t *);
+    if (!real) real = (time_t (*)(time_t *))dlsym(RTLD_NEXT, "time");
+    time_t t = real(NULL) + ahead();
+    if (out) *out = t;
+    return t;
 }
 
 /* ---- FAIL_RENAME: a file that will not be replaced ----------------------- */

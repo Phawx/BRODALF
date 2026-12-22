@@ -238,6 +238,41 @@ if want("g3"):
     if [d["drives"] for d in json.loads(o)] != [["One"]] * 1500:
         bad("g3: deleted --json: %s" % o[:500])
 
+# ---- g5: the PC's clock was wrong during a backup ----------------------------------------------------------
+if want("g5") and FAIL:
+    for tag, days in (("ahead", 3650), ("hour", 1 / 24), ("behind", 0)):
+        b, db, rs = setup("g5" + tag, copies=1)
+        r = rs["R"]
+        fill(r, 200)
+        clock = {"LD_PRELOAD": FAIL, "CLOCK_AHEAD": str(int(days * 86400))}
+        later = {} if days else {"LD_PRELOAD": FAIL, "CLOCK_AHEAD": "-86400"}
+        expect(0, "g5: back up", "backup", db, "One", "--scan")
+        write(os.path.join(r, "new.txt"), "new")
+        expect(0, "g5: back up with the clock wrong", "backup", db, "One", "--scan", env=clock)
+
+        def lock(first, last):
+            for i in range(first, last):
+                os.rename(os.path.join(r, "f%03d.txt" % i), os.path.join(r, "f%03d.txt.locked" % i))
+                write(os.path.join(r, "f%03d.txt.locked" % i), "encrypted %d" % i)
+        lock(0, 80)
+        expect(0, "g5 (%s): an attack is seen" % tag, "scan", db, env=later, any_="WARNING")
+        expect(5, "g5 (%s): and not backed up" % tag, "backup", db, "One", env=later)
+        expect(0, "g5 (%s): the user says it is theirs" % tag, "backup", db, "One", "--accept-changes", env=later)
+        expect(0, "g5 (%s): and it does not come again" % tag, "backup", db, "One", "--scan", env=later, no_any="WARNING")
+    # The deletions themselves found while the clock was ahead.
+    b, db, rs = setup("g5gone", copies=1)
+    r = rs["R"]
+    fill(r, 200)
+    clock = {"LD_PRELOAD": FAIL, "CLOCK_AHEAD": "8640000"}
+    expect(0, "g5: back up", "backup", db, "One", "--scan")
+    for i in range(80):
+        os.unlink(os.path.join(r, "f%03d.txt" % i))
+    expect(0, "g5: deletions, the clock ahead", "scan", db, env=clock, any_="WARNING")
+    expect(5, "g5: still held with the clock right", "backup", db, "One", "--scan")
+    expect(0, "g5: accepted", "backup", db, "One", "--accept-changes")
+    write(os.path.join(r, "f150.txt"), "an ordinary change")
+    expect(0, "g5: accepted for good", "backup", db, "One", "--scan", no_any="WARNING")
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

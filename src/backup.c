@@ -620,6 +620,16 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     return 0;
 }
 
+/* Deletions found while the PC's clock was ahead are dated then: they would
+ * count toward a mass change after every backup, and after the user said
+ * the change is theirs, until that day. They were found by by_ms. */
+static void gone_not_ahead(bd_catalog *cat, int64_t by_ms)
+{
+    char sql[128];
+    snprintf(sql, sizeof(sql), "UPDATE nodes SET gone_ms=%lld WHERE gone_ms>%lld", (long long)by_ms, (long long)bd_now_ms() + 1000);
+    bd_exec(cat, sql);
+}
+
 /* A running job's counts so far, for a catalog saved before it ends. */
 static void note_job_progress(bd_catalog *cat, int64_t job, const bd_backup_stats *st)
 {
@@ -3135,6 +3145,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                       stats[k].files_copied, stats[k].files_failed, stats[k].bytes_copied);
     /* The drives it went through to: the deletions found before it began
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
+    if (!source_id && !cancelled) gone_not_ahead(cat, began_ms);
     for (int k = 0; k < n && !source_id && !cancelled; k++) {
         sqlite3_stmt *u;
         if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
@@ -3310,7 +3321,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 
 /* SQL: since when deletions count toward a mass change for drive m: since
  * the last backup to it that went through began (media.through_ms), or the
- * user last accepted a change (bd_mass_change_accept). */
+ * user last accepted a change (bd_mass_change_accept). Neither is ahead of
+ * the clock at a scan (clock_was_ahead). */
 #define BD_SQL_THROUGH(m)                                                                               \
     "MAX(COALESCE(" m ".through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"              \
     " WHERE key='deletions_accepted_ms'),0))"
@@ -3474,7 +3486,9 @@ bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id)
 bd_status bd_mass_change_accept(bd_catalog *cat)
 {
     char now[32];
-    snprintf(now, sizeof(now), "%lld", (long long)bd_now_ms());
+    int64_t at = bd_now_ms();
+    gone_not_ahead(cat, at);
+    snprintf(now, sizeof(now), "%lld", (long long)at);
     /* The deletions known now are part of it, for every drive (critique
      * 0.26.0, 11). */
     if (bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL;"

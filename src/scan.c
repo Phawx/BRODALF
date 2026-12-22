@@ -6251,6 +6251,24 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     bd_refresh_uncounted(cat);
 }
 
+/* Since when deletions count toward a mass change (BD_SQL_THROUGH) can lie
+ * ahead, when the PC's clock was ahead during a backup: until then no
+ * deletion would count, and half of what ransomware does would go unseen.
+ * What a scan finds gone is new since, so it is moved to just before now. */
+static void clock_was_ahead(bd_catalog *cat)
+{
+    static const char *const sql[] = {
+        "UPDATE media SET through_ms=?1-2 WHERE through_ms>?1",
+        "UPDATE settings SET value=CAST(?1-2 AS TEXT) WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1"};
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *u;
+        if (sqlite3_prepare_v2(cat->db, sql[i], -1, &u, NULL) != SQLITE_OK) continue;
+        sqlite3_bind_int64(u, 1, bd_now_ms());
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
+}
+
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_scan_stats local;
@@ -6309,6 +6327,7 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
     bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
                  " DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
+    clock_was_ahead(cat);
     if (!only_in_use)
         bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
                      " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");

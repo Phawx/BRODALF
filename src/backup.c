@@ -598,6 +598,10 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     }
     if (rc == -2) *werr = errno;
     if (rc == -3) rc = 1;
+    /* The last bytes wait in the buffer: written here, where a full disk is
+     * seen. Setting the times would write them and lose the error. */
+    errno = 0;
+    if (rc == 0 && fflush(out) != 0) { rc = -2; *werr = errno; }
     /* The original's modified and created times; a file that cannot take
      * them is still restored. */
     /* A time on or before 1970-01-01 (0 or less) is a time too (critique
@@ -1720,10 +1724,16 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
     /* After the last write. The copy's own time on the drive is recorded
      * after the rename (record_copy), so the quick check compares like with
      * like whether this worked or not. */
-    if (rc == 0 && !failed) bd_set_mtime(p->out, it->node_mtime);
+    /* The last bytes wait in the buffer: written here, where a full drive
+     * is seen. Setting the time would write them and lose the error. */
+    int close_err = 0, closed = 1;
+    if (rc == 0 && !failed) {
+        errno = 0;
+        if (fflush(p->out) != 0) { closed = 0; close_err = errno; }
+        else bd_set_mtime(p->out, it->node_mtime);
+    }
     errno = 0;
-    int closed = fclose(p->out) == 0;
-    int close_err = closed ? 0 : errno;
+    if (fclose(p->out) != 0 && closed) { closed = 0; close_err = errno; }
     p->out = NULL;
     int keep = 0;
     if (rc == -4) {

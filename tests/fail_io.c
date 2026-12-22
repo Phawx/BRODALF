@@ -14,7 +14,10 @@
  * FULL_DIR=<folder> with FULL_BYTES=N makes that folder a disk of N
  * bytes: a write (write, pwrite, fwrite) to a file in it that would grow
  * what the folder holds past N fails with ENOSPC, as on a disk with that
- * little room; opening and making files still works. FAIL_RENAME=<path's
+ * little room; opening and making files still works. With FULL_LATE=1 the
+ * bytes are taken into the stream's buffer and refused only as it is
+ * flushed (fflush, fclose), which drops them, as the C library does.
+ * FAIL_RENAME=<path's
  * part> fails a rename onto a name with that part in it with FAIL_ERRNO
  * (EPERM by default), as onto a file locked against changes (chattr +i).
  * SLOW_AT_OPEN=<path's part> sleeps SLOW_MS milliseconds (300 if not
@@ -32,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
+#include <stdio_ext.h>
 #include <sys/stat.h>
 
 static int one_matches(const char *path, const char *want, size_t lw)
@@ -291,11 +295,37 @@ size_t fwrite(const void *buf, size_t size, size_t count, FILE *f)
 {
     static size_t (*real)(const void *, size_t, size_t, FILE *);
     if (!real) real = (size_t (*)(const void *, size_t, size_t, FILE *))dlsym(RTLD_NEXT, "fwrite");
-    if (getenv("FULL_DIR") && size && count) {
+    if (getenv("FULL_DIR") && !getenv("FULL_LATE") && size && count) {
         off_t at = ftello(f);
         if (at >= 0 && no_room(fileno(f), (long long)at + (long long)(size * count))) return 0;
     }
     return real(buf, size, count, f);
+}
+
+static int late_full(FILE *f)
+{
+    if (!f || !getenv("FULL_DIR") || !getenv("FULL_LATE") || !__fpending(f)) return 0;
+    off_t at = ftello(f);
+    if (at < 0 || !no_room(fileno(f), (long long)at)) return 0;
+    __fpurge(f);
+    return 1;
+}
+
+int fflush(FILE *f)
+{
+    static int (*real)(FILE *);
+    if (!real) real = (int (*)(FILE *))dlsym(RTLD_NEXT, "fflush");
+    if (late_full(f)) { errno = ENOSPC; return EOF; }
+    return real(f);
+}
+
+int fclose(FILE *f)
+{
+    static int (*real)(FILE *);
+    if (!real) real = (int (*)(FILE *))dlsym(RTLD_NEXT, "fclose");
+    int late = late_full(f), rc = real(f);
+    if (late) { errno = ENOSPC; return EOF; }
+    return rc;
 }
 
 /* ---- FAIL_RENAME: a file that will not be replaced ----------------------- */

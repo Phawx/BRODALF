@@ -3252,6 +3252,9 @@ static bd_status check_copies(bd_catalog *cat, int64_t media_id, int mode, int64
         }
         sqlite3_finalize(t);
     }
+    /* Nothing due: nothing is read, so no check is recorded that found
+     * nothing wrong (critique 0.26.0, 33). */
+    if (!total_files && mode != CHECK_EVERY) goto done;
     const char *what = mode == CHECK_EVERY ? "check" : "read-back";
     bd_progress_begin(cat, mode == CHECK_EVERY ? "check" : "verify", total_files, total_bytes);
     int64_t job = bd_job_start(cat, mode == CHECK_EVERY ? "check" : "read back", media_id);

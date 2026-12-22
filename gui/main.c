@@ -6660,6 +6660,19 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(cs.skipped, L" %lld encrypted copy needs the passphrase to check.", L" %lld encrypted copies need the passphrase to check."),
                 (long long)cs.skipped);
         j->n_problems = j->n_tell = cs.bad + cs.missing;
+        if (!j->just_written && s == BD_OK) {
+            /* Found by an earlier check, not read again now (critique 0.26.0, 33). */
+            bd_media_status ms;
+            memset(&ms, 0, sizeof(ms));
+            bd_media_status_get(g_cat, j->media_id, &ms);
+            int64_t before = ms.copies_bad - ms.copies_wiped - cs.bad - cs.missing;
+            if (before > 0) {
+                say(j, TN(before, L" %lld copy found damaged or missing by an earlier check was not read again now.",
+                          L" %lld copies found damaged or missing by an earlier check were not read again now."),
+                    (long long)before);
+                j->n_problems += before;
+            }
+        }
         break;
     }
     case JOB_CHECK: {

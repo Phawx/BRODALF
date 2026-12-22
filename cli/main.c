@@ -11698,6 +11698,14 @@ static int run(int argc, char **argv)
             }
             if (s != BD_OK) return fail(cat, s, "check failed");
             if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so what the check found was not kept");
+            /* Found damaged or missing before, and not read again now
+             * (critique 0.26.0, 33). */
+            bd_media_status ms;
+            memset(&ms, 0, sizeof(ms));
+            bd_media_status_get(cat, media_id, &ms);
+            int64_t standing = ms.copies_bad - ms.copies_wiped - cs.missing - cs.bad;
+            if (standing < 0) standing = 0;
+            if (standing) problems = 1;
             if (g_json) {
                 J_OBJ(NULL);
                 j_int("copies", cs.copies);
@@ -11709,6 +11717,7 @@ static int run(int argc, char **argv)
                 if (!verify) j_int("leftovers", cs.leftovers);
                 if (!verify) j_int("leftover_bytes", cs.leftover_bytes);
                 j_int("not_checked", cs.skipped);
+                if (verify) j_int("damaged_or_missing_before", standing);
                 J_END();
             } else {
                 /* Each copy once: read back ok, damaged, missing or not
@@ -11720,6 +11729,15 @@ static int run(int argc, char **argv)
                 if (cs.skipped)
                     printf("%s not checked (passphrase needed): give it with BRODALF_PASSPHRASE, or run this in a "
                            "terminal\n", count_of(cs.skipped, "encrypted copy", "encrypted copies"));
+                if (verify && !cs.copies && unread)
+                    puts("nothing to read: no copy on it was written since the last read-back, so no check is recorded");
+                else if (verify && !cs.copies)
+                    printf("nothing was due: every copy was read back in the last %d days (--days 0 reads each one), so no\n"
+                           "check is recorded\n", days);
+                if (standing)
+                    printf(CATF("%s found damaged or missing by an earlier check, and not read again now: check reads every\n"
+                                "copy (brodalf-cli check <database> %s)\n"),
+                           count_of(standing, "copy was", "copies were"), sh_word(label_of(cat, media_id)));
                 /* Read back ok, but marked lost or broken: its copies still
                  * do not count (full pass 0.23.0, U123). */
                 lost_ctx lc = {media_id, 0, 0, 0};
@@ -11730,9 +11748,6 @@ static int run(int argc, char **argv)
                            label_of(cat, media_id), label_of(cat, media_id));
                 /* Only the files as they are now are backed up: a copy of an
                  * older version is never written again (U30). */
-                bd_media_status ms;
-                memset(&ms, 0, sizeof(ms));
-                bd_media_status_get(cat, media_id, &ms);
                 int64_t found = cs.missing + cs.bad, old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
                 if (cur)
                     printf("%s no longer count%s; the next backup to this drive writes %s again, if there is room on it\n",

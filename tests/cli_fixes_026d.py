@@ -602,6 +602,27 @@ if want("32"):
             bad("32: what did fit: %r" % sorted(tree_of(out)))
 
 
+# ---- 33: a read-back with nothing due is no check, and known damage still counts --------
+if want("33"):
+    b, r, db, ds = setup("v33", ("Usb",), n=4)
+    expect(0, "33: back up", "backup", db, "Usb", "--scan")
+    expect(0, "33: check", "check", db, "Usb")
+    c = [os.path.join(d, f) for d, _, fs in os.walk(ds["Usb"]) for f in fs if f == "f001.txt"][0]
+    with open(c, "r+b") as f:
+        f.write(b"ZZZ")
+    expect(2, "33: check finds it", "check", db, "Usb")
+    before_ = [l for l in run("status", db)[1].splitlines() if "last check" in l]
+    o, e = expect(2, "33: verify", "verify", db, "Usb", out=["nothing was due", "1 copy was found damaged or missing by an earlier"])
+    if [l for l in run("status", db)[1].splitlines() if "last check" in l] != before_:
+        bad("33: status shows the read-back that read nothing as a check")
+    j = json_of(run("verify", db, "Usb", "--json")[1]) or {}
+    if j.get("damaged_or_missing_before") != 1:
+        bad("33: --json %r" % j)
+    expect(0, "33: written again", "backup", db, "Usb")
+    expect(0, "33: read back", "verify", db, "Usb", "--unread")
+    expect(0, "33: nothing due, nothing damaged", "verify", db, "Usb")
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

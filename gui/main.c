@@ -1012,28 +1012,46 @@ static void fit_right_button(HWND dlg, int btn, int label, const wchar_t *const 
 typedef struct {
     int pos, view, full;    /* scrolled by; how much of the body shows; its height */
     int full_w, full_h;     /* the client's size without scrolling */
-    int dpi;                /* what all of these are for */
+    SIZE unit;              /* the font's size, which all of these are for */
     int n;
     struct { HWND h; RECT r; } c[160]; /* the body's controls, as placed when not scrolled */
 } dlg_scroll;
 static int metric(int index);
-static int window_dpi(HWND h);
 static int g_dark;
 #define DLG_SCROLL_PROP L"BrodalfScroll"
 #define DLG_FIT_PROP L"BrodalfFit"
 
 static dlg_scroll *dlg_scroll_of(HWND dlg) { return (dlg_scroll *)GetPropW(dlg, DLG_SCROLL_PROP); }
 
+/* The size of its letters, by which Windows resizes a dialog and all in it
+ * when the scaling changes: not quite as much as the scaling does. */
+static SIZE dlg_unit(HWND dlg)
+{
+    SIZE z = {1, 1};
+    HDC dc = GetDC(dlg);
+    HFONT f = (HFONT)SendMessageW(dlg, WM_GETFONT, 0, 0);
+    HGDIOBJ old = SelectObject(dc, f ? (HGDIOBJ)f : GetStockObject(DEFAULT_GUI_FONT));
+    GetTextExtentPoint32W(dc, L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz", 52, &z);
+    SelectObject(dc, old);
+    ReleaseDC(dlg, dc);
+    z.cx = max(1, (z.cx / 26 + 1) / 2);
+    z.cy = max(1, (int)z.cy);
+    return z;
+}
+
 /* Put the body where it is scrolled to. A control that reaches over the
- * buttons' row is cut off there. */
+ * buttons' row is cut off there, and one all under it is put below the
+ * window (a region that shows nothing of it does not hide it). */
 static void dlg_scroll_place(HWND dlg, dlg_scroll *s)
 {
+    RECT cl;
+    GetClientRect(dlg, &cl);
     for (int i = 0; i < s->n; i++) {
         RECT r = s->c[i].r;
         int w = r.right - r.left, h = r.bottom - r.top, y = r.top - s->pos, seen = s->view - y;
+        if (seen <= 0) y += max(0, (int)cl.bottom - s->view);
         SetWindowPos(s->c[i].h, NULL, r.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW | SWP_NOCOPYBITS);
-        /* All of it hidden: a region beside it, as an empty one hides nothing. */
-        SetWindowRgn(s->c[i].h, seen >= h ? NULL : seen > 0 ? CreateRectRgn(0, 0, w, seen) : CreateRectRgn(-2, -2, -1, -1), FALSE);
+        SetWindowRgn(s->c[i].h, seen >= h || seen <= 0 ? NULL : CreateRectRgn(0, 0, w, seen), FALSE);
     }
     SCROLLINFO si;
     memset(&si, 0, sizeof(si));
@@ -1091,15 +1109,15 @@ static void dialog_unscroll(HWND dlg)
 {
     dlg_scroll *s = dlg_scroll_of(dlg);
     if (!s) return;
-    int dpi = window_dpi(dlg);
-    if (dpi != s->dpi) {
+    SIZE now = dlg_unit(dlg), was = s->unit;
+    if (now.cx != was.cx || now.cy != was.cy) {
         /* Windows has resized the dialog and all in it as they were. */
-        s->full = MulDiv(s->full, dpi, s->dpi);
-        s->full_w = MulDiv(s->full_w, dpi, s->dpi);
-        s->full_h = MulDiv(s->full_h, dpi, s->dpi);
+        s->full = MulDiv(s->full, now.cy, was.cy);
+        s->full_w = MulDiv(s->full_w, now.cx, was.cx);
+        s->full_h = MulDiv(s->full_h, now.cy, was.cy);
         for (int i = 0; i < s->n; i++) {
             RECT *r = &s->c[i].r;
-            SetRect(r, MulDiv(r->left, dpi, s->dpi), MulDiv(r->top, dpi, s->dpi), MulDiv(r->right, dpi, s->dpi), MulDiv(r->bottom, dpi, s->dpi));
+            SetRect(r, MulDiv(r->left, now.cx, was.cx), MulDiv(r->top, now.cy, was.cy), MulDiv(r->right, now.cx, was.cx), MulDiv(r->bottom, now.cy, was.cy));
         }
     }
     s->pos = 0;
@@ -1254,7 +1272,7 @@ static void dialog_lower(HWND dlg, int h, int max_w)
         s->c[s->n++].r = c[i].r;
         body = max(body, (int)c[i].r.bottom);
     }
-    s->dpi = window_dpi(dlg);
+    s->unit = dlg_unit(dlg);
     s->full_w = cl.right;
     s->full_h = cl.bottom;
     s->full = row_top != INT_MAX ? (body + row_top) / 2 : cl.bottom;
@@ -30845,6 +30863,12 @@ static int link_w(HDC dc, const wchar_t *t) { return text_w(dc, g_font, t) + S(8
 static void header_links(void)
 {
     if (!g_goal_btn) return;
+    /* First: a button paints at once when it is enabled, so it must not yet
+     * be where the window still shows something else. */
+    if (IsWindowEnabled(g_goal_btn) != !g_busy) {
+        EnableWindow(g_goal_btn, !g_busy);
+        EnableWindow(g_add_drive_btn, !g_busy);
+    }
     int goal_on = g_cat && !IsRectEmpty(&g_hd_goal), add_on = 0;
     if (goal_on) {
         wchar_t goal[300], t[200];
@@ -30863,10 +30887,6 @@ static void header_links(void)
     }
     put_shown(g_goal_btn, goal_on);
     put_shown(g_add_drive_btn, add_on);
-    if (IsWindowEnabled(g_goal_btn) != !g_busy) {
-        EnableWindow(g_goal_btn, !g_busy);
-        EnableWindow(g_add_drive_btn, !g_busy);
-    }
 }
 
 static void header_layout(void)

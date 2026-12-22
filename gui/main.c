@@ -18752,10 +18752,11 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     media_one o[3];
     wchar_t name[3][600], text[3][1400], *w = widen(root8);
     TASKDIALOG_BUTTON b[4];
-    int nb = 0, def = 4209;
+    int nb = 0, def = 4209, counting = 0;
     for (int i = 0; i < n; i++) {
         media_get(ids[i], 1, &o[i]);
         if (!o[i].found) continue;
+        if (o[i].info.uncounted != 5) counting = 1;
         /* The drive last seen at this very folder, or with this disk's
          * own model, serial number and size, is most likely the one. */
         if (def == 4209 && (ids[i] == hw_id || (o[i].last_root[0] && same_root8(o[i].last_root, root8)))) def = 4206 + i;
@@ -18777,7 +18778,9 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
     }
     if (nb == 0) { free(w); return 0; }
     b[nb].nButtonID = 4209;
-    b[nb].pszButtonText = T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.");
+    /* Found wiped, their copies do not count any more (fix check 0.26.0, 20). */
+    b[nb].pszButtonText = counting ? T(L"No, set it up as a new drive\nThe drives above keep counting their copies until you mark one lost.")
+                                   : T(L"No, set it up as a new drive");
     nb++;
     size_t cap;
     wchar_t *content = question_buf(&cap, w);
@@ -18785,7 +18788,11 @@ static int64_t offer_maybe_erased(const char *root8, const char *label8)
         free(w);
         return -1;
     }
-    swprintf(content, cap, T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
+    swprintf(content, cap,
+             !counting ? T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
+                           L"BRODALF recorded on it are gone and no longer count. Choose it, and BRODALF puts its folder back and "
+                           L"backs up to it again. Nothing else on the disk is touched.")
+                       : T(L"The disk at %ls has no BRODALF folder. If it is one of these drives, reformatted or erased, the copies "
                               L"BRODALF recorded on it are gone, but they still count toward the copies you want until it is set up "
                               L"again as that drive. Choose it, and BRODALF puts its folder back and backs up to it again. Nothing else "
                               L"on the disk is touched."),

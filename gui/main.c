@@ -8210,30 +8210,48 @@ static int layout_held(void)
     return g_layout_hold != 0;
 }
 
-/* Paints a window and all in it off the screen, and shows it in one go:
- * painted one after the other, its controls showed the old and the new
- * places side by side for a moment. 0 when Windows cannot. */
-static int paint_at_once(HWND root)
+/* While the controls paint at their new places, one after the other, the
+ * window as it was lies over it: else old and new places show side by side
+ * for a moment. It is a picture only: clicks and the focus pass it by. */
+static HWND curtain_down(HWND root)
 {
+    static HWND curtain;
     RECT rc;
+    POINT at = {0, 0}, from = {0, 0};
     GetClientRect(root, &rc);
-    if (rc.right <= 0 || rc.bottom <= 0) return 0;
-    HDC dc = GetDCEx(root, NULL, DCX_CACHE); /* over its controls as well */
+    if (!g_main || !IsWindowVisible(root) || IsIconic(g_main) || rc.right <= 0 || rc.bottom <= 0) return NULL;
+    if (!curtain || !IsWindow(curtain))
+        curtain = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"Static", NULL,
+                                  WS_POPUP | WS_DISABLED, 0, 0, 1, 1, g_main, NULL, g_inst, NULL);
+    if (!curtain) return NULL;
+    ClientToScreen(root, &at);
+    HDC dc = GetDCEx(root, NULL, DCX_CACHE); /* its controls as well */
     HDC mem = dc ? CreateCompatibleDC(dc) : NULL;
     HBITMAP bmp = mem ? CreateCompatibleBitmap(dc, rc.right, rc.bottom) : NULL;
     int ok = 0;
     if (bmp) {
+        SIZE z = {rc.right, rc.bottom};
         HGDIOBJ old = SelectObject(mem, bmp);
-        int caret = HideCaret(NULL);
-        ok = PrintWindow(root, mem, PW_CLIENTONLY) && BitBlt(dc, 0, 0, rc.right, rc.bottom, mem, 0, 0, SRCCOPY);
-        if (ok) RedrawWindow(root, NULL, NULL, RDW_VALIDATE | RDW_NOERASE | RDW_NOFRAME | RDW_ALLCHILDREN);
-        if (caret) ShowCaret(NULL);
+        ok = BitBlt(mem, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY) &&
+             UpdateLayeredWindow(curtain, NULL, &at, &z, mem, &from, 0, NULL, ULW_OPAQUE);
         SelectObject(mem, old);
         DeleteObject(bmp);
     }
     if (mem) DeleteDC(mem);
     if (dc) ReleaseDC(root, dc);
-    return ok;
+    if (!ok) return NULL;
+    /* Just above the window, so under its dialogs. */
+    HWND above = GetWindow(g_main, GW_HWNDPREV);
+    SetWindowPos(curtain, above ? above : HWND_TOP, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    return curtain;
+}
+
+static void curtain_up(HWND curtain)
+{
+    if (!curtain) return;
+    GdiFlush();
+    ShowWindow(curtain, SW_HIDE);
 }
 
 static void place_end(void)
@@ -8243,8 +8261,17 @@ static void place_end(void)
     for (HWND c = GetWindow(g_place_root, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
         RedrawWindow(c, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
     /* Now, not when the messages allow it; but not a list half filled. */
-    if (!g_filling && !g_files_filling && is_shown(g_detail) && IsWindowVisible(g_place_root) && !paint_at_once(g_place_root))
-        RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    if (g_filling || g_files_filling || !is_shown(g_detail)) return;
+    /* No curtain while the window itself is resized: it was another size. */
+    static SIZE was;
+    RECT rc;
+    GetClientRect(g_main, &rc);
+    int same = rc.right == was.cx && rc.bottom == was.cy;
+    was.cx = rc.right;
+    was.cy = rc.bottom;
+    HWND curtain = same ? curtain_down(g_place_root) : NULL;
+    RedrawWindow(g_place_root, NULL, NULL, RDW_UPDATENOW | RDW_ALLCHILDREN);
+    curtain_up(curtain);
 }
 
 static HWND focus_now(void)

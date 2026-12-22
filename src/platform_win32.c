@@ -2228,6 +2228,12 @@ int bd_disk_space(const char *path, int64_t *total_bytes, int64_t *free_bytes)
     return 0;
 }
 
+int bd_fs_folders_take_room(const char *dir)
+{
+    (void)dir;
+    return 1;
+}
+
 int64_t bd_fs_cluster_bytes(const char *path)
 {
     wchar_t *w = unprefix_unc(to_wide(path)), vol[MAX_PATH + 8];

@@ -1,0 +1,144 @@
+$ bench C:\t20 
+fs NTFS flags 03e72eff remote 0
+round 0 listing only, 1 thread(s): 20000 files 0.008 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 20000 files 0.003 s bad 0 (00000000)
+round 0 listing only, 8 thread(s): 20000 files 0.003 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 20000 files 0.096 s bad 0 (00000000)
+round 0 by name, 4 thread(s): 20000 files 0.050 s bad 0 (00000000)
+round 0 by name, 8 thread(s): 20000 files 0.052 s bad 0 (00000000)
+round 0 by handle, 1 thread(s): 20000 files 0.297 s bad 0 (00000000)
+round 0 by handle, 4 thread(s): 20000 files 0.090 s bad 0 (00000000)
+round 0 by handle, 8 thread(s): 20000 files 0.092 s bad 0 (00000000)
+round 0 full attrs, 1 thread(s): 20000 files 0.193 s bad 0 (00000000)
+round 0 full attrs, 4 thread(s): 20000 files 0.079 s bad 0 (00000000)
+round 0 full attrs, 8 thread(s): 20000 files 0.073 s bad 0 (00000000)
+round 1 listing only, 1 thread(s): 20000 files 0.007 s bad 0 (00000000)
+round 1 listing only, 4 thread(s): 20000 files 0.003 s bad 0 (00000000)
+round 1 listing only, 8 thread(s): 20000 files 0.003 s bad 0 (00000000)
+round 1 by name, 1 thread(s): 20000 files 0.098 s bad 0 (00000000)
+round 1 by name, 4 thread(s): 20000 files 0.051 s bad 0 (00000000)
+round 1 by name, 8 thread(s): 20000 files 0.054 s bad 0 (00000000)
+round 1 by handle, 1 thread(s): 20000 files 0.239 s bad 0 (00000000)
+round 1 by handle, 4 thread(s): 20000 files 0.092 s bad 0 (00000000)
+round 1 by handle, 8 thread(s): 20000 files 0.089 s bad 0 (00000000)
+round 1 full attrs, 1 thread(s): 20000 files 0.194 s bad 0 (00000000)
+round 1 full attrs, 4 thread(s): 20000 files 0.074 s bad 0 (00000000)
+round 1 full attrs, 8 thread(s): 20000 files 0.073 s bad 0 (00000000)
+
+$ bench \\localhost\c$\t20 
+fs NTFS flags 00c700fe remote 1
+round 0 listing only, 1 thread(s): 20000 files 0.077 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 20000 files 0.027 s bad 0 (00000000)
+round 0 listing only, 8 thread(s): 20000 files 0.021 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 20000 files 1.813 s bad 20000 (c00000bb)
+round 0 by name, 4 thread(s): 20000 files 0.820 s bad 20000 (c00000bb)
+round 0 by name, 8 thread(s): 20000 files 0.687 s bad 20000 (c00000bb)
+round 0 by handle, 1 thread(s): 20000 files 2.930 s bad 0 (c00000bb)
+round 0 by handle, 4 thread(s): 20000 files 1.377 s bad 0 (c00000bb)
+round 0 by handle, 8 thread(s): 20000 files 1.078 s bad 0 (c00000bb)
+round 0 full attrs, 1 thread(s): 20000 files 2.321 s bad 0 (c00000bb)
+round 0 full attrs, 4 thread(s): 20000 files 1.062 s bad 0 (c00000bb)
+round 0 full attrs, 8 thread(s): 20000 files 0.849 s bad 0 (c00000bb)
+round 1 listing only, 1 thread(s): 20000 files 0.058 s bad 0 (c00000bb)
+round 1 listing only, 4 thread(s): 20000 files 0.037 s bad 0 (c00000bb)
+round 1 listing only, 8 thread(s): 20000 files 0.021 s bad 0 (c00000bb)
+round 1 by name, 1 thread(s): 20000 files 1.877 s bad 20000 (c00000bb)
+round 1 by name, 4 thread(s): 20000 files 0.815 s bad 20000 (c00000bb)
+round 1 by name, 8 thread(s): 20000 files 0.703 s bad 20000 (c00000bb)
+round 1 by handle, 1 thread(s): 20000 files 3.044 s bad 0 (c00000bb)
+round 1 by handle, 4 thread(s): 20000 files 1.357 s bad 0 (c00000bb)
+round 1 by handle, 8 thread(s): 20000 files 1.027 s bad 0 (c00000bb)
+round 1 full attrs, 1 thread(s): 20000 files 2.382 s bad 0 (c00000bb)
+round 1 full attrs, 4 thread(s): 20000 files 1.091 s bad 0 (c00000bb)
+round 1 full attrs, 8 thread(s): 20000 files 0.841 s bad 0 (c00000bb)
+
+$ bench C:\s show 
+fs NTFS flags 03e72eff remote 0
+   mode 1 a.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 2 tag 0
+   mode 1 hard.txt: st 00000000 listing size 3 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 2 tag 0
+   mode 1 open.log: st 00000000 listing size 0 mtime 134424505631575206 | file size 5010 mtime 134424505641605954 ctime 134424505641605954 links 1 tag 0
+   mode 2 a.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 2 tag 0
+   mode 2 hard.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 2 tag 0
+   mode 2 open.log: st 00000000 listing size 0 mtime 134424505631575206 | file size 5010 mtime 134424505641605954 ctime 134424505641605954 links 1 tag 0
+   mode 3 a.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 3 hard.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 3 open.log: st 00000000 listing size 5010 mtime 134424505641605954 | file size 5010 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+
+$ bench \\localhost\c$\s show 
+fs NTFS flags 00c700fe remote 1
+   mode 1 a.txt: st c00000bb listing size 7 mtime 134424505641605954 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 1 hard.txt: st c00000bb listing size 7 mtime 134424505641605954 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 1 open.log: st c00000bb listing size 5010 mtime 134424505641605954 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 2 a.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 2 hard.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 2 open.log: st 00000000 listing size 5010 mtime 134424505641605954 | file size 5010 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 3 a.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 3 hard.txt: st 00000000 listing size 7 mtime 134424505641605954 | file size 7 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+   mode 3 open.log: st 00000000 listing size 5010 mtime 134424505641605954 | file size 5010 mtime 134424505641605954 ctime 134424505641605954 links 0 tag 0
+
+$ bench Z:\s show 
+fs exFAT flags 00020206 remote 0
+   mode 1 open.log: st c000000d listing size 10 mtime 134424505662800000 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 2 open.log: st 00000000 listing size 10 mtime 134424505662800000 | file size 5010 mtime 134424505662800000 ctime 0 links 0 tag 0
+   mode 3 open.log: st 00000000 listing size 10 mtime 134424505662800000 | file size 5010 mtime 134424505662800000 ctime 119600064000000000 links 0 tag 0
+
+$ bench Z:\t 
+fs exFAT flags 00020206 remote 0
+round 0 listing only, 1 thread(s): 10000 files 0.006 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 10000 files 0.002 s bad 0 (00000000)
+round 0 listing only, 8 thread(s): 10000 files 0.002 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 10000 files 0.079 s bad 10000 (c000000d)
+round 0 by name, 4 thread(s): 10000 files 0.199 s bad 10000 (c000000d)
+round 0 by name, 8 thread(s): 10000 files 0.432 s bad 10000 (c000000d)
+round 0 by handle, 1 thread(s): 10000 files 17.455 s bad 0 (c000000d)
+round 0 by handle, 4 thread(s): 10000 files 0.206 s bad 0 (c000000d)
+round 0 by handle, 8 thread(s): 10000 files 0.891 s bad 0 (c000000d)
+round 0 full attrs, 1 thread(s): 10000 files 0.367 s bad 0 (c000000d)
+round 0 full attrs, 4 thread(s): 10000 files 0.204 s bad 0 (c000000d)
+round 0 full attrs, 8 thread(s): 10000 files 0.197 s bad 0 (c000000d)
+round 1 listing only, 1 thread(s): 10000 files 0.006 s bad 0 (c000000d)
+round 1 listing only, 4 thread(s): 10000 files 0.002 s bad 0 (c000000d)
+round 1 listing only, 8 thread(s): 10000 files 0.003 s bad 0 (c000000d)
+round 1 by name, 1 thread(s): 10000 files 0.079 s bad 10000 (c000000d)
+round 1 by name, 4 thread(s): 10000 files 0.208 s bad 10000 (c000000d)
+round 1 by name, 8 thread(s): 10000 files 0.203 s bad 10000 (c000000d)
+round 1 by handle, 1 thread(s): 10000 files 0.089 s bad 0 (c000000d)
+round 1 by handle, 4 thread(s): 10000 files 0.204 s bad 0 (c000000d)
+round 1 by handle, 8 thread(s): 10000 files 0.200 s bad 0 (c000000d)
+round 1 full attrs, 1 thread(s): 10000 files 0.070 s bad 0 (c000000d)
+round 1 full attrs, 4 thread(s): 10000 files 0.202 s bad 0 (c000000d)
+round 1 full attrs, 8 thread(s): 10000 files 0.198 s bad 0 (c000000d)
+
+$ bench Y:\s show 
+fs FAT32 flags 00020206 remote 0
+   mode 1 open.log: st c000000d listing size 10 mtime 134424505980000000 | file size 0 mtime 0 ctime 0 links 0 tag 0
+   mode 2 open.log: st 00000000 listing size 10 mtime 134424505980000000 | file size 5010 mtime 134424505980000000 ctime 0 links 0 tag 0
+   mode 3 open.log: st 00000000 listing size 10 mtime 134424505980000000 | file size 5010 mtime 134424505980000000 ctime 119600064000000000 links 0 tag 0
+
+$ bench Y:\t 
+fs FAT32 flags 00020206 remote 0
+round 0 listing only, 1 thread(s): 10000 files 0.002 s bad 0 (00000000)
+round 0 listing only, 4 thread(s): 10000 files 0.002 s bad 0 (00000000)
+round 0 listing only, 8 thread(s): 10000 files 0.002 s bad 0 (00000000)
+round 0 by name, 1 thread(s): 10000 files 0.071 s bad 10000 (c000000d)
+round 0 by name, 4 thread(s): 10000 files 0.204 s bad 10000 (c000000d)
+round 0 by name, 8 thread(s): 10000 files 0.208 s bad 10000 (c000000d)
+round 0 by handle, 1 thread(s): 10000 files 0.088 s bad 0 (c000000d)
+round 0 by handle, 4 thread(s): 10000 files 0.214 s bad 0 (c000000d)
+round 0 by handle, 8 thread(s): 10000 files 0.201 s bad 0 (c000000d)
+round 0 full attrs, 1 thread(s): 10000 files 0.066 s bad 0 (c000000d)
+round 0 full attrs, 4 thread(s): 10000 files 0.201 s bad 0 (c000000d)
+round 0 full attrs, 8 thread(s): 10000 files 0.201 s bad 0 (c000000d)
+round 1 listing only, 1 thread(s): 10000 files 0.002 s bad 0 (c000000d)
+round 1 listing only, 4 thread(s): 10000 files 0.002 s bad 0 (c000000d)
+round 1 listing only, 8 thread(s): 10000 files 0.002 s bad 0 (c000000d)
+round 1 by name, 1 thread(s): 10000 files 0.072 s bad 10000 (c000000d)
+round 1 by name, 4 thread(s): 10000 files 0.206 s bad 10000 (c000000d)
+round 1 by name, 8 thread(s): 10000 files 0.204 s bad 10000 (c000000d)
+round 1 by handle, 1 thread(s): 10000 files 0.086 s bad 0 (c000000d)
+round 1 by handle, 4 thread(s): 10000 files 0.206 s bad 0 (c000000d)
+round 1 by handle, 8 thread(s): 10000 files 0.201 s bad 0 (c000000d)
+round 1 full attrs, 1 thread(s): 10000 files 0.065 s bad 0 (c000000d)
+round 1 full attrs, 4 thread(s): 10000 files 0.198 s bad 0 (c000000d)
+round 1 full attrs, 8 thread(s): 10000 files 0.192 s bad 0 (c000000d)
+

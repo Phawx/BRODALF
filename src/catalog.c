@@ -2620,6 +2620,33 @@ static int pick_foreign(bd_catalog *base, const bd_copy_try *c)
     return foreign;
 }
 
+int bd_catalog_copy_foreign(bd_catalog *cat, int64_t revision, int64_t file_ms)
+{
+    bd_copy_try c;
+    memset(&c, 0, sizeof(c));
+    c.revision = revision;
+    c.file_ms = file_ms;
+    return pick_foreign(cat, &c);
+}
+
+int bd_catalog_copy_block(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *sealed)
+{
+    int has = 0, enc = pick_header(path, recovery, block, &has);
+    if (sealed) *sealed = enc == 1;
+    if (enc != 0) return enc < 0 ? -1 : has;
+    bd_catalog *tmp = calloc(1, sizeof(*tmp));
+    if (!tmp) return -1;
+    bd_image image;
+    if (copy_image_open(tmp, path, &tmp->db, &image) != BD_OK) has = -1;
+    else {
+        has = (recovery ? bd_catalog_recovery_block(tmp, block) : bd_catalog_key_block(tmp, block)) == 0;
+        sqlite3_close(tmp->db);
+        image_free(&image);
+    }
+    free(tmp);
+    return has;
+}
+
 static pick_ctx *g_pick_sorting; /* qsort takes no context; one at a time */
 
 static int pick_order_cmp(const void *a, const void *b)

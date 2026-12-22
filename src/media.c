@@ -4313,8 +4313,50 @@ static int64_t known_copy_revision(bd_catalog *cat, int64_t media_id)
     return rev;
 }
 
+/* The copy of the database written to a plugged-in drive last: by its
+ * file's time, not its number, which another line of the database may have
+ * driven higher (critique 0.26.0, 4). */
+typedef struct { char *path; int64_t ms; const char *damaged; } last_copy;
+
+static int last_copy_cb(void *ctx, const bd_catalog_copy_info *info)
+{
+    last_copy *l = ctx;
+    if ((l->path && info->saved_ms <= l->ms) || copy_known_damaged(l->damaged, info->revision, info->saved_ms)) return 0;
+    free(l->path);
+    l->path = bd_strdup(info->path);
+    l->ms = info->saved_ms;
+    return 0;
+}
+
+static char *last_copy_on(bd_catalog *cat, int64_t media_id)
+{
+    char damaged[2048] = "";
+    last_copy l = {NULL, 0, damaged};
+    char *root = bd_connected_root(cat, media_id);
+    char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
+    bd_setting_get(cat, "damaged_db_copies", damaged, sizeof(damaged));
+    if (dir) bd_find_catalog_revisions(dir, last_copy_cb, &l);
+    free(dir);
+    free(root);
+    return l.path;
+}
+
+/* The key as the open database holds it, wrapped by the passphrase or the
+ * recovery key of now; 0 none. */
+static int block_now(bd_catalog *cat, int recovery, uint8_t block[BD_KEY_BLOCK])
+{
+    return (recovery ? bd_catalog_recovery_block(cat, block) : bd_catalog_key_block(cat, block)) == 0;
+}
+
 int bd_media_copy_has_key(bd_catalog *cat, int64_t media_id, int recovery)
 {
+    /* The key itself tells, on a drive plugged in: the revisions of two
+     * lines of the database do not compare. */
+    uint8_t now[BD_KEY_BLOCK], there[BD_KEY_BLOCK];
+    char *path = block_now(cat, recovery, now) ? last_copy_on(cat, media_id) : NULL;
+    int has = path ? bd_catalog_copy_block(path, recovery, there, NULL) : -1;
+    free(path);
+    if (has >= 0) return has && memcmp(now, there, sizeof(now)) == 0;
     char v[32];
     int64_t since = bd_setting_get(cat, recovery ? "recovery_key_rev" : "passphrase_rev", v, sizeof(v)) ? atoll(v) : 0;
     int64_t rev = known_copy_revision(cat, media_id);
@@ -4327,6 +4369,14 @@ int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
     /* A copy that is not encrypted opens without either: one from before the
      * first passphrase, or from before the database file was encrypted, on a
      * drive that is not. */
+    uint8_t now[BD_KEY_BLOCK], there[BD_KEY_BLOCK];
+    if (!block_now(cat, recovery, now)) return 0;
+    char *path = last_copy_on(cat, media_id);
+    int known = path != NULL, sealed = known && bd_catalog_file_needs_passphrase(path);
+    int has = sealed ? bd_catalog_copy_block(path, recovery, there, NULL) : -1;
+    free(path);
+    if (has >= 0) return !has || memcmp(now, there, sizeof(now)) != 0;
+    if (known) return 0; /* plain, or it cannot be read */
     int sealed_drive = bd_media_encrypted(cat, media_id);
     if (!bd_catalog_file_encrypted(cat) && !sealed_drive) return 0;
     if (bd_media_copy_has_key(cat, media_id, recovery) != 0) return 0;
@@ -4334,15 +4384,7 @@ int bd_media_opens_with_earlier(bd_catalog *cat, int64_t media_id, int recovery)
     int64_t rev = known_copy_revision(cat, media_id);
     if (bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
     if (!sealed_drive && bd_setting_get(cat, "encrypt_catalog_rev", v, sizeof(v)) && rev < atoll(v)) return 0;
-    char *root = bd_connected_root(cat, media_id);
-    bd_drive_catalog dc;
-    int plain = 0;
-    if (root && bd_media_catalog_newest(cat, media_id, &dc) == BD_OK) {
-        plain = dc.path && !bd_catalog_file_needs_passphrase(dc.path);
-        free(dc.path);
-    }
-    free(root);
-    return !plain;
+    return 1;
 }
 
 /* Drives whose last copy of the database this session went on without
@@ -4507,7 +4549,21 @@ static int64_t passphrase_first(bd_catalog *cat)
     return bd_setting_get(cat, "passphrase_first_rev", v, sizeof(v)) ? atoll(v) : 0;
 }
 
-typedef struct { bd_media_own *o; int64_t since, first; } own_ctx;
+/* A plain copy of the database that this one did not write: which key it
+ * holds only it says itself. */
+typedef struct { char *path; int64_t revision; int block; } foreign_copy;
+
+typedef struct {
+    bd_catalog *cat;
+    bd_media_own *o;
+    int64_t since, first;
+    int has_key;
+    uint8_t now[BD_KEY_BLOCK];
+    foreign_copy *f; /* newest first */
+    int nf, cap;
+    uint8_t (*blocks)[BD_KEY_BLOCK]; /* the different ones read */
+    int nblocks;
+} own_ctx;
 
 static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 {
@@ -4519,18 +4575,66 @@ static int own_copy_cb(void *ctx, const bd_catalog_copy_info *info)
     c->o->db_bytes += st.size;
     FILE *in = bd_fopen(info->path, "rb");
     unsigned char header[16];
-    int sealed = -1;
+    uint8_t block[BD_KEY_BLOCK];
+    int sealed = -1, has = 0;
     if (in) {
         if (fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, "BRODALF\x1a", 8) == 0)
             sealed = (header[12] | header[13] << 8 | header[14] << 16 | (uint32_t)header[15] << 24) & 1u;
+        if (sealed == 1) has = fread(block, 1, sizeof(block), in) == sizeof(block);
         fclose(in);
     }
     if (sealed == 0) c->o->db_plain++;
     /* A copy from before the last change holds the key wrapped by an
      * earlier passphrase, sealed or not: one that is not encrypted gives
-     * it as readily (full pass 0.23.0, U34). */
-    if (sealed >= 0 && c->since > 0 && info->revision < c->since && info->revision >= c->first) c->o->db_old_key++;
+     * it as readily (full pass 0.23.0, U34). A sealed one's header says
+     * which; a plain one of this database's own, its revision. */
+    if (!c->has_key || sealed < 0) return 0;
+    if (sealed) {
+        if (has && memcmp(block, c->now, sizeof(block)) != 0) c->o->db_old_key++;
+    } else if (!bd_catalog_copy_foreign(c->cat, info->revision, info->saved_ms)) {
+        if (c->since > 0 && info->revision < c->since && info->revision >= c->first) c->o->db_old_key++;
+    } else {
+        if (c->nf == c->cap) {
+            foreign_copy *more = realloc(c->f, sizeof(*c->f) * (size_t)(c->cap = c->cap ? c->cap * 2 : 8));
+            if (!more) return 0;
+            c->f = more;
+        }
+        c->f[c->nf].path = bd_strdup(info->path);
+        c->f[c->nf].revision = info->revision;
+        c->f[c->nf++].block = -2;
+    }
     return 0;
+}
+
+/* Which key copy i holds: an index of c->blocks, -1 none. Read once. */
+static int foreign_block(own_ctx *c, int i)
+{
+    foreign_copy *f = &c->f[i];
+    if (f->block != -2) return f->block;
+    uint8_t block[BD_KEY_BLOCK];
+    f->block = -1;
+    if (!f->path || bd_catalog_copy_block(f->path, 0, block, NULL) != 1) return -1;
+    for (int k = 0; k < c->nblocks; k++)
+        if (memcmp(c->blocks[k], block, sizeof(block)) == 0) return f->block = k;
+    uint8_t (*more)[BD_KEY_BLOCK] = realloc(c->blocks, (size_t)(c->nblocks + 1) * sizeof(*c->blocks));
+    if (!more) return -1;
+    c->blocks = more;
+    memcpy(c->blocks[c->nblocks], block, sizeof(block));
+    return f->block = c->nblocks++;
+}
+
+/* Those from first to last, whose ends hold the same key, all hold it: a
+ * long row of copies is not read one by one. */
+static void foreign_between(own_ctx *c, int first, int last)
+{
+    int a = foreign_block(c, first), b = foreign_block(c, last);
+    if (last - first < 2) return;
+    if (a == b) {
+        for (int i = first + 1; i < last; i++) c->f[i].block = a;
+        return;
+    }
+    foreign_between(c, first, first + (last - first) / 2);
+    foreign_between(c, first + (last - first) / 2, last);
 }
 
 static int own_other_cb(void *ctx, const char *rel, const bd_stat_t *st)
@@ -4557,9 +4661,22 @@ static void own_count(bd_catalog *cat, const char *root, bd_media_own *o)
     memset(o, 0, sizeof(*o));
     char *dir = bd_media_catalog_dir(cat, root);
     char *top = bd_path_join(root, BD_MEDIA_DIR);
-    own_ctx c = {o, passphrase_since(cat), passphrase_first(cat)};
+    own_ctx c;
+    memset(&c, 0, sizeof(c));
+    c.cat = cat;
+    c.o = o;
+    c.since = passphrase_since(cat);
+    c.first = passphrase_first(cat);
+    c.has_key = block_now(cat, 0, c.now);
     if (dir) {
         bd_find_catalog_revisions(dir, own_copy_cb, &c);
+        if (c.nf) foreign_between(&c, 0, c.nf - 1);
+        for (int i = 0; i < c.nf; i++) {
+            if (c.f[i].block >= 0 && memcmp(c.blocks[c.f[i].block], c.now, sizeof(c.now)) != 0) o->db_old_key++;
+            free(c.f[i].path);
+        }
+        free(c.f);
+        free(c.blocks);
         bd_walk(dir, own_other_cb, own_walk_quiet, &o->other_bytes);
     }
     if (top) bd_walk(top, own_other_cb, own_walk_quiet, &o->other_bytes); /* the program and READ ME.txt */

@@ -751,6 +751,14 @@ void bd_media_record_catalog_copies(bd_catalog *cat);
  * read with the open database's key. BD_ERR_NOT_FOUND when the copy has
  * no such value. */
 bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap);
+/* The encryption key as the catalog copy at path holds it, wrapped by the
+ * passphrase (or, recovery, the recovery key) of its time: 1 in block, 0
+ * it holds none, -1 it cannot be read. *sealed: the copy is encrypted: its
+ * header has it; a plain one is read whole. */
+int bd_catalog_copy_block(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *sealed);
+/* 1 when cat cannot have written the copy of revision with that file time:
+ * the numbers of its own saves say nothing about it. Nothing is read. */
+int bd_catalog_copy_foreign(bd_catalog *cat, int64_t revision, int64_t file_ms);
 /* A scan found every backup root: what bd_recover_lacks_set noted is made
  * up for (recover.c). */
 void bd_recover_lacks_scanned(bd_catalog *cat);

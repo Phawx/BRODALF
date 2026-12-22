@@ -1,52 +1,54 @@
-Run the installer (`brodalf-v0.26.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
+Run the installer (`brodalf-v0.27.0-windows-x64-setup.exe`): it needs no administrator rights, adds BRODALF to the Start menu and, if you tick it, the desktop. Or unzip the zip anywhere and run `brodalf.exe`.
 
 **Windows SmartScreen** will warn that the app is from an unknown publisher, because it is not code-signed. Click **More info**, then **Run anyway**.
 
 **Nothing new in this build has been tried on a real Windows PC or on real USB drives yet.** It was built and tested on Linux, by Windows CI (where a test run drives the window app as a person would), and partly under Wine. Please try it on a test folder first.
 
-This build fixes all 92 findings of an independent review of 0.25.0 (6 high, 21 medium, 65 low). Each fix has a test that fails on 0.25.0. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files and BRODALF's own half-written files; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
+This build fixes all 111 findings of an independent critique of 0.26.0 (5 high, 31 medium, 75 low), 3 fixes of 0.26.0 that held only in part, and what a review of these fixes found. Everything settled before still holds: nothing on a backup drive is ever overwritten or deleted, except the drive test's own test files and BRODALF's own half-written files; nothing starts by itself except the scan when a database opens; every copy is still flushed before it counts.
 
-**Which disk a drive is on**
-- A disk that names no serial number is told apart by its partition table's own ID (the MBR signature or GPT disk GUID) and its size, so two partitions of it count as one place even if they were never plugged in together.
-- A drive on the same disk as your backup roots no longer counts as a copy when that disk names no serial number, and the drive test is refused there.
-- `drive --wiped` and `--same` refuse a disk whose serial number or size is not the drive's, or that holds another drive's copies, and say what differs. An ID file older than the drive's latest setup is never taken for the drive.
-- Marking a drive lost names the drives on the same disk and offers to mark them too; until then they are pointed out in `drives`, `need`, `at-risk` and the window app.
-- The window app asks "Is this disk your drive below, wiped?" before asking for a name, defaults to the matching drive, and shows a wipe as a wipe, not as bad copies.
-- A drive on the same disk as another drive is left out of "every drive" and the main button, and Next backup says its copies add nothing and greys its button.
+**After updating, more may be shown as not safe than before.** That is most often a file or folder BRODALF could not read, which older versions counted as backed up.
 
-**Files you left out**
-- After `root-move` any number of folders up, skip lines follow. If the files can't be found in the new folder, the root is held, said everywhere (`need`, `at-risk`, the window app), and not backed up until it is pointed at the right folder.
-- A left-out file stays left out however many times it, or its folder, is renamed.
-- `skip --set` refuses a list over 16 KB with its size, instead of cutting it. Every `skip --add` is kept.
-- `add --take-in` writes one `/Folder/**/name` line, so it leaves out no more than the root's own rule did.
+**Files a scan could not read**
+- A changed file that is in use, not permitted or only online no longer counts as backed up with its old contents. `need`, `at-risk`, `status`, `restore` and the window app name it, and folders that could not be opened too.
+- Online-only cloud files get their own advice instead of "set up another drive".
+- Missing or held backup roots are shown wherever BRODALF says how safe your files are.
+- A left-out file or folder stays left out when it is renamed, where the line names that one item. A line with a wildcard in the name, like `*.part`, does not follow the new name.
 
-**The recovery key and encryption**
-- A recovery sheet saved inside a backup root, on a drive or on an extra place gets a question, whatever path or drive letter you use. `--yes` no longer answers it; `--key-in-backups` does.
-- "Your backups are encrypted" is said only when something is; otherwise "nothing is encrypted yet".
-- A file moved into an encrypted folder gets its encrypted copy.
-- `recover` with an old passphrase no longer falls back silently to an older database copy: it stops and gives the command to take the older copy anyway.
-- Changing the passphrase or recovery key says plainly that the old one still opens copies made from now on too (the key of the files does not change).
+**Backing up and restoring**
+- On a full disk, a restore or backup could count files that were cut short as done (also in 0.26.0). They are now named as failed, and the cut files removed.
+- File names of 244 to 255 characters are backed up and restored.
+- `restore --before` names the files it can't be sure of and exits 2.
+- A restore goes on past files with no room, keeps the holes of sparse files, and says when a file comes back as an older version and why.
+- **Restore all of these as they were...** in the list of changed files brings back every file of a mass change, deleted ones included.
+- The mass-change warning no longer counts files you left out, or deletions from before the last backup. A PC clock that was wrong for a while does not switch it off.
 
-**Mass changes and restore**
-- `restore --changed` also brings back files of an earlier, smaller burst, and names them. The 25% guard with its 50-file minimum is unchanged, and the README now says what it counts.
-- A mass change refused for one drive is held for that drive.
-- `restore --before` puts files where they were at that time and says when it gives an older version.
-- `restore-version` names an unplugged drive, and says when no drive holds the version.
-- "Put the good copy back" restores and checks the good copy before setting the damaged file aside; if that fails, the damaged file is left where it was.
+**Drives**
+- A drive test that was cut short no longer passes, and a smaller test does not clear a failed one. If you ever stopped a drive test, run it again.
+- A drive that looks wiped stops counting until it is set up again. `--wiped` refuses a disk that is not that drive.
+- A clone or an older image of a drive stops counting until every copy on it was checked.
+- Two drives that may share a disk are named, and `need` and `at-risk` exit 2 until that is settled.
+- Marking a drive lost says how many files have no other copy that counts.
 
-**Room on drives and extra places**
-- A drive with no room past what is kept free helps no file, not even an empty one, in `need`, `at-risk` and the window app.
-- BRODALF's own program goes to an extra place only while it fits under the limit, and to a drive only when something fits there.
-- A root emptied and refilled can be accepted with `scan --gone ROOT`.
+**Recovery and encryption**
+- Recover opens the copy of the database saved last and names any other line of it. If you recovered twice with 0.26.0, look at the note about another copy on your drives.
+- If the newest copy is damaged, every drive is searched, and a copy older than the open database is opened only after a question.
+- BRODALF asks for the passphrase when a save needs it, and names the drives that still open with the earlier one.
+- `encrypt-database off` says that the kept recovery key goes.
 
-**The window app:** the full-copy bars stay at the default size; the verdict and the end panel wrap instead of cutting; "no copy of their current version" where older versions exist; "too small", not "full"; the extra-place limit is kept to the byte; versions show their own modified time; the recovery sheet uses German and Spanish number formats; several translations made consistent.
+**Speed:** the first scan of a big folder, renamed big folders, `deleted`, `at-risk`, `sets`, `status` and `drives` are much faster with many files.
 
-**Hints that run as printed:** every hint printed after `pending`, `check`, `verify`, a kill mid-backup or a cut job is a command that works as printed. `passphrase --drive` and `recovery-key --drive` exit 4 for an unplugged drive.
+**The window app:** the headline names everything that is wrong, the most serious first. The full-copy bars are shown per drive. German and Spanish were read through and corrected, numbers and dates are written one way, and cut texts fit.
 
-**Changes for scripts:** new flag `--key-in-backups`; `recover` exits 1 with kind `newer_passphrase`; `need`/`at-risk` exit 2 while a root is held (`roots_held`); new JSON fields include `mass_change`, `skip_lines_away`, `files_only_plain`, `plain_copies_on`, `drives_not_counting`, `scripts_need_passphrase`, `plain_copies_to`, `there_is_link`, `files_older_version`.
+**Changes for scripts**
+- `need`, `at-risk` and `backup` can exit 2 where they exited 0: files or folders not read, a wiped drive, or drives that may share a disk.
+- `verify` with nothing due records no check, and exits 2 while damage stands. `drive-test read` exits 2 for a test cut short.
+- `export` asks first; use `--yes` in scripts. `backup --json` always prints one array.
+- `restore` exits 2 when a file comes back as an older version because no scan could read the newest.
+- Drive names can't be only blanks or hold control characters. Impossible dates and empty restore folders are refused.
+- JSON output has new fields; none were renamed.
 
-**Database:** two new columns (`media.setup_ms`, `media_hardware.disk_id`), added when an older database opens. 0.25.0 can still open a database this build used, but would again accept an out-of-date drive ID file.
+**Database:** only new tables, columns and an index, added when an older database opens. 0.26.0 can still open a database this build used.
 
-**Known limits:** a sector-by-sector copy of a partitioned disk with no serial number is taken for the original when each is plugged in alone (their copies count once, never twice). Setting a drive up again with `--same` is refused when its serial number or size reads differently, for example in a new USB enclosure: set it up as a new drive then.
+**Known limits:** a file put back with its old date before a scan saw the change stays "not sure" for `restore --before`. A drive that an older version wrongly set up as wiped can't be taken back with `--same`. A sector-by-sector copy of a partitioned disk with no serial number is taken for the original when each is plugged in alone.
 
-German and Spanish for the new texts are machine-translated and have not been checked by a speaker.
+German and Spanish are machine-translated and have not been checked by a speaker.

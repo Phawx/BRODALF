@@ -22,7 +22,18 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.26.0** (2026-12-22) fixes all 92 findings of an independent
+Version **0.27.0** (2026-12-22) fixes all 111 findings of an independent
+critique of 0.26.0 (5 high, 31 medium, 75 low), 3 fixes of 0.26.0 that
+held only in part, and what a review of these fixes found: a changed file
+or a folder that no scan could read no longer counts as backed up; files
+cut short on a full disk are never counted as done; names of 244 to 255
+characters are backed up; `restore --before` names what it is not sure
+of; a drive test cut short does not pass; Recover opens the database copy
+saved last and names any other line; a wiped drive stops counting; the
+first scan and several lists are much faster; and German and Spanish were
+read through. None of it has been tried on a real Windows PC yet.
+
+0.26.0 (2026-12-22) fixes all 92 findings of an independent
 review of 0.25.0 (6 high, 21 medium, 65 low): a disk with no serial number
 is told apart by its partition table's ID, so its partitions, and a drive
 on the files' own disk, count once; `--wiped` and `--same` refuse another
@@ -1831,6 +1842,17 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.27.0 (2026-12-22): the fixes for all 111 findings of the independent
+  critique of 0.26.0 (brodalf/reviews/critique-0.26.0.md), K1-K3 of the
+  0.26.0 fix check, and the faults four reviewers found in the merged
+  change. Files and folders no scan could read (unread_files,
+  unread_folders; BD_SQL_UNREAD, BD_SQL_NOT_CURRENT); restore to a moment
+  in src/then.c; left-out items by file identity (left_out_items);
+  media_suspect why 3 (older image) and 4 (wiped, with was_why); temp
+  tables maybe_wiped and temp.uncounted why 5; media_test.failed_bytes;
+  media.through_ms for the mass-change guard; the window's swprintf groups
+  numbers (raw_swprintf for keys and file names). Tests: cli_fixes_026a-e,
+  g, h, k, gui_text_026*, test_fixes_026c, f, h, i.
 - v0.26.0 (2026-12-22): the fixes for all 92 findings of the independent
   review of 0.25.0 (brodalf/reviews/critique-0.25.0.md: numbers 1-62 and
   W1-W30). Lasting disk ID for disks with no serial (media_hardware.disk_id,

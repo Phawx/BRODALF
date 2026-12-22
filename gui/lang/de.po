@@ -1379,12 +1379,14 @@ msgstr ""
 #: gui/main.c:4362
 #, c-format
 msgid "%ls more files did not fit there: only the first %ls are named here."
-msgstr "%ls weitere Dateien passten dort nicht hin: Nur die ersten %ls sind hier genannt."
+msgstr ""
+"%ls weitere Dateien passten dort nicht hin: Nur die ersten %ls sind hier genannt."
 
 #: gui/main.c:4363
 #, c-format
 msgid "%ls more file did not fit there: only the first %ls are named here."
-msgstr "%ls weitere Datei passte dort nicht hin: Nur die ersten %ls sind hier genannt."
+msgstr ""
+"%ls weitere Datei passte dort nicht hin: Nur die ersten %ls sind hier genannt."
 
 #: gui/main.c:4365
 #, c-format
@@ -1422,8 +1424,10 @@ msgstr ""
 
 #: gui/main.c:4374
 #, c-format
-msgid "%ls: restored an older version; no scan could read the newer one, so it was never backed up."
-msgstr "%ls: eine ältere Version wurde wiederhergestellt; kein Scan konnte die neuere lesen, daher wurde sie nie gesichert."
+msgid ""
+"%ls: restored an older version; no scan could read the newer one, so it was never backed up."
+msgstr ""
+"%ls: eine ältere Version wurde wiederhergestellt; kein Scan konnte die neuere lesen, daher wurde sie nie gesichert."
 
 #: gui/main.c:4376
 #, c-format
@@ -1434,8 +1438,10 @@ msgstr ""
 
 #: gui/main.c:4378
 #, c-format
-msgid "%ls: restored an older version; the newer one is only on drives marked lost or broken, or found wiped."
-msgstr "%ls: Eine ältere Version wurde wiederhergestellt; die neuere liegt nur auf Laufwerken, die als verloren oder defekt gemeldet sind oder geleert aussehen."
+msgid ""
+"%ls: restored an older version; the newer one is only on drives marked lost or broken, or found wiped."
+msgstr ""
+"%ls: Eine ältere Version wurde wiederhergestellt; die neuere liegt nur auf Laufwerken, die als verloren oder defekt gemeldet sind oder geleert aussehen."
 
 #: gui/main.c:4379
 #, c-format
@@ -1459,8 +1465,10 @@ msgstr ""
 
 #: gui/main.c:4387
 #, c-format
-msgid "%ls: restored the version from %ls; no scan could read the newer one, so it was never backed up."
-msgstr "%ls: die Version vom %ls wurde wiederhergestellt; kein Scan konnte die neuere lesen, daher wurde sie nie gesichert."
+msgid ""
+"%ls: restored the version from %ls; no scan could read the newer one, so it was never backed up."
+msgstr ""
+"%ls: die Version vom %ls wurde wiederhergestellt; kein Scan konnte die neuere lesen, daher wurde sie nie gesichert."
 
 #: gui/main.c:4389
 #, c-format
@@ -1471,8 +1479,10 @@ msgstr ""
 
 #: gui/main.c:4391
 #, c-format
-msgid "%ls: restored the version from %ls; the newer one is only on drives marked lost or broken, or found wiped."
-msgstr "%ls: Die Version vom %ls wurde wiederhergestellt; die neuere liegt nur auf Laufwerken, die als verloren oder defekt gemeldet sind oder geleert aussehen."
+msgid ""
+"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken, or found wiped."
+msgstr ""
+"%ls: Die Version vom %ls wurde wiederhergestellt; die neuere liegt nur auf Laufwerken, die als verloren oder defekt gemeldet sind oder geleert aussehen."
 
 #: gui/main.c:4392
 #, c-format
@@ -1861,13 +1871,17 @@ msgstr ""
 
 #: gui/main.c:4549
 #, c-format
-msgid "The test this drive failed covered %ls. This one is smaller, so it cannot clear that: free up room on the drive first."
-msgstr "Der Test, den dieses Laufwerk nicht bestanden hat, umfasste %ls. Dieser ist kleiner und kann das nicht aufheben: Schaffen Sie zuerst Platz auf dem Laufwerk."
+msgid ""
+"The test this drive failed covered %ls. This one is smaller, so it cannot clear that: free up room on the drive first."
+msgstr ""
+"Der Test, den dieses Laufwerk nicht bestanden hat, umfasste %ls. Dieser ist kleiner und kann das nicht aufheben: Schaffen Sie zuerst Platz auf dem Laufwerk."
 
 #: gui/main.c:4551
 #, c-format
-msgid "%ls of test data read back as written, but the test the drive failed covered %ls: it still counts as failed."
-msgstr "%ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls: Das Laufwerk gilt weiter als nicht bestanden."
+msgid ""
+"%ls of test data read back as written, but the test the drive failed covered %ls: it still counts as failed."
+msgstr ""
+"%ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls: Das Laufwerk gilt weiter als nicht bestanden."
 
 #: gui/main.c:4553
 #, c-format
@@ -4070,10 +4084,14 @@ msgstr ""
 
 #: gui/main.c:6136
 #, c-format
-msgid "%lld file is online-only (in the cloud, not on this PC), so it is not backed up as it is now: set it to Always keep on this device, then scan."
-msgid_plural "%lld files are online-only (in the cloud, not on this PC), so they are not backed up as they are now: set them to Always keep on this device, then scan."
-msgstr[0] "%lld Datei ist nur online (in der Cloud, nicht auf diesem PC) und daher in ihrem jetzigen Zustand nicht gesichert: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
-msgstr[1] "%lld Dateien sind nur online (in der Cloud, nicht auf diesem PC) und daher in ihrem jetzigen Zustand nicht gesichert: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
+msgid ""
+"%lld file is online-only (in the cloud, not on this PC), so it is not backed up as it is now: set it to Always keep on this device, then scan."
+msgid_plural ""
+"%lld files are online-only (in the cloud, not on this PC), so they are not backed up as they are now: set them to Always keep on this device, then scan."
+msgstr[0] ""
+"%lld Datei ist nur online (in der Cloud, nicht auf diesem PC) und daher in ihrem jetzigen Zustand nicht gesichert: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
+msgstr[1] ""
+"%lld Dateien sind nur online (in der Cloud, nicht auf diesem PC) und daher in ihrem jetzigen Zustand nicht gesichert: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
 
 #: gui/main.c:6180
 #, c-format
@@ -4433,8 +4451,10 @@ msgstr ""
 "Die beschädigte Datei wurde in „%ls“ umbenannt, aber die intakte Kopie konnte nicht an ihren Platz gelegt werden: Sie liegt in %ls."
 
 #: gui/main.c:6527
-msgid "A drive that looks wiped counts among them: nothing comes back from it."
-msgstr "Darunter ist ein Laufwerk, das geleert aussieht: Von ihm kommt nichts zurück."
+msgid ""
+"A drive that looks wiped counts among them: nothing comes back from it."
+msgstr ""
+"Darunter ist ein Laufwerk, das geleert aussieht: Von ihm kommt nichts zurück."
 
 #: gui/main.c:6590
 #, c-format
@@ -5018,8 +5038,10 @@ msgstr ""
 
 #: gui/main.c:7164
 #, c-format
-msgid "%ls still counts as failed: %ls of test data read back as written, but the test it failed covered %ls. Free up as much room on it as then and test it again."
-msgstr "%ls gilt weiter als nicht bestanden: %ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls. Schaffen Sie dort so viel Platz wie damals und testen Sie es erneut."
+msgid ""
+"%ls still counts as failed: %ls of test data read back as written, but the test it failed covered %ls. Free up as much room on it as then and test it again."
+msgstr ""
+"%ls gilt weiter als nicht bestanden: %ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls. Schaffen Sie dort so viel Platz wie damals und testen Sie es erneut."
 
 #: gui/main.c:7171
 #, c-format
@@ -5287,10 +5309,14 @@ msgstr[1] ""
 
 #: gui/main.c:7430
 #, c-format
-msgid " %lld file came back as an older version, because no scan could read its newest contents (the log names it)."
-msgid_plural " %lld files came back as an older version, because no scan could read their newest contents (the log names them)."
-msgstr[0] " %lld Datei kam in einer älteren Version zurück, weil kein Scan ihren neuesten Inhalt lesen konnte (das Protokoll nennt sie)."
-msgstr[1] " %lld Dateien kamen in einer älteren Version zurück, weil kein Scan ihren neuesten Inhalt lesen konnte (das Protokoll nennt sie)."
+msgid ""
+" %lld file came back as an older version, because no scan could read its newest contents (the log names it)."
+msgid_plural ""
+" %lld files came back as an older version, because no scan could read their newest contents (the log names them)."
+msgstr[0] ""
+" %lld Datei kam in einer älteren Version zurück, weil kein Scan ihren neuesten Inhalt lesen konnte (das Protokoll nennt sie)."
+msgstr[1] ""
+" %lld Dateien kamen in einer älteren Version zurück, weil kein Scan ihren neuesten Inhalt lesen konnte (das Protokoll nennt sie)."
 
 #: gui/main.c:7435
 #, c-format
@@ -6227,8 +6253,10 @@ msgstr ""
 
 #: gui/main.c:10491
 #, c-format
-msgid "Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have it out of the way."
-msgstr "Seine Kopien sind weg: Sein Datenträger wurde geleert und ist jetzt Ihr Laufwerk %ls. Melden Sie dieses hier unter „Laufwerke...“ als verloren, damit es aus dem Weg ist."
+msgid ""
+"Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have it out of the way."
+msgstr ""
+"Seine Kopien sind weg: Sein Datenträger wurde geleert und ist jetzt Ihr Laufwerk %ls. Melden Sie dieses hier unter „Laufwerke...“ als verloren, damit es aus dem Weg ist."
 
 #: gui/main.c:10497
 msgid ""
@@ -6376,7 +6404,8 @@ msgstr "%ls%ls und %ls"
 
 #: gui/main.c:11188
 msgid "A skip rule leaves it out, so a backup skips it."
-msgstr "Eine Ausschlussregel lässt sie aus, daher übergeht eine Sicherung sie."
+msgstr ""
+"Eine Ausschlussregel lässt sie aus, daher übergeht eine Sicherung sie."
 
 #: gui/main.c:11189
 msgid "It was deleted from its folder, so there is nothing to back up."
@@ -6387,20 +6416,28 @@ msgid "Its backup root was stopped, so a backup skips it."
 msgstr "Ihr Quellordner wurde beendet, daher übergeht eine Sicherung sie."
 
 #: gui/main.c:11191
-msgid "It is online-only, so a backup skips it: set it to Always keep on this device, then scan again."
-msgstr "Sie ist nur online, daher übergeht eine Sicherung sie: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann erneut."
+msgid ""
+"It is online-only, so a backup skips it: set it to Always keep on this device, then scan again."
+msgstr ""
+"Sie ist nur online, daher übergeht eine Sicherung sie: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann erneut."
 
 #: gui/main.c:11192
-msgid "The scan was stopped before it, so a backup skips it: scan again, then back up."
-msgstr "Der Scan wurde vor ihr abgebrochen, daher übergeht eine Sicherung sie: Scannen Sie erneut und sichern Sie dann."
+msgid ""
+"The scan was stopped before it, so a backup skips it: scan again, then back up."
+msgstr ""
+"Der Scan wurde vor ihr abgebrochen, daher übergeht eine Sicherung sie: Scannen Sie erneut und sichern Sie dann."
 
 #: gui/main.c:11194
-msgid "The last scan could not read it (in use, or no permission), so a backup skips it: close the program that has it open or give the permission, then scan again."
-msgstr "Der letzte Scan konnte sie nicht lesen (in Benutzung oder keine Berechtigung), daher übergeht eine Sicherung sie: Schließen Sie das Programm, das sie geöffnet hat, oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
+msgid ""
+"The last scan could not read it (in use, or no permission), so a backup skips it: close the program that has it open or give the permission, then scan again."
+msgstr ""
+"Der letzte Scan konnte sie nicht lesen (in Benutzung oder keine Berechtigung), daher übergeht eine Sicherung sie: Schließen Sie das Programm, das sie geöffnet hat, oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
 
 #: gui/main.c:11196
-msgid "Its backup root is not on this PC now, so a backup skips it until the root is back."
-msgstr "Ihr Quellordner ist jetzt nicht auf diesem PC, daher übergeht eine Sicherung sie, bis er wieder da ist."
+msgid ""
+"Its backup root is not on this PC now, so a backup skips it until the root is back."
+msgstr ""
+"Ihr Quellordner ist jetzt nicht auf diesem PC, daher übergeht eine Sicherung sie, bis er wieder da ist."
 
 #: gui/main.c:11208
 msgid ""
@@ -6472,10 +6509,14 @@ msgstr "Nicht angesehen"
 
 #: gui/main.c:11264
 #, c-format
-msgid "%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it, then scan again."
-msgid_plural "%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them, then scan again."
-msgstr[0] "%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut."
-msgstr[1] "%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut."
+msgid ""
+"%lld folder: the last scan could not look into it, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open it, then scan again."
+msgid_plural ""
+"%lld folders: the last scan could not look into them, so what is new or changed there is not known, and not backed up. Give BRODALF permission to open them, then scan again."
+msgstr[0] ""
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, ihn zu öffnen, und scannen Sie dann erneut."
+msgstr[1] ""
+"%lld Ordner: Der letzte Scan konnte nicht hineinsehen, daher ist nicht bekannt, was dort neu oder geändert ist, und es ist nicht gesichert. Geben Sie BRODALF die Berechtigung, sie zu öffnen, und scannen Sie dann erneut."
 
 #: gui/main.c:11272
 msgid "Stopped on"
@@ -7849,24 +7890,36 @@ msgstr[1] ""
 "Ihre Kopien sind noch auf Ihren Laufwerken. Sie können sie wiederherstellen, weiter verfolgen oder vergessen."
 
 #: gui/main.c:12512
-msgid "Its only copies are on drives marked lost or broken. If one is back and working, open Drives..., choose it and press Found it: then you can restore it."
-msgid_plural "Their only copies are on drives marked lost or broken. If one is back and working, open Drives..., choose it and press Found it: then you can restore them."
-msgstr[0] "Ihre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind. Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“: Dann können Sie sie wiederherstellen."
-msgstr[1] "Ihre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind. Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“: Dann können Sie sie wiederherstellen."
+msgid ""
+"Its only copies are on drives marked lost or broken. If one is back and working, open Drives..., choose it and press Found it: then you can restore it."
+msgid_plural ""
+"Their only copies are on drives marked lost or broken. If one is back and working, open Drives..., choose it and press Found it: then you can restore them."
+msgstr[0] ""
+"Ihre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind. Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“: Dann können Sie sie wiederherstellen."
+msgstr[1] ""
+"Ihre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind. Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“: Dann können Sie sie wiederherstellen."
 
 #: gui/main.c:12516
 #, c-format
-msgid "%lld of them has copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."
-msgid_plural "%lld of them have copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."
-msgstr[0] "%lld davon hat nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“."
-msgstr[1] "%lld davon haben nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“."
+msgid ""
+"%lld of them has copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."
+msgid_plural ""
+"%lld of them have copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it."
+msgstr[0] ""
+"%lld davon hat nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“."
+msgstr[1] ""
+"%lld davon haben nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“."
 
 #: gui/main.c:12522
 #, c-format
-msgid " %lld of them has no good copy on any drive and cannot be brought back."
-msgid_plural " %lld of them have no good copy on any drive and cannot be brought back."
-msgstr[0] " %lld davon hat auf keinem Laufwerk eine intakte Kopie und lässt sich nicht zurückholen."
-msgstr[1] " %lld davon haben auf keinem Laufwerk eine intakte Kopie und lassen sich nicht zurückholen."
+msgid ""
+" %lld of them has no good copy on any drive and cannot be brought back."
+msgid_plural ""
+" %lld of them have no good copy on any drive and cannot be brought back."
+msgstr[0] ""
+" %lld davon hat auf keinem Laufwerk eine intakte Kopie und lässt sich nicht zurückholen."
+msgstr[1] ""
+" %lld davon haben auf keinem Laufwerk eine intakte Kopie und lassen sich nicht zurückholen."
 
 #: gui/main.c:12526
 msgid "You can restore the others."
@@ -8187,7 +8240,8 @@ msgstr ""
 
 #: gui/main.c:13077
 msgid "No drive can take them as things are. The notes below say why."
-msgstr "So, wie es jetzt ist, kann kein Laufwerk sie aufnehmen. Die Hinweise unten sagen, warum."
+msgstr ""
+"So, wie es jetzt ist, kann kein Laufwerk sie aufnehmen. Die Hinweise unten sagen, warum."
 
 #: gui/main.c:13078
 msgid ""
@@ -8276,7 +8330,8 @@ msgstr ""
 #: gui/main.c:13343
 #, c-format
 msgid "it was wiped, and its disk is your drive %ls now: mark this one lost"
-msgstr "es wurde geleert, und sein Datenträger ist jetzt Ihr Laufwerk %ls: Melden Sie dieses hier als verloren"
+msgstr ""
+"es wurde geleert, und sein Datenträger ist jetzt Ihr Laufwerk %ls: Melden Sie dieses hier als verloren"
 
 #: gui/main.c:13346
 msgid "it looks wiped: its copies do not count until it is set up again"
@@ -8656,10 +8711,14 @@ msgstr[1] ""
 
 #: gui/main.c:13773
 #, c-format
-msgid "%lld file was deleted from its folder earlier, before backups that went through since; it is listed too."
-msgid_plural "%lld files were deleted from their folders earlier, before backups that went through since; they are listed too."
-msgstr[0] "%lld Datei wurde schon früher aus ihrem Ordner gelöscht, vor seither abgeschlossenen Backups; sie steht auch in der Liste."
-msgstr[1] "%lld Dateien wurden schon früher aus ihren Ordnern gelöscht, vor seither abgeschlossenen Backups; sie stehen auch in der Liste."
+msgid ""
+"%lld file was deleted from its folder earlier, before backups that went through since; it is listed too."
+msgid_plural ""
+"%lld files were deleted from their folders earlier, before backups that went through since; they are listed too."
+msgstr[0] ""
+"%lld Datei wurde schon früher aus ihrem Ordner gelöscht, vor seither abgeschlossenen Backups; sie steht auch in der Liste."
+msgstr[1] ""
+"%lld Dateien wurden schon früher aus ihren Ordnern gelöscht, vor seither abgeschlossenen Backups; sie stehen auch in der Liste."
 
 #: gui/main.c:13779
 #, c-format
@@ -9553,8 +9612,10 @@ msgstr "Erneut testen"
 
 #: gui/main.c:15632
 #, c-format
-msgid "%ls still counts as failed. The %ls of test data read back as written, but the test it failed covered %ls, and the fault may be in what was not tested now. Its copies still do not count, and nothing is backed up to it. To clear that, free up as much room on it as then and test it again.%ls"
-msgstr "%ls gilt weiter als nicht bestanden. Die %ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls, und der Fehler kann in dem Teil liegen, der jetzt nicht getestet wurde. Seine Kopien zählen weiterhin nicht, und es wird nichts darauf gesichert. Um das aufzuheben, schaffen Sie dort so viel Platz wie damals und testen Sie es erneut.%ls"
+msgid ""
+"%ls still counts as failed. The %ls of test data read back as written, but the test it failed covered %ls, and the fault may be in what was not tested now. Its copies still do not count, and nothing is backed up to it. To clear that, free up as much room on it as then and test it again.%ls"
+msgstr ""
+"%ls gilt weiter als nicht bestanden. Die %ls Testdaten wurden so zurückgelesen, wie sie geschrieben wurden, aber der nicht bestandene Test umfasste %ls, und der Fehler kann in dem Teil liegen, der jetzt nicht getestet wurde. Seine Kopien zählen weiterhin nicht, und es wird nichts darauf gesichert. Um das aufzuheben, schaffen Sie dort so viel Platz wie damals und testen Sie es erneut.%ls"
 
 #: gui/main.c:15645
 #, c-format
@@ -9875,8 +9936,10 @@ msgid ", plugged in"
 msgstr ", angeschlossen"
 
 #: gui/main.c:16245
-msgid "Plug in the other drive, then review the changed files again and choose Restore all of these as they were..., into the same folder."
-msgstr "Schließen Sie das andere Laufwerk an, sehen Sie sich dann die geänderten Dateien noch einmal an und wählen Sie „Alle so wiederherstellen, wie sie waren...“, in denselben Ordner."
+msgid ""
+"Plug in the other drive, then review the changed files again and choose Restore all of these as they were..., into the same folder."
+msgstr ""
+"Schließen Sie das andere Laufwerk an, sehen Sie sich dann die geänderten Dateien noch einmal an und wählen Sie „Alle so wiederherstellen, wie sie waren...“, in denselben Ordner."
 
 #: gui/main.c:16275
 #, c-format
@@ -12404,8 +12467,12 @@ msgstr[1] ""
 "%lld Dateien sind dort schon wiederhergestellt: Sie wurden mit ihren Sicherungen verglichen und haben sich seitdem nicht geändert.\n"
 
 #: gui/main.c:20786
-msgid "\nBRODALF restores what the plugged-in drives hold now. For the files on another drive, plug it in and choose Restore all of these as they were... again, into the same folder: this restore does not wait for it.\n"
-msgstr "\nBRODALF stellt wieder her, was die angeschlossenen Laufwerke jetzt enthalten. Für die Dateien auf einem anderen Laufwerk schließen Sie es an und wählen noch einmal „Alle so wiederherstellen, wie sie waren...“, in denselben Ordner: Diese Wiederherstellung wartet nicht darauf.\n"
+msgid ""
+"\n"
+"BRODALF restores what the plugged-in drives hold now. For the files on another drive, plug it in and choose Restore all of these as they were... again, into the same folder: this restore does not wait for it.\n"
+msgstr ""
+"\n"
+"BRODALF stellt wieder her, was die angeschlossenen Laufwerke jetzt enthalten. Für die Dateien auf einem anderen Laufwerk schließen Sie es an und wählen noch einmal „Alle so wiederherstellen, wie sie waren...“, in denselben Ordner: Diese Wiederherstellung wartet nicht darauf.\n"
 
 #: gui/main.c:20789
 msgid ""
@@ -12657,10 +12724,22 @@ msgstr "Wählen Sie zuerst die Dateien aus, die vergessen werden sollen."
 
 #: gui/main.c:21357
 #, c-format
-msgid "Forget %d deleted file?\n\nIts only copies are on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it, and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone."
-msgid_plural "Forget %d deleted files?\n\nSome have copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it, and those files can be restored. Forgotten, BRODALF can no longer restore them. This cannot be undone."
-msgstr[0] "%d gelöschte Datei vergessen?\n\nIhre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“, dann lässt sich die Datei wiederherstellen. Ist sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
-msgstr[1] "%d gelöschte Dateien vergessen?\n\nEinige haben nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“, dann lassen sich diese Dateien wiederherstellen. Sind sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
+msgid ""
+"Forget %d deleted file?\n"
+"\n"
+"Its only copies are on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it, and the file can be restored. Forgotten, BRODALF can no longer restore it. This cannot be undone."
+msgid_plural ""
+"Forget %d deleted files?\n"
+"\n"
+"Some have copies only on drives marked lost or broken: if one is back and working, open Drives..., choose it and press Found it, and those files can be restored. Forgotten, BRODALF can no longer restore them. This cannot be undone."
+msgstr[0] ""
+"%d gelöschte Datei vergessen?\n"
+"\n"
+"Ihre einzigen Kopien sind auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“, dann lässt sich die Datei wiederherstellen. Ist sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
+msgstr[1] ""
+"%d gelöschte Dateien vergessen?\n"
+"\n"
+"Einige haben nur Kopien auf Laufwerken, die als verloren oder defekt gemeldet sind: Wenn eines wieder da ist und funktioniert, öffnen Sie „Laufwerke...“, wählen Sie es aus und klicken Sie auf „Wiedergefunden“, dann lassen sich diese Dateien wiederherstellen. Sind sie vergessen, kann BRODALF sie nicht mehr wiederherstellen. Das lässt sich nicht rückgängig machen."
 
 #: gui/main.c:21365
 #, c-format
@@ -13511,10 +13590,14 @@ msgstr "Keine vollständige Kopie ändert sich."
 
 #: gui/main.c:22904
 #, c-format
-msgid "%ls file will have no copy that counts on any other drive until then.\n"
-msgid_plural "%ls files will have no copy that counts on any other drive until then.\n"
-msgstr[0] "%ls Datei hat dann bis dahin auf keinem anderen Laufwerk eine Kopie, die zählt.\n"
-msgstr[1] "%ls Dateien haben dann bis dahin auf keinem anderen Laufwerk eine Kopie, die zählt.\n"
+msgid ""
+"%ls file will have no copy that counts on any other drive until then.\n"
+msgid_plural ""
+"%ls files will have no copy that counts on any other drive until then.\n"
+msgstr[0] ""
+"%ls Datei hat dann bis dahin auf keinem anderen Laufwerk eine Kopie, die zählt.\n"
+msgstr[1] ""
+"%ls Dateien haben dann bis dahin auf keinem anderen Laufwerk eine Kopie, die zählt.\n"
 
 #: gui/main.c:22915
 #, c-format
@@ -16238,10 +16321,14 @@ msgstr[1] ""
 
 #: gui/main.c:28617
 #, c-format
-msgid "%lld file is not read yet, as a scan was stopped before it: scan again, then back up."
-msgid_plural "%lld files are not read yet, as a scan was stopped before them: scan again, then back up."
-msgstr[0] "%lld Datei ist noch nicht gelesen, weil ein Scan vor ihr abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
-msgstr[1] "%lld Dateien sind noch nicht gelesen, weil ein Scan vor ihnen abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
+msgid ""
+"%lld file is not read yet, as a scan was stopped before it: scan again, then back up."
+msgid_plural ""
+"%lld files are not read yet, as a scan was stopped before them: scan again, then back up."
+msgstr[0] ""
+"%lld Datei ist noch nicht gelesen, weil ein Scan vor ihr abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
+msgstr[1] ""
+"%lld Dateien sind noch nicht gelesen, weil ein Scan vor ihnen abgebrochen wurde: Scannen Sie erneut und sichern Sie dann."
 
 #: gui/main.c:28628
 msgid "Encrypted: what is on it can only be read with the passphrase."
@@ -16503,10 +16590,14 @@ msgstr[1] ""
 "%lld weitere Dateien sind noch nicht gelesen, weil der letzte Scan abgebrochen wurde. Scannen Sie erneut und sichern Sie dann."
 
 #: gui/main.c:29154
-msgid "It is in use by another program, or BRODALF has no permission to read it. Close that program or give the permission, then scan again."
-msgid_plural "They are in use by another program, or BRODALF has no permission to read them. Close that program or give the permission, then scan again."
-msgstr[0] "Sie wird von einem anderen Programm verwendet, oder BRODALF hat keine Berechtigung, sie zu lesen. Schließen Sie dieses Programm oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
-msgstr[1] "Sie werden von einem anderen Programm verwendet, oder BRODALF hat keine Berechtigung, sie zu lesen. Schließen Sie dieses Programm oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
+msgid ""
+"It is in use by another program, or BRODALF has no permission to read it. Close that program or give the permission, then scan again."
+msgid_plural ""
+"They are in use by another program, or BRODALF has no permission to read them. Close that program or give the permission, then scan again."
+msgstr[0] ""
+"Sie wird von einem anderen Programm verwendet, oder BRODALF hat keine Berechtigung, sie zu lesen. Schließen Sie dieses Programm oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
+msgstr[1] ""
+"Sie werden von einem anderen Programm verwendet, oder BRODALF hat keine Berechtigung, sie zu lesen. Schließen Sie dieses Programm oder erteilen Sie die Berechtigung und scannen Sie dann erneut."
 
 #: gui/main.c:29157
 msgid ""
@@ -16522,14 +16613,20 @@ msgstr[1] ""
 #, c-format
 msgid "%lld file is online-only, so it is not backed up as it is now"
 msgid_plural "%lld files are online-only, so they are not backed up as they are now"
-msgstr[0] "%lld Datei ist nur online und daher in ihrem jetzigen Zustand nicht gesichert"
-msgstr[1] "%lld Dateien sind nur online und daher in ihrem jetzigen Zustand nicht gesichert"
+msgstr[0] ""
+"%lld Datei ist nur online und daher in ihrem jetzigen Zustand nicht gesichert"
+msgstr[1] ""
+"%lld Dateien sind nur online und daher in ihrem jetzigen Zustand nicht gesichert"
 
 #: gui/main.c:29174
-msgid "It is in the cloud and not on this PC. Set it to Always keep on this device (right-click it in Explorer), then scan again. Every other file has its copies."
-msgid_plural "They are in the cloud and not on this PC. Set them to Always keep on this device (right-click them in Explorer), then scan again. Every other file has its copies."
-msgstr[0] "Sie ist in der Cloud und nicht auf diesem PC. Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ (Rechtsklick im Explorer) und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
-msgstr[1] "Sie sind in der Cloud und nicht auf diesem PC. Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ (Rechtsklick im Explorer) und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+msgid ""
+"It is in the cloud and not on this PC. Set it to Always keep on this device (right-click it in Explorer), then scan again. Every other file has its copies."
+msgid_plural ""
+"They are in the cloud and not on this PC. Set them to Always keep on this device (right-click them in Explorer), then scan again. Every other file has its copies."
+msgstr[0] ""
+"Sie ist in der Cloud und nicht auf diesem PC. Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ (Rechtsklick im Explorer) und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
+msgstr[1] ""
+"Sie sind in der Cloud und nicht auf diesem PC. Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ (Rechtsklick im Explorer) und scannen Sie dann erneut. Jede andere Datei hat ihre Kopien."
 
 #: gui/main.c:29188
 msgid ""
@@ -16838,10 +16935,14 @@ msgstr[1] ""
 
 #: gui/main.c:29505
 #, c-format
-msgid " %ls of them is online-only: set it to Always keep on this device, then scan."
-msgid_plural " %ls of them are online-only: set them to Always keep on this device, then scan."
-msgstr[0] " %ls davon ist nur online: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
-msgstr[1] " %ls davon sind nur online: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
+msgid ""
+" %ls of them is online-only: set it to Always keep on this device, then scan."
+msgid_plural ""
+" %ls of them are online-only: set them to Always keep on this device, then scan."
+msgstr[0] ""
+" %ls davon ist nur online: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
+msgstr[1] ""
+" %ls davon sind nur online: Stellen Sie sie auf „Immer auf diesem Gerät beibehalten“ und scannen Sie dann."
 
 #: gui/main.c:29511
 #, c-format
@@ -18593,8 +18694,10 @@ msgstr ""
 
 #: gui/main.c:35467
 #, c-format
-msgid "The copy you chose is damaged. The newest one that opens comes from %ls."
-msgstr "Die gewählte Kopie ist beschädigt. Die neueste, die sich öffnen lässt, stammt von %ls."
+msgid ""
+"The copy you chose is damaged. The newest one that opens comes from %ls."
+msgstr ""
+"Die gewählte Kopie ist beschädigt. Die neueste, die sich öffnen lässt, stammt von %ls."
 
 #: gui/main.c:35501 gui/main.c:35502
 msgid "My backups (recovered).brodalf"
@@ -18670,8 +18773,10 @@ msgstr ""
 
 #: gui/main.c:35723
 #, c-format
-msgid "The copy you chose is damaged, so BRODALF opened the newest one that opens, from %ls: version %lld, saved %ls."
-msgstr "Die gewählte Kopie ist beschädigt, daher hat BRODALF die neueste geöffnet, die sich öffnen lässt, von %ls: Version %lld, gespeichert am %ls."
+msgid ""
+"The copy you chose is damaged, so BRODALF opened the newest one that opens, from %ls: version %lld, saved %ls."
+msgstr ""
+"Die gewählte Kopie ist beschädigt, daher hat BRODALF die neueste geöffnet, die sich öffnen lässt, von %ls: Version %lld, gespeichert am %ls."
 
 #: gui/main.c:35729
 #, c-format
@@ -18981,28 +19086,3 @@ msgstr "Auch die Namen der Dateien und Ordner dort verbergen"
 #: gui/brodalf.rc:209
 msgid "Add it"
 msgstr "Hinzufügen"
-
-#~ msgid " %lld copy found damaged or missing before still is."
-#~ msgid_plural " %lld copies found damaged or missing before still are."
-#~ msgstr[0] ""
-#~ " %lld Kopie, die früher beschädigt oder fehlend vorgefunden wurde, ist es weiterhin."
-#~ msgstr[1] ""
-#~ " %lld Kopien, die früher beschädigt oder fehlend vorgefunden wurden, sind es weiterhin."
-
-#~ msgid ""
-#~ "%ls file will have no copy on any other drive or extra place until then.\n"
-#~ msgid_plural ""
-#~ "%ls files will have no copy on any other drive or extra place until then.\n"
-#~ msgstr[0] ""
-#~ "%ls Datei hat bis dahin auf keinem anderen Laufwerk und an keinem Zusatzort eine Kopie.\n"
-#~ msgstr[1] ""
-#~ "%ls Dateien haben bis dahin auf keinem anderen Laufwerk und an keinem Zusatzort eine Kopie.\n"
-
-#~ msgid ""
-#~ "This drive holds everything the scan %ls could read: the next backup to it copies nothing. %lld file could not be read (in use, or no permission), so it is not backed up as it is now."
-#~ msgid_plural ""
-#~ "This drive holds everything the scan %ls could read: the next backup to it copies nothing. %lld files could not be read (in use, or no permission), so they are not backed up as they are now."
-#~ msgstr[0] ""
-#~ "Dieses Laufwerk enthält alles, was der Scan %ls lesen konnte: Die nächste Sicherung darauf kopiert nichts. %lld Datei konnte nicht gelesen werden (in Benutzung oder keine Berechtigung) und ist daher im jetzigen Zustand nicht gesichert."
-#~ msgstr[1] ""
-#~ "Dieses Laufwerk enthält alles, was der Scan %ls lesen konnte: Die nächste Sicherung darauf kopiert nichts. %lld Dateien konnten nicht gelesen werden (in Benutzung oder keine Berechtigung) und sind daher im jetzigen Zustand nicht gesichert."

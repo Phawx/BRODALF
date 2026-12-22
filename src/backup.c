@@ -114,34 +114,38 @@ static void free_items(backup_item *items, size_t n)
     }
 }
 
+/* The plain path rel with tag before its extension and suffix after it. On a
+ * drive with hidden names the name on the drive is made from it, so it is
+ * never cut; else it is when it gets too long (bd_name_with). */
+static char *rel_with(const bd_store *store, const char *rel, const char *tag, const char *suffix)
+{
+    if (!store->hide_names) return bd_name_with(rel, tag, suffix);
+    const char *base = bd_rel_basename(rel), *dot = tag[0] ? strrchr(base, '.') : NULL;
+    if (!dot || dot == base) dot = base + strlen(base); /* ".bashrc" has no extension */
+    return bd_sprintf("%.*s%s%s%s", (int)(dot - rel), rel, tag, dot, suffix);
+}
+
+/* The usual place of a copy of it on the drive (its plain path). */
+static char *main_rel_path(const bd_store *store, const backup_item *it, int sealed)
+{
+    char *rel = bd_sprintf("%s/%s", it->source_name, it->rel);
+    char *r = rel && sealed ? rel_with(store, rel, "", BD_SEALED_SUFFIX) : NULL;
+    if (!sealed) return rel;
+    free(rel);
+    return r;
+}
+
 /* "<dir>/<stem>.v<N><ext>" under .versions, or with a tag instead of vN.
  * A .bdenc suffix stays last: "a.txt.bdenc" becomes "a.v1.txt.bdenc". */
-static char *versions_rel_path(const char *dest_rel, const char *tag)
+static char *versions_rel_path(const bd_store *store, const char *dest_rel, const char *tag)
 {
     size_t len = strlen(dest_rel), slen = strlen(BD_SEALED_SUFFIX);
-    if (len > slen && strcmp(dest_rel + len - slen, BD_SEALED_SUFFIX) == 0) {
-        char *plain = bd_strdup(dest_rel);
-        if (!plain) return NULL;
-        plain[len - slen] = '\0';
-        char *inner = versions_rel_path(plain, tag);
-        free(plain);
-        char *r = inner ? bd_sprintf("%s%s", inner, BD_SEALED_SUFFIX) : NULL;
-        free(inner);
-        return r;
-    }
-    char *dir = bd_rel_dirname(dest_rel);
-    const char *base = bd_rel_basename(dest_rel);
-    const char *dot = strrchr(base, '.');
-    if (dot == base) dot = NULL; /* ".bashrc" has no extension */
-    size_t stem_len = dot ? (size_t)(dot - base) : strlen(base);
-    char *stem = malloc(stem_len + 1);
-    if (!dir || !stem) { free(dir); free(stem); return NULL; }
-    memcpy(stem, base, stem_len);
-    stem[stem_len] = '\0';
-    char *r = *dir ? bd_sprintf("%s/%s/%s.%s%s", BD_VERSIONS_DIR, dir, stem, tag, dot ? dot : "")
-                   : bd_sprintf("%s/%s.%s%s", BD_VERSIONS_DIR, stem, tag, dot ? dot : "");
-    free(dir);
-    free(stem);
+    int sealed = len > slen && strcmp(dest_rel + len - slen, BD_SEALED_SUFFIX) == 0;
+    char *plain = bd_sprintf(BD_VERSIONS_DIR "/%.*s", (int)(sealed ? len - slen : len), dest_rel);
+    char *dotted = bd_sprintf(".%s", tag);
+    char *r = plain && dotted ? rel_with(store, plain, dotted, sealed ? BD_SEALED_SUFFIX : "") : NULL;
+    free(plain);
+    free(dotted);
     return r;
 }
 
@@ -287,9 +291,10 @@ static int leftover_ours(backup_sql *sq, bd_store *store, const char *rel)
     /* The temp file of a copy a row names whose file is not at its name:
      * its rename may not have lasted, and a check puts it in place. */
     size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
-    char *dest = n > m ? bd_strdup(rel) : NULL;
-    if (!dest) return 0;
-    dest[n - m] = '\0';
+    int brief = bd_temp_name_is_short(bd_rel_basename(rel));
+    char *dest = brief ? bd_temp_short_dest(sq->cat, media_id, rel) : n > m ? bd_strdup(rel) : NULL;
+    if (!dest) return brief;
+    if (!brief) dest[n - m] = '\0';
     int ours = 1;
     if (path_claimed(sq, media_id, dest)) {
         bd_remote_stat st;
@@ -318,7 +323,7 @@ static char *alongside_path(backup_sql *sq, bd_store *store, const char *dest_re
         char tag[48];
         if (k == 1) snprintf(tag, sizeof(tag), "v%lld", (long long)version_no);
         else snprintf(tag, sizeof(tag), "v%lld-%d", (long long)version_no, k);
-        char *plain = versions_rel_path(dest_rel, tag);
+        char *plain = versions_rel_path(store, dest_rel, tag);
         char *rel = plain ? on_drive(store, plain) : NULL;
         free(plain);
         if (!rel) return NULL;
@@ -341,7 +346,7 @@ static char *tagged_free_path(backup_sql *sq, bd_store *store, const char *dest_
         char t[48];
         if (k == 1) snprintf(t, sizeof(t), "%s", tag);
         else snprintf(t, sizeof(t), "%s-%d", tag, k);
-        char *plain = versions_rel_path(dest_rel, t);
+        char *plain = versions_rel_path(store, dest_rel, t);
         char *rel = plain ? on_drive(store, plain) : NULL;
         free(plain);
         if (!rel) return NULL;
@@ -399,13 +404,6 @@ static int clear_leftover(const char *path)
     return bd_remove_left(path) == 0;
 }
 
-/* The name of the n-th temp file tried for dest: dest.brodalf-tmp, then
- * dest.1.brodalf-tmp and on. */
-static char *temp_name(const char *dest, int n)
-{
-    return n ? bd_sprintf("%s.%d" BD_TMP_MARKER, dest, n) : bd_sprintf("%s" BD_TMP_MARKER, dest);
-}
-
 /* Is the file at path named like a temp file (x.brodalf-tmp, in any
  * letter case)? A user's file can be: its name may then be the very temp
  * name another file's copy waits under. */
@@ -428,28 +426,7 @@ static int temp_named(const char *path)
  * *tmp_out: its path; NULL with errno ENOMEM when out of memory. */
 static FILE *new_temp(const char *dest, char **tmp_out)
 {
-    *tmp_out = NULL;
-    for (int i = 0; i < 1000; i++) {
-        char *tmp = temp_name(dest, i);
-        if (!tmp) {
-            errno = ENOMEM;
-            return NULL;
-        }
-        errno = 0;
-        FILE *f = bd_fopen_new(tmp);
-        if (f) {
-            *tmp_out = tmp;
-            return f;
-        }
-        int e = errno;
-        free(tmp);
-        if (e != EEXIST) {
-            errno = e;
-            return NULL;
-        }
-    }
-    errno = EEXIST;
-    return NULL;
+    return bd_fopen_temp(dest, tmp_out);
 }
 
 /* Copy src (size bytes) to a temp file next to dest while hashing; keep
@@ -978,14 +955,14 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
         sql_done(q);
     }
     if (!held) return 0;
-    char *main_rel = bd_sprintf("%s/%s%s", it->source_name, it->rel, key ? BD_SEALED_SUFFIX : "");
+    char *main_rel = main_rel_path(store, it, key != NULL);
     if (!main_rel) return 0;
     int adopted = 0;
     for (int k = 1; k < 1000 && !adopted; k++) {
         char tag[48];
         if (k == 1) snprintf(tag, sizeof(tag), "v%lld", (long long)it->version_no);
         else snprintf(tag, sizeof(tag), "v%lld-%d", (long long)it->version_no, k);
-        char *plain = versions_rel_path(main_rel, tag);
+        char *plain = versions_rel_path(store, main_rel, tag);
         char *rel = plain ? on_drive(store, plain) : NULL;
         free(plain);
         if (!rel) break;
@@ -1018,7 +995,7 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
 static int adopt_unknown_at_place(backup_sql *sq, bd_store *store, const uint8_t *key, const backup_item *it,
                                   found_list *found, bd_backup_stats *stats)
 {
-    char *main_rel = bd_sprintf("%s/%s%s", it->source_name, it->rel, key ? BD_SEALED_SUFFIX : "");
+    char *main_rel = main_rel_path(store, it, key != NULL);
     char *main_disk = main_rel ? on_drive(store, main_rel) : NULL;
     int adopted = 0;
     bd_remote_stat st;
@@ -1305,12 +1282,13 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
     p->orig = it->orig;
     p->sealed = key != NULL;
     const char *src = it->orig;
+    store->err[0] = '\0'; /* not what it said of an earlier file */
     int back = missing_copy_back(sq, store, it, found);
     if (back) {
         if (back < 0) stats->files_failed++;
         return 0;
     }
-    char *main_rel = bd_sprintf("%s/%s%s", it->source_name, it->rel, key ? BD_SEALED_SUFFIX : "");
+    char *main_rel = main_rel_path(store, it, key != NULL);
     char *main_disk = main_rel ? on_drive(store, main_rel) : NULL; /* the same, as on the drive */
     if (!main_disk) { free(main_rel); stats->files_failed++; goto drop; }
 
@@ -1473,12 +1451,12 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
      * as it was always written over: not one of this run's copies waiting
      * under a name that differs only in letter case, and not one the
      * catalog may know as a copy (leftover_ours). */
-    int cleared = 0, open_err = 0;
+    int cleared = 0, open_err = 0, brief = 0;
     for (int i = 0; i < 1000 && !p->out; i++) {
         free(p->tmp_rel);
         free(p->local_tmp);
         p->local_tmp = NULL;
-        p->tmp_rel = temp_name(p->dest_rel, i);
+        p->tmp_rel = brief ? bd_temp_name_short(p->dest_rel, i) : bd_temp_name(p->dest_rel, i);
         errno = 0;
         if (!p->tmp_rel || !(p->local_tmp = store->ops->staging_path(store, p->tmp_rel))) {
             open_err = errno;
@@ -1499,6 +1477,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
             err = errno;
         }
         open_err = p->out ? 0 : err;
+        if (!p->out && err == ENAMETOOLONG && !brief) { /* a drive with a lower limit */
+            brief = 1;
+            i = -1;
+            continue;
+        }
         if (!p->out && err != EEXIST) break;
     }
     if (!p->out) {
@@ -4379,14 +4362,10 @@ static const char *dest_error_text(int e, char *buf, size_t cap)
  * then "a (restored 2026-11-27 2).txt". */
 static char *beside_path(const char *dest, const char *day, int n)
 {
-    const char *name = dest;
-    for (const char *p = dest; *p; p++)
-        if (*p == '/' || *p == '\\') name = p + 1;
-    const char *dot = strrchr(name, '.');
-    if (!dot || dot == name) dot = name + strlen(name);
-    char num[16] = "";
-    if (n > 1) snprintf(num, sizeof(num), " %d", n);
-    return bd_sprintf("%.*s (restored %s%s)%s", (int)(dot - dest), dest, day, num, dot);
+    char tag[64];
+    if (n > 1) snprintf(tag, sizeof(tag), " (restored %s %d)", day, n);
+    else snprintf(tag, sizeof(tag), " (restored %s)", day);
+    return bd_name_with(dest, tag, "");
 }
 
 /* With keep_both, where a file goes beside another already at dest: the
@@ -5251,13 +5230,28 @@ static bd_status restore_cannot_write(bd_catalog *cat, const char *where, int e)
 /* The half-written files a restore cut short (a power cut, a kill) left in
  * the folder it wrote to: named as the restore names them,
  * <file>.brodalf-tmp or <file>.<n>.brodalf-tmp, where <file> is the name of
- * a file this database knows and the temp name itself is not one
+ * a file this database knows (or, for a name too long for that, a short temp
+ * name: bd_temp_name_is_short) and the temp name itself is not one
  * (critique 0.23.0, U156). Only BRODALF's own temp files (owner's answer
  * 67). */
 typedef struct {
     char **rel, **base;
     size_t n, cap;
 } restore_left;
+
+/* The name of the file that name, bl long, is beside when it is one of
+ * beside_path's ("a (restored 2026-11-27 2).txt": "a.txt"), or NULL. */
+static char *beside_original(const char *name, size_t bl)
+{
+    static const char mark[] = " (restored ";
+    for (size_t i = 0; i + sizeof(mark) - 1 + 11 <= bl; i++) {
+        if (strncmp(name + i, mark, sizeof(mark) - 1) != 0) continue;
+        size_t k = i + sizeof(mark) - 1;
+        while (k < bl && ((name[k] >= '0' && name[k] <= '9') || name[k] == '-' || name[k] == ' ')) k++;
+        if (k < bl && name[k] == ')') return bd_sprintf("%.*s%.*s", (int)i, name, (int)(bl - k - 1), name + k + 1);
+    }
+    return NULL;
+}
 
 static int restore_left_cb(void *ctx, const char *rel, const bd_stat_t *st)
 {
@@ -5271,6 +5265,7 @@ static int restore_left_cb(void *ctx, const char *rel, const bd_stat_t *st)
     while (k > 0 && name[k - 1] >= '0' && name[k - 1] <= '9') k--;
     if (k < bl && k > 1 && name[k - 1] == '.') bl = k - 1;
     if (!bl) return 0;
+    int brief = bd_temp_name_is_short(name); /* BRODALF's by its name alone */
     if (l->n == l->cap) {
         size_t cap = l->cap ? l->cap * 2 : 64;
         char **r = realloc(l->rel, cap * sizeof(*r)), **b = r ? realloc(l->base, cap * sizeof(*b)) : NULL;
@@ -5280,7 +5275,10 @@ static int restore_left_cb(void *ctx, const char *rel, const bd_stat_t *st)
         l->cap = cap;
     }
     l->rel[l->n] = bd_strdup(rel);
-    l->base[l->n] = bd_sprintf("%.*s", (int)bl, name);
+    /* A file restored beside another was written under its longer name. */
+    char *before = NULL;
+    if (!brief) before = beside_original(name, bl);
+    l->base[l->n] = brief ? bd_strdup("") : before ? before : bd_sprintf("%.*s", (int)bl, name);
     if (!l->rel[l->n] || !l->base[l->n]) {
         free(l->rel[l->n]);
         free(l->base[l->n]);
@@ -5320,9 +5318,9 @@ bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, 
                 s = bd_fail_db(cat, "look for half-written files");
             } else {
                 for (size_t i = 0; i < l.n; i++) {
-                    int known_base = 0, known_self = 0;
+                    int known_base = !l.base[i][0], known_self = 0;
                     sqlite3_bind_text(q, 1, l.base[i], -1, SQLITE_STATIC);
-                    if (sqlite3_step(q) == SQLITE_ROW) known_base = sqlite3_column_int(q, 0);
+                    if (!known_base && sqlite3_step(q) == SQLITE_ROW) known_base = sqlite3_column_int(q, 0);
                     sqlite3_reset(q);
                     sqlite3_bind_text(q, 1, bd_rel_basename(l.rel[i]), -1, SQLITE_STATIC);
                     if (sqlite3_step(q) == SQLITE_ROW) known_self = sqlite3_column_int(q, 0);

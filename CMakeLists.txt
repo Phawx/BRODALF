@@ -532,6 +532,12 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1
                              --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
+            # Helper d of the 0.26.0 critique's fixes: long names, restores by
+            # a date, the mass-change guard and restoring.
+            add_test(NAME cli_fixes_026d
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026d.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026d
+                             --fail=$<TARGET_FILE:fail_io> --kill=$<TARGET_FILE:kill_at_rename>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets

@@ -357,9 +357,25 @@ int bd_remove_left(const char *path);
  * for a backup that finds the drive short of room, with none of its own
  * copies waiting there (critique 0.23.0, U08). */
 void bd_media_leftovers_clear(bd_catalog *cat, int64_t media_id, int64_t *n, int64_t *bytes);
+/* Can a file have this name (no folders in it): at most 255 bytes, or 255
+ * characters as Windows counts them there. */
+int bd_name_fits(const char *name);
+/* The n-th temp name tried for path: path.brodalf-tmp, then
+ * path.1.brodalf-tmp and on. Where that name would be too long (critique
+ * 0.26.0, 5), a short one in the same folder, made from path's name
+ * (bd_temp_name_short); bd_temp_name_is_short knows such a name. NULL when
+ * out of memory. */
+char *bd_temp_name(const char *path, int n);
+char *bd_temp_name_short(const char *path, int n);
+int bd_temp_name_is_short(const char *name);
+/* path with tag before its extension and suffix after it ("a.txt" with
+ * ".v2" and ".bdenc": "a.v2.txt.bdenc"). A name that gets too long that way
+ * is cut before its extension, with a mark made from the whole name. */
+char *bd_name_with(const char *path, const char *tag, const char *suffix);
+/* 1 if base may be name cut that way. */
+int bd_name_is_cut_of(const char *base, const char *name);
 /* A temp file of Brodalf's own for path, made new: the first of
- * path.brodalf-tmp, path.1.brodalf-tmp, ... not already there (what is
- * there is left as it is). *tmp_out gets its name; NULL when none could be
+ * bd_temp_name's names not already there (what is there is left as it is). *tmp_out gets its name; NULL when none could be
  * made (errno says why). */
 FILE *bd_fopen_temp(const char *path, char **tmp_out);
 /* For tests: called on each catalog copy just written to a drive. */
@@ -569,6 +585,10 @@ void bd_tmp_names_free(char **names, size_t n);
  * it), or that of a copy of it kept alongside (x.v2.brodalf-tmp,
  * x.v2-3.brodalf-tmp). */
 int bd_tmp_name_may_be_copy(const char *base, char *const *names, size_t n);
+/* The copy on the drive (its path_on_media) that the temp file at rel, with
+ * a short temp name, was written for, when the catalog has one in that
+ * folder; else NULL. */
+char *bd_temp_short_dest(bd_catalog *cat, int64_t media_id, const char *rel);
 
 /* A name of a backup root or a drive as such names are compared: in either
  * Unicode form (bd_nfd), and letter case folded past ASCII too, as Windows,

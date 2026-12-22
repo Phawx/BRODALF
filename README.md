@@ -486,8 +486,13 @@ except a copy a check found damaged (set aside under `.versions`, kept, so
 the good copy goes back to its place) and a damaged drive ID file (kept as
 `BRODALF.media.damaged` when you set the drive up again). The one exception to
 deleting is BRODALF's own scratch files: the half-written `.brodalf-tmp` files a
-stopped copy leaves (removed only when you say so) and the drive test's
-test files (see Testing a drive). On a drive that was not closed properly
+stopped copy leaves, and the drive test's test files (see Testing a drive).
+The half-written files are not your files and hold no whole copy. The next
+backup to that drive removes, without asking, those of the files it writes
+again, and all of them when the drive is short of room; `leftovers
+--remove` or Check drive removes them on your word. Those a stopped restore
+left in the folder it wrote to are removed when the database is next opened,
+and BRODALF says so. On a drive that was not closed properly
 (a power cut, or pulled out while in use) and that Windows has not checked
 since, BRODALF removes and writes over none of those either, until you
 check the drive in File Explorer (right-click the drive, Properties,

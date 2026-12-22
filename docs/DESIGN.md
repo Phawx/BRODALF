@@ -24,7 +24,9 @@ The owner's answers of 2026-11-25 to 178 yes/no questions (kept with the
 project as `brodalf-answers.md`) set what 0.7.0 and later do. Three rules from them
 shape everything below: nothing on a drive is ever overwritten or deleted
 (BRODALF's own scratch files aside: half-written `.brodalf-tmp` files,
-removed on a yes, and the drive test's test files, which the owner said on
+removed on a yes, by the next backup that writes those files again or finds
+the drive short of room, and, where a restore wrote, when the database is
+next opened; and the drive test's test files, which the owner said on
 2026-12-06 can always be deleted), and nothing there is moved except a copy
 a check found damaged, set aside whole under `.versions` so the good copy
 goes back to its place (approved in the 0.18.0 review), and a damaged drive
@@ -530,7 +532,9 @@ letters and digits (see Encryption), while `BRODALF.media` and the
 database copies keep their names. Nothing on a drive is ever
 overwritten or deleted (answers 95 and 97), and nothing is moved but a copy
 a check found damaged (see below) and a damaged drive ID file; the one
-exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files, removed on a yes, and
+exception to deleting is BRODALF's own scratch files: half-written `.brodalf-tmp` files (removed on a yes, or without
+asking by the next backup that writes the same files again or finds the
+drive short of room, `bd_media_leftovers_clear`), and
 the drive test's files (`test-00001.bin` and on, in
 `BRODALF/<catalog id>-drive-test`), removed with their folder once read
 back or when the user removes the test data. Answer 67 says BRODALF
@@ -539,7 +543,11 @@ deletes nothing; the owner's follow-up of 2026-12-06 makes the exception:
 file's usual path when nothing is there; otherwise (an older version's copy,
 or a file this catalog does not know) it goes alongside, under
 `.versions` as `<stem>.v<N><ext>`, or `<stem>.v<N>-2<ext>` and so on if
-that is taken. When what is there is this version's own copy and a check
+that is taken. Where what BRODALF adds (`.v<N>`, `.damaged`, `.bdenc`, or a
+restore's ` (restored <day>)`) would make a name longer than 255 bytes (255
+characters on Windows), the stem is cut and marked with `~` and 8 hex digits
+made from the whole name (`bd_name_with`); the list of newest copies names
+such a copy. When what is there is this version's own copy and a check
 found it damaged, the damaged file is moved aside, whole and never
 changed, to `.versions` as `<name>.damaged<ext>`, and the good copy goes
 back to the usual path, where anyone copying the drive by hand finds it; if
@@ -590,6 +598,10 @@ Every copy is written to `<path>.brodalf-tmp` while it is hashed, checked
 against the hash, synced, and only then renamed into place, so a failed
 write never leaves a file that looks good (kept against answer 102, which
 suggested writing directly: a cut-off direct write looks like a real file).
+Where that temp name would be too long, or the drive says it is, it is a
+short one, `~<24 hex digits>.brodalf-tmp`, made from the file's name
+(`bd_temp_name`); the last 8 digits check the 16 before them, so what
+follows holds for it too: the clean-up knows it by its name alone.
 A temp file is always made new (`bd_fopen_new`, exclusive create), never
 opened over one there: where names ignore letter case (Windows, exFAT,
 macOS) `Makefile` and `makefile` are one name, and a copy still waiting in

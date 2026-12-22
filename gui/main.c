@@ -20474,9 +20474,14 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
         if (!dot || dot == name) dot = name + wcslen(name);
         wchar_t day[16];
         restore_day(day, 16);
+        /* A long name is cut before its extension: 255 characters at most. */
+        size_t stem = (size_t)(dot - name), ext = wcslen(dot);
+        if (stem + ext + 32 > 255) stem = ext + 32 < 255 ? 255 - 32 - ext : 1;
+        if (stem < (size_t)(dot - name) && IS_HIGH_SURROGATE(name[stem - 1]) && stem > 1) stem--;
+        int upto = (int)((size_t)(name - full) + stem);
         for (int k = 1; k < 100; k++) {
-            if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", (int)(dot - full), full, day, dot);
-            else swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", (int)(dot - full), full, day, k, dot);
+            if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", upto, full, day, dot);
+            else swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
             if (GetFileAttributesW(aside) == INVALID_FILE_ATTRIBUTES) break;
         }
     }

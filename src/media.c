@@ -2566,6 +2566,7 @@ static int tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
         const char *name = names[i];
         size_t nl = strlen(name);
         if (nl == bl && same_letters(base, name, bl)) return 1;
+        if (bd_name_is_cut_of(base, name)) return 1;
         /* Kept alongside: <stem>.v<n>[-<k>].brodalf-tmp, stem the name
          * without its last extension (.brodalf-tmp). */
         const char *dot = strrchr(name, '.');
@@ -2582,6 +2583,31 @@ static int tmp_name_may_be_copy(const char *base, char *const *names, size_t n)
         if (digits && k == bl - m) return 1;
     }
     return 0;
+}
+
+char *bd_temp_short_dest(bd_catalog *cat, int64_t media_id, const char *rel)
+{
+    const char *base = bd_rel_basename(rel);
+    size_t dl = (size_t)(base - rel);
+    char *dest = NULL;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT path_on_media FROM copies WHERE media_id=?1 AND substr(CAST(path_on_media AS BLOB),1,?2)"
+                           "=CAST(?3 AS BLOB)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return NULL;
+    sqlite3_bind_int64(q, 1, media_id);
+    sqlite3_bind_int64(q, 2, (int64_t)dl);
+    sqlite3_bind_text(q, 3, rel, (int)dl, SQLITE_STATIC);
+    while (!dest && sqlite3_step(q) == SQLITE_ROW) {
+        const char *p = (const char *)sqlite3_column_text(q, 0);
+        if (!p || strchr(p + dl, '/')) continue;
+        char *tmp = bd_temp_name_short(p, 0);
+        if (tmp && strcmp(tmp, rel) == 0) dest = bd_strdup(p);
+        free(tmp);
+    }
+    sqlite3_finalize(q);
+    return dest;
 }
 
 /* ---- Copies by their paths, letter case aside ---------------------------- */
@@ -2750,6 +2776,7 @@ int bd_copy_claimed(bd_catalog *cat, int64_t media_id, sqlite3_stmt *exact, bd_c
  * like any other), recorded or not, or forgotten since:
  * bd_tmp_name_may_be_copy with names, from bd_tmp_names_load. */
 typedef struct {
+    bd_catalog *cat;
     const char *dir;
     int64_t n, bytes, before_ns;
     int remove;
@@ -2782,10 +2809,11 @@ static int maybe_copy(const leftover_walk *w, const char *rel)
      * name: the copy's rename did not last (a check puts it in place,
      * check_copies): kept. */
     size_t n = strlen(rel), m = sizeof(BD_TMP_MARKER) - 1;
-    char *dest = n > m ? bd_strdup(rel) : NULL;
+    int brief = bd_temp_name_is_short(bd_rel_basename(rel));
+    char *dest = brief ? bd_temp_short_dest(w->cat, w->media_id, rel) : n > m ? bd_strdup(rel) : NULL;
     int keep = 0;
     if (dest) {
-        dest[n - m] = '\0';
+        if (!brief) dest[n - m] = '\0';
         if (claimed_path(w, dest)) {
             char *p = bd_path_join(w->dir, dest);
             bd_stat_t st;
@@ -2793,7 +2821,7 @@ static int maybe_copy(const leftover_walk *w, const char *rel)
             free(p);
         }
         free(dest);
-    } else if (n > m) {
+    } else if (n > m && !brief) {
         keep = 1;
     }
     return keep;
@@ -2836,7 +2864,7 @@ static void leftovers(bd_catalog *cat, int64_t media_id, int remove, int64_t bef
     char *root = bd_connected_root(cat, media_id);
     char *dir = root ? bd_media_catalog_dir(cat, root) : NULL;
     if (dir) {
-        leftover_walk w = {dir, 0, 0, before_ms * 1000000, remove, media_id, NULL, NULL, NULL, 0};
+        leftover_walk w = {cat, dir, 0, 0, before_ms * 1000000, remove, media_id, NULL, NULL, NULL, 0};
         int ok = sqlite3_prepare_v2(cat->db, "SELECT 1 FROM copies WHERE media_id=? AND path_on_media=?", -1, &w.claimed,
                                     NULL) == SQLITE_OK;
         if (ok && !(w.folds = bd_copy_folds_new(cat, media_id, 0))) ok = 0;
@@ -3119,7 +3147,7 @@ static void check_read(void *ctx, size_t i)
 }
 
 /* A copy the catalog counts is not at its name, rel, but its temp file is
- * (rel.brodalf-tmp, the name it was written under): its rename into place
+ * (bd_temp_name: rel.brodalf-tmp, or a short name, as it was written under): its rename into place
  * did not last (a power cut where a folder's new entry was not written
  * out). If that file is BRODALF's own (no copy row has its path, nor may
  * it be the copy of a file named like a temp file) and reads back as this
@@ -3130,6 +3158,16 @@ static int copy_from_temp(bd_catalog *cat, bd_store *store, int64_t media_id, co
 {
     if (!store->ops->local_path) return 0;
     char *tmp_rel = bd_sprintf("%s" BD_TMP_MARKER, rel);
+    {
+        /* Or under the short name a long one is given (bd_temp_name). */
+        char *full = tmp_rel ? store->ops->local_path(store, tmp_rel) : NULL;
+        bd_stat_t fs;
+        if (full && bd_stat(full, &fs) != 0) {
+            free(tmp_rel);
+            tmp_rel = bd_temp_name_short(rel, 0);
+        }
+        free(full);
+    }
     char *dest = store->ops->local_path(store, rel);
     char *tmp = tmp_rel ? store->ops->local_path(store, tmp_rel) : NULL;
     int ours = 0, done = 0;

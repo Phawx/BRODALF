@@ -44,7 +44,8 @@ def guikill():
     app=App(DB); time.sleep(4); app.shot('k0'); 
     try: app.menu('Tools->Back up to every plugged-in drive')
     except Exception as e: print(e)
-    time.sleep(1.5); app.shot('k1'); [print(app.texts(d)) for d in app.dialogs()]; app.p.kill(); time.sleep(1)
+    time.sleep(1.5); app.keys('win pass phrase 1{ENTER}'); time.sleep(1.2); app.shot('k1'); [print(app.texts(d)) for d in app.dialogs()]; app.p.kill(); time.sleep(1)
+    print([str(p.relative_to(A.root)) for p in Path(A.root).rglob('*tmp')],[str(p.relative_to(Bx.root)) for p in Path(Bx.root).rglob('*tmp')], os.listdir('C:/w'))
     a2=App(DB); time.sleep(4); a2.shot('k2'); [print(a2.texts(d)) for d in a2.dialogs()]; print(a2.texts()[-1500:]); a2.p.kill(); time.sleep(.5)
     cli('status',DB,env=P); cli('backup',DB,'--plugged',env=P); cli('check',DB,'Amber',env=P); cli('check',DB,'Birch',env=P)
     print([str(p) for p in Path(os.environ['TEMP']).glob('*rodalf*')])

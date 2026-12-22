@@ -526,6 +526,7 @@ static void catalog_free(bd_catalog *cat, int owns_lock)
         unsigned char *p = sqlite3_serialize(cat->db, "main", &n, SQLITE_SERIALIZE_NOCOPY);
         if (p && n > 0) bd_wipe(p, (size_t)n);
     }
+    bd_memo_free(cat);
     if (cat->db) sqlite3_close(cat->db);
     bd_wipe(cat->key, sizeof(cat->key));
     bd_secret_unlock(cat->key, sizeof(cat->key));

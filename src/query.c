@@ -92,22 +92,6 @@ static bd_node_state unlisted_state(bd_node_state st, int64_t total)
 #define NAMED_DRIVE \
     "(NOT EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone) OR EXISTS(SELECT 1 FROM temp.connected rk WHERE rk.media_id=m.id))"
 
-/* Drives and extra places holding a good copy of the current version of a
- * file under a folder (?2 its path, "" for the whole source ?1), counting
- * the deleted files when ?3 is not 0: name, plugged in now. */
-/* Everything in folder ?2 ('' for the whole root) is a range of rel_path:
- * from "folder/" up to "folder0" ('0' comes right after '/'), which the
- * (source_id, rel_path) index finds without reading the root's other
- * files. A text is less than any blob, so x'' has no upper end. Written
- * with substr(), each folder read every file in the root: a root of
- * 1,000 folders and 100,000 files took 30 seconds to list. */
-#define DRIVES_UNDER \
-    "SELECT m.label, k.media_id IS NOT NULL FROM media m LEFT JOIN temp.connected k ON k.media_id=m.id" \
-    " WHERE " NAMED_DRIVE " AND m.id IN (SELECT c.media_id FROM nodes n JOIN copies c ON c.version_id=n.current_version_id" \
-    "   WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?3) AND c.state='ok'" \
-    "   AND n.rel_path>=CASE WHEN ?2='' THEN '' ELSE ?2||'/' END AND n.rel_path<CASE WHEN ?2='' THEN x'' ELSE ?2||'0' END)" \
-    " ORDER BY m.label COLLATE NOCASE"
-
 /* SQL: node n is a deleted file whose name a folder has now: the files in
  * that folder are under the same node (U03). */
 #define FOLDER_NOW(n)                                                                                       \
@@ -138,248 +122,381 @@ static void names_add(name_list *l, const char *name)
     l->p[l->len] = 0;
 }
 
-/* Run a DRIVES_UNDER statement: every drive, and those plugged in. The
- * strings are "" when there is none; free both. */
-static void drives_under(sqlite3_stmt *q, int64_t source_id, const char *rel, int with_deleted, char **all, char **plugged)
+/* The drives that hold part of a folder, and those of them plugged in, by
+ * name. The strings are "" when there is none; free both. A drive marked
+ * lost or broken, or that looks wiped, is named only while it is plugged in
+ * (a restore reads from it then). */
+static int drive_named(const bd_pass_drive *d)
+{
+    return !d->gone || d->connected;
+}
+
+static void drives_under(const bd_pass *w, const bd_folder_sum *f, int with_deleted, char **all, char **plugged)
 {
     name_list a = {NULL, 0, 0}, p = {NULL, 0, 0};
-    if (q) {
-        sqlite3_reset(q);
-        sqlite3_bind_int64(q, 1, source_id);
-        sqlite3_bind_text(q, 2, rel ? rel : "", -1, SQLITE_TRANSIENT);
-        sqlite3_bind_int(q, 3, with_deleted);
-        while (sqlite3_step(q) == SQLITE_ROW) {
-            const char *label = (const char *)sqlite3_column_text(q, 0);
-            names_add(&a, label);
-            if (sqlite3_column_int(q, 1)) names_add(&p, label);
-        }
+    for (int i = 0; f && i < bd_pass_drives(w); i++) {
+        const bd_pass_drive *d = bd_pass_drive_at(w, i);
+        if (!drive_named(d) || !bd_sum_holds(f, i, with_deleted)) continue;
+        names_add(&a, d->label);
+        if (d->connected) names_add(&p, d->label);
     }
     *all = a.p ? a.p : bd_strdup("");
     *plugged = p.p ? p.p : bd_strdup("");
 }
 
-bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
+/* The first drive in a folder's files to plug in: one marked lost, or
+ * wiped, only when no other holds any of it. */
+static const char *drive_to_plug_in(const bd_pass *w, const bd_folder_sum *f)
+{
+    int i = !f ? -1 : f->drive_named >= 0 ? f->drive_named : f->drive_any;
+    return i >= 0 ? bd_pass_drive_at(w, i)->label : NULL;
+}
+
+/* The sums of a root's folders (folders 0: of the whole root alone), kept
+ * from before or made now; *own is what the caller frees. Under the
+ * database's lock. */
+static const bd_sums *sums_of(bd_pass *w, bd_catalog *cat, int64_t source_id, int folders, bd_sums **own)
+{
+    *own = NULL;
+    const bd_sums *kept = bd_sums_kept(cat, source_id);
+    if (kept) return kept;
+    int64_t key = bd_memo_key(cat);
+    bd_sums *s = bd_sums_make(w, source_id, NULL, folders);
+    if (!s || !folders || !bd_sums_keep(cat, source_id, key, s)) *own = s;
+    return s;
+}
+
+static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void *ctx)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT s.id, s.name, s.path,"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " RESTORE_NOW "),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " ANY_COPY "),"
-                           " COALESCE((SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
-                           "   JOIN media m ON m.id=c.media_id WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " LIMIT 1),"
-                           "  (SELECT m.label FROM nodes n JOIN copies c ON c.version_id=n.current_version_id"
-                           "   JOIN media m ON m.id=c.media_id WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 LIMIT 1)),"
-                           " (SELECT COALESCE(SUM(n.size),0) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0),"
-                           " s.active, EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id),"
+                           "SELECT s.id, s.name, s.path, s.active,"
+                           " EXISTS(SELECT 1 FROM temp.missing_sources ms WHERE ms.source_id=s.id),"
                            " COALESCE(s.last_scan_ms,0),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " CUR_COPY "),"
                            " COALESCE((SELECT ms.files_gone FROM temp.missing_sources ms WHERE ms.source_id=s.id),0),"
                            " EXISTS(SELECT 1 FROM settings st WHERE st.key='wait_disk.'||s.id),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " OLDER_ONLY "),"
-                           " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " PLACE_ONLY "),"
                            " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
-    sqlite3_stmt *dq = NULL;
-    if (sqlite3_prepare_v2(cat->db, DRIVES_UNDER, -1, &dq, NULL) != SQLITE_OK) dq = NULL;
+    bd_pass *w = counts ? bd_pass_open(cat) : NULL;
+    if (counts && !w) {
+        sqlite3_finalize(q);
+        return bd_fail_db(cat, "list sources");
+    }
+    bd_status st = BD_OK;
     while (sqlite3_step(q) == SQLITE_ROW) {
         bd_source_info info;
         memset(&info, 0, sizeof(info));
         info.source_id = sqlite3_column_int64(q, 0);
         info.name = (const char *)sqlite3_column_text(q, 1);
         info.path = (const char *)sqlite3_column_text(q, 2);
-        info.files_total = sqlite3_column_int64(q, 3);
-        info.files_available = sqlite3_column_int64(q, 4);
-        /* files_available: what a restore gives now; the state goes by the
-         * files whose newest version is plugged in (U130). */
-        info.files_older_only = sqlite3_column_int64(q, 14);
-        info.state = folder_state(info.files_total, info.files_available - sqlite3_column_int64(q, 14),
-                                  sqlite3_column_int64(q, 5), sqlite3_column_int64(q, 14), sqlite3_column_int64(q, 15));
-        if (info.state == BD_STATE_OFFLINE) info.offline_media_label = (const char *)sqlite3_column_text(q, 6);
-        info.bytes_total = sqlite3_column_int64(q, 7);
-        info.active = sqlite3_column_int(q, 8);
-        info.missing = sqlite3_column_int(q, 9);
-        info.last_scan_ms = sqlite3_column_int64(q, 10);
-        info.files_backed_up = sqlite3_column_int64(q, 11);
-        info.files_gone = sqlite3_column_int64(q, 12);
-        info.wait_for_disk = sqlite3_column_int(q, 13);
+        info.active = sqlite3_column_int(q, 3);
+        info.missing = sqlite3_column_int(q, 4);
+        info.last_scan_ms = sqlite3_column_int64(q, 5);
+        info.files_gone = sqlite3_column_int64(q, 6);
+        info.wait_for_disk = sqlite3_column_int(q, 7);
+        info.stopped_ms = sqlite3_column_int64(q, 8);
         if (info.missing && info.wait_for_disk && info.path) {
-            bd_stat_t st;
-            info.disk_there = !(bd_stat(info.path, &st) == 0 && st.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
+            bd_stat_t sb;
+            info.disk_there = !(bd_stat(info.path, &sb) == 0 && sb.is_dir) && bd_root_disk_there(cat, info.source_id, info.path);
         }
-        info.stopped_ms = sqlite3_column_int64(q, 16);
+        info.state = BD_STATE_NO_COPY;
+        info.copies_on = info.copies_on_plugged = "";
         char *all = NULL, *plugged = NULL;
-        drives_under(dq, info.source_id, "", 0, &all, &plugged);
-        info.copies_on = all ? all : "";
-        info.copies_on_plugged = plugged ? plugged : "";
-        int stop = fn(ctx, &info);
+        if (counts) {
+            sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+            if (mx) sqlite3_mutex_enter(mx);
+            bd_sums *own;
+            const bd_sums *sums = sums_of(w, cat, info.source_id, 0, &own);
+            const bd_folder_sum *f = sums ? bd_sums_find(sums, "") : NULL;
+            if (!f) {
+                st = bd_fail_db(cat, "count the files of a backup root");
+            } else {
+                /* files_available: what a restore gives now; the state goes
+                 * by the files whose newest version is plugged in (U130). */
+                info.files_total = f->files;
+                info.files_available = f->available;
+                info.files_older_only = f->older_only;
+                info.files_backed_up = f->backed_up;
+                info.bytes_total = f->bytes;
+                info.state = folder_state(f->files, f->available - f->older_only, f->any_copy, f->older_only, f->place_only);
+                if (info.state == BD_STATE_OFFLINE) info.offline_media_label = drive_to_plug_in(w, f);
+                drives_under(w, f, 0, &all, &plugged);
+                info.copies_on = all ? all : "";
+                info.copies_on_plugged = plugged ? plugged : "";
+            }
+            bd_sums_free(own);
+            if (mx) sqlite3_mutex_leave(mx);
+        }
+        int stop = st != BD_OK || fn(ctx, &info);
         free(all);
         free(plugged);
         if (stop) break;
     }
-    sqlite3_finalize(dq);
+    bd_pass_close(w);
     sqlite3_finalize(q);
+    return st;
+}
+
+bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
+{
+    return list_sources(cat, 1, fn, ctx);
+}
+
+bd_status bd_list_source_rows(bd_catalog *cat, bd_source_fn fn, void *ctx)
+{
+    return list_sources(cat, 0, fn, ctx);
+}
+
+/* ---- the tree ------------------------------------------------------------ */
+
+struct bd_tree {
+    bd_catalog *cat;
+    int64_t source_id;
+    int whole;      /* every folder will be asked for */
+    int subfolders; /* count them */
+    bd_pass *walk;
+    sqlite3_stmt *q;
+    const bd_sums *sums;
+    bd_sums *own;
+};
+
+static bd_status tree_open(bd_catalog *cat, int64_t source_id, int whole, bd_tree **out)
+{
+    bd_tree *t = calloc(1, sizeof(*t));
+    *out = NULL;
+    if (!t) return bd_fail(cat, BD_ERR_NOMEM, "out of memory");
+    t->cat = cat;
+    t->source_id = source_id;
+    t->whole = whole;
+    t->subfolders = !whole;
+    t->walk = bd_pass_open(cat);
+    if (!t->walk ||
+        sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, n.is_dir, n.name, n.rel_path, n.size, n.deleted, n.mtime_ns, n.left_out, n.current_version_id,"
+                           " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
+                           "  THEN t.data_bytes ELSE -1 END,"
+                           " " FOLDER_NOW("n") ","
+                           " (n.is_dir OR n.deleted<>0) AND EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
+                           "   AND f.rel_path=n.rel_path),"
+                           " CASE WHEN ?3 AND (n.is_dir OR " FOLDER_NOW("n") ") THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
+                           "   AND d.parent_id=n.id AND (d.is_dir=1 OR " FOLDER_NOW("d") ")) ELSE 0 END"
+                           " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=?1 AND n.parent_id IS ?2"
+                           " ORDER BY n.is_dir OR " FOLDER_NOW("n") " DESC, n.name COLLATE NOCASE",
+                           -1, &t->q, NULL) != SQLITE_OK) {
+        bd_status s = bd_fail_db(cat, "list folder");
+        bd_tree_close(t);
+        return s;
+    }
+    *out = t;
     return BD_OK;
+}
+
+bd_status bd_tree_open(bd_catalog *cat, int64_t source_id, bd_tree **out)
+{
+    return tree_open(cat, source_id, 1, out);
+}
+
+void bd_tree_close(bd_tree *t)
+{
+    if (!t) return;
+    sqlite3_finalize(t->q);
+    bd_sums_free(t->own);
+    bd_pass_close(t->walk);
+    free(t);
+}
+
+void bd_tree_list_free(bd_tree_list *l)
+{
+    for (size_t i = 0; i < l->n; i++) {
+        free((char *)l->v[i].name);
+        free((char *)l->v[i].rel_path);
+        free((char *)l->v[i].copies_on);
+        free((char *)l->v[i].copies_on_plugged);
+        free((char *)l->v[i].older_on);
+    }
+    free(l->v);
+    l->v = NULL;
+    l->n = 0;
+}
+
+/* The drives holding good copies of a file: which 0 of the current version,
+ * 1 those plugged in, 2 of an older one (or of one that changed since and
+ * could not be read); each name once, in order. */
+static char *drives_of(const bd_pass *w, const bd_pass_file *f, int which)
+{
+    name_list a = {NULL, 0, 0};
+    const char *was = NULL;
+    if (which < 2 && f->unread) return bd_strdup("");
+    for (int i = 0; i < bd_pass_drives(w); i++) {
+        const bd_pass_drive *d = bd_pass_drive_at(w, i);
+        if (which == 1 ? !d->connected : !drive_named(d)) continue;
+        int holds = 0;
+        for (int k = 0; k < f->n_copies && !holds; k++)
+            holds = f->copies[k].drive == i && f->copies[k].ok &&
+                    (which < 2 ? f->current && f->copies[k].version_id == f->current
+                               : !f->current || f->copies[k].version_id != f->current || f->unread);
+        if (!holds || (was && strcmp(was, d->label) == 0)) continue;
+        names_add(&a, d->label);
+        was = d->label;
+    }
+    return a.p ? a.p : bd_strdup("");
+}
+
+/* The drive to plug in for a file: one that holds the current version, else
+ * the version current last; one marked lost, or wiped, only when no other
+ * holds any of it. */
+static const char *drive_for_file(const bd_pass *w, const bd_pass_file *f)
+{
+    for (int named = 1; named >= 0; named--) {
+        const bd_pass_copy *best = NULL;
+        for (int cur = 1; cur >= 0 && !best; cur--)
+            for (int k = 0; k < f->n_copies; k++) {
+                const bd_pass_copy *c = &f->copies[k];
+                if (!c->ok || c->drive < 0 || (cur && (!f->current || c->version_id != f->current))) continue;
+                const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);
+                if (d->secondary || (named && !drive_named(d))) continue;
+                if (!best || c->seq > best->seq || (c->seq == best->seq && c->version_no > best->version_no)) best = c;
+            }
+        if (best) return bd_pass_drive_at(w, best->drive)->label;
+    }
+    return NULL;
+}
+
+static void fill_folder(bd_tree *t, bd_node_info *n, int deleted)
+{
+    const bd_folder_sum *f = t->sums ? bd_sums_find(t->sums, n->rel_path) : NULL;
+    int64_t with_copy = f ? f->any_copy : 0, place_only = f ? f->place_only : 0;
+    if (f) {
+        n->files_total = f->files;
+        n->files_available = f->available;
+        n->files_backed_up = f->backed_up;
+        n->files_older_only = f->older_only;
+        /* Left out by a skip rule, still in its folder: a deleted folder
+         * whose deleted files all are (fix check 0.24.0, U142). */
+        n->left_out = deleted && f->left_out && f->left_out == f->deleted;
+    }
+    n->state = deleted ? BD_STATE_DELETED
+                       : folder_state(n->files_total, n->files_available - n->files_older_only, with_copy, n->files_older_only, place_only);
+    if (n->unread) n->state = unlisted_state(n->state, n->files_total);
+    if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_to_plug_in(t->walk, f);
+    char *all, *plugged;
+    drives_under(t->walk, f, deleted, &all, &plugged);
+    n->copies_on = all;
+    n->copies_on_plugged = plugged;
+    n->older_on = bd_strdup("");
+}
+
+static bd_status tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out)
+{
+    size_t cap = 0;
+    int folders = 0;
+    sqlite3_stmt *q = t->q;
+    sqlite3_bind_int64(q, 1, t->source_id);
+    if (parent_node_id) sqlite3_bind_int64(q, 2, parent_node_id);
+    else sqlite3_bind_null(q, 2);
+    sqlite3_bind_int(q, 3, t->subfolders);
+    bd_status s = BD_OK;
+    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+        int is_dir = sqlite3_column_int(q, 1), deleted = sqlite3_column_int(q, 5);
+        bd_pass_file f;
+        memset(&f, 0, sizeof(f));
+        f.node_id = sqlite3_column_int64(q, 0);
+        f.source_id = t->source_id;
+        f.size = sqlite3_column_int64(q, 4);
+        f.current = sqlite3_column_int64(q, 8);
+        if (!is_dir && bd_pass_one(t->walk, &f) != 0) { s = bd_fail_db(t->cat, "list folder"); break; }
+        /* A deleted file whose name a folder took is two entries: the folder
+         * as it is now, and the file (critique 0.26.0, 58). */
+        for (int as_folder = !is_dir && sqlite3_column_int(q, 11); as_folder >= 0; as_folder--) {
+            if (out->n == cap) {
+                size_t c = cap ? cap * 2 : 32;
+                bd_node_info *p = realloc(out->v, c * sizeof(*p));
+                if (!p) { s = bd_fail(t->cat, BD_ERR_NOMEM, "out of memory"); break; }
+                out->v = p;
+                cap = c;
+            }
+            bd_node_info *n = &out->v[out->n++];
+            memset(n, 0, sizeof(*n));
+            n->node_id = f.node_id;
+            n->source_id = t->source_id;
+            n->is_dir = is_dir || as_folder;
+            n->name = bd_strdup((const char *)sqlite3_column_text(q, 2));
+            n->rel_path = bd_strdup((const char *)sqlite3_column_text(q, 3));
+            n->size = as_folder ? 0 : f.size;
+            n->version_no = f.version_no;
+            n->version_count = f.n_versions;
+            n->efs = sqlite3_column_int(q, 9);
+            n->data_bytes = sqlite3_column_int64(q, 10);
+            n->mtime_ns = n->is_dir || !f.version_mtime_ns ? sqlite3_column_int64(q, 6) : f.version_mtime_ns;
+            int gone = deleted && !as_folder;
+            if (n->is_dir) {
+                /* The sums come after the rows, once, when there is a folder. */
+                folders = 1;
+                n->state = gone ? BD_STATE_DELETED : BD_STATE_NO_COPY;
+                n->subfolders = sqlite3_column_int64(q, 13);
+                n->unread = !gone && sqlite3_column_int(q, 12) ? BD_UNREAD_FAILED : 0;
+                continue;
+            }
+            n->online_only = f.online;
+            n->left_out = gone && sqlite3_column_int(q, 7);
+            n->unread = gone ? 0 : f.online ? 4 : f.unread ? (bd_unread_why)f.unread_why : f.current ? 0 : 1;
+            n->state = file_state(gone, f.cur_available, f.restore_available, f.bad_connected, f.any_copy, f.place_only);
+            if (n->state == BD_STATE_OFFLINE) n->offline_media_label = drive_for_file(t->walk, &f);
+            n->copies_on = drives_of(t->walk, &f, 0);
+            n->copies_on_plugged = drives_of(t->walk, &f, 1);
+            /* Also when an older version is all a plugged-in drive holds (U73). */
+            n->older_on = !n->copies_on || !n->copies_on[0] || n->state == BD_STATE_AVAILABLE_OLDER ? drives_of(t->walk, &f, 2) : bd_strdup("");
+        }
+    }
+    if (sqlite3_reset(q) != SQLITE_OK && s == BD_OK) s = bd_fail_db(t->cat, "list folder");
+    if (s != BD_OK || !folders) return s;
+    if (!t->sums) {
+        if (t->whole || !parent_node_id) {
+            t->sums = sums_of(t->walk, t->cat, t->source_id, 1, &t->own);
+        } else if (!(t->sums = bd_sums_kept(t->cat, t->source_id))) {
+            /* One folder deep in a big root: only what is in it is read. */
+            sqlite3_stmt *pq;
+            char *under = NULL;
+            if (sqlite3_prepare_v2(t->cat->db, "SELECT rel_path FROM nodes WHERE id=?", -1, &pq, NULL) == SQLITE_OK) {
+                sqlite3_bind_int64(pq, 1, parent_node_id);
+                if (sqlite3_step(pq) == SQLITE_ROW) under = bd_strdup((const char *)sqlite3_column_text(pq, 0));
+                sqlite3_finalize(pq);
+            }
+            t->sums = t->own = under ? bd_sums_make(t->walk, t->source_id, under, 1) : NULL;
+            free(under);
+        }
+        if (!t->sums) return bd_fail_db(t->cat, "count folder");
+    }
+    for (size_t i = 0; i < out->n; i++)
+        if (out->v[i].is_dir) fill_folder(t, &out->v[i], out->v[i].state == BD_STATE_DELETED);
+    return BD_OK;
+}
+
+bd_status bd_tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out)
+{
+    memset(out, 0, sizeof(*out));
+    /* One step of the database: a thread that uses it meanwhile waits. */
+    sqlite3_mutex *mx = sqlite3_db_mutex(t->cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    bd_status s = tree_children(t, parent_node_id, out);
+    if (mx) sqlite3_mutex_leave(mx);
+    if (s != BD_OK) bd_tree_list_free(out);
+    return s;
 }
 
 bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_node_id, bd_node_fn fn, void *ctx)
 {
-    sqlite3_stmt *q = NULL, *agg = NULL, *dq = NULL;
-    bd_status s = BD_OK;
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.id, n.is_dir, n.name, n.rel_path, n.size, n.deleted,"
-                           " COALESCE((SELECT version_no FROM versions WHERE id=n.current_version_id),0),"
-                           " (SELECT COUNT(*) FROM versions WHERE node_id=n.id),"
-                           " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
-                           /* The drive to plug in: one marked lost, or wiped, only when
-                            * no other holds any of it. */
-                           " COALESCE((SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " LIMIT 1),"
-                           "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
-                           "   WHERE v.node_id=n.id AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE
-                           "   ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1),"
-                           "  (SELECT m.label FROM copies c JOIN media m ON m.id=c.media_id"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND m.secondary=0 LIMIT 1),"
-                           "  (SELECT m.label FROM copies c JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
-                           "   WHERE v.node_id=n.id AND c.state='ok' AND m.secondary=0 ORDER BY " BD_SQL_RECENT_FIRST("v") " LIMIT 1)),"
-                           " n.mtime_ns, COALESCE((SELECT mtime_ns FROM versions WHERE id=n.current_version_id),0),"
-                           " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
-                           "   JOIN media m ON m.id=c.media_id WHERE c.version_id=n.current_version_id AND c.state='ok'"
-                           "   AND " NAMED_DRIVE " AND NOT " BD_SQL_UNREAD("n") " ORDER BY m.label COLLATE NOCASE)),"
-                           " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
-                           "   JOIN media m ON m.id=c.media_id JOIN temp.connected k ON k.media_id=m.id"
-                           "   WHERE c.version_id=n.current_version_id AND c.state='ok' AND NOT " BD_SQL_UNREAD("n")
-                           "   ORDER BY m.label COLLATE NOCASE)),"
-                           " (SELECT group_concat(label, ', ') FROM (SELECT DISTINCT m.label AS label FROM copies c"
-                           "   JOIN versions v ON v.id=c.version_id JOIN media m ON m.id=c.media_id"
-                           "   WHERE v.node_id=n.id AND (v.id<>COALESCE(n.current_version_id,0) OR " BD_SQL_UNREAD("n") ") AND c.state='ok'"
-                           "   AND " NAMED_DRIVE " ORDER BY m.label COLLATE NOCASE)),"
-                           " CASE WHEN n.is_dir OR " FOLDER_NOW("n") " THEN (SELECT COUNT(*) FROM nodes d WHERE d.source_id=n.source_id"
-                           "   AND d.parent_id=n.id AND (d.is_dir=1 OR " FOLDER_NOW("d") ")) ELSE 0 END,"
-                           " COALESCE((SELECT o.changed+1 FROM online_only o WHERE o.node_id=n.id"
-                           "   AND o.version_id IS n.current_version_id),0),"
-                           " COALESCE(t.efs,0), CASE WHEN t.data_bytes IS NOT NULL AND t.size=n.size AND t.size-t.data_bytes>=" BD_HOLES_MIN_SQL
-                           "  THEN t.data_bytes ELSE -1 END, " PLACE_ONLY ","
-                           /* Left out by a skip rule, still in its folder: a
-                            * file so marked, or a deleted folder whose deleted
-                            * files all are (fix check 0.24.0, U142). */
-                           " CASE WHEN n.deleted=0 THEN 0 WHEN n.is_dir=0 THEN n.left_out<>0"
-                           "  ELSE EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
-                           "   AND d.left_out<>0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0')"
-                           "  AND NOT EXISTS(SELECT 1 FROM nodes d WHERE d.source_id=n.source_id AND d.is_dir=0 AND d.deleted<>0"
-                           "   AND d.left_out=0 AND d.rel_path>n.rel_path||'/' AND d.rel_path<n.rel_path||'0') END,"
-                           " CASE WHEN n.is_dir THEN CASE WHEN EXISTS(SELECT 1 FROM unread_folders f WHERE f.source_id=n.source_id"
-                           "   AND f.rel_path=n.rel_path) THEN 2 ELSE 0 END"
-                           "  WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id) THEN 4"
-                           "  ELSE COALESCE((SELECT u.why FROM unread_files u WHERE u.node_id=n.id AND u.version_id IS n.current_version_id),"
-                           "   CASE WHEN n.current_version_id IS NULL THEN 1 ELSE 0 END) END, " FOLDER_NOW("n")
-                           " FROM nodes n LEFT JOIN file_traits t ON t.node_id=n.id WHERE n.source_id=? AND n.parent_id IS ?"
-                           " ORDER BY n.is_dir OR " FOLDER_NOW("n") " DESC, n.name COLLATE NOCASE",
-                           -1, &q, NULL) != SQLITE_OK) {
-        s = bd_fail_db(cat, "list folder");
-        goto done;
-    }
-    if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*), COALESCE(SUM(" RESTORE_NOW "),0), COALESCE(SUM(" ANY_COPY "),0),"
-                           " COALESCE(SUM(" CUR_COPY "),0),"
-                           " COALESCE((SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
-                           "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 AND " NAMED_DRIVE " AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1),"
-                           "  (SELECT m.label FROM nodes n2 JOIN copies c ON c.version_id=n2.current_version_id"
-                           "   JOIN media m ON m.id=c.media_id WHERE n2.source_id=?1 AND n2.is_dir=0 AND n2.deleted=0"
-                           "   AND c.state='ok' AND m.secondary=0 AND n2.rel_path>?2||'/' AND n2.rel_path<?2||'0' LIMIT 1)),"
-                           " COALESCE(SUM(" OLDER_ONLY "),0), COALESCE(SUM(" PLACE_ONLY "),0)"
-                           " FROM nodes n WHERE n.source_id=?1 AND n.is_dir=0 AND n.deleted=0"
-                           " AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'",
-                           -1, &agg, NULL) != SQLITE_OK) {
-        s = bd_fail_db(cat, "count folder");
-        goto done;
-    }
-    if (sqlite3_prepare_v2(cat->db, DRIVES_UNDER, -1, &dq, NULL) != SQLITE_OK) {
-        s = bd_fail_db(cat, "list the drives of a folder");
-        goto done;
-    }
-    sqlite3_bind_int64(q, 1, source_id);
-    if (parent_node_id) sqlite3_bind_int64(q, 2, parent_node_id);
-    else sqlite3_bind_null(q, 2);
-
-    /* A deleted file whose name a folder took is two entries: the folder
-     * as it is now, and the file (critique 0.26.0, 58). */
-    int as_folder = 0;
-    while (as_folder == 1 || sqlite3_step(q) == SQLITE_ROW) {
-        as_folder = as_folder == 1 ? 2 : sqlite3_column_int(q, 25) ? 1 : 0;
-        bd_node_info info;
-        memset(&info, 0, sizeof(info));
-        info.node_id = sqlite3_column_int64(q, 0);
-        info.source_id = source_id;
-        info.is_dir = as_folder == 1 || sqlite3_column_int(q, 1);
-        info.name = (const char *)sqlite3_column_text(q, 2);
-        info.rel_path = (const char *)sqlite3_column_text(q, 3);
-        info.size = sqlite3_column_int64(q, 4);
-        int deleted = as_folder != 1 && sqlite3_column_int(q, 5);
-        if (as_folder == 1) info.size = 0;
-        info.version_no = sqlite3_column_int(q, 6);
-        info.version_count = sqlite3_column_int(q, 7);
-        info.offline_media_label = (const char *)sqlite3_column_text(q, 12);
-
-        info.subfolders = info.is_dir ? sqlite3_column_int64(q, 18) : 0;
-        info.online_only = sqlite3_column_int(q, 19);
-        info.efs = sqlite3_column_int(q, 20);
-        info.data_bytes = sqlite3_column_int64(q, 21);
-        info.left_out = sqlite3_column_int(q, 23);
-        info.unread = deleted ? 0 : (bd_unread_why)sqlite3_column_int(q, 24);
-        info.mtime_ns = sqlite3_column_int64(q, info.is_dir ? 13 : 14);
-        if (!info.mtime_ns) info.mtime_ns = sqlite3_column_int64(q, 13);
-        char *label_copy = NULL, *all = NULL, *plugged = NULL;
-        if (!info.is_dir) {
-            info.state = file_state(deleted, sqlite3_column_int(q, 8), sqlite3_column_int(q, 9),
-                                    sqlite3_column_int(q, 10), sqlite3_column_int(q, 11), sqlite3_column_int(q, 22));
-            if (info.state != BD_STATE_OFFLINE) info.offline_media_label = NULL;
-            info.copies_on = sqlite3_column_type(q, 15) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 15);
-            info.copies_on_plugged = sqlite3_column_type(q, 16) == SQLITE_NULL ? "" : (const char *)sqlite3_column_text(q, 16);
-            info.older_on = "";
-            /* Also when an older version is all a plugged-in drive holds (U73). */
-            if ((!info.copies_on[0] || info.state == BD_STATE_AVAILABLE_OLDER) && sqlite3_column_type(q, 17) != SQLITE_NULL)
-                info.older_on = (const char *)sqlite3_column_text(q, 17);
-        } else {
-            sqlite3_reset(agg);
-            sqlite3_bind_int64(agg, 1, source_id);
-            sqlite3_bind_text(agg, 2, info.rel_path, -1, SQLITE_TRANSIENT);
-            int64_t with_copy = 0, older = 0, place_only = 0;
-            info.offline_media_label = NULL;
-            if (sqlite3_step(agg) == SQLITE_ROW) {
-                info.files_total = sqlite3_column_int64(agg, 0);
-                info.files_available = sqlite3_column_int64(agg, 1);
-                with_copy = sqlite3_column_int64(agg, 2);
-                info.files_backed_up = sqlite3_column_int64(agg, 3);
-                label_copy = bd_strdup((const char *)sqlite3_column_text(agg, 4));
-                older = sqlite3_column_int64(agg, 5);
-                place_only = sqlite3_column_int64(agg, 6);
-            }
-            info.files_older_only = older;
-            info.state = deleted ? BD_STATE_DELETED
-                                 : folder_state(info.files_total, info.files_available - older, with_copy, older, place_only);
-            if (info.unread) info.state = unlisted_state(info.state, info.files_total);
-            if (info.state == BD_STATE_OFFLINE) info.offline_media_label = label_copy;
-            drives_under(dq, source_id, info.rel_path, deleted, &all, &plugged);
-            info.copies_on = all ? all : "";
-            info.copies_on_plugged = plugged ? plugged : "";
-            info.older_on = "";
-        }
-        int stop = fn(ctx, &info);
-        free(label_copy);
-        free(all);
-        free(plugged);
-        if (stop) break;
-    }
-done:
-    sqlite3_finalize(q);
-    sqlite3_finalize(agg);
-    sqlite3_finalize(dq);
+    bd_tree *t;
+    bd_tree_list l;
+    bd_status s = tree_open(cat, source_id, 0, &t);
+    if (s != BD_OK) return s;
+    s = bd_tree_children(t, parent_node_id, &l);
+    for (size_t i = 0; s == BD_OK && i < l.n; i++)
+        if (fn(ctx, &l.v[i])) break;
+    bd_tree_list_free(&l);
+    bd_tree_close(t);
     return s;
 }
 

@@ -2620,6 +2620,13 @@ typedef int (*bd_copy_fn)(void *ctx, const bd_copy_info *info);
 
 bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx);
 
+/* The backup roots by name, place and state, without what bd_list_sources
+ * works out from every file in them: files_total, files_available,
+ * files_older_only, files_backed_up and bytes_total are 0, state
+ * BD_STATE_NO_COPY, and copies_on and copies_on_plugged "". For a caller
+ * that looks a root up. */
+bd_status bd_list_source_rows(bd_catalog *cat, bd_source_fn fn, void *ctx);
+
 /* How many backup roots the catalog has, without the totals that
  * bd_list_sources works out for each. */
 bd_status bd_count_sources(bd_catalog *cat, int64_t *count);
@@ -2632,6 +2639,19 @@ int64_t bd_catalog_changes(bd_catalog *cat);
 /* Children of a folder; parent_node_id 0 lists the top of the source.
  * Folders come first, then files, each sorted by name. */
 bd_status bd_list_children(bd_catalog *cat, int64_t source_id, int64_t parent_node_id, bd_node_fn fn, void *ctx);
+
+/* The same for many folders of a root, one after another, as when the
+ * whole tree is shown: what is in each folder is worked out once for all of
+ * them. bd_tree_children gives the same entries as bd_list_children (but
+ * subfolders, 0 here); they and their texts are good until
+ * bd_tree_list_free, and the tree has to be open until then. The database
+ * must not change while a tree is open. */
+typedef struct bd_tree bd_tree;
+typedef struct { bd_node_info *v; size_t n; } bd_tree_list;
+bd_status bd_tree_open(bd_catalog *cat, int64_t source_id, bd_tree **out);
+bd_status bd_tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out);
+void bd_tree_list_free(bd_tree_list *l);
+void bd_tree_close(bd_tree *t);
 
 /* Found also when typed in other letter case where names ignore it
  * (Windows), or in another Unicode form (Café typed, Cafe + U+0301 kept),

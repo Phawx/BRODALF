@@ -60,6 +60,11 @@ struct bd_catalog {
      * bd_catalog_save_changes has nothing it needs to save. */
     int64_t noted_at;
     int failure_noted; /* a failed copy of the database is noted, not yet saved */
+    /* What the views worked out, kept while nothing changes (pass.c), and
+     * how many of the connection's changes were BRODALF's own notes for a
+     * view, which change no answer (bd_memo_key). */
+    struct bd_memo *memo;
+    int64_t memo_own;
     /* The disks of the backup roots, read once while the catalog is open
      * (scan.c, by the volume each root is on). */
     struct disk_seen *disks_seen;
@@ -489,6 +494,90 @@ void bd_order_from_copies(bd_catalog *cat, const char *root);
 #define BD_SQL_NOT_CURRENT(n) \
     "(" BD_SQL_UNREAD(n) " OR EXISTS(SELECT 1 FROM online_only xo WHERE xo.node_id=" n ".id AND xo.changed<>0"  \
     " AND xo.version_id IS " n ".current_version_id))"
+
+/* ---- pass.c: one pass over the files, each with all its copies ---------- */
+
+/* The same number twice means nothing was written in between, to the
+ * database or to a TEMP table a view reads (which drives are plugged in);
+ * -1 inside a transaction, where nothing may be kept. */
+int64_t bd_memo_key(bd_catalog *cat);
+void bd_memo_free(bd_catalog *cat);
+
+typedef struct {
+    int64_t id;
+    char *label;
+    int secondary, connected;
+    int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
+    int gone; /* nothing can come from it (not BD_SQL_USABLE) */
+    int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
+    int64_t by_id; /* pass.c's own: the drives by ID */
+    int slot;
+} bd_pass_drive;
+
+/* A copy, or a version with none (drive -1). The copies of one version are
+ * one after another, in the order they were recorded. */
+typedef struct {
+    int64_t version_id, seq; /* seq: versions.current_seq, or 0 */
+    int version_no;
+    int drive; /* bd_pass_drive_at, or -1 */
+    int ok, read_back;
+} bd_pass_copy;
+
+typedef struct {
+    int64_t node_id, source_id, current; /* current: its current version, or 0 */
+    const char *rel_path;
+    int64_t size, size_now; /* size_now: also when the scan could not read it */
+    int deleted, left_out;
+    int unread, unread_why; /* BD_SQL_UNREAD */
+    int online;             /* online only: 1 never read, 2 changed in the cloud */
+    int n_copies;
+    const bd_pass_copy *copies;
+    /* bd_pass_one only. */
+    int n_versions, version_no;
+    int64_t version_mtime_ns;
+    /* A good copy ... */
+    int cur_available;     /* of the file as it is now, on a plugged-in drive */
+    int any_available;     /* of any version, on a plugged-in drive */
+    int restore_available; /* of what a restore brings back, on a plugged-in drive */
+    int cur_copy;          /* of the file as it is now, on a drive that is not gone */
+    int any_copy;          /* of any version, on any drive */
+    int place_only;        /* only an extra place has one */
+    int cur_ok, older_ok;  /* of the current version; of another; anywhere */
+    int copies_counted;    /* disks holding the current version that count */
+    int bad_connected;     /* a damaged or missing copy on a plugged-in drive */
+    int64_t restore_version; /* BD_SQL_RESTORE_VERSION, or 0 */
+} bd_pass_file;
+
+typedef struct bd_pass bd_pass;
+typedef int (*bd_pass_fn)(void *ctx, bd_pass *w, const bd_pass_file *f);
+bd_pass *bd_pass_open(bd_catalog *cat);
+void bd_pass_close(bd_pass *w);
+int bd_pass_drives(const bd_pass *w);
+const bd_pass_drive *bd_pass_drive_at(const bd_pass *w, int i); /* by name */
+/* The files of a root, or of the folder under in it (NULL: all), in the
+ * order of their paths. 0, or -1. */
+int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_deleted, bd_pass_fn fn, void *ctx);
+/* One file: node_id, source_id, current and size set by the caller. */
+int bd_pass_one(bd_pass *w, bd_pass_file *f);
+
+/* What is in a folder, at any depth. */
+typedef struct {
+    char *path;
+    int64_t files, bytes, available, any_copy, backed_up, older_only, place_only; /* live files */
+    int64_t deleted, left_out; /* left_out: of deleted */
+    int drive_named, drive_any; /* the first drive found that holds a current version, -1 none; named: not a gone one */
+    int words;
+    uint64_t *on; /* the drives holding a current version: of live files, then of deleted ones */
+} bd_folder_sum;
+typedef struct bd_sums bd_sums;
+bd_sums *bd_sums_make(bd_pass *w, int64_t source_id, const char *under, int folders); /* folders 0: the whole ("") alone */
+void bd_sums_free(bd_sums *s);
+const bd_folder_sum *bd_sums_find(const bd_sums *s, const char *path); /* NULL: no file in it */
+int bd_sum_holds(const bd_folder_sum *f, int drive, int with_deleted);
+/* The sums of a root kept while nothing changes, or NULL; keep them (made
+ * when bd_memo_key was key): 1, or 0 when they are still the caller's. */
+const bd_sums *bd_sums_kept(bd_catalog *cat, int64_t source_id);
+int bd_sums_keep(bd_catalog *cat, int64_t source_id, int64_t key, bd_sums *s);
 
 /* bd_backup_fit, its files short of the goal counted in one root only
  * (0: all); whether the drive at root keeps holes in files. */

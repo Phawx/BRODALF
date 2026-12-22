@@ -112,7 +112,7 @@ static int media_file_put(const char *path, const bd_media_file *mf)
             "# This drive holds BRODALF backups. Do not delete this file.\n",
             mf->media_uuid, mf->catalog_uuid, mf->label, mf->encrypted, mf->secondary ? "secondary=1\n" : "",
             mf->hide_names ? "hide_names=1\n" : "", (long long)(mf->created_ms > 0 ? mf->created_ms : bd_now_ms()));
-    int rc = bd_fsync(f);
+    int rc = ferror(f) ? -1 : bd_fsync(f);
     if (fclose(f) != 0) rc = -1;
     if (rc == 0) rc = bd_rename_noreplace(tmp, path);
     if (rc == -1) bd_remove(tmp);
@@ -4796,7 +4796,7 @@ static int media_file_relabel(bd_catalog *cat, int64_t media_id)
     }
     if (in) fclose(in);
     if (out) {
-        if (bd_fsync(out) != 0) rc = -1;
+        if (ferror(out) || bd_fsync(out) != 0) rc = -1;
         if (fclose(out) != 0) rc = -1;
         if (rc == 0 && bd_rename_replace(tmp, path) == -1) rc = -1;
         if (rc == -1) bd_remove(tmp);

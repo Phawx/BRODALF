@@ -85,9 +85,16 @@ did not) and since the user last accepted a change
 (critique 0.26.0, 11); over every drive, since the last one that went
 through to any drive holding the file, but one found in a mass change
 (`nodes.gone_held_ms`) as long as a drive holding it has not taken it in
-(`GONE_COUNTS`). One a skip rule left out never counts. A mass change is remembered
-until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
-set by a scan and by any refused backup; `bd_mass_change_accept`, by
+(`GONE_COUNTS`). One a skip rule left out never counts. That is for the
+warning alone: `restore --changed` also brings back the files deleted
+earlier, until they are marked as seen or a change is accepted
+(`GONE_COMES_BACK`), and `changed` and the window's list name them apart
+(`bd_list_gone_before`), as an attack may delete a few files first. Dates
+of a clock that was ahead are put right: a scan moves `through_ms` and
+`deletions_accepted_ms` that lie ahead to just before it, and a backup that
+went through, and accepting, date deletions that lie ahead to then. A mass
+change is remembered until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
+set by a scan, a preview and any refused backup; `bd_mass_change_accept`, by
 `--accept-changes` or "Back up anyway"): until then a drive or extra place
 that would copy those contents trips too (`held_waiting`), also one that
 holds none of the changed files and would take them in as new ones, and
@@ -547,7 +554,9 @@ it). When less was written, because the drive went away or was full before
 that, the part that reads back right proves nothing about the rest: the
 read ends with `cut_short`, records no result, leaves an earlier FAILED or
 passed as it was, removes the test files and asks for a new test. A part
-that reads back wrong still fails the drive. A test written by 0.26.0 or
+that reads back wrong still fails the drive. A test that passes but wrote less
+than the test the drive failed (over 1% less, or not up to its first
+fault) ends the same way, with `failed_covered`: the drive stays FAILED. A test written by 0.26.0 or
 older has no planned size: it counts as whole when its last file ends
 short of a full one (the write filled the room), and is held against the
 free space last seen otherwise. `written_plug` tells on Linux whether the

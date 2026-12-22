@@ -342,12 +342,12 @@ if want("27"):
 if want("9"):
     for case, root_list, rule, first in (("own path", True, "/Secret/", True), ("list for every root", False, "/Secret/", True),
                                          ("name rule", True, "Secret/", True), ("before the first scan", True, "/Secret/", False),
-                                         ("name rule for every root", False, "Secret/", False), ("files by name", True, "*.sec", True),
+                                         ("name rule for every root", False, "Secret/", False), ("one file", True, "/my.sec", True),
                                          ("identical files", True, "/Secret/", True)):
         t = "9: %s" % case
         b, db, rs = setup("c9" + re.sub(r"\W", "", case), drives=("One",), copies=1)
         r = rs["R"]
-        if case == "files by name":
+        if case == "one file":
             write(os.path.join(r, "my.sec"), "private diary")
         for n in ("a.txt", "b.txt"):
             write(os.path.join(r, "Secret", n), "the same" if case == "identical files" else "private " + n)
@@ -356,7 +356,7 @@ if want("9"):
         expect(0, t + ": skip", "skip", db, *(["--root", "R"] if root_list else []), "--add", rule)
         expect(0, t + ": back up", "backup", db, "One", "--scan")
         for step, name in enumerate(("Diary", "Other", "sub/Third")):
-            if case == "files by name":
+            if case == "one file":
                 was, now = os.path.join(r, "my.sec" if step == 0 else prev), name.replace("/", "_") + ".txt"
             else:
                 was, now = os.path.join(r, "Secret" if step == 0 else prev), name
@@ -370,7 +370,7 @@ if want("9"):
                 p = os.path.join(d, f)
                 if f.endswith((".txt", ".sec")) and open(p, "rb").read(8) in (b"private ", b"the same"):
                     got.append(os.path.relpath(p, b))
-        want_n = 2 if case == "files by name" else 0  # the folder is not left out there
+        want_n = 2 if case == "one file" else 0  # the folder is not left out there
         if len(got) != want_n:
             bad("%s: on the drive: %r" % (t, got))
         expect(0, t + ": the new line is in the root's list", "skip", db, "--root", "R", out=prev)

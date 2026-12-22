@@ -2736,9 +2736,31 @@ static void note_kind_changed(scan_ctx *c, const char *rel);
  * again, and never to reach a drive under its new name, as nothing on a
  * drive is ever deleted (critique 0.26.0, 9). So what each line the user
  * added leaves out is kept by its number on the disk (bd_file_ident), and a
- * file or folder new to the catalog with that number is it. BRODALF's own
- * default lines are for temporary files, whose new name is often the real
- * one (a finished download): those are not followed. */
+ * file or folder new to the catalog with that number is it, once nothing
+ * with that number is at its old path (else the new one is a hard link, a
+ * file of its own to the user). Only a line that says the name itself is
+ * followed. A name with a wildcard (*.wip, *.part), like BRODALF's own
+ * default lines, is for files as they are worked on, whose new name is
+ * often the real one: left out under that too, a file would never be
+ * backed up while every view says all is safe. */
+
+/* The rule says the name of what it leaves out, with no wildcard in it:
+ * /Secret/, Docs/key.txt, Private/. */
+static int names_one(const skip_rule *r)
+{
+    const char *name = strrchr(r->pat, '/');
+    return !strpbrk(name ? name + 1 : r->pat, "*?");
+}
+
+/* The first rule names_one is true of that leaves key itself out, or NULL. */
+static const skip_rule *skip_rule_naming(const skip_list *l, const char *key, int is_dir)
+{
+    for (int i = 0; i < l->n; i++) {
+        skip_list one = {&l->rules[i], 1, NULL};
+        if (names_one(&l->rules[i]) && skip_one_key(&one, key, is_dir)) return &l->rules[i];
+    }
+    return NULL;
+}
 
 static int64_t left_out_mtime(const bd_stat_t *st, int64_t made)
 {
@@ -2755,17 +2777,16 @@ static int kept_begin(scan_ctx *c)
     return 0;
 }
 
-/* rel is left out: kept, when a line the user added leaves it out itself. */
+/* rel is left out: kept, when a line the user added says its name. */
 static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
 {
     if (!c->kept) return;
     char *fold = NULL;
     const char *key = skip_key(rel, &fold);
-    int own = 1, i = skip_rule_for(c->own_skip, key, st->is_dir);
-    const skip_rule *r = i >= 0 ? &c->own_skip->rules[i] : NULL;
-    if (!r && (i = skip_rule_for(c->skip, key, st->is_dir)) >= 0) {
+    int own = 1;
+    const skip_rule *r = skip_rule_naming(c->own_skip, key, st->is_dir);
+    if (!r && (r = skip_rule_naming(c->skip, key, st->is_dir)) != NULL) {
         own = 0;
-        r = &c->skip->rules[i];
         if (skip_has_line(DEFAULT_SKIP, r->line, r->line_len)) r = NULL;
     }
     free(fold);
@@ -2792,6 +2813,7 @@ static void keep_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
         sqlite3_bind_int(q, 6, st->is_dir);
         sqlite3_bind_int(q, 7, own);
         sqlite3_bind_text(q, 8, r->line, (int)r->line_len, SQLITE_TRANSIENT);
+        sqlite3_bind_text(q, 9, rel, -1, SQLITE_TRANSIENT);
         int rc = sqlite3_step(q);
         sqlite3_reset(q);
         if (rc == SQLITE_ROW) return;
@@ -2829,6 +2851,23 @@ static int names_path(const char *line)
     return p[0] == '/' || p[0] == '\\' || (size_t)(slash - p) + 1 < n; /* not a name alone, as in Private/ */
 }
 
+/* Is what has this number still where it was left out: rel in root src? */
+static int still_there(bd_catalog *cat, int64_t src, const char *rel, const char *id, int64_t made)
+{
+    sqlite3_stmt *q;
+    char *path = NULL;
+    if (!rel || sqlite3_prepare_v2(cat->db, "SELECT path FROM sources WHERE id=?", -1, &q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(q, 1, src);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_text(q, 0))
+        path = bd_path_join((const char *)sqlite3_column_text(q, 0), rel);
+    sqlite3_finalize(q);
+    char now[40];
+    int64_t now_made = 0;
+    int there = path && bd_file_ident(path, now, &now_made) == 0 && strcmp(now, id) == 0 && now_made == made;
+    free(path);
+    return there;
+}
+
 /* 1 when rel, which no line leaves out and the catalog does not know, is
  * what a line left out under another name at the last scan. It is noted
  * (follow_renamed_out), and skipped with 1; with 0 it is read all the same:
@@ -2856,6 +2895,8 @@ static int renamed_left_out(scan_ctx *c, const char *rel, const bd_stat_t *st)
             if (!pk[0]) bd_text_key(rel, pk);
             if (strcmp((const char *)sqlite3_column_text(c->was_find, 4), pk) == 0) continue;
         }
+        /* Still there under its old name: this is another name of it. */
+        if (still_there(c->cat, src, (const char *)sqlite3_column_text(c->was_find, 7), id, made)) continue;
         own = sqlite3_column_int(c->was_find, 5);
         const char *l = (const char *)sqlite3_column_text(c->was_find, 6);
         char *list = own ? bd_source_skip_get(c->cat, src) : bd_skip_list_get(c->cat);
@@ -4554,11 +4595,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
                          " ON CONFLICT(node_id) DO UPDATE SET why=excluded.why, size=excluded.size,"
                          " found_ms=CASE WHEN version_id IS excluded.version_id THEN found_ms ELSE excluded.found_ms END,"
                          " version_id=excluded.version_id"},
-        {&c.was_find, "SELECT made_ns, mtime_ns, is_dir, source_id, path_key, own, line FROM temp.left_out_was WHERE ident=?"},
+        {&c.was_find, "SELECT made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM temp.left_out_was WHERE ident=?"},
         {&c.kept_find, "SELECT 1 FROM left_out_items WHERE source_id=?1 AND path_key=?2 AND ident=?3 AND made_ns=?4 AND mtime_ns=?5"
-                       " AND is_dir=?6 AND own=?7 AND line=?8"},
-        {&c.kept_set, "INSERT OR REPLACE INTO left_out_items(source_id, path_key, ident, made_ns, mtime_ns, is_dir, own, line)"
-                      " VALUES(?1,?2,?3,?4,?5,?6,?7,?8)"},
+                       " AND is_dir=?6 AND own=?7 AND line=?8 AND rel_path=?9"},
+        {&c.kept_set, "INSERT OR REPLACE INTO left_out_items(source_id, path_key, ident, made_ns, mtime_ns, is_dir, own, line, rel_path)"
+                      " VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)"},
         {&c.kept_now, "INSERT OR IGNORE INTO temp.left_out_now(path_key) VALUES(?)"},
         {&c.note_rot_unread, "INSERT OR IGNORE INTO temp.bitrot_unread(node_id) VALUES(?)"},
         {&c.clear_unread, "DELETE FROM unread_files WHERE node_id=?"},
@@ -5060,19 +5101,20 @@ static void pairs_from_deleted(bd_catalog *cat, int64_t src, const char *g, mv_p
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
-                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
-                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
-                           " WHERE o.source_id=?1 AND o.deleted=1 AND o.is_dir=0 AND o.rel_path>?2||'/' AND o.rel_path<?2||'0'"
-                           " AND n.deleted=0 AND n.is_dir=0",
+                           "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, v.hash AS hash, v.size AS size FROM nodes d"
+                           "  CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.source_id=?1 AND d.deleted=1 AND d.is_dir=0"
+                           "  AND d.rel_path>?2||'/' AND d.rel_path<?2||'0' GROUP BY 2, 3 HAVING COUNT(*)=1)"
+                           " SELECT od.rel_path, n.source_id, n.rel_path FROM o CROSS JOIN nodes od ON od.id=o.id"
+                           " CROSS JOIN temp.mv_new w ON w.hash=o.hash AND w.size=o.size CROSS JOIN nodes n ON n.id=w.node_id"
+                           " WHERE n.deleted=0 AND n.is_dir=0 AND (SELECT COUNT(*) FROM (SELECT 1 FROM temp.mv_new y"
+                           "  WHERE y.hash=o.hash AND y.size=o.size LIMIT 2))=1",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     sqlite3_bind_int64(q, 1, src);
     sqlite3_bind_text(q, 2, g, -1, SQLITE_STATIC);
     while (sqlite3_step(q) == SQLITE_ROW)
-        if (sqlite3_column_int(q, 3) == 1 && sqlite3_column_int(q, 4) == 1)
-            pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
-                      (const char *)sqlite3_column_text(q, 2));
+        pairs_add(out, src, (const char *)sqlite3_column_text(q, 0), sqlite3_column_int64(q, 1),
+                  (const char *)sqlite3_column_text(q, 2));
     sqlite3_finalize(q);
 }
 
@@ -5333,22 +5375,27 @@ static int file_went(const mv_pairs *l, int64_t src, const char *rel, int64_t *t
 /* Files a root's own skip list left out, still in the catalog (marked
  * deleted, left_out) with their contents, found new in this scan
  * somewhere else in the same root: they were renamed or moved (U202).
- * Contents found once on each side only. */
+ * Contents found once on each side only: found on each side first, as a join
+ * of the files took a minute at the first scan of 30,000. */
 static void pairs_left_out(bd_catalog *cat, mv_pairs *out)
 {
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT o.source_id, o.rel_path, n.source_id, n.rel_path, COUNT(*) OVER (PARTITION BY o.id),"
-                           " COUNT(*) OVER (PARTITION BY n.id) FROM nodes o JOIN versions ov ON ov.id=o.current_version_id"
-                           " JOIN temp.mv_new w ON w.hash=ov.hash AND w.size=ov.size JOIN nodes n ON n.id=w.node_id"
-                           " WHERE o.deleted=1 AND o.left_out=1 AND o.is_dir=0 AND ov.size>0 AND n.deleted=0 AND n.is_dir=0"
-                           " AND n.source_id=o.source_id AND NOT EXISTS(SELECT 1 FROM temp.mv_pair p WHERE p.to_id=n.id)",
+                           "WITH o AS MATERIALIZED (SELECT MIN(d.id) AS id, d.source_id AS src, v.hash AS hash, v.size AS size"
+                           "  FROM nodes d CROSS JOIN versions v ON v.id=d.current_version_id WHERE d.deleted=1 AND d.left_out=1"
+                           "  AND d.is_dir=0 AND v.size>0 GROUP BY 2, 3, 4 HAVING COUNT(*)=1),"
+                           " w AS MATERIALIZED (SELECT MIN(n.id) AS id, n.source_id AS src, x.hash AS hash, x.size AS size"
+                           "  FROM temp.mv_new x CROSS JOIN nodes n ON n.id=x.node_id WHERE n.deleted=0 AND n.is_dir=0"
+                           "  AND NOT EXISTS(SELECT 1 FROM temp.mv_pair p WHERE p.to_id=n.id)"
+                           "  AND EXISTS(SELECT 1 FROM o) GROUP BY 2, 3, 4 HAVING COUNT(*)=1)"
+                           " SELECT od.source_id, od.rel_path, nd.source_id, nd.rel_path FROM o"
+                           " JOIN w ON w.hash=o.hash AND w.size=o.size AND w.src=o.src JOIN nodes od ON od.id=o.id"
+                           " JOIN nodes nd ON nd.id=w.id",
                            -1, &q, NULL) != SQLITE_OK)
         return;
     while (sqlite3_step(q) == SQLITE_ROW)
-        if (sqlite3_column_int(q, 4) == 1 && sqlite3_column_int(q, 5) == 1)
-            pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
-                      (const char *)sqlite3_column_text(q, 3));
+        pairs_add(out, sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int64(q, 2),
+                  (const char *)sqlite3_column_text(q, 3));
     sqlite3_finalize(q);
 }
 
@@ -5657,8 +5704,9 @@ static bd_status pair_in_folders(bd_catalog *cat)
                                     " WHERE n.is_dir=1 AND n.deleted=1 AND n.rel_path<>'' ORDER BY n.source_id, n.rel_path",
                            -1, &dirs, NULL) != SQLITE_OK ||
         /* The first file gone from under the folder, and where files with
-         * its contents were found new. */
-        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+         * its contents were found new. These start from the files under the
+         * folder (CROSS JOIN). */
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, g.hash, g.size FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0' ORDER BY n.rel_path LIMIT 1",
                            -1, &first, NULL) != SQLITE_OK ||
         /* ... with the same path under its folder (U204): among many
@@ -5668,19 +5716,19 @@ static bd_status pair_in_folders(bd_catalog *cat)
                                     " WHERE w.hash=?1 AND w.size=?2 AND length(n.rel_path)>length(?3)"
                                     " AND substr(n.rel_path,-length(?3))=?3 LIMIT 17", -1, &same, NULL) != SQLITE_OK ||
         /* Files from under it already paired: where they went. */
-        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n JOIN temp.mv_pair p ON p.from_id=n.id"
-                                    " JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
+        sqlite3_prepare_v2(cat->db, "SELECT n.rel_path, t.source_id, t.rel_path FROM nodes n CROSS JOIN temp.mv_pair p ON p.from_id=n.id"
+                                    " CROSS JOIN nodes t ON t.id=p.to_id WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'"
                                     " LIMIT 64", -1, &paired, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &total, NULL) != SQLITE_OK ||
-        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n JOIN temp.mv_gone g ON g.node_id=n.id"
-                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
-                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+        sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM nodes n CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " CROSS JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " CROSS JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &cnt, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT n.id, m.id FROM nodes n"
-                                    " JOIN temp.mv_gone g ON g.node_id=n.id"
-                                    " JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
-                                    " JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
+                                    " CROSS JOIN temp.mv_gone g ON g.node_id=n.id"
+                                    " CROSS JOIN nodes m ON m.source_id=?3 AND m.rel_path=?4||substr(n.rel_path,?5) AND m.deleted=0"
+                                    " CROSS JOIN temp.mv_new w ON w.node_id=m.id AND w.hash=g.hash AND w.size=g.size"
                                     " WHERE n.source_id=?1 AND n.rel_path>?2||'/' AND n.rel_path<?2||'0'", -1, &add, NULL) != SQLITE_OK) {
         s = BD_ERR_DB;
         goto out;
@@ -5825,9 +5873,10 @@ static bd_status merge_moves(bd_catalog *cat, bd_scan_stats *stats, bd_log_fn lo
      * files, and files with the same contents as others, are paired by
      * where they are in a folder that moved (U204). */
     if (bd_exec(cat, "INSERT OR IGNORE INTO temp.mv_pair(from_id, to_id) SELECT g.node_id, w.node_id"
-                     " FROM temp.mv_new w JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size WHERE w.size>0"
-                     " AND (SELECT COUNT(*) FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size)=1"
-                     " AND (SELECT COUNT(*) FROM temp.mv_new y WHERE y.hash=w.hash AND y.size=w.size)=1") != 0 ||
+                     " FROM (SELECT MIN(node_id) AS node_id, hash, size FROM temp.mv_new WHERE size>0 GROUP BY hash, size"
+                     "  HAVING COUNT(*)=1) w"
+                     " CROSS JOIN temp.mv_gone g ON g.hash=w.hash AND g.size=w.size"
+                     " WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM temp.mv_gone x WHERE x.hash=w.hash AND x.size=w.size LIMIT 2))=1") != 0 ||
         pair_in_folders(cat) != BD_OK)
         return bd_fail_db(cat, "find moved files");
     if (sqlite3_prepare_v2(cat->db, "SELECT to_id, from_id FROM temp.mv_pair", -1, &q, NULL) != SQLITE_OK ||
@@ -6202,6 +6251,28 @@ static void note_root_disks(bd_catalog *cat, const void *roots, size_t n)
     bd_refresh_uncounted(cat);
 }
 
+/* Since when deletions count toward a mass change (BD_SQL_THROUGH) can lie
+ * ahead, when the PC's clock was ahead during a backup: until then no
+ * deletion would count, and half of what ransomware does would go unseen.
+ * What a scan finds gone is new since, so it is moved to just before now. */
+static void clock_was_ahead(bd_catalog *cat)
+{
+    /* Looked for first: a write, even of no row, is a change to save. */
+    static const char *const sql[2][2] = {
+        {"SELECT 1 FROM media WHERE through_ms>?1 LIMIT 1", "UPDATE media SET through_ms=?1-2 WHERE through_ms>?1"},
+        {"SELECT 1 FROM settings WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1",
+         "UPDATE settings SET value=CAST(?1-2 AS TEXT) WHERE key='deletions_accepted_ms' AND CAST(value AS INTEGER)>?1"}};
+    for (int i = 0; i < 2; i++)
+        for (int k = 0; k < 2; k++) {
+            sqlite3_stmt *u;
+            if (sqlite3_prepare_v2(cat->db, sql[i][k], -1, &u, NULL) != SQLITE_OK) break;
+            sqlite3_bind_int64(u, 1, bd_now_ms());
+            int rc = sqlite3_step(u);
+            sqlite3_finalize(u);
+            if (rc != SQLITE_ROW) break;
+        }
+}
+
 bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_scan_stats local;
@@ -6260,9 +6331,10 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_progress_begin(cat, bitrot ? "bit-rot scan" : "scan", expect, bitrot ? expect_bytes : 0);
     bd_exec(cat, "DELETE FROM temp.in_use; DELETE FROM temp.bitrot_unread; DELETE FROM temp.scan_new; DELETE FROM temp.scan_gone; DELETE FROM temp.scan_seen;"
                  " DELETE FROM temp.root_shifts; DELETE FROM temp.left_out_was;");
+    clock_was_ahead(cat);
     if (!only_in_use)
-        bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line)"
-                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line FROM left_out_items");
+        bd_exec(cat, "INSERT INTO temp.left_out_was(ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path)"
+                     " SELECT ident, made_ns, mtime_ns, is_dir, source_id, path_key, own, line, rel_path FROM left_out_items");
     /* A root's folder is where it was last; a root that is not there is
      * looked for by its files, and pointed at the one place holding them.
      * So is a root kept as it was typed from the current folder (by 0.13.0

@@ -4358,6 +4358,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"No folder to restore to was given. Nothing was restored.")},
     {"%p is a file, not a folder to restore to; nothing was restored", N_(L"%ls is a file, not a folder to restore to. Nothing was restored.")},
     {"%p cannot be a folder: %p is a file; nothing was restored", N_(L"%ls cannot be a folder: %ls is a file. Nothing was restored.")},
+    {"%n more files did not fit there: only the first %n are named here", N_(L"%ls more files did not fit there: only the first %ls are named here."), 0},
+    {"%n more file did not fit there: only the first %n are named here", N_(L"%ls more file did not fit there: only the first %ls are named here."), 0},
     {"%p has no copy of its own on the drives plugged in: it is restored from the copy of %p, which has the same contents",
      N_(L"%ls has no copy of its own on the drives plugged in: it is restored from the copy of %ls, which has the same contents."), 0},
     {"no copy of %p could be read back right, so it was not restored", N_(L"No copy of %ls could be read back right, so it was not restored.")},
@@ -4367,6 +4369,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Not restored: the path stored for %ls could lead outside the folder you chose.")},
     {"%p: restored the version from before; the newer one has no good copy to restore from",
      N_(L"%ls: restored an older version; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from before; the newer one could not be read by any scan, so it was never backed up",
+     N_(L"%ls: restored an older version; no scan could read the newer one, so it was never backed up."), 0},
     {"%p: restored the version from before; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored an older version; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from before; the newer one is only on drives marked lost or broken, or found wiped",
@@ -4378,6 +4382,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
         L"What it found then is kept as an older version.")}, /* U111 */
     {"%p: restored the version from %s; the newer one has no good copy to restore from",
      N_(L"%ls: restored the version from %ls; the newer one has no good copy to restore from.")},
+    {"%p: restored the version from %s; the newer one could not be read by any scan, so it was never backed up",
+     N_(L"%ls: restored the version from %ls; no scan could read the newer one, so it was never backed up."), 0},
     {"%p: restored the version from %s; the newer one is only on drives marked lost or broken",
      N_(L"%ls: restored the version from %ls; the newer one is only on drives marked lost or broken.")},
     {"%p: restored the version from %s; the newer one is only on drives marked lost or broken, or found wiped",
@@ -4538,6 +4544,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"the drive refused the test data after %s: it failed the test", N_(L"The drive refused the test data after %ls, so it failed the test."), 0},
     {"the drive was full after %s of the %s it had free: only that much can be tested",
      N_(L"The drive was full after %ls of the %ls it had free. Only that much can be tested."), 0},
+    {"the test this drive failed covered %s: this one is smaller, so it cannot clear that; free up room on the drive first",
+     N_(L"The test this drive failed covered %ls. This one is smaller, so it cannot clear that: free up room on the drive first."), 0},
+    {"%s of test data read back as written, but the test the drive failed covered %s: it still counts as failed",
+     N_(L"%ls of test data read back as written, but the test the drive failed covered %ls: it still counts as failed."), 0},
     {"not a full test: %s of test data read back as written, but the test was to cover %s; the drive did not pass, test it again",
      N_(L"Not a full test: %ls of test data read back as written, but the test was to cover %ls. The drive did not pass: test it "
         L"again."), 0},
@@ -7140,7 +7150,14 @@ static DWORD WINAPI worker(LPVOID arg)
                 if (j->test.passed)
                     swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name,
                              total);
-                else if (j->test.cut_short) {
+                else if (j->test.failed_covered) {
+                    wchar_t before[64];
+                    format_bytes(j->test.failed_covered, before, 64);
+                    swprintf(j->summary, SUMMARY_LEN, T(L"%ls still counts as failed: %ls of test data read back as written, but the "
+                                                        L"test it failed covered %ls. Free up as much room on it as then and test it "
+                                                        L"again."),
+                             name, total, before);
+                } else if (j->test.cut_short) {
                     wchar_t meant[64];
                     format_bytes(j->test.bytes_meant, meant, 64);
                     swprintf(j->summary, SUMMARY_LEN, T(L"Not a full test of %ls: writing the test data was cut short after %ls of %ls. "
@@ -7301,6 +7318,7 @@ static DWORD WINAPI worker(LPVOID arg)
             rs.files_older_version += one.files_older_version;
             rs.files_older_damaged += one.files_older_damaged;
             rs.files_older_retired += one.files_older_retired;
+            rs.files_older_unread += one.files_older_unread;
             rs.files_before_burst += one.files_before_burst;
             rs.files_beside += one.files_beside;
             rs.files_cannot_write += one.files_cannot_write;
@@ -7379,7 +7397,7 @@ static DWORD WINAPI worker(LPVOID arg)
                 (long long)rs.files_conflict);
         /* Its newest contents were backed up, but no copy of them is good:
          * not "never backed up" (U71). */
-        int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired;
+        int64_t older_never = rs.files_older_version - rs.files_older_damaged - rs.files_older_retired - rs.files_older_unread;
         if (older_never > 0)
             say(j, TN(older_never,
                       L" %lld file came back as an older version, because its newest contents were never backed up (the log names it).",
@@ -7400,6 +7418,11 @@ static DWORD WINAPI worker(LPVOID arg)
                       L" %lld files came back as an older version, because their newest contents are only on drives marked lost or "
                       L"broken (the log names them)."),
                 (long long)rs.files_older_retired);
+        if (rs.files_older_unread)
+            say(j, TN(rs.files_older_unread,
+                      L" %lld file came back as an older version, because no scan could read its newest contents (the log names it).",
+                      L" %lld files came back as an older version, because no scan could read their newest contents (the log names them)."),
+                (long long)rs.files_older_unread);
         if (rs.files_before_burst) /* fix check 0.24.0, U111 */
             say(j, TN(rs.files_before_burst,
                       L" %lld file went back to how it was before an earlier burst of the same change (the log names it); what "
@@ -9622,7 +9645,7 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     it.mask = LVIF_TEXT | LVIF_PARAM;
     it.iItem = *row;
     it.lParam = *row;
-    swprintf(buf, 512, c->is_current ? T(L"v%d (current)") : T(L"v%d"), c->version_no);
+    swprintf(buf, 512, c->is_current && !c->changed_unread ? T(L"v%d (current)") : T(L"v%d"), c->version_no);
     it.pszText = buf;
     SendMessageW(g_list, LVM_INSERTITEMW, 0, (LPARAM)&it);
     it.mask = LVIF_TEXT;
@@ -13551,7 +13574,7 @@ static void table_conflicts(HWND lv)
                                   : T(L"A file is left alone when a restore finds another file already where it would go."));
 }
 
-typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows;
+typedef struct { HWND lv; int rows; int64_t total, deleted, bytes, burst; } changed_rows; /* burst -1: its rows come now */
 
 static int table_changed_cb(void *ctx, const bd_changed_info *c)
 {
@@ -13562,7 +13585,8 @@ static int table_changed_cb(void *ctx, const bd_changed_info *c)
     if (t->rows >= 5000) return 0; /* counted, not listed */
     wchar_t *src = widen(c->source_name), *rel = widen(c->rel_path), what[96], when[64], size[64], where[1200];
     format_bytes(c->deleted ? c->size_on_drive : c->size_now, size, 64);
-    if (c->deleted) swprintf(what, 96, L"%ls", T(L"Deleted from its folder"));
+    if (c->gone_before) swprintf(what, 96, L"%ls", T(L"Deleted earlier"));
+    else if (c->deleted) swprintf(what, 96, L"%ls", T(L"Deleted from its folder"));
     else if (t->burst < 0)
         /* Rewritten in an earlier, smaller burst (critique 0.25.0, 6). */
         swprintf(what, 96, T(L"Rewritten in an earlier burst (version %lld, before it %lld)"), (long long)c->version_now,
@@ -13594,6 +13618,9 @@ static void table_changed(HWND lv)
     int64_t total = t.total, deleted = t.deleted, bytes = t.bytes, burst = 0;
     t.burst = -1;
     bd_list_earlier_burst(g_cat, table_changed_cb, &t, &burst);
+    /* And those deleted before it: Restore all of these brings them back. */
+    int64_t before = 0;
+    bd_list_gone_before(g_cat, g_table_everywhere ? 0 : g_table_media, table_changed_cb, &t, &before);
     t.total = total;
     t.deleted = deleted;
     t.bytes = bytes;
@@ -13633,11 +13660,20 @@ static void table_changed(HWND lv)
                     L"%lld more files were rewritten in an earlier, smaller burst and backed up as they are now; they are listed too."),
                  (long long)t.burst);
     }
-    if (t.total + t.burst > t.rows) {
+    if (before) {
+        size_t len = wcslen(text);
+        swprintf(text + len, 2000 - len, L"%ls", len ? L" " : L"");
+        len = wcslen(text);
+        swprintf(text + len, 2000 - len,
+                 TN(before, L"%lld file was deleted from its folder earlier, before backups that went through since; it is listed too.",
+                    L"%lld files were deleted from their folders earlier, before backups that went through since; they are listed too."),
+                 (long long)before);
+    }
+    if (t.total + t.burst + before > t.rows) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, T(L" The first %d are listed."), t.rows);
     }
-    if (t.total + t.burst) {
+    if (t.total + t.burst + before) {
         size_t len = wcslen(text);
         swprintf(text + len, 2000 - len, L" %ls",
                  g_table_backup_text[0] ? T(L"If you made these changes, back them up. If you did not, do not trust them as they are: restore all "
@@ -15483,6 +15519,16 @@ static void after_test(const job *j)
                               L"this takes hours."),
                  name, left);
         if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Test it again"), T(L"Not now")) == IDYES) enqueue_test(j->media_id, 1);
+        return;
+    }
+    if (j->test.failed_covered) {
+        wchar_t before[64];
+        format_bytes(j->test.failed_covered, before, 64);
+        swprintf(msg, 2400, T(L"%ls still counts as failed. The %ls of test data read back as written, but the test it failed covered "
+                              L"%ls, and the fault may be in what was not tested now. Its copies still do not count, and nothing is "
+                              L"backed up to it. To clear that, free up as much room on it as then and test it again.%ls"),
+                 name, total, before, left);
+        MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         return;
     }
     if (j->test.cut_short) {

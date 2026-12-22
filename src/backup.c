@@ -151,11 +151,14 @@ static void folders_begin(bd_catalog *cat, drive_folders *f, int64_t media_id, i
     free(dir);
     free(root);
     if (none) return;
+    /* there: in the written order (CROSS JOIN), the files in the folder and
+     * their copies; else the planner walks every copy on the drive for each
+     * new folder. */
     if (sqlite3_prepare_v2(cat->db, "SELECT p.id, p.parent_id FROM nodes n JOIN nodes p ON p.id=n.parent_id WHERE n.id=?1", -1, &f->up,
                            NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db,
-                           "SELECT 1 FROM nodes p JOIN nodes n ON n.source_id=p.source_id AND n.parent_id=p.id"
-                           " JOIN versions v ON v.node_id=n.id JOIN copies c ON c.version_id=v.id"
+                           "SELECT 1 FROM nodes p CROSS JOIN nodes n ON n.source_id=p.source_id AND n.parent_id=p.id"
+                           " CROSS JOIN versions v ON v.node_id=n.id CROSS JOIN copies c ON c.version_id=v.id"
                            " WHERE p.id=?1 AND c.media_id=?2 AND c.state='ok' LIMIT 1",
                            -1, &f->there, NULL) != SQLITE_OK)
         return;
@@ -598,6 +601,10 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     }
     if (rc == -2) *werr = errno;
     if (rc == -3) rc = 1;
+    /* The last bytes wait in the buffer: written here, where a full disk is
+     * seen. Setting the times would write them and lose the error. */
+    errno = 0;
+    if (rc == 0 && fflush(out) != 0) { rc = -2; *werr = errno; }
     /* The original's modified and created times; a file that cannot take
      * them is still restored. */
     /* A time on or before 1970-01-01 (0 or less) is a time too (critique
@@ -611,6 +618,16 @@ static int copy_verified(const char *src, const uint8_t *src_key, const char *de
     if (rc != 0) { bd_remove(tmp); free(tmp); return rc; }
     *tmp_out = tmp;
     return 0;
+}
+
+/* Deletions found while the PC's clock was ahead are dated then: they would
+ * count toward a mass change after every backup, and after the user said
+ * the change is theirs, until that day. They were found by by_ms. */
+static void gone_not_ahead(bd_catalog *cat, int64_t by_ms)
+{
+    char sql[128];
+    snprintf(sql, sizeof(sql), "UPDATE nodes SET gone_ms=%lld WHERE gone_ms>%lld", (long long)by_ms, (long long)bd_now_ms() + 1000);
+    bd_exec(cat, sql);
 }
 
 /* A running job's counts so far, for a catalog saved before it ends. */
@@ -1720,10 +1737,16 @@ static int dest_written(bd_store *store, pending_copy *p, int rc, int failed, in
     /* After the last write. The copy's own time on the drive is recorded
      * after the rename (record_copy), so the quick check compares like with
      * like whether this worked or not. */
-    if (rc == 0 && !failed) bd_set_mtime(p->out, it->node_mtime);
+    /* The last bytes wait in the buffer: written here, where a full drive
+     * is seen. Setting the time would write them and lose the error. */
+    int close_err = 0, closed = 1;
+    if (rc == 0 && !failed) {
+        errno = 0;
+        if (fflush(p->out) != 0) { closed = 0; close_err = errno; }
+        else bd_set_mtime(p->out, it->node_mtime);
+    }
     errno = 0;
-    int closed = fclose(p->out) == 0;
-    int close_err = closed ? 0 : errno;
+    if (fclose(p->out) != 0 && closed) { closed = 0; close_err = errno; }
     p->out = NULL;
     int keep = 0;
     if (rc == -4) {
@@ -2451,6 +2474,18 @@ bd_status bd_backup(bd_catalog *cat, int64_t media_id, int64_t source_id,
     return bd_backup_many(cat, &media_id, 1, source_id, stats, log, log_ctx);
 }
 
+/* What no scan could read, for each drive's result. */
+static void note_unread(bd_catalog *cat, bd_backup_stats *stats, int n)
+{
+    bd_unseen un;
+    if (bd_unseen_get(cat, 0, &un) != BD_OK) memset(&un, 0, sizeof(un));
+    for (int i = 0; i < n; i++) {
+        stats[i].files_unread = un.files_not_yet + un.files_unreadable + un.files_cloud;
+        stats[i].folders_unread = un.folders;
+        stats[i].roots_not_scanned = un.roots_not_scanned;
+    }
+}
+
 bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64_t source_id,
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -2567,13 +2602,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         for (int i = 0; i < n; i++)
             if (dests[i].secondary) stats[i].stars_lost = lost;
     }
-    bd_unseen un;
-    if (bd_unseen_get(cat, 0, &un) != BD_OK) memset(&un, 0, sizeof(un));
-    for (int i = 0; i < n; i++) {
-        stats[i].files_unread = un.files_not_yet + un.files_unreadable + un.files_cloud;
-        stats[i].folders_unread = un.folders;
-        stats[i].roots_not_scanned = un.roots_not_scanned;
-    }
+    note_unread(cat, stats, n);
 
     /* Folders set to be encrypted need the key even on a plain drive.
      * Without it, their files wait for it and everything else is backed
@@ -3120,8 +3149,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         bd_job_finish(cat, dests[k].job,
                       dests[k].gone ? "failed" : cancelled ? "stopped" : stats[k].files_failed ? "partial" : "done",
                       stats[k].files_copied, stats[k].files_failed, stats[k].bytes_copied);
+    /* It may have read what the scans could not: counted as it is now. */
+    if (stats[0].files_unread) note_unread(cat, stats, n);
     /* The drives it went through to: the deletions found before it began
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
+    if (!source_id && !cancelled) gone_not_ahead(cat, began_ms);
     for (int k = 0; k < n && !source_id && !cancelled; k++) {
         sqlite3_stmt *u;
         if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
@@ -3297,7 +3329,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 
 /* SQL: since when deletions count toward a mass change for drive m: since
  * the last backup to it that went through began (media.through_ms), or the
- * user last accepted a change (bd_mass_change_accept). */
+ * user last accepted a change (bd_mass_change_accept). Neither is ahead of
+ * the clock at a scan (clock_was_ahead). */
 #define BD_SQL_THROUGH(m)                                                                               \
     "MAX(COALESCE(" m ".through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"              \
     " WHERE key='deletions_accepted_ms'),0))"
@@ -3319,6 +3352,16 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 #define GONE_HOLDERS(n)                                                                                 \
     "SELECT 1 FROM versions gv JOIN copies gc ON gc.version_id=gv.id JOIN media gm ON gm.id=gc.media_id"   \
     " WHERE gv.node_id=" n ".id AND gc.state='ok' AND gm.secondary=0"
+
+/* SQL: node n is gone from its folder, not marked as seen, and the user has
+ * not accepted a change since: undoing a mass change (restore --changed)
+ * brings it back, also when backups went through since and it no longer
+ * counts toward the warning (GONE_COUNTS): what deleted a few files first,
+ * under the warning, is part of what deleted the rest. */
+#define ACCEPTED_MS "COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key='deletions_accepted_ms'),0)"
+#define GONE_COMES_BACK(n)                                                                              \
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND (COALESCE(" n ".gone_ms,0)>" ACCEPTED_MS \
+    " OR " ACCEPTED_MS "=0))"
 
 /* Of the files a drive holds (?1, 0: every drive), per backup root: how
  * many, how many changed (as in bd_backup_preview_info.held_changed), and
@@ -3461,7 +3504,9 @@ bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id)
 bd_status bd_mass_change_accept(bd_catalog *cat)
 {
     char now[32];
-    snprintf(now, sizeof(now), "%lld", (long long)bd_now_ms());
+    int64_t at = bd_now_ms();
+    gone_not_ahead(cat, at);
+    snprintf(now, sizeof(now), "%lld", (long long)at);
     /* The deletions known now are part of it, for every drive (critique
      * 0.26.0, 11). */
     if (bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL;"
@@ -4217,7 +4262,8 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
 /* A deleted file no drive ever held is left out: nothing can bring it
  * back, so it is no file the restore failed at (U180). */
 /* 3 (changed_only): only the files a mass change counts, changed (their
- * contents now never backed up) or deleted and not yet seen. ?7 (before_ms
+ * contents now never backed up) or deleted and not yet seen, those deleted
+ * before it too (GONE_COMES_BACK). ?7 (before_ms
  * > 0): every file there at that time (deleted since included: last seen
  * then or after, or found deleted by a scan then or after, as in the scan
  * that found a mass change, U28), as it was then; ?4 is not looked at. */
@@ -4225,7 +4271,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7 OR n.gone_ms>=?7)"                                          \
     "   AND NOT EXISTS(SELECT 1 FROM temp.restore_then rt WHERE rt.node_id=n.id AND rt.absent)"             \
     "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
-    "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COUNTS("n", "0") " OR " DELETED_IN_HELD_CHANGE("n")          \
+    "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COMES_BACK("n") " OR " DELETED_IN_HELD_CHANGE("n")          \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
     "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
@@ -4397,6 +4443,15 @@ static void then_path_take(const char *then, char **root_name, char **rel)
     IN_EARLIER_BURST("ov") " ORDER BY " BD_SQL_RECENT_FIRST("ov") " LIMIT 1), " BD_SQL_RESTORE_VERSION("n") ")" \
     " ELSE " BD_SQL_RESTORE_VERSION("n") " END)"
 
+/* SQL: what is brought back of node n, version v, is not what it held last:
+ * it changed since a scan last read it, and none could read it then
+ * (BD_SQL_NOT_CURRENT), nor before it was deleted. With ?7 (before_ms):
+ * found changed so by then, and v the contents known then. */
+#define NEWEST_UNREAD(n, v)                                                                             \
+    "(CASE WHEN ?7>0 THEN " v ".id IS " n ".current_version_id AND EXISTS(SELECT 1 FROM unread_files uf"   \
+    "   WHERE uf.node_id=" n ".id AND uf.version_id IS " n ".current_version_id AND uf.found_ms<?7)"       \
+    "  WHEN ?4=3 AND " n ".deleted=0 THEN 0 ELSE " BD_SQL_NOT_CURRENT(n) " END)"
+
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count)
 {
     if (count) *count = 0;
@@ -4434,6 +4489,43 @@ bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, in
     sqlite3_finalize(q);
     bd_exec(cat, "DELETE FROM temp.restore_burst");
     return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files of an earlier burst");
+}
+
+bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx, int64_t *count)
+{
+    if (count) *count = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT n.id, s.name, n.rel_path, COALESCE(v.version_no,0), COALESCE(v.size, n.size), COALESCE(n.gone_ms,0),"
+                           " COALESCE(v.id,0) FROM nodes n JOIN sources s ON s.id=n.source_id"
+                           " LEFT JOIN versions v ON v.id=n.current_version_id"
+                           " WHERE n.deleted<>0 AND n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND " GONE_COMES_BACK("n")
+                           " AND NOT " GONE_COUNTS("n", "?1") " AND NOT " DELETED_IN_HELD_CHANGE("n")
+                           " AND EXISTS(SELECT 1 FROM versions av JOIN copies ac ON ac.version_id=av.id WHERE av.node_id=n.id"
+                           "  AND ac.state='ok' AND (?1=0 OR ac.media_id=?1))"
+                           " ORDER BY s.name, n.rel_path",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files deleted before the change");
+    sqlite3_bind_int64(q, 1, media_id);
+    int rc, stop = 0;
+    while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
+        if (count) (*count)++;
+        if (!fn || stop) continue;
+        bd_changed_info c;
+        memset(&c, 0, sizeof(c));
+        c.node_id = sqlite3_column_int64(q, 0);
+        c.source_name = (const char *)sqlite3_column_text(q, 1);
+        c.rel_path = (const char *)sqlite3_column_text(q, 2);
+        c.version_on_drive = c.version_now = sqlite3_column_int64(q, 3);
+        c.size_on_drive = c.size_now = sqlite3_column_int64(q, 4);
+        c.changed_ms = c.gone_ms = sqlite3_column_int64(q, 5);
+        c.version_id_on_drive = sqlite3_column_int64(q, 6);
+        c.deleted = 1;
+        c.gone_before = 1;
+        if (fn(ctx, &c) != 0) stop = 1;
+    }
+    sqlite3_finalize(q);
+    return rc == SQLITE_DONE ? BD_OK : bd_fail_db(cat, "list the files deleted before the change");
 }
 
 /* Is there a good copy of the version (?1), or of any version of the file
@@ -4929,6 +5021,8 @@ char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *de
     return b;
 }
 
+static void note_no_room(bd_catalog *cat, const char *target);
+
 /* A file that comes back as an older version (restored now, or found
  * already there by a run before): counted and said, every run (critique
  * 0.25.0, 16). */
@@ -4939,9 +5033,11 @@ static void restore_say_older(int wiped, int older, int newer_had_copies, const 
     stats->files_older_version++;
     if (newer_had_copies == 1) stats->files_older_damaged++;
     if (newer_had_copies == 2) stats->files_older_retired++; /* critique 0.26.0, 6 */
+    if (newer_had_copies == 3) stats->files_older_unread++;
     bd_logf(log, log_ctx, "%s: restored the version from %s; the newer one %s", dest, when ? when : "before",
-            newer_had_copies == 2 ? wiped ? "is only on drives marked lost or broken, or found wiped"
-                                                : "is only on drives marked lost or broken"
+            newer_had_copies == 3   ? "could not be read by any scan, so it was never backed up"
+            : newer_had_copies == 2 ? wiped ? "is only on drives marked lost or broken, or found wiped"
+                                            : "is only on drives marked lost or broken"
             : newer_had_copies    ? "has no good copy to restore from"
                                   : "was never backed up");
     if (older == 2)
@@ -5231,6 +5327,7 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
             int w2 = 0;
             if (r->grouped && disk_full(w)) {
                 r->no_room++; /* those that do fit go on */
+                note_no_room(cat, p->target);
             } else if (!result && (disk_full(w) || w == EROFS)) {
                 r->stop_errno = w;
                 result = 3;
@@ -5330,13 +5427,41 @@ static int64_t free_at(const char *path)
     return freeb;
 }
 
+static void note_no_room(bd_catalog *cat, const char *target)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_no_room(dest) SELECT ?1 WHERE (SELECT COUNT(*) FROM"
+                                    " temp.restore_no_room)<?2", -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_text(q, 1, target, -1, SQLITE_STATIC);
+    sqlite3_bind_int(q, 2, BD_NO_ROOM_NAMED);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const char *path), void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT dest FROM temp.restore_no_room ORDER BY id", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files that did not fit");
+    while (sqlite3_step(q) == SQLITE_ROW && fn(ctx, (const char *)sqlite3_column_text(q, 0)) == 0) {}
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 /* A file the disk where the files go has no room for: named (the first
  * hundred), counted as one that could not be written, and gone past. */
-static void restore_no_room(restore_run *r, const char *target, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+static void restore_no_room(bd_catalog *cat, restore_run *r, const char *target, bd_restore_stats *stats, bd_log_fn log,
+                            void *log_ctx)
 {
     stats->files_failed++;
     stats->files_cannot_write++;
-    if (++r->no_room <= 100) bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
+    if (++r->no_room > BD_NO_ROOM_NAMED) {
+        stats->files_not_named++;
+        return;
+    }
+    bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
+    note_no_room(cat, target);
 }
 
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
@@ -5421,7 +5546,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     if (r->no_room) {
         int64_t room = free_at(r->dest_root);
         if (room >= 0 && (data >= 0 ? data : it->size) > room) {
-            restore_no_room(r, target, stats, log, log_ctx);
+            restore_no_room(cat, r, target, stats, log, log_ctx);
             free(beside);
             return 0;
         }
@@ -5596,7 +5721,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         bd_logf(log, log_ctx, "out of memory: cannot restore %s", target);
     } else if (write_failed && disk_full(werr) && r->grouped) {
         /* The files that do fit are still restored (critique 0.26.0, 32). */
-        restore_no_room(r, target, stats, log, log_ctx);
+        restore_no_room(cat, r, target, stats, log, log_ctx);
     } else if (write_failed) {
         stats->files_failed++;
         stats->files_cannot_write++;
@@ -5972,7 +6097,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
-    bd_exec(cat, "DELETE FROM temp.restore_conflicts");
+    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     if (!rel_prefix) rel_prefix = "";
     char *prefix = bd_strdup(rel_prefix);
     if (!prefix) return BD_ERR_NOMEM;
@@ -5998,9 +6123,9 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                            " CASE WHEN n.deleted=0 AND v.id=n.current_version_id THEN n.mtime_ns ELSE v.mtime_ns END,"
                            /* With ?7 (before_ms), older than the version current then
                             * (critique 0.25.0, 12), else than the current one. */
-                           " n.btime_ns, CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id"
-                           "  AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
-                           " CASE WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
+                           " n.btime_ns, CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 1 WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n")
+                           "  WHEN v.id<>n.current_version_id AND ?4<>3 THEN 1+" BD_SQL_ORDER_UNKNOWN("v", "n") " ELSE 0 END,"
+                           " CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 3 WHEN EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
                            "  ELSE n.current_version_id END AND xc.state='ok') THEN 2"
                            " ELSE EXISTS(SELECT 1 FROM copies xc WHERE xc.version_id=CASE WHEN ?7>0 THEN " THEN_VERSION("n")
                            "  ELSE n.current_version_id END) END,"
@@ -6145,6 +6270,11 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_progress_end(cat);
     int stop_errno = run.stop_errno;
     int64_t no_room = run.no_room;
+    stats->files_no_room = no_room;
+    if (stats->files_not_named)
+        bd_logf(log, log_ctx, stats->files_not_named == 1 ? "%lld more file did not fit there: only the first %d are named here"
+                                                          : "%lld more files did not fit there: only the first %d are named here",
+                (long long)stats->files_not_named, BD_NO_ROOM_NAMED);
     restore_run_end(cat, &run, log, log_ctx);
     bd_job_finish(cat, job,
                   gone || full ? "failed" : cancelled ? "stopped"
@@ -6179,7 +6309,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
-    bd_exec(cat, "DELETE FROM temp.restore_conflicts");
+    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     sqlite3_stmt *q = NULL;
     restore_run run;
     bd_status s = restore_run_begin(cat, &run, dest_folder, opts, NULL);
@@ -6439,8 +6569,8 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
                            "SELECT n.id, n.rel_path, s.name, v.size, v.id, " THEN_PATH ","
                            /* Comes back as an older version, as the restore
                             * counts it (critique 0.25.0, 42). */
-                           " CASE WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n") " WHEN v.id<>n.current_version_id AND ?4<>3"
-                           "  THEN 1 ELSE 0 END"
+                           " CASE WHEN " NEWEST_UNREAD("n", "v") " THEN 1 WHEN ?7>0 THEN v.id IS NOT " THEN_VERSION("n")
+                           "  WHEN v.id<>n.current_version_id AND ?4<>3 THEN 1 ELSE 0 END"
                            " FROM nodes n JOIN sources s ON s.id=n.source_id"
                            " JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE n.is_dir=0 AND" RESTORE_WHERE " AND ?3=?3 ORDER BY n.id",

@@ -553,11 +553,12 @@ a drive kept away from home does not trip it when it comes back), since that is 
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
 earlier, smaller burst rewrote in the week before (too few to warn about
-then, and backed up as they are); if the changes are
-yours, **Back up these changes** in that list goes ahead. If they are not,
+then, and backed up as they are) and the files deleted earlier; if the
+changes are yours, **Back up these changes** in that list goes ahead. If they are not,
 **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
-the command line); nothing is overwritten. **Back up
+the command line), also files deleted before it that you have not marked as
+seen; nothing is overwritten. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
@@ -837,7 +838,8 @@ and on a big drive the test takes hours. While test data waits to be read
 back, nothing is backed up to the drive. A drive that fails (it refuses the
 test data, reads it back wrong, or no longer shows up as itself once
 plugged in again) is marked **Failed the drive test**: its copies stop
-counting and nothing more is backed up to it, until it passes a new test.
+counting and nothing more is backed up to it, until it passes a new test
+that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an
@@ -960,12 +962,16 @@ is a name anywhere in Notes, and that is how a root taken in by a folder
 above it (`add --take-in`) keeps its own name rules, to its own files only.
 A list holds up to 16 KB; a longer one is refused whole, never cut. A
 left-out file or folder that is renamed or moved inside its backup root
-stays left out, again and again: the scan finds it by what the file system
-says about it (so on the same disk), says where it is now, and changes the
-root's own line that names it. Where a line for any name or a line for
-every root left it out (`*.pw`), the root's own list gets a new line for
-it; take that line off to back it up. Only the lines BRODALF comes with do
-not follow: a finished download that was `film.mkv.part` is backed up. If a root is pointed somewhere with **Change where a backup root
+stays left out, again and again, when a line of yours says its name
+(`/Taxes/`, `Docs/key.txt`, `Private/`): the scan finds it by what the file
+system says about it (so on the same disk), says where it is now, and
+changes the root's own line that names it. Where a line for that name in
+any folder (`Private/`) or a line for every root left it out, the root's
+own list gets a new line for it; take that line off to back it up. While
+the file is still at its old path too, the new one is a second name of it
+(a hard link) and is backed up. A name with a wildcard (`*.part`, `*.wip`)
+does not follow: such names are for files as they are worked on, and
+`thesis.wip` that gets its real name, `thesis.docx`, is backed up. If a root is pointed somewhere with **Change where a backup root
 is** (`root-move`) and its files are found in a folder inside the new one,
 at any depth, its skip lines follow them; if its files are not found there
 and its skip lines name things that are gone, the root is not scanned or

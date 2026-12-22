@@ -1171,7 +1171,7 @@ bd_status bd_media_set_compression(bd_catalog *cat, int64_t media_id, int on, bd
  * file. Once read back they are removed, and so is that folder. A drive
  * that fails holds less than it says: its copies stop counting
  * (bd_media_info.uncounted 4) and nothing is backed up to it, until it
- * passes a new test. Only for a drive (not an extra place), whether or
+ * passes a new test that covers as much as the one it failed. Only for a drive (not an extra place), whether or
  * not it is encrypted: the test data is not encrypted and needs no
  * passphrase. Both steps can be stopped (bd_catalog_cancel); the progress
  * phase is "test write" or "test read". */
@@ -1200,6 +1200,8 @@ typedef struct {
     int cut_short;          /* read: all that was written read back right, but the test was cut short (the
                                drive went away or was full before its time): not a pass, nothing is
                                recorded, an earlier result stays and the drive should be tested again */
+    int64_t failed_covered; /* read, with cut_short: not cut short, but smaller than the test the drive failed,
+                               which covered this much, so it still counts as failed; else 0 */
     int data_gone;          /* read: the test data is gone from the drive (its folder or every file), or
                                none was recorded as written: nothing was read back, the test is
                                forgotten (BD_ERR_NOT_FOUND) and the drive can be tested again */
@@ -1255,7 +1257,8 @@ bd_status bd_drive_test_room(bd_catalog *cat, int64_t media_id, int64_t *bytes);
  * (the drive is as before it, an earlier result stays) and the person can
  * test the drive again. The same when the test was cut short and what
  * there is reads back right (cut_short, BD_OK): the part never written may
- * hold the fault. Stopped, or the drive goes: nothing is recorded,
+ * hold the fault; and when the drive failed an earlier test that covered
+ * more (failed_covered). Stopped, or the drive goes: nothing is recorded,
  * the test data stays, to be read back again. */
 bd_status bd_drive_test_read(bd_catalog *cat, int64_t media_id, bd_drive_test_stats *stats, bd_log_fn log, void *log_ctx);
 /* Remove the test data from a connected drive without reading it back
@@ -1700,6 +1703,7 @@ typedef struct {
     int deleted;               /* gone from its folder (see above) */
     int64_t version_id_on_drive; /* the version the drive holds, to restore it (bd_restore_version) */
     int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */
+    int gone_before;           /* deleted before the change, and backups went through since (bd_list_gone_before) */
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
 /* When the first scan began that saw one of the files counted in
@@ -1718,6 +1722,13 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
  * size_on_drive are that version, changed_ms when the burst was found.
  * fn may be NULL; *count (may be NULL) gets how many (critique 0.25.0, 6). */
 bd_status bd_list_earlier_burst(bd_catalog *cat, bd_changed_fn fn, void *ctx, int64_t *count);
+/* Files deleted from their folder earlier that a restore of the changed
+ * files (bd_restore_opts.changed_only) brings back too, though they no
+ * longer count toward a mass change, as backups went through since: not
+ * marked as seen, nor accepted. bd_list_changed_on_media does not list
+ * them. media_id: only those the drive holds (0: every drive). fn may be
+ * NULL to count only. */
+bd_status bd_list_gone_before(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx, int64_t *count);
 
 /* Save the catalog and put a copy of it on the drive as
  * BRODALF/<catalog-uuid>/catalog-r<revision>.brodalf, unless that revision
@@ -2036,8 +2047,12 @@ typedef struct {
                                     (U71) */
     int64_t files_older_retired; /* of files_older_version: good copies of the newest are only on drives marked lost or
                                     broken (critique 0.26.0, 6) */
+    int64_t files_older_unread; /* of files_older_version: they changed since a scan last read them, and none could
+                                   read the newest contents (in use, no permission, or online only) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
+    int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
+    int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
                                  as they most likely were (bd_list_restore_not_sure names them) */
 } bd_restore_stats;
@@ -2088,7 +2103,8 @@ typedef struct {
     /* Only the files a mass change counts (bd_list_changed_on_media with
      * every drive): each changed one as its latest backed-up version other
      * than its contents now (never contents found in a mass change not yet
-     * accepted), each deleted one not yet seen as when last seen. Not
+     * accepted), each deleted one not yet seen as when last seen, those
+     * deleted earlier too (bd_list_gone_before). Not
      * counted in files_older_version: that is what was asked for. */
     int changed_only;
     /* > 0: every file as it was at this time (ms since 1970), by the scans
@@ -2156,6 +2172,10 @@ typedef struct {
 } bd_conflict_info;
 typedef int (*bd_conflict_fn)(void *ctx, const bd_conflict_info *info);
 bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ctx);
+/* The files the last restore's disk had no room for, by where they go: the
+ * first BD_NO_ROOM_NAMED (bd_restore_stats.files_no_room says how many). */
+#define BD_NO_ROOM_NAMED 100
+bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const char *path), void *ctx);
 
 /* Which drives a restore needs, in the order to plug them in: drives that
  * are already plugged in first, then each drive that holds the most of
@@ -2413,6 +2433,8 @@ typedef struct {
     int same_disk;           /* that drive is on the same disk as the file's backup root: the copy does not count
                                 (critique 0.25.0, 41) */
     int uncounted;           /* that drive does not count by its disk (bd_media_info.uncounted), 0 when it does */
+    int changed_unread;      /* is_current: the last version a scan read, but the file changed since and none could
+                                read it (in use, no permission, or online only), so it is an older one */
 } bd_copy_info;
 
 /* What a drive says about itself, read whenever it is plugged in. Strings
@@ -2656,6 +2678,9 @@ typedef struct {
     /* No drive holds a good copy of any version, but copies of it were
      * found damaged or missing: backed up once (critique 0.26.0, 60). */
     int copies_bad;
+    /* It changed after a scan last read it, and none could read it before it
+     * was gone: what the drives hold is an older version (older_drives). */
+    int last_unread;
 } bd_deleted_info;
 typedef int (*bd_deleted_fn)(void *ctx, const bd_deleted_info *info);
 /* fn may be NULL to only count; *count may be NULL. */

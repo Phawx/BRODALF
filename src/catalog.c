@@ -74,6 +74,7 @@ static const char *SCHEMA_SQL =
     /* It was deleted and a scan found it there again (nodes_back): first
      * found gone, last found back, and how often. */
     "  gap_from_ms INTEGER, gap_to_ms INTEGER, gap_n INTEGER NOT NULL DEFAULT 0,"
+    "  gone_held_ms INTEGER,"           /* found deleted in a mass change not yet accepted (bd_mass_change_hold) */
     "  UNIQUE(source_id, rel_path));"
     "CREATE INDEX IF NOT EXISTS nodes_parent ON nodes(source_id, parent_id);"
     "CREATE TABLE IF NOT EXISTS versions("
@@ -111,7 +112,8 @@ static const char *SCHEMA_SQL =
      * --same): that file's created_ms. An ID file written before it is an
      * old one, on another disk or a copy, and is not taken for the drive
      * (critique 0.25.0, 3). NULL: never set up again. */
-    "  setup_ms INTEGER);"
+    "  setup_ms INTEGER,"
+    "  through_ms INTEGER);"             /* when the last backup to it that went through began (BD_SQL_THROUGH) */
     "CREATE TABLE IF NOT EXISTS media_hardware("  /* last reading when plugged in */
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
     "  read_ms INTEGER NOT NULL,"
@@ -803,6 +805,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
          " ALTER TABLE nodes ADD COLUMN gap_n INTEGER NOT NULL DEFAULT 0;"
          " INSERT OR IGNORE INTO settings(key, value) SELECT 'gaps_since_ms',"
          " CAST((julianday('now')-2440587.5)*86400000 AS INTEGER) WHERE EXISTS(SELECT 1 FROM nodes)"},
+        /* Before the fixes of the 0.26.0 critique every deletion counted
+         * toward a mass change until it was marked as seen, so ordinary
+         * ones added up until backups stopped (critique 0.26.0, 11). */
+        {"SELECT gone_held_ms FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN gone_held_ms INTEGER"},
+        {"SELECT through_ms FROM media LIMIT 0",
+         "ALTER TABLE media ADD COLUMN through_ms INTEGER;"
+         " UPDATE media SET through_ms=(SELECT MAX(j.started_ms) FROM jobs j WHERE j.media_id=media.id AND j.kind='backup'"
+         " AND j.status IN ('done','partial'))"},
     };
     for (size_t i = 0; i < sizeof(ADD) / sizeof(ADD[0]); i++) {
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
@@ -846,7 +856,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TRIGGER IF NOT EXISTS nodes_back AFTER UPDATE OF deleted ON nodes"
                      " WHEN OLD.deleted<>0 AND NEW.deleted=0 AND NEW.is_dir=0 BEGIN UPDATE nodes SET"
                      " gap_from_ms=COALESCE(gap_from_ms, OLD.gone_ms, 0), gap_to_ms=" BD_SQL_NOW_MS ","
-                     " gap_n=gap_n+1+(OLD.left_out<>0 OR OLD.gone_ms IS NULL) WHERE id=NEW.id; END;") != 0)
+                     " gap_n=gap_n+1+(OLD.left_out<>0 OR OLD.gone_ms IS NULL), gone_held_ms=NULL WHERE id=NEW.id; END;") != 0)
         return bd_fail_db(cat, "cannot upgrade catalog");
     /* Before 0.25.0 only the name a file had before its last move was kept
      * (nodes.moved_from): a second move lost the first name, which the

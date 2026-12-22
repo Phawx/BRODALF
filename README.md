@@ -543,8 +543,8 @@ it; one that is there already is never written over. A copy that cannot
 be written does not fail the backup; BRODALF's log says so.
 
 If many of the files whose copies on that drive were up to date have
-changed at once, and no drive holds their new contents yet, BRODALF stops
-and asks first (edits already backed up to another drive do not count, so
+changed since the last backup, and no drive holds their new contents yet,
+or are gone from their folder, BRODALF stops and asks first (edits already backed up to another drive do not count, so
 a drive kept away from home does not trip it when it comes back), since that is what
 ransomware encrypting your files looks like. **Show the changed files**
 lists each one with what happened to it and when, and the files an
@@ -561,7 +561,13 @@ root of fewer than 50 files never trips it on its own, however many of
 them change. A drive that holds fewer than 50 of your files, such as a
 new one, is counted over every drive instead. A file counts as changed
 when its contents changed (by its checksum, not its date) or it is gone
-from its folder. A smaller change than that is backed up without a
+from its folder. Only files found gone since the last backup to that drive
+that went through count, so what you delete week by week never adds up to
+a warning; a backup that was refused did not go through, so files that go
+missing over several scans in a row do add up. Once you say the change is
+yours (**Back up these changes**, or `--accept-changes`) its deletions are
+settled for every drive. Files a skip rule leaves out are still in their
+folder and never count. A smaller change than that is backed up without a
 question, as any other edit is.
 
 A backup never fills a drive to the last byte: it leaves room for the

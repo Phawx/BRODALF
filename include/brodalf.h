@@ -1369,8 +1369,11 @@ typedef struct {
      * A large share at once is what ransomware encrypting the folders
      * looks like, in place or to new names with the originals deleted:
      * show the list (bd_list_changed_on_media) before backing that up. A
-     * deleted file counts until the user acknowledges it in the deleted
-     * list (bd_deleted_ack); a moved file does not count. */
+     * deleted file counts when a scan found it gone since the last backup
+     * to the drive that went through (a refused or stopped one did not) and
+     * the user has not accepted a change (bd_mass_change_accept) or
+     * acknowledged it (bd_deleted_ack) since; one moved, or left out by a
+     * skip rule, does not count (critique 0.26.0, 10, 11). */
     int64_t files_held;
     int64_t held_changed;
     int64_t held_deleted;      /* of held_changed, those gone from their folder (the rest changed contents) */
@@ -1472,7 +1475,8 @@ bd_status bd_mass_change_hold(bd_catalog *cat);
  * listed (changed) and undone (restore --changed), until it is accepted
  * (critique 0.25.0, 7). For a backup refused for that drive. */
 bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id);
-/* The user expected the change: back it up (clears every mark). */
+/* The user expected the change: back it up (clears every mark, and the
+ * deletions found so far count for no drive any more). */
 bd_status bd_mass_change_accept(bd_catalog *cat);
 
 /* Backup roots a backup leaves out, and why. A backup copies only what a
@@ -1537,7 +1541,7 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx);
 
 /* The files counted in held_changed: the drive holds an older version
  * than the file's contents now and no drive holds those yet, or the file is gone from its folder and
- * not yet acknowledged (deleted set; version_now and size_now are then
+ * counts (bd_backup_preview_info.held_changed) (deleted set; version_now and size_now are then
  * its last version, and changed_ms when that was first seen). */
 typedef struct {
     int64_t node_id;
@@ -1553,6 +1557,12 @@ typedef struct {
     int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */
 } bd_changed_info;
 typedef int (*bd_changed_fn)(void *ctx, const bd_changed_info *info);
+/* When the first scan began that saw one of the files counted in
+ * held_changed changed or gone (media_id 0: over every drive), 0 when
+ * there is none: a restore to that time (bd_restore_opts.before_ms) brings
+ * them back as they were before the change, however many scans it took
+ * (critique 0.26.0, 12). */
+int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id);
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx); /* media_id 0: every drive */
 /* While a mass change is found, or waits for the user's word: the files
  * whose contents now came from an earlier, smaller burst of it (a scan in

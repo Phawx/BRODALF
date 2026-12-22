@@ -75,7 +75,15 @@ or a drive marked lost), so a drive kept away from home is not tripped by
 edits already backed up to the others; a quarter or more of at least
 50, over all the backup roots together or over any one root on its own,
 is `mass_change`, and the GUI then asks before backing up, with a list
-of the changed files (`bd_list_changed`). A mass change is remembered
+of the changed files (`bd_list_changed`). A deleted file counts when
+a scan found it gone (`nodes.gone_ms`) since the last backup to that drive
+that went through began (`media.through_ms`; a refused, stopped or cut one
+did not) and since the user last accepted a change
+(`deletions_accepted_ms`), so ordinary deletions do not add up over weeks
+(critique 0.26.0, 11); over every drive, since the last one that went
+through to any drive holding the file, but one found in a mass change
+(`nodes.gone_held_ms`) as long as a drive holding it has not taken it in
+(`GONE_COUNTS`). One a skip rule left out never counts. A mass change is remembered
 until the user accepts it (`versions.held_ms`, `bd_mass_change_hold`,
 set by a scan and by any refused backup; `bd_mass_change_accept`, by
 `--accept-changes` or "Back up anyway"): until then a drive or extra place

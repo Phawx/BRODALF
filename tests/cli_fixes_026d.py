@@ -361,6 +361,125 @@ if want("2"):
         bad("2: the hint's restore-version gave another version")
 
 
+# ---- 10: files a skip rule leaves out are not part of a large change --------------------
+if want("10"):
+    b, r, db, ds = setup("s10", ("Usb",), n=96)
+    for i in range(34):
+        write(os.path.join(r, "photo%02d.cr2" % i), "raw %d" % i)
+    expect(0, "10: back up", "backup", db, "Usb", "--scan")
+    expect(0, "10: leave them out", "skip", db, "--root", "R", "--add", "*.cr2")
+    write(os.path.join(r, "new.txt"), "new")
+    expect(0, "10: scan", "scan", db, no_any=["WARNING", "ransomware"])
+    expect(0, "10: changed lists none", "changed", db, no_any=".cr2")
+    expect(0, "10: changed of the drive lists none", "changed", db, "Usb", no_any=".cr2")
+    expect(0, "10: the backup goes ahead", "backup", db, "Usb")
+    lists = [p for p in tree_of(ds["Usb"]) if "newest-copies" in p]
+    last = tree_of(ds["Usb"])[sorted(lists)[-1]].decode("utf-8-sig")
+    if "Left out by a skip rule" not in last or "\nDeleted from the PC" in last:
+        bad("10: the list on the drive calls left-out files deleted\n" + last)
+    # Really deleted besides: those count, the left-out ones do not.
+    for i in range(20):
+        os.unlink(os.path.join(r, "f%03d.txt" % i))
+    expect(0, "10: 20 of 97 deleted", "scan", db, no_any="WARNING")
+    for i in range(20, 25):
+        os.unlink(os.path.join(r, "f%03d.txt" % i))
+    expect(0, "10: 25 of 97 deleted", "scan", db, out="WARNING: 25 of the 97 files")
+
+
+# ---- 11: ordinary deletions do not add up; an attack over several scans does ------------
+if want("11"):
+    b, r, db, ds = setup("s11", ("Blue", "Red"), n=200)
+    expect(0, "11: back up", "backup", db, "Blue", "Red", "--scan")
+    for week in range(12):
+        for i in range(7):
+            os.unlink(os.path.join(r, "f%03d.txt" % (week * 7 + i)))
+        write(os.path.join(r, "week%d.txt" % week), "new %d" % week)
+        expect(0, "11: week %d" % week, "backup", db, "Blue", "--scan", no_any=["ransomware", "WARNING"])
+    # Red was away: over what it holds, it has not seen them go, and says since when.
+    o, e = expect(5, "11: Red, away for 12 weeks", "backup", db, "Red")
+    if "at once" in o + e or "since their last backup" not in o + e:
+        bad("11: the words for Red\n" + o + e)
+    expect(0, "11: accepted", "backup", db, "Red", "--accept-changes")
+    os.unlink(os.path.join(r, "f150.txt"))
+    expect(0, "11: the week after", "backup", db, "Red", "--scan", no_any=["ransomware", "WARNING"])
+    expect(0, "11: and Blue", "backup", db, "Blue", no_any=["ransomware", "WARNING"])
+    if (json_of(run("scan", db, "--json")[1]) or {}).get("mass_change"):
+        bad("11: the scan still says a large change")
+
+    # Encrypt and delete, over several scans, each backup between refused once it is large.
+    left = sorted(f for f in os.listdir(r) if f.startswith("f"))
+    n = len(os.listdir(r))
+    gone = 0
+    refused = 0
+    for step in range(4):
+        for f in left[step * 12:step * 12 + 12]:
+            os.rename(os.path.join(r, f), os.path.join(r, f + ".tmp"))
+            write(os.path.join(r, f + ".locked"), "x" + f[::-1] * 3)
+            os.unlink(os.path.join(r, f + ".tmp"))
+        expect(0, "11: scan %d of the attack" % step, "scan", db)
+        if step == 0:
+            continue  # 12 of %d: too few to tell
+        rc = run("backup", db, "Blue")[0] if (step + 1) * 12 * 4 >= n else None
+        if rc is not None:
+            refused += rc == 5
+            if rc != 5:
+                bad("11: attack step %d: the backup went ahead (exit %d)" % (step, rc))
+    if not refused:
+        bad("11: the attack never tripped the guard (%d files)" % n)
+    j = json_of(run("changed", db, "--json")[1])
+    # The files the attack took come back, and nothing the user deleted in the weeks before.
+    out = os.path.join(b, "undo")
+    expect(0, "11: undo", "restore", db, out, "--changed")
+    if sorted(os.listdir(out)) != left[:48]:
+        bad("11: restore --changed gave %r" % sorted(os.listdir(out))[:60])
+    # A fast one in one scan, on a drive that is not refused, does not hide it.
+    d = os.path.join(b, "New")
+    os.makedirs(d)
+    disk(d, "s11New")
+    expect(0, "11: a new drive", "drive", db, d, "New")
+    expect(5, "11: refused there too", "backup", db, "New")
+    expect(5, "11: and on Blue", "backup", db, "Blue")
+
+
+# ---- 12: the undo line brings everything back, however many scans saw the change --------
+if want("12"):
+    for case in ("edits last", "deletions", "locked"):
+        tag = "u12" + case[:2]
+        b, r, db, ds = setup(tag, ("Usb",), n=80)
+        expect(0, "12 %s: back up" % case, "backup", db, "Usb", "--scan")
+        was = tree_of(r)
+        time.sleep(1.1)
+        names = sorted(was)
+        if case == "edits last":
+            for f in names[:25]:
+                os.unlink(os.path.join(r, f))
+            run("scan", db)
+            time.sleep(1.1)
+            for f in names[30:33]:
+                write(os.path.join(r, f), "edited, longer " + f)
+        elif case == "deletions":
+            for k in range(3):
+                for f in names[k * 10:k * 10 + 10]:
+                    os.unlink(os.path.join(r, f))
+                run("scan", db)
+                time.sleep(1.1)
+        else:
+            for k in range(2):
+                for f in names[k * 20:k * 20 + 20]:
+                    os.unlink(os.path.join(r, f))
+                    write(os.path.join(r, f + ".locked"), "enc " + f[::-1])
+                run("scan", db)
+                time.sleep(1.1)
+        run("scan", db)
+        o, e = expect(0, "12 %s: accept" % case, "backup", db, "Usb", "--accept-changes")
+        out = os.path.join(b, "back")
+        words = hint_after((o + e).replace("<folder to restore to>", out), "brodalf-cli restore ") or [""]
+        expect(0, "12 %s: the printed line" % case, *words[1:])
+        if tree_of(out) != was:
+            got = tree_of(out)
+            bad("12 %s: %d of 80 back, %d more" % (case, sum(got.get(k) == v for k, v in was.items()), len(set(got) - set(was))))
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

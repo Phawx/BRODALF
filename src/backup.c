@@ -2272,6 +2272,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                          bd_backup_stats *stats, bd_log_fn log, void *log_ctx)
 {
     bd_backup_stats local;
+    int64_t began_ms = bd_now_ms();
     if (n < 1 || n > MAX_DESTS) return bd_fail(cat, BD_ERR_INVALID, "back up to 1 to %d drives at once", MAX_DESTS);
     if (!stats) {
         if (n != 1) return bd_fail(cat, BD_ERR_INVALID, "give room for each drive's results");
@@ -2924,6 +2925,17 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         bd_job_finish(cat, dests[k].job,
                       dests[k].gone ? "failed" : cancelled ? "stopped" : stats[k].files_failed ? "partial" : "done",
                       stats[k].files_copied, stats[k].files_failed, stats[k].bytes_copied);
+    /* The drives it went through to: the deletions found before it began
+     * no longer count toward a mass change there (BD_SQL_THROUGH). */
+    for (int k = 0; k < n && !source_id && !cancelled; k++) {
+        sqlite3_stmt *u;
+        if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
+        if (sqlite3_prepare_v2(cat->db, "UPDATE media SET through_ms=?2 WHERE id=?1", -1, &u, NULL) != SQLITE_OK) continue;
+        sqlite3_bind_int64(u, 1, dests[k].media_id);
+        sqlite3_bind_int64(u, 2, began_ms);
+        sqlite3_step(u);
+        sqlite3_finalize(u);
+    }
     bd_exec(cat, "DELETE FROM temp.bk_dests; DELETE FROM temp.bk_order");
     /* Each drive still there gets the catalog as it is now, under a new
      * name, also when the backup was stopped or another drive went: what
@@ -3046,9 +3058,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
 /* Files this drive holds (a good copy of some version of it), and whether
  * the newest version it holds is still the file's contents: the checksum is
  * the test, not size or time. A held file that is gone from its folder
- * counts as changed until the user has seen it in the deleted list
- * (deleted_ack): encrypting files to new names and deleting the originals
- * leaves the drive's files deleted, not changed. A moved file keeps its
+ * counts as changed too (GONE_COUNTS): encrypting files to new names and
+ * deleting the originals leaves the drive's files deleted, not changed.
+ * One a skip rule leaves out is still in its folder and does not count
+ * (critique 0.26.0, 10). A moved file keeps its
  * copies (the new node takes the old one's versions), so moves do not
  * count. */
 /* Over every drive (?1 0), a copy of contents found in a mass change the
@@ -3084,8 +3097,33 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
  * of where the file still is; it is no way out of the way back (critique
  * 0.25.0, 14). */
 #define DELETED_IN_HELD_CHANGE(n)                                                                       \
-    "(" n ".deleted<>0 AND " n ".deleted_ack<>0 AND " n ".gone_ms IS NOT NULL AND " n ".gone_ms>="          \
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack<>0 AND " n ".gone_ms IS NOT NULL AND " n ".gone_ms>="          \
     "(SELECT MIN(hc.first_seen_ms) FROM versions hc WHERE hc.held_ms IS NOT NULL))"
+
+/* SQL: since when deletions count toward a mass change for drive m: since
+ * the last backup to it that went through began (media.through_ms), or the
+ * user last accepted a change (bd_mass_change_accept). */
+#define BD_SQL_THROUGH(m)                                                                               \
+    "MAX(COALESCE(" m ".through_ms,0),COALESCE((SELECT CAST(value AS INTEGER) FROM settings"              \
+    " WHERE key='deletions_accepted_ms'),0))"
+/* SQL: node n is gone from its folder, not marked as seen, and counts
+ * toward a mass change for drive m (0: over every drive). Only deletions
+ * found since the last backup to the drive that went through, so those of
+ * ordinary weeks do not add up until backups stop (critique 0.26.0, 11);
+ * a refused backup did not go through, so those of an attack that spans
+ * several scans do. Over every drive: found since the last one that went
+ * through to any drive that holds the file; but one found in a mass change
+ * (gone_held_ms) as long as such a drive is left to which none did, as the
+ * drive that refused it. */
+#define GONE_COUNTS(n, m)                                                                               \
+    "(" n ".deleted<>0 AND " n ".left_out=0 AND " n ".deleted_ack=0 AND CASE WHEN " m "<>0 THEN"          \
+    " EXISTS(SELECT 1 FROM media gm WHERE gm.id=" m " AND COALESCE(" n ".gone_ms,0)>" BD_SQL_THROUGH("gm") ")"  \
+    " WHEN " n ".gone_held_ms IS NOT NULL THEN EXISTS(" GONE_HOLDERS(n) " AND " BD_SQL_THROUGH("gm") "<"   \
+    " COALESCE(" n ".gone_ms,0)) ELSE NOT EXISTS(" GONE_HOLDERS(n) " AND " BD_SQL_THROUGH("gm") ">="       \
+    " COALESCE(" n ".gone_ms,0)) END)"
+#define GONE_HOLDERS(n)                                                                                 \
+    "SELECT 1 FROM versions gv JOIN copies gc ON gc.version_id=gv.id JOIN media gm ON gm.id=gc.media_id"   \
+    " WHERE gv.node_id=" n ".id AND gc.state='ok' AND gm.secondary=0"
 
 /* Of the files a drive holds (?1, 0: every drive), per backup root: how
  * many, how many changed (as in bd_backup_preview_info.held_changed), and
@@ -3094,7 +3132,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     HELD_CTE " SELECT n.source_id, COUNT(*), COALESCE(SUM(n.deleted<>0 OR (hv.id IS NOT n.current_version_id AND NOT " \
     CURRENT_BACKED_UP("n") ")),0), COALESCE(SUM(n.deleted<>0),0)"                                        \
     " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"     \
-    " WHERE n.is_dir=0 AND (n.deleted=0 OR n.deleted_ack=0) AND (?2=0 OR n.source_id=?2)"                \
+    " WHERE n.is_dir=0 AND (n.deleted=0 OR " GONE_COUNTS("n", "?1") ") AND (?2=0 OR n.source_id=?2)"       \
     " AND " BD_SQL_ACTIVE("n") " GROUP BY n.source_id"
 
 typedef struct {
@@ -3171,8 +3209,9 @@ bd_status bd_mass_change(bd_catalog *cat, int64_t *files_held, int64_t *held_cha
     return bd_mass_change_ex(cat, files_held, held_changed, NULL, mass);
 }
 
-/* Mark the changed contents of the files drive media_id holds (0: every
- * drive), when the change is large over them all or over one root. */
+/* Mark the changed contents, and the deletions, of the files drive media_id
+ * holds (0: every drive), when the change is large over them all or over
+ * one root. */
 static bd_status hold_counted(bd_catalog *cat, int64_t media_id)
 {
     mass_count mc;
@@ -3180,24 +3219,30 @@ static bd_status hold_counted(bd_catalog *cat, int64_t media_id)
     if (!mc.mass) return BD_OK;
     /* Every changed file when the change is large over every root, else
      * those of the roots where it is. */
-    sqlite3_stmt *q;
-    if (sqlite3_prepare_v2(cat->db,
-                           HELD_CTE ", t AS (SELECT n.source_id AS sid, n.current_version_id AS cv, n.deleted<>0 AS del,"
-                           " (n.deleted<>0 OR (hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")) AS chg"
-                           " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
-                           " WHERE n.is_dir=0 AND (n.deleted=0 OR n.deleted_ack=0) AND " BD_SQL_ACTIVE("n") "),"
-                           " r AS (SELECT sid FROM t GROUP BY sid HAVING COUNT(*)>=?2 AND SUM(chg)*4>=COUNT(*)),"
-                           " w AS (SELECT COUNT(*)>=?2 AND SUM(chg)*4>=COUNT(*) AS whole FROM t)"
-                           " UPDATE versions SET held_ms=?3 WHERE held_ms IS NULL AND id IN (SELECT cv FROM t WHERE chg AND NOT del"
-                           " AND ((SELECT whole FROM w) OR sid IN (SELECT sid FROM r)))",
-                           -1, &q, NULL) != SQLITE_OK)
-        return bd_fail_db(cat, "remember the files changed at once");
-    sqlite3_bind_int64(q, 1, media_id);
-    sqlite3_bind_int64(q, 2, MASS_CHANGE_MIN_FILES);
-    sqlite3_bind_int64(q, 3, bd_now_ms());
-    int rc = sqlite3_step(q);
-    sqlite3_finalize(q);
-    if (rc != SQLITE_DONE) return bd_fail_db(cat, "remember the files changed at once");
+    static const char counted[] =
+        HELD_CTE ", t AS (SELECT n.source_id AS sid, n.id AS nid, n.current_version_id AS cv, n.deleted<>0 AS del,"
+        " (n.deleted<>0 OR (hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")) AS chg"
+        " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
+        " WHERE n.is_dir=0 AND (n.deleted=0 OR " GONE_COUNTS("n", "?1") ") AND " BD_SQL_ACTIVE("n") "),"
+        " r AS (SELECT sid FROM t GROUP BY sid HAVING COUNT(*)>=?2 AND SUM(chg)*4>=COUNT(*)),"
+        " w AS (SELECT COUNT(*)>=?2 AND SUM(chg)*4>=COUNT(*) AS whole FROM t)";
+    static const char *const mark[] = {
+        "UPDATE nodes SET gone_held_ms=?3 WHERE gone_held_ms IS NULL AND id IN (SELECT nid FROM t WHERE del",
+        "UPDATE versions SET held_ms=?3 WHERE held_ms IS NULL AND id IN (SELECT cv FROM t WHERE chg AND NOT del"};
+    for (int i = 0; i < 2; i++) {
+        sqlite3_stmt *q = NULL;
+        char *sql = bd_sprintf("%s %s AND ((SELECT whole FROM w) OR sid IN (SELECT sid FROM r)))", counted, mark[i]);
+        int rc = sql ? sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL) : SQLITE_NOMEM;
+        free(sql);
+        if (rc == SQLITE_OK) {
+            sqlite3_bind_int64(q, 1, media_id);
+            sqlite3_bind_int64(q, 2, MASS_CHANGE_MIN_FILES);
+            sqlite3_bind_int64(q, 3, bd_now_ms());
+            rc = sqlite3_step(q);
+        }
+        sqlite3_finalize(q);
+        if (rc != SQLITE_DONE) return bd_fail_db(cat, "remember the files changed at once");
+    }
     return BD_OK;
 }
 
@@ -3220,7 +3265,13 @@ bd_status bd_mass_change_hold_drive(bd_catalog *cat, int64_t media_id)
 
 bd_status bd_mass_change_accept(bd_catalog *cat)
 {
-    if (bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL") != 0)
+    char now[32];
+    snprintf(now, sizeof(now), "%lld", (long long)bd_now_ms());
+    /* The deletions known now are part of it, for every drive (critique
+     * 0.26.0, 11). */
+    if (bd_exec(cat, "UPDATE versions SET held_ms=NULL WHERE held_ms IS NOT NULL;"
+                     "UPDATE nodes SET gone_held_ms=NULL WHERE gone_held_ms IS NOT NULL") != 0 ||
+        bd_setting_set(cat, "deletions_accepted_ms", now) != 0)
         return bd_fail_db(cat, "accept the files changed at once");
     return BD_OK;
 }
@@ -3626,7 +3677,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
                            " JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
                            " LEFT JOIN versions cv ON cv.id=n.current_version_id"
                            " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT cv.id AND NOT " CURRENT_BACKED_UP("n") ")"
-                           "  OR (n.deleted<>0 AND n.deleted_ack=0) OR " DELETED_IN_HELD_CHANGE("n") ")"
+                           "  OR " GONE_COUNTS("n", "?1") " OR " DELETED_IN_HELD_CHANGE("n") ")"
                            " AND " BD_SQL_ACTIVE("n")
                            " ORDER BY s.name, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK)
@@ -3650,6 +3701,31 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
     }
     sqlite3_finalize(q);
     return BD_OK;
+}
+
+int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
+{
+    sqlite3_stmt *q;
+    int64_t first = 0;
+    if (sqlite3_prepare_v2(cat->db,
+                           HELD_CTE ", f AS (SELECT MIN(CASE WHEN n.deleted<>0 THEN n.gone_ms END) AS gone,"
+                           /* Its first contents since that no backup took in. */
+                           " MIN((SELECT MIN(v.first_seen_ms) FROM versions v WHERE v.node_id=n.id AND v.first_seen_ms>hv.first_seen_ms"
+                           "  AND (v.held_ms IS NOT NULL OR NOT EXISTS(SELECT 1 FROM copies c WHERE c.version_id=v.id AND c.state='ok'"
+                           "  AND " BD_SQL_COUNTS("c") ")))) AS chg"
+                           " FROM h JOIN nodes n ON n.id=h.nid JOIN versions hv ON hv.node_id=h.nid AND hv.version_no=h.vno"
+                           " WHERE n.is_dir=0 AND ((n.deleted=0 AND hv.id IS NOT n.current_version_id AND NOT " CURRENT_BACKED_UP("n") ")"
+                           "  OR " GONE_COUNTS("n", "?1") " OR " DELETED_IN_HELD_CHANGE("n") ") AND " BD_SQL_ACTIVE("n") "),"
+                           " t AS (SELECT MIN(COALESCE(gone,chg),COALESCE(chg,gone)) AS ms FROM f)"
+                           /* The scan that found it began before. */
+                           " SELECT COALESCE((SELECT j.started_ms FROM jobs j, t WHERE j.kind IN ('scan','bit-rot scan')"
+                           "  AND j.started_ms<=t.ms ORDER BY j.started_ms DESC LIMIT 1), (SELECT ms FROM t), 0)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) first = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    return first;
 }
 
 /* ---- The Next backup list ------------------------------------------------ */
@@ -3772,7 +3848,7 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
     " (CASE WHEN ?7>0 THEN (n.deleted=0 OR n.last_seen_ms>=?7 OR n.gone_ms>=?7)"                                          \
     "   AND NOT EXISTS(SELECT 1 FROM temp.restore_then rt WHERE rt.node_id=n.id AND rt.absent)"             \
     "   AND EXISTS(SELECT 1 FROM versions bv WHERE bv.node_id=n.id AND bv.first_seen_ms<?7)"                 \
-    "  WHEN ?4=3 THEN n.is_dir=0 AND ((n.deleted<>0 AND n.deleted_ack=0) OR " DELETED_IN_HELD_CHANGE("n")  \
+    "  WHEN ?4=3 THEN n.is_dir=0 AND (" GONE_COUNTS("n", "0") " OR " DELETED_IN_HELD_CHANGE("n")          \
     "  OR (n.deleted=0 AND NOT "                                                                        \
     CURRENT_BACKED_UP("n") " AND EXISTS(SELECT 1 FROM versions ov JOIN copies oc ON oc.version_id=ov.id"     \
     "   WHERE ov.node_id=n.id AND ov.id IS NOT n.current_version_id AND oc.state='ok'))"                      \
@@ -3808,7 +3884,7 @@ bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix,
  * found deleted; ?1 now if none). */
 #define BURST_CHANGE_CTE                                                                                \
     "WITH ch AS (SELECT n.id, n.current_version_id AS cv, n.deleted<>0 AS del, n.gone_ms AS gone"         \
-    "  FROM nodes n WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND ((n.deleted<>0 AND n.deleted_ack=0)"  \
+    "  FROM nodes n WHERE n.is_dir=0 AND " BD_SQL_ACTIVE("n") " AND (" GONE_COUNTS("n", "0")               \
     "  OR " DELETED_IN_HELD_CHANGE("n")                                                                  \
     "  OR (n.deleted=0 AND NOT " CURRENT_BACKED_UP("n") "))),"                                            \
     " a AS (SELECT COALESCE((SELECT MIN(v.first_seen_ms) FROM ch JOIN versions v ON v.id=ch.cv"           \

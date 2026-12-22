@@ -378,7 +378,7 @@ static const char g_usage_text[] =
          "     is, with --plugged), or went away during the job (what it finished first\n"
          "     is kept), or the database is open in the window or another command. Try\n"
          "     again later; no error report\n"
-         "  5  many files changed at once, so nothing was backed up to any drive: look at them\n"
+         "  5  many files changed or were deleted since the last backup, so nothing was backed up to any drive: look at them\n"
          "     (preview, changed) and back up with --accept-changes if you meant it\n"
          "  130  Ctrl+C while a question waited for an answer (a yes, a passphrase):\n"
          "       nothing more was done\n"
@@ -5378,24 +5378,6 @@ static void tell_nothing_fits(bd_catalog *cat, int64_t media_id)
 /* The many-files-changed warning was said already in this command. */
 static int g_mass_said;
 
-/* The first time a scan saw the new contents of a changed file. */
-static int earliest_change_cb(void *ctx, const bd_changed_info *c)
-{
-    int64_t *first = ctx;
-    if (!c->deleted && c->changed_ms > 0 && (!*first || c->changed_ms < *first)) *first = c->changed_ms;
-    return 0;
-}
-
-/* A change that only deletes: the latest scan that found a file of it
- * gone, the time a restore --before puts them back from (critique 0.25.0,
- * 59). Older deletions, not seen yet, are gone before it and stay gone. */
-static int latest_gone_cb(void *ctx, const bd_changed_info *c)
-{
-    int64_t *last = ctx;
-    if (c->deleted && c->gone_ms > *last) *last = c->gone_ms;
-    return 0;
-}
-
 typedef struct { int64_t n, first_ms; } burst_seen;
 
 static int burst_seen_cb(void *ctx, const bd_changed_info *c)
@@ -5428,9 +5410,9 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
            CATT("<database>"));
     if (deleted * 2 > changed)
-        printf("Most of them are gone from their folder. If you deleted them yourself, see them with\n"
-               "  brodalf-cli deleted %s\n"
-               "and mark them as seen with deleted-ack: then no drive stops for them\n",
+        printf("Most of them are gone from their folder. If you deleted them yourself, back up with\n"
+               "--accept-changes, or mark them as seen with deleted-ack (brodalf-cli deleted %s lists\n"
+               "them): either way no drive stops for them any more\n",
                CATT("<database>"));
 }
 
@@ -5445,8 +5427,8 @@ static int mass_warning(bd_catalog *cat)
     if (!mass) return 0;
     g_mass_said = 1;
     printf("WARNING: %lld of the %lld files your drives hold have different contents now or are gone from\n"
-           "their folder. That is what ransomware encrypting your files looks like. If you did not expect\n"
-           "it, do not back up: look at them with\n"
+           "their folder, all since their last backup. That is what ransomware encrypting your files looks\n"
+           "like. If you did not expect it, do not back up: look at them with\n"
            "  brodalf-cli changed %s\n",
            (long long)held_changed, (long long)held, CATT("<database>"));
     mass_change_hint(held_changed, held_deleted);
@@ -6357,8 +6339,8 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         if (mass) {
             char drv[300] = "<drive name>";
             if (bd_suggest_drive(cat, &h) == BD_OK) snprintf(drv, sizeof(drv), "\"%s\"", h.label);
-            printf(CATF("but %lld of the %lld files your drives hold changed or were deleted at once, so a backup stops for\n"
-                        "them until you look: see them with\n"
+            printf(CATF("but %lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
+                        "backup stops for them until you look: see them with\n"
                         "  brodalf-cli changed <database>\n"
                         "If you made the change, back up with --accept-changes, as in\n"
                         "  brodalf-cli backup <database> %s --accept-changes\n"),
@@ -9115,16 +9097,16 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
          * once, with the way back should it turn out unwanted (U28). */
         for (int i = 0; i < n; i++)
             if (pv[i].mass_change) {
-                int64_t first = 0;
-                bd_list_changed_on_media(cat, 0, earliest_change_cb, &first);
-                if (!first) bd_list_changed_on_media(cat, 0, latest_gone_cb, &first);
+                int64_t first = bd_mass_change_since(cat, 0);
+                for (int k = i; k < n && !first; k++)
+                    if (pv[k].mass_change) first = bd_mass_change_since(cat, ids[k]);
                 if (bd_mass_change_accept(cat) != BD_OK) return die(cat, "cannot record that the change is expected");
                 if (first > 0 && !g_json) {
                     char when[32];
                     time_t ft = (time_t)(first / 1000);
                     struct tm *ftm = localtime(&ft);
                     if (!ftm || !strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", ftm)) snprintf(when, sizeof(when), "?");
-                    fprintf(msg_out(), "backing up the files changed at once, as you said. Should you find you did not mean\n"
+                    fprintf(msg_out(), "backing up the change, as you said. Should you find you did not mean\n"
                                        "the change, this brings back every file as it was before it, from the drives that hold\n"
                                        "those versions:\n"
                                        "  brodalf-cli restore %s <folder to restore to> --before \"%s\"\n",
@@ -9209,16 +9191,15 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                     chg = pv[i].held_changed;
                     del = pv[i].held_deleted;
                 }
-            /* A deletion is never backed up: --accept-changes would clear
-             * one drive, and every other drive would stop again (U63). */
+            /* Accepting takes in the deletions, for every drive (critique
+             * 0.26.0, 11; U63). */
             if (del * 2 > chg)
-                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. Most of them are gone from their\n"
-                                "folder: if you deleted them yourself, mark them as seen with deleted-ack (deleted lists them),\n"
-                                "which holds for every drive; if you expected the rest of the change, run the backup again with\n"
-                                "--accept-changes\n");
+                fprintf(stderr, "brodalf: many files changed or were deleted since their last backup, so nothing was backed up. Most\n"
+                                "of them are gone from their folder: if you deleted them yourself, run the backup again with\n"
+                                "--accept-changes, or mark them as seen with deleted-ack (deleted lists them)\n");
             else
-                fprintf(stderr, "brodalf: many files changed at once, so nothing was backed up. If you expected the change, run the\n"
-                                "backup again with --accept-changes to back them up\n");
+                fprintf(stderr, "brodalf: many files changed since their last backup, so nothing was backed up. If you expected the\n"
+                                "change, run the backup again with --accept-changes to back them up\n");
             fail_kind("many_files_changed");
             /* What bd_mass_change_hold remembered. */
             save_catalog_changes(cat);
@@ -12140,7 +12121,7 @@ static int run(int argc, char **argv)
             /* A mass change held: the backup stops and copies nothing until
              * it is accepted, as need says (critique 0.25.0, 23). */
             printf("The next backup to \"%s\" stops and copies nothing: %lld of the %lld files %s hold%s changed or\n"
-                   "were deleted at once. See them with\n"
+                   "were deleted since their last backup. See them with\n"
                    "  brodalf-cli changed %s%s%s\n"
                    "If you made the change, back up with\n"
                    "  brodalf-cli backup %s \"%s\" --accept-changes\n"
@@ -12486,7 +12467,7 @@ static int run(int argc, char **argv)
                 printf("nothing to restore: no file%s had been backed up before %s, so there was nothing as it was then\n",
                        under, opt(argc, argv, "--before"));
             else if (ro.changed_only)
-                printf("nothing to restore: no file%s is counted as changed or deleted at once (changed lists them)\n", under);
+                printf("nothing to restore: no file%s is counted as part of a large change (changed lists what counts)\n", under);
             else if (ro.deleted_only)
                 printf("nothing to restore: no file%s deleted from its folder is kept on your drives (deleted lists them)\n",
                        under);
@@ -12713,8 +12694,8 @@ static int run(int argc, char **argv)
                            "only with it (a backup in a terminal asks for it; BRODALF_PASSPHRASE for scripts)\n",
                            (long long)pw, pw == 1 ? "is in a folder" : "are in folders", pw == 1 ? "s" : "", pw == 1 ? "it" : "them");
                 if (mass)
-                    printf("%lld of the %lld files your drives hold changed or were deleted at once, so a backup stops for\n"
-                           "them until you look: see them with\n"
+                    printf("%lld of the %lld files your drives hold changed or were deleted since their last backup, so a\n"
+                           "backup stops for them until you look: see them with\n"
                            "  brodalf-cli changed %s\n"
                            "If you did not make the change, put them back with\n"
                            "  brodalf-cli restore %s <folder to restore to> --changed\n"

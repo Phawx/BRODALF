@@ -187,13 +187,13 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
      * contents. With one MAX() in the query, SQLite takes the other
      * columns from that row. */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT n.source_id, n.rel_path, n.deleted, n.current_version_id, n.last_seen_ms,"
+                           "SELECT n.source_id, n.rel_path, CASE WHEN n.deleted=0 THEN 0 WHEN n.left_out=0 THEN 1 ELSE 2 END, n.current_version_id, n.last_seen_ms,"
                            " k.path_on_media, k.encrypted, v.id, v.mtime_ns,"
                            " MAX((v.id IS n.current_version_id) * 4611686018427387904 + v.version_no)"
                            " FROM copies k JOIN versions v ON v.id=k.version_id JOIN nodes n ON n.id=v.node_id"
                            " JOIN sources s ON s.id=n.source_id"
                            " WHERE k.media_id=? AND k.state='ok' AND n.is_dir=0"
-                           " GROUP BY v.node_id ORDER BY s.name COLLATE NOCASE, s.id, n.deleted, n.rel_path",
+                           " GROUP BY v.node_id ORDER BY s.name COLLATE NOCASE, s.id, n.deleted, n.left_out, n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
         free_roots(roots, nroots);
         return bd_fail_db(cat, "list newest copies");
@@ -202,7 +202,7 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
     size_t at = 0;          /* the root being written */
     int started = 0;        /* its heading is out */
     int listed = 0;         /* lines under it */
-    int deleted_part = 0;   /* its "deleted from the PC" part has begun */
+    int deleted_part = 0;   /* the part begun: 1 deleted from the PC, 2 left out by a skip rule */
     while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
         int64_t sid = sqlite3_column_int64(q, 0);
         while (at < nroots && roots[at].id != sid) {
@@ -235,9 +235,10 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
         int older = !deleted && vid != cur;
         if (!deleted && own && !sealed && !older) continue; /* in its own place: nothing to say */
 
-        if (deleted && !deleted_part) {
-            fputs("Deleted from the PC (their copies are still here, mixed in with the rest):\r\n", f);
-            deleted_part = 1;
+        if (deleted != deleted_part) {
+            fputs(deleted == 1 ? "Deleted from the PC (their copies are still here, mixed in with the rest):\r\n"
+                               : "Left out by a skip rule (still in their folders when last scanned, but no longer backed up):\r\n", f);
+            deleted_part = deleted;
         }
         put_path(f, rel);
         fputc('\t', f);
@@ -245,9 +246,11 @@ static bd_status write_list(bd_catalog *cat, int64_t media_id, FILE *f)
         fputc('\t', f);
         int parts = 0;
         if (deleted) {
-            fputs("deleted, last seen ", f);
+            fputs(deleted == 1 ? "deleted, last seen " : "left out by a skip rule, last seen ", f);
             put_time(f, seen);
-            if (cur && vid != cur) fputs("; an older version: its last version before it was deleted is not on this drive", f);
+            if (cur && vid != cur)
+                fputs(deleted == 1 ? "; an older version: its last version before it was deleted is not on this drive"
+                                   : "; an older version: its last version before it was left out is not on this drive", f);
             parts++;
         } else if (older) {
             fputs("an older version: the file changed since, and its newest copy is not on this drive", f);

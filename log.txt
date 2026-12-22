@@ -1,0 +1,391 @@
+$ brodalf-cli new C:\work\my.brodalf C:\work\Home
+will back up C:\work\Home
+created C:\work\my.brodalf (database 9bdd2d64-619a-46c2-9460-bdac0c422cf3)
+scan it next:  brodalf-cli scan C:\work\my.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\work\my.brodalf
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 4 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\work\my.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\my.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli drive C:\work\my.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\work\my.brodalf Y:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Blue: 4 copied (781 KB), 0 already there, 0 failed
+Red: 4 copied (781 KB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 781 KB of 781 KB, on "Red"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 781 KB of 781 KB, on "Blue"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+
+================= an ordinary program writing a log with its output redirected, and a program holding a file open
+vm.vhd: folder listing size 200000 time 21:01:22 | the file itself, opened: size 200000 time 21:02:38 | now 21:03:39
+app.log: folder listing size 200000 time 21:01:22 | the file itself, opened: size 203033 time 21:03:39 | now 21:03:39
+$ brodalf-cli scan C:\work\my.brodalf
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged --scan
+"Blue" is plugged in at Y:\, "Red" at Z:\
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+Blue: nothing new to back up: it holds every file as the scan just now found it
+Red: nothing new to back up: it holds every file as the scan just now found it
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 781 KB of 781 KB, on "Red"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 781 KB of 781 KB, on "Blue"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+vm.vhd: folder listing size 200000 time 21:01:22 | the file itself, opened: size 200000 time 21:02:38 | now 21:04:10
+app.log: folder listing size 200000 time 21:01:22 | the file itself, opened: size 204503 time 21:04:09 | now 21:04:10
+$ brodalf-cli scan C:\work\my.brodalf
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+vm.vhd: folder listing size 200000 time 21:01:22 | the file itself, opened: size 200000 time 21:02:38 | now 21:04:40
+app.log: folder listing size 200000 time 21:01:22 | the file itself, opened: size 205973 time 21:04:39 | now 21:04:40
+$ brodalf-cli scan C:\work\my.brodalf
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 0 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+
+Red holds vm.vhd as it is now: False
+Blue holds vm.vhd as it is now: False
+$ brodalf-cli scan C:\work\my.brodalf
+  scanning C:\work\Home
+scanned 4 files in 1 folder: 0 new, 2 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+2 of 4 files (398 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 2 files (398 KB), 1.4 GB free, room for all of it  [connected]
+  brodalf-cli backup C:\work\my.brodalf "Blue"
+which files: brodalf-cli at-risk C:\work\my.brodalf
+[exit 2]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged
+"Blue" is plugged in at Y:\, "Red" at Z:\
+Blue: 2 copied (398 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+Red: 2 copied (398 KB), 0 already there, 0 failed
+2 went alongside an older copy (under .versions), so nothing was overwritten
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Red"; 4 written, not read back yet
+backup 2: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+[exit 0]
+
+
+================= a drive copied to a bigger one with robocopy
+  0         0
+   Bytes :   10.41 m   10.41 m         0         0         0         0
+   Times :   0:00:00   0:00:00                       0:00:00   0:00:00
+
+
+   Speed :           910,361,750 Bytes/sec.
+   Speed :            52,091.316 MegaBytes/min.
+   Ended : Tuesday, December 22, 2026 9:05:14 PM
+
+
+$ brodalf-cli status C:\work\my.brodalf
+  "Red" is plugged in at Z:\ and at X:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+Blue  [plugged in at Y:\]
+  up to date:    4 files (789 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 2 older versions (391 KB)
+  last backup:   2026-12-22 21:05: 2 copied
+  last check:    never
+  database copy: revision 31, written 2026-12-22 21:05
+  database:      6 copies of the database (47 KB; the newest 9.3 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 6 copies written, not read back from the drive yet
+
+Red  [plugged in at X:\]
+  up to date:    4 files (789 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 2 older versions (391 KB)
+  last backup:   2026-12-22 21:05: 2 copied
+  last check:    never
+  database copy: revision 33, written 2026-12-22 21:05
+  database:      6 copies of the database (48 KB; the newest 9.5 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
+                 the drive: its copies do not count until check reads every copy on it
+  not read back: 6 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  "Red" is plugged in at X:\ and at Z:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+"Blue" is plugged in at Y:\, "Red" at X:\
+Blue: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+Red: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli drive C:\work\my.brodalf X:\ Big one
+brodalf: X:\ already is the drive "Red"; nothing was changed. To give it another name:
+  brodalf-cli drive-rename C:\work\my.brodalf Red "Big one"
+[exit 1]
+
+$ brodalf-cli drive C:\work\my.brodalf X:\ Big one --new
+brodalf: X:\ already is the drive "Red"; nothing was changed. To give it another name:
+  brodalf-cli drive-rename C:\work\my.brodalf Red "Big one"
+[exit 1]
+
+$ brodalf-cli backup C:\work\my.brodalf X:\
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+backup: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  "Red" is plugged in at X:\ and at Z:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+4 of 4 files (789 KB) have fewer than 2 copies in 2 places
+"Red" would help 4 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\work\my.brodalf "Red"
+which files: brodalf-cli at-risk C:\work\my.brodalf
+[exit 2]
+
+$ brodalf-cli status C:\work\my.brodalf
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  "Red" is plugged in at Z:\ and at X:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+Blue  [plugged in at Y:\]
+  up to date:    4 files (789 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 2 older versions (391 KB)
+  last backup:   2026-12-22 21:05: 0 copied
+  last check:    never
+  database copy: revision 36, written 2026-12-22 21:05
+  database:      7 copies of the database (57 KB; the newest 9.8 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 6 copies written, not read back from the drive yet
+
+Red  [plugged in at X:\]
+  up to date:    4 files (789 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  also holds:    0 deleted files, 2 older versions (391 KB)
+  last backup:   2026-12-22 21:05: 0 copied
+  last check:    never
+  database copy: revision 40, written 2026-12-22 21:05
+  database:      7 copies of the database (58 KB; the newest 10 KB)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
+                 the drive: its copies do not count until check reads every copy on it
+  not read back: 6 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  "Red" is plugged in at X:\ and at Z:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+"Blue" is plugged in at Y:\, "Red" at X:\
+Blue: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+Red: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli check C:\work\my.brodalf Red
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  the drive is still plugged in at X:\ too: unplug the one you do not keep as this drive, then check this one again
+check: 6 copies: 6 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+note: drive "Red" is plugged in at two places at once: X:\, where it was seen first, and Z:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  "Red" is plugged in at Z:\ and at X:\ at once: one of the two disks is most likely a copy of the other. Its copies do not count until a check of every copy on it, with the other one unplugged
+  "Red" is on a different disk than last time (another size), and the disk says no serial number to tell it by
+  "Red" may be a copy of the drive made by cloning it: its copies do not count until a check of every copy on it
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+4 of 4 files (789 KB) have fewer than 2 copies in 2 places
+"Red" would help 4 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\work\my.brodalf "Red"
+which files: brodalf-cli at-risk C:\work\my.brodalf
+[exit 2]
+
+$ brodalf-cli need C:\work\my.brodalf
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+4 of 4 files (789 KB) have fewer than 2 copies in 2 places
+"Red" would help 4 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\work\my.brodalf "Red"
+which files: brodalf-cli at-risk C:\work\my.brodalf
+[exit 2]
+
+$ brodalf-cli backup C:\work\my.brodalf --plugged
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+"Blue" is plugged in at Y:\, "Red" at X:\
+Blue: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+Red: nothing new since the scan of 2026-12-22 21:05; to include later changes, run
+  brodalf-cli scan C:\work\my.brodalf
+first, or back up with --scan
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  4 of 4 files, 789 KB of 789 KB, on "Blue"; 4 written, not read back yet
+backup 2: [....................]   0%  0 of 4 files, 0 bytes of 789 KB
+  # read back from the drive, + written but not read back yet: verify C:\work\my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+4 of 4 files (789 KB) have fewer than 2 copies in 2 places
+"Red" would help 4 files, but its copies do not count until every copy on it is checked:
+  brodalf-cli check C:\work\my.brodalf "Red"
+which files: brodalf-cli at-risk C:\work\my.brodalf
+[exit 2]
+
+$ brodalf-cli check C:\work\my.brodalf Red
+note: drive "Red" is plugged in at two places at once: Z:\, where it was seen first, and X:\.
+One of the two disks is most likely a copy of the other, made by cloning it. Its copies do not
+count until a check reads every copy on it: unplug the one you do not keep as "Red", then run
+  brodalf-cli check C:\work\my.brodalf <the folder you keep>
+  every copy on the drive was checked, so what it holds is known: its copies count again
+check: 6 copies: 6 read back ok, 0 damaged, 0 missing
+[exit 0]
+
+$ brodalf-cli need C:\work\my.brodalf
+0 of 4 files (0 bytes) have fewer than 2 copies in 2 places
+[exit 0]
+

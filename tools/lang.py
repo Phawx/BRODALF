@@ -426,15 +426,24 @@ SRC = os.path.join(ROOT, 'src')
 HEADERS = [os.path.join(ROOT, 'include', 'brodalf.h'), os.path.join(SRC, 'internal.h')]
 
 # The calls that word a message, and which argument is the format.
-ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2}
+ENGINE_CALLS = {'bd_fail': 2, 'bd_logf': 2, 'bd_fail_io': 3}
+# Callbacks handed what went wrong (bd_walk's err_cb: a folder that cannot be
+# read), and the line their caller makes of it (scan.c, scan_error). These
+# were missed, so "cannot open folder" stayed English (critique 0.26.0, 100).
+ENGINE_ERR_CALLS = {'err_cb': (2, 'cannot read %s: ')}
+# A value that is what went wrong, in an engine message's own words: the
+# line's pattern takes it with a %e, so it is said in the language shown too.
+# In a check such a value stands as words the window knows (ERR_WORDS).
+ERR_VALUE = re.compile(r'^(?:bd_catalog_error\(.*\)|bd_io_words\(.*\)|(?:\w+(?:->|\.))?(?:err|error)|message)$', re.S)
+ERR_WORDS = 'the disk is full'
 # snprintf into these words a whole message: the database's open error and
 # a drive's hardware note and health word (shown in Drive details).
-ENGINE_LINE_BUFFERS = ('g_open_error', 'hw->note', 'hw->health')
+ENGINE_LINE_BUFFERS = ('g_open_error', 'g_temp_note', 'hw->note', 'hw->health')
 # snprintf into these words what went wrong, which another message takes
 # as its %s (a pattern's %e).
-ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf')
+ENGINE_PIECE_BUFFERS = ('s->err', 'it->err', 'err', 'msg', 'buf', 'why')
 # Functions whose returned words are what went wrong.
-ENGINE_PIECE_FUNCS = ('dest_error_text',)
+ENGINE_PIECE_FUNCS = ('dest_error_text', 'bd_io_words')
 # Functions whose returned words are a whole line the window shows (the
 # reason a drive cannot be compressed, src/compress.c).
 ENGINE_LINE_FUNCS = ('cannot_why',)
@@ -702,6 +711,8 @@ def engine_formats():
         m = re.match(r'(\w+)\s*\(', e)
         if m and m.group(1) in words:
             return words[m.group(1)]
+        if ERR_VALUE.match(e):
+            return [(ERR_WORDS, ())]
         if not re.fullmatch(r'[A-Za-z_]\w*', e):
             return got
         f = function_at(t, at)
@@ -729,12 +740,17 @@ def engine_formats():
 
     for name, src in files.items():
         t = src.text
-        for call, at, paren in src.calls(list(ENGINE_CALLS) + ['bd_fail_db', 'snprintf']):
+        for call, at, paren in src.calls(list(ENGINE_CALLS) + list(ENGINE_ERR_CALLS) + ['bd_fail_db', 'snprintf']):
             args, _ = src.args(paren)
             ref = 'src/%s:%d' % (name, src.line(at))
             if call == 'bd_fail_db':
                 for what, _ in values(src, args[1][0], args[1][1], at):
                     add(db, (what.replace('%', '%%') if what is not None else '%s') + ': %s', ref)
+                continue
+            if call in ENGINE_ERR_CALLS:
+                k, start = ENGINE_ERR_CALLS[call]
+                for text, _ in values(src, args[k][0], args[k][1], at) if len(args) > k else []:
+                    add(lines, start + text.replace('%', '%%') if text else None, ref)
                 continue
             if call == 'snprintf':
                 target = t[args[0][0]:args[0][1]].strip()
@@ -753,6 +769,8 @@ def engine_formats():
             for fmt, sides in src.choices(*args[k]):
                 if fmt is None:
                     continue
+                if call == 'bd_fail_io':
+                    fmt += ': ' + ERR_WORDS
                 for f in expand(fmt, [[c for c in v if all(dict(sides).get(x, y) == y for x, y in c[1])] for v in vals]):
                     add(d, f, ref)
         # Words set as a note, and words a function gives back as what went wrong.

@@ -4048,7 +4048,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"%p is not in the catalog", N_(L"%ls is not in the database.")},
     {"enter the passphrase to save an encrypted catalog", N_(L"Enter the passphrase to save the encrypted database.")},
     {"cannot upgrade catalog", N_(L"The database could not be updated for this version of BRODALF.")},
-    {"cannot copy the catalog: %s", N_(L"The database could not be copied: %ls")},
+    {"cannot copy the catalog: %e", N_(L"The database could not be copied: %ls")},
     {"scanning %p", N_(L"Scanning %ls")},
     {"contents changed but size and time did not (damage?): %p",
      N_(L"Changed although its size and time did not (damage, or a program that keeps its dates?): %ls")},
@@ -4244,7 +4244,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"not backed up: the scan could not read %p", N_(L"Not backed up: the scan could not read %ls (in use, or no permission)."), 0},
     {"cannot read %p; keeping what the catalog already knows", N_(L"Could not read %ls, so what the database knows about it is kept.")},
     {"cannot read %p: %e", N_(L"Could not read %ls: %ls")},
-    {"cannot record the new version of %p: %s", N_(L"Could not record the new version of %ls: %ls")},
+    {"cannot record the new version of %p: %e", N_(L"Could not record the new version of %ls: %ls")},
     {"cannot look at %p: %e", N_(L"Could not look at %ls: %ls")},
     {"a file BRODALF did not write is at %p; it is left alone", N_(L"A file BRODALF did not write is at %ls, so it is left alone.")},
     {"cannot find a free name on the drive for %p: %e", N_(L"Could not find a free name on the drive for %ls: %ls")},
@@ -4259,7 +4259,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"a file appeared at %p while copying; left alone, back up again",
      N_(L"A file appeared at %ls while it was being copied, so it was left alone. Back up again.")},
     {"cannot finish writing %p: %e", N_(L"Could not finish writing %ls: %ls")},
-    {"copied %p but could not record it: %s", N_(L"Copied %ls, but could not record it: %ls")},
+    {"copied %p but could not record it: %e", N_(L"Copied %ls, but could not record it: %ls")},
     {"backing up to %n drives at once: each file is read once and written to all of them",
      N_(L"Backing up to %ls drives at once: each file is read once and written to all of them.")},
     {"not backed up: the path stored for \"%p\" could lead outside its folder", N_(L"Not backed up: the path stored for %ls could lead outside its folder.")},
@@ -4275,19 +4275,19 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" has reached the size you set for it; starred files over it are not copied there",
      N_(L"%ls has reached the size you set for it, so starred files over it are not copied there.")},
     {"\"%s\" stopped answering or was unplugged: the backup stops", N_(L"%ls stopped answering or was unplugged, so the backup stops.")},
-    {"cannot record the copies found gone: %s", N_(L"Could not record the copies found gone: %ls")},
-    {"cannot record the copies found damaged or missing: %s", N_(L"Could not record the copies found damaged or missing: %ls")},
-    {"cannot record the copies: %s", N_(L"Could not record the copies: %ls")},
+    {"cannot record the copies found gone: %e", N_(L"Could not record the copies found gone: %ls")},
+    {"cannot record the copies found damaged or missing: %e", N_(L"Could not record the copies found damaged or missing: %ls")},
+    {"cannot record the copies: %e", N_(L"Could not record the copies: %ls")},
     {"cannot make the empty folder %p on the drive", N_(L"Could not make the empty folder %ls on the drive."), 0},
     {"catalog saved; %n files copied so far", NULL, CL_SAVED_SO_FAR},
-    {"the catalog could not be saved during the backup (it is saved at the end): %s",
+    {"the catalog could not be saved during the backup (it is saved at the end): %e",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
-    {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %s",
+    {"the catalog could not be copied to \"%s\", so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to %ls, so no copy of it there knows what this backup copied: %ls")},
-    {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %s",
+    {"the catalog could not be copied to the drive, so no copy of it there knows what this backup copied: %e",
      N_(L"The database could not be copied to the drive, so no copy of it there knows what this backup copied: %ls")},
-    {"the catalog could not be copied to the drive: %s", N_(L"The database could not be copied to the drive: %ls")},
-    {"the catalog could not be copied to \"%s\": %s", N_(L"The database could not be copied to %ls: %ls")},
+    {"the catalog could not be copied to the drive: %e", N_(L"The database could not be copied to the drive: %ls")},
+    {"the catalog could not be copied to \"%s\": %e", N_(L"The database could not be copied to %ls: %ls")},
     {"the copy on \"%s\" is recorded at a path that could lead outside its folder, so it is not read: %p",
      N_(L"The copy on %ls is recorded at a path that could lead outside its folder, so it is not read: %ls")},
     {"restored %p from the copy on \"%s\"", N_(L"Restored %ls from the copy on %ls")},
@@ -4554,16 +4554,16 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"\"%s\" is not answering or was unplugged; plug it in again", N_(L"%ls is not answering or was unplugged. Plug it in again.")},
     {"the drive is not answering or was unplugged; plug it in again",
      N_(L"The drive is not answering or was unplugged. Plug it in again.")},
-    {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %s",
+    {"the disk did not confirm the catalog's save during the backup (it is saved at the end): %e",
      N_(L"The disk did not confirm the database's save during the backup (it is saved at the end): %ls")},
-    {"the catalog could not be saved during the backup (it is saved at the end): %s",
+    {"the catalog could not be saved during the backup (it is saved at the end): %e",
      N_(L"The database could not be saved during the backup (it is saved at the end): %ls")},
     {"the list of where each file's newest copy is could not be written to \"%s\", so the newest list there "
-     "misses this backup: %s",
+     "misses this backup: %e",
      N_(L"The list of where each file's newest copy is could not be written to %ls, so the list there misses this "
         L"backup: %ls")},
     {"the list of where each file's newest copy is could not be written to the drive, so the newest list "
-     "there misses this backup: %s",
+     "there misses this backup: %e",
      N_(L"The list of where each file's newest copy is could not be written to the drive, so the list there "
         L"misses this backup: %ls")},
     {"\"%s\" stopped answering or was unplugged during the backup, which went on to the other drives. The "
@@ -4643,7 +4643,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot create working copy %p: %e", N_(L"Could not create the working copy %ls: %ls.")},
     {"cannot write working copy %p: %e", N_(L"Could not write the working copy %ls: %ls.")},
     {"cannot flush %p to disk: %e", N_(L"Could not write %ls to the disk to the end: %ls.")},
-    {"cannot save the database at %p: a save needs about %s free there, and only %s is",
+    {"cannot save the database at %p: a save needs about %s free there, and only %s is: the disk is full",
      N_(L"Could not save the database at %ls: a save needs about %ls free there, and only %ls is.")},
     {"cannot save the database at %p: %e", N_(L"Could not save the database at %ls: %ls.")},
     {"cannot save %p: %e", N_(L"Could not save %ls: %ls.")},
@@ -4661,7 +4661,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"cannot write working copy %p", N_(L"Could not write the working copy %ls.")},
     {"%p is damaged: it ends early, as a file cut short does", N_(L"%ls is damaged: it ends early, as a file that was cut short does.")},
     {"cannot read snapshot %p", N_(L"Could not read the snapshot %ls.")},
-    {"compression failed: %s", N_(L"Compressing the database failed: %ls")},
+    {"compression failed: %e", N_(L"Compressing the database failed: %ls")},
     {"cannot write catalog", N_(L"Could not write the database.")},
     {"cannot snapshot catalog: a change to it is still being made",
      N_(L"Could not save the database: a change to it is still being made.")},
@@ -4748,9 +4748,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"Nothing was uncompressed: the drive was not closed properly (a power cut, or it was pulled out while in "
         L"use), and Windows has not checked it since. Check it in File Explorer (right-click the drive, "
         L"Properties, Tools, Check); until then BRODALF removes nothing on it.")},
-    {"the disk did not confirm the catalog's save, so nothing on the drive was changed: %s",
+    {"the disk did not confirm the catalog's save, so nothing on the drive was changed: %e",
      N_(L"The disk did not confirm the database's save, so nothing on the drive was changed: %ls")},
-    {"the catalog could not be saved, so nothing on the drive was changed: %s",
+    {"the catalog could not be saved, so nothing on the drive was changed: %e",
      N_(L"The database could not be saved, so nothing on the drive was changed: %ls")},
     {"the drive was unplugged or stopped answering", N_(L"The drive was unplugged or stopped answering.")},
     {"the drive did not confirm that BRODALF's folder on it was changed, so no copy was rewritten",
@@ -4787,31 +4787,31 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"A virtual disk file: the disk named is the one that holds it.")},
     {"only a backup drive can be tested, not an extra place", N_(L"Only a backup drive can be tested, not an extra place.")},
     {"the disk did not confirm the catalog's save, so the test data of the earlier test stays on the drive "
-     "and no new test started: %s",
+     "and no new test started: %e",
      N_(L"The disk did not confirm the database's save, so the test data of the earlier test stays on the drive "
         L"and no new test started: %ls")},
     {"the catalog could not be saved, so the test data of the earlier test stays on the drive and no new test "
-     "started: %s",
+     "started: %e",
      N_(L"The database could not be saved, so the test data of the earlier test stays on the drive and no new "
         L"test started: %ls")},
-    {"the disk did not confirm the catalog's save, so the drive test did not start: %s",
+    {"the disk did not confirm the catalog's save, so the drive test did not start: %e",
      N_(L"The disk did not confirm the database's save, so the drive test did not start: %ls")},
-    {"the catalog could not be saved, so the drive test did not start: %s",
+    {"the catalog could not be saved, so the drive test did not start: %e",
      N_(L"The database could not be saved, so the drive test did not start: %ls")},
-    {"the disk did not confirm the catalog's save, so the test data stays on the drive: %s",
+    {"the disk did not confirm the catalog's save, so the test data stays on the drive: %e",
      N_(L"The disk did not confirm the database's save, so the test data stays on the drive: %ls")},
-    {"the catalog could not be saved, so the test data stays on the drive: %s",
+    {"the catalog could not be saved, so the test data stays on the drive: %e",
      N_(L"The database could not be saved, so the test data stays on the drive: %ls")},
-    {"the disk did not confirm the catalog's save, so no test data was removed: %s",
+    {"the disk did not confirm the catalog's save, so no test data was removed: %e",
      N_(L"The disk did not confirm the database's save, so no test data was removed: %ls")},
-    {"the catalog could not be saved, so no test data was removed: %s",
+    {"the catalog could not be saved, so no test data was removed: %e",
      N_(L"The database could not be saved, so no test data was removed: %ls")},
-    {"the disk did not confirm the catalog's save, so the test files left stay on the drive: %s",
+    {"the disk did not confirm the catalog's save, so the test files left stay on the drive: %e",
      N_(L"The disk did not confirm the database's save, so the test files left stay on the drive: %ls")},
-    {"the catalog could not be saved, so the test files left stay on the drive: %s",
+    {"the catalog could not be saved, so the test files left stay on the drive: %e",
      N_(L"The database could not be saved, so the test files left stay on the drive: %ls")},
-    {"the disk did not confirm the catalog's save: %s", N_(L"The disk did not confirm the database's save: %ls")},
-    {"the catalog could not be saved: %s", N_(L"The database could not be saved: %ls")},
+    {"the disk did not confirm the catalog's save: %e", N_(L"The disk did not confirm the database's save: %ls")},
+    {"the catalog could not be saved: %e", N_(L"The database could not be saved: %ls")},
     {"the drive was not tested: the drive was not closed properly (a power cut, or it was pulled out while in "
      "use) and Windows has not checked it since; check it in File Explorer (right-click the drive, "
      "Properties, Tools, Check): until then BRODALF removes nothing on it",
@@ -4883,8 +4883,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"enter the passphrase to set up an encrypted drive", N_(L"Enter the passphrase to set up an encrypted drive.")},
     {"set a passphrase to set up an encrypted drive", N_(L"Set a passphrase to set up an encrypted drive.")},
     {"%p is not a drive or folder", N_(L"%ls is not a drive or folder.")},
-    {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
     {"cannot create the BRODALF folder on %p: %e", N_(L"Could not create the BRODALF folder on %ls: %ls.")},
+    {"cannot create the BRODALF folder on %p", N_(L"Could not create the BRODALF folder on %ls.")},
     {"the disk at %p did not confirm that its new drive ID file lasts, so it was not set up; once it is "
      "plugged in again it is known as \"%s\"",
      N_(L"The disk at %ls did not confirm that its new drive ID file lasts, so it was not set up. Once it is "
@@ -4919,9 +4919,9 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls (at %ls) is locked by BitLocker. Unlock it in File Explorer, then try again.")},
     {"the disk at %p is locked by BitLocker: unlock it in Explorer, then try again",
      N_(L"The disk at %ls is locked by BitLocker. Unlock it in File Explorer, then try again.")},
-    {"the disk did not confirm the catalog's save, so the drive ID file was not written back on %p: %s",
+    {"the disk did not confirm the catalog's save, so the drive ID file was not written back on %p: %e",
      N_(L"The disk did not confirm the database's save, so the drive ID file was not written back on %ls: %ls")},
-    {"the catalog could not be saved, so the drive ID file was not written back on %p: %s",
+    {"the catalog could not be saved, so the drive ID file was not written back on %p: %e",
      N_(L"The database could not be saved, so the drive ID file was not written back on %ls: %ls")},
     {"the disk at %p did not confirm that its drive ID file lasts; its copies stay marked missing, and once "
      "it is plugged in again it is known as \"%s\"",
@@ -5067,7 +5067,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     /* A failure of the database itself: what BRODALF was doing, as the
      * engine says it, and what SQLite said (bd_fail_db). Last: the words
      * before the colon can be anything. */
-    {"%p is damaged: %s", N_(L"%ls is damaged (%ls).")},
+    {"%p is damaged: %e", N_(L"%ls is damaged (%ls).")},
     {"%s: database or disk is full", N_(L"The database failed (the disk that holds the database is full) while BRODALF tried to: %ls")},
     {"%s: disk I/O error", N_(L"The database failed (the disk that holds the database gave an error) while BRODALF tried to: %ls")},
     {"%s: database is locked", N_(L"The database failed (the database is busy) while BRODALF tried to: %ls")},
@@ -5082,7 +5082,33 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
 
 /* What went wrong on a drive (the %e of a line). */
 static const struct { const char *pat; const wchar_t *say; } g_core_errs[] = {
+    {"cannot open folder", N_(L"the folder could not be opened")},
+    {"a name in this folder is not valid Unicode and cannot be read",
+     N_(L"a name in this folder is not valid Unicode, so it cannot be read")},
+    /* Why the disk is most likely not the drive it is to be set up again as
+     * (bd_media_setup_again_check). */
+    {"the disk at %p says serial number %s, and \"%s\" was on a disk with serial number %s",
+     N_(L"the disk at %ls says serial number %ls, and %ls was on a disk with serial number %ls")},
+    {"the disk at %p holds %s (%n bytes), and \"%s\" was on a disk of %s (%n bytes)",
+     N_(L"the disk at %ls holds %ls (%ls bytes), and %ls was on a disk of %ls (%ls bytes)")},
+    {"%p is on the same disk as your files in \"%s\", and \"%s\" was not: the drive itself is most likely not mounted there now",
+     N_(L"%ls is on the same disk as your files in %ls, and %ls was not: the drive itself is most likely not mounted there now")},
+    {"the volume at %p holds %s, and that of \"%s\" held %s: the drive itself is most likely not mounted there now",
+     N_(L"the volume at %ls holds %ls, and that of %ls held %ls: the drive itself is most likely not mounted there now")},
+    {"the volume at %p has serial number %s, and that of \"%s\" had %s",
+     N_(L"the volume at %ls has serial number %ls, and that of %ls had %ls")},
+    {"the disk at %p is the one \"%s\" was last read on (the same disk and volume serial numbers)",
+     N_(L"the disk at %ls is the one %ls was last read on (the same disk and volume serial numbers)")},
+    {"the newest copy of the database on the disk at %p is the one put on the drive \"%s\" (revision %n), not the one put on "
+     "\"%s\": it is most likely \"%s\"",
+     N_(L"the newest copy of the database on the disk at %ls is the one put on the drive %ls (version %ls), not the one put on "
+        L"%ls: it is most likely %ls")},
+    {"\"%s\" was last seen at %p; the drive \"%s\" was last seen at %p",
+     N_(L"%ls was last seen at %ls; the drive %ls was last seen at %ls")},
+    {"the drive \"%s\" was last seen at %p", N_(L"the drive %ls was last seen at %ls")},
+    {"\"%s\" was last seen at %p", N_(L"%ls was last seen at %ls")},
     {"cannot look at %p", N_(L"could not look at %ls")},
+    {"cannot create the folder for %p: %e", N_(L"could not create the folder for %ls: %ls")},
     {"cannot create the folder for %p", N_(L"could not create the folder for %ls")},
     {"cannot write %p", N_(L"could not write %ls")},
     {"cannot move %p to %p", N_(L"could not move %ls to %ls")},
@@ -5167,7 +5193,7 @@ static const wchar_t *core_plural(int which, long long n)
     return L"%ls";
 }
 
-#define CORE_CAPS 4
+#define CORE_CAPS 6
 typedef struct { const char *at; size_t len; char kind, bare; } core_cap;
 
 /* Whether a line is the pattern; its pieces in caps. Returns how many, or -1. */
@@ -5245,10 +5271,12 @@ static wchar_t *core_say(const wchar_t *say, const core_cap *caps, int n)
     wchar_t *out = malloc(cap * sizeof(wchar_t));
     if (out)
         swprintf(out, cap, say, piece[0] ? piece[0] : L"", piece[1] ? piece[1] : L"", piece[2] ? piece[2] : L"",
-                 piece[3] ? piece[3] : L"");
+                 piece[3] ? piece[3] : L"", piece[4] ? piece[4] : L"", piece[5] ? piece[5] : L"");
     for (int i = 0; i < n; i++) free(piece[i]);
     return out;
 }
+
+static wchar_t *core_line_known(const char *message);
 
 static wchar_t *core_err(const char *message)
 {
@@ -5257,10 +5285,18 @@ static wchar_t *core_err(const char *message)
         int n = core_match(g_core_errs[i].pat, message, caps, 0);
         if (n >= 0) return core_say(T(g_core_errs[i].say), caps, n);
     }
-    return widen(message);
+    /* A whole line of the engine's as the cause of another: "enter the
+     * passphrase to save an encrypted catalog" (critique 0.26.0, 100). Its
+     * full stop goes, as the line it goes into ends with its own. */
+    wchar_t *w = core_line_known(message);
+    if (!w) return widen(message);
+    size_t len = wcslen(w);
+    if (len > 1 && w[len - 1] == L'.' && w[len - 2] != L'.') w[len - 1] = 0;
+    return w;
 }
 
-static wchar_t *core_line(const char *message)
+/* A whole line in the language shown, or NULL when g_core_lines has none. */
+static wchar_t *core_line_known(const char *message)
 {
     core_cap caps[CORE_CAPS];
     for (size_t i = 0; i < sizeof(g_core_lines) / sizeof(g_core_lines[0]); i++) {
@@ -5278,6 +5314,14 @@ static wchar_t *core_line(const char *message)
         }
         return core_say(say, caps, n);
     }
+    return NULL;
+}
+
+static wchar_t *core_line(const char *message)
+{
+    core_cap caps[CORE_CAPS];
+    wchar_t *known = core_line_known(message);
+    if (known) return known;
     /* What went wrong, said on its own (the engine passes it on as it is). */
     for (size_t i = 0; i < sizeof(g_core_errs) / sizeof(g_core_errs[0]); i++) {
         int n = core_match(g_core_errs[i].pat, message, caps, 0);
@@ -19442,7 +19486,7 @@ static int setup_again_ok(int64_t id, const char *root8, int wiped, const wchar_
     note[0] = 0;
     int how = bd_media_setup_again_check(g_cat, id, root8, wiped, why, sizeof(why));
     if (how == 0) return 1;
-    wchar_t *w = widen(why), *r = widen(root8);
+    wchar_t *w = core_line(why), *r = widen(root8);
     if (how == 2) {
         wchar_t msg[2400];
         swprintf(msg, 2400, T(L"The disk at %ls does not look like %ls, so it was not set up again as that drive, and nothing was "

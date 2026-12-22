@@ -46,47 +46,67 @@ def stale(a,label):
 def res(w,h):
     m=win32api.EnumDisplaySettings(None,-1); m.PelsWidth=w; m.PelsHeight=h; m.Fields=0x80000|0x100000
     print("resolution",w,h,"->",win32api.ChangeDisplaySettings(m,0)); time.sleep(3); print("work",workarea())
-d,e=story()
-small=Drive("Klein",fs="exfat",mb=600); cli("drive",DB,small.root,"Klein","--location","Schublade")
-cli("backup",DB,small.root); cli("verify",DB,d.root,quiet=True)
-vic=glob.glob(d.root+"BRODALF/**/Letter 05.docx",recursive=True)
-if vic: b=open(vic[0],"r+b"); st=os.stat(vic[0]); b.seek(10); b.write(b"XXXX"); b.close(); os.utime(vic[0],ns=(st.st_atime_ns,st.st_mtime_ns))
-cli("verify",DB,d.root,quiet=True)
-def burst(a,name,secs=4):
-    t=time.time(); k=0; last=None
+
+from ctypes import wintypes as W
+class G(ctypes.Structure): _fields_=[("cb",W.DWORD),("fl",W.DWORD),("act",W.HWND),("foc",W.HWND),("c",W.HWND),("m",W.HWND),("mv",W.HWND),("car",W.HWND),("r",W.RECT)]
+def focus(a):
+    g=G(cb=ctypes.sizeof(G)); U.GetGUIThreadInfo(U.GetWindowThreadProcessId(a.win.handle,None),ctypes.byref(g)); return f"{win32gui.GetDlgCtrlID(g.foc)}:{wtext(g.foc)[:26]!r}" if g.foc else None
+def burst(a,name,secs=4,act=None):
+    t=time.time(); k=0; last=None; first=grab(a.win.handle).convert("RGB")
+    if act: act()
     while time.time()-t<secs:
         im=grab(a.win.handle).convert("RGB")
-        if last is None or ImageChops.difference(im,last).getbbox(): add(name,f"{time.time()-t:.2f}",im.resize((im.width//2,im.height//2))); last=im
+        if last is None or ImageChops.difference(im,last).getbbox(): add(name,f"{time.time()-t:.3f}",im.resize((im.width//2,im.height//2))); last=im
         k+=1
     print("burst",name,k,"looks",len(SHEET.get(name,[])),"different")
+def redraw_ms(a):
+    t=time.perf_counter()
+    for i in range(10): U.RedrawWindow(a.win.handle,None,None,0x1|0x4|0x80|0x400|0x100)
+    print("  whole redraw",round((time.perf_counter()-t)*100,1),"ms")
+def cmdpost(a,i): win32gui.PostMessage(a.win.handle,win32con.WM_COMMAND,i,0)
+def btn(a,text):
+    b=[c for c in kids(a.win.handle) if wtext(c).replace("&","").startswith(text)][0]; return win32gui.GetDlgCtrlID(b),b
 def paint():
-    reg(Language="en",Appearance=1,LastTab=0,LogOpen=1); a=App(DB,wait=.5); burst(a,"open",6); idle(a); stale(a,"opened"); closeall(a)
-    size(a,1240,840); stale(a,"sized"); 
-    for i in range(3):
-        a.keys("{F5}"); burst(a,f"scan{i}",3); idle(a); closeall(a); stale(a,f"scan{i}")
-    for w,h in ((1000,900),(1500,900),(1240,760),(1600,1000),(900,800)):
-        size(a,w,h); stale(a,f"size{w}")
-    # log shown and hidden
-    for i in range(2):
-        U.SendMessageW(a.win.handle,0x111,win32gui.GetDlgCtrlID([c for c in kids(a.win.handle) if "the log" in wtext(c)][0]),[c for c in kids(a.win.handle) if "the log" in wtext(c)][0]); burst(a,f"log{i}",1); stale(a,f"log{i}")
-    for n in range(1,7): tab(a,n); stale(a,f"tab{n}")
-    # drag the bottom edge
-    r=win32gui.GetWindowRect(a.win.handle); win32api.SetCursorPos((r[0]+300,r[3]-3)); win32api.mouse_event(2,0,0)
-    for i in range(12): win32api.SetCursorPos((r[0]+300,r[3]-3-i*12)); add("drag",str(i),grab(a.win.handle).resize((600,400))); time.sleep(.03)
-    win32api.mouse_event(4,0,0); stale(a,"dragged"); a.close()
-def keyboard():
-    reg(Language="en",Appearance=1,LastTab=0,LogOpen=1); a=App(DB,wait=4); idle(a); closeall(a); size(a,1300,900); a.win.set_focus()
-    seen=[]
-    import win32process
-    me=win32api.GetCurrentThreadId(); t,_=win32process.GetWindowThreadProcessId(a.win.handle); win32process.AttachThreadInput(me,t,True)
-    for i in range(45):
-        a.keys("{TAB}"); f=win32gui.GetFocus(); seen.append(f"{win32gui.GetDlgCtrlID(f)}:{wtext(f)[:30]!r}" if f else "none")
-        if i<30: add("keys",str(i),grab(a.win.handle).resize((650,450)))
-    print("TAB ORDER"); print("\n".join(seen)); a.close()
-def one(tag,lang,theme,w,h,dialogs=True):
-    reg(Language=lang,Appearance=theme,LastTab=0); a=App(DB,wait=5); idle(a); time.sleep(1); closeall(a)
-    size(a,w,h); tabs(a,tag); 
-    if dialogs: tab(a,1); dlgs(a,tag)
-    a.close(); time.sleep(1); sheets()
-step(paint); sheets(); step(keyboard); sheets()
-step(one,"en100","en",1,1240,840)
+    for theme in (1,2):
+        reg(Language="en",Appearance=theme,LastTab=0,LogOpen=1); a=App(DB,wait=4); idle(a); closeall(a); size(a,1240,840); front(a); redraw_ms(a)
+        for i in range(2): burst(a,f"scan{theme}{i}",2.5,lambda:cmdpost(a,701 if False else menuid(a,"Scan"))); idle(a); stale(a,f"scan{theme}{i}")
+        for i in range(2):
+            idc,b=btn(a,"Hide the log" if i==0 else "Show the log"); burst(a,f"log{theme}{i}",1,lambda:win32gui.PostMessage(b,0xF5,0,0)); stale(a,f"log{theme}{i}")
+        for n in (2,3,4,5,6,1): burst(a,f"tab{theme}",.6,lambda:a.keys(f"^{n}")); stale(a,f"tab{theme}{n}")
+        a.close(); sheets()
+def busy():
+    p=A+"\\Documents\\Many"
+    for i in range(25000): wr(rf"{A}\Documents\Many\file {i:05d}.txt", f"{i}")
+    r=random.Random(3)
+    for i in range(12): wr(rf"{A}\Videos\big{i}.mp4", r.randbytes(70_000_000))
+    reg(Language="en",Appearance=1,LastTab=0,LogOpen=0); a=App(DB,wait=3); size(a,1240,840); idle(a,200); closeall(a); time.sleep(1); closeall(a); front(a); snap(a,"many")
+    a.keys("^1"); print("ORDER",[ (a.keys("{TAB}"),focus(a))[1] for i in range(24)])
+    cmdpost(a,125) if False else win32gui.PostMessage(btn(a,"Back up to")[1],0xF5,0,0); time.sleep(1.5); showtops(a,"bk")
+    for h in tops(a): print(dtext(h))
+    t0=time.time(); n=0
+    front(a)
+    for t in (2,3,4,5,6,1): a.keys(f"^{t}"); time.sleep(.4); snap(a,f"busy-tab{t}")
+    print("IN JOB",[ (a.keys("{TAB}"),focus(a))[1] for i in range(16)])
+    while time.time()-t0<150:
+        g=[x for x in menulist(a) if x[0].endswith("Esc")]
+        if g and g[0][2]: break
+        add("job",f"{time.time()-t0:.0f}",grab(a.win.handle)) if n%3==0 else None; n+=1; time.sleep(1)
+    print("job took",time.time()-t0); time.sleep(1); snap(a,"after"); print(loglines(a)); closeall(a)
+    for t in (3,5): a.keys(f"^{t}"); time.sleep(.6); snap(a,f"after-tab{t}")
+    a.close(); sheets()
+def deep():
+    reg(Language="en",Appearance=1,LastTab=0); b=App(DB,wait=4); idle(b,100); closeall(b); size(b,1240,840); front(b); b.keys("^1")
+    treepick(b,"Documents","Deep",*["Folder level %02d"%i for i in range(14)]); snap(b,"deep"); l=ctl(b,129); lr=rect(l); click(lr[0]+60,lr[1]+40); time.sleep(.5); click(lr[0]+60,lr[1]+40,True); b.keys("{DOWN}{ENTER}"); time.sleep(5); b.shot("deep-explorer"); showtops(b,"deepmsg"); closeall(b); b.close()
+def full():
+    cli("option",DB,"reserve_mb","2GB"); cli("option",DB,"copies","3") if False else None
+    for lang in ("en","de"):
+        reg(Language=lang,Appearance=1,LastTab=0); wr(rf"{A}\Documents\again {lang}.txt","x"); a=App(DB,wait=4); idle(a,100); closeall(a); size(a,1240,900); front(a)
+        for h in kids(a.win.handle):
+            if win32gui.GetDlgCtrlID(h)==160: win32gui.PostMessage(h,0xF5,0,0)
+        time.sleep(.5); snap(a,f"full-{lang}"); front(a); a.keys("^2"); time.sleep(.5); snap(a,f"full-{lang}-next"); a.close()
+    cli("option",DB,"reserve_mb","512MB")
+def live():
+    reg(Language="en",Appearance=1,LastTab=0); a=App(DB,wait=5); size(a,1100,840); scale(3); closeall(a); cmd(a,765,"to-dark",keep=True); time.sleep(1); a.shot("live-dark"); cmd(a,707,"set-live",keep=True); time.sleep(1); a.shot("live-set175"); scale(0); time.sleep(1); a.shot("live-set100"); closeall(a); stale(a,"live"); a.close()
+d,e=story()
+small=Drive("Klein",fs="exfat",mb=600); cli("drive",DB,small.root,"Klein","--location","Schublade")
+step(paint); step(deep); step(full); step(busy); step(live)

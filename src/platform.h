@@ -398,11 +398,19 @@ int bd_volume_locked(const char *path);
  * On FAT and exFAT, which keep no log, a cut between the two halves of a
  * rename can leave two names using one chain of clusters: removing either
  * frees clusters the other still uses (docs/DESIGN.md). 1 it needs a
- * check, 0 it does not, -1 it cannot be told (a share, a file system that
+ * check, 0 it does not, -1 it cannot be told (a share of another PC, a file system that
  * does not say, an error). Asks the file system only: no administrator
  * rights, nothing changed. Always -1 elsewhere than Windows. Core code
  * asks through bd_needs_check (internal.h), which tests can stand in for. */
 int bd_volume_needs_check(const char *path);
+#ifdef _WIN32
+/* The volume of this PC that holds path, seen through what stands for a
+ * folder of it: a subst drive letter, a junction or link, a folder a disk
+ * is mounted at, a share of this PC (mapped to a letter or not). out:
+ * "\\\\?\\Volume{...}\\" or "X:\\". 0; 1 it is on another computer; -1 it
+ * cannot be told. */
+int bd_volume_here(const char *path, char *out, size_t cap);
+#endif
 int bd_fs_compressed(const char *path);
 int bd_fs_set_compressed(const char *path, int on);
 int64_t bd_fs_size_on_disk(const char *path);

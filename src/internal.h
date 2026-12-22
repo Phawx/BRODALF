@@ -357,8 +357,9 @@ int bd_drive_hw_read_dev(unsigned maj, unsigned min, const char *sys, const char
  * bd_test_volume_key stands in for it when set. */
 int bd_drive_volume_key(const char *root, char *out, size_t cap);
 /* What tells one plugging in of the disk under root from the next: another
- * text once it was unplugged and plugged in again. 0, or -1 when the
- * system does not tell (Windows). bd_test_plugged_key: tests answer. */
+ * text once it was unplugged and plugged in again, or the PC was started
+ * again. 0, or -1 when the system does not tell. bd_test_plugged_key: tests
+ * answer. */
 int bd_drive_plugged_key(const char *root, char *out, size_t cap);
 extern int (*bd_test_plugged_key)(const char *root, char *out, size_t cap);
 extern int (*bd_test_volume_key)(const char *root, char *out, size_t cap);

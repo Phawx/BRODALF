@@ -857,8 +857,9 @@ that covers as much of it as the one it failed (free up room on it first).
 A test whose writing was cut short (the drive went away, or was full well
 before its free space said) can fail a drive but not pass it: what is there
 is read back, BRODALF says how much of the planned size that was, and an
-earlier result stays until a full test. On Linux the command line also says
-when the drive was not unplugged between the two steps.
+earlier result stays until a full test. When the drive was not unplugged
+between the two steps, or the system does not tell, the result says so: a
+pass then says less, as the drive may have answered from its own memory.
 On a drive that holds less than it says, the test data can overwrite what
 was on it already, so test a drive before you rely on it.
 

@@ -1195,8 +1195,8 @@ typedef struct {
     int64_t bytes_meant;    /* read: what the test meant to write; more than bytes_planned (what it wrote)
                                when it was cut short */
     int same_plug;          /* read: the drive was not unplugged since the test data was written, so what it
-                               kept in its own memory may have answered; 0 also when the system does not
-                               tell (Windows) */
+                               kept in its own memory may have answered */
+    int plug_unknown;       /* read: the system does not tell whether it was unplugged since (same_plug 0) */
     int cut_short;          /* read: all that was written read back right, but the test was cut short (the
                                drive went away or was full before its time): not a pass, nothing is
                                recorded, an earlier result stays and the drive should be tested again */

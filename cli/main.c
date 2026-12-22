@@ -12928,6 +12928,7 @@ static int run(int argc, char **argv)
                 j_int("bytes_meant", st.bytes_meant);
                 if (st.failed_covered) j_int("failed_test_bytes", st.failed_covered);
                 j_bool("not_unplugged", st.same_plug);
+                j_bool("unplugged_unknown", st.plug_unknown);
                 j_int("bytes_good", st.bytes_good);
                 j_int("bytes_bad", st.bytes_bad);
                 j_int("first_bad_at", st.first_bad_at);
@@ -12961,6 +12962,10 @@ static int run(int argc, char **argv)
                 /* Critique 0.26.0, 46. */
                 printf("note: \"%s\" was not unplugged since the test data was written, so part of it may have come from the\n"
                        "drive's own memory: test it again and unplug it before the read for a result to rely on\n", label);
+            else if (!g_json && st.plug_unknown && st.passed)
+                printf("note: this result counts only if \"%s\" was unplugged after the test data was written: the system does not\n"
+                       "tell. If it was not, part of the data may have come from the drive's own memory: test it again and unplug\n"
+                       "it before the read\n", label);
             if (!g_json && st.files_left)
                 printf(CATF("%lld test file%s could not be removed: drive-test <database> \"%s\" remove tries again\n"),
                        (long long)st.files_left, PL(st.files_left), label);

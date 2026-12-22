@@ -4062,6 +4062,18 @@ static void say(job *j, const wchar_t *fmt, ...)
     j->summary[SUMMARY_LEN - 1] = 0; /* cut off, not lost, if it did not fit */
 }
 
+/* What a passed drive test is worth when the drive was not unplugged before
+ * its test data was read back, or Windows does not tell; else "". */
+static const wchar_t *test_plug_note(const bd_drive_test_stats *t)
+{
+    if (t->same_plug)
+        return T(L" But the drive was not unplugged after the test data was written, so part of it may have come from the drive's "
+                 L"own memory. For a result to rely on, test it again and unplug it before the read.");
+    if (t->plug_unknown)
+        return T(L" That counts only if the drive was unplugged after the test data was written, which Windows does not tell here.");
+    return L"";
+}
+
 static void post_text(UINT msg, const wchar_t *text)
 {
     wchar_t *copy = _wcsdup(text);
@@ -7156,9 +7168,11 @@ static DWORD WINAPI worker(LPVOID arg)
                         (long long)j->test.files_left);
                 j->n_problems = 0;
             } else {
-                if (j->test.passed)
+                if (j->test.passed) {
                     swprintf(j->summary, SUMMARY_LEN, T(L"%ls passed the drive test: all %ls of test data read back as written."), name,
                              total);
+                    say(j, L"%ls", test_plug_note(&j->test));
+                }
                 else if (j->test.failed_covered) {
                     wchar_t before[64];
                     format_bytes(j->test.failed_covered, before, 64);
@@ -15622,7 +15636,7 @@ static void after_test(const job *j)
         return;
     }
     if (j->test_step != 2) return;
-    wchar_t total[64], bad[64], left[300] = L"";
+    wchar_t total[64], bad[64], left[900] = L"";
     format_bytes(j->test.bytes_planned, total, 64);
     format_bytes(j->test.bytes_bad, bad, 64);
     if (j->test.files_left)
@@ -15682,6 +15696,7 @@ static void after_test(const job *j)
         MessageBoxW(g_main, msg, APP_NAME, MB_ICONWARNING);
         return;
     }
+    wcsncat(left, test_plug_note(&j->test), 899 - wcslen(left));
     swprintf(msg, 2400, T(L"%ls passed the drive test: all %ls of test data read back as written.%ls\n\nBack up to it now?"), name,
              total, left);
     if (ask_verbs(g_main, msg, MB_ICONINFORMATION | MB_YESNO, T(L"Back up now"), T(L"Not now")) == IDYES &&

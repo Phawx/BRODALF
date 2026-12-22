@@ -22,7 +22,18 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the design.
 
 ## Status
 
-Version **0.25.0** (2026-12-17) fixes the 50 findings that a check of
+Version **0.26.0** (2026-12-22) fixes all 92 findings of an independent
+review of 0.25.0 (6 high, 21 medium, 65 low): a disk with no serial number
+is told apart by its partition table's ID, so its partitions, and a drive
+on the files' own disk, count once; `--wiped` and `--same` refuse another
+disk; skip lines follow a root moved several folders up, and a held root
+is said everywhere; a recovery sheet inside a root or on a drive is always
+asked about; "encrypted" is said only when something is; `restore
+--changed` takes in an earlier burst; and "Put the good copy back" checks
+the good copy before moving the damaged file. None of it has been tried on
+a real Windows PC yet.
+
+0.25.0 (2026-12-17) fixes the 50 findings that a check of
 0.24.0's fixes found had held only in part or not at all: every per-path
 setting follows a `root-move` and a renamed left-out file stays left out;
 a file keeps its earlier names; two volumes of a disk with no serial are
@@ -1717,6 +1728,18 @@ on a local machine needs to pick the work up without the chat history.
   waits for the long runs of both. The database format is unchanged:
   0.17.0's command-line tool was seen scanning, checking and backing up a
   database 0.18.0 saved, and 0.18.0 then restoring every file as it was.
+- v0.26.0 (2026-12-22): the fixes for all 92 findings of the independent
+  review of 0.25.0 (brodalf/reviews/critique-0.25.0.md: numbers 1-62 and
+  W1-W30). Lasting disk ID for disks with no serial (media_hardware.disk_id,
+  tag "g:<id>"; roots' disk tags in root_disks.disk_tag); setup generation
+  (media.setup_ms, ID file created_ms) so an old ID file is never taken;
+  bd_media_setup_again_check for --wiped/--same; held root-move kept in the
+  setting held_move.<id> (BD_ROOT_SKIP_AWAY); merge_left_out in a
+  savepoint; bd_key_sheet_risk and --key-in-backups; bd_catalog_encrypts_any;
+  bd_mass_change_hold_drive and bd_list_earlier_burst; put-back through
+  .brodalf-good-copy and bd_damaged_good_at. Tests: cli_fixes_025a-e, g,
+  l1-l5 and gui_text_025*, test_gui_counts_025l4.c, and cli_fixture's new
+  `sql` command for failure injection.
 - v0.25.0 (2026-12-17): the fixes for the 50 findings of the 0.24.0 fix
   check (48 partly held, U189 and U210 not fixed; U166 needs a real
   Windows PC and U175 stays as the owner decided). Root-move rebasing of

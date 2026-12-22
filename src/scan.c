@@ -860,7 +860,7 @@ static bd_status take_in(bd_catalog *cat, int64_t into, const inner_root *in)
         free(have);
         free(moved);
     }
-    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top"};
+    static const char *const keys[] = {"skip_list", "wait_disk", "moved_from", "scan_stopped", "root_top", "held_root", "held_new"};
     for (size_t i = 0; s == BD_OK && i < sizeof(keys) / sizeof(keys[0]); i++) {
         char key[48];
         snprintf(key, sizeof(key), "%s.%lld", keys[i], (long long)in->id);
@@ -3545,18 +3545,22 @@ static bd_status mark_gone(scan_ctx *c, const gone_list *g)
 }
 
 /* gone: the folder is there but so many of its files were not (an
- * emptied root); 0 when the folder itself could not be found. */
-static void note_missing(bd_catalog *cat, int64_t source_id, int missing, int64_t gone)
+ * emptied root); 0 when the folder itself could not be found. fresh: the
+ * files there that the catalog does not know. */
+static void note_missing(bd_catalog *cat, int64_t source_id, int missing, int64_t gone, int64_t fresh)
 {
     sqlite3_stmt *u;
-    const char *sql = missing ? "INSERT OR REPLACE INTO temp.missing_sources(source_id, files_gone) VALUES(?,?)"
+    const char *sql = missing ? "INSERT OR REPLACE INTO temp.missing_sources(source_id, files_gone, files_new) VALUES(?,?,?)"
                               : "DELETE FROM temp.missing_sources WHERE source_id=?";
     if (sqlite3_prepare_v2(cat->db, sql, -1, &u, NULL) != SQLITE_OK) return;
     sqlite3_bind_int64(u, 1, source_id);
-    if (missing) sqlite3_bind_int64(u, 2, gone);
+    if (missing) {
+        sqlite3_bind_int64(u, 2, gone);
+        sqlite3_bind_int64(u, 3, fresh);
+    }
     sqlite3_step(u);
     sqlite3_finalize(u);
-    if (!missing || gone > 0) bd_root_held_note(cat, source_id, missing ? gone : 0);
+    if (!missing || gone > 0) bd_root_held_note(cat, source_id, missing ? gone : 0, missing ? fresh : 0);
 }
 
 /* The user said the files of this root really were deleted: 1, and the
@@ -4518,7 +4522,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     if (bd_stat(root, &rst) != 0 || !rst.is_dir) {
         if (only) return BD_OK; /* its files are not there to read: left as they were */
         stats->roots_missing++;
-        note_missing(cat, source_id, 1, 0);
+        note_missing(cat, source_id, 1, 0, 0);
         /* Its folder moved, and a link left in its place (U220). */
         char *target = bd_stat(root, &rst) == 0 && rst.is_link ? bd_link_target(root, NULL) : NULL;
         if (target) {
@@ -4543,7 +4547,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
     }
     /* Found: scanned as usual. The wait stays until the user ends it, for
      * the next time the disk is unplugged. */
-    if (!only) note_missing(cat, source_id, 0, 0);
+    if (!only) note_missing(cat, source_id, 0, 0, 0);
     if (!only) note_root_top(cat, source_id, root);
     bd_scan_stats before = *stats;
     /* The last scan of this root was stopped part way: what it found new
@@ -4812,7 +4816,7 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
         *stats = before;
         stats->roots_missing++;
         stats->roots_emptied++;
-        note_missing(cat, source_id, 1, lost);
+        note_missing(cat, source_id, 1, lost, inserted);
         /* Not "1 of the 1 files ... are not" (critique 0.25.0, 31). */
         if (known == 1 && lost == 1)
             bd_logf(log, log_ctx, "backup root %s is there, but the one file the catalog knows in it is not: left as it was "
@@ -4826,6 +4830,11 @@ static bd_status scan_source(bd_catalog *cat, const skip_list *skip, int bitrot,
             bd_logf(log, log_ctx, "backup root %s is there, but %lld of the %lld files the catalog knows in it are not: left as it was "
                                   "(nothing marked deleted). Its files were removed, or it is another folder with the same name",
                     root, (long long)lost, (long long)known);
+        if (bd_root_replaced(lost, inserted))
+            bd_logf(log, log_ctx, "%lld files the catalog does not know are in %s instead: that can mean ransomware encrypted the "
+                                  "files and renamed them. If you did not do this, restore this backup root from a drive into "
+                                  "another folder; its copies are as they were",
+                    (long long)inserted, root);
         goto done;
     }
     if (s == BD_OK) s = mark_gone(&c, &gl);

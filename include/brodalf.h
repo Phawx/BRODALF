@@ -1620,9 +1620,17 @@ typedef struct {
     const char *name;
     const char *path;
     bd_root_out_why why;
-    int64_t files_gone; /* BD_ROOT_HELD: how many of its files the scan did not find there */
+    int64_t files_gone; /* BD_ROOT_HELD: how many of its files the scan did not find there, */
+    int64_t files_new;  /* and how many files it found there that the catalog does not know (bd_root_replaced) */
     int64_t lines_away; /* BD_ROOT_SKIP_AWAY: how many lines of its skip list cannot follow its files */
 } bd_root_left_out;
+/* A held root whose files are gone with about as many unknown ones in their
+ * place: 1. Ransomware that encrypts files under new names looks so (and so
+ * does another folder with the same name that holds files): said as that
+ * first, with restoring it as the way on. A mass change (bd_mass_change)
+ * counts none of such a root's files, nor does a restore of only the changed
+ * ones: whoever shows either names these roots too. */
+int bd_root_replaced(int64_t files_gone, int64_t files_new);
 typedef int (*bd_root_left_out_fn)(void *ctx, const bd_root_left_out *root);
 /* source_id 0: every root still backed up. fn may be NULL; *count (may be
  * NULL) gets how many are left out. fn returning non-zero stops the list. */
@@ -2374,6 +2382,7 @@ typedef struct {
     /* missing, but the folder is there: so many of its files were not
      * (bd_scan_stats.roots_emptied). 0 when the folder could not be found. */
     int64_t files_gone;
+    int64_t files_new_there; /* ... and so many files there are not known (bd_root_replaced) */
     /* The user said it is on a disk that is usually unplugged: while it
      * cannot be found, scans skip it without asking (bd_source_wait_for_disk). */
     int wait_for_disk;

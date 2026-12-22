@@ -3886,6 +3886,7 @@ static int last_root_cb(void *ctx, const bd_media_info *m)
 /* A drive a job could not go on with that is not away: formatted or
  * emptied, or without its ID file. What to do, with the command; 0 when it
  * is simply not there. */
+static int say_held_not_in(bd_catalog *cat);
 static int drive_there_line(bd_catalog *cat, int64_t id, bd_drive_now now, char *out, size_t cap)
 {
     if (now != BD_DRIVE_WIPED && now != BD_DRIVE_MAYBE_WIPED && now != BD_DRIVE_NO_ID) return 0;
@@ -4474,6 +4475,8 @@ static int print_source(void *ctx, const bd_source_info *s)
     if (s->last_scan_ms) format_day(s->last_scan_ms, when, sizeof(when));
     const char *tag = !missing                   ? ""
                       /* Also an empty folder (critique 0.25.0, 39). */
+                      : why == BD_ROOT_HELD && bd_root_replaced(s->files_gone, s->files_new_there)
+                          ? "  [its files are gone, with others in their place: ransomware? left out of backups]"
                       : why == BD_ROOT_HELD        ? "  [its folder lacks most or all of its files: left out of backups]"
                       : why == BD_ROOT_WAITING     ? "  [waits for its disk: left out of backups]"
                       : why == BD_ROOT_NOT_SCANNED ? "  [found again: scan it before it is backed up]"
@@ -6031,7 +6034,11 @@ static int print_left_out(void *ctx, const bd_root_left_out *r)
         j_str("root", r->name);
         j_str("path", r->path);
         j_str("why", bd_root_out_text(r->why));
-        if (r->why == BD_ROOT_HELD) j_int("files_gone", r->files_gone);
+        if (r->why == BD_ROOT_HELD) {
+            j_int("files_gone", r->files_gone);
+            j_int("files_unknown", r->files_new);
+            j_bool("may_be_ransomware", bd_root_replaced(r->files_gone, r->files_new));
+        }
         if (r->why == BD_ROOT_SKIP_AWAY) j_int("skip_lines_away", r->lines_away);
         J_END();
         return 0;
@@ -6138,6 +6145,7 @@ static void mass_change_hint(int64_t changed, int64_t deleted)
            "hold their earlier versions) with\n"
            "  brodalf-cli restore %s <folder to restore to> --changed\n",
            CATT("<database>"));
+    if (g_cat) say_held_not_in((bd_catalog *)g_cat);
     int64_t before = 0;
     if (g_cat && bd_list_gone_before((bd_catalog *)g_cat, 0, NULL, NULL, &before) == BD_OK && before)
         printf("It also puts back %s deleted from %s earlier, before backups that went through\n"
@@ -7209,6 +7217,19 @@ static int print_held_root(void *ctx, const bd_root_left_out *r)
                "until it is scanned:  brodalf-cli scan %s\n",
                r->name, r->path, db);
     if (r->why != BD_ROOT_HELD) return 0;
+    if (bd_root_replaced(r->files_gone, r->files_new)) {
+        /* What ransomware that renames looks like: restoring first. */
+        printf("backup root %s (%s): %lld of its files are gone from the folder there, and %lld files the\n"
+               "catalog does not know are there instead. That can mean ransomware encrypted your files and renamed them.\n"
+               "It is left out of backups, and its copies are as they were. If you did not do this, do not trust the\n"
+               "files there: restore this backup root from a drive into another folder:\n"
+               "  brodalf-cli restore %s <folder to restore to> --root %s\n"
+               "If they really were deleted:  brodalf-cli scan %s --gone %s\n"
+               "If it is somewhere else now:  brodalf-cli root-move %s %s <its folder now>\n",
+               r->name, r->path, (long long)r->files_gone, (long long)r->files_new, db, sh_word(r->name), db, sh_word(r->name), db,
+               sh_word(r->name));
+        return 0;
+    }
     printf("backup root %s (%s) is left out of backups: the last scan did not find %lld of its files in the folder\n"
            "there, so nothing in it is backed up, new files included. If they really were deleted:\n"
            "  brodalf-cli scan %s --gone %s\n"
@@ -7224,6 +7245,29 @@ static const char *few_of(int64_t kept, int64_t few, int64_t copies, char *buf, 
     if (kept == 1) snprintf(buf, cap, "with %s%lld %s", few ? "fewer than " : "at least ", (long long)copies, copies == 1 ? "copy" : "copies");
     else snprintf(buf, cap, "%lld of them with fewer than %lld %s", (long long)few, (long long)copies, copies == 1 ? "copy" : "copies");
     return buf;
+}
+
+/* A mass change counts, lists and undoes only files the scans saw changed
+ * or deleted: a root whose files all went at once is held instead, and none
+ * of them is among those (bd_root_replaced). Each is named, before and after
+ * restore --changed. */
+static int held_not_in_cb(void *ctx, const bd_root_left_out *r)
+{
+    int *n = ctx;
+    if (r->why != BD_ROOT_HELD || !bd_root_replaced(r->files_gone, r->files_new)) return 0;
+    ++*n;
+    fprintf(msg_out(), "not among them: backup root %s (%s): all or most of its files are gone too, with other files in their\n"
+                       "place, and restore --changed brings none of its %s back. Restore it on its own:\n"
+                       "  brodalf-cli restore %s <folder to restore to> --root %s\n",
+            r->name, r->path, count_of(r->files_gone, "file", "files"), sh_word(g_cat_path ? g_cat_path : "<database>"), sh_word(r->name));
+    return 0;
+}
+
+static int say_held_not_in(bd_catalog *cat)
+{
+    int n = 0;
+    bd_list_roots_left_out(cat, 0, held_not_in_cb, &n, NULL);
+    return n;
 }
 
 /* All of it, for a view that says none of it itself. */
@@ -14084,6 +14128,7 @@ static int run(int argc, char **argv)
         g_rs_source = one ? 0 : source_id;
         g_rs_rel = one ? NULL : rel;
         g_rs_before = ro.before_ms;
+        if (ro.changed_only) say_held_not_in(cat); /* and again at the end, with the result */
         bd_status s = one ? bd_restore_version_ex(cat, version_id, dest, &ro, &rs, log_line, NULL)
                           : bd_restore_ex(cat, source_id, rel, dest, &ro, &rs, log_line, NULL);
         /* Some files wait for the passphrase after all (one version, or
@@ -14137,6 +14182,7 @@ static int run(int argc, char **argv)
                       !rs.files_failed && !rs.files_need_passphrase && !rs.files_conflict && !rs.files_cannot_write && !rs.files_link;
         if (nothing) g_rs_nothing = nothing_why(cat, source_id, rel, &ro, g_before_text);
         print_restore_stats(cat, &rs);
+        if (ro.changed_only && say_held_not_in(cat)) problems = 1; /* said before it ran too */
         if (nothing && !g_json) {
             printf("nothing to restore: %s\n", nothing_why(cat, source_id, rel, &ro, g_before_text));
         }

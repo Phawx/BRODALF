@@ -180,7 +180,8 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
                            " EXISTS(SELECT 1 FROM settings st WHERE st.key='wait_disk.'||s.id),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " OLDER_ONLY "),"
                            " (SELECT COUNT(*) FROM nodes n WHERE n.source_id=s.id AND n.is_dir=0 AND n.deleted=0 AND " PLACE_ONLY "),"
-                           " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END"
+                           " CASE WHEN s.active=0 THEN COALESCE(s.stopped_ms,0) ELSE 0 END,"
+                           " COALESCE((SELECT ms.files_new FROM temp.missing_sources ms WHERE ms.source_id=s.id),0)"
                            " FROM sources s ORDER BY s.name COLLATE NOCASE",
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list sources");
@@ -206,6 +207,7 @@ bd_status bd_list_sources(bd_catalog *cat, bd_source_fn fn, void *ctx)
         info.last_scan_ms = sqlite3_column_int64(q, 10);
         info.files_backed_up = sqlite3_column_int64(q, 11);
         info.files_gone = sqlite3_column_int64(q, 12);
+        info.files_new_there = sqlite3_column_int64(q, 17);
         info.wait_for_disk = sqlite3_column_int(q, 13);
         if (info.missing && info.wait_for_disk && info.path) {
             bd_stat_t st;

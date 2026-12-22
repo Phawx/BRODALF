@@ -9825,6 +9825,28 @@ static void clear_copy_rows(void)
     g_n_copy_rows = 0;
 }
 
+/* The state of one copy, in words: is it good, and does it count? The one
+ * place that says it, for the list of versions and for a file's details, with
+ * every reason a drive's copies do not count (bd_media_info.uncounted). plug:
+ * a good one also says whether its drive is plugged in, and whether it was
+ * ever read back. */
+static void copy_state_words(const bd_copy_info *c, int plug, wchar_t *out, size_t cap)
+{
+    const wchar_t *w;
+    if (strcmp(c->copy_state, "missing") == 0) w = T(L"Missing from the drive");
+    else if (strcmp(c->copy_state, "ok") != 0) w = T(L"Damaged");
+    else if (c->media_lost) w = T(L"Drive marked lost or broken: does not count");
+    else if (c->uncounted == 5) w = T(L"Drive looks wiped: this copy is gone");
+    else if (c->test_failed || c->uncounted == 4) w = T(L"Drive failed the drive test: does not count");
+    else if (c->uncounted == 3) w = T(L"Does not count until every copy on the drive is checked");
+    else if (c->uncounted == 2) w = T(L"Drive reports it is failing: does not count");
+    else if (c->same_disk) w = T(L"On the same disk as your files: does not count");
+    else if (!plug) w = c->read_back ? T(L"Good copy") : T(L"Good copy, not checked yet");
+    else if (!c->read_back) w = c->connected ? T(L"Good, plugged in; not checked yet") : T(L"Good, drive not plugged in; not checked yet");
+    else w = c->connected ? T(L"Good, plugged in") : T(L"Good, drive not plugged in");
+    swprintf(out, cap, L"%ls", w);
+}
+
 static int add_copy_row(void *ctx, const bd_copy_info *c)
 {
     int *row = ctx;
@@ -9855,12 +9877,7 @@ static int add_copy_row(void *ctx, const bd_copy_info *c)
     free(where);
 
     if (!c->media_id) swprintf(buf, 512, L"");
-    else if (strcmp(c->copy_state, "ok") != 0) swprintf(buf, 512, strcmp(c->copy_state, "missing") == 0 ? T(L"Missing from drive") : T(L"Damaged"));
-    else if (c->media_lost) swprintf(buf, 512, T(L"Drive marked lost or broken: does not count"));
-    else if (c->uncounted == 5) swprintf(buf, 512, T(L"Drive looks wiped: this copy is gone"));
-    else if (!c->read_back)
-        swprintf(buf, 512, c->connected ? T(L"Good, plugged in; not checked yet") : T(L"Good, drive not plugged in; not checked yet"));
-    else swprintf(buf, 512, c->connected ? T(L"Good, plugged in") : T(L"Good, drive not plugged in"));
+    else copy_state_words(c, 1, buf, 512);
     it.iSubItem = 3;
     it.pszText = buf;
     SendMessageW(g_list, LVM_SETITEMTEXTW, *row, (LPARAM)&it);
@@ -11206,6 +11223,8 @@ static void detail_where(const drive_snap *d, wchar_t *out, size_t cap)
     wchar_t *root = widen(d->root), *loc = widen(d->location);
     if (d->lost_ms) swprintf(out, cap, L"%ls", strcmp(d->lost_why, "broken") == 0 ? T(L"marked broken") : T(L"marked lost"));
     else if (d->connected) swprintf(out, cap, T(L"plugged in at %ls"), root ? root : L"");
+    else if (d->uncounted == 5 && !*d->wiped_place && root && GetFileAttributesW(root) != INVALID_FILE_ATTRIBUTES)
+        swprintf(out, cap, T(L"its disk is plugged in at %ls, without its BRODALF folder"), root);
     else {
         format_time_ms(d->last_seen_ms, when, 64);
         swprintf(out, cap, T(L"not plugged in, last seen %ls"), when);
@@ -11583,11 +11602,10 @@ static void show_detail(void)
             const drive_snap *d = find_drive(&dl, c->media_id);
             if (!d) continue;
             any = 1;
-            wchar_t where[400], *label = widen(d->label);
+            wchar_t where[400], state[200], *label = widen(d->label);
             detail_where(d, where, COUNT_OF(where));
-            kv_row(g_detail, KV_FACT, label ? label : L"", L"%ls \x00B7 %ls",
-                   strcmp(cl.items[i].state, "ok") == 0 ? T(L"Good copy") : strcmp(cl.items[i].state, "missing") == 0 ? T(L"Copy missing") : T(L"Copy damaged"),
-                   where);
+            copy_state_words(copy_of(&cl.items[i]), 0, state, COUNT_OF(state));
+            kv_row(g_detail, KV_FACT, label ? label : L"", L"%ls \x00B7 %ls", state, where);
             free(label);
         }
         const wchar_t *skips = backup_skips_words(r);
@@ -11611,7 +11629,7 @@ static void show_detail(void)
                 const drive_snap *d = find_drive(&dl, c->media_id);
                 if (!d) continue;
                 int rank = d->lost_ms ? 2 : d->connected ? 0 : 1;
-                if (rank != pass) continue;
+                if (rank != pass || c->uncounted == 5) continue; /* gone with the wipe: no copy at all */
                 if (!header) { kv_row(g_detail, KV_HEAD, T(L"Older versions are also on"), NULL); header = 1; }
                 wchar_t where[400], *label = widen(d->label);
                 detail_where(d, where, COUNT_OF(where));

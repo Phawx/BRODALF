@@ -2002,10 +2002,13 @@ static void root_out_note(bd_catalog *cat, const char *prefix, int64_t source_id
     bd_setting_del(cat, key);
 }
 
-void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone)
+void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new)
 {
     root_out_note(cat, "held_root", source_id, files_gone);
+    root_out_note(cat, "held_new", source_id, files_new);
 }
+
+int bd_root_replaced(int64_t files_gone, int64_t files_new) { return files_new >= 5 && files_new * 2 >= files_gone && files_gone > 0; }
 
 void bd_root_skip_away_note(bd_catalog *cat, int64_t source_id, int64_t lines_away)
 {
@@ -2045,7 +2048,8 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
                            "SELECT s.id, s.name, s.path, ms.source_id IS NOT NULL, COALESCE(ms.files_gone,0),"
                            " EXISTS(SELECT 1 FROM settings w WHERE w.key='wait_disk.'||s.id),"
                            " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_root.'||s.id),0),"
-                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_move.'||s.id),0)"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_move.'||s.id),0),"
+                           " COALESCE((SELECT CAST(h.value AS INTEGER) FROM settings h WHERE h.key='held_new.'||s.id),0)"
                            " FROM sources s LEFT JOIN temp.missing_sources ms ON ms.source_id=s.id"
                            " WHERE s.active<>0 AND (?1=0 OR s.id=?1) ORDER BY s.name COLLATE NOCASE, s.id",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -2077,6 +2081,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         else if (gone_kept > 0) { r.why = BD_ROOT_HELD; r.files_gone = gone_kept; }
         else if (!there) r.why = waits ? BD_ROOT_WAITING : BD_ROOT_NOT_FOUND;
         else continue;
+        if (r.why == BD_ROOT_HELD) r.files_new = sqlite3_column_int64(q, 8);
         count++;
         if (ins) {
             sqlite3_reset(ins);

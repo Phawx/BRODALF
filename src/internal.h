@@ -571,9 +571,11 @@ int64_t bd_media_free_now(bd_catalog *cat, int64_t media_id, int *current);
 
 /* What a scan found of a backup root's folder, for bd_list_roots_left_out:
  * files_gone > 0, the scan held the root back (most of its files were not
- * there; settings key held_root.<id>); 0, the scan finished it. Kept in the
- * catalog so a backup in a later session leaves the root out too. */
-void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone);
+ * there; settings key held_root.<id>); 0, the scan finished it. files_new:
+ * the files it found there that the catalog does not know (held_new.<id>).
+ * Kept in the catalog so a backup in a later session leaves the root out
+ * too. */
+void bd_root_held_note(bd_catalog *cat, int64_t source_id, int64_t files_gone, int64_t files_new);
 /* The scan held a root pointed with root-move where its files are not as
  * they were: lines_away > 0, that many lines of its skip list cannot
  * follow them (settings key held_move.<id>); 0, the hold ended (critique

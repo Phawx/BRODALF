@@ -770,6 +770,9 @@ void bd_progress_skip(bd_catalog *cat, int64_t bytes);
  * code, "en" when none was set. */
 const char *bd_words(const char *one, const char *many, long long n);
 const char *bd_words_lang(void);
+/* A size as the window app writes it in its language (bd_set_size_words),
+ * else as bd_size_text. */
+void bd_size_words(int64_t n, char *out, size_t cap);
 /* A file of BRODALF's own in the state folder (report.c): the last
  * database, the temporary sheets written (sheet.c). To free. */
 char *bd_state_file(const char *name);

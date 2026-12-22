@@ -1036,6 +1036,8 @@ static const wchar_t *const g_drive_words[] = {
     N_(L"Where it is kept"),
     N_(L"Size"),
     N_(L"Free"),
+    N_(L"the size limit you set"),
+    N_(L"left under the limit"),
     N_(L"What is on it"),
     N_(L"Last backup"),
     N_(L"Name on the drives"),
@@ -1177,8 +1179,19 @@ static void format_bytes(int64_t b, wchar_t *out, size_t n)
     }
 }
 
+/* bd_size_words_fn: a size on the recovery sheet as the window shows it,
+ * with the language's unit words and decimal mark. */
+static void drive_size_words(int64_t n, char *out, size_t cap)
+{
+    wchar_t w[64];
+    format_bytes(n, w, 64);
+    if (!WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL)) out[0] = 0;
+}
+
 /* What is kept free on a drive, as Settings has it, with room for
- * BRODALF's own files there apart (critique 0.23.0, U50). */
+ * BRODALF's own files there apart (critique 0.23.0, U50): a whole
+ * sentence, so that it reads in any language wherever it goes (critique
+ * 0.25.0, W23). */
 static void kept_free_words(const bd_backup_preview_info *pv, wchar_t *out, size_t n)
 {
     wchar_t set[64], own[64];
@@ -1187,12 +1200,13 @@ static void kept_free_words(const bd_backup_preview_info *pv, wchar_t *out, size
     if (setting <= 0) {
         /* An extra place: only room for BRODALF's own files. */
         format_bytes(pv->reserve_bytes, own, 64);
-        swprintf(out, n, T(L"%ls for BRODALF's own files there"), own);
+        swprintf(out, n, T(L"BRODALF needs %ls there for its own files."), own);
     } else if (pv->reserve_bytes > setting) {
         format_bytes(pv->reserve_bytes - setting, own, 64);
-        swprintf(out, n, T(L"%ls (as set in Settings), and %ls for BRODALF's own files there"), set, own);
+        swprintf(out, n, T(L"BRODALF keeps %ls free on each drive for copies of its database (Settings), and %ls more there for its own files."),
+                 set, own);
     } else {
-        swprintf(out, n, T(L"%ls (as set in Settings)"), set);
+        swprintf(out, n, T(L"BRODALF keeps %ls free on each drive for copies of its database (Settings)."), set);
     }
 }
 
@@ -1200,14 +1214,13 @@ static void kept_free_words(const bd_backup_preview_info *pv, wchar_t *out, size
  * room but less than any file takes (critique 0.23.0, U07). */
 static void nothing_fits_words(const bd_backup_preview_info *pv, wchar_t *out, size_t n)
 {
-    wchar_t keep[200], room[64];
-    kept_free_words(pv, keep, 200);
+    wchar_t keep[300], room[64];
+    kept_free_words(pv, keep, 300);
     if (pv->no_file_fits) {
         format_bytes(pv->room_bytes, room, 64);
-        swprintf(out, n, T(L"BRODALF keeps %ls free on it, and the %ls left is too little for any of the files."), keep, room);
+        swprintf(out, n, T(L"%ls The %ls left past that is too little for any of the files."), keep, room);
     } else {
-        swprintf(out, n, pv->reserve_setting > 0 ? T(L"BRODALF keeps %ls free on each drive, and this drive has less free than that.")
-                                                 : T(L"BRODALF needs %ls, and this place has less free than that."),
+        swprintf(out, n, pv->reserve_setting > 0 ? T(L"%ls This drive has less free than that.") : T(L"%ls This place has less free than that."),
                  keep);
     }
 }
@@ -6312,7 +6325,19 @@ static DWORD WINAPI worker(LPVOID arg)
         if (s == BD_OK && j->set_up_full) {
             /* Nothing would fit: not backed up, which would only say the
              * drive is full; the question at the end says why. */
-            if (copy_owed) bd_catalog_copy_to_media(g_cat, id);
+            if (copy_owed) {
+                bd_catalog_copy_to_media(g_cat, id);
+                /* Measured again now that BRODALF's own files are on it,
+                 * as the drive's warning bar measures it, so the two say
+                 * the same (critique 0.25.0, W23). */
+                bd_backup_preview_info pv;
+                memset(&pv, 0, sizeof(pv));
+                if (bd_backup_preview(g_cat, id, 0, &pv) == BD_OK && pv.free_bytes >= 0) {
+                    j->no_room_free = pv.free_bytes;
+                    j->no_room_reserve = pv.reserve_bytes;
+                    j->no_room_setting = pv.reserve_setting;
+                }
+            }
             wchar_t name[600];
             media_name(id, name, 600);
             swprintf(j->summary, SUMMARY_LEN, T(L"%ls is set up, but nothing was backed up to it: it has no room past the space kept "
@@ -10628,7 +10653,7 @@ static void add_drive_status(wtext *t, int64_t id, const wchar_t *indent)
         /* The kind is "check" (or "quick check", "full check" before 0.7.0) or "read back". */
         wadd(t, strcmp(ms.last_check_kind, "read back") == 0 ? T(L"%ls    Last check of the copies not checked lately %ls: %ls\r\n") : T(L"%ls    Last check %ls: %ls\r\n"),
              indent, when, job_end_words(ms.last_check_status, ms.last_check_ms));
-    } else
+    } else if (!ms.copies_never_read) /* else the count below says it, once (critique 0.25.0, W24) */
         wadd(t, T(L"%ls    Its copies were never checked (Check drive...)\r\n"), indent);
     if (ms.copies_wiped)
         wadd(t, TN(ms.copies_wiped, L"%ls    %lld old copy went with the wipe: the next backup copies its file to it again\r\n",
@@ -11492,8 +11517,8 @@ static void update_drives_label(void)
                     swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
-                            wchar_t why[400];
-                            nothing_fits_words(pv, why, 400);
+                            wchar_t why[600];
+                            nothing_fits_words(pv, why, 600);
                             swprintf(w->title, 200, T(L"Nothing fits on %ls"), name);
                             swprintf(w->text, 900, T(L"%ls Use a bigger drive."), why);
                         } else {
@@ -12252,15 +12277,33 @@ static void lv_fit_all(HWND lv, int fill)
     RECT rc;
     GetClientRect(lv, &rc);
     int room = rc.right - metric(SM_CXVSCROLL), used = 0;
+    HDC dc = hd ? GetDC(hd) : NULL;
+    HFONT hf = hd ? (HFONT)SendMessageW(hd, WM_GETFONT, 0, 0) : NULL;
     for (int i = 0; i < n; i++) {
         ListView_SetColumnWidth(lv, i, LVSCW_AUTOSIZE_USEHEADER);
         int w = ListView_GetColumnWidth(lv, i);
+        /* Never narrower than its heading: the German "Intakte Kopien" was
+         * cut to "Intakte Kopi..." (critique 0.25.0, W26). */
+        wchar_t ht[200] = L"";
+        HDITEMW hi;
+        memset(&hi, 0, sizeof(hi));
+        hi.mask = HDI_TEXT;
+        hi.pszText = ht;
+        hi.cchTextMax = 200;
+        if (dc && Header_GetItem(hd, i, &hi) && ht[0]) {
+            int hw = text_w(dc, hf ? hf : g_font, ht) + S(20);
+            if (w < hw) {
+                w = hw;
+                ListView_SetColumnWidth(lv, i, w);
+            }
+        }
         if (n > 1 && w > room * 55 / 100) {
             w = room * 55 / 100;
             ListView_SetColumnWidth(lv, i, w);
         }
         used += w;
     }
+    if (dc) ReleaseDC(hd, dc);
     if (fill >= 0 && fill < n && used < room) ListView_SetColumnWidth(lv, fill, ListView_GetColumnWidth(lv, fill) + room - used);
 }
 
@@ -14264,14 +14307,14 @@ static int disk_holds_files(const char *path)
 
 static int volume_holds_root(const char *root8);
 
-/* Setting up the whole drive at root: test it first? 1 test it, 0 back up
- * without, -1 cancel. Not asked for a network drive. */
-static int ask_drive_test_first(const char *root)
+/* Setting up the whole drive at root, named label: test it first? 1 test
+ * it, 0 back up without, -1 cancel. Not asked for a network drive. */
+static int ask_drive_test_first(const char *root, const char *label)
 {
     /* Not offered on a drive that needs a check (needs_check_warnings): the
      * test fills what its records say is free. */
     if (bd_path_needs_check(root) == 1) return 0;
-    wchar_t *w = widen(root), vroot[8], freeb[64], head[300], content[2000];
+    wchar_t *w = widen(root), vroot[8], freeb[64], head[600], content[2000], who[300];
     if (!w || !w[0]) {
         free(w);
         return 0;
@@ -14292,11 +14335,16 @@ static int ask_drive_test_first(const char *root)
      * default: the test takes hours, and is worth it mostly for cheap
      * sticks and cards (UX review 0.20.0, 4). */
     int holds = disk_holds_files(root);
-    swprintf(head, 300,
-             holds ? T(L"Back up to the drive at %ls now, or test it first? If it holds less than it says, the test can overwrite "
+    /* By the name just given, and its letter (critique 0.25.0, W21). */
+    wchar_t *wl = label && *label ? widen(label) : NULL;
+    if (wl && *wl) swprintf(who, 300, L"%ls (%ls)", wl, vroot);
+    else swprintf(who, 300, L"%ls", vroot);
+    free(wl);
+    swprintf(head, 600,
+             holds ? T(L"Back up to %ls now, or test it first? If it holds less than it says, the test can overwrite "
                        L"the files already on it.")
-                   : T(L"Back up to the drive at %ls now, or test it first?"),
-             vroot);
+                   : T(L"Back up to %ls now, or test it first?"),
+             who);
     swprintf(content, 2000,
              T(L"Some drives say they are bigger than they are and lose what goes past their real size. The test fills the %ls "
                L"free on the drive, less what BRODALF keeps free there, and reads it back, which takes hours on a big drive."),
@@ -14330,15 +14378,15 @@ static int ask_drive_test_first(const char *root)
  * review 0.20.0, 2). */
 static void warn_no_room(HWND owner, const job *j)
 {
-    wchar_t freeb[64], keep[200], msg[1200];
+    wchar_t freeb[64], keep[300], msg[1200];
     bd_backup_preview_info pv;
     memset(&pv, 0, sizeof(pv));
     pv.reserve_bytes = j->no_room_reserve;
     pv.reserve_setting = j->no_room_setting;
     format_bytes(j->no_room_free, freeb, 64);
-    kept_free_words(&pv, keep, 200); /* the Settings value, BRODALF's own files apart (critique 0.23.0, U50) */
+    kept_free_words(&pv, keep, 300); /* the Settings value, BRODALF's own files apart (critique 0.23.0, U50) */
     swprintf(msg, 1200,
-             T(L"This drive has %ls free, but BRODALF keeps %ls free on each drive for its database, so nothing will fit on it.\n\n"
+             T(L"This drive has %ls free, so nothing will fit on it. %ls\n\n"
                L"Make room on the drive, use a bigger one, or keep less space free (Settings, under Backups). It stays set up."),
              freeb, keep);
     MessageBoxW(owner, msg, APP_NAME, MB_ICONWARNING);
@@ -18140,9 +18188,13 @@ static int drive_menu_cb(void *ctx, const bd_media_info *m)
         swprintf(what, 400, L"%ls", left_why);
     } else if (!backup) {
         wchar_t when[96];
-        if (g && g->has_ms && g->ms.last_check_ms) friendly_time(g->ms.last_check_ms, when, 96);
-        swprintf(what, 400, TN(m->copies, L"%lld copy, last checked %ls", L"%lld copies, last checked %ls"), (long long)m->copies,
-                 g && g->has_ms && g->ms.last_check_ms ? when : T(L"never"));
+        /* "Never checked" as words of its own: "last checked" followed by
+         * "never" does not read in German or Spanish (critique 0.25.0, W30). */
+        if (g && g->has_ms && g->ms.last_check_ms) {
+            friendly_time(g->ms.last_check_ms, when, 96);
+            swprintf(what, 400, TN(m->copies, L"%lld copy, last checked %ls", L"%lld copies, last checked %ls"), (long long)m->copies, when);
+        } else
+            swprintf(what, 400, TN(m->copies, L"%lld copy, never checked", L"%lld copies, never checked"), (long long)m->copies);
     } else if (m->secondary) {
         if (g && g->has_ps && g->ps.waiting_files > 0) {
             wchar_t size[64];
@@ -19062,7 +19114,7 @@ static void add_disk_at_ex(char *root, int id_aside)
             /* A whole drive: test that it holds what it says first? Asked,
              * never started by itself. */
             if (whole) {
-                int t = ask_drive_test_first(j->root);
+                int t = ask_drive_test_first(j->root, j->label);
                 if (t < 0) { job_free(j); return; }
                 if (t > 0) {
                     j->kind = JOB_TEST;
@@ -24035,8 +24087,8 @@ static void fill_next(void)
                     wadd(&t, TN(pv.files_to_copy, L" A backup to it would copy %lld file.", L" A backup to it would copy %lld files."),
                          (long long)pv.files_to_copy);
             } else if (pv.files_to_copy > 0 && pv.nothing_fits) {
-                wchar_t why[400];
-                nothing_fits_words(&pv, why, 400);
+                wchar_t why[600];
+                nothing_fits_words(&pv, why, 600);
                 wadd(&t, TN(pv.files_to_copy, L"Nothing fits on this drive: %ls The %lld file to copy waits for another drive.",
                             L"Nothing fits on this drive: %ls The %lld files to copy wait for another drive."),
                      why, (long long)pv.files_to_copy);
@@ -25126,9 +25178,11 @@ static void fill_encrypt(void)
     encrypt_cost_text(g_enc_nrows ? es.bytes : 0, cost, 1600);
     int changed = 0;
     set_text_if(ID_ENC_INTRO,
-                T(L"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is "
-                  L"encrypted unless you choose it. Keep your passphrase and your recovery sheet safe: without them, encrypted "
-                  L"copies can never be read."),
+                /* The warning first: in a low window this folds to a line
+                 * (critique 0.25.0, W26). */
+                T(L"Keep your passphrase and your recovery sheet safe: without them, encrypted copies can never be read. "
+                  L"Encrypted copies, and an encrypted database file, cannot be read by anyone who finds or takes them. Nothing is "
+                  L"encrypted unless you choose it."),
                 &changed);
 
     /* Over the folders' table: what is in them, how far it got, the time. */
@@ -27511,8 +27565,10 @@ static RECT g_hd_icon, g_hd_title, g_hd_sub, g_hd_bars, g_hd_goal;
 static int g_hd_label_w, g_hd_right_w, g_hd_bar_row, g_hd_compact;
 static int g_hd_small; /* a low window (under about 760 px): one-line drive cards, less padding */
 /* A window too low for the tabs' lists even then (critique 0.22.0, 15):
- * 1 the full-copy bars fold away, 2 the drive cards too. The verdict above
- * them stays, and the tabs have the drives. */
+ * 1 the drive cards fold away (the tabs have the drives), and in a wide
+ * window the full-copy bars move up beside the verdict in their place; 2
+ * the bars fold too. The bars, the one place that shows how complete each
+ * copy is, go last (critique 0.25.0, W11). The verdict above them stays. */
 static int g_hd_fold;
 static int g_card_tools; /* tooltips added for the cards */
 static int g_bar_tools;  /* and for the full-copy bars */
@@ -27626,13 +27682,14 @@ static int header_measure(int w, int place)
     int sub_lines = 1; /* the line under the verdict wraps, up to three lines (UX review 0.20.0, 7) */
     /* In a low window each card is one line: its icon, name and state. */
     int cw = w >= S(1400) ? S(260) : S(224), ch = g_hd_small ? S(36) : S(64), cg = g_hd_small ? S(8) : S(10);
-    int side = g_cat && g_ncards > 0 && w >= S(1000) && g_hd_fold < 2;
-    int side_w = side ? (g_ncards == 1 ? cw : cw * 2 + cg) : 0;
-    int left_r = side ? w - pad - side_w - S(20) : w - pad;
+    int side = g_cat && g_ncards > 0 && w >= S(1000) && g_hd_fold < 1;
+    /* The cards folded in a wide window: the bars beside the verdict. */
+    int bars_side = g_cat && g_nhbars > 0 && !side && g_hd_fold == 1 && w >= S(1000);
+    int side_w = side ? (g_ncards == 1 ? cw : cw * 2 + cg) : bars_side ? cw * 2 + cg : 0;
+    int left_r = side || bars_side ? w - pad - side_w - S(20) : w - pad;
     /* The buttons on the right of the verdict. */
-    int bx = left_r;
     HWND btns[2] = {NULL, NULL};
-    int nb = 0;
+    int bws[2] = {0, 0}, nb = 0, all_bw = 0;
     if (!g_cat) {
         btns[nb++] = g_nodb_new;
         btns[nb++] = g_nodb_open;
@@ -27640,34 +27697,56 @@ static int header_measure(int w, int place)
         btns[nb++] = g_next_btn;
     }
     for (int i = 0; i < nb; i++) {
-        int bw = button_width(btns[i]) + (btns[i] == g_next_btn ? S(16) : S(8));
-        if (bw < S(120)) bw = S(120);
-        bx -= bw;
-        if (place) MoveWindow(btns[i], bx, y + (row_h - S(32)) / 2, bw, S(32), TRUE);
-        bx -= S(8);
+        bws[i] = button_width(btns[i]) + (btns[i] == g_next_btn ? S(16) : S(8));
+        if (bws[i] < S(120)) bws[i] = S(120);
+        all_bw += bws[i] + S(8);
     }
     int text_x = x + icon + S(12);
-    if (g_verdict_sub[0] && bx - S(8) > text_x + S(40)) {
-        HDC dc = GetDC(NULL);
-        HGDIOBJ o = SelectObject(dc, g_font);
-        RECT cr = {0, 0, bx - S(8) - text_x, 0};
-        DrawTextW(dc, g_verdict_sub, -1, &cr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        SelectObject(dc, o);
-        ReleaseDC(NULL, dc);
-        sub_lines = line > 0 ? (cr.bottom + line - 1) / line : 1;
-        if (sub_lines < 1) sub_lines = 1;
-        if (sub_lines > 3) sub_lines = 3;
-        if (th + S(2) + line * sub_lines > row_h) row_h = th + S(2) + line * sub_lines;
+    /* A narrow window, or a long translation: when the headline, or the
+     * line under it in three lines, does not fit beside the buttons, the
+     * buttons go on a row of their own under them, so that neither is cut
+     * off mid-sentence (critique 0.25.0, W25). */
+    const wchar_t *head = g_verdict; /* not a job's title: the button stays put while it runs */
+    int below = 0, text_r = left_r - all_bw; /* the words end S(8) short of it */
+    HDC mdc = GetDC(NULL);
+    for (int pass = 0; pass < 2; pass++) {
+        int tw = text_r - S(8) - text_x;
+        sub_lines = 1;
+        if (g_verdict_sub[0] && tw > S(40)) {
+            HGDIOBJ o = SelectObject(mdc, g_font);
+            RECT cr = {0, 0, tw, 0};
+            DrawTextW(mdc, g_verdict_sub, -1, &cr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+            SelectObject(mdc, o);
+            sub_lines = line > 0 ? (cr.bottom + line - 1) / line : 1;
+            if (sub_lines < 1) sub_lines = 1;
+        }
+        if (pass == 0 && nb && (text_w(mdc, g_font_title, head) > tw || sub_lines > 3)) {
+            below = 1;
+            text_r = left_r + S(8);
+            continue;
+        }
+        break;
+    }
+    ReleaseDC(NULL, mdc);
+    if (sub_lines > 3) sub_lines = 3;
+    if (th + S(2) + line * sub_lines > row_h) row_h = th + S(2) + line * sub_lines;
+    int bx = left_r, btn_y = below ? y + row_h + S(8) : y + (row_h - S(32)) / 2;
+    for (int i = 0; i < nb; i++) {
+        bx -= bws[i];
+        if (place) MoveWindow(btns[i], bx, btn_y, bws[i], S(32), TRUE);
+        bx -= S(8);
     }
     SetRect(&g_hd_icon, x, y + (row_h - icon) / 2, x + icon, y + (row_h - icon) / 2 + icon);
-    SetRect(&g_hd_title, text_x, y, bx - S(8), y + th);
-    SetRect(&g_hd_sub, text_x, y + th + S(2), bx - S(8), y + th + S(2) + line * sub_lines);
+    SetRect(&g_hd_title, text_x, y, text_r - S(8), y + th);
+    SetRect(&g_hd_sub, text_x, y + th + S(2), text_r - S(8), y + th + S(2) + line * sub_lines);
     y += row_h;
+    if (below) y += S(8) + S(32);
     if (!g_cat) return y + pad;
 
     /* The full-copy bars. */
-    if (g_nhbars && g_hd_fold < 1) {
-        y += gap;
+    if (g_nhbars && g_hd_fold < 2) {
+        int bx0 = bars_side ? w - pad - side_w : x, bx1 = bars_side ? w - pad : left_r;
+        if (!bars_side) y += gap;
         HDC dc = GetDC(NULL);
         g_hd_label_w = 0;
         for (int i = 0; i < g_nhbars; i++) {
@@ -27687,12 +27766,19 @@ static int header_measure(int w, int place)
             if (tw > g_hd_right_w) g_hd_right_w = tw;
         }
         ReleaseDC(NULL, dc);
-        int most = (left_r - x) - g_hd_label_w - S(24) - S(160);
-        if (most < (left_r - x) / 3) most = (left_r - x) / 3;
+        int most = (bx1 - bx0) - g_hd_label_w - S(24) - S(160);
+        if (most < (bx1 - bx0) / 3) most = (bx1 - bx0) / 3;
         if (g_hd_right_w > most) g_hd_right_w = most;
         g_hd_bar_row = g_hd_small ? S(20) : S(24);
-        SetRect(&g_hd_bars, x, y, left_r, y + g_hd_bar_row * g_nhbars);
-        y += g_hd_bar_row * g_nhbars;
+        if (bars_side) {
+            /* Level with the verdict, as high as the two of them need. */
+            int bh = g_hd_bar_row * g_nhbars, by = pad + (row_h > bh ? (row_h - bh) / 2 : 0);
+            SetRect(&g_hd_bars, bx0, by, bx1, by + bh);
+            if (by + bh > y) y = by + bh;
+        } else {
+            SetRect(&g_hd_bars, x, y, left_r, y + g_hd_bar_row * g_nhbars);
+            y += g_hd_bar_row * g_nhbars;
+        }
     } else
         SetRectEmpty(&g_hd_bars);
     /* The goal, with a link to change it. */
@@ -27721,7 +27807,7 @@ static int header_measure(int w, int place)
         g_card_more = n - shown;
         int bottom = pad + used_rows * ch + (used_rows - 1) * cg;
         if (bottom > y) y = bottom;
-    } else if (g_ncards && g_hd_fold < 2) {
+    } else if (g_ncards && g_hd_fold < 1) {
         y += gap;
         int avail = w - pad * 2;
         int per_row = (avail + cg) / (cw + cg);
@@ -28025,7 +28111,7 @@ static void header_paint(HDC dc, const RECT *rc)
         one.bottom = one.top + font_h(g_font);
         draw_str(dc, g_font, ui_sub(), sub, one, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     } else
-        draw_str(dc, g_font, ui_sub(), sub, g_hd_sub, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
+        draw_str(dc, g_font, ui_sub(), sub, g_hd_sub, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS); /* a cut line ends in ... (W25) */
     if (!g_cat) return;
     for (int i = 0; i < g_nhbars && !IsRectEmpty(&g_hd_bars); i++) paint_bar_row(dc, &g_hbars[i], g_hd_bars.top + i * g_hd_bar_row);
     if (!IsRectEmpty(&g_hd_goal)) {
@@ -28967,6 +29053,64 @@ static const wchar_t *g_job_fail_title[] = {N_(L"Looking for drives failed"), N_
 
 #define JP_TIMER 77
 
+/* Whether a button of the job panel shows now. */
+static int jp_btn_shown(HWND b)
+{
+    return b == g_log_btn || (b == g_stop && g_jp_state == JP_RUN && g_running_kind != JOB_REFRESH) ||
+           (b == g_readback && g_n_readback > 0 && g_jp_state != JP_RUN) ||
+           ((b == g_jp_btn[0] || b == g_jp_btn[1]) && g_jp_state >= JP_OK && GetWindowTextLengthW(b) > 0);
+}
+
+/* The job panel's buttons, from the right. How a job ended can have
+ * more than one row fits beside the icon in a narrow window or a long
+ * translation: the rest go on a row under the first, rather than off the
+ * panel's left edge (critique 0.25.0, W25). Returns the rows; left1 gets
+ * where the first row starts; with move, they are put there, from y. */
+static int jp_buttons(int w, int y, int move, int *left1)
+{
+    int pad = S(10), bh = S(28), right0 = w - pad - (g_jp_state >= JP_OK ? S(30) : 0), bx = right0, rows = 1, inrow = 0;
+    int wrap = g_jp_state > JP_OK;
+    if (left1) *left1 = right0 + S(6);
+    HWND order[5] = {g_log_btn, g_stop, g_readback, g_jp_btn[1], g_jp_btn[0]};
+    for (int i = 0; i < 5; i++) {
+        HWND b = order[i];
+        if (!b || !jp_btn_shown(b)) continue;
+        int bw = button_width(b) + S(8);
+        if (wrap && inrow && bx - bw < pad + S(34)) {
+            rows++;
+            y += bh + S(6);
+            bx = right0;
+            inrow = 0;
+        }
+        bx -= bw;
+        if (rows == 1 && left1) *left1 = bx;
+        if (move) {
+            MoveWindow(b, bx, y, bw, bh, TRUE);
+            ShowWindow(b, SW_SHOWNA);
+        }
+        bx -= S(6);
+        inrow++;
+    }
+    return rows;
+}
+
+/* How a job ended, its title too long for the room the buttons leave it
+ * (a narrow window, or a long translation): the title goes on a line of
+ * its own under them, before what happened, rather than being cut to
+ * "Back..." (critique 0.25.0, W25). */
+static int jp_title_below(int w)
+{
+    if (g_jp_state <= JP_OK || !g_jp_title[0]) return 0;
+    int left1;
+    jp_buttons(w, 0, 0, &left1);
+    int right = left1 - S(10);
+    if (right > w - S(10) - S(34)) right = w - S(10) - S(34); /* the close cross */
+    HDC dc = GetDC(NULL);
+    int tw = text_w(dc, g_font_semi, g_jp_title);
+    ReleaseDC(NULL, dc);
+    return tw > right - (S(10) + S(34));
+}
+
 static int jobpanel_height(int w)
 {
     (void)w;
@@ -28986,7 +29130,9 @@ static int jobpanel_height(int w)
     int th = r.bottom;
     if (th > line * (g_jp_fold ? 1 : 3)) th = line * (g_jp_fold ? 1 : 3);
     if (th < line) th = line;
-    return pad + S(28) + S(2) + th + pad;
+    if (jp_title_below(w)) th += font_h(g_font_semi) + S(2);
+    int rows = jp_buttons(w, 0, 0, NULL);
+    return pad + rows * S(28) + (rows - 1) * S(6) + S(2) + th + pad;
 }
 
 static void jobpanel_layout(void)
@@ -29004,23 +29150,12 @@ static void jobpanel_layout(void)
     HWND order[5] = {g_log_btn, g_stop, g_readback, g_jp_btn[1], g_jp_btn[0]};
     for (int i = 0; i < 5; i++) {
         HWND b = order[i];
-        if (!b) continue;
-        int show = b == g_log_btn || (b == g_stop && g_jp_state == JP_RUN && g_running_kind != JOB_REFRESH) ||
-                   (b == g_readback && g_n_readback > 0 && g_jp_state != JP_RUN) ||
-                   ((b == g_jp_btn[0] || b == g_jp_btn[1]) && g_jp_state >= JP_OK && GetWindowTextLengthW(b) > 0);
-        if (!show) {
-            if (is_shown(b)) {
-                if (GetFocus() == b) g_refocus = 1;
-                ShowWindow(b, SW_HIDE);
-            }
-            continue;
+        if (b && !jp_btn_shown(b) && is_shown(b)) {
+            if (GetFocus() == b) g_refocus = 1;
+            ShowWindow(b, SW_HIDE);
         }
-        int bw = button_width(b) + S(8);
-        bx -= bw;
-        MoveWindow(b, bx, y, bw, bh, TRUE);
-        ShowWindow(b, SW_SHOWNA);
-        bx -= S(6);
     }
+    jp_buttons(rc.right, y, 1, NULL);
     InvalidateRect(g_jobpanel, NULL, FALSE);
 }
 
@@ -29086,7 +29221,19 @@ static void jobpanel_paint(HDC dc, const RECT *rc)
         }
         return;
     }
+    /* The buttons may take two rows, and the title a line under them (W25). */
+    int pw = rc->right - rc->left, left1 = 0, rows = jp_buttons(pw, 0, 0, &left1);
+    int text_y = y + rows * S(28) + (rows - 1) * S(6) + S(2);
+    if (g_jp_state > JP_OK) {
+        /* Beside the first row of buttons only. */
+        right = left1 - S(10);
+        if (!IsRectEmpty(&g_jp_close) && g_jp_close.left - S(10) < right) right = g_jp_close.left - S(10);
+    }
     RECT tr = {tx, y, right, y + S(28)};
+    if (jp_title_below(pw)) {
+        SetRect(&tr, tx, text_y, rc->right - pad, text_y + font_h(g_font_semi));
+        text_y += font_h(g_font_semi) + S(2);
+    }
     draw_str(dc, g_font_semi, tone == TONE_SAFE ? ui_text() : tone_text(tone), g_jp_title, tr,
              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (g_jp_state == JP_OK) {
@@ -29097,9 +29244,9 @@ static void jobpanel_paint(HDC dc, const RECT *rc)
             draw_str(dc, g_font, ui_sub(), g_jp_line, lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         }
     } else {
-        y += S(28) + S(2);
-        RECT lr = {tx, y, rc->right - pad, rc->bottom - pad};
-        draw_str(dc, g_font, ui_text(), g_jp_line, lr, DT_LEFT | DT_WORDBREAK | DT_END_ELLIPSIS);
+        RECT lr = {tx, text_y, rc->right - pad, rc->bottom - pad};
+        /* A line cut short ends in "..." (W25). */
+        draw_str(dc, g_font, ui_text(), g_jp_line, lr, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
     }
     if (!IsRectEmpty(&g_jp_close)) {
         RECT xr = g_jp_close;
@@ -29870,8 +30017,9 @@ static void layout(void)
     static int last_h = -1;
     int was_fold = g_warn_fold, lower = last_h >= 0 && h < last_h;
     last_h = h;
-    /* Lower still, the full-copy bars fold away, then the drive cards
-     * (critique 0.22.0, 15): the lists on the tabs keep rows to use. */
+    /* Lower still, the drive cards fold away, then the full-copy bars
+     * (critique 0.22.0, 15; 0.25.0, W11): the lists on the tabs keep rows
+     * to use. */
     for (int pass = 0; pass < 5; pass++) {
         g_hd_compact = pass >= 1 || h < S(720);
         if (pass == 2 && !was_fold && lower) g_warn_all = 0;
@@ -33394,6 +33542,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show)
         /* READ ME.txt and the recovery sheet in that language too (U45). */
         char *code = narrow(g_langs[g_lang].code);
         bd_set_words(drive_words, code);
+        bd_set_size_words(drive_size_words); /* its sizes too (critique 0.25.0, W27) */
         free(code);
     }
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);

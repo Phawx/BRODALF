@@ -1,101 +1,96 @@
 from jlib import *
-mkfiles(); G={}; DB=HOME/"Desktop"/"Home.brodalf"
-cli("new",DB,DOC,PIC); cli("scan",DB)
+from datetime import datetime,timedelta
+mkfiles(); G={}; DB=HOME/"Documents"/"My backups.brodalf"; REAL=time.time(); M0=time.monotonic()
+def day(n):
+    t=datetime.fromtimestamp(REAL+(time.monotonic()-M0)+n*86400); print(ps(f"Set-Date -Date '{t:%Y-%m-%d %H:%M:%S}' | Out-Null").strip()); say("DAY",n)
+ps("Stop-Service w32time -Force")
+def esc():
+    for _ in range(3):
+        if dlgs(): A[0].keys("{ESC}"); time.sleep(.7)
+def menu(btn,name=None):
+    A[0].win.set_focus(); click(btn); show_popup(); shot(btn.split()[0]+"-menu")
+    if name: pick(name)
+    else: A[0].keys("{ESC}{ESC}")
+def scan():
+    A[0].win.set_focus(); A[0].keys("{F5}"); time.sleep(1); idle()
+def cmp(d,n):
+    m=missing(d.root); say(f"BYTES on {n}: {len(m)} source files not there", m[:6])
+def warn():
+    for c in A[0].win.descendants():
+        if c.class_name()=="BrodalfWarnings": print("  WARN",repr(c.window_text()))
+cli("new",DB,DOC,PIC,quiet=True); cli("scan",DB,quiet=True)
 red=Drive("Red",mb=1300); blue=Drive("Blue",fs="exfat",mb=1300)
-cli("drive",DB,red.root,"Red USB"); cli("backup",DB,"Red USB")
-blue.unplug()
-@step("open")
-def _():
-    start(DB); idle(); dump("open"); print("LOG",log())
-    for i in range(1,7): tab(i); dump(f"tab{i}")
-    tab(1)
-@step("plug unknown blue")
-def _():
-    blue.plug(); time.sleep(5); dump("blue-plugged")
-@step("set it up")
-def _():
-    if dlgs(): 
-        for t in ("Set it up as a backup drive","Set it up","Set up"):
-            try: click(t); break
-            except Exception as e: say(e)
-    else:
-        tab(3); click("Set up")
-    time.sleep(2); dump("blue-setup1",main=False)
-@step("set it up 2")
-def _():
-    for k in range(5):
-        if popups():
-            show_popup()
-            for t,_,_ in popup_items():
-                if blue.root[:2] in t: pick(t.replace("&","")); break
-        d=dlgs()
-        if not d: break
-        tx=dtext(d[0])
-        if "Set up drive" in tx: click("Set up drive")
-        elif "Back up now" in tx: click("Back up now")
-        else: say("??"); shot("unk"); break
-        time.sleep(2); dump(f"blue-setup-{k}",main=False)
-    idle(60); dump("blue-done"); compare(blue,"Blue"); compare(red,"Red"); print("LOG",log())
-    if dlgs(): A[0].keys("{ESC}")
-@step("day 2: change, new, rename, delete, then Scan now")
-def _():
-    wr(DOC/"Notes.txt","hello\nmore\n"); wr(DOC/"Budget 2026.xlsx",random.randbytes(81000))
-    wr(DOC/"New/plan.docx",random.randbytes(30000)); os.rename(PIC/"Holiday/Café Zürich.jpg",PIC/"Holiday/Zurich 1.jpg")
-    os.rename(DOC/"Taxes/2021",DOC/"Taxes/2021 done"); os.remove(DOC/"Letters/letter 005.txt"); os.remove(DOC/"Letters/letter 006.txt")
-    click("Scan now"); time.sleep(1); idle(); dump("day2-scan"); print("LOG",log())
-    tab(2); dump("day2-next")
-@step("day2 dialogs")
-def _():
-    if dlgs(): A[0].keys("{ESC}"); time.sleep(1); dump("day2-afteresc")
-@step("day2 backup menu")
-def _():
-    tab(1); click("Back up"); dump("day2-backupmenu",main=False)
-    it=popup_items()
-    t=[t for t,s,_ in it if "All" in t or "every" in t]
-    if t: pick(t[0].replace("&",""))
-    time.sleep(1); shot("day2-running"); idle(); dump("day2-done"); print("LOG",log())
-    compare(blue,"Blue"); compare(red,"Red"); cli("status",DB); cli("need",DB)
-@step("unplug red")
-def _():
-    if dlgs(): A[0].keys("{ESC}")
-    red.unplug(); time.sleep(4); dump("red-out")
-    tab(1); shot("red-out-files"); tab(3); shot("red-out-local")
-@step("day3 only blue: changes; scan; big button")
-def _():
-    wr(DOC/"Notes.txt","hello\nmore\nday 3\n"); wr(DOC/"Letters/letter 200.txt","new")
-    click("Scan now"); time.sleep(1); idle(); dump("day3-scan")
-    if dlgs(): A[0].keys("{ESC}")
-    click("Back up"); show_popup(); shot("day3-menu"); pick("Blue"); time.sleep(1); idle(); dump("day3-done")
-    if dlgs(): A[0].keys("{ESC}")
-    blue.unplug(); time.sleep(3); dump("both-out"); 
-    for i in (1,2,3,6): tab(i); shot(f"both-out-tab{i}")
-    click("Back up"); time.sleep(1); dump("both-out-backup",main=False); A[0].keys("{ESC}")
-    click("Files at risk"); time.sleep(1); dump("both-out-risk",main=False); A[0].keys("{ESC}")
-@step("red back")
-def _():
-    red.plug(); time.sleep(5); dump("red-back"); 
-    if dlgs(): A[0].keys("{ESC}")
-    click("Back up"); dump("red-back-menu",main=False); pick("Red"); time.sleep(1); idle(); dump("red-back-done"); compare(red,"Red")
-    if dlgs(): A[0].keys("{ESC}")
-@step("tiny drive")
-def _():
-    G['tiny']=t=Drive("Tiny",fs="fat32",mb=100); time.sleep(5); dump("tiny-plugged")
-    if not dlgs(): tab(3); click("Set up")
-    dump("tiny0",main=False)
-    for k in range(6):
-        if popups():
-            for x,_,_ in popup_items():
-                if t.root[:2] in x: pick(x.replace("&","")); break
-        d=dlgs()
-        if not d: break
-        tx=dtext(d[0])
-        for b in ("Set it up as a backup drive","Set up drive","Back up now","Set it up","Continue","OK"):
-            if b in tx: click(b); break
-        else: break
-        time.sleep(2); dump(f"tiny-{k}",main=False)
-    idle(); dump("tiny-done"); print("LOG",log())
-    if dlgs(): A[0].keys("{ESC}")
-    tab(3); dump("tiny-local"); click("Back up"); dump("tiny-menu",main=False); A[0].keys("{ESC}")
-@step("close reopen")
-def _():
-    A[0].close(); say("closed", A[0].alive()); start(None); time.sleep(3); dump("reopen"); idle(); dump("reopen2"); print("LOG",log()); A[0].close()
+cli("drive",DB,red.root,"Red USB",quiet=True); cli("drive",DB,blue.root,"Blue USB",quiet=True); cli("backup",DB,"--plugged",quiet=True)
+try:
+    @step("day1 check red via big button")
+    def _():
+        start(DB); idle(); esc(); A[0].win.set_focus(); time.sleep(.5)
+        b=ctl(125); say("BIG",b.window_text()); b.click_input(); time.sleep(1.5); dump("bigcheck",main=False)
+        if popups(): A[0].keys("{DOWN}{ENTER}")
+        elif dlgs():
+            for t in ("Check every copy","Check"):
+                try: click(t); break
+                except Exception: pass
+        time.sleep(1); idle(); dump("day1-checked"); print("LOG",log()); esc(); blue.unplug(); red.unplug(); time.sleep(3)
+    @step("day3: app left open, new files, plug red, big button without scanning")
+    def _():
+        wr(DOC/"Contract.docx",random.randbytes(50000)); wr(DOC/"Notes.txt","new notes\n")
+        day(3); time.sleep(70); shot("day3-idle-open")
+        red.plug(); time.sleep(6); dump("day3-red-plugged"); esc()
+        menu("Back up","Red USB"); time.sleep(1); idle(); dump("day3-backup-noscan"); cmp(red,"Red day3 (no scan)"); esc()
+    @step("day9 close and reopen")
+    def _():
+        A[0].close(); red.unplug(); day(9); start(DB); idle(); dump("day9-open"); esc(); print("LOG",log()); warn()
+        blue.plug(); time.sleep(6); dump("day9-blue-in",main=False); esc(); menu("Back up","Blue USB"); time.sleep(1); idle(); dump("day9-blue-done"); cmp(blue,"Blue day9"); esc()
+    @step("day20 rename a 120-file folder, edit 10")
+    def _():
+        day(20); os.rename(DOC/"Letters",DOC/"Old letters"); 
+        for i in range(10): wr(DOC/f"Taxes/2024/receipt {4+5*(i%8)}.pdf",random.randbytes(50000+i))
+        scan(); dump("day20-scan"); esc(); menu("Back up","Blue USB"); time.sleep(1); idle(); dump("day20-done"); cmp(blue,"Blue day20"); print("LOG",log()); esc()
+    @step("day25 locked file and mass change")
+    def _():
+        day(25); f=open(DOC/"Budget 2026.xlsx","r+b"); import msvcrt
+        h=ctypes.windll.kernel32.CreateFileW(str(DOC/"Contract.docx"),0xC0000000,0,None,3,0,None); say("lock",h)
+        for i in range(120): wr(DOC/f"Old letters/letter {i:03d}.txt.locked",random.randbytes(2000)); (DOC/f"Old letters/letter {i:03d}.txt").unlink(missing_ok=True)
+        scan(); dump("day25-scan"); esc(); warn(); menu("Back up","Blue USB"); time.sleep(2); dump("day25-ransom"); 
+    @step("day25 show changed")
+    def _():
+        if dlgs(): click("Show the changed files"); time.sleep(1); dump("day25-changed",main=False)
+        esc(); idle(); dump("day25-after"); print("LOG",log())
+    @step("day25 undo by hand: put them back? accept instead")
+    def _():
+        menu("Back up","Blue USB"); time.sleep(2); 
+        if dlgs(): click("Back up anyway")
+        time.sleep(1); 
+        if dlgs(): dump("day25-anyway-q",main=False)
+        idle(); dump("day25-anyway-done"); cmp(blue,"Blue day25"); esc()
+    @step("day40 swap letters: red comes with blue's letter")
+    def _():
+        l=blue.letters[0]; blue.unplug(); time.sleep(3); day(40)
+        diskpart([f'select vdisk file="{red.vhd}"',"attach vdisk"]); time.sleep(3)
+        diskpart([f"select volume {red.letters[0]}",f"assign letter={l}"]) if False else diskpart([f'select vdisk file="{red.vhd}"',"list partition","select partition 1" if True else "",f"remove letter={red.letters[0]}",f"assign letter={l}"])
+        red.letters=[l]; time.sleep(6); dump("day40-red-as-blue"); esc(); warn(); print("LOG",log())
+        menu("Back up"); scan(); menu("Back up","Red USB"); time.sleep(2); dump("day40-q",main=False)
+        if dlgs():
+            for t in ("Back up anyway","Back up now"):
+                try: click(t); break
+                except Exception: pass
+        time.sleep(1); idle(); dump("day40-red-done"); cmp(red,"Red day40"); esc()
+    @step("deleted list via warnings")
+    def _():
+        A[0].menu("View->Deleted f&iles..."); time.sleep(1); dump("deleted",main=False); esc(); tab(3); dump("day40-local")
+    @step("dialog up while the drive is pulled")
+    def _():
+        g=Drive("Green",mb=1300); time.sleep(5); dump("green-q",main=False); g.unplug(); time.sleep(3); dump("green-pulled",main=False)
+        if dlgs(): click("Set it up"); time.sleep(3); dump("green-setup-gone",main=False)
+        for i in range(3):
+            if dlgs():
+                tx=dtext(dlgs()[0])
+                for b in ("Set up drive","Back up now","OK"):
+                    if b in tx: click(b); time.sleep(2); dump(f"green-setup-gone{i}",main=False); break
+        esc(); print("LOG",log())
+    @step("day400")
+    def _():
+        A[0].close(); day(400); start(DB); idle(); dump("day400"); esc(); cli  ; A[0].close(); cli("status",DB); cli("need",DB)
+finally:
+    day(0)

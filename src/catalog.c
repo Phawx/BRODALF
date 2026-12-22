@@ -1525,6 +1525,25 @@ int64_t bd_catalog_revision(bd_catalog *cat)
     return cat && cat->db && meta_get(cat, "revision", v, sizeof(v)) ? atoll(v) : 0;
 }
 
+int bd_catalog_revision_past(bd_catalog *cat, int64_t revision)
+{
+    int64_t mine = bd_catalog_revision(cat);
+    if (revision <= mine) return 0;
+    char v[32];
+    snprintf(v, sizeof(v), "%lld", (long long)revision);
+    if (meta_set(cat, "revision", v) != 0) return -1;
+    /* What waits for the next save by its number, a new passphrase or
+     * recovery key (note_key_change), gets that save's number still. */
+    static const char *const keys[] = {"passphrase_rev", "recovery_key_rev", "passphrase_first_rev"};
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        if (!bd_setting_get(cat, keys[i], v, sizeof(v)) || atoll(v) <= mine) continue;
+        snprintf(v, sizeof(v), "%lld", (long long)(revision + 1));
+        bd_setting_set(cat, keys[i], v);
+    }
+    bd_catalog_mark_changed(cat);
+    return 0;
+}
+
 int bd_catalog_unsaved(bd_catalog *cat)
 {
     if (!cat || !cat->db) return 0;
@@ -2301,6 +2320,320 @@ int bd_catalog_copy_line(bd_catalog *cat, const char *path, int64_t *revision, i
     sqlite3_close(db);
     image_free(&image);
     return line;
+}
+
+/* ---- Which copy to recover from ---------------------------------------- */
+
+/* Which copy of the database a recovery takes: not the one with the
+ * highest revision but the newest of the line of the database saved last.
+ * A database recovered from an older copy and used on counts its saves on
+ * from there, so its copies can stay below those of the line it left, in
+ * the same folder of the same drive as on another (critique 0.26.0, 4).
+ * The copies' names and file times say which are worth reading; what a
+ * copy says inside decides. */
+
+#define PICK_KEYS 8
+/* A copy whose file is dated this much before the newest one's save is
+ * taken to be saved before it: file times are off by whole hours on some
+ * drives (FAT keeps the PC's local time). */
+#define PICK_SLACK_MS ((int64_t)26 * 3600 * 1000)
+
+typedef struct {
+    int enc;       /* 1 encrypted, 0 plain, -1 cannot be read */
+    int block;     /* which of the different wrapped keys; -1 none (no recovery key) */
+    int folder;    /* its folder: the index of the first copy listed in it */
+    int head;      /* the highest number in its folder, of those that open */
+} pick_copy;
+
+typedef struct {
+    bd_copy_try *c;
+    pick_copy *p;
+    int *order;                 /* highest revision first */
+    int n;
+    uint8_t keys[PICK_KEYS][32]; /* the keys the secret opened */
+    int nkeys;
+    bd_catalog *reader;         /* holds the key a copy is read with */
+    bd_catalog *base;           /* the copy the others are held against */
+} pick_ctx;
+
+static size_t path_folder_len(const char *path)
+{
+    size_t n = strlen(path);
+    while (n > 0 && path[n - 1] != '/' && path[n - 1] != '\\') n--;
+    return n;
+}
+
+/* The copy's header: encrypted or not, and the key wrapped by the
+ * passphrase (or the recovery key) of its time. */
+static int pick_header(const char *path, int recovery, uint8_t block[BD_KEY_BLOCK], int *has_block)
+{
+    *has_block = 0;
+    FILE *in = bd_fopen(path, "rb");
+    if (!in) return -1;
+    unsigned char header[16];
+    int enc = -1;
+    if (fread(header, 1, sizeof(header), in) == sizeof(header) && memcmp(header, BD_MAGIC, 8) == 0) {
+        uint32_t flags = get_u32(header + 12);
+        enc = (flags & 1u) != 0;
+        if (enc && fread(block, 1, BD_KEY_BLOCK, in) == BD_KEY_BLOCK) {
+            if (!recovery) *has_block = 1;
+            else if (flags & 2u) *has_block = fread(block, 1, BD_KEY_BLOCK, in) == BD_KEY_BLOCK;
+        }
+    }
+    fclose(in);
+    return enc;
+}
+
+/* The copy opened in memory, with whichever key opens it. */
+static bd_status pick_open(pick_ctx *x, int i, sqlite3 **db, bd_image *image)
+{
+    bd_status s = BD_ERR_PASSPHRASE;
+    *db = NULL;
+    if (x->p[i].enc != 1) return copy_image_open(x->reader, x->c[i].path, db, image);
+    for (int k = 0; k < x->nkeys; k++) {
+        bd_catalog_set_key(x->reader, x->keys[k]);
+        s = copy_image_open(x->reader, x->c[i].path, db, image);
+        if (s != BD_ERR_FORMAT) break;
+    }
+    return s;
+}
+
+static void pick_bad(pick_ctx *x, int i)
+{
+    x->c[i].bad = 1;
+    snprintf(x->c[i].why, sizeof(x->c[i].why), "%.*s", (int)sizeof(x->c[i].why) - 1, x->reader->err);
+}
+
+/* The newest copy in each folder that is not known to be damaged. */
+static void pick_heads(pick_ctx *x)
+{
+    for (int i = 0; i < x->n; i++) x->p[i].head = 0;
+    for (int o = 0; o < x->n; o++) {
+        int i = x->order[o], first = 1;
+        if (x->c[i].bad) continue;
+        for (int q = 0; q < o && first; q++)
+            if (x->p[x->order[q]].folder == x->p[i].folder && !x->c[x->order[q]].bad) first = 0;
+        x->p[i].head = first;
+    }
+}
+
+/* How copy i stands to the base: read once for each base. */
+static void pick_read(pick_ctx *x, int i)
+{
+    bd_copy_try *c = &x->c[i];
+    if (c->line != -3 || c->bad) return;
+    sqlite3 *db;
+    bd_image image;
+    bd_status s = pick_open(x, i, &db, &image);
+    if (s != BD_OK) {
+        c->line = s == BD_ERR_PASSPHRASE ? -2 : -1;
+        /* One the key given is for, or a plain one: damaged. */
+        if (s != BD_ERR_PASSPHRASE && s != BD_ERR_NOMEM && !c->locked) pick_bad(x, i);
+        return;
+    }
+    c->line = copy_db_line(x->base, db, &c->own_revision, &c->saved_ms);
+    sqlite3_close(db);
+    image_free(&image);
+}
+
+/* 1 when the base cannot have written the copy: it made no save of that
+ * revision, or its save of it was made at another time than the file says
+ * (a file time a little off is of no matter). Only which copies to read. */
+static int pick_foreign(bd_catalog *base, const bd_copy_try *c)
+{
+    sqlite3_stmt *q;
+    int foreign = 0;
+    if (sqlite3_prepare_v2(base->db,
+                           "SELECT (SELECT MIN(revision) FROM save_ids), (SELECT saved_ms FROM save_ids WHERE revision=?1),"
+                           " (SELECT MIN(saved_ms) FROM save_ids WHERE revision>?1)",
+                           -1, &q, NULL) != SQLITE_OK)
+        return 0;
+    sqlite3_bind_int64(q, 1, c->revision);
+    if (sqlite3_step(q) == SQLITE_ROW && sqlite3_column_type(q, 0) != SQLITE_NULL && c->revision >= sqlite3_column_int64(q, 0)) {
+        if (sqlite3_column_type(q, 1) == SQLITE_NULL) foreign = 1;
+        else foreign = c->file_ms + 2500 < sqlite3_column_int64(q, 1) ||
+                       (sqlite3_column_type(q, 2) != SQLITE_NULL && c->file_ms > sqlite3_column_int64(q, 2) + 2500);
+    }
+    sqlite3_finalize(q);
+    return foreign;
+}
+
+static pick_ctx *g_pick_sorting; /* qsort takes no context; one at a time */
+
+static int pick_order_cmp(const void *a, const void *b)
+{
+    int i = *(const int *)a, k = *(const int *)b;
+    const bd_copy_try *x = &g_pick_sorting->c[i], *y = &g_pick_sorting->c[k];
+    if (x->revision != y->revision) return x->revision > y->revision ? -1 : 1;
+    if (x->file_ms != y->file_ms) return x->file_ms > y->file_ms ? -1 : 1;
+    return i < k ? -1 : 1;
+}
+
+bd_status bd_catalog_copies_pick(bd_copy_try *c, int n, const char *secret, int recovery, bd_copies_pick *out)
+{
+    memset(out, 0, sizeof(*out));
+    out->best = out->newer_locked = out->unread = out->plain = -1;
+    if (n <= 0) return BD_ERR_NOT_FOUND;
+    pick_ctx x;
+    memset(&x, 0, sizeof(x));
+    x.c = c;
+    x.n = n;
+    x.p = calloc((size_t)n, sizeof(*x.p));
+    x.order = malloc((size_t)n * sizeof(*x.order));
+    x.reader = calloc(1, sizeof(*x.reader));
+    x.base = calloc(1, sizeof(*x.base));
+    uint8_t (*blocks)[BD_KEY_BLOCK] = malloc((size_t)n * BD_KEY_BLOCK);
+    signed char *opened = calloc((size_t)n, 1);
+    int nblocks = 0, any_open = 0;
+    bd_status s = BD_OK;
+    bd_image image = {0};
+    if (!x.p || !x.order || !x.reader || !x.base || !blocks || !opened) { s = BD_ERR_NOMEM; goto done; }
+    for (int i = 0; i < n; i++) {
+        x.order[i] = i;
+        c[i].locked = 0;
+        c[i].line = -3;
+        c[i].other_line = 0;
+        c[i].saved_ms = c[i].own_revision = 0;
+        size_t fl = path_folder_len(c[i].path);
+        x.p[i].folder = i;
+        for (int k = 0; k < i; k++)
+            if (path_folder_len(c[k].path) == fl && strncmp(c[k].path, c[i].path, fl) == 0) { x.p[i].folder = x.p[k].folder; break; }
+        uint8_t b[BD_KEY_BLOCK];
+        int has = 0;
+        x.p[i].block = -1;
+        x.p[i].enc = c[i].bad ? -1 : pick_header(c[i].path, recovery, b, &has);
+        if (x.p[i].enc != 1) continue;
+        out->encrypted++;
+        c[i].locked = 1;
+        if (!has) continue;
+        out->with_secret++;
+        for (int k = 0; k < nblocks && x.p[i].block < 0; k++)
+            if (memcmp(blocks[k], b, BD_KEY_BLOCK) == 0) x.p[i].block = k;
+        if (x.p[i].block < 0) {
+            memcpy(blocks[nblocks], b, BD_KEY_BLOCK);
+            x.p[i].block = nblocks++;
+        }
+    }
+    g_pick_sorting = &x;
+    qsort(x.order, (size_t)n, sizeof(*x.order), pick_order_cmp);
+    g_pick_sorting = NULL;
+    out->secrets = nblocks;
+    /* The secret, tried once on each different key there: a copy keeps the
+     * passphrase and recovery key the database had when it was written
+     * (critique 0.26.0, 21, 22). */
+    for (int o = 0; secret && o < n; o++) {
+        int b = x.p[x.order[o]].block;
+        if (b < 0 || opened[b]) continue;
+        uint8_t key[32];
+        int rc = recovery ? bd_unwrap_recovery_block(secret, blocks[b], key) : bd_unwrap_key_block(secret, blocks[b], key);
+        if (rc == -1) { s = BD_ERR_NOMEM; goto done; }
+        opened[b] = rc == 0 ? 1 : -1;
+        if (rc != 0) continue;
+        any_open = 1;
+        int have = 0;
+        for (int k = 0; k < x.nkeys; k++) have |= memcmp(x.keys[k], key, 32) == 0;
+        if (!have && x.nkeys < PICK_KEYS) memcpy(x.keys[x.nkeys++], key, 32);
+        bd_wipe(key, sizeof(key));
+    }
+    for (int i = 0; i < n; i++)
+        if (x.p[i].block >= 0 && opened[x.p[i].block] == 1) c[i].locked = 0;
+    out->wrong_secret = secret && out->encrypted && !any_open;
+
+    /* The one with the highest number that opens: what the others are held
+     * against first. An encrypted one before it needs the secret first. */
+    int ref = -1, high = -1;
+    for (int o = 0; o < n && ref < 0; o++) {
+        int i = x.order[o];
+        if (c[i].bad) continue;
+        if (high < 0) high = i;
+        if (c[i].locked && !any_open) {
+            out->need_secret = !secret;
+            for (int q = o; q < n && out->plain < 0; q++)
+                if (x.p[x.order[q]].enc == 0 && !c[x.order[q]].bad) out->plain = x.order[q];
+            goto done;
+        }
+        if (c[i].locked) continue;
+        if ((s = pick_open(&x, i, &x.base->db, &image)) == BD_OK) ref = i;
+        else if (s == BD_ERR_NOMEM) goto done;
+        else pick_bad(&x, i);
+    }
+    s = BD_OK;
+    for (int pass = 0; ref >= 0; pass++) {
+        c[ref].line = 1;
+        c[ref].saved_ms = bd_catalog_saved_ms(x.base);
+        c[ref].own_revision = bd_catalog_revision(x.base);
+        int64_t mine = c[ref].saved_ms;
+        pick_heads(&x);
+        for (int i = 0; i < n; i++)
+            if (i != ref && (x.p[i].head || (mine > 0 && c[i].file_ms >= mine - PICK_SLACK_MS))) pick_read(&x, i);
+        int top = ref, open = ref;
+        for (int i = 0; mine > 0 && i < n; i++) {
+            if (c[i].bad || (c[i].line != 0 && c[i].line != 2)) continue;
+            if (c[i].saved_ms > c[top].saved_ms) top = i;
+            if (!c[i].locked && c[i].saved_ms > c[open].saved_ms) open = i;
+        }
+        out->newer_locked = -1;
+        if (c[top].locked) out->newer_locked = top;
+        if (open == ref || pass == 4) break;
+        /* Held against the one saved last from here on. */
+        sqlite3 *db;
+        bd_image im;
+        if (pick_open(&x, open, &db, &im) != BD_OK) { pick_bad(&x, open); continue; }
+        sqlite3_close(x.base->db);
+        image_free(&image);
+        x.base->db = db;
+        image = im;
+        ref = open;
+        for (int i = 0; i < n; i++) c[i].line = -3;
+    }
+    if (ref < 0) goto done;
+    out->best = ref;
+    /* A copy of a higher revision that neither opens nor can be told. */
+    for (int o = 0; o < n && out->newer_locked < 0 && x.order[o] != ref; o++) {
+        int i = x.order[o];
+        if (c[i].locked && any_open && !c[i].bad && x.p[i].head && c[i].line < 0) out->newer_locked = i;
+    }
+    /* Encrypted ones no key was given for, of a later file date. */
+    for (int o = 0; o < n && out->unread < 0; o++) {
+        int i = x.order[o];
+        if (!c[i].bad && x.p[i].head && c[i].line == -2 && c[i].file_ms > c[ref].saved_ms) out->unread = i;
+    }
+    /* The other lines, the newest copy of each folder's: at its top, or
+     * below it where the line opened wrote over its number. */
+    for (int h = 0; h < n; h++) {
+        if (x.p[h].folder != h) continue;
+        int read = 0, told = 0;
+        for (int o = 0; o < n && !told && read < 4; o++) {
+            int i = x.order[o];
+            if (x.p[i].folder != h || i == ref || c[i].bad) continue;
+            if (c[i].line == -3) {
+                if (!pick_foreign(x.base, &c[i])) continue;
+                read++;
+                pick_read(&x, i);
+            }
+            told = c[i].line == 0;
+        }
+        int last = -1;
+        for (int i = 0; i < n; i++)
+            if (x.p[i].folder == h && !c[i].bad && c[i].line == 0 && (last < 0 || c[i].saved_ms > c[last].saved_ms)) last = i;
+        if (last >= 0) {
+            c[last].other_line = 1;
+            out->other_lines++;
+        }
+    }
+    out->switched = high >= 0 && ref != high && c[high].line == 0;
+done:
+    if (x.base) sqlite3_close(x.base->db);
+    image_free(&image);
+    bd_wipe(x.keys, sizeof(x.keys));
+    if (x.reader) bd_wipe(x.reader->key, sizeof(x.reader->key));
+    free(x.reader);
+    free(x.base);
+    free(x.p);
+    free(x.order);
+    free(blocks);
+    free(opened);
+    return s;
 }
 
 /* ---- Which earlier version was current last (U40) ---------------------- */

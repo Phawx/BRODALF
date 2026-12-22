@@ -835,6 +835,66 @@ bd_status bd_find_catalog_copies(const char *dir, bd_catalog_copy_fn fn, void *c
     return r ? BD_OK : BD_ERR_NOT_FOUND;
 }
 
+/* ---- What a recovered database lacks ------------------------------------- */
+
+/* The setting recover_lacks holds "<saved ms>\t<copy>": the database was
+ * recovered from a copy saved then, as the later one at that path did not
+ * open. Files backed up after it are on the drive and not in this
+ * database (critique 0.26.0, 20). It goes with the first scan that finds
+ * every backup root: their files are then known again. */
+void bd_recover_lacks_set(bd_catalog *cat, int64_t saved_ms, const char *lost_copy)
+{
+    char *v = bd_sprintf("%lld\t%s", (long long)saved_ms, lost_copy ? lost_copy : "");
+    if (v) bd_setting_set(cat, "recover_lacks", v);
+    free(v);
+}
+
+void bd_recover_lacks_scanned(bd_catalog *cat)
+{
+    char v[8];
+    if (bd_setting_get(cat, "recover_lacks", v, sizeof(v))) bd_setting_del(cat, "recover_lacks");
+}
+
+typedef struct { int64_t rev; char name[128]; } list_newest;
+
+static int list_newest_cb(void *ctx, const char *rel, const bd_stat_t *st)
+{
+    list_newest *l = ctx;
+    if (st->is_dir) return BD_WALK_SKIP;
+    if (!st->is_file || strlen(rel) >= sizeof(l->name) || !bd_newest_list_name(rel)) return 0;
+    const char *d = rel + strcspn(rel, "0123456789");
+    int64_t r = strtoll(d, NULL, 10);
+    if (r <= l->rev) return 0;
+    l->rev = r;
+    snprintf(l->name, sizeof(l->name), "%s", rel);
+    return 0;
+}
+
+int bd_recover_lacks(bd_catalog *cat, int64_t *saved_ms, char *folder, size_t cap, char *list, size_t list_cap)
+{
+    char v[4400];
+    if (saved_ms) *saved_ms = 0;
+    if (cap) folder[0] = '\0';
+    if (list_cap) list[0] = '\0';
+    if (!cat || !cat->db || !bd_setting_get(cat, "recover_lacks", v, sizeof(v))) return 0;
+    char *copy = strchr(v, '\t');
+    if (!copy) return 0;
+    *copy++ = '\0';
+    if (saved_ms) *saved_ms = atoll(v);
+    size_t n = strlen(copy);
+    while (n > 0 && !is_sep(copy[n - 1])) n--;
+    if (n > 1) n--;
+    copy[n] = '\0';
+    snprintf(folder, cap, "%s", copy);
+    /* The plain list beside the copies names where each newest copy is; a
+     * drive that is encrypted or hides names has none. */
+    list_newest l = {-1, ""};
+    bd_stat_t st;
+    if (n && bd_stat(copy, &st) == 0 && st.is_dir) bd_walk(copy, list_newest_cb, quiet_err, &l);
+    if (list_cap) snprintf(list, list_cap, "%s", l.name);
+    return 1;
+}
+
 /* ---- Paths a catalog stores ------------------------------------------- */
 
 int bd_stored_path_safe_as(const char *rel, int windows)

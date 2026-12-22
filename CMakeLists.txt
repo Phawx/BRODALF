@@ -528,6 +528,13 @@ if(BRODALF_BUILD_TESTS)
             # Helper l1 of the 0.25.0 critique's low findings: command-line
             # hints, exit codes and messages (22-24, 35-37, 43, 44, 50-53,
             # 55, 59, 62).
+            add_test(NAME cli_fixes_026b
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026b.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026b
+                             --kill=$<TARGET_FILE:kill_at_rename>)
+            set_tests_properties(cli_fixes_026b PROPERTIES TIMEOUT 600)
+            add_test(NAME gui_text_026b
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026b.py ${CMAKE_CURRENT_SOURCE_DIR})
             add_test(NAME cli_fixes_025l1
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_025l1.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-025l1

@@ -628,6 +628,9 @@ bd_status bd_catalog_save_to(bd_catalog *cat, const char *dest, int encrypt);
  * the file cannot be read, BD_ERR_IO when dest cannot be written (dest is
  * then removed). */
 bd_status bd_catalog_copy_saved(bd_catalog *cat, const char *dest);
+/* The next save gets a number past revision (media.c, pass_other_line). 0,
+ * or -1. */
+int bd_catalog_revision_past(bd_catalog *cat, int64_t revision);
 /* 1 when nothing changed since the last save and the file it wrote is
  * encrypted or not as encrypt says, so bd_catalog_copy_saved gives what
  * bd_catalog_save_to(cat, dest, encrypt) would. */
@@ -661,6 +664,9 @@ void bd_media_record_catalog_copies(bd_catalog *cat);
  * read with the open database's key. BD_ERR_NOT_FOUND when the copy has
  * no such value. */
 bd_status bd_catalog_copy_meta(bd_catalog *cat, const char *path, const char *key, char *out, size_t cap);
+/* A scan found every backup root: what bd_recover_lacks_set noted is made
+ * up for (recover.c). */
+void bd_recover_lacks_scanned(bd_catalog *cat);
 /* bd_media_catalog_compare from the names and times of the copies alone:
  * other_copy is always 0 (media.c). */
 bd_status bd_media_catalog_newest(bd_catalog *cat, int64_t media_id, bd_drive_catalog *out);

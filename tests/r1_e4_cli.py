@@ -221,7 +221,8 @@ def damaged_old_copy():
         p = folder + "/" + name
         st = os.stat(p)
         data = bytearray(open(p, "rb").read())
-        data[len(data) // 2] ^= 1
+        for i in range(len(data) // 3, len(data) // 3 + 32):  # one bit alone may carry nothing
+            data[i] ^= 0x5A
         open(p, "wb").write(data)
         os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
 

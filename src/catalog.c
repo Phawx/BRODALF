@@ -70,6 +70,7 @@ static const char *SCHEMA_SQL =
     "  moved_from TEXT,"                /* "<source name>/<path>" it was moved or renamed from */
     "  moved_ms INTEGER,"               /* when moved_from was set (nodes_moved); NULL if not known */
     "  btime_ns INTEGER NOT NULL DEFAULT 0," /* created; 0 if not known */
+    "  attrs INTEGER NOT NULL DEFAULT 0," /* bd_stat_t.attrs: hidden, read-only, permissions; a restore sets them */
     "  gone_ms INTEGER,"                /* when a scan found it deleted (nodes_gone); NULL if not deleted or not known */
     /* It was deleted and a scan found it there again (nodes_back): first
      * found gone, last found back, and how often. */
@@ -642,7 +643,8 @@ static int fill_path_keys(bd_catalog *cat)
         return -1;
     }
     int rc = bd_exec(cat, "BEGIN");
-    while (rc == 0 && sqlite3_step(q) == SQLITE_ROW) {
+    int st = SQLITE_DONE;
+    while (rc == 0 && (st = sqlite3_step(q)) == SQLITE_ROW) {
         char *key = bd_path_key((const char *)sqlite3_column_text(q, 1));
         if (!key) { rc = -1; break; }
         sqlite3_reset(u);
@@ -651,6 +653,7 @@ static int fill_path_keys(bd_catalog *cat)
         if (sqlite3_step(u) != SQLITE_DONE) rc = -1;
         free(key);
     }
+    if (st != SQLITE_DONE) rc = -1;
     sqlite3_finalize(q);
     sqlite3_finalize(u);
     if (rc == 0 && bd_exec(cat, "COMMIT") != 0) rc = -1;
@@ -803,6 +806,7 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         {"SELECT deleted_ack FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN deleted_ack INTEGER NOT NULL DEFAULT 0"},
         {"SELECT moved_from FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN moved_from TEXT"},
         {"SELECT btime_ns FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN btime_ns INTEGER NOT NULL DEFAULT 0"},
+        {"SELECT attrs FROM nodes LIMIT 0", "ALTER TABLE nodes ADD COLUMN attrs INTEGER NOT NULL DEFAULT 0"},
         {"SELECT lost_why FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN lost_why TEXT"},
         /* Schema 7 (0.7.0) lacks these. */
         {"SELECT secondary FROM media LIMIT 0", "ALTER TABLE media ADD COLUMN secondary INTEGER NOT NULL DEFAULT 0"},
@@ -2431,7 +2435,8 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
     size_t len = 0;
     int n = 0;
     if (sqlite3_prepare_v2(db, "SELECT name FROM sources ORDER BY id", -1, &q, NULL) != SQLITE_OK) s = BD_ERR_FORMAT;
-    while (s == BD_OK && sqlite3_step(q) == SQLITE_ROW) {
+    int rc = SQLITE_DONE;
+    while (s == BD_OK && (rc = sqlite3_step(q)) == SQLITE_ROW) {
         const char *name = sqlite3_column_text(q, 0) ? (const char *)sqlite3_column_text(q, 0) : "";
         if (n < 4 && len < cap) {
             int k = snprintf(roots + len, cap - len, "%s%s", n ? ", " : "", name);
@@ -2441,6 +2446,7 @@ bd_status bd_catalog_copy_about(const char *path, char *roots, size_t cap, int *
         }
         n++;
     }
+    if (rc != SQLITE_DONE) s = BD_ERR_FORMAT;
     sqlite3_finalize(q);
     if (nroots) *nroots = n;
     if (s == BD_OK && files && sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM nodes WHERE is_dir=0 AND deleted=0", -1, &q, NULL) == SQLITE_OK) {
@@ -2958,7 +2964,7 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
                                     " ORDER BY v.node_id, v.id", -1, &q, NULL) != SQLITE_OK)
         return;
     int64_t last = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (o.n == cap) {
             size_t nc = cap ? cap * 2 : 16;
             struct order_ask *g = realloc(o.v, nc * sizeof(*g));
@@ -2979,7 +2985,7 @@ void bd_order_from_copies(bd_catalog *cat, const char *root)
     order_copies g = {NULL, 0, 0};
     sqlite3_stmt *dq = NULL;
     if (o.n && sqlite3_prepare_v2(cat->db, "SELECT root FROM temp.connected ORDER BY media_id", -1, &dq, NULL) == SQLITE_OK) {
-        while (sqlite3_step(dq) == SQLITE_ROW) {
+        while (bd_row(cat, dq)) {
             char *folder = bd_media_catalog_dir(cat, (const char *)sqlite3_column_text(dq, 0));
             if (folder) bd_find_catalog_revisions(folder, order_gather_cb, &g);
             free(folder);

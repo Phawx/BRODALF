@@ -302,8 +302,8 @@ nothing fits reads "nothing fits (no room past the 512 MB kept free)",
 with an amber mark under **Local backups**, and a backup to every
 plugged-in drive leaves it out, with one line in the log, and asks no
 passphrase for it. Copies that did not fit count as problems only while
-files are still short of the copies you want, and every "drive is full"
-line names the drive. When files are at risk, the big button names the
+files are still short of the copies you want, and every line about a drive
+with no room names it. When files are at risk, the big button names the
 drive that gives the most of them a copy that counts, then the one where
 most fits, and says how much of it fits ("copies 1 of 97 files; 96 do not
 fit"). After a backup that ran out of room, BRODALF offers only a drive

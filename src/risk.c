@@ -88,6 +88,7 @@ static void bind_target(sqlite3_stmt *q, const bd_target *t, int64_t source_id)
 static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t source_id, bd_risk_fn fn, void *ctx,
                          bd_risk_stats *stats)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t = *target;
     sqlite3_stmt *q;
 
@@ -171,7 +172,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list files at risk");
     bind_target(q, &t, source_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_risk_info info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
@@ -188,7 +189,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* Every live file's good copies that count, one for each disk that holds
@@ -213,6 +214,7 @@ static bd_status at_risk(bd_catalog *cat, const bd_target *target, int64_t sourc
 
 bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *sets)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     if (sets) *sets = t.copies;
@@ -242,7 +244,7 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out the backup sets");
     sqlite3_bind_int(q, 1, n);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         int k = sqlite3_column_int(q, 0) - 1;
         if (k < 0 || k >= n) continue;
         out[k].files_done = sqlite3_column_int64(q, 1);
@@ -251,11 +253,12 @@ bd_status bd_backup_sets(bd_catalog *cat, bd_set_progress *out, int cap, int *se
         out[k].bytes_read_back = sqlite3_column_int64(q, 4);
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int *n)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (n) *n = 0;
     if (!out || cap <= 0) return BD_OK;
     sqlite3_stmt *q;
@@ -265,7 +268,7 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drives make up each full copy");
     int got = 0;
-    while (got < cap && sqlite3_step(q) == SQLITE_ROW) {
+    while (got < cap && bd_row(cat, q)) {
         out[got].set = sqlite3_column_int(q, 0);
         out[got].media_id = sqlite3_column_int64(q, 1);
         out[got].files = sqlite3_column_int64(q, 2);
@@ -274,7 +277,7 @@ bd_status bd_backup_set_drives(bd_catalog *cat, bd_set_drive *out, int cap, int 
     }
     sqlite3_finalize(q);
     if (n) *n = got;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_list_at_risk(bd_catalog *cat, int64_t source_id, bd_risk_fn fn, void *ctx, bd_risk_stats *stats)
@@ -299,6 +302,7 @@ bd_status bd_count_at_risk(bd_catalog *cat, const bd_target *t, bd_risk_stats *s
 
 bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     sqlite3_stmt *q;
@@ -312,7 +316,7 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
         return bd_fail_db(cat, "list the largest files");
     bind_target(q, &t, 0);
     sqlite3_bind_int(q, 4, limit);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_risk_info info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
@@ -329,11 +333,12 @@ bd_status bd_list_largest(bd_catalog *cat, int limit, bd_risk_fn fn, void *ctx)
         if (fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (limit <= 0) limit = 100;
     if (sqlite3_prepare_v2(cat->db,
@@ -351,7 +356,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files whose older versions take the most space");
     sqlite3_bind_int(q, 1, limit);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_version_space info;
         memset(&info, 0, sizeof(info));
         info.node_id = sqlite3_column_int64(q, 0);
@@ -364,7 +369,7 @@ bd_status bd_list_version_space(bd_catalog *cat, int limit, bd_version_space_fn 
         if (fn && fn(ctx, &info) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* SQL: drive m would help the at-risk file r (FILES_CTE): m is a drive
@@ -419,6 +424,7 @@ bd_status bd_list_risk_help(bd_catalog *cat, bd_risk_help_fn fn, void *ctx)
 
 bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_help_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     sqlite3_stmt *q;
@@ -455,7 +461,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
     sqlite3_bind_int(q, 13, EPERM);
     help_row *rows = NULL;
     size_t n = 0, cap = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (n == cap) {
             size_t ncap = cap ? cap * 2 : 8;
             help_row *more = realloc(rows, ncap * sizeof(*more));
@@ -545,7 +551,7 @@ bd_status bd_list_risk_help_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
         free(rows[i].location);
     }
     free(rows);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 typedef struct {
@@ -596,6 +602,7 @@ bd_status bd_list_risk_held(bd_catalog *cat, bd_risk_held_fn fn, void *ctx)
 
 bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_held_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     bd_target t;
     bd_target_get(cat, &t);
     if (bd_roots_left_out_fill(cat) < 0) return bd_fail_db(cat, "list the backup roots left out");
@@ -625,13 +632,13 @@ bd_status bd_list_risk_held_root(bd_catalog *cat, int64_t source_id, bd_risk_hel
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "work out which drive would help");
     bind_target(q, &t, source_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_risk_held h = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1), sqlite3_column_int(q, 2),
                           sqlite3_column_int(q, 3), sqlite3_column_int64(q, 4)};
         if (fn(ctx, &h) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* What a drive's free space is now (plugged in) or was last seen, past what
@@ -657,6 +664,7 @@ bd_status bd_risk_unhelped(bd_catalog *cat, bd_risk_unhelped_info *out)
 
 bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhelped_info *out)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     bd_target t;
     bd_target_get(cat, &t);
@@ -675,7 +683,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     typedef struct { int64_t id, free_b; char *root, *last; } row;
     row *rows = NULL;
     size_t n = 0, cap = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         if (n == cap) {
             size_t ncap = cap ? cap * 2 : 8;
             row *more = realloc(rows, ncap * sizeof(*more));
@@ -762,7 +770,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
     sqlite3_finalize(q);
     out->copies_wanted = t.copies;
     out->drives_more = t.copies > out->drives_that_count ? t.copies - out->drives_that_count : 0;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 typedef struct {

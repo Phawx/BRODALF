@@ -61,6 +61,22 @@ static void fill_stat(const struct stat *sb, bd_stat_t *st)
     /* Taking much less room than its size: holes (or a file system that
      * compresses; bd_file_data_bytes tells them apart). */
     st->sparse = st->is_file && st->size >= BD_HOLES_MIN && (int64_t)sb->st_blocks * 512 + BD_HOLES_MIN <= st->size;
+    st->attrs = st->is_file || st->is_dir ? BD_ATTR_POSIX | (sb->st_mode & 0777) : 0;
+}
+
+int bd_set_attrs(const char *path, int64_t attrs)
+{
+    char *p = dup_native(path);
+    struct stat sb;
+    int rc = p ? lstat(p, &sb) : -1;
+    if (rc == 0 && !S_ISLNK(sb.st_mode)) {
+        mode_t now = sb.st_mode & 07777, want = now;
+        if (attrs & BD_ATTR_POSIX) want = (now & ~(mode_t)0777) | (mode_t)(attrs & 0777);
+        else if ((attrs & BD_ATTR_WINDOWS) && (attrs & BD_ATTR_READONLY) && S_ISREG(sb.st_mode)) want = now & ~(mode_t)0222;
+        if (want != now) rc = chmod(p, want);
+    }
+    free(p);
+    return rc;
 }
 
 int bd_stat_ex(const char *path, bd_stat_t *st)

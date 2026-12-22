@@ -601,6 +601,11 @@ if(BRODALF_BUILD_TESTS)
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026g.py
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026g
                              --fail=$<TARGET_FILE:fail_io>)
+            # Names that are taken on a drive, restores whose folder is not
+            # there or goes away, attributes, versions with their dates.
+            add_test(NAME r1_e3
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e3.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e3)
             add_test(NAME gui_text_026g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026g.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The serious fixes of 0.26.0 that held only in part (fix check

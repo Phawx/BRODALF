@@ -262,6 +262,29 @@ static void fill_from_attrs(DWORD attrs, DWORD reparse_tag, DWORD size_hi, DWORD
     st->online_only = st->is_file && (attrs & (BD_RECALL_ON_DATA_ACCESS | BD_RECALL_ON_OPEN | FILE_ATTRIBUTE_OFFLINE)) != 0;
     st->efs = st->is_file && (attrs & FILE_ATTRIBUTE_ENCRYPTED) != 0;
     st->sparse = st->is_file && (attrs & FILE_ATTRIBUTE_SPARSE_FILE) != 0;
+    int64_t marks = (attrs & FILE_ATTRIBUTE_READONLY ? BD_ATTR_READONLY : 0) | (attrs & FILE_ATTRIBUTE_HIDDEN ? BD_ATTR_HIDDEN : 0) |
+                    (attrs & FILE_ATTRIBUTE_SYSTEM ? BD_ATTR_SYSTEM : 0);
+    st->attrs = marks && !st->is_link ? BD_ATTR_WINDOWS | marks : 0;
+}
+
+static int win_errno(DWORD e);
+
+int bd_set_attrs(const char *path, int64_t attrs)
+{
+    DWORD add = 0;
+    if (attrs & BD_ATTR_WINDOWS)
+        add = (attrs & BD_ATTR_READONLY ? FILE_ATTRIBUTE_READONLY : 0) | (attrs & BD_ATTR_HIDDEN ? FILE_ATTRIBUTE_HIDDEN : 0) |
+              (attrs & BD_ATTR_SYSTEM ? FILE_ATTRIBUTE_SYSTEM : 0);
+    wchar_t *w = to_wide(path);
+    DWORD now = w ? GetFileAttributesW(w) : INVALID_FILE_ATTRIBUTES;
+    /* No permission to write for its owner. */
+    if ((attrs & BD_ATTR_POSIX) && !(attrs & 0200) && now != INVALID_FILE_ATTRIBUTES && !(now & FILE_ATTRIBUTE_DIRECTORY))
+        add = FILE_ATTRIBUTE_READONLY;
+    int rc = now != INVALID_FILE_ATTRIBUTES && ((now & add) == add || SetFileAttributesW(w, (now | add) & ~(DWORD)FILE_ATTRIBUTE_NORMAL))
+                 ? 0 : -1;
+    if (rc) errno = win_errno(GetLastError());
+    free(w);
+    return rc;
 }
 
 /* The reparse tag of a reparse point. GetFileAttributesEx does not report
@@ -329,7 +352,7 @@ int bd_mkdirs(const char *path)
         int seps = 0;
         for (start = 2; start < len && seps < 2; start++) if (p[start] == '\\') seps++;
     }
-    int rc = 0;
+    int rc = 0, why = 0;
     wchar_t *last = NULL; /* the last folder made */
     making_folders(1);
     for (size_t i = start; i <= len && rc == 0; i++) {
@@ -340,12 +363,20 @@ int bd_mkdirs(const char *path)
             wchar_t *w = to_wide(p);
             if (!w) {
                 rc = -1;
+                why = ENOMEM;
             } else if (CreateDirectoryW(w, NULL)) {
                 free(last);
                 last = w;
                 w = NULL;
-            } else if (GetLastError() != ERROR_ALREADY_EXISTS) {
-                rc = -1;
+            } else {
+                /* One that is there may refuse it for another reason (a
+                 * folder above it nothing can be made in). */
+                DWORD e = GetLastError();
+                DWORD a = e == ERROR_ALREADY_EXISTS ? FILE_ATTRIBUTE_DIRECTORY : GetFileAttributesW(w);
+                if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) {
+                    rc = -1;
+                    why = win_errno(e);
+                }
             }
             free(w);
         }
@@ -357,6 +388,7 @@ int bd_mkdirs(const char *path)
         attr = whole ? GetFileAttributesW(whole) : INVALID_FILE_ATTRIBUTES;
         free(whole);
         rc = attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) ? 0 : -1;
+        why = ENOTDIR;
     }
     /* Each folder made here is on the volume of the last one. Noted also
      * when what was asked for could not be made: another call may find
@@ -365,10 +397,9 @@ int bd_mkdirs(const char *path)
     making_folders(0);
     free(last);
     free(p);
+    if (rc) errno = why ? why : EIO;
     return rc;
 }
-
-static int win_errno(DWORD e);
 
 static int do_move(const char *from, const char *to, DWORD flags)
 {
@@ -725,7 +756,22 @@ static int win_errno(DWORD e)
     case ERROR_SHARING_VIOLATION:
     case ERROR_LOCK_VIOLATION: return EACCES;
     case ERROR_FILE_NOT_FOUND:
-    case ERROR_PATH_NOT_FOUND: return ENOENT;
+    case ERROR_PATH_NOT_FOUND:
+    case ERROR_BAD_NETPATH:
+    case ERROR_BAD_NET_NAME: return ENOENT;
+    /* The drive or share went away, or has nothing in it. */
+    case ERROR_NOT_READY:
+    case ERROR_INVALID_DRIVE:
+    case ERROR_DEV_NOT_EXIST:
+    case ERROR_NETNAME_DELETED:
+    case ERROR_NO_SUCH_DEVICE:
+    case ERROR_FILE_INVALID: /* "the volume for a file has been externally altered" */
+    case ERROR_DEVICE_NOT_CONNECTED:
+    case ERROR_DEVICE_REMOVED:
+    case ERROR_NO_MEDIA_IN_DRIVE: return ENODEV;
+    case ERROR_INVALID_NAME:
+    case ERROR_BAD_PATHNAME:
+    case ERROR_DIRECTORY: return EINVAL;
     case ERROR_ALREADY_EXISTS:
     case ERROR_FILE_EXISTS: return EEXIST;
     case ERROR_FILENAME_EXCED_RANGE: return ENAMETOOLONG;
@@ -1430,6 +1476,7 @@ typedef struct {
     int *kind;             /* VOL_... */
     int *err;              /* 0, or an errno value */
     unsigned char *wait;   /* WAIT_FULL: one full flush of the volume (after a light one); WAIT_WHOLE: the volume whole */
+    unsigned char *whole;  /* its data was written out by a flush of the volume whole (FAT, exFAT) that worked */
     volatile LONG next;
 } settle_open;
 
@@ -1440,6 +1487,7 @@ static void settle_open_free(settle_open *s)
     free(s->kind);
     free(s->err);
     free(s->wait);
+    free(s->whole);
 }
 
 /* 0, or -1 when memory runs out. */
@@ -1455,7 +1503,8 @@ static int settle_open_init(settle_open *s, char **paths, size_t n, DWORD access
     s->kind = calloc(n, sizeof(*s->kind));
     s->err = calloc(n, sizeof(*s->err));
     s->wait = calloc(n, sizeof(*s->wait));
-    if (s->h && s->vol && s->kind && s->err && s->wait) return 0;
+    s->whole = calloc(n, sizeof(*s->whole));
+    if (s->h && s->vol && s->kind && s->err && s->wait && s->whole) return 0;
     settle_open_free(s);
     return -1;
 }
@@ -1546,6 +1595,7 @@ static void settle_data(settle_open *s)
         for (size_t j = i; j <= last; j++) {
             if (s->wait[j] != wait || s->vol[j] != vol) continue;
             s->wait[j] = WAIT_NONE;
+            s->whole[j] = wait == WAIT_WHOLE && rc == 0;
             if (rc == 0 || (rc == 1 && FlushFileBuffers(s->h[j]))) continue;
             s->err[j] = win_errno(rc == 1 ? GetLastError() : e);
             CloseHandle(s->h[j]);
@@ -1609,10 +1659,12 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     /* 1. The data of each, then each volume's flush (settle_data). The
      * files stay open for their renames. */
     settle_data(&s);
-    /* 2. The names. On NTFS on a disk of this PC (VOL_LOGGED) they are
-     * renamed through their open handles without waiting on the disk; a
-     * file renamed so stays open (NAMED_OPEN). Everywhere else, or where
-     * that fails, written through (NAMED_THROUGH, except on a share). */
+    /* 2. The names. On NTFS on a disk of this PC (VOL_LOGGED), and on a FAT
+     * or exFAT volume just flushed whole, they are renamed through their
+     * open handles without waiting on the disk (written through, each took
+     * 4 to 8 ms on FAT32 and exFAT); a file renamed so stays open
+     * (NAMED_OPEN). Everywhere else, or where that fails, written through
+     * (NAMED_THROUGH, except on a share). */
     for (size_t i = 0; i < n; i++) {
         if (s.h[i] == INVALID_HANDLE_VALUE) {
             if (err) err[i] = s.err[i];
@@ -1622,7 +1674,7 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
             continue;
         }
         DWORD re = 0;
-        int rc = s.kind[i] == VOL_LOGGED && s.vol[i] ? rename_open_file(s.h[i], to[i], &re) : -1;
+        int rc = s.vol[i] && (s.kind[i] == VOL_LOGGED || s.whole[i]) ? rename_open_file(s.h[i], to[i], &re) : -1;
         if (rc == 0) {
             result[i] = 0;
             if (err) err[i] = 0;
@@ -1638,8 +1690,10 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
     }
     /* 3. The new names last: one flush for each volume, after its last
      * rename. On NTFS a full flush of a file renamed there writes its log
-     * out to the last rename and has the disk write out its cache. Where
-     * they were written through, a flush has the disk write out its cache
+     * out to the last rename and has the disk write out its cache. On FAT
+     * and exFAT the volume flushed whole writes out every folder; a drive
+     * that did it for the data and does not now confirms none. Elsewhere,
+     * where they were written through, a flush has the disk write out its cache
      * too, and the folders made new last (names_last: on FAT and exFAT
      * the volume flushed whole does both). If it fails, the names it was
      * to keep are not confirmed. A file whose volume is not known is
@@ -1655,7 +1709,7 @@ int bd_settle_files(char **from, char **to, size_t n, int *result, int *err)
         }
         int ok;
         if (open < n) {
-            ok = FlushFileBuffers(s.h[open]) != 0;
+            ok = s.kind[open] == VOL_FAT ? flush_fat_volume(s.h[open], vol) == 0 : FlushFileBuffers(s.h[open]) != 0;
         } else {
             HANDLE h = open_for_flush(to[last]);
             ok = h != INVALID_HANDLE_VALUE && names_last(h, 1, vol, s.kind[i]) == 0;

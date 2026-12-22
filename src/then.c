@@ -137,7 +137,8 @@ static int then_file(sqlite3_stmt *cq, sqlite3_stmt *ins, int64_t node, then_ver
     int n = 0, cap = 0;
     sqlite3_reset(cq);
     sqlite3_bind_int64(cq, 1, node);
-    while (sqlite3_step(cq) == SQLITE_ROW) {
+    int st;
+    while ((st = sqlite3_step(cq)) == SQLITE_ROW) {
         int64_t id = sqlite3_column_int64(cq, 0);
         int j = 0;
         while (j < k && v[j].id != id) j++;
@@ -151,6 +152,7 @@ static int then_file(sqlite3_stmt *cq, sqlite3_stmt *ins, int64_t node, then_ver
         seen[n].ms = sqlite3_column_int64(cq, 1);
         seen[n++].v = j;
     }
+    if (st != SQLITE_DONE) rc = -1;
     int sure = 1;
     if (!rc) {
         int pick = then_pick(v, k, seen, n, scan_ms, mtime_ms, t, &sure);

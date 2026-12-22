@@ -4322,7 +4322,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"%ls is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
     {BD_WHY_FAT32 ". Such files wait for another drive",
      N_(L"This drive is FAT32 and cannot hold files of 4 GB or more; reformat it as exFAT or NTFS. Such files wait for another drive.")},
-    {"\"%s\" is full; files that do not fit wait for another drive", N_(L"%ls is full. Files that do not fit wait for another drive.")},
+    {"\"%s\" has no room for some of the files: they wait for another drive", N_(L"%ls has no room for some of the files. They wait for another drive.")},
     {"nothing fits on \"%s\": it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on %ls: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on \"%s\": it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -4431,7 +4431,7 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"files changed since the scan are read again and backed up as they are now", N_(L"Files changed since the scan are read again and backed up as they are now.")},
     {"files that are online-only (in the cloud, not on this PC) are skipped, not downloaded",
      N_(L"Files that are online only (in the cloud, not on this PC) are skipped, not downloaded.")},
-    {"the drive is full; files that do not fit wait for another drive", N_(L"The drive is full. Files that do not fit wait for another drive.")},
+    {"the drive has no room for some of the files: they wait for another drive", N_(L"The drive has no room for some of the files. They wait for another drive.")},
     {"nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each drive for its database copies",
      N_(L"Nothing fits on the drive: it has %ls free, and BRODALF keeps %ls free on each drive for its database copies.")},
     {"no starred file fits on the place: it has %s free, and BRODALF's own files there (the next copy of the database) take %s",
@@ -5484,12 +5484,12 @@ static void job_log(void *ctx, const char *message)
     /* "The drive is full" names the drive, as with several drives at once
      * (critique 0.22.0, 6). */
     char named[1200];
-    static const char full_line[] = "the drive is full; files that do not fit wait for another drive";
+    static const char full_line[] = "the drive has no room for some of the files: they wait for another drive";
     static const char nothing_line[] = "nothing fits on the drive: ";
     if (j->log_drive > 0 && (!strcmp(message, full_line) || !strncmp(message, nothing_line, sizeof(nothing_line) - 1))) {
         char label[256] = "";
         if (bd_media_get(g_cat, j->log_drive, 0, media_label_cb, label) == BD_OK && label[0]) {
-            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" is full; files that do not fit wait for another drive", label);
+            if (message[0] == 't') snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", label);
             else snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", label, message + sizeof(nothing_line) - 1);
             message = named;
         }
@@ -6930,14 +6930,14 @@ static DWORD WINAPI worker(LPVOID arg)
             } else if (full > 0) {
                 format_bytes(full_bytes, size, 64);
                 if (met)
-                    say(j, TN(full, L" %ls is full: %lld file (%ls) did not fit. Every file already has the copies you want, so that is "
+                    say(j, TN(full, L" %ls has no room for %lld file (%ls). Every file already has the copies you want, so that is "
                                     L"no problem.",
-                              L" %ls is full: %lld files (%ls) did not fit. Every file already has the copies you want, so that is "
+                              L" %ls has no room for %lld files (%ls). Every file already has the copies you want, so that is "
                               L"no problem."),
                         to, (long long)full, size);
                 else
-                    say(j, TN(full, L" %ls is full: %lld file (%ls) did not fit and waits for another drive.",
-                              L" %ls is full: %lld files (%ls) did not fit and wait for another drive."),
+                    say(j, TN(full, L" %ls has no room for %lld file (%ls), which waits for another drive.",
+                              L" %ls has no room for %lld files (%ls), which wait for another drive."),
                         to, (long long)full, size);
             }
             if (bs.files_bigger_than_drives) {
@@ -16151,7 +16151,7 @@ static void after_backup(job *j)
     if (j->nothing_fit)
         swprintf(full, 700, T(L"%ls is too small: nothing fits on it past the space BRODALF keeps free on each drive."), name);
     else
-        swprintf(full, 700, TN(j->no_room, L"%ls is full: %lld file (%ls) did not fit.", L"%ls is full: %lld files (%ls) did not fit."),
+        swprintf(full, 700, TN(j->no_room, L"%ls has no room for %lld file (%ls).", L"%ls has no room for %lld files (%ls)."),
                  name, (long long)j->no_room, size);
     int64_t waits_short = j->short_after >= 0 && j->short_after < j->no_room ? j->short_after : j->no_room;
     swprintf(waits, 300, TN(waits_short, L" %lld file still short of the copies you want waits for another drive.",

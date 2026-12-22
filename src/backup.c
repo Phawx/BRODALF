@@ -333,7 +333,16 @@ typedef struct {
      * (critique 0.23.0, U225). The first one's name, for when it is one. */
     int64_t revived;
     char *revived_one;
+    char db_err[1024]; /* why the database could not be read or written, when it could not */
 } backup_sql;
+
+/* Keep why the database just failed, before another call to it says
+ * something else. */
+static void note_db_error(backup_sql *sq)
+{
+    bd_fail_db(sq->cat, "the copies could not be recorded in the database");
+    snprintf(sq->db_err, sizeof(sq->db_err), "%s", sq->cat->err);
+}
 
 static sqlite3_stmt *sql_get(backup_sql *sq, int which)
 {
@@ -432,11 +441,70 @@ static char *on_drive(const bd_store *store, const char *plain)
     return store->hide_names ? bd_hide_rel(store->names_key, plain) : bd_strdup(plain);
 }
 
+/* What is at rel on the drive: 0 a file (*st), 1 nothing, 2 something else
+ * (a folder), -1 it cannot be told. A store's stat takes a folder for
+ * nothing, which would make its name look free for a copy. */
+static int at_place(bd_store *store, const char *rel, bd_remote_stat *st)
+{
+    int r = store->ops->stat(store, rel, st);
+    char *local = r == 1 && store->ops->local_path ? store->ops->local_path(store, rel) : NULL;
+    bd_stat_t fs;
+    if (local && bd_stat(local, &fs) == 0) r = 2;
+    free(local);
+    return r;
+}
+
+/* versions_rel_path as on the drive, where every folder above it can be
+ * made: a folder's name that a file has there (the copy "plan.v2" of the
+ * file "plan", when the backup root has a folder "plan.v2" too) gets "-2"
+ * after it, or "-3" and so on. NULL when out of memory or the drive cannot
+ * be read. */
+static char *versions_place(bd_store *store, const char *dest_rel, const char *tag)
+{
+    char *plain = versions_rel_path(store, dest_rel, tag);
+    char *rel = plain ? on_drive(store, plain) : NULL;
+    bd_remote_stat st;
+    char *up = rel ? bd_rel_dirname(rel) : NULL;
+    int there = up ? at_place(store, up, &st) : 1;
+    free(up);
+    if (there == 2 || !rel) {
+        free(plain);
+        return rel;
+    }
+    for (size_t i = strlen(BD_VERSIONS_DIR) + 1; plain && plain[i]; i++) {
+        if (plain[i] != '/') continue;
+        int r = 0;
+        for (int k = 1; k < 1000; k++) {
+            char *head = k == 1 ? bd_sprintf("%.*s", (int)i, plain) : bd_sprintf("%.*s-%d", (int)i, plain, k);
+            char *disk = head ? on_drive(store, head) : NULL;
+            r = disk ? at_place(store, disk, &st) : -1;
+            free(disk);
+            if (r > 0 && k > 1) {
+                char *whole = bd_sprintf("%s%s", head, plain + i);
+                i = strlen(head);
+                free(plain);
+                plain = whole;
+            }
+            free(head);
+            if (r != 0) break;
+        }
+        if (r < 0) {
+            free(plain);
+            plain = NULL;
+        }
+        if (r != 2) break; /* not there: nor is anything in it */
+    }
+    free(rel);
+    rel = plain ? on_drive(store, plain) : NULL;
+    free(plain);
+    return rel;
+}
+
 /* Where a copy goes when its usual place on the drive holds something
  * else (an older version, or a file BRODALF does not know): next to it
  * under .versions, as <dir>/<stem>.v<N><ext>, or .v<N>-2 and so on when
- * that name is taken too. Nothing on a drive is ever overwritten, moved or
- * deleted. dest_rel is the plain path; what comes back is as on the
+ * that name is taken too, by a file or a folder. Nothing on a drive is
+ * ever overwritten, moved or deleted. dest_rel is the plain path; what comes back is as on the
  * drive. NULL when the drive cannot be read. */
 static char *alongside_path(backup_sql *sq, bd_store *store, const char *dest_rel, int64_t version_no)
 {
@@ -444,12 +512,10 @@ static char *alongside_path(backup_sql *sq, bd_store *store, const char *dest_re
         char tag[48];
         if (k == 1) snprintf(tag, sizeof(tag), "v%lld", (long long)version_no);
         else snprintf(tag, sizeof(tag), "v%lld-%d", (long long)version_no, k);
-        char *plain = versions_rel_path(store, dest_rel, tag);
-        char *rel = plain ? on_drive(store, plain) : NULL;
-        free(plain);
+        char *rel = versions_place(store, dest_rel, tag);
         if (!rel) return NULL;
         bd_remote_stat st;
-        int r = store->ops->stat(store, rel, &st);
+        int r = at_place(store, rel, &st);
         if (r == 1 && !path_claimed(sq, store->media_id, rel)) return rel;
         free(rel);
         if (r < 0) return NULL;
@@ -467,12 +533,10 @@ static char *tagged_free_path(backup_sql *sq, bd_store *store, const char *dest_
         char t[48];
         if (k == 1) snprintf(t, sizeof(t), "%s", tag);
         else snprintf(t, sizeof(t), "%s-%d", tag, k);
-        char *plain = versions_rel_path(store, dest_rel, t);
-        char *rel = plain ? on_drive(store, plain) : NULL;
-        free(plain);
+        char *rel = versions_place(store, dest_rel, t);
         if (!rel) return NULL;
         bd_remote_stat st;
-        int r = store->ops->stat(store, rel, &st);
+        int r = at_place(store, rel, &st);
         if (r == 1 && !path_claimed(sq, store->media_id, rel)) return rel;
         free(rel);
         if (r < 0) return NULL;
@@ -733,7 +797,7 @@ static int tracked_by_case(backup_sql *sq, int64_t media_id, const backup_item *
     if ((q = sql_get(sq, SQL_BY_CASE)) != NULL) {
         sqlite3_bind_int64(q, 1, it->node_id);
         sqlite3_bind_int64(q, 2, media_id);
-        while (!found && sqlite3_step(q) == SQLITE_ROW) {
+        while (!found && bd_row(sq->cat, q)) {
             char *key = bd_path_key((const char *)sqlite3_column_text(q, 0));
             found = key && strcmp(key, want) == 0;
             free(key);
@@ -1111,14 +1175,12 @@ static int adopt_alongside(backup_sql *sq, bd_store *store, const uint8_t *key, 
         char tag[48];
         if (k == 1) snprintf(tag, sizeof(tag), "v%lld", (long long)it->version_no);
         else snprintf(tag, sizeof(tag), "v%lld-%d", (long long)it->version_no, k);
-        char *plain = versions_rel_path(store, main_rel, tag);
-        char *rel = plain ? on_drive(store, plain) : NULL;
-        free(plain);
+        char *rel = versions_place(store, main_rel, tag);
         if (!rel) break;
         bd_remote_stat st;
-        int r = store->ops->stat(store, rel, &st);
-        if (r != 0) { free(rel); break; } /* the first free name: nothing was put beyond it */
-        if (!path_claimed(sq, media_id, rel)) {
+        int r = at_place(store, rel, &st);
+        if (r == 1 || r < 0) { free(rel); break; } /* the first free name: nothing was put beyond it */
+        if (r == 0 && !path_claimed(sq, media_id, rel)) {
             int read_back = 0;
             if (drive_file_is(store, rel, key, it->hash, &read_back)) {
                 const char *shown = store->hide_names ? it->orig : rel;
@@ -1365,6 +1427,30 @@ static int missing_copy_back(backup_sql *sq, bd_store *store, const backup_item 
     return back;
 }
 
+/* Does the drive ignore letter case in names (Windows, FAT, exFAT)? Asked
+ * once: its BRODALF folder is there under another case too, or not. */
+static int ignores_case(bd_store *store)
+{
+    if (!store->case_known) {
+        char *dir = store->ops->local_path ? store->ops->local_path(store, "") : NULL, *other = bd_strdup(dir ? dir : "");
+        for (char *p = other; p && *p; p++)
+            *p = (char)(islower((unsigned char)*p) ? toupper((unsigned char)*p) : tolower((unsigned char)*p));
+        /* From the end up, the longest part that names no more than
+         * BRODALF's own folders: the folders above may be on another disk. */
+        size_t keep = 0;
+        if (dir && other) {
+            int slashes = 0;
+            for (keep = strlen(dir); keep > 0; keep--)
+                if ((dir[keep - 1] == '/' || dir[keep - 1] == '\\') && keep < strlen(dir) && ++slashes == 2) break;
+            memcpy(other, dir, keep);
+        }
+        store->case_known = dir && other && keep && bd_same_file(dir, other) == 1 ? 1 : 2;
+        free(dir);
+        free(other);
+    }
+    return store->case_known == 1;
+}
+
 /* Work out where the copy goes on this drive and open its temp file
  * (<dest>.brodalf-tmp) for writing. 1 if *p is ready to be written; 0 if
  * the file is done with on this drive (failed, or already there: then kept
@@ -1549,7 +1635,11 @@ static int dest_prepare(backup_sql *sq, bd_store *store, const uint8_t *key, bac
                     aside ? ": " : "", aside ? store->err : "");
         }
         free(aside);
-    } else if (!row_copy && !blocked && !tracked_by_case(sq, media_id, it, main_disk)) {
+    } else if (!row_copy && !blocked && !tracked_by_case(sq, media_id, it, main_disk) &&
+               !(ignores_case(store) && path_claimed(sq, media_id, main_disk))) {
+        /* (Not the copy of another file of the backup root whose name
+         * differs only in letter case, on a drive that ignores it: that
+         * one stays, and this one goes alongside.) */
         /* A file the catalog does not know, probably written by a backup
          * whose catalog was never saved. If it is exactly this version, it
          * is adopted instead of copying; if it is an earlier version of
@@ -1824,6 +1914,7 @@ static void backup_record(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
     if (store->ops->stat(store, p->dest_rel, &new_st) != 0 ||
         record_copy(sq, it->version_id, store->media_id, p->dest_rel, &new_st, p->sealed, 0) != 0) {
         stats->files_failed++;
+        note_db_error(sq);
         bd_logf(log, log_ctx, "copied %s but could not record it: %s", shown, sqlite3_errmsg(sq->cat->db));
         return;
     }
@@ -1852,11 +1943,24 @@ static int say_failure(backup_sql *sq, bd_store *store, group_fails *gf)
     return !gf->gone;
 }
 
+/* Something is at the copy's name on the drive by now: a name of its own
+ * alongside, under .versions. 0, or -1 when there is none. */
+static int dest_alongside(backup_sql *sq, bd_store *store, pending_copy *p)
+{
+    char *main_rel = main_rel_path(store, p->it, p->sealed);
+    char *other = main_rel ? alongside_path(sq, store, main_rel, p->it->version_no) : NULL;
+    free(main_rel);
+    if (!other) return -1;
+    free(p->dest_rel);
+    p->dest_rel = other;
+    p->alongside = 1;
+    return 0;
+}
+
 static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_backup_stats *stats, bd_log_fn log,
                           void *log_ctx, group_fails *gf)
 {
-    const char *dest_rel = p->dest_rel, *tmp_rel = p->tmp_rel;
-    const char *shown = store->hide_names ? p->orig : dest_rel; /* hidden names mean nothing to the user */
+    const char *tmp_rel = p->tmp_rel;
     bd_remote_stat new_st;
     if (p->failed) {
         stats->files_failed++;
@@ -1874,14 +1978,17 @@ static void backup_finish(backup_sql *sq, bd_store *store, pending_copy *p, bd_b
         store->ops->remove(store, tmp_rel);
         return;
     }
-    /* Never over anything: if a file appeared at that name meanwhile, the
-     * copy waits for the next backup. */
-    int mv = store->ops->move(store, tmp_rel, dest_rel, 0);
+    /* Never over anything: if something is at that name by now, the copy
+     * goes alongside. */
+    int mv = store->ops->move(store, tmp_rel, p->dest_rel, 0);
+    for (int round = 0; mv == 1 && round < 200 && dest_alongside(sq, store, p) == 0; round++)
+        mv = store->ops->move(store, tmp_rel, p->dest_rel, 0);
+    const char *shown = store->hide_names ? p->orig : p->dest_rel; /* hidden names mean nothing to the user */
     if (mv != 0) {
         stats->files_failed++;
         if (mv != 1 && !say_failure(sq, store, gf)) {
             /* the drive is gone: said once */
-        } else if (mv == 1) bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
+        } else if (mv == 1) bd_logf(log, log_ctx, "something else is at %s on the drive, and no free name was found beside it; it is left alone", shown);
         else if (mv == -2)
             bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
         else bd_logf(log, log_ctx, "cannot finish writing %s: %s", shown, store->err);
@@ -1915,17 +2022,48 @@ static void sync_group(backup_sql *sq, bd_store *store, pending_copy *group, siz
         to[i] = group[i].dest_rel;
     }
     if (store->ops->settle && store->ops->settle(store, from, to, n, res, why) == 0) {
+        /* Something is at the name of one by now: a copy of this group or
+         * the one before whose name differs only in letter case, on a drive
+         * that ignores it, or a file put there meanwhile. The first keeps
+         * the name, and the others go alongside, in the same backup: once
+         * the names given are recorded, those left are given one of their
+         * own, as often as it takes. */
+        for (int round = 0; round < 200; round++) {
+            size_t left[BATCH], k = 0;
+            for (size_t i = 0; i < n; i++) {
+                if (res[i] == 1) left[k++] = i;
+                else if (res[i] == 0) {
+                    backup_record(sq, store, &group[i], stats, log, log_ctx);
+                    res[i] = 9; /* done */
+                }
+            }
+            size_t m = 0;
+            for (size_t j = 0; j < k; j++) {
+                pending_copy *p = &group[left[j]];
+                if (dest_alongside(sq, store, p) != 0) continue;
+                from[m] = p->tmp_rel;
+                to[m] = p->dest_rel;
+                left[m++] = left[j];
+            }
+            if (!m) break;
+            int r2[BATCH], w2[BATCH];
+            if (store->ops->settle(store, from, to, m, r2, w2) != 0) break;
+            for (size_t j = 0; j < m; j++) {
+                res[left[j]] = r2[j];
+                why[left[j]] = w2[j];
+            }
+        }
         for (size_t i = 0; i < n; i++) {
             pending_copy *p = &group[i];
             const char *shown = store->hide_names ? p->orig : p->dest_rel;
             if (res[i] == 0) {
                 backup_record(sq, store, p, stats, log, log_ctx);
-            } else {
+            } else if (res[i] != 9) {
                 stats->files_failed++;
                 if (res[i] != 1 && !say_failure(sq, store, &gf)) {
                     /* the drive is gone: said once */
                 } else if (res[i] == 1)
-                    bd_logf(log, log_ctx, "a file appeared at %s while copying; left alone, back up again", shown);
+                    bd_logf(log, log_ctx, "something else is at %s on the drive, and no free name was found beside it; it is left alone", shown);
                 else if (res[i] == -2)
                     bd_logf(log, log_ctx, "the drive did not confirm that %s was written; it is not counted as backed up", shown);
                 else {
@@ -2031,6 +2169,7 @@ const char *bd_root_out_text(bd_root_out_why why)
 static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *table, bd_root_left_out_fn fn, void *ctx,
                               bd_log_fn log, void *log_ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q, *ins = NULL;
     if (table) {
         char *sql = bd_sprintf("DELETE FROM temp.%s", table);
@@ -2055,7 +2194,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
     sqlite3_bind_int64(q, 1, source_id);
     int64_t count = 0;
     int stop = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_root_left_out r;
         memset(&r, 0, sizeof(r));
         r.source_id = sqlite3_column_int64(q, 0);
@@ -2102,7 +2241,7 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
     }
     sqlite3_finalize(q);
     sqlite3_finalize(ins);
-    return count;
+    return cat->reads_failed == reads ? count : -1;
 }
 
 int64_t bd_roots_left_out_fill(bd_catalog *cat)
@@ -2207,6 +2346,34 @@ static int catalog_copy_why(bd_catalog *cat, backup_dest *d)
     return e;
 }
 
+/* A backup as it was before a batch, for a batch that could not be
+ * recorded. */
+typedef struct {
+    bd_backup_stats stats[MAX_DESTS];
+    int64_t budget[MAX_DESTS];
+    int64_t last_id;
+    int64_t lost_at; /* last_id of the batch gone through again already */
+    int64_t files_read, prog_bytes, ahead_files, ahead_bytes;
+} batch_before;
+
+/* Wait for the database to take writes again (the disk its working copy is
+ * on was full), up to half a minute: 1 once it does, 0 not, or the job was
+ * stopped. */
+int bd_test_db_wait_ms = 30000;
+
+static int db_takes_writes(bd_catalog *cat)
+{
+    for (int64_t until = bd_now_ms() + bd_test_db_wait_ms;;) {
+        /* As much as a batch writes, and taken back. */
+        int ok = bd_exec(cat, "CREATE TABLE IF NOT EXISTS room_probe(x)") == 0 &&
+                 bd_exec(cat, "INSERT INTO room_probe VALUES(zeroblob(1000000))") == 0;
+        ok = bd_exec(cat, "DROP TABLE IF EXISTS room_probe") == 0 && ok;
+        if (ok) return 1;
+        if (bd_cancelled(cat) || bd_now_ms() >= until) return 0;
+        bd_sleep_ms(200);
+    }
+}
+
 /* temp_waiting for a drive: the copies in its group not yet flushed. */
 static int dest_temp_waiting(const void *ctx, const char *path)
 {
@@ -2247,7 +2414,7 @@ static void make_empty_folders(bd_catalog *cat, bd_store *store, int64_t source_
     if (sqlite3_prepare_v2(cat->db, EMPTY_FOLDERS_SQL, -1, &q, NULL) != SQLITE_OK) return;
     sqlite3_bind_int64(q, 1, source_id);
     int failed = 0;
-    while (sqlite3_step(q) == SQLITE_ROW && !bd_cancelled(cat)) {
+    while (bd_row(cat, q) && !bd_cancelled(cat)) {
         const char *name = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
         if (!name || !rel || !bd_stored_path_safe(rel) || !bd_stored_name_safe(name)) continue;
         char *plain = bd_sprintf("%s/%s", name, rel);
@@ -2622,7 +2789,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                                " AND " BD_SQL_MARKED("encrypt_paths", "n") " GROUP BY d.media_id",
                                -1, &q, NULL) == SQLITE_OK) {
             sqlite3_bind_int64(q, 1, source_id);
-            while (sqlite3_step(q) == SQLITE_ROW)
+            while (bd_row(cat, q))
                 for (int i = 0; i < n; i++)
                     if (dests[i].media_id == sqlite3_column_int64(q, 0)) stats[i].files_need_passphrase = sqlite3_column_int64(q, 1);
             sqlite3_finalize(q);
@@ -2739,7 +2906,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         return r;
     }
     free(item_sql);
-    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL};
+    backup_sql sql = {cat, {0}, 0, NULL, 0, NULL, 0, 0, NULL, ""};
 
     /* Totals for the progress bar: each file is read once, whatever the
      * number of drives. */
@@ -2787,12 +2954,17 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     int full_said[MAX_DESTS] = {0}, limit_said[MAX_DESTS] = {0};
     int64_t biggest = bd_biggest_drive(cat); /* a file over it fits no drive you have */
     /* A drive that goes is left out; the others get everything. */
-    while (!cancelled && left > 0) {
+    batch_before before = {{{0}}, {0}, 0, -1, 0, 0, 0, 0};
+    unsigned asked[BATCH]; /* the drives each file of the batch was wanted on (bits) */
+    int unrecorded = 0;    /* the database could not be read or written: the backup stops */
+    while (!cancelled && !unrecorded && left > 0) {
         size_t ni = 0;
+        int64_t batch_from = last_id;
+        int rc;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, source_id);
         sqlite3_bind_int64(q, 2, last_id);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while ((rc = sqlite3_step(q)) == SQLITE_ROW) {
             last_id = sqlite3_column_int64(q, 0);
             backup_item *it = &items[ni++];
             memset(it, 0, sizeof(*it));
@@ -2811,8 +2983,28 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             it->efs = sqlite3_column_int(q, 12);
             it->data_bytes = sqlite3_column_int64(q, 13);
         }
+        if (rc != SQLITE_DONE) {
+            /* Not the end of what to copy. */
+            note_db_error(&sql);
+            unrecorded = 1;
+            bd_logf(log, log_ctx, "the backup stops: %s", sql.db_err);
+        }
         sqlite3_reset(q);
-        if (ni == 0) break;
+        if (ni == 0 || unrecorded) {
+            free_items(items, ni);
+            break;
+        }
+        /* As it was before the batch, for one that could not be recorded. */
+        for (int k = 0; k < n; k++) {
+            before.stats[k] = stats[k];
+            before.budget[k] = dests[k].budget;
+        }
+        before.last_id = batch_from;
+        before.files_read = files_read;
+        before.prog_bytes = cat->prog_bytes;
+        before.ahead_files = ahead_files;
+        before.ahead_bytes = ahead_bytes;
+        memset(asked, 0, sizeof(asked));
         /* One catalog transaction per batch; each drive's copies are synced
          * in groups (at most SYNC_BYTES of data) before they are renamed and
          * recorded. */
@@ -2821,6 +3013,9 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
         for (size_t i = 0; i < ni; i++) {
             /* Stopping: what is written so far is still finished below. */
             if (bd_cancelled(cat)) { cancelled = 1; break; }
+            /* The transaction ended by itself (record_copy failed, the disk
+             * full): dealt with below. */
+            if (in_txn && sqlite3_get_autocommit(cat->db)) break;
             backup_item *it = &items[i];
             if (!it->rel || !it->source_path || !it->source_name || !it->hash) {
                 for (int k = 0; k < n; k++) stats[k].files_failed++;
@@ -2853,7 +3048,11 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                     if (sqlite3_step(have) == SQLITE_ROW) want[k] = 0;
                     sqlite3_reset(have);
                 }
-                if (want[k]) { nw++; stats[k].files_considered++; }
+                if (want[k]) {
+                    nw++;
+                    stats[k].files_considered++;
+                    asked[i] |= 1u << k;
+                }
             }
             if (!nw) {
                 bd_progress_skip(cat, it->version_size);
@@ -3004,8 +3203,8 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
                             else
                                 bd_logf(log, log_ctx, "nothing fits on the drive: it has %s free, and BRODALF keeps %s free on each "
                                         "drive for its database copies", fr, kp);
-                        } else if (n > 1) bd_logf(log, log_ctx, "\"%s\" is full; files that do not fit wait for another drive", d->label);
-                        else bd_logf(log, log_ctx, "the drive is full; files that do not fit wait for another drive");
+                        } else if (n > 1) bd_logf(log, log_ctx, "\"%s\" has no room for some of the files: they wait for another drive", d->label);
+                        else bd_logf(log, log_ctx, "the drive has no room for some of the files: they wait for another drive");
                     }
                     stats[k].files_no_room++;
                     stats[k].bytes_no_room += it->version_size;
@@ -3077,9 +3276,41 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
             if (dests[k].gone) gone = 1;
         }
         if (gone) left = dests_left(cat, dests, n);
-        if (in_txn && bd_exec(cat, "COMMIT") != 0) {
-            bd_logf(log, log_ctx, "cannot record the copies: %s", sqlite3_errmsg(cat->db));
-            bd_exec(cat, "ROLLBACK");
+        /* SQLite takes a failed COMMIT back whole, and some failures before
+         * it (a full disk) end the transaction too. */
+        int lost = in_txn && sqlite3_get_autocommit(cat->db);
+        if (in_txn && !lost && bd_exec(cat, "COMMIT") != 0) {
+            note_db_error(&sql);
+            if (!sqlite3_get_autocommit(cat->db)) bd_exec(cat, "ROLLBACK");
+            lost = 1;
+        }
+        if (lost) {
+            /* The batch is not recorded, so not one of its files counts,
+             * but those recorded after the transaction ended. The copies
+             * are on the drives. When the database can be written again (the
+             * disk that was full has room), the batch is gone through once
+             * more, and finds them there; else the backup stops. */
+            for (int k = 0; k < n; k++) {
+                stats[k] = before.stats[k];
+                dests[k].budget = before.budget[k];
+                for (size_t i = 0; i < ni; i++) {
+                    if (!(asked[i] & (1u << k)) || !has_good_copy(cat, items[i].version_id, dests[k].media_id)) continue;
+                    stats[k].files_considered++;
+                    stats[k].files_copied++;
+                    stats[k].bytes_copied += items[i].version_size;
+                }
+            }
+            if (before.lost_at == before.last_id || !db_takes_writes(cat)) {
+                unrecorded = 1;
+                bd_logf(log, log_ctx, "the backup stops: %s", sql.db_err);
+            } else {
+                before.lost_at = before.last_id;
+                last_id = before.last_id;
+                files_read = before.files_read;
+                cat->prog_bytes = before.prog_bytes;
+                ahead_files = before.ahead_files;
+                ahead_bytes = before.ahead_bytes;
+            }
         }
         free_items(items, ni);
         /* The room left, read again: the file system's own count, which
@@ -3096,7 +3327,7 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
          * it copied. The catalog's copy on the drive is still made at the
          * end only, so a drive does not fill with revisions. */
         int64_t every = bd_test_save_every_ms > 0 ? bd_test_save_every_ms : SAVE_EVERY_MS;
-        if (!cancelled && bd_now_ms() - last_save_ms >= every) {
+        if (!cancelled && !unrecorded && bd_now_ms() - last_save_ms >= every) {
             int64_t copied = 0;
             for (int k = 0; k < n; k++) {
                 note_job_progress(cat, dests[k].job, &stats[k]);
@@ -3150,13 +3381,13 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     bd_progress_end(cat);
     for (int k = 0; k < n; k++)
         bd_job_finish(cat, dests[k].job,
-                      dests[k].gone ? "failed" : cancelled ? "stopped" : stats[k].files_failed ? "partial" : "done",
+                      dests[k].gone || unrecorded ? "failed" : cancelled ? "stopped" : stats[k].files_failed ? "partial" : "done",
                       stats[k].files_copied, stats[k].files_failed, stats[k].bytes_copied);
     /* It may have read what the scans could not: counted as it is now. */
     if (stats[0].files_unread) note_unread(cat, stats, n);
     /* The drives it went through to: the deletions found before it began
      * no longer count toward a mass change there (BD_SQL_THROUGH). */
-    for (int k = 0; k < n && !source_id && !cancelled; k++) {
+    for (int k = 0; k < n && !source_id && !cancelled && !unrecorded; k++) {
         sqlite3_stmt *u;
         if (dests[k].gone || (stats[k].files_failed && !stats[k].files_copied)) continue;
         if (sqlite3_prepare_v2(cat->db, "UPDATE media SET through_ms=MAX(COALESCE(through_ms,0),?2) WHERE id=?1", -1, &u, NULL) != SQLITE_OK) continue;
@@ -3276,6 +3507,10 @@ bd_status bd_backup_many(bd_catalog *cat, const int64_t *media_ids, int n, int64
     }
     roots_gone_free(&gone_roots);
     free(dests);
+    if (unrecorded)
+        return bd_fail(cat, BD_ERR_DB, "%s. The backup stopped. Back up again once that is put right: the files"
+                                       " copied already are found on the drive, not copied again",
+                       sql.db_err);
     if (cancelled) return bd_fail_cancelled(cat);
     return BD_OK;
 }
@@ -3839,6 +4074,7 @@ bd_status bd_backup_wont_fit(bd_catalog *cat, int64_t media_id, const bd_backup_
 static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, const bd_backup_preview_info *pv,
                           bd_backup_fit_info *out, bd_wont_fit_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     memset(out, 0, sizeof(*out));
     if (!pv || pv->files_to_copy <= 0) return BD_OK;
     if (roots_left_out(cat, 0, "pv_out", NULL, NULL, NULL, NULL) < 0) return bd_fail_db(cat, "list the backup roots left out");
@@ -3920,7 +4156,7 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     sqlite3_bind_int64(q, 11, short_of);
     /* As the backup goes: a file that would eat into the space kept free
      * waits, and smaller ones after it are still copied. */
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         int64_t need = sqlite3_column_int64(q, 0), size = sqlite3_column_int64(q, 3);
         int big = sqlite3_column_int(q, 1), is_short = sqlite3_column_int(q, 2);
         if (need < 0) need = 0;
@@ -3943,11 +4179,12 @@ static bd_status fit_walk(bd_catalog *cat, int64_t media_id, int64_t short_of, c
     }
     sqlite3_finalize(q);
     folders_end(&folders);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            HELD_CTE " SELECT n.id, s.name, n.rel_path, hv.version_no, COALESCE(cv.version_no, hv.version_no),"
@@ -3962,7 +4199,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list changed files");
     sqlite3_bind_int64(q, 1, media_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_changed_info c;
         memset(&c, 0, sizeof(c));
         c.node_id = sqlite3_column_int64(q, 0);
@@ -3982,7 +4219,7 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
         if (fn(ctx, &c) != 0) break;
     }
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 int64_t bd_mass_change_since(bd_catalog *cat, int64_t media_id)
@@ -4034,6 +4271,7 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
 
 int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, COALESCE(u.size,0), n.current_version_id IS NOT NULL,"
@@ -4053,7 +4291,7 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
     sqlite3_bind_int(q, 3, BD_UNREAD_NOT_YET);
     int64_t count = 0;
     int stop = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         count++;
         if (!fn || stop) continue;
         bd_pending_info info;
@@ -4069,11 +4307,12 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
         if (fn(ctx, &info)) stop = 1;
     }
     sqlite3_finalize(q);
-    return count;
+    return cat->reads_failed == reads ? count : -1;
 }
 
 int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT f.source_id, s.name, f.rel_path, f.found_ms FROM unread_folders f JOIN sources s ON s.id=f.source_id"
@@ -4083,7 +4322,7 @@ int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_f
     sqlite3_bind_int64(q, 1, source_id);
     int64_t count = 0;
     int stop = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         count++;
         if (!fn || stop) continue;
         bd_folder_unread f = {sqlite3_column_int64(q, 0), (const char *)sqlite3_column_text(q, 1),
@@ -4091,7 +4330,7 @@ int64_t bd_folders_unread(bd_catalog *cat, int64_t source_id, bd_folder_unread_f
         if (fn(ctx, &f)) stop = 1;
     }
     sqlite3_finalize(q);
-    return count;
+    return cat->reads_failed == reads ? count : -1;
 }
 
 static int unseen_file(void *ctx, const bd_pending_info *p)
@@ -4132,6 +4371,7 @@ bd_status bd_unseen_get(bd_catalog *cat, int64_t source_id, bd_unseen *out)
 
 bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pending_fn fn, void *ctx, int64_t *total)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (limit <= 0) limit = 5000;
     bd_target target;
     if (bd_target_get(cat, &target) != BD_OK) return BD_ERR_DB;
@@ -4171,7 +4411,7 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
             sqlite3_finalize(q);
             continue;
         }
-        while (fn && sqlite3_step(q) == SQLITE_ROW) {
+        while (fn && bd_row(cat, q)) {
             bd_pending_info p;
             memset(&p, 0, sizeof(p));
             p.node_id = sqlite3_column_int64(q, 0);
@@ -4191,7 +4431,7 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
         }
         sqlite3_finalize(q);
     }
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 bd_status bd_restore(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
@@ -4245,7 +4485,7 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     sqlite3_bind_int64(q, 1, node_id);
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const char *p = (const char *)sqlite3_column_text(q, 0), *label = (const char *)sqlite3_column_text(q, 1);
         if (!found++) snprintf(path, path_len, "%s", p ? p : "");
         else if (!p || strcmp(p, path) != 0) break; /* one such file is enough to name */
@@ -4639,6 +4879,8 @@ static char *checked_place(int flat, const char *dest_root)
     return bd_sprintf("%d|%s", flat, dest_root ? dest_root : "");
 }
 
+static int path_up(char *p);
+
 typedef struct {
     int64_t version_id, size, mtime, btime;
     const char *hash, *source_name, *rel;
@@ -4649,6 +4891,7 @@ typedef struct {
     int older, newer_had_copies;
     const char *when;            /* when that older version was seen, or NULL */
     int64_t version_no;          /* restore-version: the version asked for (named when none has a copy), else 0 */
+    int64_t attrs;               /* its marks or permissions (bd_stat_t.attrs), set once it has its name */
 } restore_file_item;
 
 /* A file written and checked under its temp name, waiting for the flush
@@ -4658,6 +4901,7 @@ typedef struct {
     char *hash, *source_name, *rel, *when, *label;
     int64_t version_id, node_id, size, mtime, bytes;
     int beside, older, newer_had_copies;
+    int64_t attrs;
 } restore_pending;
 
 typedef struct {
@@ -4701,7 +4945,65 @@ typedef struct {
     restore_there *there;      /* found already there, waiting for their group's flush */
     size_t nthere, capthere;
     char *link_said;           /* the last link named by restore_link_in_way */
+    char dest_volume[1024];    /* the volume the files go to (bd_drive_volume_key), "" not known */
+    int dest_gone;             /* the disk they go to went away: the restore stopped */
+    int64_t no_copy;           /* files no drive holds a good copy of, the first NO_COPY_NAMED of them named */
+    int dest_made;             /* its folder was made by this restore */
+    char **made;               /* the folders made, for their marks at the end (restore_folder_attrs) */
+    size_t nmade, capmade;
 } restore_run;
+
+/* Has the disk the files go to gone away (unplugged; another is in its
+ * place)? Then nothing more is written: every file after would fail for no
+ * reason the system gives, or land on the disk under its mount point. */
+static int restore_dest_gone(restore_run *r)
+{
+    char now[sizeof(r->dest_volume)];
+    bd_stat_t st;
+    if (r->dest_gone || !r->dest_root[0]) return r->dest_gone;
+    int there = bd_stat(r->dest_root, &st) == 0 && st.is_dir;
+    if (!there) r->dest_gone = 1;
+    else if (r->dest_volume[0] && bd_drive_volume_key(r->dest_root, now, sizeof(now)) == 0 && strcmp(now, r->dest_volume) != 0)
+        r->dest_gone = 1;
+    return r->dest_gone;
+}
+
+/* bd_mkdirs for a folder where the files go, the folders it makes kept in
+ * r->made. */
+static int restore_mkdirs(restore_run *r, const char *dir)
+{
+    bd_stat_t st;
+    size_t from = r->nmade;
+    if (bd_stat(dir, &st) == 0 && st.is_dir) return 0;
+    /* Not the folder they all go in, which is there from the start: gone
+     * with its disk, it would be made again under the mount point. */
+    if (restore_dest_gone(r)) return -1;
+    /* Those that are not there, from it up. */
+    char *p = bd_strdup(dir);
+    while (p && *p && strlen(p) > strlen(r->dest_root) && bd_stat(p, &st) != 0) {
+        if (r->nmade == r->capmade) {
+            size_t cap = r->capmade ? r->capmade * 2 : 64;
+            char **v = realloc(r->made, cap * sizeof(*v));
+            if (!v) break;
+            r->made = v;
+            r->capmade = cap;
+        }
+        if (!(r->made[r->nmade] = bd_strdup(p))) break;
+        r->nmade++;
+        if (!path_up(p)) break;
+    }
+    free(p);
+    errno = 0;
+    int rc = bd_mkdirs(dir), e = errno;
+    while (rc != 0 && r->nmade > from) free(r->made[--r->nmade]);
+    errno = e;
+    return rc;
+}
+
+static int cmp_text(const void *a, const void *b)
+{
+    return strcmp(*(char *const *)a, *(char *const *)b);
+}
 
 /* The first folder on the way from root to path (below root, not path
  * itself) that is a link or a junction to somewhere else, in a new string;
@@ -4833,7 +5135,8 @@ static int path_up(char *p)
 /* path, or the nearest folder above it that is there; NULL if none is. */
 static char *nearest_folder(const char *path)
 {
-    char *p = path && *path ? bd_strdup(path) : NULL;
+    /* As a full path: a name alone ("out") is in the current folder. */
+    char *p = path && *path ? bd_full_path(path) : NULL;
     for (int tries = 0; p && tries < 256; tries++) {
         bd_stat_t st;
         if (bd_stat(p, &st) == 0 && st.is_dir) return p;
@@ -4919,6 +5222,9 @@ static const char *dest_error_text(int e, char *buf, size_t cap)
     case EROFS: return "the disk is read-only";
     case EACCES:
     case EPERM: return "no permission to write there, or the disk is write-protected";
+    case EINVAL: return "the system does not take that name";
+    case ENOTDIR:
+    case EEXIST: return "a file is where a folder must go";
     case EFBIG: return "the file is too big for that disk's file system";
     case ENAMETOOLONG: return "the path there is too long";
     case EIO: return "the disk gave an error";
@@ -5051,6 +5357,9 @@ static void restore_count(restore_run *r, const restore_pending *p, bd_restore_s
 {
     stats->files_restored++;
     stats->bytes_restored += p->bytes;
+    /* Read-only, hidden, executable as the file was: last, as a read-only
+     * file cannot be flushed by its name. */
+    if (p->attrs) bd_set_attrs(p->target, p->attrs);
     if (p->beside) {
         stats->files_beside++;
         bd_logf(log, log_ctx, "another file is already at %s, so it was restored beside it as %s", p->dest, p->target);
@@ -5266,6 +5575,7 @@ static void restore_found_there(restore_run *r, const restore_file_item *it, con
  * says why): the restore stops. */
 static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
+    if ((r->nthere || r->npending) && restore_dest_gone(r)) return 3; /* restore_run_end lets go of them */
     there_settle(r, stats, log, log_ctx);
     size_t n = r->npending;
     if (!n) return 0;
@@ -5319,10 +5629,12 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
                 r->stop_errno = w2 ? w2 : w;
                 result = 3;
             }
+        } else if (rc == -2 && restore_dest_gone(r)) {
+            result = 3; /* said once, for all that is left */
         } else if (rc == -2) {
             stats->files_failed++;
             stats->files_cannot_write++;
-            char buf[64];
+            char buf[96];
             bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", p->target, dest_error_text(w, buf, sizeof(buf)));
             int w2 = 0;
             if (r->grouped && disk_full(w)) {
@@ -5370,6 +5682,15 @@ typedef struct {
  * restore stops. */
 static sqlite3_stmt *same_contents_stmt(bd_catalog *cat, restore_run *r);
 
+/* A file no drive holds a good copy of: named, the first NO_COPY_NAMED. */
+#define NO_COPY_NAMED 20
+static void restore_say_no_copy(restore_run *r, const char *target, int was, bd_log_fn log, void *log_ctx)
+{
+    if (++r->no_copy > NO_COPY_NAMED) return; /* counted at the end */
+    bd_logf(log, log_ctx, was ? "%s: every copy of it was found damaged or missing, so it was not restored"
+                              : "%s was never backed up, so it was not restored", target);
+}
+
 /* No drive holds a good copy of the file's version, plugged in or not (nor
  * of any version of it, for a file restored as a whole): counted as never
  * backed up, or backed up once with no good copy left (U71), and 1. Looked
@@ -5403,6 +5724,8 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
         bd_logf(log, log_ctx, was ? "%s: v%lld has no good copy left on any drive, so it cannot be restored"
                                   : "%s: v%lld was never backed up to any drive, so it cannot be restored",
                 target, (long long)it->version_no);
+    else
+        restore_say_no_copy(r, target, was, log, log_ctx);
     return 1;
 }
 
@@ -5410,19 +5733,9 @@ static int restore_none_anywhere(bd_catalog *cat, restore_run *r, const restore_
 static int64_t free_at(const char *path)
 {
     if (bd_test_free_bytes >= 0) return bd_test_free_bytes;
-    char *p = path ? bd_strdup(path) : NULL;
+    char *p = nearest_folder(path);
     int64_t total = 0, freeb = -1;
-    for (int tries = 0; p && *p && tries < 256; tries++) {
-        if (bd_disk_space(p, &total, &freeb) == 0) break;
-        freeb = -1;
-        size_t n = strlen(p);
-        while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\') && !(n == 3 && p[1] == ':')) p[--n] = '\0';
-        char *x = strrchr(p, '/'), *y = strrchr(p, '\\');
-        char *cut = !x ? y : !y ? x : x > y ? x : y;
-        if (!cut || cut[1] == '\0') break; /* the top, and it cannot be read */
-        if (cut == p || (cut == p + 2 && p[1] == ':')) cut[1] = '\0'; /* keep "/" or "C:\\" */
-        else *cut = '\0';
-    }
+    if (!p || bd_disk_space(p, &total, &freeb) != 0) freeb = -1;
     free(p);
     return freeb;
 }
@@ -5441,12 +5754,13 @@ static void note_no_room(bd_catalog *cat, const char *target)
 
 bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const char *path), void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db, "SELECT dest FROM temp.restore_no_room ORDER BY id", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "list the files that did not fit");
-    while (sqlite3_step(q) == SQLITE_ROW && fn(ctx, (const char *)sqlite3_column_text(q, 0)) == 0) {}
+    while (bd_row(cat, q) && fn(ctx, (const char *)sqlite3_column_text(q, 0)) == 0) {}
     sqlite3_finalize(q);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* A file the disk where the files go has no room for: named (the first
@@ -5462,6 +5776,38 @@ static void restore_no_room(bd_catalog *cat, restore_run *r, const char *target,
     }
     bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
     note_no_room(cat, target);
+}
+
+/* The copies on the drives plugged in of other versions with the contents
+ * of it, added after those there are; *from: where the first was backed up
+ * from. */
+static void restore_same_copies(bd_catalog *cat, restore_run *r, const restore_file_item *it, restore_copy **copies, size_t *n,
+                                size_t *cap, int *nomem, char **from)
+{
+    sqlite3_stmt *same = it->hash ? same_contents_stmt(cat, r) : NULL;
+    if (!same) return;
+    sqlite3_reset(same);
+    sqlite3_bind_text(same, 1, it->hash, -1, SQLITE_STATIC);
+    sqlite3_bind_int64(same, 2, it->size);
+    sqlite3_bind_int64(same, 3, it->version_id);
+    while (bd_row(cat, same)) {
+        if (*n == *cap) {
+            size_t ncap = *cap ? *cap * 2 : 4;
+            restore_copy *v = realloc(*copies, ncap * sizeof(*v));
+            if (!v) { *nomem = 1; break; }
+            *copies = v;
+            *cap = ncap;
+        }
+        restore_copy *c = &(*copies)[(*n)++];
+        c->rel = bd_strdup((const char *)sqlite3_column_text(same, 0));
+        c->media_id = sqlite3_column_int64(same, 1);
+        c->sealed = sqlite3_column_int(same, 2);
+        c->label = bd_strdup((const char *)sqlite3_column_text(same, 3));
+        c->copy_id = sqlite3_column_int64(same, 4);
+        if (!c->rel || !c->label) *nomem = 1;
+        if (!*from && sqlite3_column_text(same, 5)) *from = bd_strdup((const char *)sqlite3_column_text(same, 5));
+    }
+    sqlite3_reset(same);
 }
 
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
@@ -5556,7 +5902,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     int nomem = 0;
     sqlite3_reset(r->find);
     sqlite3_bind_int64(r->find, 1, it->version_id);
-    while (sqlite3_step(r->find) == SQLITE_ROW) {
+    while (bd_row(cat, r->find)) {
         if (nc == cap) {
             size_t ncap = cap ? cap * 2 : 4;
             restore_copy *v = realloc(copies, ncap * sizeof(*v));
@@ -5574,37 +5920,14 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     }
     sqlite3_reset(r->find);
     /* No copy of its own plugged in: the same contents backed up from
-     * another file (U71). */
-    sqlite3_stmt *same = nc == 0 && !nomem && it->hash ? same_contents_stmt(cat, r) : NULL;
-    if (same) {
-        char *from = NULL;
-        sqlite3_reset(same);
-        sqlite3_bind_text(same, 1, it->hash, -1, SQLITE_STATIC);
-        sqlite3_bind_int64(same, 2, it->size);
-        sqlite3_bind_int64(same, 3, it->version_id);
-        while (sqlite3_step(same) == SQLITE_ROW) {
-            if (nc == cap) {
-                size_t ncap = cap ? cap * 2 : 4;
-                restore_copy *v = realloc(copies, ncap * sizeof(*v));
-                if (!v) { nomem = 1; break; }
-                copies = v;
-                cap = ncap;
-            }
-            restore_copy *c = &copies[nc++];
-            c->rel = bd_strdup((const char *)sqlite3_column_text(same, 0));
-            c->media_id = sqlite3_column_int64(same, 1);
-            c->sealed = sqlite3_column_int(same, 2);
-            c->label = bd_strdup((const char *)sqlite3_column_text(same, 3));
-            c->copy_id = sqlite3_column_int64(same, 4);
-            if (!c->rel || !c->label) nomem = 1;
-            if (!from && sqlite3_column_text(same, 5)) from = bd_strdup((const char *)sqlite3_column_text(same, 5));
-        }
-        sqlite3_reset(same);
-        if (nc && from)
-            bd_logf(log, log_ctx, "%s has no copy of its own on the drives plugged in: it is restored from the copy of %s,"
-                    " which has the same contents", target, from);
-        free(from);
-    }
+     * another file (U71). When it has some and none reads back right, they
+     * are looked for then. */
+    char *from = NULL;
+    int same_tried = nc == 0;
+    if (same_tried && !nomem) restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+    if (nc && from)
+        bd_logf(log, log_ctx, "%s has no copy of its own on the drives plugged in: it is restored from the copy of %s,"
+                " which has the same contents", target, from);
     if (nc == 0 && !nomem) {
         if (!restore_none_anywhere(cat, r, it, target, stats, log, log_ctx)) {
             sqlite3_reset(r->any);
@@ -5621,7 +5944,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                 size_t nw = 0;
                 sqlite3_reset(r->elsewhere);
                 sqlite3_bind_int64(r->elsewhere, 1, it->version_id);
-                while (sqlite3_step(r->elsewhere) == SQLITE_ROW && nw < sizeof(where) - 1) {
+                while (bd_row(cat, r->elsewhere) && nw < sizeof(where) - 1) {
                     const char *label = (const char *)sqlite3_column_text(r->elsewhere, 0);
                     int k = snprintf(where + nw, sizeof(where) - nw, "%s\"%s\"", nw ? " or " : "", label ? label : "");
                     if (k < 0) break;
@@ -5633,11 +5956,24 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
             sqlite3_reset(r->any);
         }
         free(copies);
+        free(from);
         free(beside);
         return 0;
     }
     int result = 0, done = 0, tried = 0, locked = 0, write_failed = 0, werr = 0;
-    for (size_t i = 0; i < nc && !done && !nomem; i++) {
+    for (size_t i = 0; !done && !nomem; i++) {
+        if (i == nc) {
+            /* None of its own copies read back right (or needs no
+             * passphrase): the same contents under another name, in this
+             * run, not the next. */
+            if (same_tried) break;
+            same_tried = 1;
+            restore_same_copies(cat, r, it, &copies, &nc, &cap, &nomem, &from);
+            if (nomem || i == nc) break;
+            if (from)
+                bd_logf(log, log_ctx, "no copy of its own of %s could be read back right: it is restored from the copy of %s,"
+                        " which has the same contents", target, from);
+        }
         restore_copy *c = &copies[i];
         if (c->sealed && !cat->have_key) { locked++; continue; }
         tried++;
@@ -5658,6 +5994,15 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         int64_t bytes = 0;
         int got = r->store ? bd_store_fetch(r->store, c->rel, &src, &src_temp) : -1;
         if (got == 0) {
+            /* Its folder, made here so it is known as one made. */
+            char *dir = parent_folder(target);
+            if (dir && *dir && !bd_test_dest_read_only) restore_mkdirs(r, dir);
+            free(dir);
+            if (r->dest_gone) {
+                bd_store_release(src, src_temp);
+                write_failed = done = 1;
+                break;
+            }
             /* The copy has holes too when the drive keeps them. */
             bd_stat_t cs;
             int holes = data >= 0 || (r->holes && it->size >= BD_HOLES_MIN && !c->sealed && bd_stat(src, &cs) == 0 && cs.sparse);
@@ -5667,7 +6012,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
                 restore_pending p = {tmp, (char *)target, (char *)dest, (char *)it->hash, (char *)it->source_name,
                                      (char *)it->rel, (char *)it->when, tried > 1 ? c->label : NULL, it->version_id,
                                      it->node_id, it->size, it->mtime, bytes, beside != NULL, it->older,
-                                     it->newer_had_copies};
+                                     it->newer_had_copies, it->attrs};
                 if (r->grouped && pending_push(r, &p) == 0) {
                     rc = 5; /* named and counted when its group is flushed */
                 } else {
@@ -5719,13 +6064,15 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     if (nomem) {
         stats->files_failed++;
         bd_logf(log, log_ctx, "out of memory: cannot restore %s", target);
+    } else if (write_failed && restore_dest_gone(r)) {
+        result = 3; /* said once, for all that is left */
     } else if (write_failed && disk_full(werr) && r->grouped) {
         /* The files that do fit are still restored (critique 0.26.0, 32). */
         restore_no_room(cat, r, target, stats, log, log_ctx);
     } else if (write_failed) {
         stats->files_failed++;
         stats->files_cannot_write++;
-        char buf[64];
+        char buf[96];
         bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, dest_error_text(werr, buf, sizeof(buf)));
         int w2 = 0;
         if (disk_full(werr) || werr == EROFS) {
@@ -5743,7 +6090,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         if (!locked) {
             sqlite3_reset(r->elsewhere);
             sqlite3_bind_int64(r->elsewhere, 1, it->version_id);
-            while (sqlite3_step(r->elsewhere) == SQLITE_ROW && nw < sizeof(where) - 1) {
+            while (bd_row(cat, r->elsewhere) && nw < sizeof(where) - 1) {
                 const char *label = (const char *)sqlite3_column_text(r->elsewhere, 0);
                 int k = snprintf(where + nw, sizeof(where) - nw, "%s\"%s\"", nw ? " or " : "", label ? label : "");
                 if (k < 0) break;
@@ -5786,6 +6133,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         free(copies[i].label);
     }
     free(copies);
+    free(from);
     free(beside);
     return result;
 }
@@ -5840,7 +6188,10 @@ bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest)
     size_t n = dest ? strlen(dest) : 0, k = 0;
     while (k < n && (dest[k] == ' ' || dest[k] == '\t')) k++;
     if (k == n) return bd_fail(cat, BD_ERR_INVALID, "no folder to restore to was given (its name is empty); nothing was restored");
-    char *p = bd_strdup(dest);
+    char *p = nearest_folder(dest);
+    if (!p) return bd_fail(cat, BD_ERR_INVALID, "%s is on a drive or share that is not there; nothing was restored", dest);
+    free(p);
+    p = bd_strdup(dest);
     if (!p) return BD_ERR_NOMEM;
     bd_status s = BD_OK;
     for (;;) {
@@ -5883,6 +6234,21 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
     r->max_file = dest_file_limit(dest_root);
     r->holes = dest_keeps_holes(dest_root);
     if (r->holes && sqlite3_prepare_v2(cat->db, TRAITS_SQL, -1, &r->traits, NULL) != SQLITE_OK) r->traits = NULL;
+    /* Made at once, so a drive that is not there, a name the system does not
+     * allow or a folder that cannot be written to is said once, with why,
+     * and not for every file. */
+    bd_stat_t dst;
+    if (bd_stat(dest_root, &dst) != 0) {
+        errno = 0;
+        if (bd_mkdirs(dest_root) != 0) {
+            char buf[96];
+            int e = errno;
+            return bd_fail(cat, BD_ERR_IO, "the folder to restore to, %s, cannot be made: %s. Nothing was restored", dest_root,
+                           dest_error_text(e, buf, sizeof(buf)));
+        }
+        r->dest_made = 1;
+    }
+    if (bd_drive_volume_key(dest_root, r->dest_volume, sizeof(r->dest_volume)) != 0) r->dest_volume[0] = '\0';
     beside_day(r->day, sizeof(r->day));
     /* What was found there counts for one place: a restore to another
      * forgets it first. Without the table it is only not used. */
@@ -5915,7 +6281,7 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     /* Files written but never flushed (the restore failed on the way):
      * only temp files, removed. */
     for (size_t i = 0; i < r->npending; i++) {
-        bd_remove(r->pending[i].tmp);
+        if (!r->dest_gone) bd_remove(r->pending[i].tmp);
         restore_pending_free(&r->pending[i]);
     }
     free(r->pending);
@@ -5935,6 +6301,11 @@ static void restore_run_end(bd_catalog *cat, restore_run *r, bd_log_fn log, void
     sqlite3_finalize(r->checked);
     bd_store_close(r->store);
     free(r->rows);
+    for (size_t i = 0; i < r->nmade; i++) free(r->made[i]);
+    free(r->made);
+    r->made = NULL;
+    r->nmade = r->capmade = 0;
+    if (r->dest_root && r->dest_made && !r->dest_gone) bd_rmdir_empty(r->dest_root); /* nothing went into it */
     free(r->dest_root);
     free(r->link_said);
     r->link_said = NULL;
@@ -5955,9 +6326,14 @@ static bd_status restore_gone(bd_catalog *cat, const restore_run *r)
 }
 
 /* The restore stopped: nothing can be written to where, for the reason e. */
-static bd_status restore_cannot_write(bd_catalog *cat, const char *where, int e)
+static bd_status restore_cannot_write(bd_catalog *cat, const restore_run *r, const char *where, int e)
 {
-    char buf[64];
+    char buf[96];
+    if (r->dest_gone)
+        return bd_fail(cat, BD_ERR_IO,
+                       "the disk being restored to (%s) stopped answering or was unplugged, so the restore stopped. What was"
+                       " restored is kept; plug it in again and run the same restore again: it carries on with the rest",
+                       where);
     if (disk_full(e))
         return bd_fail(cat, BD_ERR_IO,
                        "%s is full, so the restore stopped. What was restored is kept; make room there, or choose another"
@@ -6033,7 +6409,12 @@ bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, 
     if (n) *n = 0;
     if (bytes) *bytes = 0;
     bd_stat_t st;
-    if (!folder || !folder[0] || bd_stat(folder, &st) != 0 || !st.is_dir) return BD_OK;
+    if (!folder || !folder[0]) return BD_OK;
+    if (bd_stat(folder, &st) != 0 || !st.is_dir) {
+        /* On a disk not plugged in now: once a restore to it is done. */
+        if (remove) bd_setting_set(cat, "restore_left_in", folder);
+        return BD_OK;
+    }
     restore_left l = {0};
     bd_walk(folder, restore_left_cb, NULL, &l);
     bd_status s = BD_OK;
@@ -6089,6 +6470,52 @@ bd_status bd_restore_leftovers(bd_catalog *cat, const char *folder, int remove, 
     return s;
 }
 
+/* The folders made by the restore get the marks or permissions they had
+ * (nodes.attrs), once everything is in them, those inside others first:
+ * nothing could be put into a read-only one. Folders that were there are
+ * left as they are. */
+static void restore_folder_attrs(bd_catalog *cat, restore_run *r, int flat)
+{
+    sqlite3_stmt *q;
+    if (!r->nmade || r->dest_gone) return;
+    if (sqlite3_prepare_v2(cat->db, "SELECT s.name, n.rel_path, n.attrs FROM nodes n JOIN sources s ON s.id=n.source_id"
+                                    " WHERE n.is_dir=1 AND n.attrs<>0 ORDER BY length(n.rel_path) DESC",
+                           -1, &q, NULL) != SQLITE_OK)
+        return;
+    qsort(r->made, r->nmade, sizeof(*r->made), cmp_text);
+    while (bd_row(cat, q)) {
+        const char *name = (const char *)sqlite3_column_text(q, 0), *rel = (const char *)sqlite3_column_text(q, 1);
+        char *dest = name && rel && *rel ? restore_dest(r->dest_root, flat, name, rel) : NULL;
+        if (dest && bsearch(&dest, r->made, r->nmade, sizeof(*r->made), cmp_text)) bd_set_attrs(dest, sqlite3_column_int64(q, 2));
+        free(dest);
+    }
+    sqlite3_finalize(q);
+}
+
+/* The folder whose disk went away while a restore wrote to it (or was not
+ * there when its half-written files were to be removed): they are removed
+ * once a restore to it is done. */
+#define RESTORE_LEFT_IN "restore_left_in"
+
+static void restore_left_clear(bd_catalog *cat, const char *dest_root, bd_log_fn log, void *log_ctx)
+{
+    char *full = bd_full_path(dest_root);
+    sqlite3_stmt *q;
+    int left = 0;
+    if (full && sqlite3_prepare_v2(cat->db, "SELECT 1 FROM settings WHERE key='" RESTORE_LEFT_IN "' AND value=?", -1, &q, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(q, 1, full, -1, SQLITE_STATIC);
+        left = sqlite3_step(q) == SQLITE_ROW;
+        sqlite3_finalize(q);
+    }
+    int64_t n = 0;
+    if (left && bd_restore_leftovers(cat, full, 1, &n, NULL) == BD_OK) {
+        bd_setting_del(cat, RESTORE_LEFT_IN);
+        if (n) bd_logf(log, log_ctx, n == 1 ? "removed %lld half-written file the restore cut short before left there"
+                                            : "removed %lld half-written files the restore cut short before left there", (long long)n);
+    }
+    free(full);
+}
+
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
 {
@@ -6135,7 +6562,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                            " (SELECT strftime('%Y-%m-%d %H:%M', MIN(bx.first_seen_ms)/1000, 'unixepoch', 'localtime')"
                            "  FROM versions bx JOIN temp.restore_burst rb ON rb.ms=bx.first_seen_ms WHERE bx.node_id=n.id"
                            "  AND bx.held_ms IS NULL AND bx.first_seen_ms>v.first_seen_ms),"
-                           " " THEN_PATH " FROM nodes n"
+                           " " THEN_PATH ", n.attrs FROM nodes n"
                            " JOIN sources s ON s.id=n.source_id LEFT JOIN versions v ON v.id=" RESTORE_VERSION
                            " WHERE" RESTORE_WHERE " AND n.id>?3 ORDER BY n.id LIMIT 256",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -6162,18 +6589,18 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         sqlite3_finalize(t);
     }
     bd_progress_begin(cat, "restore", total_files, total_bytes);
-    int64_t files_seen = 0;
+    int64_t files_seen = 0, reads_before = cat->reads_failed;
     int64_t job = bd_job_start_ex(cat, "restore", 0, dest_root);
 
     typedef struct {
-        int64_t id, version_id, size, mtime, btime;
+        int64_t id, version_id, size, mtime, btime, attrs;
         int is_dir, older, newer_had_copies;
         char *rel, *source_name, *hash, *when, *burst;
     } item;
     item items[BATCH];
     int64_t last_id = 0;
-    int cancelled = 0, gone = 0, full = 0;
-    while (!cancelled && !gone && !full) {
+    int cancelled = 0, gone = 0, full = 0, unread = 0;
+    while (!cancelled && !gone && !full && !unread) {
         size_t n = 0;
         sqlite3_reset(q);
         sqlite3_bind_int64(q, 1, source_id);
@@ -6181,7 +6608,8 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
         sqlite3_bind_int64(q, 3, last_id);
         sqlite3_bind_int(q, 4, mode);
         sqlite3_bind_int64(q, 7, restore_before(opts));
-        while (n < BATCH && sqlite3_step(q) == SQLITE_ROW) {
+        int64_t reads = cat->reads_failed;
+        while (n < BATCH && bd_row(cat, q)) {
             item *it = &items[n++];
             it->id = last_id = sqlite3_column_int64(q, 0);
             it->rel = bd_strdup((const char *)sqlite3_column_text(q, 1));
@@ -6197,8 +6625,12 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             it->when = sqlite3_column_type(q, 11) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 11));
             it->burst = sqlite3_column_type(q, 12) == SQLITE_NULL ? NULL : bd_strdup((const char *)sqlite3_column_text(q, 12));
             then_path_take((const char *)sqlite3_column_text(q, 13), &it->source_name, &it->rel);
+            it->attrs = sqlite3_column_int64(q, 14);
         }
         sqlite3_reset(q);
+        /* Not the end of the files: what it has is restored, and then it
+         * stops. */
+        if (cat->reads_failed != reads) unread = 1;
         if (n == 0) break;
 
         for (size_t i = 0; i < n && !cancelled && !gone && !full; i++) {
@@ -6219,13 +6651,19 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
             if (!dest) { stats->files_failed++; continue; }
             if (it->is_dir) {
                 char *link = link_on_way(dest_root, dest, NULL);
-                if (!link) bd_mkdirs(dest);
+                if (!link && !restore_dest_gone(&run)) restore_mkdirs(&run, dest);
+                if (run.dest_gone) full = 1;
                 free(link);
                 free(dest);
                 continue;
             }
             bd_report_file(cat, files_seen++, it->rel, it->size);
-            if (!it->version_id || !it->hash) { stats->files_no_copy++; free(dest); continue; }
+            if (!it->version_id || !it->hash) {
+                stats->files_no_copy++;
+                restore_say_no_copy(&run, dest, 0, log, log_ctx);
+                free(dest);
+                continue;
+            }
             if (it->burst) {
                 /* Not the latest backed-up contents: those are from an
                  * earlier burst of the change (U111). */
@@ -6234,7 +6672,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                         "other changed files rewritten at once; what it found then is kept (versions lists it)", it->source_name ? it->source_name : "", it->rel, it->burst);
             }
             restore_file_item rf = {it->version_id, it->size, it->mtime, it->btime, it->hash, it->source_name, it->rel,
-                                    it->id, it->older, it->newer_had_copies, it->when, 0};
+                                    it->id, it->older, it->newer_had_copies, it->when, 0, it->attrs};
             /* A file named like a temp file may have the name that a file
              * waiting in the group took as its temp: the group is flushed
              * before it, and it is flushed on its own. */
@@ -6268,6 +6706,17 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                 (long long)stats->files_conflict, stats->files_conflict == 1 ? "file was" : "files were");
     bd_report(cat, files_seen, NULL, 1);
     bd_progress_end(cat);
+    if (run.no_copy > NO_COPY_NAMED)
+        bd_logf(log, log_ctx, "%lld more were not restored for the same reason: only the first %d are named here",
+                (long long)(run.no_copy - NO_COPY_NAMED), NO_COPY_NAMED);
+    restore_folder_attrs(cat, &run, flat);
+    if (run.dest_gone) {
+        char *left = bd_full_path(dest_root);
+        if (left) bd_setting_set(cat, RESTORE_LEFT_IN, left);
+        free(left);
+    } else if (!cancelled && !gone) {
+        restore_left_clear(cat, dest_root, log, log_ctx);
+    }
     int stop_errno = run.stop_errno;
     int64_t no_room = run.no_room;
     stats->files_no_room = no_room;
@@ -6277,15 +6726,18 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
                 (long long)stats->files_not_named, BD_NO_ROOM_NAMED);
     restore_run_end(cat, &run, log, log_ctx);
     bd_job_finish(cat, job,
-                  gone || full ? "failed" : cancelled ? "stopped"
+                  gone || full || unread ? "failed" : cancelled ? "stopped"
                   : stats->files_failed || stats->files_offline || stats->files_need_passphrase ? "partial" : "done",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
     if (gone) s = restore_gone(cat, &run);
-    else if (full) s = restore_cannot_write(cat, dest_root, stop_errno);
+    else if (full) s = restore_cannot_write(cat, &run, dest_root, stop_errno);
     else if (no_room && !cancelled)
         s = bd_fail(cat, BD_ERR_IO, "%s has no room for %lld of the files. The others were restored, and are kept; make room"
                     " there, or choose another folder, and run the same restore again", dest_root, (long long)no_room);
     else if (cancelled) s = bd_fail_cancelled(cat);
+    if (s == BD_OK && cat->reads_failed != reads_before)
+        s = bd_fail(cat, BD_ERR_DB, "%s. The restore stopped, so files may be missing from what it restored: run it again once that"
+                                    " is put right", cat->read_err);
 done:
     sqlite3_finalize(q);
     restore_run_end(cat, &run, log, log_ctx);
@@ -6317,7 +6769,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     if (s != BD_OK) goto done;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT v.hash, v.size, CASE WHEN v.id=n.current_version_id AND n.deleted=0 THEN n.mtime_ns ELSE v.mtime_ns END,"
-                           " n.btime_ns, n.rel_path, s.name, v.version_no FROM versions v JOIN nodes n ON n.id=v.node_id"
+                           " n.btime_ns, n.rel_path, s.name, v.version_no, n.attrs FROM versions v JOIN nodes n ON n.id=v.node_id"
                            " JOIN sources s ON s.id=n.source_id WHERE v.id=?", -1, &q, NULL) != SQLITE_OK) {
         s = bd_fail_db(cat, "prepare restore");
         goto done;
@@ -6336,6 +6788,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     rf.older = rf.newer_had_copies = 0;
     rf.when = NULL;
     rf.version_no = sqlite3_column_int64(q, 6);
+    rf.attrs = sqlite3_column_int64(q, 7);
     run.name_offline = 1;
     run.wiped = bd_drives_wiped(cat);
     if (!rf.rel || !bd_stored_path_safe(rf.rel)) {
@@ -6346,7 +6799,6 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     }
     char *dest = bd_path_join(dest_folder, bd_rel_basename(rf.rel));
     if (!dest) { s = BD_ERR_NOMEM; goto done; }
-    bd_mkdirs(dest_folder);
     bd_progress_begin(cat, "restore", 1, rf.size);
     bd_report_file(cat, 0, rf.rel, rf.size);
     int64_t job = bd_job_start_ex(cat, "restore", 0, dest_folder);
@@ -6360,7 +6812,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
                   : stats->files_restored || stats->files_already_there ? "done" : "partial",
                   stats->files_restored, stats->files_failed, stats->bytes_restored);
     if (r == 2) s = restore_gone(cat, &run);
-    else if (r == 3) s = restore_cannot_write(cat, dest_folder, stop_errno);
+    else if (r == 3) s = restore_cannot_write(cat, &run, dest_folder, stop_errno);
     else if (r == 1) s = bd_fail_cancelled(cat);
     free(dest);
 done:
@@ -6372,6 +6824,7 @@ done:
 
 bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ctx)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT source_name, rel_path, dest, want_size, want_mtime_ns, have_size, have_mtime_ns, version_id"
@@ -6382,7 +6835,7 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
                            "SELECT d.found_hash FROM damaged_files d JOIN versions v ON v.node_id=d.node_id WHERE v.id=?1",
                            -1, &dq, NULL) != SQLITE_OK)
         dq = NULL;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         bd_conflict_info c;
         c.source_name = (const char *)sqlite3_column_text(q, 0);
         c.rel_path = (const char *)sqlite3_column_text(q, 1);
@@ -6410,7 +6863,7 @@ bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ct
     }
     sqlite3_finalize(q);
     sqlite3_finalize(dq);
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }
 
 /* ---- Restore plan ------------------------------------------------------ */
@@ -6535,6 +6988,7 @@ bd_status bd_list_restore_not_sure(bd_catalog *cat, int64_t source_id, const cha
 bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                                  const bd_restore_opts *opts, bd_restore_step_fn fn, void *ctx, bd_restore_counts *counts)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     int mode = restore_mode(opts), keep_both = opts ? opts->keep_both : 0;
     int flat = restore_flat(cat, source_id);
     if (same_now_fill(cat) != 0 || restore_bursts_fill(cat, mode) != 0 || bd_restore_then_fill(cat, restore_before(opts)) != 0)
@@ -6584,7 +7038,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         s = bd_fail_db(cat, "plan the restore");
         goto done;
     }
-    while (sqlite3_step(mq) == SQLITE_ROW) {
+    while (bd_row(cat, mq)) {
         plan_media *nl = realloc(media, (nm + 1) * sizeof(plan_media));
         if (!nl) { s = BD_ERR_NOMEM; goto done; }
         media = nl;
@@ -6625,7 +7079,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
     sqlite3_bind_int64(fq, 3, 0);
     sqlite3_bind_int(fq, 4, mode);
     sqlite3_bind_int64(fq, 7, restore_before(opts));
-    while (sqlite3_step(fq) == SQLITE_ROW) {
+    while (bd_row(cat, fq)) {
         int64_t size = sqlite3_column_int64(fq, 3);
         if (dest_root && *dest_root) {
             /* Something already where it goes: known to be this file, or
@@ -6704,7 +7158,7 @@ bd_status bd_restore_plan_counts(bd_catalog *cat, int64_t source_id, const char 
         sqlite3_reset(cq);
         sqlite3_bind_int64(cq, 1, sqlite3_column_int64(fq, 4));
         int any = 0, retired = 0;
-        while (sqlite3_step(cq) == SQLITE_ROW) {
+        while (bd_row(cat, cq)) {
             int64_t mid = sqlite3_column_int64(cq, 0);
             size_t mi = 0;
             while (mi < nm && media[mi].id != mid) mi++;
@@ -6838,7 +7292,7 @@ done:
     same_now_clear(cat);
     if (s == BD_OK && restore_before(opts))
         s = bd_list_restore_not_sure(cat, source_id, rel_prefix, opts, NULL, NULL, &counts->files_not_sure, NULL);
-    return s;
+    return bd_rows_ok(cat, reads, s);
 }
 
 /* ---- The restore that waits -------------------------------------------- */

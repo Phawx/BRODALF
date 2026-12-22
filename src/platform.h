@@ -28,7 +28,24 @@ typedef struct {
      * a file of 1 MiB or more taking at least 1 MiB less room than its
      * size. bd_file_data_bytes says how much of it is data. */
     int sparse;
+    /* What a restore sets again besides the times (bd_set_attrs): on
+     * Windows BD_ATTR_WINDOWS and the read-only, hidden and system marks
+     * it has, or 0 when it has none; elsewhere BD_ATTR_POSIX and its
+     * permission bits (0777). 0: nothing to set. */
+    int64_t attrs;
 } bd_stat_t;
+
+#define BD_ATTR_WINDOWS 0x100000
+#define BD_ATTR_READONLY 0x1
+#define BD_ATTR_HIDDEN 0x2
+#define BD_ATTR_SYSTEM 0x4
+#define BD_ATTR_POSIX 0x200000
+
+/* Give the file or folder at path what bd_stat_t.attrs says of another
+ * (from this kind of system or the other: only "read-only", and there "no
+ * permission to write", means the same on both). Nothing more is taken
+ * away or given: marks it has already stay. 0, or -1 (errno). */
+int bd_set_attrs(const char *path, int64_t attrs);
 
 /* Holes in files (bd_stat_t.sparse) under 1 MiB in all are not counted:
  * a copy of such a file is written whole. */
@@ -256,10 +273,13 @@ void bd_test_folder_flushes(long *done, long *unsupported, long *failed);
  * On Windows, per volume: NTFS on a disk of this PC renames each through
  * its open handle and one full flush writes the volume's log out to the
  * last rename, every rename before it with it (NTFS writes its log in
- * order), and has the disk write out its cache. Anywhere else each is
- * renamed written through (MOVEFILE_WRITE_THROUGH); then on FAT, FAT32
- * and exFAT the volume is flushed whole once, which also makes last the
- * folders made new there, and on other volumes of this PC (ReFS, file
+ * order), and has the disk write out its cache. On FAT, FAT32 and exFAT
+ * too each is renamed through its open handle, and then the volume is
+ * flushed whole once, which writes out every folder, those made new
+ * included (where the drive does not do such a flush, and for a group of
+ * one, each is renamed written through). Anywhere else each is renamed
+ * written through (MOVEFILE_WRITE_THROUGH);
+ * and on other volumes of this PC (ReFS, file
  * systems not known) the last file renamed is flushed in full, for the
  * disk to write out its cache (some USB bridges ignore the writes forced
  * through it), and the folders made new there are flushed. On a share

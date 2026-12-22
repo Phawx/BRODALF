@@ -277,6 +277,11 @@ int64_t bd_catalog_saved_ms(bd_catalog *cat);
 void bd_catalog_close(bd_catalog *cat);
 
 const char *bd_catalog_error(const bd_catalog *cat);
+/* Since it was opened, a list of the catalog could not be read to its end
+ * (the disk of its working copy is full or gives errors, it is damaged, no
+ * memory): why, in words. What was shown or counted may then leave
+ * something out. NULL: every list was read whole. */
+const char *bd_catalog_read_failed(const bd_catalog *cat);
 /* The last failure came from a disk that is full or read-only, or that
  * refused the write (no permission, write-protected): the errno (ENOSPC,
  * EROFS, EACCES, ...), and bd_catalog_error names the place and the

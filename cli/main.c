@@ -1428,8 +1428,8 @@ static void log_line(void *ctx, const char *msg)
      * is named, as with all at once (full pass 0.23.0, U125). */
     char named[1200];
     static const char nothing_line[] = "nothing fits on the drive: ";
-    if (g_log_drive[0] && !strcmp(msg, "the drive is full; files that do not fit wait for another drive")) {
-        snprintf(named, sizeof(named), "\"%s\" is full; files that do not fit wait for another drive", g_log_drive);
+    if (g_log_drive[0] && !strcmp(msg, "the drive has no room for some of the files: they wait for another drive")) {
+        snprintf(named, sizeof(named), "\"%s\" has no room for some of the files: they wait for another drive", g_log_drive);
         msg = named;
     } else if (g_log_drive[0] && !strncmp(msg, nothing_line, sizeof(nothing_line) - 1)) {
         snprintf(named, sizeof(named), "nothing fits on \"%s\": %s", g_log_drive, msg + sizeof(nothing_line) - 1);
@@ -1473,9 +1473,16 @@ static void cancel_cat(void)
 }
 
 /* Close the catalog, once Ctrl+C no longer reaches it. */
+static int g_read_failed; /* a list of the database could not be read to its end: whatever the command says, exit 1 */
+
 static void close_cat(bd_catalog *cat)
 {
     if (!cat) return;
+    const char *unread = bd_catalog_read_failed(cat);
+    if (unread && !g_read_failed++) {
+        fprintf(stderr, "brodalf: %s. What this command showed or did may not be all of it\n", unread);
+        bd_applog("%s", unread);
+    }
     if (cat == g_cat) set_cat(NULL);
     bd_catalog_close(cat);
 }
@@ -2852,11 +2859,16 @@ static int label_count(bd_catalog *cat, const char *label)
     return f.n;
 }
 
-static void format_day(int64_t ms, char *out, size_t cap)
+static void format_when(int64_t ms, const char *how, char *out, size_t cap)
 {
     time_t t = (time_t)(ms / 1000);
     struct tm *tm = localtime(&t);
-    if (!tm || !strftime(out, cap, "%Y-%m-%d %H:%M", tm)) snprintf(out, cap, "?");
+    if (!tm || !strftime(out, cap, how, tm)) snprintf(out, cap, "?");
+}
+
+static void format_day(int64_t ms, char *out, size_t cap)
+{
+    format_when(ms, "%Y-%m-%d %H:%M", out, cap);
 }
 
 typedef struct {
@@ -5939,6 +5951,7 @@ static int print_copy(void *ctx, const bd_copy_info *c)
         j_bool("restore_gives", g_restore_vid && c->version_id == g_restore_vid);
         j_int("bytes", c->size);
         j_str("checksum", c->hash);
+        j_int("modified_ms", c->mtime_ns / 1000000);
         j_int("first_seen_ms", c->first_seen_ms);
         if (c->media_id) {
             j_str("drive", c->media_label);
@@ -5957,6 +5970,11 @@ static int print_copy(void *ctx, const bd_copy_info *c)
         return 0;
     }
     printf("v%-3d %s %12lld bytes  %.16s...", c->version_no, c->is_current && !c->changed_unread ? "current" : "       ", (long long)c->size, c->hash);
+    /* Which is from when: two edits of one size are told apart by it. */
+    char mod[48], found[48];
+    format_when(c->mtime_ns / 1000000, "%Y-%m-%d %H:%M:%S", mod, sizeof(mod));
+    format_day(c->first_seen_ms, found, sizeof(found));
+    printf("  modified %s, found %s", mod, found);
     if (c->media_id)
         printf("  on %s (%s%s%s%s%s%s%s%s%s) %s", c->media_label, c->copy_state, c->connected ? ", connected" : ", offline",
                c->read_back || strcmp(c->copy_state, "ok") != 0 ? "" : ", not read back yet", c->encrypted ? ", encrypted" : "",
@@ -8952,10 +8970,12 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
         human_bytes(bs->bytes_no_room, size, sizeof(size));
         printf("%s (%s) did not fit (%s): the drive%s after it in this backup may take %s\n",
                count_of(bs->files_no_room, "file", "files"), size,
-               bs->nothing_fits ? "nothing fits after the space kept free for the database" : "the drive is full",
+               bs->nothing_fits ? "nothing fits after the space kept free for the database" : "no room for it on this drive",
                g_drives_to_come == 1 ? "" : "s", bs->files_no_room == 1 ? "it" : "them");
     } else if (bs->files_no_room) {
-        human_bytes(bs->bytes_no_room, size, sizeof(size));
+        /* Too big for FAT32 whatever room there is: said below, not here. */
+        int64_t n = bs->files_no_room - bs->files_too_big, nb = bs->bytes_no_room - bs->bytes_too_big;
+        human_bytes(bs->nothing_fits ? bs->bytes_no_room : nb, size, sizeof(size));
         if (bs->nothing_fits && media_is_place(cat, media_id))
             printf("%s (%s) did not fit: none fits on this extra place after the room BRODALF's own files take\n"
                    "there, so %s for another place\n",
@@ -8966,9 +8986,9 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
                    "so %s for another drive\n",
                    (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size,
                    bs->files_no_room == 1 ? "it waits" : "they wait");
-        else
-            printf("%lld file%s (%s) did not fit (the drive is full) and wait%s for another drive\n",
-                   (long long)bs->files_no_room, bs->files_no_room == 1 ? "" : "s", size, bs->files_no_room == 1 ? "s" : "");
+        else if (n > 0)
+            printf("%lld file%s (%s) did not fit: this drive has no room for %s, so %s for another drive\n",
+                   (long long)n, n == 1 ? "" : "s", size, n == 1 ? "it" : "them", n == 1 ? "it waits" : "they wait");
     }
     /* The room is taken by BRODALF's own test files: not a drive to
      * replace (critique 0.26.0, 31). */
@@ -8996,7 +9016,7 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
     }
     if (bs->files_too_big) {
         human_bytes(bs->bytes_too_big, size, sizeof(size));
-        printf("of those, %lld file%s (%s) did not fit because %s\n", (long long)bs->files_too_big,
+        printf("%lld file%s (%s) cannot go on this drive: %s\n", (long long)bs->files_too_big,
                bs->files_too_big == 1 ? "" : "s", size, bs->too_big_why);
     }
     if (bs->files_bigger_than_drives) {
@@ -14727,7 +14747,12 @@ int main(void)
     DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main_thread, 0, FALSE,
                     DUPLICATE_SAME_ACCESS);
     SetConsoleCtrlHandler(on_console_event, TRUE);
-    int rc = json_finish(run(argc, argv));
+    int rc = run(argc, argv);
+    if (g_read_failed && (rc == 0 || rc == 2)) {
+        fail_kind("failed");
+        rc = 1;
+    }
+    rc = json_finish(rc);
     if (g_run_done) SetEvent(g_run_done);
     free(g_pos);
     return rc;
@@ -14737,7 +14762,12 @@ int main(int argc, char **argv)
 {
     g_pos = calloc((size_t)argc + 1, sizeof(*g_pos));
     if (!g_pos) return 1;
-    int rc = json_finish(run(argc, argv));
+    int rc = run(argc, argv);
+    if (g_read_failed && (rc == 0 || rc == 2)) {
+        fail_kind("failed");
+        rc = 1;
+    }
+    rc = json_finish(rc);
     free(g_pos);
     return rc;
 }

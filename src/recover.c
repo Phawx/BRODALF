@@ -276,7 +276,7 @@ static int64_t files_there(bd_catalog *cat, int64_t source_id, const char *folde
         sqlite3_stmt *q;
         if (sqlite3_prepare_v2(cat->db, sql[k], -1, &q, NULL) != SQLITE_OK) return 0;
         sqlite3_bind_int64(q, 1, source_id);
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        while (bd_row(cat, q)) {
             const char *rel = (const char *)sqlite3_column_text(q, 0);
             int is_dir = sqlite3_column_int(q, 1);
             int64_t size = sqlite3_column_int64(q, 2);
@@ -440,7 +440,7 @@ int bd_source_place_sure(bd_catalog *cat, int64_t source_id, const char *folder,
     sqlite3_bind_int64(q, 1, source_id);
     struct { char *path; int64_t size; char hash[BD_HASH_HEX_LEN + 1]; } read[SURE_READ];
     int nread = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         const char *rel = (const char *)sqlite3_column_text(q, 0);
         const char *hash = (const char *)sqlite3_column_text(q, 2);
         int64_t size = sqlite3_column_int64(q, 1);
@@ -971,6 +971,7 @@ int bd_stored_name_safe(const char *name)
 
 bd_status bd_check_stored_paths(bd_catalog *cat, bd_log_fn log, void *log_ctx, int64_t *unsafe)
 {
+    int64_t reads = cat ? cat->reads_failed : 0;
     if (unsafe) *unsafe = 0;
     sqlite3_stmt *q;
     /* 0: a backup root's name, 1: a file's or folder's path in its root,
@@ -982,7 +983,7 @@ bd_status bd_check_stored_paths(bd_catalog *cat, bd_log_fn log, void *log_ctx, i
                            -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "look through the stored paths");
     int64_t n = 0;
-    while (sqlite3_step(q) == SQLITE_ROW) {
+    while (bd_row(cat, q)) {
         int kind = sqlite3_column_int(q, 0);
         const char *path = (const char *)sqlite3_column_text(q, 1);
         const char *shown = (const char *)sqlite3_column_text(q, 2);
@@ -996,5 +997,5 @@ bd_status bd_check_stored_paths(bd_catalog *cat, bd_log_fn log, void *log_ctx, i
     sqlite3_finalize(q);
     if (n > 20) bd_logf(log, log_ctx, "and %lld more paths like those", (long long)(n - 20));
     if (unsafe) *unsafe = n;
-    return BD_OK;
+    return bd_rows_ok(cat, reads, BD_OK);
 }

@@ -519,6 +519,7 @@ typedef struct {
     int secondary, connected;
     int off;  /* none of its copies count (not BD_SQL_COUNTS_MEDIA) */
     int uncounted; /* in temp.uncounted */
+    int retired;   /* marked lost or broken */
     int gone; /* nothing can come from it (not BD_SQL_USABLE) */
     int disk; /* the same number for drives on one disk (BD_SQL_DISK) */
     int64_t by_id; /* pass.c's own: the drives by ID */
@@ -532,14 +533,15 @@ typedef struct {
     int version_no;
     int drive; /* bd_pass_drive_at, or -1 */
     int ok, read_back;
-    int64_t stored_size, written_ms; /* bd_pass_files only */
+    int64_t stored_size, written_ms; /* bd_pass_files only, as held */
+    int held; /* the version was found in a mass change not yet accepted (versions.held_ms) */
 } bd_pass_copy;
 
 typedef struct {
     int64_t node_id, source_id, current; /* current: its current version, or 0 */
     const char *rel_path;
     int64_t size, size_now; /* size_now: also when the scan could not read it */
-    int deleted, left_out;
+    int deleted, left_out, deleted_ack; /* deleted_ack: bd_pass_files only */
     int unread, unread_why; /* BD_SQL_UNREAD */
     int online;             /* online only: 1 never read, 2 changed in the cloud */
     int n_copies;
@@ -608,6 +610,7 @@ void bd_memo_put(bd_catalog *cat, const char *name, int64_t id, int64_t id2, int
 typedef struct {
     int64_t source_id;
     int active;
+    int64_t *mass; /* bd_survey_mass */
     bd_risk_stats risk; /* what a pass can count; 0 for a stopped root but for what is kept of deleted files and old versions */
 } bd_survey_root;
 
@@ -615,7 +618,7 @@ typedef struct {
 typedef struct {
     int64_t media_id;
     int64_t files_current, bytes_current, files_behind, bytes_behind, files_not_here, bytes_not_here, files_stopped, bytes_stopped;
-    int64_t deleted_kept, left_out_kept, old_versions, old_bytes, copies_bad, never_read;
+    int64_t deleted_kept, left_out_kept, old_versions, old_bytes, never_read;
     int64_t backup_ms, backup_end_ms; /* its last backup, 0 when none ended */
     int64_t written_then;             /* good copies written during it */
     int64_t extra_files[2], extra_bytes[2]; /* survey.c's own: files it holds that are not starred */
@@ -641,6 +644,17 @@ typedef struct bd_survey bd_survey;
  *     (the version of one of them), files, bytes. */
 const bd_survey *bd_survey_get(bd_catalog *cat);
 void bd_survey_forget(bd_catalog *cat);
+/* Of the files a drive holds (media_id 0: any), in one root: how many, how
+ * many changed, how many of those are gone from their folder, as the mass
+ * change check counts them (MASS_COUNT_SQL in backup.c). i: the root's
+ * number, from 0; 0 when there is none. A stopped root counts nothing. */
+int bd_survey_mass(const bd_survey *s, int i, int64_t media_id, int64_t *source_id, int64_t *held, int64_t *changed, int64_t *deleted);
+/* The survey if one was made and nothing changed since, or NULL. */
+const bd_survey *bd_survey_kept(bd_catalog *cat);
+/* 1 when node_id, a deleted file, counts toward a mass change for drive
+ * media_id (GONE_COUNTS in backup.c); *q is kept by the caller, who
+ * finalizes it. */
+int bd_gone_counts(bd_catalog *cat, sqlite3_stmt **q, int64_t node_id, int64_t media_id);
 /* The files short of copies copies, in one root (0: all). 0, or -1. */
 int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats *out);
 const bd_survey_drive *bd_survey_drive_of(const bd_survey *s, int64_t media_id);

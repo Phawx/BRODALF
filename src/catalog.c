@@ -148,6 +148,10 @@ static const char *SCHEMA_SQL =
     "  state TEXT NOT NULL DEFAULT 'ok' CHECK(state IN ('ok','missing','bad')),"
     "  UNIQUE(version_id, media_id), UNIQUE(media_id, path_on_media));"
     "CREATE INDEX IF NOT EXISTS copies_version ON copies(version_id);"
+    /* Damaged and missing copies: few or none among very many, and asked
+     * for by most views. So are the contents found in a mass change
+     * (versions_held). */
+    "CREATE INDEX IF NOT EXISTS copies_bad ON copies(media_id) WHERE state<>'ok';"
     "CREATE TABLE IF NOT EXISTS space_log("  /* each drive's space when plugged in and around each backup */
     "  media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,"
     "  at_ms INTEGER NOT NULL,"
@@ -899,6 +903,8 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
         if (sqlite3_prepare_v2(cat->db, ADD[i].probe, -1, &probe, NULL) == SQLITE_OK) sqlite3_finalize(probe);
         else if (bd_exec(cat, ADD[i].add) != 0) return bd_fail_db(cat, "cannot upgrade catalog");
     }
+    if (bd_exec(cat, "CREATE INDEX IF NOT EXISTS versions_held ON versions(held_ms) WHERE held_ms IS NOT NULL") != 0)
+        return bd_fail_db(cat, "cannot upgrade catalog");
     /* Before 0.23.0 nothing said which version of a file was current most
      * recently: a file put back to earlier contents reuses that earlier
      * (lower-numbered) version, so "the newest version number" was not "the

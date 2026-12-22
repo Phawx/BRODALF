@@ -222,7 +222,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
                            "SELECT m.id, m.label, m.secondary<>0, EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id),"
                            " NOT (" BD_SQL_COUNTS_MEDIA("m.id") "),"
                            " EXISTS(SELECT 1 FROM temp.drive_now dn WHERE dn.media_id=m.id AND dn.gone), " BD_SQL_DISK("m.id") ","
-                           " EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id)"
+                           " EXISTS(SELECT 1 FROM temp.uncounted uc WHERE uc.media_id=m.id), m.retired_ms IS NOT NULL"
                            " FROM media m ORDER BY m.label COLLATE NOCASE, m.id",
                            -1, &q, NULL) != SQLITE_OK) {
         free(w);
@@ -250,6 +250,7 @@ bd_pass *bd_pass_open(bd_catalog *cat)
         d->off = sqlite3_column_int(q, 4);
         d->gone = sqlite3_column_int(q, 5);
         d->uncounted = sqlite3_column_int(q, 7);
+        d->retired = sqlite3_column_int(q, 8);
         const char *disk = (const char *)sqlite3_column_text(q, 6);
         disks[w->n_drives] = bd_strdup(disk ? disk : "");
         for (d->disk = 0; d->disk < w->n_drives; d->disk++)
@@ -415,6 +416,7 @@ int bd_pass_one(bd_pass *w, bd_pass_file *f)
         c.ok = sqlite3_column_int(q, 5);
         c.read_back = sqlite3_column_int(q, 6);
         c.stored_size = c.written_ms = 0;
+        c.held = 0;
         if (c.version_id != was) {
             f->n_versions++;
             was = c.version_id;
@@ -452,13 +454,13 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
     if (sqlite3_prepare_v2(w->cat->db,
                            len ? "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) AND n.rel_path>?3 AND n.rel_path<?4"
                                  " ORDER BY n.rel_path"
                                : "SELECT n.id, n.rel_path, n.size, n.deleted, n.left_out, n.current_version_id, v.id, v.version_no,"
                                  " COALESCE(v.current_seq,0), c.media_id, c.state='ok', c.last_full_check_ms IS NOT NULL,"
-                                 " c.stored_size, c.written_ms FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
+                                 " c.stored_size, c.written_ms, v.held_ms IS NOT NULL, n.deleted_ack FROM nodes n LEFT JOIN versions v ON v.node_id=n.id"
                                  " LEFT JOIN copies c INDEXED BY copies_version ON c.version_id=v.id"
                                  " WHERE n.source_id=?1 AND n.is_dir=0 AND (n.deleted=0 OR ?2) ORDER BY n.rel_path",
                            -1, &q, NULL) != SQLITE_OK) {
@@ -503,6 +505,7 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
             f.deleted = sqlite3_column_int(q, 3);
             f.left_out = sqlite3_column_int(q, 4);
             f.current = sqlite3_column_int64(q, 5);
+            f.deleted_ack = sqlite3_column_int(q, 15);
         }
         if (sqlite3_column_type(q, 6) == SQLITE_NULL) continue;
         bd_pass_copy c;
@@ -514,6 +517,7 @@ int bd_pass_files(bd_pass *w, int64_t source_id, const char *under, int with_del
         c.read_back = sqlite3_column_int(q, 11);
         c.stored_size = sqlite3_column_int64(q, 12);
         c.written_ms = sqlite3_column_int64(q, 13);
+        c.held = sqlite3_column_int(q, 14);
         if (add_copy(w, &f, &c) != 0) bad = 1;
     }
     if (!bad && !stop && f.node_id) {

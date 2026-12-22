@@ -5662,7 +5662,7 @@ static const wchar_t *rewrite_note(int64_t media_id, int64_t found, wchar_t *out
     }
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
-    bd_media_status_get(g_cat, media_id, &ms);
+    bd_media_status_light(g_cat, media_id, &ms);
     int64_t old = ms.copies_bad_old < found ? ms.copies_bad_old : found, cur = found - old;
     if (old <= 0) {
         swprintf(out, cap, L"%ls", TN(found, L" The next backup to this drive writes it again.", L" The next backup to this drive writes them again."));
@@ -7052,7 +7052,7 @@ static DWORD WINAPI worker(LPVOID arg)
             /* Found by an earlier check, not read again now (critique 0.26.0, 33). */
             bd_media_status ms;
             memset(&ms, 0, sizeof(ms));
-            bd_media_status_get(g_cat, j->media_id, &ms);
+            bd_media_status_light(g_cat, j->media_id, &ms);
             int64_t before = ms.copies_bad - ms.copies_wiped - cs.bad - cs.missing;
             if (before > 0) {
                 say(j, TN(before, L" %lld copy found damaged or missing by an earlier check was not read again now.",
@@ -13829,7 +13829,7 @@ static int repair_button_text(int64_t id, wchar_t *out, size_t cap)
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
     /* Only copies of files as they are now are written again (U30). */
-    if (d && d->connected && !d->lost_ms && !test_holds(d) && bd_media_status_get(g_cat, id, &ms) == BD_OK && bad_now(&ms) > 0) {
+    if (d && d->connected && !d->lost_ms && !test_holds(d) && bd_media_status_light(g_cat, id, &ms) == BD_OK && bad_now(&ms) > 0) {
         wchar_t *w = widen(d->label);
         swprintf(out, cap, TN(bad_now(&ms), L"Back up to %ls now to repair it", L"Back up to %ls now to repair them"), w ? w : L"");
         free(w);
@@ -14248,7 +14248,7 @@ static int64_t old_bad_on(int64_t media_id)
 {
     bd_media_status ms;
     memset(&ms, 0, sizeof(ms));
-    if (!g_cat || !media_id || bd_media_status_get(g_cat, media_id, &ms) != BD_OK) return 0;
+    if (!g_cat || !media_id || bd_media_status_light(g_cat, media_id, &ms) != BD_OK) return 0;
     return ms.copies_bad_old;
 }
 
@@ -15082,7 +15082,7 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
     if (o.measured_ms == 0 && !o.live) {
         /* Last backed up by 0.21.0 or older: its copies were never counted. */
         bd_media_status st;
-        if (!e->skip_unknown && bd_media_status_get(g_cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
+        if (!e->skip_unknown && bd_media_status_light(g_cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
             e->unknown++;
             wadd(&e->list, m->secondary ? T(L"\n    %ls (extra place): not counted yet, as an older BRODALF last backed up to it")
                                         : T(L"\n    %ls: not counted yet, as an older BRODALF last backed up to it"),
@@ -17207,7 +17207,7 @@ static void offer_found_check(int64_t id)
     memset(&ms, 0, sizeof(ms));
     wchar_t name[600], main_text[800], when[96], last[600], content[1800];
     drive_name(o.label, o.location, name, 600);
-    if (bd_media_status_get(g_cat, id, &ms) == BD_OK && ms.last_check_ms > 0) {
+    if (bd_media_status_light(g_cat, id, &ms) == BD_OK && ms.last_check_ms > 0) {
         format_time_ms(ms.last_check_ms, when, 96);
         swprintf(last, 600, T(L"Its copies were last checked %ls."), when);
     } else if (o.info.oldest_check_ms > 0) {
@@ -23052,7 +23052,7 @@ static void mark_found_ui(const drive_snap *d)
          * check is offered (critique 0.23.0, U149). */
         bd_media_status ms;
         memset(&ms, 0, sizeof(ms));
-        if (d->lost_ms > 0 && bd_media_status_get(g_cat, d->id, &ms) == BD_OK && ms.last_check_ms >= d->lost_ms &&
+        if (d->lost_ms > 0 && bd_media_status_light(g_cat, d->id, &ms) == BD_OK && ms.last_check_ms >= d->lost_ms &&
             strcmp(ms.last_check_kind, "check") == 0) {
             swprintf(line, 800, T(L"Every copy on %ls was checked since it was marked lost: those found good count again."), name);
             log_append(line);

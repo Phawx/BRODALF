@@ -133,7 +133,7 @@ translated("%ls is a recovery sheet that a write cut short left under a temporar
 # U35: a backup root that is the folder itself (Documents) counts as in a
 # root, and the sheet's Save dialog starts outside every root, so "Choose
 # another folder" does not open it in the root again.
-has(body("dir_in_root"), "bd_list_sources(g_cat, root_is_cb, &r);", "dir_in_root", "U35")
+has(body("dir_in_root"), "bd_list_source_rows(g_cat, root_is_cb, &r);", "dir_in_root", "U35")
 has(body("root_is_cb"), "bd_folders_overlap(r->dir, s->path) == 1", "root_is_cb", "U35")
 has(body("cmd_sheet"), "while ((with_key || same_key) && docs[0] && dir_in_root(docs, NULL, 0)) {", "cmd_sheet", "U35")
 has(body("cmd_sheet"), "!dir_in_root(dl, NULL, 0)) /* U35 */", "cmd_sheet", "U35")

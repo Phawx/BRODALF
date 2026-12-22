@@ -14,7 +14,7 @@ static void copy_text(char *dst, size_t cap, const unsigned char *src)
     snprintf(dst, cap, "%s", src ? (const char *)src : "");
 }
 
-bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out)
+static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_media_status *out)
 {
     memset(out, 0, sizeof(*out));
     sqlite3_stmt *q;
@@ -30,11 +30,11 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
      * critique 0.26.0, 1), or nothing of it is (not_here); of an extra
      * place, only starred files are missing (full pass 0.23.0, U64). Counted
      * for all drives at once (survey.c). */
+    int64_t written_then = 0;
     sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
     if (mx) sqlite3_mutex_enter(mx);
-    const bd_survey *all = bd_survey_get(cat);
+    const bd_survey *all = counts ? bd_survey_get(cat) : NULL;
     const bd_survey_drive *d = all ? bd_survey_drive_of(all, media_id) : NULL;
-    int64_t written_then = 0;
     if (d) {
         out->files_current = d->files_current;
         out->bytes_current = d->bytes_current;
@@ -47,13 +47,17 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
         out->deleted_kept = d->deleted_kept;
         out->old_versions = d->old_versions;
         out->old_bytes = d->old_bytes;
-        out->copies_bad = d->copies_bad;
         out->copies_never_read = d->never_read;
         out->left_out_kept = d->left_out_kept;
         written_then = d->written_then;
     }
     if (mx) sqlite3_mutex_leave(mx);
-    if (!d) return bd_fail_db(cat, "count the files on the drive");
+    if (counts && !d) return bd_fail_db(cat, "count the files on the drive");
+    if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "count the copies on the drive");
+    sqlite3_bind_int64(q, 1, media_id);
+    if (sqlite3_step(q) == SQLITE_ROW) out->copies_bad = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
 
     /* Set up again as wiped: a check before that was of the old disk's
      * contents, and the copies marked missing then went with the wipe
@@ -193,6 +197,16 @@ bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status
     }
     free(root);
     return BD_OK;
+}
+
+bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out)
+{
+    return media_status(cat, media_id, 1, out);
+}
+
+bd_status bd_media_status_light(bd_catalog *cat, int64_t media_id, bd_media_status *out)
+{
+    return media_status(cat, media_id, 0, out);
 }
 
 bd_status bd_media_accept_old_bad(bd_catalog *cat, int64_t media_id, int64_t *accepted)

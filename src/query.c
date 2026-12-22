@@ -1515,17 +1515,22 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
             " " CUR_AVAILABLE ", " RESTORE_AVAILABLE ", " BAD_CONNECTED ", " ANY_COPY ","
             " (SELECT group_concat(w, '; ') FROM (SELECT DISTINCT " WHERE_TEXT " AS w FROM copies c JOIN media m ON m.id=c.media_id"
             "   WHERE c.version_id=" BD_SQL_RESTORE_VERSION("n") " AND c.state='ok' AND " NAMED_DRIVE " ORDER BY 1)),"
-            /* Any name it had before, not only the last (node_names, U183);
-             * a file with one has moved_from. */
-            " MAX(bd_match(n.rel_path, n.name, ?1),"
-            "  CASE WHEN n.moved_from IS NULL THEN 0 ELSE COALESCE((SELECT MAX(bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1))"
-            "   FROM node_names k WHERE k.node_id=n.id), 0) END)"
-            " AS mt, n.mtime_ns, CASE WHEN n.moved_from IS NOT NULL AND bd_match(n.rel_path, n.name, ?1)=0 THEN"
+            " h.mt, n.mtime_ns, CASE WHEN n.moved_from IS NOT NULL AND bd_match(n.rel_path, n.name, ?1)=0 THEN"
             "  (SELECT k.path||char(10)||COALESCE(k.moved_ms,0) FROM node_names k WHERE k.node_id=n.id"
             "   AND bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1)>0 ORDER BY k.rowid DESC LIMIT 1) END, " PLACE_ONLY ","
             " COALESCE(n.moved_ms,0), n.deleted<>0 AND n.is_dir=0 AND n.left_out<>0"
-            " FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
-            " ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2",
+            /* First which match, and of those the ones to show; only for
+             * these where their copies are. */
+            " FROM (SELECT n.id AS id,"
+            /* Any name it had before, not only the last (node_names, U183);
+             * a file with one has moved_from. */
+            "  MAX(bd_match(n.rel_path, n.name, ?1),"
+            "   CASE WHEN n.moved_from IS NULL THEN 0 ELSE COALESCE((SELECT MAX(bd_match(substr(k.path, instr(k.path,'/')+1), NULL, ?1))"
+            "    FROM node_names k WHERE k.node_id=n.id), 0) END) AS mt"
+            "  FROM nodes n JOIN sources s ON s.id=n.source_id WHERE mt>0"
+            "  ORDER BY mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE LIMIT ?2) h"
+            " CROSS JOIN nodes n ON n.id=h.id JOIN sources s ON s.id=n.source_id"
+            " ORDER BY h.mt DESC, n.deleted, n.is_dir DESC, s.name COLLATE NOCASE, n.rel_path COLLATE NOCASE",
             -1, &q, NULL) != SQLITE_OK) {
         st = bd_fail_db(cat, "search");
         goto done;

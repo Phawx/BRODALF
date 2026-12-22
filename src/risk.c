@@ -580,6 +580,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
                      " sealed INTEGER);"
                      "DELETE FROM temp.help_room") != 0)
         return bd_fail_db(cat, "work out which drives have room");
+    cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
     /* Each drive's room, as the backup weighs it; RAM disks left out. */
     sqlite3_stmt *q, *ins;
     if (sqlite3_prepare_v2(cat->db,
@@ -617,6 +618,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
             sqlite3_bind_int(ins, 3, bd_drive_keeps_holes(rows[i].root));
             sqlite3_bind_int(ins, 4, bd_media_encrypted(cat, rows[i].id));
             sqlite3_step(ins);
+            cat->memo_own += sqlite3_changes(cat->db);
         }
         sqlite3_finalize(ins);
     }
@@ -631,6 +633,7 @@ bd_status bd_risk_unhelped_root(bd_catalog *cat, int64_t source_id, bd_risk_unhe
      * alone where holes are kept (critique 0.26.0, 37). The drives that
      * help are asked for once for all files alike; the room, for each.
      * lvl: 2 a drive that helps has the room, 1 one helps, 0 none. */
+    before = (int64_t)sqlite3_total_changes64(cat->db);
     int made = bd_exec(cat, "CREATE TEMP TABLE IF NOT EXISTS risk_helps(g INTEGER NOT NULL, media_id INTEGER NOT NULL,"
                             " PRIMARY KEY(g, media_id)) WITHOUT ROWID; DELETE FROM temp.risk_helps");
     cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;

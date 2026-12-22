@@ -3422,11 +3422,36 @@ static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     int rc = 0;
     int64_t key = bd_memo_key(cat);
     const mass_count *kept = bd_memo_get(cat, "mass change", media_id, source_id, &n);
+    const bd_survey *all = kept ? NULL : bd_survey_kept(cat);
     if (kept) *mc = *kept;
+    else if (all) {
+        /* A view of all files counted this too. */
+        int64_t id, held, changed, gone;
+        int root_trips = 0;
+        memset(mc, 0, sizeof(*mc));
+        for (int i = 0; bd_survey_mass(all, i, media_id, &id, &held, &changed, &gone); i++) {
+            if (source_id && id != source_id) continue;
+            mc->held += held;
+            mc->changed += changed;
+            mc->deleted += gone;
+            if (mass_trips(held, changed)) root_trips = 1;
+        }
+        mc->mass = root_trips || mass_trips(mc->held, mc->changed);
+    }
     else if ((rc = mass_count_make(cat, media_id, source_id, mc)) == 0)
         bd_memo_put(cat, "mass change", media_id, source_id, key, mc, sizeof(*mc));
     if (mx) sqlite3_mutex_leave(mx);
     return rc;
+}
+
+int bd_gone_counts(bd_catalog *cat, sqlite3_stmt **q, int64_t node_id, int64_t media_id)
+{
+    if (!*q && sqlite3_prepare_v2(cat->db, "SELECT " GONE_COUNTS("n", "?1") " FROM nodes n WHERE n.id=?2", -1, q, NULL) != SQLITE_OK) return 0;
+    sqlite3_bind_int64(*q, 1, media_id);
+    sqlite3_bind_int64(*q, 2, node_id);
+    int yes = sqlite3_step(*q) == SQLITE_ROW && sqlite3_column_int(*q, 0);
+    sqlite3_reset(*q);
+    return yes;
 }
 
 int bd_mass_change_large(bd_catalog *cat)
@@ -3442,7 +3467,8 @@ static int64_t mass_held_now(bd_catalog *cat, int64_t source_id)
     sqlite3_stmt *q;
     int64_t n = 0;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT COUNT(*) FROM nodes n JOIN versions v ON v.id=n.current_version_id"
+                           /* From the few so marked (versions_held). */
+                           "SELECT COUNT(*) FROM versions v CROSS JOIN nodes n ON n.id=v.node_id AND n.current_version_id=v.id"
                            " WHERE n.is_dir=0 AND n.deleted=0 AND v.held_ms IS NOT NULL AND (?1=0 OR n.source_id=?1) AND "
                            BD_SQL_ACTIVE("n"),
                            -1, &q, NULL) != SQLITE_OK)
@@ -4062,6 +4088,14 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx)
 int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn fn, void *ctx)
 {
     sqlite3_stmt *q;
+    /* Asked for by several parts of a view, and nearly always none. */
+    size_t kept;
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+    int none = bd_memo_get(cat, "nothing unread", 0, 0, &kept) != NULL;
+    if (mx) sqlite3_mutex_leave(mx);
+    if (none) return 0;
+    int64_t key = bd_memo_key(cat);
     if (sqlite3_prepare_v2(cat->db,
                            "SELECT n.id, n.source_id, s.name, n.rel_path, COALESCE(u.size,0), n.current_version_id IS NOT NULL,"
                            " CASE WHEN EXISTS(SELECT 1 FROM online_only o WHERE o.node_id=n.id AND o.version_id IS n.current_version_id)"
@@ -4095,7 +4129,12 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
         info.unread_ms = sqlite3_column_int64(q, 7);
         if (fn(ctx, &info)) stop = 1;
     }
-    sqlite3_finalize(q);
+    int done = sqlite3_finalize(q) == SQLITE_OK;
+    if (done && !source_id && !count) {
+        if (mx) sqlite3_mutex_enter(mx);
+        bd_memo_put(cat, "nothing unread", 0, 0, key, "", 1);
+        if (mx) sqlite3_mutex_leave(mx);
+    }
     return count;
 }
 

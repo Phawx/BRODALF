@@ -603,6 +603,9 @@ if(BRODALF_BUILD_TESTS)
                              --fail=$<TARGET_FILE:fail_io>)
             add_test(NAME gui_text_026g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026g.py ${CMAKE_CURRENT_SOURCE_DIR})
+            add_test(NAME r1_e7_speed
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/r1_e7_speed.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/r1-e7-speed)
             # What every listing command says on some 25 made databases, as
             # text and as JSON, against tests/golden/expected. A difference
             # that is meant: run it with --update and commit the diff.

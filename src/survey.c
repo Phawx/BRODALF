@@ -97,6 +97,8 @@ typedef struct {
     bd_survey_root *root;
     alikes full, risk;
     sqlite3_stmt *ins; /* temp.risk_files */
+    sqlite3_stmt *gone; /* bd_gone_counts */
+    int *newest;       /* for each drive, and last for all: the newest version with a good copy there + 1, 0 none */
     int *key;          /* room for a file's drives */
     int key_cap;
     int *held;         /* for each drive: 2 it holds this file's current version, 1 another, 0 none */
@@ -128,10 +130,7 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
         if (c->drive < 0) continue;
         bd_survey_drive *d = &s->drives[c->drive];
         int cur = f->current && c->version_id == f->current;
-        if (!c->ok) {
-            d->copies_bad++;
-            continue;
-        }
+        if (!c->ok) continue;
         if (!c->read_back) d->never_read++;
         if (d->backup_ms && c->written_ms >= d->backup_ms && c->written_ms <= d->backup_end_ms) d->written_then++;
         if (!cur) {
@@ -168,6 +167,38 @@ static void count_held(make_ctx *m, const bd_pass_file *f, int not_current)
             d->bytes_behind += f->size;
         }
         m->held[k] = 0;
+    }
+}
+
+/* The files each drive holds, and those of them that changed since: see
+ * MASS_COUNT_SQL in backup.c, whose words these are. The newest version it
+ * has a good copy of (over every drive, but for contents found in a mass
+ * change not yet accepted) is the file's contents now, or some drive that
+ * counts for it holds those (CURRENT_BACKED_UP). */
+static void count_mass(make_ctx *m, bd_pass *w, const bd_pass_file *f)
+{
+    int nd = m->s->n_drives, any = 0, cur_no = -1, backed_up = 0;
+    if (f->deleted && (f->left_out || f->deleted_ack)) return; /* GONE_COUNTS */
+    for (int i = 0; i < f->n_copies; i++) {
+        const bd_pass_copy *c = &f->copies[i];
+        int cur = f->current && c->version_id == f->current;
+        if (cur) cur_no = c->version_no;
+        if (c->drive < 0 || !c->ok) continue;
+        any = 1;
+        if (m->newest[c->drive] <= c->version_no) m->newest[c->drive] = c->version_no + 1;
+        if (!c->held && m->newest[nd] <= c->version_no) m->newest[nd] = c->version_no + 1;
+        const bd_pass_drive *d = bd_pass_drive_at(w, c->drive);
+        if (cur && !c->held && !d->secondary && !d->retired) backed_up = 1;
+    }
+    if (!any) return;
+    for (int i = 0; i <= nd; i++) {
+        int no = m->newest[i] - 1;
+        m->newest[i] = 0;
+        if (no < 0 || (f->deleted && !bd_gone_counts(m->cat, &m->gone, f->node_id, i < nd ? bd_pass_drive_at(w, i)->id : 0))) continue;
+        int64_t *t = &m->root->mass[3 * i];
+        t[0]++;
+        t[1] += f->deleted || (no != cur_no && !backed_up);
+        t[2] += f->deleted != 0;
     }
 }
 
@@ -216,6 +247,7 @@ static int survey_file(void *ctx, bd_pass *w, const bd_pass_file *f)
     int not_current = f->unread || f->online == 2; /* BD_SQL_NOT_CURRENT */
     count_held(m, f, not_current);
     if (f->n_copies > 1 || f->deleted || !f->current) count_kept(m, w, f, not_current);
+    if (m->root->active) count_mass(m, w, f);
     if (f->deleted || !m->root->active) return 0;
     s->files++;
     s->bytes += f->size_now;
@@ -426,6 +458,8 @@ static int load_roots(bd_catalog *cat, bd_survey *s)
         memset(r, 0, sizeof(*r));
         r->source_id = sqlite3_column_int64(q, 0);
         r->active = sqlite3_column_int(q, 1);
+        r->mass = calloc(3 * ((size_t)s->n_drives + 1), sizeof(*r->mass));
+        if (!r->mass) { sqlite3_finalize(q); return -1; }
     }
     return sqlite3_finalize(q) == SQLITE_OK ? 0 : -1;
 }
@@ -487,6 +521,7 @@ static int load_backups(bd_catalog *cat, bd_survey *s)
 static void survey_free(bd_survey *s)
 {
     if (!s) return;
+    for (int i = 0; i < s->n_roots; i++) free(s->roots[i].mass);
     free(s->roots);
     free(s->drives);
     free(s->sets);
@@ -514,7 +549,8 @@ static bd_survey *survey_make(bd_catalog *cat, int copies, int table)
         m.s->n_drives = bd_pass_drives(w);
         m.s->drives = calloc((size_t)m.s->n_drives + 1, sizeof(*m.s->drives));
         m.held = calloc((size_t)m.s->n_drives + 1, sizeof(*m.held));
-        if (!m.s->drives || !m.held || load_roots(cat, m.s) != 0) m.failed = 1;
+        m.newest = calloc((size_t)m.s->n_drives + 1, sizeof(*m.newest));
+        if (!m.s->drives || !m.held || !m.newest || load_roots(cat, m.s) != 0) m.failed = 1;
         for (int i = 0; !m.failed && i < m.s->n_drives; i++) {
             m.s->drives[i].media_id = bd_pass_drive_at(w, i)->id;
             if (bd_pass_drive_at(w, i)->secondary) m.places = 1;
@@ -561,10 +597,32 @@ static bd_survey *survey_make(bd_catalog *cat, int copies, int table)
     marks_free(&m.sealed);
     free(m.key);
     free(m.held);
+    free(m.newest);
+    sqlite3_finalize(m.gone);
     bd_pass_close(w);
     if (!m.failed) return m.s;
     survey_free(m.s);
     return NULL;
+}
+
+const bd_survey *bd_survey_kept(bd_catalog *cat)
+{
+    int64_t key = bd_memo_key(cat);
+    return cat->survey && key >= 0 && cat->survey->key == key ? cat->survey : NULL;
+}
+
+int bd_survey_mass(const bd_survey *s, int i, int64_t media_id, int64_t *source_id, int64_t *held, int64_t *changed, int64_t *deleted)
+{
+    int d = 0;
+    if (i >= s->n_roots) return 0;
+    if (!media_id) d = s->n_drives;
+    else while (d < s->n_drives && s->drives[d].media_id != media_id) d++;
+    const int64_t *t = d == s->n_drives && media_id ? NULL : &s->roots[i].mass[3 * d];
+    *source_id = s->roots[i].source_id;
+    *held = t ? t[0] : 0;
+    *changed = t ? t[1] : 0;
+    *deleted = t ? t[2] : 0;
+    return 1;
 }
 
 const bd_survey *bd_survey_get(bd_catalog *cat)
@@ -572,7 +630,7 @@ const bd_survey *bd_survey_get(bd_catalog *cat)
     int64_t key = bd_memo_key(cat);
     bd_target t;
     bd_target_get(cat, &t);
-    if (cat->survey && key >= 0 && cat->survey->key == key && cat->survey->copies == t.copies) return cat->survey;
+    if (bd_survey_kept(cat) && cat->survey->copies == t.copies) return cat->survey;
     bd_survey_forget(cat);
     cat->survey = survey_make(cat, t.copies, 1);
     if (cat->survey) cat->survey->key = key;

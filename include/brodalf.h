@@ -2943,6 +2943,12 @@ bd_status bd_media_accept_old_bad(bd_catalog *cat, int64_t media_id, int64_t *ac
 
 bd_status bd_media_status_get(bd_catalog *cat, int64_t media_id, bd_media_status *out);
 
+/* The same without what takes reading every file: files_*, bytes_*,
+ * deleted_kept, left_out_kept, old_versions, old_bytes, copies_never_read
+ * and last_backup_adopted are 0. For a caller that asks for its last backup
+ * and check, its database copy or its damaged copies. */
+bd_status bd_media_status_light(bd_catalog *cat, int64_t media_id, bd_media_status *out);
+
 /* Export every file in the catalog as a CSV file to open in a spreadsheet: its
  * folder, path, size, modified time (UTC), whether it was deleted from its
  * folder, how many versions BRODALF has seen, and which drives hold it as

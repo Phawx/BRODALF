@@ -1015,7 +1015,7 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
 {
     copy_behind *c = ctx;
     bd_media_status ws;
-    if (m->lost_ms || bd_media_status_get(c->cat, m->media_id, &ws) != BD_OK) return 0;
+    if (m->lost_ms || bd_media_status_light(c->cat, m->media_id, &ws) != BD_OK) return 0;
     if (!ws.catalog_failed_ms && !ws.list_missing_rev) return 0;
     c->n++;
     if (g_json) {
@@ -5444,7 +5444,7 @@ static int earlier_cb(void *ctx, const bd_media_info *m)
     if (bd_media_own_get(e->cat, m->media_id, &o) != BD_OK) return 0;
     if (o.measured_ms == 0) {
         bd_media_status st;
-        if (bd_media_status_get(e->cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
+        if (bd_media_status_light(e->cat, m->media_id, &st) == BD_OK && st.catalog_revision > 0) {
             e->unknown++;
             if (e->list && !g_json)
                 fprintf(msg_out(), "  %s%s%s: not counted yet (last backed up by an older BRODALF)%s\n", m->label,
@@ -5644,7 +5644,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
     /* What its last backup could not write there (critique 0.23.0, U62,
      * U160, U206), as status says it. */
     bd_media_status ws;
-    if (cat && bd_media_status_get(cat, m->media_id, &ws) == BD_OK) {
+    if (cat && bd_media_status_light(cat, m->media_id, &ws) == BD_OK) {
         char when[32] = "";
         format_day(ws.write_refused_ms, when, sizeof(when));
         when[10] = '\0';
@@ -12423,7 +12423,7 @@ static int run(int argc, char **argv)
         if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so the drive does not count again yet");
         bd_media_status ms;
         memset(&ms, 0, sizeof(ms));
-        if (bd_media_status_get(cat, id, &ms) != BD_OK) ms.last_check_ms = 0;
+        if (bd_media_status_light(cat, id, &ms) != BD_OK) ms.last_check_ms = 0;
         if (g_json) { J_OBJ(NULL); j_str("drive", was.label); j_str("lost", ""); j_int("last_check_ms", ms.last_check_ms); J_END(); }
         else {
             /* Its name, not the folder it was given by; the command to
@@ -13288,7 +13288,7 @@ static int run(int argc, char **argv)
              * (critique 0.26.0, 33). */
             bd_media_status ms;
             memset(&ms, 0, sizeof(ms));
-            bd_media_status_get(cat, media_id, &ms);
+            bd_media_status_light(cat, media_id, &ms);
             int64_t standing = ms.copies_bad - ms.copies_wiped - cs.missing - cs.bad;
             if (standing < 0) standing = 0;
             if (standing) problems = 1;

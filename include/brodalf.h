@@ -1951,13 +1951,14 @@ int bd_media_disk_partners(bd_catalog *cat, int64_t media_id, char *labels, size
  * this one: it is never taken for that drive (critique 0.25.0, 3). */
 int bd_media_id_old(bd_catalog *cat, const char *root);
 
-/* A disk at root that is not set up for this catalog, but whose model,
- * serial number and size match a known drive that is not plugged in now
- * and not marked lost or broken: most likely that drive, wiped or
- * reformatted. *media_id is that drive. BD_ERR_NOT_FOUND if none matches,
- * the disk says nothing about itself or its serial number is known to be
- * shared by other disks, BD_ERR_EXISTS if it is set up for this catalog.
- * Nothing is changed. */
+/* A disk at root that is not set up for this catalog, but is the disk of a
+ * known drive that is not plugged in now and not marked lost or broken:
+ * most likely that drive, wiped or reformatted. Told by its model, serial
+ * number and size, or, where those say too little, by the number of its
+ * partition table or volume, as a drive found wiped is. *media_id is that
+ * drive. BD_ERR_NOT_FOUND if none matches or the disk says nothing about
+ * itself, BD_ERR_EXISTS if it is set up for this catalog or holds its
+ * folder under another name. Nothing is changed. */
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id);
 /* Before a disk at root is set up as a new drive: a drive already set up
  * (not marked lost or broken, not an extra place) on the same physical

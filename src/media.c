@@ -1457,6 +1457,7 @@ int bd_media_maybe_erased(bd_catalog *cat, const char *root, const char *label, 
 }
 
 static bd_status match_hardware(bd_catalog *cat, const char *root, int64_t *media_id);
+static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_id);
 
 bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_id)
 {
@@ -1468,7 +1469,10 @@ bd_status bd_media_match_disk(bd_catalog *cat, const char *root, int64_t *media_
     free(path);
     if (known) return bd_fail(cat, BD_ERR_EXISTS, "%s is already set up for this catalog", root);
     if (bd_root_locked(root)) return fail_locked(cat, root);
-    return match_hardware(cat, root, media_id);
+    bd_status s = fail_renamed(cat, root); /* its folder renamed: not wiped */
+    if (s != BD_OK) return s;
+    s = match_hardware(cat, root, media_id);
+    return s == BD_ERR_NOT_FOUND ? match_wiped(cat, root, media_id) : s;
 }
 
 /* The known drive, not plugged in, whose model, serial number and size the
@@ -1538,6 +1542,33 @@ static int wiped_disk_is(bd_catalog *cat, int64_t media_id, const char *root)
     }
     sqlite3_finalize(q);
     return r;
+}
+
+/* The known drive, not plugged in, whose disk is at root as its partition
+ * table's or volume's own number says, where the disk's model and serial
+ * number say too little: as bd_media_note_wiped finds it, so that a disk
+ * said to be a wiped drive is never "not one of your drives" too. */
+static bd_status match_wiped(bd_catalog *cat, const char *root, int64_t *media_id)
+{
+    int64_t ids[64];
+    int n = 0;
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db,
+                           "SELECT m.id FROM media m WHERE m.kind='drive' AND m.secondary=0 AND m.retired_ms IS NULL"
+                           " AND NOT EXISTS(SELECT 1 FROM temp.connected k WHERE k.media_id=m.id)"
+                           /* One found wiped first. */
+                           " ORDER BY EXISTS(SELECT 1 FROM media_suspect s WHERE s.media_id=m.id AND s.why=4) DESC, COALESCE(m.last_seen_ms,0) DESC",
+                           -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "compare the disk");
+    while (n < 64 && sqlite3_step(q) == SQLITE_ROW) ids[n++] = sqlite3_column_int64(q, 0);
+    sqlite3_finalize(q);
+    for (int i = 0; i < n && !*media_id; i++) {
+        if (wiped_disk_is(cat, ids[i], root) != 2) continue;
+        char *at = bd_media_find_any(cat, ids[i], root);
+        if (!at) *media_id = ids[i];
+        free(at);
+    }
+    return *media_id ? BD_OK : bd_fail(cat, BD_ERR_NOT_FOUND, "the disk at %s is not one of your drives", root);
 }
 
 /* The drives not plugged in, in the folder each was last seen at. */

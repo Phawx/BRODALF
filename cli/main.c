@@ -2912,7 +2912,7 @@ static int ask_maybe_erased(bd_catalog *cat, const char *root, const char *label
         if (label_count(cat, w[i].label) > 1) snprintf(id_s, sizeof(id_s), " (ID %lld)", (long long)ids[i]);
         fprintf(stderr, "  \"%s\"%s%s%s, last plugged in %s, %s%s\n", w[i].label, id_s, size[0] ? ", " : "", size,
                 w[i].last_seen_ms > 0 ? seen : "never", count_of(w[i].copies, "copy", "copies"),
-                ids[i] == hw_id ? " (the same model, serial number and size as this disk)" : "");
+                ids[i] == hw_id ? " (it is this disk, by the numbers the disk says of itself)" : "");
     }
     /* One found wiped does not count any more. */
     int counting = 0;
@@ -12458,7 +12458,8 @@ static int run(int argc, char **argv)
                             "  brodalf-cli check <database> \"%s\"\n"),
                        was.label, now.uncounted ? "is no longer marked lost" : "counts again",
                        ms.last_check_ms > 0 ? "They were last checked " : "They were never checked",
-                       ms.last_check_ms > 0 ? when : "", ms.last_check_ms > 0 ? "." : " since they were written.", was.label);
+                       ms.last_check_ms > 0 ? when : "",
+                       ms.last_check_ms > 0 ? (ms.copies_never_read ? ", but some never were." : ".") : " since they were written.", was.label);
                 if (now.uncounted == 1)
                     printf("Its copies still do not count: it is on the same disk as your files (drives says why).\n");
                 else if (now.uncounted == 2)

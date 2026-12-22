@@ -65,7 +65,9 @@ lists and the copies wanted.
 There is no preview window before a backup (answer 92). The GUI keeps one
 line beside its buttons up to date with `bd_backup_preview` for every
 plugged-in drive: what `bd_backup` would copy, how much, and whether it
-fits. It reads only the catalog and the drive's free space. The preview also
+fits. It reads only the catalog and the drive's free space. The backup and
+the preview count the block each new folder takes too, where the drive's
+file system gives a folder one. The preview also
 counts the files whose copy on the drive is good and how many of them
 changed or were deleted since (moves aside); a changed file counts only
 while its contents now have no good copy on any drive (not an extra place
@@ -491,6 +493,22 @@ that is no longer there are the drive gone (`BD_ERR_DRIVE_GONE`). The window app
 as no failure (the job panel: "The test data is gone from the drive")
 and asks whether to write the test data again; the command line says to
 run `drive-test ... write` again.
+
+What the test was to write is kept before its first file is made
+(`media_test.planned_bytes`, with the seed it belongs to in
+`planned_seed`, so a test an older BRODALF wrote since is not taken for
+it). When less was written, because the drive went away or was full before
+that, the part that reads back right proves nothing about the rest: the
+read ends with `cut_short`, records no result, leaves an earlier FAILED or
+passed as it was, removes the test files and asks for a new test. A part
+that reads back wrong still fails the drive. A test written by 0.26.0 or
+older has no planned size: it counts as whole when its last file ends
+short of a full one (the write filled the room), and is held against the
+free space last seen otherwise. `written_plug` tells on Linux whether the
+drive was unplugged in between (the boot's ID and the disk's `diskseq`);
+Windows has no such number, so nothing is said there. The free space is
+read again after each step, so what the test files took is not taken for
+the drive being full.
 
 ## Layout on a drive
 

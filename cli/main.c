@@ -3106,21 +3106,32 @@ static void note_locked_drive_databases(bd_catalog *cat)
 /* A drive whose ID turned up on another disk: is it a clone? Its copies
  * count again once a check reads every copy on it. Said once a command for
  * each drive. */
-static int64_t g_suspect_told[32];
+static struct { int64_t id; int twice; } g_suspect_told[32];
 static int g_n_suspect_told;
+/* 1 while the drives plugged in are looked for: said after, once it is
+ * known which of them are there twice. */
+static int g_suspect_later;
 
 static void note_drive_suspect(bd_catalog *cat, int64_t id)
 {
+    if (g_suspect_later) return;
+    /* Again only when the other disk turned up since. */
+    int twice = bd_media_twice_now(cat, id, NULL), known = -1;
     for (int i = 0; i < g_n_suspect_told; i++)
-        if (g_suspect_told[i] == id) return;
+        if (g_suspect_told[i].id == id) known = i;
+    if (known >= 0 && (!twice || g_suspect_told[known].twice)) return;
     char *first = NULL, *second = NULL;
     int why = bd_media_suspect(cat, id, &second, &first);
     char *now = why ? bd_media_place(cat, id) : NULL;
-    if (why && g_n_suspect_told < (int)(sizeof(g_suspect_told) / sizeof(g_suspect_told[0]))) g_suspect_told[g_n_suspect_told++] = id;
+    if (known < 0 && g_n_suspect_told < (int)(sizeof(g_suspect_told) / sizeof(g_suspect_told[0]))) known = g_n_suspect_told++;
+    if (known >= 0) {
+        g_suspect_told[known].id = why ? id : 0;
+        g_suspect_told[known].twice = twice;
+    }
     const char *label = label_of(cat, id);
     char at[1100];
     snprintf(at, sizeof(at), "%s", sh_word(now ? now : "<drive folder>"));
-    if (why == 1 && bd_media_twice_now(cat, id, NULL)) {
+    if (why == 1 && twice) {
         fprintf(msg_out(), CATF("note: drive \"%s\" is plugged in at two places at once: %s, where it was seen first, and %s.\n"
                                 "One of the two disks is most likely a copy of the other, made by cloning it, and BRODALF cannot tell\n"
                                 "which, so its copies do not count. To keep one of them as \"%s\", unplug the other, then run\n"
@@ -5319,7 +5330,10 @@ static int print_risk_held(void *ctx, const bd_risk_held *h)
         return 0;
     }
     if (!c->indent) return 0; /* only counted */
-    if (h->needs_check)
+    if (h->needs_check && g_cat && bd_media_twice_now((bd_catalog *)g_cat, h->media_id, NULL))
+        printf("%s\"%s\" would help %s, but it is plugged in at two places, so its copies do not count (see above)\n", c->indent, h->label,
+               count_of(h->files, "file", "files"));
+    else if (h->needs_check)
         printf(CATF("%s\"%s\" would help %s, but its copies do not count until every copy on it is checked:\n"
                     "%s  brodalf-cli check <database> \"%s\"%s\n"),
                c->indent, h->label, count_of(h->files, "file", "files"), c->indent, h->label,
@@ -9351,6 +9365,7 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
     char line[4096] = "";
     size_t len = 0;
     int said = 0;
+    g_suspect_later = 1;
     for (int i = 0; i < r.n; i++) {
         int64_t id;
         if (has_drive_id(cat, r.roots[i]) && connect_target(cat, r.roots[i], &id) == BD_OK) {
@@ -9398,6 +9413,8 @@ static int connect_plugged_after(bd_catalog *cat, int64_t *ids, int n0, int cap,
         }
         free(r.roots[i]);
     }
+    g_suspect_later = 0;
+    for (int i = 0; i < n; i++) note_drive_suspect(cat, ids[i]);
     bd_media_note_wiped(cat);
     if (said) {
         clear_progress();
@@ -11716,7 +11733,6 @@ static int run(int argc, char **argv)
                 free(other);
                 bd_status cs = bd_media_split(cat, pos[0], pos[1], &id, &held);
                 if (cs != BD_OK) return refuse(cat, bd_catalog_error(cat));
-                g_suspect_told[0] = id;
                 const char *location = opt(argc, argv, "--location");
                 if (location && bd_media_set_location(cat, id, location) != BD_OK) return die(cat, "cannot set location");
                 if (save_catalog(cat) != BD_OK) return die_save(cat, "cannot save database, so the drive was not set up");

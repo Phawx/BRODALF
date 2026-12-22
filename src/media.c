@@ -3093,8 +3093,8 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
      * it: the first copy past what was looked at already, ?4. */
     sqlite3_stmt *q;
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT path_on_media, stored_size, state FROM copies WHERE media_id=?1 AND path_on_media>=?2"
-                           " AND path_on_media<?3 AND state<>'missing' ORDER BY path_on_media LIMIT 1",
+                           "SELECT path_on_media, stored_size FROM copies WHERE media_id=?1 AND path_on_media>=?2"
+                           " AND path_on_media<?3 AND state='ok' ORDER BY path_on_media LIMIT 1",
                            -1, &q, NULL) != SQLITE_OK)
         return 0;
     char *folders[LOOK_FOLDERS + 1];
@@ -3147,7 +3147,7 @@ static int some_copy_gone(bd_catalog *cat, int64_t media_id, const char *dir)
     }
     if (hi < lo || sqlite3_prepare_v2(cat->db,
                                       "SELECT path_on_media, stored_size FROM (SELECT * FROM copies WHERE id>=?2 ORDER BY id LIMIT 1000)"
-                                      " WHERE media_id=?1 AND state<>'missing' LIMIT 1",
+                                      " WHERE media_id=?1 AND state='ok' LIMIT 1",
                                       -1, &q, NULL) != SQLITE_OK)
         return 0;
     for (int i = looked; i < LOOK_COPIES && !gone; i++) {
@@ -3187,7 +3187,9 @@ void bd_media_look(bd_catalog *cat, int64_t media_id, const char *root, bd_log_f
     bd_copy_marks marks = {NULL, 0, 0};
     char *no_folder = NULL; /* a folder that is not there, with its slash: nothing in it is */
     if (sqlite3_prepare_v2(cat->db,
-                           "SELECT id, path_on_media, stored_size, state FROM copies WHERE media_id=? AND state<>'missing'"
+                           /* One found damaged does not count as it is: a backup may
+                            * have moved it aside to write it again. */
+                           "SELECT id, path_on_media, stored_size FROM copies WHERE media_id=? AND state='ok'"
                            " ORDER BY path_on_media",
                            -1, &q, NULL) != SQLITE_OK) {
         free(dir);
@@ -3218,7 +3220,7 @@ void bd_media_look(bd_catalog *cat, int64_t media_id, const char *root, bd_log_f
             }
         }
         if (is == 1) gone++;
-        else if (is == 2 && strcmp((const char *)sqlite3_column_text(q, 3), "bad") != 0) changed++;
+        else if (is == 2) changed++;
         else continue;
         if (bd_copy_marks_add(&marks, sqlite3_column_int64(q, 0), media_id, is == 2, 0) != 0) stopped = 1;
     }

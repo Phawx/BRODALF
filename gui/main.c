@@ -4493,6 +4493,26 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      "count until a check of every copy on it, with the other one unplugged",
      N_(L"%ls is plugged in at %ls and at %ls at once: one of the two disks is most likely a copy of the other. Its copies do not "
         L"count until every copy on it is checked, with the other one unplugged.")},
+    {"1 copy on \"%s\" is gone: it no longer counts; the next backup to it copies that file again if you still have it",
+     N_(L"1 copy on %ls is gone: it no longer counts. The next backup to it copies that file again if you still have it.")},
+    {"%n copies on \"%s\" are gone: they no longer count; the next backup to it copies the files you still have again",
+     N_(L"%ls copies on %ls are gone: they no longer count. The next backup to it copies the files you still have again.")},
+    {"1 copy on \"%s\" has another size than it was written with: it no longer counts; the next backup to it copies that file again if "
+     "you still have it",
+     N_(L"1 copy on %ls has another size than it was written with: it no longer counts. The next backup to it copies that file again if "
+        L"you still have it.")},
+    {"%n copies on \"%s\" have another size than they were written with: they no longer count; the next backup to it copies the files "
+     "you still have again",
+     N_(L"%ls copies on %ls have another size than they were written with: they no longer count. The next backup to it copies the files "
+        L"you still have again.")},
+    {"%p holds no drive of this database", N_(L"%ls holds no drive of this database.")},
+    {"\"%s\" is an extra place, not a drive", N_(L"%ls is an extra place, not a drive.")},
+    {"%p is the drive \"%s\", and no other disk holds its drive ID; nothing was changed",
+     N_(L"%ls is the drive %ls, and no other disk holds its drive ID. Nothing was changed.")},
+    {"\"%s\" hides file names, with a key of its own, so its copies cannot be another drive's: to use the disk at %p as a new drive, "
+     "first move its BRODALF folder off it; nothing was changed",
+     N_(L"%ls hides file names with a key of its own, so its copies cannot be another drive's. To use the disk at %ls as a new drive, "
+        L"first move its BRODALF folder off it. Nothing was changed.")},
     {"its copies count again once every copy on it is checked: enter the passphrase and check it again",
      N_(L"Its copies count again once every copy on it is checked: enter the passphrase and check it again.")},
     {"the drive is still plugged in at %p too: unplug the one you do not keep as this drive, then check this one again",
@@ -4857,6 +4877,10 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
     {"warning", N_(L"warning")},
     {"good", N_(L"good")},
     {"a network share; the disk behind it cannot be read", N_(L"A network share: the disk behind it cannot be read.")},
+    {"a virtual disk file on a network share; the disk behind it cannot be read",
+     N_(L"A virtual disk file on a network share: the disk behind it cannot be read.")},
+    {"a disk image file; the disk named is the one that holds it",
+     N_(L"A disk image file: the disk named is the one that holds it.")},
     {"Windows did not say which disk this is", N_(L"Windows did not say which disk this is.")},
     {"cannot open disk %n", N_(L"Could not open disk %ls.")},
     {"run BRODALF as administrator once to read this drive's SMART details",

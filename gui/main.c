@@ -26268,7 +26268,8 @@ static void cmd_add_place(void)
              T(L"Your starred files get a second, secondary copy in %ls. It is not one of your backup drives: its copies never count "
              L"toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any "
              L"syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the "
-             L"database and of BRODALF); your starred files go there at the first backup to it."),
+             L"database, and of BRODALF where a size limit leaves room beside your starred files); your starred files go there "
+             L"at the first backup to it."),
              w ? w : L"");
     free(w);
     /* What else goes there, and that it counts against the limit

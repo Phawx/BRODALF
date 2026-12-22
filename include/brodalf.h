@@ -1538,7 +1538,7 @@ int64_t bd_files_unread(bd_catalog *cat, bd_pending_fn fn, void *ctx);
 /* The files counted in held_changed: the drive holds an older version
  * than the file's contents now and no drive holds those yet, or the file is gone from its folder and
  * not yet acknowledged (deleted set; version_now and size_now are then
- * its last version, and changed_ms when that was first seen). */
+ * its last version, and changed_ms when a scan found it gone). */
 typedef struct {
     int64_t node_id;
     const char *source_name;
@@ -1547,7 +1547,7 @@ typedef struct {
     int64_t version_now;
     int64_t size_on_drive;
     int64_t size_now;
-    int64_t changed_ms;        /* when the scan first saw the new contents */
+    int64_t changed_ms;        /* when the scan first saw the new contents; deleted: gone_ms */
     int deleted;               /* gone from its folder (see above) */
     int64_t version_id_on_drive; /* the version the drive holds, to restore it (bd_restore_version) */
     int64_t gone_ms;           /* deleted: when a scan found it gone, 0 if not known (critique 0.25.0, 59) */

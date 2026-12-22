@@ -6127,8 +6127,10 @@ static int print_changed(void *ctx, const bd_changed_info *c)
         return 0;
     }
     if (c->deleted) {
-        printf("  %s/%s: v%lld on the drive, deleted from its folder\n", c->source_name, c->rel_path,
-               (long long)c->version_on_drive);
+        char gone[32] = "";
+        if (c->gone_ms > 0) format_day(c->gone_ms, gone, sizeof(gone));
+        printf("  %s/%s: v%lld on the drive, deleted from its folder%s%s\n", c->source_name, c->rel_path,
+               (long long)c->version_on_drive, gone[0] ? ", found gone " : "", gone);
         return 0;
     }
     char when[32];
@@ -6367,6 +6369,13 @@ static int print_risk_stats(bd_catalog *cat, int64_t source_id, int all)
         j_int("old_versions_short", st.old_versions_short);
         j_int("roots_not_scanned", st.roots_not_scanned);
         j_int("roots_held", held);
+        /* As need --json: a backup stops until it is accepted (critique
+         * 0.25.0, 23). */
+        int64_t mh = 0, mc = 0, md = 0;
+        int mass = 0;
+        bd_mass_change_ex(cat, &mh, &mc, &md, &mass);
+        j_bool("mass_change", mass);
+        if (mass) j_int("mass_change_files", mc);
         j_int("files_need_passphrase", st.files_need_passphrase);
         J_ARR("files");
         bd_list_at_risk(cat, source_id, print_risk, &rp, NULL);
@@ -12134,7 +12143,7 @@ static int run(int argc, char **argv)
             human_bytes(limit, lim, sizeof(lim));
             human_bytes(ps.own_bytes, own, sizeof(own));
             human_bytes(ps.next_db_bytes, next, sizeof(next));
-            puts("BRODALF itself is copied there only while it fits under the limit");
+            puts("BRODALF itself is copied there only while it fits under the limit beside your starred files");
             if (ps.used_bytes + ps.next_db_bytes >= limit)
                 fprintf(msg_out(), "warning: BRODALF's own files there (%s, the copy of the database among them), with room for the\n"
                                    "next copy of the database (%s), already take the %s limit: no starred file fits there.\n"

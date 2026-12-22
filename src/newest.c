@@ -775,8 +775,11 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
         sqlite3_finalize(q);
         bd_place_status ps;
         if (limited && bd_place_status_get(cat, media_id, &ps) == BD_OK) {
-            room = ps.limit_bytes - ps.used_bytes - ps.next_db_bytes;
-            if (room < 0) room = 0;
+            /* After the starred files that wait to go there: the limit is
+             * for them; with none starred yet, it waits too (critique
+             * 0.26.0, 92). */
+            room = ps.limit_bytes - ps.used_bytes - ps.next_db_bytes - ps.waiting_bytes - ps.over_limit_bytes - ps.no_room_bytes;
+            if (room < 0 || !ps.starred_files) room = 0;
         }
     }
     int skipped = 0;
@@ -799,7 +802,7 @@ bd_status bd_app_to_media(bd_catalog *cat, int64_t media_id)
         free(to);
     }
     if (s == BD_OK && read_me_bad) s = bd_fail(cat, BD_ERR_IO, "cannot write READ ME.txt in %s", top);
-    if (skipped) bd_applog("BRODALF itself was not copied to %s: it would go past the size limit set for that extra place", top);
+    if (skipped) bd_applog("BRODALF itself was not copied to %s: its size limit is kept for your starred files", top);
     free(top);
     free(root);
     free(dir);

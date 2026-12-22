@@ -3679,6 +3679,9 @@ bd_status bd_list_changed_on_media(bd_catalog *cat, int64_t media_id, bd_changed
         c.deleted = sqlite3_column_int(q, 8);
         c.version_id_on_drive = sqlite3_column_int64(q, 9);
         c.gone_ms = c.deleted ? sqlite3_column_int64(q, 10) : 0;
+        /* Deleted when a scan found it gone, not when its last version was
+         * first seen (critique 0.26.0, 85). */
+        if (c.deleted) c.changed_ms = c.gone_ms;
         if (fn(ctx, &c) != 0) break;
     }
     sqlite3_finalize(q);

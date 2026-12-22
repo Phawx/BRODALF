@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 CLI = os.path.abspath(sys.argv[1])
 WORK = os.path.abspath(sys.argv[2])
@@ -369,6 +370,52 @@ if want("67"):
             bad("67: %s was written without a yes" % f)
     expect(0, "67: export --yes", "export", db, os.path.join(ds["Blue"], "list.csv"), "--yes", out="wrote")
     expect(0, "67: export elsewhere", "export", db, os.path.join(b, "list.csv"), out="wrote")
+
+# ---- 85: a deleted file is listed with when it was found gone, not when it was new -----
+if want("85"):
+    b, r, db, ds = setup("p85", ("Blue",), n=60)
+    expect(0, "85: back up", "backup", db, "Blue", "--scan")
+    time.sleep(1.2)
+    before = int(time.time() * 1000)
+    for i in range(40):
+        os.remove(os.path.join(r, "f%03d.txt" % i))
+    expect(None, "85: scan", "scan", db)
+    j = json_out("changed", db, code=None)
+    rows = j if isinstance(j, list) else j.get("files") or next((v for v in j.values() if isinstance(v, list)), [])
+    if len(rows) != 40 or not all(x["deleted"] and x["changed_ms"] >= before for x in rows):
+        bad("85: %d rows, the first %r, deleted after %d" % (len(rows), rows[:1], before))
+    expect(None, "85: changed", "changed", db, out="deleted from its folder, found gone ")
+    # 0.25.0's 23: at-risk --json says that the change is held, as need --json does.
+    a, n = json_out("at-risk", db, code=None), json_out("need", db, code=None)
+    if a.get("mass_change") is not True or a.get("mass_change_files") != n.get("mass_change_files"):
+        bad("23: at-risk --json: mass_change %r of %r files; need says %r of %r" % (
+            a.get("mass_change"), a.get("mass_change_files"), n.get("mass_change"), n.get("mass_change_files")))
+
+# ---- 92: BRODALF's own program waits for the starred files under a place's limit -------
+if want("92"):
+    plain = os.path.join(os.path.dirname(CLI), "brodalf-cli")
+    size = os.path.getsize(plain)
+    b, r, db, ds = setup("p92", n=1)
+    for i in range(10):
+        with open(os.path.join(r, "photo%d.bin" % i), "wb") as f:
+            f.write(os.urandom(size // 10))
+    expect(0, "92: scan", "scan", db)
+    keep, CLI = CLI, plain  # only brodalf-cli itself copies the program
+    for starred_first in (True, False):
+        place = os.path.join(b, "place%d" % starred_first)
+        name = "Synced folder number %d" % starred_first
+        os.makedirs(place)
+        if starred_first:
+            expect(0, "92: star", "star", db, "R", "")
+        expect(0, "92: place", "place", db, place, name, "--limit", "%dKB" % (size * 17 // 10 // 1024))
+        if not starred_first:
+            expect(0, "92: star", "star", db, "R", "")
+        expect(0, "92: back up", "backup", db, name)
+        p = [x for x in json_out("places", db) if x["place"] == name][0]
+        if p["over_limit_files"] or p["have_files"] != 11 or p["used_bytes"] > p["limit_bytes"]:
+            bad("92: starred first %s: %r" % (starred_first, {k: p[k] for k in ("have_files", "over_limit_files", "used_bytes")}))
+        expect(0, "92: unstar", "unstar", db, "R", "")
+    CLI = keep
 
 
 # ---- (new blocks above this line) ----

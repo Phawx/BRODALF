@@ -1,0 +1,467 @@
+$ brodalf-cli new C:\Users\Anna\My backups.brodalf C:\Users\Anna\Documents C:\Users\Anna\Pictures C:\Users\Anna\Videos
+will back up C:\Users\Anna\Documents
+will back up C:\Users\Anna\Pictures
+will back up C:\Users\Anna\Videos
+created C:\Users\Anna\My backups.brodalf (database a00eb0a6-f0c1-4628-8cec-d7787b87ed14)
+scan it next:  brodalf-cli scan "C:\Users\Anna\My backups.brodalf"
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 143 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Z:\ Blue WD --location Office shelf
+set up Z:\ as "Blue WD"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\Users\Anna\My backups.brodalf Z:\
+  2 copies on the drive have a full path there of more than 259 characters: File Explorer and some other programs may not open or copy them by hand, but BRODALF restores them as usual
+backup: 143 copied (73 MB), 0 already there, 0 failed
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  143 of 143 files, 73 MB of 73 MB, on "Blue WD"; 143 written, not read back yet
+backup 2: [....................]   0%  0 of 143 files, 0 bytes of 73 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+$ brodalf-cli scan C:\Users\Anna\My backups.brodalf
+  scanning C:\Users\Anna\Documents
+  scanning C:\Users\Anna\Pictures
+  scanning C:\Users\Anna\Videos
+scanned 143 files in 29 folders: 1 new, 1 changed, 0 moved or renamed, 1 deleted, 0 skipped, 0 errors
+1 file was deleted from its folder (it has a copy on a drive); it stays in the database:
+see it with deleted, then keep it (deleted-ack) or forget it (deleted-forget)
+[exit 0]
+
+$ brodalf-cli drive C:\Users\Anna\My backups.brodalf Y:\ Second
+set up Y:\ as "Second"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test "C:\Users\Anna\My backups.brodalf" Y:\ write
+[exit 0]
+
+windows: [('My backups.brodalf - BRODALF', 'BrodalfMain')]
+asked 1500 960 got (40, 20, 1540, 980)
+
+===== passphrase ()
+snap p1 (722, 325, 1197, 705)
+<p1> [#32770] 'Set a passphrase'
+    Static 'The passphrase protects encrypted drives and, if you choose, this database file. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+    Static 'Passphrase:'
+    Button 'Show'
+    Static 'Type it again:'
+    Static '• At least 8 characters'
+    Static '• Both match'
+    Button 'Also encrypt the database file (asks for the passphrase when it opens)'
+    Button (grey) 'Set passphrase'
+    Button 'Cancel'
+ UIA 
+snap p2-short (722, 325, 1197, 705)
+[#32770] 'Set a passphrase'
+    Static 'The passphrase protects encrypted drives and, if you choose, this database file. Write it down somewhere safe: without it, encrypted copies cannot be read, by you or anyone.'
+    Static 'Passphrase:'
+    Button 'Show'
+    Static 'Type it again:'
+    Static '• At least 8 characters'
+    Static '• Both match'
+    Button 'Also encrypt the database file (asks for the passphrase when it opens)'
+    Button (grey) 'Set passphrase'
+    Button 'Cancel'
+
+snap p3-differ (722, 325, 1197, 705)
+snap p4-ok (722, 325, 1197, 705)
+snap p5-after (597, 359, 967, 579)
+<p5-after> [#32770] 'BRODALF'
+    Button 'Save it to print'
+    Button 'Not now'
+ UIA Text:'Save a recovery sheet to print now?' | Text:'Without a recovery key, a forgotten passphrase means your encrypted copies can never be read, by you or anyone. The sheet lists your drives and holds a recovery key that opens them. It is saved as a page that opens in your browser, to print from there.' | Button:'Save it to print' | Button:'Not now' | Button:'Close'
+snap p7-tab (38, 18, 1542, 982)
+
+===== encdb ()
+snap q1 (593, 322, 971, 616)
+<q1> [#32770] 'BRODALF'
+    Button 'OK'
+ UIA Image:'MainInstructionIcon' | Text:'Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open them and read every file name in your backup roots and the drives that hold them.\n\n3 such copies:\n    Blue WD: 2 copies\n    Second: 1 copy\n\nRemoving them is up to you; BRODALF leaves them be.' | Button:'OK' | Button:'Close'
+snap q3-tab (38, 18, 1542, 982)
+
+===== encfolder ()
+snap f1 (569, 284, 994, 654)
+<f1> [#32770] 'BRODALF'
+    Button 'Encrypt'
+    Button 'Cancel'
+ UIA Text:'Encrypt C:\\Users\\Anna\\Documents\\Tax & accounts?' | Text:"Its 1 file (50 KB), and any added to it later, are then encrypted on every drive and extra place they are copied to, also drives that are not encrypted. Everything else stays as it is. Names stay readable: a copy is the file's name with .bdenc after it.\n\nWhat it means for time: This PC encrypts about 298 MB a second, so the 50 KB you picked take under a second of extra work, done while each copy is written: a backup takes about as long as before. Checking and restoring them decrypt at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.\n\nCopies already on your drives stay as they are, since BRODALF never overwrites or deletes anything there: new copies and new versions are encrypted. Backing up, checking and restoring them need the passphrase entered." | Button:'Encrypt' | Button:'Cancel' | Button:'Close'
+snap f3-files (38, 18, 1542, 982)
+snap f4-enctab (38, 18, 1542, 982)
+
+===== star ()
+snap s1 (597, 365, 967, 573)
+<s1> [#32770] 'BRODALF'
+    Button 'Add an extra place'
+    Button 'Not now'
+ UIA Text:'Starred files are copied to your extra places as a second, secondary backup, and you have none yet. Add one now, like your Dropbox or OneDrive folder on this PC?' | Button:'Add an extra place' | Button:'Not now' | Button:'Close'
+snap s2 (46, 69, 1010, 613)
+<s2> [#32770] 'Choose the extra place, such as your Dropbox or OneDrive folder'
+    NamespaceTreeControl 'Namespace Tree Control'
+    SysTreeView32 'Navigation Pane'
+    SHELLDLL_DefView 'ShellView'
+    Static 'Folder:'
+    Button 'Choose this folder'
+    Button 'Cancel'
+    ToolbarWindow32 'Navigation buttons'
+    ToolbarWindow32 'Up band'
+    ToolbarWindow32 'Address: Documents'
+    ToolbarWindow32 'Address band'
+ UIA 
+snap s3-place (713, 300, 1206, 731)
+<s3-place> [#32770] 'Extra place for starred files'
+    Static "Your starred files get a second, secondary copy in C:\\Users\\Anna\\Dropbox. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the database, and of BRODALF where a size limit leaves room beside your starred files); your starred files go there at the first backup to it. Each backup to it also puts a copy of the database, encrypted, and a copy of BRODALF there; they count against the size limit too."
+    Static 'Describe it, so you can tell later what it is and where it lives (at least two words), like "Dropbox folder on the laptop":'
+    Edit 'Dropbox folder on runnervm8z2it'
+    Static 'Most it may take, so a small free account does not fill up (leave empty for no limit):'
+    Static 'GB'
+    Button 'Encrypt every copy there (needs a passphrase)'
+    Button (grey) 'Also hide the names of the files and folders there'
+    Button 'Add it'
+    Button 'Cancel'
+ UIA 
+snap s4-oneword (766, 397, 1136, 571)
+<s4-oneword> [#32770] 'BRODALF'
+    Button 'OK'
+ UIA Image:'MainInstructionIcon' | Text:'Describe it in at least two words, saying what it is and where it lives, like "Dropbox folder on the laptop" or "NAS share in the office". It is how you tell your extra places apart later.' | Button:'OK' | Button:'Close'
+snap s4-oneword1 (713, 300, 1206, 731)
+<s4-oneword> [#32770] 'Extra place for starred files'
+    Static "Your starred files get a second, secondary copy in C:\\Users\\Anna\\Dropbox. It is not one of your backup drives: its copies never count toward the full copies you want. BRODALF only copies files into it, in a BRODALF folder; that folder's own app does any syncing, and BRODALF talks to no cloud service. Setting it up puts BRODALF's own files there at once (a copy of the database, and of BRODALF where a size limit leaves room beside your starred files); your starred files go there at the first backup to it. Each backup to it also puts a copy of the database, encrypted, and a copy of BRODALF there; they count against the size limit too."
+    Static 'Describe it, so you can tell later what it is and where it lives (at least two words), like "Dropbox folder on the laptop":'
+    Edit 'Dropbox'
+    Static 'Most it may take, so a small free account does not fill up (leave empty for no limit):'
+    Static 'GB'
+    Button 'Encrypt every copy there (needs a passphrase)'
+    Button (grey) 'Also hide the names of the files and folders there'
+    Button 'Add it'
+    Button 'Cancel'
+ UIA 
+snap s5 (713, 300, 1206, 731)
+snap s6 (597, 396, 967, 541)
+<s6> [#32770] 'BRODALF'
+    Button 'Back up now'
+    Button 'Not now'
+ UIA Text:'Back up your 40 starred files (14 MB) to it now?' | Button:'Back up now' | Button:'Not now' | Button:'Close'
+snap s7-tab (38, 18, 1542, 982)
+snap s9-tab (38, 18, 1542, 982)
+8:53:40 PM   Passphrase set.
+8:53:43 PM   There is no recovery key yet: if the passphrase is forgotten, your encrypted copies can never be read. File > Save a recovery sheet to print... makes one.
+8:53:45 PM   The database file is now encrypted. BRODALF will ask for the passphrase when it opens.
+8:53:45 PM   Earlier copies of the database on your drives and extra places stay as they were, not encrypted: BRODALF never overwrites or removes anything on a drive. Anyone who has one of those drives or folders can open them and read every file name in your backup roots and the drives that hold them. 3 such copies: Blue WD: 2 copies; Second: 1 copy. Removing them is up to you; BRODALF leaves them be.
+8:53:45 PM   BRODALF's log on this PC still names your files in plain text: encrypting the database file does not change the log.
+8:53:51 PM   C:\Users\Anna\Documents\Tax & accounts is encrypted on every drive and extra place from now on (1 file, 50 KB).
+8:53:56 PM   Starred C:\Users\Anna\Pictures\Summer 2024. Add an extra place on the Starred files and extra places tab to give it a second, secondary copy there.
+8:54:05 PM   Extra place added: Dropbox folder on the laptop, at C:\Users\Anna\Dropbox. Starred files go there, with a copy of the database and of BRODALF.
+8:54:10 PM   Backup to Dropbox folder on the laptop done: 40 files copied (14 MB), 0 already there, 0 failed.
+
+
+===== closeall (<lab.App object at 0x000001C3A6AB02C0>,)
+
+===== settings ()
+snap t1 (547, 235, 1372, 796)
+[#32770] 'Settings'
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit '2'
+    Static 'Different places they must be in:'
+    Edit (grey) '2'
+    Static 'Each separate drive is a place of its own, and folders on one disk count once.'
+    Static 'With this goal, 143 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'Every 6 months'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Copies not checked in a month'
+    Static 'Backups'
+    Button 'One drive after another (easier on this PC)'
+    Button 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    Button 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox '512 MB'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has a passphrase, and BRODALF has it now.'
+    Button 'Change the passphrase... (takes effect now)'
+    Button 'Encrypt the database file'
+    Button "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+
+snap t2 (547, 235, 1372, 796)
+snap t2-zero (547, 235, 1372, 796)
+snap t2-zero-ok (766, 412, 1136, 556)
+<t2-zero-ok> [#32770] 'BRODALF'
+    Button 'OK'
+ UIA Image:'MainInstructionIcon' | Text:'Keep 1 to 16 copies of every file, in no more places than copies.' | Button:'OK' | Button:'Close'
+snap t2-zero-ok1 (547, 235, 1372, 796)
+<t2-zero-ok> [#32770] 'Settings'
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit '0'
+    Static 'Different places they must be in:'
+    Edit (grey) '3'
+    Static 'Each separate drive is a place of its own, and folders on one disk count once.'
+    Static 'Copies go from 1 to 16.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'Every 6 months'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Copies not checked in a month'
+    Static 'Backups'
+    Button 'One drive after another (easier on this PC)'
+    Button 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    Button 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox '512 MB'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has a passphrase, and BRODALF has it now.'
+    Button 'Change the passphrase... (takes effect now)'
+    Button 'Encrypt the database file'
+    Button "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+ UIA 
+1131 ['Every 3 months', 'Every 6 months', 'Every year', 'Never'] now 1
+1132 ['Copies not checked in a week', 'Copies not checked in a month', 'Copies not checked in 3 months', 'Every copy'] now 1
+1138 ['256 MB', '512 MB', '1 GB', '2 GB'] now 1
+snap t3-several (547, 235, 1372, 796)
+<t3-several> [#32770] 'Settings'
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit '3'
+    Static 'Different places they must be in:'
+    Edit (grey) '3'
+    Static 'Each separate drive is a place of its own, and folders on one disk count once.'
+    Static 'With this goal, 143 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'Every 3 months'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Copies not checked in a week'
+    Static 'Backups'
+    Button 'One drive after another (easier on this PC)'
+    Button 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    Button 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox '2 GB'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has a passphrase, and BRODALF has it now.'
+    Button 'Change the passphrase... (takes effect now)'
+    Button 'Encrypt the database file'
+    Button "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+ UIA 
+snap t4 (547, 235, 1372, 796)
+snap t6-main (38, 18, 1542, 982)
+8:54:24 PM   The goal is now 3 copies of every file, in 3 different places.
+8:54:24 PM   Backups to every plugged-in drive now write to all of them at once.
+8:54:24 PM   Jobs now run at normal speed, even while other programs are busy.
+8:54:24 PM   Backups now keep 2,048 MB free on each drive for the database's copies.
+8:54:24 PM   A plugged-in drive whose copies have not been checked in 90 days offers a check.
+8:54:24 PM   Check copies not checked lately now reads the copies not checked in 7 days, and new ones.
+8:54:24 PM   Passphrase forgotten. BRODALF will ask for it again when it needs it.
+
+snap t7-again (547, 235, 1372, 796)
+[#32770] 'Settings'
+    Static 'Copies'
+    Static 'Copies of every file to keep:'
+    Edit '3'
+    Static 'Different places they must be in:'
+    Edit (grey) '3'
+    Static 'Each separate drive is a place of its own, and folders on one disk count once.'
+    Static 'With this goal, 143 files are short of copies now.'
+    Static 'Checks'
+    Static 'A plugged-in drive offers a check of its copies:'
+    ComboBox 'Every 3 months'
+    Static 'Check copies not checked lately reads:'
+    ComboBox 'Copies not checked in a week'
+    Static 'Backups'
+    Button 'One drive after another (easier on this PC)'
+    Button 'Several drives at once'
+    Static 'Faster with two or more drives, but this PC works harder while it runs, other programs may be slower, and the backup goes at the pace of the slowest drive.'
+    Button 'Let other programs come first while a job runs'
+    Static "Space kept free on each drive for the database's copies:"
+    ComboBox '2 GB'
+    Button 'What to leave out... (takes effect now)'
+    Static 'Passphrase'
+    Static 'This database has a passphrase. BRODALF asks for it when it needs it.'
+    Button 'Change the passphrase... (takes effect now)'
+    Button 'Encrypt the database file'
+    Button (grey) "Don't keep the passphrase in memory; ask when needed"
+    Button 'OK'
+    Button 'Cancel'
+
+snap t8-next (38, 18, 1542, 982)
+snap t8-local (38, 18, 1542, 982)
+
+===== job ()
+STILL BUSY
+did not close by itself
+windows: [('Enter the passphrase', '#32770'), ('BRODALF', 'BrodalfMain')]
+snap j0-open-pass (722, 408, 1197, 624)
+<j0-open-pass> [#32770] 'Enter the passphrase'
+    Static 'This database is encrypted. Enter its passphrase to open it.'
+    Button 'Show'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'This database is encrypted. Enter its passphrase to open it.' | Edit:'This database is encrypted. Enter its passphrase to open it.' | CheckBox:'Show' | Button:'OK' | Button:'Cancel' | Button:'Close'
+snap j1-wrong (722, 408, 1197, 624)
+<j1-wrong> [#32770] 'Enter the passphrase'
+    Static 'This database is encrypted. Enter its passphrase to open it.'
+    Button 'Show'
+    Static '✕ That passphrase is not right.'
+    Button 'OK'
+    Button 'Cancel'
+ UIA Text:'This database is encrypted. Enter its passphrase to open it.' | Edit:'This database is encrypted. Enter its passphrase to open it.' | CheckBox:'Show' | Text:'✕ That passphrase is not right.' | Button:'OK' | Button:'Cancel' | Button:'Close'
+True
+asked 1500 960 got (40, 20, 1540, 980)
+snap j3-main (38, 18, 1542, 982)
+snap j5-tab4 (38, 18, 1542, 982)
+snap j5-tab5 (38, 18, 1542, 982)
+snap j5-tab2 (38, 18, 1542, 982)
+snap j5-tab6 (38, 18, 1542, 982)
+snap j5-tab3 (38, 18, 1542, 982)
+snap j7-tab4 (38, 18, 1542, 982)
+snap j7-tab5 (38, 18, 1542, 982)
+snap j7-tab3 (38, 18, 1542, 982)
+8:56:37 PM   Database opened. Scanning your backup roots to find what changed since the last scan. Nothing is backed up until you press Back up.
+8:56:37 PM   2 backup drives are plugged in.
+8:56:37 PM   Blue WD (location: Office shelf) is plugged in.
+8:56:37 PM   Extra place found: Dropbox folder on the laptop.
+8:56:37 PM   Second is plugged in.
+8:56:37 PM   Scanning C:\Users\Anna\Documents
+8:56:37 PM   Scanning C:\Users\Anna\Pictures
+8:56:37 PM   Scanning C:\Users\Anna\Videos
+8:56:37 PM   Scan done: 153 files. Since the last scan: 10 new, 0 changed, 0 moved or renamed, 0 deleted; 572 MB read.
+8:56:43 PM   Blue WD is left out of this backup: nothing fits on it (no room past the 2 GB kept free).
+8:56:43 PM   Second is left out of this backup: nothing fits on it (no room past the 2 GB kept free).
+8:56:44 PM   Backup to Dropbox folder on the laptop done: it was already up to date, so nothing needed copying.
+
+snap j8-sheet (672, 328, 1232, 641)
+[#32770] 'BRODALF'
+    Button 'Put a recovery key on it'
+    Button 'Leave the recovery key off'
+    Button 'Cancel'
+
+
+===== <lambda> ()
+$ brodalf-cli status C:\Users\Anna\My backups.brodalf
+Blue WD (kept in Office shelf)  [plugged in at Z:\]
+  up to date:    141 files (73 MB)
+  changed since: 1 file (2.9 KB) has only an older version here
+  not on it:     11 files (572 MB)
+  also holds:    1 deleted file, 1 older version (2 KB)
+  last backup:   2026-12-22 20:53: 143 copied
+  last check:    never
+  database copy: revision 6, written 2026-12-22 20:53
+  database:      2 copies of the database (57 KB; the newest 31 KB)
+                 one more at each backup; none is ever removed, so they add up
+                 2 of them are not encrypted: anyone with this drive can open them and read every file name in them
+  warning:       no files fit on it: 1.4 GB free, less than the 2 GB kept free for the database
+                 use a bigger drive, or, if your database is small, keep less free on every drive:
+                   brodalf-cli option "C:\Users\Anna\My backups.brodalf" reserve_mb 350MB
+  not read back: 143 copies written, not read back from the drive yet
+
+Dropbox folder on the laptop  [plugged in at C:\Users\Anna\Dropbox]
+  up to date:    40 files (14 MB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 20:56: 0 copied
+  last check:    never
+  database copy: revision 19, written 2026-12-22 20:56
+  database:      3 copies of the database (105 KB; the newest 37 KB)
+                 one more at each backup; none is ever removed, so they add up
+  note:          it is on the same disk as your files: if that disk fails, only what is synced elsewhere is left
+  not read back: 40 copies written, not read back from the extra place yet
+
+Second  [plugged in at Y:\]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     153 files (645 MB)
+  last backup:   never
+  last check:    never
+  database copy: revision 9, written 2026-12-22 20:53
+  database:      1 copy of the database (32 KB; the newest 32 KB)
+                 one more at each backup; none is ever removed, so they add up
+                 1 of them is not encrypted: anyone with this drive can open it and read every file name in it
+  warning:       no files fit on it: 1.7 GB free, less than the 2 GB kept free for the database
+                 use a bigger drive, or, if your database is small, keep less free on every drive:
+                   brodalf-cli option "C:\Users\Anna\My backups.brodalf" reserve_mb 443MB
+
+Full copies
+backup 1: [++..................]  11%  141 of 153 files, 73 MB of 645 MB, on "Blue WD"; 141 written, not read back yet
+backup 2: [....................]   0%  0 of 153 files, 0 bytes of 645 MB
+backup 3: [....................]   0%  0 of 153 files, 0 bytes of 645 MB
+  # read back from the drive, + written but not read back yet: verify "C:\Users\Anna\My backups.brodalf" "Blue WD" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+
+===== <lambda> ()
+$ brodalf-cli options C:\Users\Anna\My backups.brodalf
+brodalf: there is no command "options" (did you mean "option"?); brodalf-cli help lists them
+[exit 1]
+
+
+===== <lambda> ()
+$ brodalf-cli places C:\Users\Anna\My backups.brodalf
+Dropbox folder on the laptop  [connected]
+  folder:   C:\Users\Anna\Dropbox
+  uses:     24 MB (no limit)
+  of that:  9.3 MB is BRODALF's own: copies of the database (each names every file in every backup root),
+            its lists and the program
+  starred:  40 of 40 starred files are there as they are now
+  database: 3 copies of the database (105 KB; the newest 37 KB)
+            one more at each backup; none is ever removed, so they add up
+[exit 0]
+
+
+===== <lambda> ()
+$ brodalf-cli need C:\Users\Anna\My backups.brodalf
+153 of 153 files (645 MB) have fewer than 3 copies in 3 places
+none of your drives has the room for 153 files (645 MB): free some space on one, or set up a bigger drive, on
+another disk than your files:  brodalf-cli drive "C:\Users\Anna\My backups.brodalf" <drive folder> <name>
+which files: brodalf-cli at-risk "C:\Users\Anna\My backups.brodalf"
+your goal is 3 copies of every file, each on a separate disk, but only 2 of your drives count: set up 1 drive more, on other disks
+  brodalf-cli drive "C:\Users\Anna\My backups.brodalf" <drive folder> <name>
+[exit 2]
+
+Z:\ 154
+Z:\BRODALF\brodalf-0.27.0.exe
+Z:\BRODALF\brodalf-cli-0.27.0.exe
+Z:\BRODALF\READ ME.txt
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\BRODALF.media
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000004.brodalf
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000006.brodalf
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\checksums-r00000004.txt
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\checksums-r00000006.txt
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\newest-copies-r00000004.txt
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\newest-copies-r00000006.txt
+Z:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\Documents\Tax & accounts\2025 return.xlsx
+Y:\ 8
+Y:\BRODALF\brodalf-0.27.0.exe
+Y:\BRODALF\brodalf-cli-0.27.0.exe
+Y:\BRODALF\READ ME.txt
+Y:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\BRODALF.media
+Y:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000009.brodalf
+Y:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\checksums-r00000009.txt
+Y:\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\newest-copies-r00000009.txt
+C:\Users\Anna\Dropbox 52
+C:\Users\Anna\Dropbox\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000015.brodalf
+C:\Users\Anna\Dropbox\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000016.brodalf
+C:\Users\Anna\Dropbox\BRODALF\a00eb0a6-f0c1-4628-8cec-d7787b87ed14\catalog-r00000019.brodalf
+b'BRODALF\x1a\x01\x00\x00\x00\x01\x00\x00\x00'

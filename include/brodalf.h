@@ -1764,7 +1764,8 @@ typedef struct {
     int64_t revision;     /* the newest copy's revision; -1 when the drive has none */
     int64_t written_ms;   /* when that copy was written to the drive */
     char *path;           /* that copy (free it); NULL when none */
-    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks */
+    int newer;            /* 1: a later revision than the open database: it may hold changes the open one lacks.
+                             0 with other_copy or other_copy_locked: the numbers of two lines do not tell */
     int separate;         /* 1: the drive holds two different copies of that revision: two copies of this
                              database were changed separately */
     int other_copy;       /* 1: the newest copy (or, where this database went on above another line's numbers,

@@ -3030,10 +3030,12 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
     if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
     /* An encrypted copy the open database has no record of putting there:
      * with the passphrase at hand, read who saved it. */
-    if (dc.other_copy_locked && !dc.newer && unlock_quietly(cat)) {
+    if (dc.other_copy_locked && unlock_quietly(cat)) {
         free(dc.path);
         if (bd_media_catalog_compare(cat, id, &dc) != BD_OK) return;
     }
+    /* That very copy: the drive's folder would open the newest one there. */
+    const char *copy = dc.path ? dc.path : target;
     char written[32], saved[32];
     format_day(dc.written_ms, written, sizeof(written));
     format_day(dc.open_saved_ms, saved, sizeof(saved));
@@ -3043,8 +3045,8 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "backed up to that drive, and backups made with it are only in the drive's copy. To use that copy "
                            "instead: brodalf-cli recover %s <new database>\n",
                 label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
-                sh_word(target));
-    else if (dc.other_copy_locked && !dc.newer) {
+                sh_word(copy));
+    else if (dc.other_copy_locked) {
         /* What can be told without the passphrase (full pass 0.23.0, U99). */
         fprintf(msg_out(), "note: drive \"%s\" has an encrypted copy of this database that the open one has no record of "
                            "saving: revision %lld, written %s; the open one is revision %lld, saved %s. It may be from another "
@@ -3052,7 +3054,7 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "it are only in the drive's copy. The passphrase tells (give it in a terminal, or with "
                            "BRODALF_PASSPHRASE). To use that copy instead: brodalf-cli recover %s <new database>\n",
                 label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
-                sh_word(target));
+                sh_word(copy));
         int seen = 0;
         for (int i = 0; i < g_n_locked_noted; i++) seen |= g_locked_noted[i].id == id;
         if (!seen && g_n_locked_noted < (int)(sizeof(g_locked_noted) / sizeof(g_locked_noted[0]))) {
@@ -3064,7 +3066,7 @@ static void note_drive_database(bd_catalog *cat, int64_t id, const char *target)
                            "revision %lld, saved %s. If the open one is an older copy, recover from the drive instead: "
                            "brodalf-cli recover %s <new database>\n",
                 label_of(cat, id), (long long)dc.revision, written, (long long)dc.open_revision, dc.open_saved_ms ? saved : "?",
-                sh_word(target));
+                sh_word(copy));
     if (dc.separate)
         fprintf(msg_out(), "note: drive \"%s\" holds two different copies of this database at revision %lld: two copies of it "
                            "were used separately, and each holds backups the other does not know of. Both stay on the drive.\n",

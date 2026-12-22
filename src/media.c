@@ -4148,8 +4148,13 @@ static bd_status catalog_compare(bd_catalog *cat, int64_t media_id, bd_drive_cat
          * saves, and its number no longer tells. */
         if (origin) {
             int own = newest_copy_origin(cat, media_id, out, out->separate);
+            /* Saved before the open one, under a higher number: another
+             * line's, whoever it does not say (saved by 0.14.0 or older). */
+            if (own == -1 && out->newer && out->written_ms > 0 && out->written_ms + 5000 < out->open_saved_ms) own = 0;
             out->other_copy = own == 0;
             out->other_copy_locked = own == -3;
+            /* A number tells which is newer only within one line. */
+            if (own == 0 || own == -3) out->newer = 0;
             high_copy h = {0, NULL, 0, 0};
             if (own == 1 && !out->newer) h = passed_line_copy(cat, media_id);
             if (h.path) {

@@ -7,7 +7,7 @@ def _():
 def _():
     click("New database"); dump("newdb",main=False)
     print(A[0].texts(dlgs()[0]))
-    click("Add a folder"); dump("addfolder",main=False)
+    click("Add a folder"); shot("addfolder")
     folder_dialog(DOC); dump("after-add",main=False)
     click("Add a folder"); folder_dialog(PIC); dump("after-add2",main=False)
     click("Next"); dump("savedlg",main=False)

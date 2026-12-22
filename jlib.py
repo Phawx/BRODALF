@@ -61,6 +61,7 @@ def pick(text):
     raise RuntimeError("no menu item "+text)
 def dtext(w):
     s=[]
+    if any(c.class_name()=="SHELLDLL_DefView" for c in w.descendants()): return "    (common file dialog)"
     for c in w.descendants():
         try:
             if c.is_visible() and c.window_text().strip(): s.append(f"    {c.class_name()}{'' if c.is_enabled() else '(grey)'} #{c.control_id()}: {c.window_text()!r}"[:1500])
@@ -107,13 +108,28 @@ def click(text,w=None):
                     if c.window_text().replace("&","").startswith(text): c.click_input(); time.sleep(1); return
             except Exception as e: say("uia",e)
     raise RuntimeError("no button "+text)
+def fdlg():
+    for d in dlgs():
+        try:
+            if any(c.class_name() in("SHELLDLL_DefView","DUIViewWndClassName") for c in d.descendants()): return d
+        except Exception: pass
 def folder_dialog(path):
-    """fills the common file/folder dialog"""
-    d=dlgs()[0]; time.sleep(1)
-    es=[c for c in d.descendants(class_name="Edit") if c.is_visible()]
-    e=[c for c in es if c.control_id() in(1152,1148,1001)] or es
-    e[-1].set_focus(); e[-1].set_edit_text(str(path)); time.sleep(.5)
-    A[0].keys("{ENTER}"); time.sleep(1.5)
+    """fills the common file/folder dialog and presses its OK button until it closes"""
+    for _ in range(10):
+        d=fdlg()
+        if d: break
+        time.sleep(.5)
+    if not d: raise RuntimeError("no file dialog")
+    print("  FILE DIALOG",repr(d.window_text()),"proposed:",[c.window_text() for c in d.descendants(class_name="Edit") if c.is_visible()],"button:",[c.window_text() for c in d.descendants(class_name="Button") if c.control_id()==1])
+    time.sleep(1)
+    for k in range(3):
+        d=fdlg()
+        if not d: return
+        es=[c for c in d.descendants(class_name="Edit") if c.is_visible()]
+        e=[c for c in es if c.control_id() in(1152,1148,1001)] or es
+        e[-1].set_edit_text(str(path)); time.sleep(.6)
+        [c for c in d.descendants(class_name="Button") if c.control_id()==1][0].click_input(); time.sleep(1.5)
+    if fdlg(): shot("filedialog-stuck"); A[0].keys("{ESC}"); A[0].keys("{ESC}"); say("STUCK file dialog")
 def idle(t=90,quiet=2):
     """waits until the Stop button is grey/hidden for a while"""
     t1=time.time(); q=time.time()

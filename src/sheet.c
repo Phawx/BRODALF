@@ -118,6 +118,14 @@ static int drive_row(void *ctx, const bd_media_info *m)
         fputs(W(key_note), f);
         fputs("</small>", f);
     }
+    /* Changed since its last backup: with only the newest passphrase kept,
+     * this drive would not open. One plugged in as a new key is made gets a
+     * new copy at once. */
+    if (!m->lost_ms && !(c->key_cat && c->key_new && m->connected) && bd_media_opens_with_earlier(c->cat, m->media_id, 0)) {
+        fputs("<br><small><b>", f);
+        fputs(W("its database copy opens only with the earlier passphrase until its next backup: keep both passphrases until then"), f);
+        fputs("</b></small>", f);
+    }
     fputs("</td><td>", f);
     if (m->location && *m->location) put_html(f, m->location);
     else {

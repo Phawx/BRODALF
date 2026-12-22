@@ -2704,6 +2704,25 @@ static int pick_order_cmp(const void *a, const void *b)
     return i < k ? -1 : 1;
 }
 
+int bd_copy_later(const bd_copy_try *c, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms)
+{
+    if (c->revision == revision) return 0;
+    if (pick->switched) return c->file_ms > saved_ms;
+    return c->revision > revision || c->file_ms > saved_ms;
+}
+
+int bd_copies_later_bad(const bd_copy_try *c, int n, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms, int *count)
+{
+    int lost = -1, k = 0;
+    for (int i = 0; i < n; i++) {
+        if (!c[i].bad || !bd_copy_later(&c[i], pick, revision, saved_ms)) continue;
+        k++;
+        if (lost < 0 || c[i].file_ms > c[lost].file_ms) lost = i;
+    }
+    if (count) *count = k;
+    return lost;
+}
+
 bd_status bd_catalog_copies_pick(bd_copy_try *c, int n, const char *secret, int recovery, bd_copies_pick *out)
 {
     memset(out, 0, sizeof(*out));

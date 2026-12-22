@@ -1016,19 +1016,31 @@ static int copy_behind_cb(void *ctx, const bd_media_info *m)
     copy_behind *c = ctx;
     bd_media_status ws;
     if (m->lost_ms || bd_media_status_get(c->cat, m->media_id, &ws) != BD_OK) return 0;
-    if (!ws.catalog_failed_ms && !ws.list_missing_rev) return 0;
+    if (!ws.catalog_failed_ms && !ws.list_missing_rev && !ws.opens_with_earlier) return 0;
     c->n++;
     if (g_json) {
         J_OBJ(NULL);
         j_str("drive", m->label);
         j_bool("database_copy_failed", ws.catalog_failed_ms != 0);
         j_int("list_missing_revision", ws.catalog_failed_ms ? 0 : ws.list_missing_rev);
+        j_bool("opens_with_earlier_passphrase", ws.opens_with_earlier);
         J_END();
+        return 0;
+    }
+    if (ws.opens_with_earlier)
+        printf(CATF("\"%s\": the copy of the database on it opens only with the earlier passphrase until its next backup: keep "
+                    "both passphrases until then, and back up to it\n  brodalf-cli backup <database> \"%s\"\n"),
+               m->label, m->label);
+    if (ws.catalog_failed_ms && ws.catalog_failed_later) {
+        if (!ws.opens_with_earlier)
+            printf(CATF("\"%s\": the latest change to the database could not be copied to it: back up to it again\n"
+                        "  brodalf-cli backup <database> \"%s\"\n"),
+                   m->label, m->label);
     } else if (ws.catalog_failed_ms) {
         printf(CATF("\"%s\": the database could not be copied to it at its last backup, so no copy there knows what that "
                     "backup copied: back up to it again\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, m->label);
-    } else {
+    } else if (ws.list_missing_rev) {
         printf(CATF("\"%s\": its list of where each file's newest copy is misses revision %lld of the database: back up to "
                     "it again\n  brodalf-cli backup <database> \"%s\"\n"),
                m->label, (long long)ws.list_missing_rev, m->label);
@@ -1154,13 +1166,7 @@ static int found_copy_cb(void *ctx, const bd_catalog_copy_info *info)
 /* Remove a file this command made itself. */
 static void remove_made(const char *path)
 {
-#ifdef _WIN32
-    wchar_t *w = wide_path(path);
-    if (w) DeleteFileW(w);
-    free(w);
-#else
-    remove(path);
-#endif
+    bd_own_file_remove(path);
 }
 
 /* ---- Progress on the terminal -------------------------------------------- */
@@ -5574,6 +5580,7 @@ static int print_drive(void *ctx, const bd_media_info *m)
         j_str("drive_test", drive_test_name(m->drive_test));
         j_str("same_disk_as", m->same_disk_as ? m->same_disk_as : "");
         own_json(cat, m->media_id);
+        j_bool("opens_with_earlier_passphrase", cat && !m->lost_ms && bd_media_opens_with_earlier(cat, m->media_id, 0));
         if (m->hw) hw_json(m->hw);
         J_END();
         return 0;
@@ -5659,12 +5666,18 @@ static int print_drive(void *ctx, const bd_media_info *m)
         else if (ws.write_refused && ws.write_refused != ENOSPC)
             printf("  problem:   %s at its last backup (%s): nothing could be written to it; make it writable\n",
                    ws.write_refused == EROFS ? "read-only" : "no permission to write", when);
+        else if (ws.catalog_failed_ms && ws.catalog_failed_later)
+            /* No backup's: a new passphrase, a new name, ... */
+            printf("  problem:   the latest change to the database could not be copied to it: back up to it again\n");
         else if (ws.catalog_failed_ms)
             /* A copy that failed or was cut short (critique 0.24.0, U36). */
             printf("  problem:   the database could not be copied to it at its last backup: back up to it again\n");
         if (ws.list_missing_rev && !ws.catalog_failed_ms)
             printf("  problem:   its list of newest copies misses revision %lld of the database: back up to it again\n",
                    (long long)ws.list_missing_rev);
+        if (ws.opens_with_earlier && !m->lost_ms)
+            printf("  problem:   the copy of the database on it opens only with the earlier passphrase until its next backup:\n"
+                   "             keep both passphrases until then\n");
     }
     if (m->drive_test == BD_DRIVE_TEST_WAITING && !m->lost_ms)
         printf(CATF("  test:      test data waits on it to be read back: unplug it, plug it in again and run\n"
@@ -6485,6 +6498,7 @@ static int print_status(void *ctx, const bd_media_info *m)
         j_int("catalog_written_ms", st.catalog_written_ms);
         j_int("catalog_failed_ms", st.catalog_failed_ms);
         j_int("list_missing_revision", st.list_missing_rev);
+        j_bool("opens_with_earlier_passphrase", st.opens_with_earlier && !m->lost_ms);
         j_str("last_write_refused", st.write_refused == ENOSPC  ? "full"
                                     : st.write_refused == EROFS ? "read_only"
                                     : st.write_refused          ? "no_permission"
@@ -6580,6 +6594,10 @@ static int print_status(void *ctx, const bd_media_info *m)
                    st.write_refused_ms);
         printf("): nothing could be written to it.\n"
                "                 Make it writable (a write-protect switch, or the disk's settings), then back up to it\n");
+    } else if (st.catalog_failed_ms && st.catalog_failed_later) {
+        print_when("  problems:      the latest change to the database could not be copied to it ", st.catalog_failed_ms);
+        printf("%s: the\n                 copy there is from before that change. Its next backup puts a new one there\n",
+               st.write_refused == ENOSPC ? " (it was full)" : "");
     } else if (st.write_refused == ENOSPC && st.catalog_failed_ms) {
         print_when("  problems:      it was full at its last backup (", st.write_refused_ms);
         printf("): the database could not be copied to it, so no copy there\n"
@@ -6588,6 +6606,9 @@ static int print_status(void *ctx, const bd_media_info *m)
         print_when("  problems:      the database could not be copied to it ", st.catalog_failed_ms);
         printf(", so no copy there knows what that backup copied\n");
     }
+    if (st.opens_with_earlier && !m->lost_ms)
+        printf("  problems:      the copy of the database on it opens only with the earlier passphrase until its next backup:\n"
+               "                 keep both passphrases until then. With this computer lost, the new one does not open it\n");
     if (st.list_missing_rev && !st.catalog_failed_ms)
         /* Critique 0.23.0, U206: what someone with the drive alone reads. */
         printf("  problems:      the list of where each file's newest copy is was not written to it with the database's\n"
@@ -8159,14 +8180,18 @@ static int cmd_recover(int argc, char **argv)
             RECOVER_ENDS();
             return die(NULL, s == BD_ERR_NOMEM ? "not enough memory to read the database copies" : "cannot read the database copies");
         }
-        int now_bad = 0;
+        int64_t best_ms = pk.best < 0 ? 0 : ct[pk.best].saved_ms > 0 ? ct[pk.best].saved_ms : ct[pk.best].file_ms;
         for (int i = 0; i < f.ntries; i++) {
             if (!ct[i].bad || f.tries[i].bad) continue;
             char said[4200];
             f.tries[i].bad = 1;
-            now_bad = 1;
-            fprintf(stderr, "brodalf: %s does not open: %s\n", copy_said(&f.tries[i], said, sizeof(said)), ct[i].why);
+            /* Every copy is looked at to find the newest: one that is only
+             * an older copy costs nothing, and is said so. */
+            int older = pk.best >= 0 && !bd_copy_later(&ct[i], &pk, ct[pk.best].revision, best_ms);
+            fprintf(stderr, "brodalf: %s does not open: %s%s\n", copy_said(&f.tries[i], said, sizeof(said)), ct[i].why,
+                    older ? " (it is an older copy: a newer one opens, so it is not needed)" : "");
         }
+        int now_bad = pk.best >= 0 && bd_copies_later_bad(ct, f.ntries, &pk, ct[pk.best].revision, best_ms, NULL) >= 0;
         if (pk.best < 0 && pk.need_secret) {
             const copy_try *t = &f.tries[0];
             for (int i = 0; i < f.ntries; i++) if (!ct[i].bad) { t = &f.tries[i]; break; }
@@ -8356,13 +8381,7 @@ static int cmd_recover(int argc, char **argv)
     /* The newest copy that did not open and was later than this one: of a
      * higher number, or where the numbers do not tell (another line has the
      * highest), of a later file date. */
-    int lost = -1;
-    for (int i = 0; i < f.ntries; i++) {
-        const copy_try *t = &f.tries[i];
-        if (!t->bad || t->revision == from_rev) continue;
-        if (pk.switched ? t->saved_ms <= from_saved_ms : t->revision < from_rev && t->saved_ms <= from_saved_ms) continue;
-        if (lost < 0 || t->saved_ms > f.tries[lost].saved_ms) lost = i;
-    }
+    int lost = bd_copies_later_bad(ct, f.ntries, &pk, from_rev, from_saved_ms, NULL);
     int fell_back = lost >= 0;
     char this_when[32];
     format_day(from_saved_ms, this_when, sizeof(this_when));

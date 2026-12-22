@@ -160,6 +160,14 @@ typedef struct {
     int other_lines;   /* how many have other_line */
 } bd_copies_pick;
 bd_status bd_catalog_copies_pick(bd_copy_try *copies, int n, const char *secret, int recovery, bd_copies_pick *out);
+/* Whether c was saved later than the copy taken (its revision, and when it
+ * was saved): of a higher number, or where the numbers do not tell (another
+ * line has the highest, pick->switched), of a later file date. */
+int bd_copy_later(const bd_copy_try *c, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms);
+/* The newest copy that did not open (bad) and was later than the one
+ * taken: what it held is lost to the database. -1 none: a damaged older
+ * copy costs nothing. *count (or NULL) gets how many there are. */
+int bd_copies_later_bad(const bd_copy_try *copies, int n, const bd_copies_pick *pick, int64_t revision, int64_t saved_ms, int *count);
 
 /* A copy of the database (revision, the copy file's modified time) found
  * damaged when recovering from it: kept in the database, so a drive's
@@ -284,6 +292,12 @@ void bd_catalog_close(bd_catalog *cat);
  * that reason says so, and bd_catalog_failed_on_disk (or
  * bd_open_failed_on_disk) is then ENODEV. */
 int bd_disk_gone(const char *path, char *top, size_t cap);
+
+/* Delete a file, or rename one (never over another), that BRODALF made or
+ * was asked to move. On Windows a virus scanner or sync client that has it
+ * open for a moment is waited for. 0, or -1. */
+int bd_own_file_remove(const char *path);
+int bd_own_file_rename(const char *from, const char *to);
 
 const char *bd_catalog_error(const bd_catalog *cat);
 /* The last failure came from a disk that is full or read-only, or that
@@ -2892,6 +2906,14 @@ typedef struct {
     int64_t catalog_written_ms;
     int64_t catalog_failed_ms;
     int64_t catalog_failed_revision;
+    /* 1 with catalog_failed_ms when the copy there was written after the
+     * last backup ended, so it knows all that backup copied: what failed
+     * was a later one, of a change such as a new passphrase. */
+    int catalog_failed_later;
+    /* 1 when the copy of the database on it opens only with an earlier
+     * passphrase (bd_media_opens_with_earlier), until its next backup: with
+     * this PC lost, the passphrase of now does not open this drive. */
+    int opens_with_earlier;
     /* The revision since which the list of newest copies on it is missing
      * or behind (its write failed, or was cut short); 0 when the list there
      * is the newest (critique 0.23.0, U206). */

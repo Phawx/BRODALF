@@ -1,0 +1,163 @@
+
+===== sync_client
+$ brodalf-cli new C:\w\sync.brodalf C:\w\sync
+will back up C:\w\sync
+created C:\w\sync.brodalf (database 40166d45-2443-4803-8a96-9d4569e8ed2c)
+scan it next:  brodalf-cli scan C:\w\sync.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\w\sync.brodalf
+  scanning C:\w\sync
+scanned 1500 files in 1 folder: 1500 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\w\sync.brodalf Z:\ Red
+set up Z:\ as "Red"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\sync.brodalf Z:\ write
+[exit 0]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1520 files in 1 folder: 20 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1540 files in 1 folder: 40 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1560 files in 1 folder: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1580 files in 1 folder: 80 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1600 files in 1 folder: 100 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: the copies this backup made are on the drives, but the database could not be saved to record them. Once it can be, back up again: the backup finds them there and records them without copying them again. Why it could not be saved: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1620 files in 1 folder: 20 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1640 files in 1 folder: 40 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+$ brodalf-cli backup C:\w\sync.brodalf Red --scan
+  scanning C:\w\sync
+scanned 1660 files in 1 folder: 60 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\sync.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+[exit 1]
+
+SYNC CLIENT: backup --scan exit codes [1, 1, 1, 1, 1, 1, 1, 1] reads 3
+$ brodalf-cli status C:\w\sync.brodalf
+Red  [plugged in at Z:\]
+  up to date:    1600 files (75 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   2026-12-22 21:18: 1600 copied
+  last check:    never
+  database copy: revision 7, written 2026-12-22 21:18
+  database:      2 copies of the database (477 KB; the newest 268 KB)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 1600 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  1600 of 1600 files, 75 KB of 75 KB, on "Red"; 1600 written, not read back yet
+backup 2: [....................]   0%  0 of 1600 files, 0 bytes of 75 KB
+  # read back from the drive, + written but not read back yet: verify C:\w\sync.brodalf "Red" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+[exit 0]
+
+----- 6.7 s
+
+===== other_command
+$ brodalf-cli new C:\w\second.brodalf C:\w\second
+will back up C:\w\second
+created C:\w\second.brodalf (database 62b3a798-80a3-4e1d-b5cb-05325f803318)
+scan it next:  brodalf-cli scan C:\w\second.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\w\second.brodalf
+  scanning C:\w\second
+scanned 1500 files in 1 folder: 1500 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+$ brodalf-cli drive C:\w\second.brodalf Y:\ Blue
+set up Y:\ as "Blue"
+Some drives, mostly cheap USB sticks and memory cards, hold less than they say. To test this one
+before its first backup: brodalf-cli drive-test C:\w\second.brodalf Y:\ write
+[exit 0]
+
+ 0 already there, 0 failed
+the database could not be copied to the drive: there is no permission to write there. The database on this PC is fine; the copy there misses this backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then back up to it again
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1504 of 1504 files, 90 KB of 90 KB, on "Blue"; 1504 written, not read back yet
+backup 2: [....................]   0%  0 of 1504 files, 0 bytes of 90 KB
+  # read back from the drive, + written but not read back yet: verify C:\w\second.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+  scanning C:\w\second
+scanned 1505 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: the copies this backup made are on the drives, but the database could not be saved to record them. Once it can be, back up again: the backup finds them there and records them without copying them again. Why it could not be saved: cannot replace C:\w\second.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+
+  scanning C:\w\second
+scanned 1515 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: the copies this backup made are on the drives, but the database could not be saved to record them. Once it can be, back up again: the backup finds them there and records them without copying them again. Why it could not be saved: cannot replace C:\w\second.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+
+ 0 already there, 0 failed
+the database could not be copied to the drive: there is no permission to write there. The database on this PC is fine; the copy there misses this backup until it can be written: make it writable (a write-protect switch, or the disk's settings), then back up to it again
+the full copies now:
+backup 1: [++++++++++++++++++++] 100%  1520 of 1520 files, 90 KB of 90 KB, on "Blue"; 1520 written, not read back yet
+backup 2: [....................]   0%  0 of 1520 files, 0 bytes of 90 KB
+  # read back from the drive, + written but not read back yet: verify C:\w\second.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+  scanning C:\w\second
+scanned 1534 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+brodalf: cannot save database after the scan: cannot replace C:\w\second.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+
+  scanning C:\w\second
+scanned 1538 files in 1 folder: 1 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+
+brodalf: the copies this backup made are on the drives, but the database could not be saved to record them. Once it can be, back up again: the backup finds them there and records them without copying them again. Why it could not be saved: cannot replace C:\w\second.brodalf: no permission to change it. The file is set read-only or locked against changes, or another program holds it: allow changes to it, then try again
+
+SECOND COMMAND: backup exit codes [0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0] status runs 2643
+----- 31.1 s
+
+===== window
+$ brodalf-cli new C:\w\win.brodalf C:\w\win
+will back up C:\w\win
+created C:\w\win.brodalf (database 3395f733-2046-4ff2-a642-6bd2e1174a0c)
+scan it next:  brodalf-cli scan C:\w\win.brodalf
+[exit 0]
+
+$ brodalf-cli scan C:\w\win.brodalf
+  scanning C:\w\win
+scanned 50 files in 1 folder: 50 new, 0 changed, 0 moved or renamed, 0 deleted, 0 skipped, 0 errors
+[exit 0]
+
+windows: [('win.brodalf - BRODALF', 'BrodalfMain')]
+shot window-while-another-program-reads-db
+[]
+shot after
+----- 25.4 s

@@ -598,6 +598,7 @@ bd_status bd_place_status_each(bd_catalog *cat, int64_t media_id, bd_place_statu
         if (room >= 0) room -= need;
         out->waiting_files++;
         out->waiting_bytes += size;
+        if (sealed && !cat->have_key) out->locked_files++;
     }
     sqlite3_finalize(q);
     return BD_OK;

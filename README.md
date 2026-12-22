@@ -971,7 +971,8 @@ There are four kinds, each on its own, all on the **Encryption** tab:
   on the PC (see [When something goes wrong](#when-something-goes-wrong))
   is not encrypted and still names files; **Export the file list (CSV)**
   into a backup root asks first, since the next backup would copy that
-  list to the drives.
+  list to the drives, and so does one onto a drive or into an extra place;
+  on the command line `export` asks the same (`--yes` answers it).
 - **The database copies on the drives**, which are always encrypted on an
   encrypted drive.
 

@@ -2471,6 +2471,8 @@ typedef struct {
     int64_t no_room_files, no_room_bytes;
     int64_t free_bytes;                     /* now when plugged in, else as last seen; -1 unknown */
     int64_t keep_free_bytes;                /* kept free there for BRODALF's own next files */
+    int64_t locked_files;                   /* of waiting_files, those that need the passphrase, which is not entered:
+                                               they wait for it too (critique 0.26.0, 54) */
 } bd_place_status;
 bd_status bd_place_status_get(bd_catalog *cat, int64_t media_id, bd_place_status *out);
 /* The same, and fn gets the node id of each starred file past the limit

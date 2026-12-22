@@ -323,7 +323,8 @@ static const char g_usage_text[] =
          "                                             restore one version of one file\n"
          "  restore-plan <database> [--root NAME] [--path PATH] [--dest DIR] [--deleted | --changed | --before WHEN] [--keep-both] [--drive DRIVE]...\n"
          "                                             which drives a restore needs, in order\n"
-         "  export   <database> <file.csv> [--replace] every file and the drives holding it, for a spreadsheet; a file\n"
+         "  export   <database> <file.csv> [--replace] [--yes]\n"
+         "                                             every file and the drives holding it, for a spreadsheet; a file\n"
          "                                             there is written over only with --replace\n"
          "\n"
          "A lost database, passphrases and settings\n"
@@ -608,7 +609,7 @@ static const struct { const char *cmd, *opts; } g_command_options[] = {
     {"recover", "--id"},
     {"recovery-key", "--sheet --drive --yes --key-in-backups"},
     {"sheet", "--yes --key-in-backups"},
-    {"export", "--replace"},
+    {"export", "--replace --yes"},
     {"passphrase", "--drive"},
 };
 
@@ -2373,6 +2374,46 @@ static char *mark_above(bd_catalog *cat, int (*marked)(bd_catalog *, int64_t, co
     }
     free(p);
     return marked(cat, source_id, "") == 1 ? fmt_new("%s", root) : NULL;
+}
+
+/* The parts of a folder starred, or set to be encrypted, on their own:
+ * taking the folder's own mark off leaves them set (critique 0.26.0, 51). */
+typedef struct { int64_t source_id; const char *rel; char text[1200]; int n, json; } marks_below_ctx;
+
+static int marks_below_cb(void *ctx, const bd_mark_info *m)
+{
+    marks_below_ctx *b = ctx;
+    size_t rl = strlen(b->rel);
+    if (m->source_id != b->source_id || !m->rel_path[0] || strncmp(m->rel_path, "../", 3) == 0) return 0;
+    if (rl && (strncmp(m->rel_path, b->rel, rl) != 0 || m->rel_path[rl] != '/')) return 0;
+    if (b->json) {
+        j_key(NULL);
+        j_text(m->rel_path);
+    }
+    size_t len = strlen(b->text);
+    if (b->n < 8) snprintf(b->text + len, sizeof(b->text) - len, "%s%s/%s", b->n ? ", " : "", m->source_name, m->rel_path);
+    else if (b->n == 8) snprintf(b->text + len, sizeof(b->text) - len, ", ...");
+    b->n++;
+    return 0;
+}
+
+static marks_below_ctx marks_below(bd_catalog *cat, int star, int64_t source_id, const char *rel, int json)
+{
+    marks_below_ctx b;
+    memset(&b, 0, sizeof(b));
+    char *clean = fmt_new("%s", rel);
+    for (char *c = clean; c && *c; c++)
+        if (*c == '\\') *c = '/';
+    size_t n = clean ? strlen(clean) : 0;
+    while (n > 0 && clean[n - 1] == '/') clean[--n] = '\0';
+    b.source_id = source_id;
+    b.rel = clean ? clean + strspn(clean, "/") : "";
+    b.json = json;
+    if (star) bd_list_stars(cat, marks_below_cb, &b);
+    else bd_list_encrypt_paths(cat, marks_below_cb, &b);
+    free(clean);
+    b.rel = NULL;
+    return b;
 }
 
 /* ROOT/PATH as one argument, as deleted, search, check and the other lists
@@ -4917,6 +4958,9 @@ static int print_drive(void *ctx, const bd_media_info *m)
                (long long)m->media_id);
     if (m->secondary) printf("  [extra place: starred files only; its copies do not count]");
     if (m->lost_ms) printf("  [marked %s: its copies do not count]", m->lost_why);
+    /* An extra place's never count: said once (critique 0.26.0, 54). */
+    else if (m->secondary && m->uncounted == 1) printf("  [on the same disk as your files%s%s]", m->same_disk_all_roots ? "" : " in ",
+                                                       m->same_disk_all_roots ? "" : m->same_disk_roots);
     else if (m->uncounted == 3) printf("  [its ID is on another disk too: its copies do not count until it is checked]");
     else if (m->uncounted == 1 && m->same_disk_all_roots)
         printf("  [on the same disk as your files (%s): its copies do not count]", m->same_disk_roots);
@@ -5859,7 +5903,12 @@ static int print_status(void *ctx, const bd_media_info *m)
     if (m->uncounted == 3 && !m->lost_ms)
         printf("  problems:      its ID turned up on another disk too, as when a drive is cloned: its copies do not count\n"
                "                 until check reads every copy on it\n");
-    if (m->uncounted == 1 && !m->lost_ms && m->same_disk_all_roots)
+    /* No problem for an extra place, which never counts and is normally a
+     * synced folder on this disk (critique 0.26.0, 54). */
+    if (m->uncounted == 1 && !m->lost_ms && m->secondary)
+        printf("  note:          it is on the same disk as your files%s%s: if that disk fails, only what is synced elsewhere is left\n",
+               m->same_disk_all_roots ? "" : " in ", m->same_disk_all_roots ? "" : m->same_disk_roots);
+    else if (m->uncounted == 1 && !m->lost_ms && m->same_disk_all_roots)
         printf("  problems:      it is on the same disk as your files (%s), so one disk failure would lose both: its\n"
                "                 copies do not count\n", m->same_disk_roots);
     else if (m->uncounted == 1 && !m->lost_ms)
@@ -7384,7 +7433,7 @@ static int print_mark(void *ctx, const bd_mark_info *m)
     return 0;
 }
 
-typedef struct { bd_catalog *cat; int shown; } places_ctx;
+typedef struct { bd_catalog *cat; int shown, lost; } places_ctx;
 
 /* A star that matches nothing now, under each extra place (U164). */
 static int print_star_lost(void *ctx, const bd_mark_info *m)
@@ -7407,7 +7456,16 @@ static int print_star_lost(void *ctx, const bd_mark_info *m)
 static int print_place(void *ctx, const bd_media_info *m)
 {
     places_ctx *pc = ctx;
-    if (!m->secondary || m->lost_ms) return 0;
+    if (!m->secondary) return 0;
+    if (m->lost_ms) {
+        /* Named, so its going is not taken for having none (critique
+         * 0.26.0, 54). */
+        pc->lost++;
+        if (!g_json)
+            printf(CATF("%s  [marked %s: nothing is copied there; if it is back: brodalf-cli drive-found <database> %s]\n\n"),
+                   m->label, m->lost_why && m->lost_why[0] ? m->lost_why : "lost", sh_word(m->label));
+        return 0;
+    }
     bd_place_status st;
     if (bd_place_status_get(pc->cat, m->media_id, &st) != BD_OK) return 0;
     pc->shown++;
@@ -7425,6 +7483,7 @@ static int print_place(void *ctx, const bd_media_info *m)
         j_int("have_files", st.have_files);
         j_int("waiting_files", st.waiting_files);
         j_int("waiting_bytes", st.waiting_bytes);
+        j_int("waiting_need_passphrase", st.locked_files);
         j_int("over_limit_files", st.over_limit_files);
         j_int("over_limit_bytes", st.over_limit_bytes);
         j_int("no_room_files", st.no_room_files);
@@ -7460,8 +7519,11 @@ static int print_place(void *ctx, const bd_media_info *m)
     bd_list_stars_lost(pc->cat, print_star_lost, NULL, NULL);
     if (st.waiting_files) {
         human_bytes(st.waiting_bytes, a, sizeof(a));
-        printf("  waiting:  %lld file%s (%s) go there at its next backup\n", (long long)st.waiting_files,
-               st.waiting_files == 1 ? "" : "s", a);
+        printf("  waiting:  %s (%s) %s there at its next backup", count_of(st.waiting_files, "file", "files"), a,
+               st.waiting_files == 1 ? "goes" : "go");
+        if (st.locked_files == st.waiting_files) printf(", once the passphrase is given");
+        else if (st.locked_files) printf("; %lld of them once the passphrase is given", (long long)st.locked_files);
+        putchar('\n');
     }
     if (st.no_room_files) {
         /* Not promised: its disk has no room for them (critique 0.23.0, U21). */
@@ -7625,14 +7687,21 @@ static void print_backup_result(bd_catalog *cat, const char *label, int64_t medi
              !bs->files_already_there) {
         char when[32];
         format_day(g_last_scan_ms, when, sizeof(when));
-        if (g_scanned_now && bs->files_unread)
+        /* An extra place holds starred files only (critique 0.26.0, 54). */
+        int place = media_id && media_is_place(cat, media_id);
+        int64_t starred = 0;
+        if (place) bd_starred_totals(cat, &starred, NULL);
+        const char *every = place ? "every starred file" : "every file";
+        if (place && !starred)
+            printf(CATF("%s: nothing is starred, so no file goes there: brodalf-cli star <database> <root> <path>\n"), pre);
+        else if (g_scanned_now && bs->files_unread)
             printf("%s: nothing new to back up that the scan could read\n", pre);
         /* Not "every file" when roots were left out (critique 0.25.0, 62). */
         else if (g_scanned_now && bs->roots_left_out)
-            printf("%s: nothing new to back up, but %s left out (above) %s not backed up: it holds every file of the\n"
+            printf("%s: nothing new to back up, but %s left out (above) %s not backed up: it holds %s of the\n"
                    "others as the scan just now found it\n",
-                   pre, count_of(bs->roots_left_out, "backup root", "backup roots"), bs->roots_left_out == 1 ? "is" : "are");
-        else if (g_scanned_now) printf("%s: nothing new to back up: it holds every file as the scan just now found it\n", pre);
+                   pre, count_of(bs->roots_left_out, "backup root", "backup roots"), bs->roots_left_out == 1 ? "is" : "are", every);
+        else if (g_scanned_now) printf("%s: nothing new to back up: it holds %s as the scan just now found it\n", pre, every);
         else
             printf(CATF("%s: nothing new since the scan of %s; to include later changes, run\n"
                         "  brodalf-cli scan <database>\n"
@@ -8867,6 +8936,38 @@ static void drop_nothing_done(const char *in, char *out, size_t cap)
     out[o] = '\0';
 }
 
+/* The drives a backup of several leaves out, for its JSON: one value, an
+ * array with an entry for every drive asked for, those left out with why
+ * (critique 0.26.0, 48). A backup of one drive is that drive's result. */
+static struct { char drive[256]; char why[400]; int64_t files_to_copy, held_changed, files_held; } g_left_drv[BACKUP_DRIVES_MAX * 2];
+static int g_nleft_drv;
+
+static void left_out_of_backup(const char *drive, const char *why, const bd_backup_preview_info *p)
+{
+    if (g_nleft_drv >= (int)(sizeof(g_left_drv) / sizeof(g_left_drv[0]))) return;
+    snprintf(g_left_drv[g_nleft_drv].drive, sizeof(g_left_drv[0].drive), "%s", drive ? drive : "");
+    snprintf(g_left_drv[g_nleft_drv].why, sizeof(g_left_drv[0].why), "%s", why ? why : "");
+    g_left_drv[g_nleft_drv].files_to_copy = p ? p->files_to_copy : -1;
+    g_left_drv[g_nleft_drv].held_changed = p && p->mass_change ? p->held_changed : -1;
+    g_left_drv[g_nleft_drv].files_held = p ? p->files_held : 0;
+    g_nleft_drv++;
+}
+
+static void left_out_json(void)
+{
+    for (int i = 0; i < g_nleft_drv; i++) {
+        J_OBJ(NULL);
+        j_str("drive", g_left_drv[i].drive);
+        j_str("left_out", g_left_drv[i].why);
+        if (g_left_drv[i].files_to_copy >= 0) j_int("files_to_copy", g_left_drv[i].files_to_copy);
+        if (g_left_drv[i].held_changed >= 0) {
+            j_int("files_held", g_left_drv[i].files_held);
+            j_int("held_changed", g_left_drv[i].held_changed);
+        }
+        J_END();
+    }
+}
+
 static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, int npos, int *problems)
 {
     int plugged = has_flag(argc, argv, "--plugged");
@@ -8906,6 +9007,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                     fprintf(stderr, "brodalf: %s: not backed up%s\n", bd_catalog_error(cat),
                             g_target_damaged ? " (set it up again: brodalf-cli drive ... --same NAME)" : " (is the drive plugged in?)");
                 missing++;
+                left_out_of_backup(pos[i], "not plugged in", NULL);
                 continue;
             }
             if (cs != BD_OK) return drive_refused(cat, cs);
@@ -8962,6 +9064,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                                                 "<database> %s says why)\n"),
                                 label_of(cat, ids[i]), count_of(p->files_to_copy, "file", "files"),
                                 p->files_to_copy == 1 ? "s" : "", sh_word(label_of(cat, ids[i])));
+                    left_out_of_backup(label_of(cat, ids[i]), "no file fits", p);
                     if (!at_goal) *problems = 1;
                     continue;
                 }
@@ -8981,6 +9084,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
              * say it turned up again. */
             if (pv[i].refused_why && !pv[i].refused_lost) {
                 fprintf(stderr, "brodalf: \"%s\" %s, so nothing is backed up to it\n", label_of(cat, ids[i]), pv[i].refused_why);
+                left_out_of_backup(label_of(cat, ids[i]), pv[i].refused_why, NULL);
                 refused++;
                 continue;
             }
@@ -9026,6 +9130,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                 if (media_encrypted(cat, ids[i])) {
                     fprintf(stderr, "brodalf: \"%s\" is encrypted and needs the passphrase, so it was not backed up\n",
                             label_of(cat, ids[i]));
+                    left_out_of_backup(label_of(cat, ids[i]), "needs the passphrase", NULL);
                     continue;
                 }
                 ids[kept] = ids[i];
@@ -9112,18 +9217,14 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
          * said with why; the others are backed up (critique 0.21.0, 6). */
         if (changed && changed < n) {
             int warned = g_mass_said, kept = 0;
-            if (g_json) {
-                J_OBJ(j_depth > 0 ? "left_out" : NULL);
-                j_str("left_out", "many files changed at once");
-                J_ARR("drives");
-            }
             for (int i = 0; i < n; i++) {
                 if (!pv[i].mass_change) {
                     ids[kept] = ids[i];
                     pv[kept++] = pv[i];
                     continue;
                 }
-                if (g_json || !warned) {
+                left_out_of_backup(label_of(cat, ids[i]), "many files changed at once", &pv[i]);
+                if (!g_json && !warned) {
                     print_preview(NULL, label_of(cat, ids[i]), &pv[i]);
                     warned = 1;
                 }
@@ -9135,7 +9236,6 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                             label_of(cat, ids[i]), (long long)pv[i].held_changed, (long long)pv[i].files_held,
                             CATT("<database>"), label_of(cat, ids[i]));
             }
-            if (g_json) { J_END_ARR(); J_END(); }
             n = kept;
             *problems = 1;
         } else if (changed) {
@@ -9205,7 +9305,12 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (s == BD_ERR_INVALID || s == BD_ERR_PASSPHRASE) return backup_refused(cat, ids, n);
         if (s != BD_OK) return die(cat, "backup failed");
         if (save_catalog(cat) != BD_OK) return die_save(cat, BACKUP_NOT_SAVED);
-        print_backup_result(cat, named ? label_of(cat, ids[0]) : NULL, ids[0], &bs[0]);
+        if (g_json && g_nleft_drv) J_ARR(NULL);
+        print_backup_result(cat, named || g_nleft_drv ? label_of(cat, ids[0]) : NULL, ids[0], &bs[0]);
+        if (g_json && g_nleft_drv) {
+            left_out_json();
+            J_END_ARR();
+        }
         if (backup_problems(cat, &bs[0])) *problems = 1;
         return -1;
     }
@@ -9264,7 +9369,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
                         J_END();
                     }
                 }
-            if (g_json && stayed) J_END_ARR();
+            if (g_json && stayed) {
+                left_out_json();
+                J_END_ARR();
+            }
             if (!g_n_gone) return drive_gone(cat);
             if (stayed) {
                 *problems = 1;
@@ -9284,7 +9392,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             print_backup_result(cat, label_of(cat, ids[i]), ids[i], &bs[i]);
             if (backup_problems(cat, &bs[i])) *problems = 1;
         }
-        if (g_json) J_END_ARR();
+        if (g_json) {
+            left_out_json();
+            J_END_ARR();
+        }
         return -1;
     }
     int gone = 0;
@@ -9323,6 +9434,7 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
             clear_progress();
             fprintf(stderr, "brodalf: %s\n", bd_catalog_error(cat));
             bd_applog("%s", bd_catalog_error(cat));
+            left_out_of_backup(label_of(cat, ids[i]), bd_catalog_error(cat), NULL);
             *problems = 1;
             continue;
         }
@@ -9340,7 +9452,10 @@ static int cmd_backup(bd_catalog *cat, int argc, char **argv, const char **pos, 
         if (backup_problems(cat, &bs[i])) *problems = 1;
     }
     shadow_done(cat, &sh);
-    if (g_json) J_END_ARR();
+    if (g_json) {
+        left_out_json();
+        J_END_ARR();
+    }
     if (gone) {
         /* A drive went away during its backup: what was copied is kept.
          * Exit 2 when another drive was backed up, 4 when none was. */
@@ -11793,16 +11908,21 @@ static int run(int argc, char **argv)
                 if (above)
                     snprintf(cmdline, sizeof(cmdline), "brodalf-cli %s %s %s%s%s", star ? "unstar" : "plain-folder", CATT("<database>"),
                              sh_word(pos[0]), above_rel[0] ? " " : "", above_rel[0] ? sh_word(above_rel) : "");
+                char keep[1300] = "";
+                if (above) {
+                    marks_below_ctx b = marks_below(cat, star, source_id, above_rel, 0);
+                    if (b.n) snprintf(keep, sizeof(keep), " (not %s, set on %s own)", b.text, b.n == 1 ? "its" : "their");
+                }
                 if (above && star)
                     m = fmt_new("%s/%s is not starred on its own: it is starred through %s, so it still goes to the extra places, "
-                                "and a part of a starred folder cannot be unstarred alone. To unstar all of %s (everything in it):  "
+                                "and a part of a starred folder cannot be unstarred alone. To unstar all of %s%s:  "
                                 "%s  (nothing was changed)",
-                                pos[0], rel, above, above, cmdline);
+                                pos[0], rel, above, above, keep, cmdline);
                 else if (above)
                     m = fmt_new("%s/%s is not set on its own: it is encrypted through %s, so its new copies are still encrypted, "
-                                "and a part of an encrypted folder cannot be made plain alone. To make all of %s plain (every "
-                                "folder in it too):  %s  (nothing was changed)",
-                                pos[0], rel, above, above, cmdline);
+                                "and a part of an encrypted folder cannot be made plain alone. To make all of %s plain%s:  "
+                                "%s  (nothing was changed)",
+                                pos[0], rel, above, above, keep, cmdline);
                 else if (star)
                     m = fmt_new("%s/%s was not starred (nothing was changed)", pos[0], rel);
                 else
@@ -11845,6 +11965,11 @@ static int run(int argc, char **argv)
             j_str("root", pos[0]);
             j_str("path", rel);
             j_bool(star ? "starred" : "encrypt", on);
+            if (!on) {
+                J_ARR("still_set");
+                marks_below(cat, star, source_id, rel, 1);
+                J_END_ARR();
+            }
             J_END();
         } else if (star) {
             char *above = !on && marked(cat, source_id, rel) == 2 ? mark_above(cat, marked, source_id, pos[0], rel) : NULL;
@@ -11885,6 +12010,12 @@ static int run(int argc, char **argv)
             else
                 printf("new copies of %s/%s are plain files again; encrypted copies stay as they are\n", pos[0], rel);
             free(above);
+        }
+        if (!on && !g_json) {
+            marks_below_ctx b = marks_below(cat, star, source_id, rel, 0);
+            if (b.n)
+                printf(star ? "still starred on %s own, in it: %s\n" : "still set to be encrypted on %s own, in it: %s\n",
+                       b.n == 1 ? "its" : "their", b.text);
         }
         save = 1;
     } else if (strcmp(cmd, "stars") == 0 || strcmp(cmd, "encrypted-folders") == 0) {
@@ -12052,11 +12183,12 @@ static int run(int argc, char **argv)
          * (critique 0.23.0, U21). */
         int64_t plugged[64];
         connect_plugged_as(cat, plugged, 64, 1);
-        places_ctx pc = {cat, 0};
+        places_ctx pc = {cat, 0, 0};
         if (g_json) J_ARR(NULL);
         bd_list_media(cat, print_place, &pc);
         if (g_json) J_END_ARR();
-        else if (!pc.shown) puts("no extra places yet: add one with place, then star files with star");
+        else if (!pc.shown)
+            puts(pc.lost ? "no other extra place: add one with place" : "no extra places yet: add one with place, then star files with star");
     } else if (strcmp(cmd, "pending") == 0) {
         int64_t media_id = 0, total = 0;
         if (npos >= 1) {
@@ -12793,6 +12925,28 @@ static int run(int argc, char **argv)
     } else if (strcmp(cmd, "export") == 0) {
         if (npos < 1) { usage(); close_cat(cat); return 1; }
         int64_t rows = 0;
+        /* While encryption is in use the list, every file's name in plain
+         * text, goes where others could read it only on a yes, as in the
+         * window (critique 0.26.0, 67). */
+        if (bd_catalog_has_passphrase(cat)) {
+            char *what = NULL, q[1600];
+            int risk = bd_key_sheet_risk(cat, pos[0], &what);
+            if (risk)
+                snprintf(q, sizeof(q),
+                         risk == 1   ? "%s is inside the backup root %s, so the next backup copies the list to your drives. It names "
+                                       "every file in your backup roots in plain text, encrypted folders' too. Write it there anyway?"
+                         : risk == 2 ? "%s is on the backup drive \"%s\": anyone who has the drive can read the list, which names every "
+                                       "file in your backup roots in plain text, encrypted folders' too. Write it there anyway?"
+                                     : "%s is in the extra place \"%s\": anyone who can open that folder can read the list, which names "
+                                       "every file in your backup roots in plain text, encrypted folders' too. Write it there anyway?",
+                         pos[0], what ? what : "");
+            free(what);
+            if (risk && !confirm_typed(argc, argv, q)) {
+                fail_kind("refused");
+                close_cat(cat);
+                return 1;
+            }
+        }
         /* A file there is written over only with --replace (full pass
          * 0.23.0, U04). */
         bd_status es = bd_export_csv(cat, pos[0], has_flag(argc, argv, "--replace"), &rows);

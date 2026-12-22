@@ -13391,19 +13391,31 @@ static void cmd_export(void)
     if (!GetSaveFileNameW(&of)) return;
     /* Into a backup root while encryption is in use: the next backup copies
      * the list, every file's name in plain text, to the drives (critique
-     * 0.25.0, W15). */
+     * 0.25.0, W15); or on a drive or in an extra place, where whoever has
+     * it reads it (critique 0.26.0, 67). */
     if (bd_catalog_has_passphrase(g_cat)) {
         wchar_t dir[MAX_PATH * 2], msg[1400];
         swprintf(dir, MAX_PATH * 2, L"%ls", path);
         wchar_t *slash = wcsrchr(dir, L'\\');
         if (slash) *slash = 0;
-        if (dir_in_root(dir, NULL, 0)) {
+        char *p = narrow(path), *what = NULL;
+        int risk = dir_in_root(dir, NULL, 0) ? 1 : p ? bd_key_sheet_risk(g_cat, p, &what) : 0;
+        free(p);
+        if (risk == 1)
             swprintf(msg, 1400, L"%ls\n\n%ls", T(L"Save the file list inside a backup root?"),
                      T(L"The folder you chose is in a backup root, so the next backup copies the list to your drives. It names every "
                        L"file in your backup roots in plain text, those in folders you chose to encrypt too."));
-            if (ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Save it there anyway"), T(L"Cancel")) != IDYES)
-                return;
+        else if (risk) {
+            wchar_t *w = widen(what ? what : "");
+            size_t n = (size_t)swprintf(msg, 1400, L"%ls\n\n", risk == 2 ? T(L"Save the file list on a backup drive?")
+                                                                         : T(L"Save the file list in an extra place?"));
+            swprintf(msg + n, 1400 - n, T(L"Anyone who can open %ls can read the list. It names every file in your backup roots in plain "
+                                          L"text, those in folders you chose to encrypt too."), w ? w : L"");
+            free(w);
         }
+        free(what);
+        if (risk && ask_verbs(g_main, msg, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2, T(L"Save it there anyway"), T(L"Cancel")) != IDYES)
+            return;
     }
     char *u = narrow(path);
     int64_t rows = 0;

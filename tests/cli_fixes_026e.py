@@ -275,6 +275,101 @@ if want("52"):
         bad("52: encrypted-folders counts lost drives: %r" % j)
     expect(0, "52: old-versions, both lost", "old-versions", db, env=PW, no_out="f000.txt")
 
+# ---- 48: backup --json of several drives is one JSON value naming each ------------------
+if want("48"):
+    b, r, db, ds = setup("p48", ("Blue", "Red"), n=60)
+    set_pass(db)
+    enc = os.path.join(b, "Enc")
+    os.makedirs(enc)
+    disk(enc, "p48enc")
+    expect(0, "48: Enc", "drive", db, enc, "Enc", "--encrypt", env=PW)
+    expect(0, "48: scan", "scan", db)
+
+    def drives_of(j):
+        return {x["drive"]: x.get("left_out") for x in j} if isinstance(j, list) else j
+
+    # An encrypted drive left out for want of the passphrase.
+    j = json_out("backup", db, "Blue", "Enc", code=2)
+    if drives_of(j) != {"Blue": None, "Enc": "needs the passphrase"}:
+        bad("48: with Enc left out: %r" % j)
+    expect(0, "48: back up Red", "backup", db, "Red")
+    # A change large on Blue (20 of its 60 files), not on Red (of its 300).
+    fill(r, 240, prefix="more")
+    expect(0, "48: Red alone", "backup", db, "Red", "--scan")
+    for i in range(20):
+        write(os.path.join(r, "f%03d.txt" % i), "rewritten %d" % i)
+    j = json_out("backup", db, "Blue", "Red", "--scan", code=2)
+    if drives_of(j.get("backup")) != {"Red": None, "Blue": "many files changed at once"}:
+        bad("48: a held drive with --scan: %r" % j)
+    # An unplugged drive among those asked for.
+    unplug(ds["Red"])
+    rc, o, e = run("backup", db, "Blue", "Red", "--accept-changes", "--json")
+    j = json.loads(o)
+    if not isinstance(j, list) or drives_of(j).get("Red") != "not plugged in" or "Blue" not in drives_of(j):
+        bad("48: with Red unplugged: %r" % j)
+
+# ---- 51: taking a folder's mark off names the parts that stay set ----------------------
+if want("51"):
+    b, r, db, ds = setup("p51", n=1)
+    for n in ("Docs/first.txt", "Docs/Dropbox/a.txt", "Docs/Taxes/t.txt"):
+        write(os.path.join(r, n), n)
+    expect(0, "51: scan", "scan", db)
+    for n in ("Docs", "Docs/first.txt", "Docs/Dropbox"):
+        expect(0, "51: star", "star", db, "R", n)
+    expect(1, "51: unstar a part", "unstar", db, "R", "Docs/Taxes", no_any="everything in it",
+           any_=["not R/Docs/Dropbox, R/Docs/first.txt, set on their own"])
+    expect(0, "51: unstar", "unstar", db, "R", "Docs", out="still starred on their own, in it: R/Docs/Dropbox, R/Docs/first.txt")
+    set_pass(db)
+    expect(0, "51: encrypt Docs", "encrypt-folder", db, "R", "Docs", env=PW)
+    expect(0, "51: encrypt Taxes", "encrypt-folder", db, "R", "Docs/Taxes", env=PW)
+    o, _ = expect(0, "51: plain-folder", "plain-folder", db, "R", "Docs", "--json", env=PW)
+    if json.loads(o).get("still_set") != ["Docs/Taxes"]:
+        bad("51: still_set: " + o)
+
+# ---- 54: what is said of an extra place ------------------------------------------------
+if want("54"):
+    b, r, db, ds = setup("p54", ("Blue",), n=3)
+    place = os.path.join(r, "Dropbox")
+    os.makedirs(place)
+    disk(place, "p54R")  # on the files' own disk
+    expect(0, "54: place", "place", db, place, "Dropbox folder on the laptop")
+    expect(0, "54: scan", "scan", db)
+    o, _ = expect(0, "54: a backup with nothing starred", "backup", db, "Dropbox folder on the laptop", "--scan",
+                  out="nothing is starred", no_out="it holds every file")
+    expect(0, "54: star", "star", db, "R", "f000.txt")
+    expect(0, "54: back up", "backup", db, "Dropbox folder on the laptop")
+    expect(0, "54: up to date", "backup", db, "Dropbox folder on the laptop", "--scan", out="it holds every starred file")
+    o, _ = expect(0, "54: drives", "drives", db)
+    for l in o.split("\n"):
+        if l.startswith("Dropbox") and l.count("do not count") != 1:
+            bad("54: drives says it %d times: %s" % (l.count("do not count"), l))
+    o, _ = expect(0, "54: status", "status", db)
+    if re.search(r"problems: +it is on the same disk", o):
+        bad("54: status calls a synced folder on the PC's disk a problem\n" + o)
+    # A starred file that waits for the passphrase.
+    set_pass(db)
+    write(os.path.join(r, "Taxes", "t.txt"), "taxes")
+    expect(0, "54: scan", "scan", db)
+    expect(0, "54: star Taxes", "star", db, "R", "Taxes")
+    expect(0, "54: encrypt Taxes", "encrypt-folder", db, "R", "Taxes", env=PW)
+    expect(0, "54: places", "places", db, out="goes there at its next backup, once the passphrase is given")
+    expect(0, "54: lost", "drive-lost", db, "Dropbox folder on the laptop", "lost", "--yes", env=PW)
+    expect(0, "54: places, the only one lost", "places", db, out="marked lost", no_out="no extra places yet")
+
+# ---- 67: export of every file's name where others could read it -------------------------
+if want("67"):
+    b, r, db, ds = setup("p67", ("Blue",), n=3)
+    expect(0, "67: scan", "scan", db)
+    expect(0, "67: no encryption, no question", "export", db, os.path.join(r, "one.csv"))
+    set_pass(db)
+    for where in (r, ds["Blue"]):
+        f = os.path.join(where, "list.csv")
+        expect(1, "67: export", "export", db, f, any_=["in plain text", "--yes"])
+        if os.path.exists(f):
+            bad("67: %s was written without a yes" % f)
+    expect(0, "67: export --yes", "export", db, os.path.join(ds["Blue"], "list.csv"), "--yes", out="wrote")
+    expect(0, "67: export elsewhere", "export", db, os.path.join(b, "list.csv"), out="wrote")
+
 
 # ---- (new blocks above this line) ----
 if failures:

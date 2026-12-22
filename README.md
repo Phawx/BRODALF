@@ -259,9 +259,10 @@ has:
   the database file. BRODALF looks on every drive for its database copies, offers the
   newest, and asks where to save it. Plug a backup drive in first, or point
   it at a folder. A copy that does not open, or that SQLite's own check
-  finds damaged inside, is passed over for the next older one, on that
+  finds damaged inside, is passed over for the next newest one, on that
   drive or another one plugged in, and BRODALF says which it opened, and
-  where the files backed up later are. The passphrase you enter is tried on
+  where the files backed up later are; one older than the database open
+  now is opened only on your yes. The passphrase you enter is tried on
   every copy found; if it opens only an older one, BRODALF asks first. It
   names the drive by the name you gave it in BRODALF, not by its Windows
   label.
@@ -557,7 +558,9 @@ then, and backed up as they are); if the changes are
 yours, **Back up these changes** in that list goes ahead. If they are not,
 **Restore all of these as they were...** brings back every one of them, as
 it was before the change, into a folder you choose (`restore --changed` on
-the command line); nothing is overwritten. **Back up
+the command line); nothing is overwritten. When some of them are on a
+drive that is not plugged in, plug it in and choose it again, into the same
+folder: this restore is not kept to continue. **Back up
 anyway** says how many files it copies, and the copies already on the
 drive stay as they are.
 
@@ -981,7 +984,9 @@ most space** (View menu) can leave a file out for you.
 
 Files in OneDrive or Dropbox are scanned like any other; one that is
 online-only (in the cloud, not on this PC) is left alone until it is on the
-PC. Symbolic links and junctions are left out.
+PC: no drive, yours or a new one, can take it before, so the window's
+headline asks you to set it to "Always keep on this device" and scan.
+Symbolic links and junctions are left out.
 
 ### Restoring
 

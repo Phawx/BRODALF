@@ -5016,10 +5016,11 @@ char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *de
     return b;
 }
 
+static void note_no_room(bd_catalog *cat, const char *target);
+
 /* A file that comes back as an older version (restored now, or found
  * already there by a run before): counted and said, every run (critique
  * 0.25.0, 16). */
-static void note_no_room(bd_catalog *cat, const char *target);
 static void restore_say_older(int older, int newer_had_copies, const char *dest, const char *when, bd_restore_stats *stats,
                               bd_log_fn log, void *log_ctx)
 {

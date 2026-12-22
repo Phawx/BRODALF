@@ -7508,6 +7508,14 @@ static void lacks_json(bd_catalog *cat)
     j_str("later_files_list", list);
 }
 
+static int j_path_cb(void *ctx, const char *path)
+{
+    (void)ctx;
+    j_key(NULL);
+    j_text(path);
+    return 0;
+}
+
 static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
 {
     int conflicts = 0;
@@ -7538,6 +7546,10 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         if (g_rs_nothing) j_str("nothing_to_restore", g_rs_nothing);
         J_ARR("conflicts");
         bd_list_restore_conflicts(cat, print_conflict, &conflicts);
+        J_END_ARR();
+        j_int("files_no_room", rs->files_no_room);
+        J_ARR("no_room_for"); /* the first BD_NO_ROOM_NAMED of them */
+        bd_list_restore_no_room(cat, j_path_cb, NULL);
         J_END_ARR();
         lacks_json(cat);
         J_END();
@@ -7587,7 +7599,11 @@ static void print_restore_stats(bd_catalog *cat, const bd_restore_stats *rs)
         printf("%lld file%s restored beside another file already where %s, as \"name (restored <day>)\""
                " (each is named above)\n", (long long)rs->files_beside, rs->files_beside == 1 ? " was" : "s were",
                rs->files_beside == 1 ? "it goes" : "they go");
-    if (rs->files_cannot_write)
+    if (rs->files_cannot_write && rs->files_not_named)
+        printf("%lld files could not be written where they go: %lld of them are named above, with why, and %lld more did not\n"
+               "fit either; no other drive would help\n", (long long)rs->files_cannot_write,
+               (long long)(rs->files_cannot_write - rs->files_not_named), (long long)rs->files_not_named);
+    else if (rs->files_cannot_write)
         printf("%lld file%s not be written where %s (each is named above, with why); no other drive"
                " would help\n", (long long)rs->files_cannot_write, rs->files_cannot_write == 1 ? " could" : "s could",
                rs->files_cannot_write == 1 ? "it goes" : "they go");

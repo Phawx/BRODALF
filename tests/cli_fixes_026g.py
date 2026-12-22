@@ -427,6 +427,33 @@ if want("g9"):
     test(2, 0)  # and a small one is enough again
     failed("passed since", False)
 
+# ---- g10: more files that do not fit than are named --------------------------------------------------------
+if want("g10") and FAIL:
+    b, db, rs = setup("g10", copies=1)
+    r = rs["R"]
+    for i in range(130):
+        write(os.path.join(r, "big%03d.txt" % i), ("%03d" % i) * 2000)
+    expect(0, "g10: back up", "backup", db, "One", "--scan")
+    for room, short in ((60000, 121), (400000, 0)):
+        out = os.path.join(b, "out%d" % room)
+        env = {"LD_PRELOAD": FAIL, "FULL_DIR": out, "FULL_BYTES": str(room)}
+        os.makedirs(out)
+        o, _ = expect(1, "g10: restore", "restore", db, out, env=env)
+        n = 133 - len(held(out))
+        named = o.count("the disk is full. It was not restored")
+        if n > 100:
+            want_ = "%d files could not be written where they go: 100 of them are named above, with why, and %d more" % (n, n - 100)
+            if named != 100 or want_ not in o or "each is named above" in o or "%d more files did not fit there" % (n - 100) not in o:
+                bad("g10: %d of %d named\n%s" % (named, n, o[-1500:]))
+        elif named != n or "each is named above, with why" not in o:
+            bad("g10: %d of %d named\n%s" % (named, n, o[-1500:]))
+        shutil.rmtree(out)
+        os.makedirs(out)
+        j = js("g10: --json", 1, "restore", db, out, env=env)["output"]
+        n = 133 - len(held(out))
+        if j["files_no_room"] != n or len(j["no_room_for"]) != min(n, 100) or not j["no_room_for"][0].startswith(out):
+            bad("g10: --json: %d, %r" % (n, {k: v if k != "no_room_for" else len(v) for k, v in j.items()}))
+
 if failures:
     print("%d failed" % len(failures))
     sys.exit(1)

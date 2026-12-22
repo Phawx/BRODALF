@@ -5019,6 +5019,7 @@ char *bd_restore_beside_name(bd_catalog *cat, int64_t version_id, const char *de
 /* A file that comes back as an older version (restored now, or found
  * already there by a run before): counted and said, every run (critique
  * 0.25.0, 16). */
+static void note_no_room(bd_catalog *cat, const char *target);
 static void restore_say_older(int older, int newer_had_copies, const char *dest, const char *when, bd_restore_stats *stats,
                               bd_log_fn log, void *log_ctx)
 {
@@ -5319,6 +5320,7 @@ static int restore_settle(bd_catalog *cat, restore_run *r, bd_restore_stats *sta
             int w2 = 0;
             if (r->grouped && disk_full(w)) {
                 r->no_room++; /* those that do fit go on */
+                note_no_room(cat, p->target);
             } else if (!result && (disk_full(w) || w == EROFS)) {
                 r->stop_errno = w;
                 result = 3;
@@ -5418,13 +5420,41 @@ static int64_t free_at(const char *path)
     return freeb;
 }
 
+static void note_no_room(bd_catalog *cat, const char *target)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "INSERT INTO temp.restore_no_room(dest) SELECT ?1 WHERE (SELECT COUNT(*) FROM"
+                                    " temp.restore_no_room)<?2", -1, &q, NULL) != SQLITE_OK)
+        return;
+    sqlite3_bind_text(q, 1, target, -1, SQLITE_STATIC);
+    sqlite3_bind_int(q, 2, BD_NO_ROOM_NAMED);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+}
+
+bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const char *path), void *ctx)
+{
+    sqlite3_stmt *q;
+    if (sqlite3_prepare_v2(cat->db, "SELECT dest FROM temp.restore_no_room ORDER BY id", -1, &q, NULL) != SQLITE_OK)
+        return bd_fail_db(cat, "list the files that did not fit");
+    while (sqlite3_step(q) == SQLITE_ROW && fn(ctx, (const char *)sqlite3_column_text(q, 0)) == 0) {}
+    sqlite3_finalize(q);
+    return BD_OK;
+}
+
 /* A file the disk where the files go has no room for: named (the first
  * hundred), counted as one that could not be written, and gone past. */
-static void restore_no_room(restore_run *r, const char *target, bd_restore_stats *stats, bd_log_fn log, void *log_ctx)
+static void restore_no_room(bd_catalog *cat, restore_run *r, const char *target, bd_restore_stats *stats, bd_log_fn log,
+                            void *log_ctx)
 {
     stats->files_failed++;
     stats->files_cannot_write++;
-    if (++r->no_room <= 100) bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
+    if (++r->no_room > BD_NO_ROOM_NAMED) {
+        stats->files_not_named++;
+        return;
+    }
+    bd_logf(log, log_ctx, "cannot write %s: %s. It was not restored", target, "the disk is full");
+    note_no_room(cat, target);
 }
 
 static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item *it, const char *dest,
@@ -5509,7 +5539,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
     if (r->no_room) {
         int64_t room = free_at(r->dest_root);
         if (room >= 0 && (data >= 0 ? data : it->size) > room) {
-            restore_no_room(r, target, stats, log, log_ctx);
+            restore_no_room(cat, r, target, stats, log, log_ctx);
             free(beside);
             return 0;
         }
@@ -5684,7 +5714,7 @@ static int restore_file(bd_catalog *cat, restore_run *r, const restore_file_item
         bd_logf(log, log_ctx, "out of memory: cannot restore %s", target);
     } else if (write_failed && disk_full(werr) && r->grouped) {
         /* The files that do fit are still restored (critique 0.26.0, 32). */
-        restore_no_room(r, target, stats, log, log_ctx);
+        restore_no_room(cat, r, target, stats, log, log_ctx);
     } else if (write_failed) {
         stats->files_failed++;
         stats->files_cannot_write++;
@@ -6059,7 +6089,7 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
-    bd_exec(cat, "DELETE FROM temp.restore_conflicts");
+    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     if (!rel_prefix) rel_prefix = "";
     char *prefix = bd_strdup(rel_prefix);
     if (!prefix) return BD_ERR_NOMEM;
@@ -6232,6 +6262,11 @@ bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_pref
     bd_progress_end(cat);
     int stop_errno = run.stop_errno;
     int64_t no_room = run.no_room;
+    stats->files_no_room = no_room;
+    if (stats->files_not_named)
+        bd_logf(log, log_ctx, stats->files_not_named == 1 ? "%lld more file did not fit there: only the first %d are named here"
+                                                          : "%lld more files did not fit there: only the first %d are named here",
+                (long long)stats->files_not_named, BD_NO_ROOM_NAMED);
     restore_run_end(cat, &run, log, log_ctx);
     bd_job_finish(cat, job,
                   gone || full ? "failed" : cancelled ? "stopped"
@@ -6266,7 +6301,7 @@ bd_status bd_restore_version_ex(bd_catalog *cat, int64_t version_id, const char 
     if (!stats) stats = &local;
     memset(stats, 0, sizeof(*stats));
     bd_cancel_reset(cat);
-    bd_exec(cat, "DELETE FROM temp.restore_conflicts");
+    bd_exec(cat, "DELETE FROM temp.restore_conflicts; DELETE FROM temp.restore_no_room");
     sqlite3_stmt *q = NULL;
     restore_run run;
     bd_status s = restore_run_begin(cat, &run, dest_folder, opts, NULL);

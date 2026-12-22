@@ -4358,6 +4358,8 @@ static const struct { const char *pat; const wchar_t *say; int plural; } g_core_
      N_(L"No folder to restore to was given. Nothing was restored.")},
     {"%p is a file, not a folder to restore to; nothing was restored", N_(L"%ls is a file, not a folder to restore to. Nothing was restored.")},
     {"%p cannot be a folder: %p is a file; nothing was restored", N_(L"%ls cannot be a folder: %ls is a file. Nothing was restored.")},
+    {"%n more files did not fit there: only the first %n are named here", N_(L"%ls more files did not fit there: only the first %ls are named here."), 0},
+    {"%n more file did not fit there: only the first %n are named here", N_(L"%ls more file did not fit there: only the first %ls are named here."), 0},
     {"%p has no copy of its own on the drives plugged in: it is restored from the copy of %p, which has the same contents",
      N_(L"%ls has no copy of its own on the drives plugged in: it is restored from the copy of %ls, which has the same contents."), 0},
     {"no copy of %p could be read back right, so it was not restored", N_(L"No copy of %ls could be read back right, so it was not restored.")},

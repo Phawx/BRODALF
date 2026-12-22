@@ -2045,6 +2045,8 @@ typedef struct {
                                    read the newest contents (in use, no permission, or online only) */
     int64_t files_before_burst; /* bd_restore_opts.changed_only: given as they were before an earlier burst of the
                                    change, whose contents are on a drive too (U111); the log names each one */
+    int64_t files_no_room;    /* of files_cannot_write: their disk had no room for them (bd_list_restore_no_room) */
+    int64_t files_not_named;  /* of files_no_room: past BD_NO_ROOM_NAMED, so not named in the log */
     int64_t files_not_sure;   /* bd_restore_opts.before_ms: how they were then is not known for sure, so they are given
                                  as they most likely were (bd_list_restore_not_sure names them) */
 } bd_restore_stats;
@@ -2164,6 +2166,10 @@ typedef struct {
 } bd_conflict_info;
 typedef int (*bd_conflict_fn)(void *ctx, const bd_conflict_info *info);
 bd_status bd_list_restore_conflicts(bd_catalog *cat, bd_conflict_fn fn, void *ctx);
+/* The files the last restore's disk had no room for, by where they go: the
+ * first BD_NO_ROOM_NAMED (bd_restore_stats.files_no_room says how many). */
+#define BD_NO_ROOM_NAMED 100
+bd_status bd_list_restore_no_room(bd_catalog *cat, int (*fn)(void *ctx, const char *path), void *ctx);
 
 /* Which drives a restore needs, in the order to plug them in: drives that
  * are already plugged in first, then each drive that holds the most of

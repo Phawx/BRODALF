@@ -53,19 +53,15 @@ def body(name):
     return ""
 
 
-# U189: a check cut short by an unplug says to run the check again. The
-# engine's own drive-gone status keeps the 2 that the caller passes for a
-# check, and that status alone (the drive back by the end) counts as gone.
-rs = body("report_status")
-m = re.search(r"case BD_ERR_DRIVE_GONE:(.*?)break;", rs, re.S)
-if not m or "if (!drive_gone) drive_gone = 1;" not in m.group(1):
-    bad("U189: report_status's BD_ERR_DRIVE_GONE writes over the 2 a check passes")
-if re.search(r"case BD_ERR_DRIVE_GONE:\s*drive_gone = 1;", rs):
-    bad("U189: report_status still sets drive_gone = 1 for every job")
-has(main, "job_drive_gone(j) || j->status == BD_ERR_DRIVE_GONE\n                                  ? (j->kind == JOB_CHECK || j->kind == JOB_VERIFY ? 2 : 1)",
-    "the job's end", "U189")
-has(rs, 'drive_gone == 2 ? T(L"What was read back until then is kept. Plug the drive back in and run the check again.")',
-    "report_status", "U189")
+# U189: a check cut short by an unplug says to run the check again, a backup
+# to back up again. One function gives the next step for every way a job lost
+# its drive, by the drive's name (round 1, a1-3), and the engine's own
+# drive-gone status alone (the drive back by the end) counts as gone too.
+nx = body("went_next")
+has(nx, "j->kind == JOB_CHECK || j->kind == JOB_VERIFY", "went_next", "U189")
+has(nx, 'L"and run the check again."), names);', "went_next", "U189")
+has(nx, 'then back up to it again: a backup copies only what "', "went_next", "U189")
+has(main, "job_went(j, j->media_id, now == BD_DRIVE_THERE && s == BD_ERR_DRIVE_GONE ? BD_DRIVE_AWAY : now);", "the worker", "U189")
 
 # U214: with a backup root waiting for its disk (or not there), the Back up
 # menu and the Next backup tab say "up to date with what the scan could

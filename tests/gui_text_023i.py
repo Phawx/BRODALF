@@ -78,7 +78,8 @@ has(main, "None of the copies on %ls was checked since it was written", "gui/mai
 lacks(main, "Some of its copies were never checked since they were written, the oldest %ls.", "gui/main.c", "U91")
 
 # U189: a check cut short says to check again, not to back up.
-has(main, "Plug the drive back in and run the check again.", "gui/main.c", "U189")
+# The drive is named, as with several of them "the drive" does not say which.
+has(main, '"\n                                 L"and run the check again."), names);', "gui/main.c", "U189")
 
 # U196: a drive with no copies marked lost.
 has(main, "holds no copies, so nothing changes in your full copies", "gui/main.c", "U196")

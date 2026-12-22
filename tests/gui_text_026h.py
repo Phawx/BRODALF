@@ -140,7 +140,7 @@ def has(what, code, where, why):
 text("h1", "Its copies are gone: its disk was wiped and is your drive %ls now. Mark this one lost in Drives... to have it out of the way.")
 text("h1", "it was wiped, and its disk is your drive %ls now: mark this one lost")
 has("h1", "if (d->uncounted == 5 && d->wiped_new) {", func("drive_problems"), "the Drives list still says to set it up again")
-has("h1", "d->uncounted == 5 && !*d->wiped_place && !wiped_id", main, "the first page offers to set up a disk that is another drive now")
+has("h1", "|| d->uncounted != 5 || *d->wiped_place ||", func("wiped_here"), "the first page offers to set up a disk that is another drive now")
 
 # ---- h3
 text("h3", ("%ls file will have no copy that counts on any other drive until then.\n",

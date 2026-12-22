@@ -5370,6 +5370,34 @@ static int checked_table_ctime(bd_catalog *cat)
     return bd_exec(cat, "ALTER TABLE restore_checked ADD COLUMN ctime_ns INTEGER");
 }
 
+bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest)
+{
+    size_t n = dest ? strlen(dest) : 0, k = 0;
+    while (k < n && (dest[k] == ' ' || dest[k] == '\t')) k++;
+    if (k == n) return bd_fail(cat, BD_ERR_INVALID, "no folder to restore to was given (its name is empty); nothing was restored");
+    char *p = bd_strdup(dest);
+    if (!p) return BD_ERR_NOMEM;
+    bd_status s = BD_OK;
+    for (;;) {
+        bd_stat_t st;
+        if (bd_stat(p, &st) == 0) {
+            if (!st.is_dir && strcmp(p, dest) == 0)
+                s = bd_fail(cat, BD_ERR_INVALID, "%s is a file, not a folder to restore to; nothing was restored", p);
+            else if (!st.is_dir)
+                s = bd_fail(cat, BD_ERR_INVALID, "%s cannot be a folder: %s is a file; nothing was restored", dest, p);
+            break;
+        }
+        n = strlen(p);
+        while (n > 0 && (p[n - 1] == '/' || p[n - 1] == '\\')) n--;
+        while (n > 0 && p[n - 1] != '/' && p[n - 1] != '\\') n--;
+        while (n > 1 && (p[n - 1] == '/' || p[n - 1] == '\\') && p[n - 2] != ':') n--;
+        if (!n || strlen(p) == n) break;
+        p[n] = '\0';
+    }
+    free(p);
+    return s;
+}
+
 /* place: checked_place, to use and note what is known to be there; NULL
  * for neither. */
 static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *dest_root, const bd_restore_opts *opts,
@@ -5377,6 +5405,8 @@ static bd_status restore_run_begin(bd_catalog *cat, restore_run *r, const char *
 {
     memset(r, 0, sizeof(*r));
     r->max_file = -1;
+    bd_status ds = bd_restore_dest_ok(cat, dest_root);
+    if (ds != BD_OK) return ds;
     r->keep_both = opts ? opts->keep_both : 0;
     if (sqlite3_prepare_v2(cat->db, FIND_COPY_SQL, -1, &r->find, NULL) != SQLITE_OK ||
         sqlite3_prepare_v2(cat->db, ANY_COPY_SQL, -1, &r->any, NULL) != SQLITE_OK ||

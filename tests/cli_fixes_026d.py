@@ -623,6 +623,115 @@ if want("33"):
     expect(0, "33: nothing due, nothing damaged", "verify", db, "Usb")
 
 
+# ---- 58: a deleted file whose name a folder has now, in tree --------
+if want("58"):
+    b, r, db, ds = setup("t58", ("Usb",), n=0)
+    write(os.path.join(r, "projekt"), "was a file")
+    write(os.path.join(r, "keep.txt"), "k")
+    expect(0, "58: back up", "backup", db, "Usb", "--scan")
+    os.remove(os.path.join(r, "projekt"))
+    write(os.path.join(r, "projekt", "sub", "new.txt"), "in the folder")
+    expect(0, "58: back up again", "backup", db, "Usb", "--scan")
+    o, e = expect(0, "58: tree", "tree", db, out=["projekt/", "a folder has this name now", "new.txt"])
+    j = expect(0, "58: tree --json", "tree", db, "--json")[0]
+    if "new.txt" not in j or "a_folder_now" not in j:
+        bad("58: tree --json leaves the folder out:\n%s" % j)
+
+
+# ---- 64: a restore's folder that cannot be one is refused --------
+if want("64"):
+    b, r, db, ds = setup("e64", ("Usb",), n=2)
+    expect(0, "64: back up", "backup", db, "Usb", "--scan")
+    here = os.path.join(b, "file")
+    write(here, "a file")
+    for dest, why in (("", "is empty"), (here, "is a file"), (os.path.join(here, "sub"), "cannot be a folder")):
+        before_ = sorted(tree_of(WORK))
+        expect(1, "64: restore to %r" % dest, "restore", db, dest, any_=why)
+        expect(1, "64: restore-plan --dest %r" % dest, "restore-plan", db, "--dest", dest, any_=why)
+        if sorted(tree_of(WORK)) != before_:
+            bad("64: restore to %r wrote something" % dest)
+    if open(here).read() != "a file":
+        bad("64: the file in the way was changed")
+
+
+# ---- 65: a full disk under the database does not stop a restore --------
+if want("65"):
+    b, r, db, ds = setup("f65", ("Usb",), n=3)
+    expect(0, "65: back up", "backup", db, "Usb", "--scan")
+    out = os.path.join(WORK, "out65")
+    SPACE[b] = 1000
+    held = open(db, "rb").read()
+    o, e = expect(0, "65: restore", "restore", db, out, any_=["3 restored"])
+    if sorted(tree_of(out)) != sorted(tree_of(r)):
+        bad("65: restored %r" % sorted(tree_of(out)))
+    for f in sorted(tree_of(out))[:1]:
+        os.remove(os.path.join(out, f))
+    expect(0, "65: restore --json", "restore", db, out, "--json")
+    # What changes the database is refused still.
+    expect(1, "65: backup", "backup", db, "Usb", "--scan", any_="full")
+    if open(db, "rb").read() != held:
+        bad("65: the database was written")
+    # A damaged copy found on the way cannot be noted, and that is said.
+    c = [os.path.join(d, f) for d, _, fs in os.walk(ds["Usb"]) for f in fs if f == "f001.txt"][0]
+    with open(c, "r+b") as f:
+        f.write(b"ZZZ")
+    expect(2, "65: a damaged copy", "restore", db, out + "b", any_=["2 restored", "was not saved in the database"])
+    SPACE.pop(b)
+
+
+# ---- 66: a day that does not exist is not a time --------
+if want("66"):
+    b, r, db, ds = setup("w66", ("Usb",), n=2)
+    expect(0, "66: back up", "backup", db, "Usb", "--scan")
+    for t in ("2027-02-31", "2027-02-29", "2027-04-31", "2100-02-29", "2027-06-01 -5:30", "2027-06-01 05:-3", "2027-+6-01"):
+        expect(1, "66: %s" % t, "restore-plan", db, "--before", t, any_="is not a time")
+        expect(1, "66: %s" % t, "restore", db, os.path.join(WORK, "out66"), "--before", t, any_="is not a time")
+    for t in ("2028-02-29", "2027-12-31", "2027-06-01T05:30", "2027-06-01 5:03:59"):
+        expect((0, 2), "66: %s" % t, "restore-plan", db, "--before", t, no_any="is not a time")
+
+
+# ---- 69: four wordings --------
+if want("69"):
+    b, r, db, ds = setup("x69", ("Usb", "Two"), n=3)
+    expect(0, "69: back up", "backup", db, "Usb", "--scan")
+    write(os.path.join(r, "f001.txt"), "changed and longer")
+    expect((0, 2), "69: back up again", "backup", db, "Usb", "Two", "--scan")
+    expect(0, "69: target", "target", db, "3")
+    expect(2, "69: at-risk", "at-risk", db, any_="1 older version is kept on drives, with fewer than", no_any="1 of it")
+    # A drive whose ID file is damaged, in a restore.
+    idf = [os.path.join(d, f) for d, _, fs in os.walk(ds["Two"]) for f in fs if f.endswith("BRODALF.media")]
+    if not idf:
+        bad("69: no ID file")
+    with open(idf[0], "w") as f:
+        f.write("garbage")
+    expect(0, "69: restore", "restore", db, os.path.join(WORK, "out69"), any_="left out:",
+           no_any=["not backed up", "nothing was done"])
+    expect(None, "69: backup", "backup", db, "--plugged", any_="not backed up:")
+    if FAIL:
+        out = os.path.join(WORK, "out69b")
+        expect(3, "69: stopped", "restore", db, out, env={"LD_PRELOAD": FAIL, "INT_AT_OPEN": "f002.txt"},
+               any_="restore stopped; what it finished is kept: run the same restore again to carry on")
+    # recover from two drives: the unlock is said once.
+    b, r, db, ds = setup("r69", n=2)
+    o, e = expect(0, "69: passphrase", "passphrase", db, env={"BRODALF_NEW_PASSPHRASE": "abc def ghi"})
+    o, e = expect(0, "69: recovery-key", "recovery-key", db, env={"BRODALF_PASSPHRASE": "abc def ghi"})
+    key = re.search(r"\b[A-Z0-9]{4,}(?:-[A-Z0-9]{4,}){3,}\b", o + e)
+    if not key:
+        bad("69: no recovery key in\n" + o + e)
+    else:
+        pw = {"BRODALF_PASSPHRASE": "abc def ghi"}
+        for n in ("A", "B"):
+            ds[n] = os.path.join(b, n)
+            os.makedirs(ds[n])
+            disk(ds[n], "r69" + n)
+            expect(0, "69: drive " + n, "drive", db, ds[n], n, "--encrypt", env=pw)
+            expect(0, "69: back up", "backup", db, n, "--scan", env=pw)
+        o, e = expect(0, "69: recover", "recover", ds["A"], ds["B"], os.path.join(WORK, "rec69.brodalf"), "--recovery-key",
+                      env={"BRODALF_RECOVERY_KEY": key.group(0)})
+        if (o + e).count("unlocked with the recovery key") != 1:
+            bad("69: recover says the unlock %d times:\n%s%s" % ((o + e).count("unlocked with the recovery key"), o, e))
+
+
 # ---- (new blocks above this line) ----
 if failures:
     print("%d failure(s)" % len(failures))

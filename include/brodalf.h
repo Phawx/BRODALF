@@ -1931,6 +1931,10 @@ typedef struct {
     int64_t before_ms;
 } bd_restore_opts;
 
+/* Can a restore go to dest: not when it is empty (that would be the top of
+ * the disk), nor when it is, or is under, a file. BD_ERR_INVALID says
+ * which; every restore asks first (critique 0.26.0, 64). */
+bd_status bd_restore_dest_ok(bd_catalog *cat, const char *dest);
 bd_status bd_restore_ex(bd_catalog *cat, int64_t source_id, const char *rel_prefix, const char *dest_root,
                         const bd_restore_opts *opts, bd_restore_stats *stats, bd_log_fn log, void *log_ctx);
 /* The half-written files a restore cut short left in folder (the folder

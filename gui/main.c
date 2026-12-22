@@ -44,16 +44,17 @@
 /* Text formatted into a fixed buffer. Under msvcrt, swprintf and vswprintf
  * hand over to _vsnwprintf, which leaves the buffer without its ending zero
  * when the text does not fit. So every call in this file goes through
- * these two: the buffer always ends, and a text cut short ends with an
+ * these: the buffer always ends, and a text cut short ends with an
  * ellipsis, so the cut shows. They return the length written, or -1 when
  * the text was cut, as before. The long texts whose last words matter are
  * given room sized from their text (wadd, and the questions about a
- * drive). */
-static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+ * drive).
+ * swprintf writes a plain %d or %lld as a count, with the thousands
+ * separator of the language shown (1,566 or 1.566), so one screen never has
+ * a number both ways (critique 0.26.0, 102). raw_swprintf writes it bare,
+ * for keys, file names and anything else read back. */
+static int text_cut(wchar_t *buf, size_t cap)
 {
-    if (!buf || cap == 0) return -1;
-    int r = vswprintf(buf, cap, fmt, ap);
-    if (r >= 0 && (size_t)r < cap) return r;
     buf[cap - 1] = 0;
     if (cap >= 3) {
         size_t at = cap - 2;
@@ -62,6 +63,77 @@ static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap
         buf[at + 1] = 0;
     }
     return -1;
+}
+
+static int raw_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
+{
+    if (!buf || cap == 0) return -1;
+    va_list ap;
+    va_start(ap, fmt);
+    int r = vswprintf(buf, cap, fmt, ap);
+    va_end(ap);
+    return r >= 0 && (size_t)r < cap ? r : text_cut(buf, cap);
+}
+
+#define COUNT_CAP 40
+static const wchar_t *count_str(int64_t v, wchar_t *buf);
+
+static int bd_vswprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, va_list ap)
+{
+    if (!buf || cap == 0) return -1;
+    size_t at = 0;
+    buf[0] = 0;
+    while (*fmt) {
+        if (at + 1 >= cap) return text_cut(buf, cap);
+        if (fmt[0] != L'%' || fmt[1] == L'%') {
+            if (fmt[0] == L'%') fmt++;
+            buf[at++] = *fmt++;
+            buf[at] = 0;
+            continue;
+        }
+        /* One code: its flags, width and precision (a * is an int of its
+         * own), its length, and what it writes. */
+        wchar_t code[32];
+        size_t n = 0;
+        int bare = 1, wide = 0;
+        code[n++] = *fmt++;
+        while (*fmt && wcschr(L"-+ #0123456789.*", *fmt) && n < 20) {
+            bare = 0;
+            if (*fmt == L'*') {
+                raw_swprintf(code + n, 12, L"%d", va_arg(ap, int));
+                n += wcslen(code + n);
+                fmt++;
+            } else code[n++] = *fmt++;
+        }
+        while (*fmt == L'l') {
+            wide++;
+            code[n++] = *fmt++;
+        }
+        wchar_t what = *fmt;
+        if (!what) break;
+        code[n++] = *fmt++;
+        code[n] = 0;
+        int r;
+        if (what == L's' && wide) {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, const wchar_t *));
+        } else if (what == L'f') {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, double));
+        } else if (what == L'c') {
+            r = raw_swprintf(buf + at, cap - at, code, va_arg(ap, int));
+        } else if (wcschr(L"diuxX", what)) {
+            long long v = wide > 1 ? va_arg(ap, long long)
+                          : wide   ? (what == L'd' || what == L'i' ? (long long)va_arg(ap, long) : (long long)va_arg(ap, unsigned long))
+                                   : (what == L'd' || what == L'i' ? (long long)va_arg(ap, int) : (long long)va_arg(ap, unsigned));
+            wchar_t c[COUNT_CAP];
+            if (bare && what == L'd') r = raw_swprintf(buf + at, cap - at, L"%ls", count_str(v, c));
+            else if (wide > 1) r = raw_swprintf(buf + at, cap - at, code, v);
+            else if (wide) r = raw_swprintf(buf + at, cap - at, code, (unsigned long)v);
+            else r = raw_swprintf(buf + at, cap - at, code, (unsigned)v);
+        } else break; /* no other code is used in this file */
+        if (r < 0) return -1;
+        at += (size_t)r;
+    }
+    return (int)at;
 }
 
 static int bd_swprintf(wchar_t *buf, size_t cap, const wchar_t *fmt, ...)
@@ -1104,14 +1176,16 @@ static const wchar_t *fmt_locale(void)
     return ui;
 }
 
-/* "1.0 GB", not "1022.9 MB"; "315,9 MB" in German and Spanish. */
 /* A count with the language's thousands separator: 123,456 or 123.456
  * (UX review 19). buf holds COUNT_CAP characters; it is returned. */
-#define COUNT_CAP 40
 static const wchar_t *count_str(int64_t v, wchar_t *buf)
 {
     wchar_t digits[32], sep[8] = L",", dec[8] = L".";
-    swprintf(digits, 32, L"%lld", (long long)v);
+    raw_swprintf(digits, 32, L"%lld", (long long)v);
+    if (v > -1000 && v < 1000) {
+        wcscpy(buf, digits);
+        return buf;
+    }
     GetLocaleInfoEx(fmt_locale(), LOCALE_STHOUSAND, sep, 8);
     GetLocaleInfoEx(fmt_locale(), LOCALE_SDECIMAL, dec, 8);
     NUMBERFMTW nf;
@@ -1313,7 +1387,7 @@ static void free_file_name(wchar_t *path, size_t cap)
         *dot = 0;
     }
     for (int i = 2; i < 1000; i++) {
-        swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
+        raw_swprintf(path, cap, L"%ls (%d)%ls", base, i, ext);
         if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;
     }
 }
@@ -5094,20 +5168,22 @@ static const wchar_t *core_plural(int which, long long n)
 }
 
 #define CORE_CAPS 4
-typedef struct { const char *at; size_t len; char kind; } core_cap;
+typedef struct { const char *at; size_t len; char kind, bare; } core_cap;
 
 /* Whether a line is the pattern; its pieces in caps. Returns how many, or -1. */
 static int core_match(const char *pat, const char *msg, core_cap *caps, int n)
 {
+    const char *from = pat;
     while (*pat) {
         if (pat[0] == '%' && pat[1] && strchr("psne", pat[1])) {
             if (n >= CORE_CAPS) return -1;
-            char kind = pat[1];
+            char kind = pat[1], bare = (pat - from >= 6 && !memcmp(pat - 6, "error ", 6)) || (pat > from && pat[-1] == '"');
             for (size_t len = 1; msg[len - 1]; len++) {
                 if (kind == 'n' && !(msg[len - 1] >= '0' && msg[len - 1] <= '9')) break;
                 caps[n].at = msg;
                 caps[n].len = len;
                 caps[n].kind = kind;
+                caps[n].bare = bare;
                 int got = core_match(pat + 2, msg + len, caps, n + 1);
                 if (got >= 0) return got;
             }
@@ -5130,6 +5206,26 @@ static wchar_t *core_piece(const core_cap *c)
     memcpy(a, c->at, c->len);
     a[c->len] = 0;
     wchar_t *w = c->kind == 'e' ? core_err(a) : widen(a);
+    /* A count with its thousands separator, unless it is the system's error
+     * number; a size with the decimal sign ("1,5 GB"), unless it is a name in
+     * quotes; as everywhere else in the window (critique 0.26.0, 102). The
+     * engine writes both plain. */
+    wchar_t nice[COUNT_CAP + 8] = L"";
+    if (c->kind == 'n' && !c->bare && c->len < 19) count_str(strtoll(a, NULL, 10), nice);
+    else if (c->kind == 's' && !c->bare) {
+        double v;
+        char unit[8], over;
+        if (sscanf(a, "%lf %7[A-Za-z]%c", &v, unit, &over) == 2 && a[0] >= '0' && a[0] <= '9' &&
+            (!strcmp(unit, "KB") || !strcmp(unit, "MB") || !strcmp(unit, "GB") || !strcmp(unit, "TB") || !strcmp(unit, "bytes"))) {
+            wchar_t num[COUNT_CAP];
+            swprintf(nice, COUNT_OF(nice), L"%ls %ls", num_str(v, 1, 1, num),
+                     !strcmp(unit, "bytes") ? T(L"bytes") : unit[0] == 'K' ? T(L"KB") : unit[0] == 'M' ? T(L"MB") : unit[0] == 'G' ? T(L"GB") : T(L"TB"));
+        }
+    }
+    if (nice[0]) {
+        free(w);
+        w = _wcsdup(nice);
+    }
     free(a);
     if (w && c->kind == 'p')
         for (wchar_t *ch = w; *ch; ch++)
@@ -6323,7 +6419,7 @@ static bd_status put_back_good_copy(job *j, const bd_restore_opts *ro, bd_restor
     int made = 0;
     for (int k = 1; k < 100 && !made; k++) {
         if (k == 1) swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy", dest, sep);
-        else swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy-%d", dest, sep, k);
+        else raw_swprintf(j->put_back_where, COUNT_OF(j->put_back_where), L"%ls%ls.brodalf-good-copy-%d", dest, sep, k);
         made = CreateDirectoryW(j->put_back_where, NULL) != 0;
         if (!made && GetLastError() != ERROR_ALREADY_EXISTS) break;
     }
@@ -6461,13 +6557,15 @@ static DWORD WINAPI worker(LPVOID arg)
             say(j, TN(st.deleted_lost_only, L" %lld of the deleted files is only on a drive marked lost or broken.",
                       L" %lld of the deleted files are only on drives marked lost or broken."),
                 (long long)st.deleted_lost_only);
-        if (st.skipped) say(j, T(L" %lld left out by the skip lists."), (long long)st.skipped);
+        if (st.skipped) say(j, TN(st.skipped, L" %lld file was left out by the skip lists.", L" %lld files were left out by the skip lists."), (long long)st.skipped);
         if (st.files_left_out)
             say(j, TN(st.files_left_out, L" %lld file is now left out by a skip rule: it is still in its folder, no longer backed up.",
                       L" %lld files are now left out by a skip rule: they are still in their folders, no longer backed up."),
                 (long long)st.files_left_out);
-        if (st.files_in_use) say(j, T(L" %lld in use by another program."), (long long)st.files_in_use);
-        if (st.files_online_only) say(j, T(L" %lld online-only cloud files left alone (not downloaded)."), (long long)st.files_online_only);
+        if (st.files_in_use) say(j, TN(st.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)st.files_in_use);
+        if (st.files_online_only)
+            say(j, TN(st.files_online_only, L" %lld online-only cloud file was left alone (not downloaded).",
+                      L" %lld online-only cloud files were left alone (not downloaded)."), (long long)st.files_online_only);
         {
             /* Windows' own encryption does not go with the copies. */
             int64_t efs = 0, efs_plain = 0;
@@ -6626,15 +6724,19 @@ static DWORD WINAPI worker(LPVOID arg)
                 say(j, TN(bs.copies_repaired, L" Repaired %lld damaged copy: the good copy is back at its place, and the damaged file was moved aside (under .versions on the drive).",
                           L" Repaired %lld damaged copies: the good copies are back at their places, and the damaged files were moved aside (under .versions on the drive)."),
                     (long long)bs.copies_repaired);
-            if (bs.files_rehashed) say(j, T(L" %lld changed since the scan and were read again first."), (long long)bs.files_rehashed);
-            if (bs.files_in_use) say(j, T(L" %lld in use by another program."), (long long)bs.files_in_use);
+            if (bs.files_rehashed)
+                say(j, TN(bs.files_rehashed, L" %lld file changed since the scan and was read again first.",
+                          L" %lld files changed since the scan and were read again first."), (long long)bs.files_rehashed);
+            if (bs.files_in_use) say(j, TN(bs.files_in_use, L" %lld file is in use by another program.", L" %lld files are in use by another program."), (long long)bs.files_in_use);
             say_damaged_pc(j, bs.files_damaged);
             if (bs.files_changed_copying)
                 /* Critique 0.23.0, U70: not in the log alone. */
                 say(j, TN(bs.files_changed_copying, L" %lld file changed while it was copied, so its copy was not kept: back up again to copy it as it is now.",
                           L" %lld files changed while they were copied, so their copies were not kept: back up again to copy them as they are now."),
                     (long long)bs.files_changed_copying);
-            if (bs.files_online_only) say(j, T(L" %lld online-only cloud files not copied."), (long long)bs.files_online_only);
+            if (bs.files_online_only)
+                say(j, TN(bs.files_online_only, L" %lld online-only cloud file was not copied.", L" %lld online-only cloud files were not copied."),
+                    (long long)bs.files_online_only);
             if (bs.files_efs_plain)
                 say(j, TN(bs.files_efs_plain, L" %lld file encrypted by Windows was copied without encryption, so anyone with this drive "
                                               L"can read it. Set its folder to be encrypted by BRODALF (Encrypt it...) to encrypt its next copies.",
@@ -11938,7 +12040,7 @@ static void needs_check_warnings(const drive_list *dl)
         int said = g_ck_db == 1 && db && needs_check_under(db, d->root);
         if (k < g_n_ck && g_ck[k].needs && !said) {
             wchar_t key[80];
-            swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
+            raw_swprintf(key, 80, L"needscheck:%lld", (long long)d->id);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 swprintf(w->title, 200, T(L"Windows found a problem with %ls: repair it"), name);
@@ -11993,7 +12095,7 @@ static void roots_back_now(void)
             continue;
         }
         wchar_t key[80];
-        swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
+        raw_swprintf(key, 80, L"missing:%lld", (long long)f->missing_id[i]);
         for (int k = 0; k < g_nwarn; k++)
             if (wcscmp(g_warns[k].key, key) == 0) {
                 memmove(&g_warns[k], &g_warns[k + 1], sizeof(warn_item) * (size_t)(g_nwarn - k - 1));
@@ -12044,7 +12146,7 @@ static void update_drives_label(void)
                  * the counts match Next backup's. */
                 if (pv->mass_change && !g_warn_changed) {
                     long long del = (long long)pv->held_deleted, chg = (long long)(pv->held_changed - pv->held_deleted);
-                    swprintf(key, 80, L"mass:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"mass:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
                         swprintf(w->title, 200, L"%ls", T(L"Many files changed since the last backup"));
                         if (pv->held_everywhere)
@@ -12075,7 +12177,7 @@ static void update_drives_label(void)
                 if (pv->files_to_copy && pv->bytes_short > 0 && short_of_goal && d->drive_test != BD_DRIVE_TEST_WAITING) {
                     wchar_t shortb[64];
                     format_bytes(pv->bytes_short, shortb, 64);
-                    swprintf(key, 80, L"short:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"short:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         if (pv->nothing_fits) {
                             wchar_t why[600];
@@ -12090,7 +12192,7 @@ static void update_drives_label(void)
                     }
                 }
                 if (pv->files_too_big) {
-                    swprintf(key, 80, L"fat32:%lld", (long long)d->id);
+                    raw_swprintf(key, 80, L"fat32:%lld", (long long)d->id);
                     if ((w = warn_add(TONE_WARN, GLYPH_BANG, key)) != NULL) {
                         swprintf(w->title, 200, T(L"%ls cannot take files of 4 GB or more"), name);
                         swprintf(w->text, 900,
@@ -12103,7 +12205,7 @@ static void update_drives_label(void)
             }
             const wchar_t *advice = replace_advice(d);
             if (advice) {
-                swprintf(key, 80, L"health:%lld", (long long)d->id);
+                raw_swprintf(key, 80, L"health:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_BAD, GLYPH_BANG, key)) != NULL) {
                     swprintf(w->title, 200, T(L"%ls: its health data warns"), name);
                     swprintf(w->text, 900, L"%ls", advice);
@@ -12112,7 +12214,7 @@ static void update_drives_label(void)
                 }
             }
             if (d->check_due) {
-                swprintf(key, 80, L"due:%lld", (long long)d->id);
+                raw_swprintf(key, 80, L"due:%lld", (long long)d->id);
                 if ((w = warn_add(TONE_NEUTRAL, GLYPH_INFO, key)) != NULL) {
                     swprintf(w->title, 200, T(L"%ls is due for a check"), name);
                     swprintf(w->text, 900, L"%ls",
@@ -12143,7 +12245,7 @@ static void update_drives_label(void)
         /* Files gone from the backup roots since the user last looked. */
         if (g_gone_new > 0) {
             wchar_t key[80];
-            swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
+            raw_swprintf(key, 80, L"gone:%lld", (long long)g_gone_new);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 long long n = (long long)g_gone_new,
@@ -12184,7 +12286,7 @@ static void update_drives_label(void)
          * folders, no longer backed up (U142). */
         if (g_gone_left_out > 0) {
             wchar_t key[80];
-            swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
+            raw_swprintf(key, 80, L"leftout:%lld", (long long)g_gone_left_out);
             warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
             if (w) {
                 long long n = (long long)g_gone_left_out;
@@ -12200,7 +12302,7 @@ static void update_drives_label(void)
         /* A backup root the last scan could not find. */
         for (int i = 0; g_figs && i < g_figs->n_missing && i < 4; i++) {
             wchar_t key[80];
-            swprintf(key, 80, L"missing:%lld", (long long)g_figs->missing_id[i]);
+            raw_swprintf(key, 80, L"missing:%lld", (long long)g_figs->missing_id[i]);
             warn_item *w = warn_add(TONE_BAD, GLYPH_CROSS, key);
             if (!w) break;
             if (g_figs->missing_gone[i] > 0) {
@@ -21270,7 +21372,7 @@ static void restore_damaged(int64_t node_id, int64_t version_id)
         int upto = (int)((size_t)(name - full) + stem);
         for (int k = 1; k < 100; k++) {
             if (k == 1) swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls)%ls", upto, full, day, dot);
-            else swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
+            else raw_swprintf(aside, COUNT_OF(aside), L"%.*ls (damaged %ls, %d)%ls", upto, full, day, k, dot);
             if (GetFileAttributesW(aside) == INVALID_FILE_ATTRIBUTES) break;
         }
     }
@@ -23395,7 +23497,7 @@ static void unread_warnings(void)
     if (!f) return;
     int64_t n = in_use_quiet() ? f->unread_failed : f->us.files_unreadable;
     if (n > 0 && !(g_in_use_note.n && !in_use_quiet() && g_in_use_note.n >= n)) {
-        swprintf(key, 80, L"unread:%lld:%lld", (long long)n, (long long)f->risk.bytes_at_risk);
+        raw_swprintf(key, 80, L"unread:%lld:%lld", (long long)n, (long long)f->risk.bytes_at_risk);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(n, L"%lld file could not be read, so it is not backed up as it is now",
@@ -23413,7 +23515,7 @@ static void unread_warnings(void)
         }
     }
     if (f->us.folders > 0) {
-        swprintf(key, 80, L"unreadfolder:%lld", (long long)f->us.folders);
+        raw_swprintf(key, 80, L"unreadfolder:%lld", (long long)f->us.folders);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(f->us.folders, L"%lld folder could not be looked into at the last scan",
@@ -23436,7 +23538,7 @@ static void later_warnings(void)
     wchar_t key[80];
     unread_warnings();
     if (g_in_use_note.n && !in_use_quiet()) {
-        swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
+        raw_swprintf(key, 80, L"inuse:%d:%lld", g_in_use_note.n, (long long)g_in_use_note.bytes);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             wchar_t size[64];
@@ -23464,7 +23566,7 @@ static void later_warnings(void)
     for (int i = 0; i < g_links_note.n && i < 8; i++)
         if (g_links_note.targets[i]) links++;
     if (links) {
-        swprintf(key, 80, L"links:%d", g_links_note.n);
+        raw_swprintf(key, 80, L"links:%d", g_links_note.n);
         warn_item *w = warn_add(TONE_NEUTRAL, GLYPH_INFO, key);
         if (w) {
             swprintf(w->title, 200, TN(g_links_note.n, L"%d link leads to a folder that is not backed up",
@@ -23484,7 +23586,7 @@ static void later_warnings(void)
         }
     }
     if (g_too_big_note.n) {
-        swprintf(key, 80, L"toobig:%d", g_too_big_note.n);
+        raw_swprintf(key, 80, L"toobig:%d", g_too_big_note.n);
         warn_item *w = warn_add(TONE_WARN, GLYPH_BANG, key);
         if (w) {
             swprintf(w->title, 200, TN(g_too_big_note.n, L"%d file is bigger than every backup drive you have",
@@ -25503,24 +25605,6 @@ static int job_uses(int64_t id);
 static const wchar_t *job_chip(int64_t id);
 static int font_h(HFONT f);
 static int draw_chip_fit(HDC dc, int x, int y, int h, const wchar_t *s, int tone, int max);
-static const wchar_t *ui_locale(void);
-
-/* 1234567 as "1,234,567", with the window's language's separator. */
-static void group_digits(int64_t v, wchar_t *out, size_t cap)
-{
-    wchar_t sep[8] = L",", digits[32];
-    if (!GetLocaleInfoEx(ui_locale(), LOCALE_STHOUSAND, sep, 8)) wcscpy(sep, L",");
-    swprintf(digits, 32, L"%lld", (long long)(v < 0 ? -v : v));
-    size_t n = wcslen(digits), o = 0;
-    if (v < 0 && o + 1 < cap) out[o++] = L'-';
-    for (size_t i = 0; i < n && o + 1 < cap; i++) {
-        out[o++] = digits[i];
-        size_t left = n - i - 1;
-        if (left && left % 3 == 0)
-            for (const wchar_t *s = sep; *s && o + 1 < cap; s++) out[o++] = *s;
-    }
-    out[o] = 0;
-}
 
 static void join_part(wchar_t *buf, size_t cap, const wchar_t *part)
 {
@@ -25658,7 +25742,7 @@ static void local_view_fill(local_view *v, const drive_snap *d)
             join_part(v->health2, 128, a);
         }
         if (h->power_on_hours > 0) {
-            group_digits(h->power_on_hours, b, 96);
+            count_str(h->power_on_hours, b);
             swprintf(a, 96, T(L"%ls h"), b);
             join_part(v->health2, 128, a);
         }
@@ -27893,7 +27977,6 @@ static int page_notify(NMHDR *nh)
  * its own buttons; under the tabs the job panel: what runs now, or how the
  * last job ended. */
 
-static const wchar_t *ui_locale(void) { return g_langs[g_lang].code; }
 
 static int64_t day_number(const SYSTEMTIME *st)
 {
@@ -29866,7 +29949,7 @@ static void warn_layout(void)
         int at = -1;
         for (int r = 0; r < row; r++)
             if (g_warn_shown_idx[r] == i) at = r;
-        if (at >= 0) kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"%d\t%ls\n", at, g_warns[i].key);
+        if (at >= 0) kl += raw_swprintf(keys + kl, COUNT_OF(keys) - kl, L"%d\t%ls\n", at, g_warns[i].key);
         else kl += swprintf(keys + kl, COUNT_OF(keys) - kl, L"-\t%ls\n", g_warns[i].key);
     }
     set_text_changed(g_warnbar, keys);
@@ -30385,7 +30468,7 @@ static void cut_check(void)
             free(keep_where);
         }
     }
-    swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
+    raw_swprintf(g_cut.key, 80, L"cut:%lld", (long long)c.started_ms);
     g_cut.active = 1;
     g_cut_told = 1;
     wchar_t title[700], text[1200], btn[120], line[2000];

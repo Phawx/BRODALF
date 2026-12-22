@@ -205,7 +205,7 @@ for m in re.finditer(r'(?<![A-Za-z_])T\(L"((?:[^"\\]|\\.)*)"', main):
 piece_forms = {
     "%lld good": ("es", "%lld buena", "%lld buenas"),
     "%lld damaged": ("es", "%lld dañada", "%lld dañadas"),
-    "%lld missing": ("es", "%lld ausente", "%lld ausentes"),
+    "%lld missing": ("es", "falta %lld", "faltan %lld"),
     "%lld already there": ("es", "%lld ya estaba", "%lld ya estaban"),
     "%lld failed": ("es", "%lld fallido", "%lld fallidos"),
     "%lld deleted file (%lld short of the goal)": ("de", "%lld gelöschte Datei (", "%lld gelöschte Dateien ("),

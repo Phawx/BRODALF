@@ -373,14 +373,14 @@ def po_header(path):
 
 # ---- checking the format calls ----------------------------------------------
 
-FORMAT_CALLS = {'swprintf': 2, 'wadd': 1, 'say': 1, 'vswprintf': None}
+FORMAT_CALLS = {'swprintf': 2, 'raw_swprintf': 2, 'wadd': 1, 'say': 1, 'vswprintf': None}
 
 
 def check_calls(src):
     """Every swprintf, wadd and say whose format is written out (or is T or TN
     of text written out) is given as many values as its format has codes."""
     problems, checked = [], 0
-    for name, at, paren in src.calls(['swprintf', 'wadd', 'say']):
+    for name, at, paren in src.calls(['swprintf', 'raw_swprintf', 'wadd', 'say']):
         args, _ = src.args(paren)
         k = FORMAT_CALLS[name]
         if len(args) <= k:

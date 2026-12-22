@@ -1,0 +1,587 @@
+$ roots
+[exit 0]
+Docs                        0 files 0 bytes    scanned never            <W>/Docs
+
+$ roots --json
+[exit 0]
+[
+ {
+  "id": 1,
+  "name": "Docs",
+  "path": "<W>/Docs",
+  "files": 0,
+  "bytes": 0,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": 0
+ }
+]
+
+$ drives
+[exit 0]
+no drives yet (drive <W>/my.brodalf <drive folder> <name> sets one up)
+
+$ drives --json
+[exit 0]
+[]
+
+$ status
+[exit 0]
+no drives yet (drive <W>/my.brodalf <drive folder> <name> sets one up)
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ status --json
+[exit 0]
+[]
+! 1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ sets
+[exit 0]
+backup 1: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+backup 2: [####################] 100%  0 of 0 files, 0 bytes of 0 bytes
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ sets --json
+[exit 0]
+[
+ {
+  "set": 1,
+  "files_done": 0,
+  "files_total": 0,
+  "bytes_done": 0,
+  "bytes_total": 0,
+  "roots_not_scanned": 1,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": []
+ },
+ {
+  "set": 2,
+  "files_done": 0,
+  "files_total": 0,
+  "bytes_done": 0,
+  "bytes_total": 0,
+  "roots_not_scanned": 1,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": []
+ }
+]
+! 1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ need
+[exit 2]
+0 of 0 files (0 bytes) have fewer than 2 copies in 2 places
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ need --json
+[exit 2]
+{
+ "mass_change": false,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_total": 0,
+ "files_at_risk": 0,
+ "bytes_at_risk": 0,
+ "roots_not_scanned": 1,
+ "files_need_passphrase": 0,
+ "files_root_away": 0,
+ "files_no_drive": 0,
+ "files_no_room": 0,
+ "drives_that_count": 0,
+ "drives_more_needed": 2,
+ "drives_wiped": 0,
+ "drives_wiped_set_up_new": 0,
+ "drives_maybe_wiped": 0,
+ "drives_maybe_one_disk": 0,
+ "drives_held": [],
+ "drives_copy_behind": []
+}
+
+$ at-risk
+[exit 2]
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 backup root has not finished a scan yet, so its files are not all counted here: scan to finish
+
+$ at-risk --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 0,
+ "files_at_risk": 0,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 0,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 1,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [],
+ "drives_that_help": [],
+ "drives_held": []
+}
+
+$ at-risk --all
+[exit 2]
+goal: 2 copies in 2 places
+0 of 0 files are short of it (0 bytes)
+1 backup root has not finished a scan yet, so its files are not all counted here: scan to finish
+
+$ at-risk --all --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 0,
+ "files_at_risk": 0,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 0,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 1,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [],
+ "drives_that_help": [],
+ "drives_held": []
+}
+
+$ pending
+[exit 2]
+Files short of the copies you want:
+  nothing
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ pending --json
+[exit 2]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 1,
+ "roots_held": 0
+}
+
+$ pending --all
+[exit 2]
+Files short of the copies you want:
+  nothing
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ pending --all --json
+[exit 2]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 1,
+ "roots_held": 0
+}
+
+$ changed
+[exit 0]
+no change found in the files your drives hold, as far as the scans could read them
+1 backup root has not finished a scan yet, so its files are not all counted: scan to finish (Docs)
+
+$ changed --json
+[exit 0]
+[]
+
+$ deleted
+[exit 0]
+no deleted files
+
+$ deleted --json
+[exit 0]
+[]
+
+$ deleted --new
+[exit 0]
+no deleted files
+
+$ deleted --new --json
+[exit 0]
+[]
+
+$ largest
+[exit 0]
+
+$ largest --json
+[exit 0]
+[]
+
+$ largest 3
+[exit 0]
+
+$ largest 3 --json
+[exit 0]
+[]
+
+$ old-versions
+[exit 0]
+No file has an older version on your drives yet.
+
+$ old-versions --json
+[exit 0]
+[]
+
+$ search 2020
+[exit 0]
+nothing matches
+
+$ search 2020 --json
+[exit 0]
+[]
+
+$ search *.txt
+[exit 0]
+nothing matches
+
+$ search *.txt --json
+[exit 0]
+[]
+
+$ search nothing like it
+[exit 0]
+nothing matches
+
+$ search nothing like it --json
+[exit 0]
+[]
+
+$ versions Docs letter.txt
+[exit 1]
+! brodalf: cannot find the file: letter.txt is not in the database
+
+$ versions Docs letter.txt --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: letter.txt is not in the database"
+ }
+}
+! brodalf: cannot find the file: letter.txt is not in the database
+
+$ versions Docs work
+[exit 1]
+! brodalf: cannot find the file: work is not in the database
+
+$ versions Docs work --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: work is not in the database"
+ }
+}
+! brodalf: cannot find the file: work is not in the database
+
+$ versions Docs no such file
+[exit 1]
+! brodalf: cannot find the file: no such file is not in the database
+
+$ versions Docs no such file --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: no such file is not in the database"
+ }
+}
+! brodalf: cannot find the file: no such file is not in the database
+
+$ tree
+[exit 0]
+Docs  (<W>/Docs)  0 of 0 available
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+
+$ tree --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "<W>/Docs",
+  "files": 0,
+  "files_available": 0,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": []
+ }
+]
+
+$ restore-plan
+[exit 0]
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
+
+$ restore-plan --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
+}
+
+$ restore-plan --root Docs
+[exit 0]
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
+
+$ restore-plan --root Docs --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
+}
+
+$ restore-plan --deleted
+[exit 0]
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
+
+$ restore-plan --deleted --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)"
+}
+
+$ restore-plan --before 2100-01-01
+[exit 0]
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file is in the database yet: no scan has finished (scan finds the files)
+
+$ restore-plan --before 2100-01-01 --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file is in the database yet: no scan has finished (scan finds the files)",
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+
+$ skip
+[exit 0]
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ skip --json
+[exit 0]
+{
+ "patterns": "# Temporary and partly downloaded files\n*.tmp\n*.temp\n*.swp\n~$*\n.~lock.*\n*.crdownload\n*.part\n*.partial\n# System files\nThumbs.db\ndesktop.ini\n.DS_Store\n$RECYCLE.BIN/\nSystem Volume Information/\n.Trash-*/\n.Trashes/\n# Caches and things a program can download or build again\nnode_modules/\n__pycache__/\n.cache/\n.pytest_cache/\n.gradle/\n# Windows: a user's settings, always in use, and the caches and\n# temporary files in a user's AppData folder (a folder named Cache\n# elsewhere, like in Documents, is still backed up)\nNTUSER.DAT*\nUsrClass.dat*\nINetCache/\nAppData/Local/Temp/\n*/AppData/Local/Temp/\nAppData/Local/CrashDumps/\n*/AppData/Local/CrashDumps/\nAppData/*/Crash Dumps/\n*/AppData/*/Crash Dumps/\nAppData/*/Cache/\n*/AppData/*/Cache/\nAppData/*/Code Cache/\n*/AppData/*/Code Cache/\nAppData/*/GPUCache/\n*/AppData/*/GPUCache/\nAppData/*/cache2/\n*/AppData/*/cache2/\n"
+}
+
+$ stars
+[exit 0]
+nothing is starred (star <W>/my.brodalf <root> <path> adds a file or folder)
+0 starred files in all (0 bytes)
+
+$ stars --json
+[exit 0]
+{
+ "stars": [],
+ "files": 0,
+ "bytes": 0
+}
+
+$ places
+[exit 0]
+no extra places yet: add one with place, then star files with star
+
+$ places --json
+[exit 0]
+[]
+
+$ encrypted-folders
+[exit 0]
+no folder is set to be encrypted (encrypt-folder <W>/my.brodalf <root> <folder> sets one)
+0 files (0 bytes): 0 encrypted copies; 0 with no encrypted copy yet
+This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+
+$ encrypted-folders --json
+[exit 0]
+{
+ "folders": [],
+ "files": 0,
+ "bytes": 0,
+ "encrypted_copies": 0,
+ "plain_copies": 0,
+ "plain_copies_older": 0,
+ "plain_copies_on_lost_drives": 0,
+ "files_waiting": 0,
+ "files_only_plain": 0,
+ "plain_copies_on": [],
+ "bytes_per_second": <size>,
+ "note": "This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore."
+}
+
+$ target
+[exit 0]
+goal: 2 copies of every file, in 2 different places
+
+$ target --json
+[exit 0]
+{
+ "copies": 2,
+ "places": 2
+}
+
+$ option
+[exit 0]
+check_days      180  offer a check of a drive whose oldest copy was last read back this many days ago (0: never)
+verify_days     30   verify reads back copies not read back in this many days (0: all)
+reserve_mb      512  space kept free on every drive so the newest database always fits there
+low_priority    1    1: run jobs in the background so the PC stays usable; 0: full speed
+parallel_copies 0    1: a backup to several drives writes to all at once (each file is read once, but the PC's
+                       USB, memory and processor work harder and it goes at the slowest drive's pace);
+                       0: one drive after another
+
+$ option --json
+[exit 0]
+{
+ "check_days": 180,
+ "verify_days": 30,
+ "reserve_mb": 512,
+ "low_priority": 1,
+ "parallel_copies": 0
+}
+
+$ export
+[exit 0]
+﻿"Folder","File","Size (bytes)","Modified (UTC)","Deleted from the folder","Versions","Drives with the file as it is now","On drives"
+wrote 0 files to <W>/list.csv

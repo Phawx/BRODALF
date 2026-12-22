@@ -603,6 +603,13 @@ if(BRODALF_BUILD_TESTS)
                              --fail=$<TARGET_FILE:fail_io>)
             add_test(NAME gui_text_026g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026g.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # What every listing command says on some 25 made databases, as
+            # text and as JSON, against tests/golden/expected. A difference
+            # that is meant: run it with --update and commit the diff.
+            add_test(NAME golden
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/golden.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/golden)
+            set_tests_properties(golden PROPERTIES PROCESSORS 3)
             # The serious fixes of 0.26.0 that held only in part (fix check
             # 0.26.0, 4 and 20): a drive that may share a disk, a wiped one.
             add_test(NAME cli_fixes_026k

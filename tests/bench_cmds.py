@@ -80,8 +80,9 @@ def empty(folder):
 
 
 class Bench:
-    def __init__(self, n):
-        self.n, self.rows, self.notes = n, {}, []
+    def __init__(self, n, result):
+        self.n, self.rows, self.notes, self.result = n, {}, [], result
+        result["files"][str(n)] = {"commands": self.rows, "notes": self.notes}
         base = os.path.join(WORK, str(n))
         os.makedirs(base)
         self.base, self.root, self.db = base, os.path.join(base, "Files"), os.path.join(base, "b.brodalf")
@@ -99,6 +100,14 @@ class Bench:
         self.env.update(BRODALF_LOG=os.path.join(state, "brodalf.log"), BRODALF_STATE=state, XDG_STATE_HOME=state)
         disks = [(self.root, "files")] + [(d, "drive%d" % i) for i, d in enumerate(self.drives)]
         self.env["BRODALF_TEST_HW"] = ";".join("%s=Disk %s|S-%s|2000000000000|V-%s|%s" % (p, t, t, t, t) for p, t in disks)
+
+    def keep(self):
+        """The results so far, so a run that is cut short leaves them."""
+        self.result["files"][str(self.n)]["load_at_end"] = load()
+        if A.json:
+            with open(A.json, "w") as f:
+                json.dump(self.result, f, indent=1)
+                f.write("\n")
 
     def run(self, *args, env=None, limit=None):
         """(seconds, exit code, output); seconds None when it was stopped."""
@@ -135,6 +144,7 @@ class Bench:
             self.rows[name] = {"seconds": None if best is None else round(best, 4), "runs": runs, "load": lo,
                                "output_bytes": len(out), "command": " ".join([str(x) for x in a if x != self.db][:6])}
             print("  %-34s %9s" % (name, ">%d" % A.limit if best is None else "%.3f" % best), flush=True)
+            self.keep()
         return out
 
     def all(self):
@@ -259,15 +269,9 @@ def main():
               "when": time.strftime("%Y-%m-%d %H:%M"), "load_at_start": load(),
               "seconds": "wall clock, the shortest of the runs", "files": {}}
     for n in counts:
-        b = Bench(n)
-        try:
-            b.all()
-        finally:
-            result["files"][str(n)] = {"commands": b.rows, "notes": b.notes, "load_at_end": load()}
-            if A.json:
-                with open(A.json, "w") as f:
-                    json.dump(result, f, indent=1)
-                    f.write("\n")
+        b = Bench(n, result)
+        b.all()
+        b.keep()
     before = {}
     if A.compare:
         with open(A.compare) as f:

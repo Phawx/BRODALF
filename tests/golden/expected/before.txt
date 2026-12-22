@@ -1,0 +1,2307 @@
+$ roots
+[exit 0]
+Docs                        7 files 1.1 KB     scanned <today> <W>/Docs
+Photos                      7 files 18 KB      scanned <today> <W>/Photos
+
+$ roots --json
+[exit 0]
+[
+ {
+  "id": 1,
+  "name": "Docs",
+  "path": "<W>/Docs",
+  "files": 7,
+  "bytes": 1170,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ },
+ {
+  "id": 2,
+  "name": "Photos",
+  "path": "<W>/Photos",
+  "files": 7,
+  "bytes": 18312,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ }
+]
+
+$ drives
+[exit 0]
+Blue  (connected)
+  last seen: at <W>/Blue
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 14 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Blue
+  volume:    (no name) V-Blue 
+  copies:    14 (19 KB)
+  database:  2 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)
+  last seen: at <W>/Red
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 15 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Red
+  volume:    (no name) V-Red 
+  copies:    15 (18 KB)
+  database:  3 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+
+$ drives --json
+[exit 0]
+[
+ {
+  "id": 2,
+  "label": "Blue",
+  "kept_in": "",
+  "last_seen_at": "<W>/Blue",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 14,
+  "copies_damaged": 0,
+  "bytes_held": 19482,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 14,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Blue",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Blue",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ },
+ {
+  "id": 1,
+  "label": "Red",
+  "kept_in": "",
+  "last_seen_at": "<W>/Red",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 15,
+  "copies_damaged": 0,
+  "bytes_held": 18048,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 15,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Red",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Red",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ }
+]
+
+$ status
+[exit 0]
+Blue  [plugged in at <W>/Blue]
+  up to date:    14 files (19 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 14 copied
+  last check:    never
+  database copy: revision 14, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 14 copies written, not read back from the drive yet
+
+Red  [plugged in at <W>/Red]
+  up to date:    10 files (16 KB)
+  changed since: 2 files (817 bytes) have only an older version here
+  not on it:     2 files (2 KB)
+  also holds:    1 deleted file, 4 older versions (1.1 KB)
+  last backup:   <today>: 4 copied
+  last check:    never
+  database copy: revision 11, written <today>
+  database:      3 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 15 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  14 of 14 files, 19 KB of 19 KB, on "Blue"; 14 written, not read back yet
+backup 2: [+++++++++++++++++...]  85%  10 of 14 files, 16 KB of 19 KB, on "Red"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ status --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 14,
+  "bytes_current": 19482,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 14,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 14,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 14,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ },
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 10,
+  "bytes_current": 16601,
+  "files_behind": 2,
+  "bytes_behind": 817,
+  "files_not_here": 2,
+  "bytes_not_here": 2064,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 1,
+  "left_out_kept": 0,
+  "old_versions": 4,
+  "old_bytes": 1147,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 15,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 4,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 11,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+
+$ status Blue
+[exit 0]
+Blue  [plugged in at <W>/Blue]
+  up to date:    14 files (19 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 14 copied
+  last check:    never
+  database copy: revision 14, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 14 copies written, not read back from the drive yet
+
+
+$ status Blue --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 14,
+  "bytes_current": 19482,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 14,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 14,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 14,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+
+$ status Red
+[exit 0]
+Red  [plugged in at <W>/Red]
+  up to date:    10 files (16 KB)
+  changed since: 2 files (817 bytes) have only an older version here
+  not on it:     2 files (2 KB)
+  also holds:    1 deleted file, 4 older versions (1.1 KB)
+  last backup:   <today>: 4 copied
+  last check:    never
+  database copy: revision 11, written <today>
+  database:      3 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 15 copies written, not read back from the drive yet
+
+
+$ status Red --json
+[exit 0]
+[
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 10,
+  "bytes_current": 16601,
+  "files_behind": 2,
+  "bytes_behind": 817,
+  "files_not_here": 2,
+  "bytes_not_here": 2064,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 1,
+  "left_out_kept": 0,
+  "old_versions": 4,
+  "old_bytes": 1147,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 15,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 4,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 11,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+
+$ sets
+[exit 0]
+backup 1: [++++++++++++++++++++] 100%  14 of 14 files, 19 KB of 19 KB, on "Blue"; 14 written, not read back yet
+backup 2: [+++++++++++++++++...]  85%  10 of 14 files, 16 KB of 19 KB, on "Red"; 10 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+
+$ sets --json
+[exit 0]
+[
+ {
+  "set": 1,
+  "files_done": 14,
+  "files_total": 14,
+  "bytes_done": 19482,
+  "bytes_total": 19482,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": [
+   {
+    "drive": "Blue",
+    "files": 14,
+    "files_read_back": 0
+   }
+  ]
+ },
+ {
+  "set": 2,
+  "files_done": 10,
+  "files_total": 14,
+  "bytes_done": 16601,
+  "bytes_total": 19482,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": [
+   {
+    "drive": "Red",
+    "files": 10,
+    "files_read_back": 0
+   }
+  ]
+ }
+]
+
+$ need
+[exit 2]
+4 of 14 files (2.8 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Red: would help 4 files (2.8 KB), <size> free, room for all of it  [connected]
+  brodalf-cli backup <W>/my.brodalf "Red"
+which files: brodalf-cli at-risk <W>/my.brodalf
+
+$ need --json
+[exit 2]
+{
+ "mass_change": false,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_total": 14,
+ "files_at_risk": 4,
+ "bytes_at_risk": 2881,
+ "roots_not_scanned": 0,
+ "files_need_passphrase": 0,
+ "files_root_away": 0,
+ "files_no_drive": 0,
+ "files_no_room": 0,
+ "drives_that_count": 2,
+ "drives_more_needed": 0,
+ "drives_wiped": 0,
+ "drives_wiped_set_up_new": 0,
+ "drives_maybe_wiped": 0,
+ "drives_maybe_one_disk": 0,
+ "plug_in": {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "files": 4,
+  "bytes": 2881,
+  "free_bytes": <size>,
+  "fits": true,
+  "read_only_at_last_backup": false,
+  "files_fit": 4,
+  "room_bytes": <size>,
+  "kept_free_bytes": <size>,
+  "holes_bytes": 0
+ },
+ "drives_held": [],
+ "drives_copy_behind": []
+}
+
+$ at-risk
+[exit 2]
+goal: 2 copies in 2 places
+4 of 14 files are short of it (2.8 KB)
+1 deleted file is kept on drives, with fewer than 2 copies
+4 older versions are kept on drives, 4 of them with fewer than 2 copies
+  1 copy in 1 place: Docs/letter.txt (352 bytes)
+  1 copy in 1 place: Docs/new 2.txt (56 bytes)
+  1 copy in 1 place: Docs/work/notes.md (465 bytes)
+  1 copy in 1 place: Photos/2023/lake.jpg (2 KB)
+back up to these next:
+  Red: would help 4 files (2.8 KB), <size> free, room for all of it  [connected]
+
+$ at-risk --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 14,
+ "files_at_risk": 4,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 2881,
+ "deleted_kept": 1,
+ "deleted_short": 1,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 4,
+ "old_versions_short": 4,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 352,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "new 2.txt",
+   "bytes": 56,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 465,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2023/lake.jpg",
+   "bytes": 2008,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 4,
+   "bytes": 2881,
+   "free_bytes": <size>,
+   "fits": true,
+   "read_only_at_last_backup": false,
+   "files_fit": 4,
+   "room_bytes": <size>,
+   "kept_free_bytes": <size>,
+   "holes_bytes": 0
+  }
+ ],
+ "drives_held": []
+}
+
+$ at-risk --all
+[exit 2]
+goal: 2 copies in 2 places
+4 of 14 files are short of it (2.8 KB)
+1 deleted file is kept on drives, with fewer than 2 copies
+4 older versions are kept on drives, 4 of them with fewer than 2 copies
+  1 copy in 1 place: Docs/letter.txt (352 bytes)
+  1 copy in 1 place: Docs/new 2.txt (56 bytes)
+  1 copy in 1 place: Docs/work/notes.md (465 bytes)
+  1 copy in 1 place: Photos/2023/lake.jpg (2 KB)
+back up to these next:
+  Red: would help 4 files (2.8 KB), <size> free, room for all of it  [connected]
+
+$ at-risk --all --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 14,
+ "files_at_risk": 4,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 2881,
+ "deleted_kept": 1,
+ "deleted_short": 1,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 4,
+ "old_versions_short": 4,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 352,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "new 2.txt",
+   "bytes": 56,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 465,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2023/lake.jpg",
+   "bytes": 2008,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 4,
+   "bytes": 2881,
+   "free_bytes": <size>,
+   "fits": true,
+   "read_only_at_last_backup": false,
+   "files_fit": 4,
+   "room_bytes": <size>,
+   "kept_free_bytes": <size>,
+   "holes_bytes": 0
+  }
+ ],
+ "drives_held": []
+}
+
+$ pending
+[exit 2]
+Files short of the copies you want:
+  Docs/letter.txt  352 bytes, 1 copy in 1 place
+  Docs/new 2.txt  56 bytes, 1 copy in 1 place
+  Docs/work/notes.md  465 bytes, 1 copy in 1 place
+  Photos/2023/lake.jpg  2 KB, 1 copy in 1 place
+
+$ pending --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 352,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "new 2.txt",
+   "size": 56,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 465,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2023/lake.jpg",
+   "size": 2008,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 4,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending --all
+[exit 2]
+Files short of the copies you want:
+  Docs/letter.txt  352 bytes, 1 copy in 1 place
+  Docs/new 2.txt  56 bytes, 1 copy in 1 place
+  Docs/work/notes.md  465 bytes, 1 copy in 1 place
+  Photos/2023/lake.jpg  2 KB, 1 copy in 1 place
+
+$ pending --all --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 352,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "new 2.txt",
+   "size": 56,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 465,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2023/lake.jpg",
+   "size": 2008,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 4,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending Blue --all
+[exit 0]
+The next backup to "Blue" copies:
+  nothing
+
+$ pending Blue --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+
+$ pending Red --all
+[exit 0]
+The next backup to "Red" copies:
+  Docs/letter.txt  352 bytes, 1 copy in 1 place
+  Docs/new 2.txt  56 bytes, 1 copy in 1 place
+  Docs/work/notes.md  465 bytes, 1 copy in 1 place
+  Photos/2023/lake.jpg  2 KB, 1 copy in 1 place
+
+$ pending Red --all --json
+[exit 0]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 352,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "new 2.txt",
+   "size": 56,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": true,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 465,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2023/lake.jpg",
+   "size": 2008,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": true,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 4,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+
+$ preview Blue
+[exit 0]
+Blue:
+up to date as of the scan of <today>
+to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
+
+$ preview Blue --json
+[exit 0]
+{
+ "files_to_copy": 0,
+ "bytes_to_copy": 0,
+ "bytes_empty_space": 0,
+ "files_new": 0,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 536870912,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 14,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+
+$ preview Red
+[exit 0]
+Red:
+from the folder scan of <today> (scan first to include changes since)
+to copy: 4 files (2.8 KB): 2 new to this drive, 2 changed since their copy here
+changed files go alongside their older copies, under .versions; nothing is overwritten
+free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
+
+$ preview Red --json
+[exit 0]
+{
+ "files_to_copy": 4,
+ "bytes_to_copy": 2881,
+ "bytes_empty_space": 0,
+ "files_new": 2,
+ "files_changed": 2,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 536870912,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 13,
+ "held_changed": 1,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+
+$ changed
+[exit 0]
+  Docs/budget.csv: v1 on the drive, deleted from its folder, found gone <today>
+
+$ changed --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "version_on_drive": 1,
+  "version_now": 1,
+  "bytes_on_drive": 300,
+  "bytes_now": 300,
+  "changed_ms": <now>,
+  "deleted": 1
+ }
+]
+
+$ changed Blue
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Blue --json
+[exit 0]
+[]
+
+$ changed Red
+[exit 0]
+  Docs/budget.csv: v1 on the drive, deleted from its folder, found gone <today>
+
+$ changed Red --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "version_on_drive": 1,
+  "version_now": 1,
+  "bytes_on_drive": 300,
+  "bytes_now": 300,
+  "changed_ms": <now>,
+  "deleted": 1
+ }
+]
+
+$ deleted
+[exit 0]
+* Docs/budget.csv (300 bytes), last seen <today>: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+
+$ deleted --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "bytes": 300,
+  "last_seen_ms": <now>,
+  "drives": [
+   "Red"
+  ],
+  "older_version_drives": [],
+  "connected": true,
+  "backed_up": true,
+  "seen": false,
+  "left_out": false,
+  "failed_drive_test": []
+ }
+]
+
+$ deleted --new
+[exit 0]
+* Docs/budget.csv (300 bytes), last seen <today>: Red
+(* not marked as seen yet)
+keep it listed with deleted-ack, or stop tracking it with deleted-forget;
+restore it with restore --deleted
+
+$ deleted --new --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "bytes": 300,
+  "last_seen_ms": <now>,
+  "drives": [
+   "Red"
+  ],
+  "older_version_drives": [],
+  "connected": true,
+  "backed_up": true,
+  "seen": false,
+  "left_out": false,
+  "failed_drive_test": []
+ }
+]
+
+$ largest
+[exit 0]
+  2 copies in 2 places: Photos/2020/hills.jpg (3.5 KB)
+  2 copies in 2 places: Photos/2021/copy of snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2021/snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2020/beach.jpg (2.7 KB)
+  1 copy in 1 place: Photos/2023/lake.jpg (2 KB)
+  2 copies in 2 places: Photos/2022/lake.jpg (2 KB)
+  2 copies in 2 places: Photos/cover.jpg (1.5 KB)
+  1 copy in 1 place: Docs/work/notes.md (465 bytes)
+  1 copy in 1 place: Docs/letter.txt (352 bytes)
+  2 copies in 2 places: Docs/work/old/2019.md (108 bytes)
+  2 copies in 2 places: Docs/work/old/2020.md (98 bytes)
+  2 copies in 2 places: Docs/work/plan.md (63 bytes)
+  1 copy in 1 place: Docs/new 2.txt (56 bytes)
+  2 copies in 2 places: Docs/new 1.txt (28 bytes)
+
+$ largest --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "bytes": 2800,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2023/lake.jpg",
+  "bytes": 2008,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2022/lake.jpg",
+  "bytes": 2004,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "cover.jpg",
+  "bytes": 1500,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/notes.md",
+  "bytes": 465,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "bytes": 352,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2019.md",
+  "bytes": 108,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "bytes": 98,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/plan.md",
+  "bytes": 63,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "new 2.txt",
+  "bytes": 56,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "new 1.txt",
+  "bytes": 28,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ largest 3
+[exit 0]
+  2 copies in 2 places: Photos/2020/hills.jpg (3.5 KB)
+  2 copies in 2 places: Photos/2021/copy of snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2021/snow.jpg (3.1 KB)
+
+$ largest 3 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ old-versions
+[exit 0]
+Every change to a file adds a whole copy of it to your drives, and BRODALF never removes one.
+These files' older versions take the most space, most first (the space they use is on all
+your drives together):
+  Docs/work/notes.md: 2 older versions use 615 bytes; size now 465 bytes
+  Docs/letter.txt: 2 older versions use 532 bytes; size now 352 bytes
+None of them takes much space: there is nothing to gain by leaving one out of the backups.
+
+$ old-versions --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "work/notes.md",
+  "old_versions": 2,
+  "old_bytes": 615,
+  "bytes": 465
+ },
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "old_versions": 2,
+  "old_bytes": 532,
+  "bytes": 352
+ }
+]
+
+$ search 2020
+[exit 0]
+Photos/2020/  [available]  Blue; Red
+Docs/work/old/2020.md  [available]  Blue; Red
+Photos/2020/beach.jpg  [available]  Blue; Red
+Photos/2020/hills.jpg  [available]  Blue; Red
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ search 2020 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020",
+  "folder": true,
+  "bytes": 0,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "folder": false,
+  "bytes": 98,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "folder": false,
+  "bytes": 2800,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "folder": false,
+  "bytes": 3600,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": []
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ search *.txt
+[exit 0]
+Docs/letter.txt  [available]  Blue
+Docs/new 1.txt  [available]  Blue; Red
+Docs/new 2.txt  [available]  Blue
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ search *.txt --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "folder": false,
+  "bytes": 352,
+  "state": "available",
+  "drives": [
+   "Blue"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Docs",
+  "path": "new 1.txt",
+  "folder": false,
+  "bytes": 28,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Docs",
+  "path": "new 2.txt",
+  "folder": false,
+  "bytes": 56,
+  "state": "available",
+  "drives": [
+   "Blue"
+  ],
+  "drives_not_counting": []
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ search nothing like it
+[exit 0]
+nothing matches
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ search nothing like it --json
+[exit 0]
+[]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ versions Docs letter.txt
+[exit 0]
+v3   current          352 bytes  05f9ef5a3afbd2fb...  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v2                    352 bytes  ff921f3b33ae0b14...  on Red (ok, connected, not read back yet) .versions/Docs/letter.v2.txt
+v1                    180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet) Docs/letter.txt
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ versions Docs letter.txt --json
+[exit 0]
+[
+ {
+  "version": 3,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 352,
+  "checksum": "05f9ef5a3afbd2fb67f5c6cd6f9eed500f2ff83dd3fb2f726a273d900523e4d8",
+  "first_seen_ms": <now>,
+  "drive": "Blue",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ },
+ {
+  "version": 2,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 352,
+  "checksum": "ff921f3b33ae0b14ccf9e0b6f5b94aa1703922fde5e5572a05ff0c11d3378064",
+  "first_seen_ms": <now>,
+  "drive": "Red",
+  "path_on_drive": ".versions/Docs/letter.v2.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": false,
+  "restore_gives": false,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Red",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ versions Docs work
+[exit 1]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs work --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "Docs/work is a folder: versions takes a file in it; nothing was listed"
+ }
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs no such file
+[exit 1]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+! brodalf: cannot find the file: no such file is not in the database
+
+$ versions Docs no such file --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: no such file is not in the database"
+ }
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+! brodalf: cannot find the file: no such file is not in the database
+
+$ tree
+[exit 0]
+Docs  (<W>/Docs)  7 of 7 available
+     work/  (4 of 4 available)
+       old/  (2 of 2 available)
+         2019.md
+         2020.md
+       notes.md  v3
+       plan.md
+ x   budget.csv  [deleted from source]
+     letter.txt  v3
+     new 1.txt
+     new 2.txt
+Photos  (<W>/Photos)  7 of 7 available
+     2020/  (2 of 2 available)
+       beach.jpg
+       hills.jpg
+     2021/  (2 of 2 available)
+       copy of snow.jpg
+       snow.jpg
+     2022/  (1 of 1 available)
+       lake.jpg
+     2023/  (1 of 1 available)
+       lake.jpg
+     cover.jpg
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ tree --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "<W>/Docs",
+  "files": 7,
+  "files_available": 7,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "work",
+    "folder": true,
+    "state": "available",
+    "files": 4,
+    "files_available": 4,
+    "children": [
+     {
+      "name": "old",
+      "folder": true,
+      "state": "available",
+      "files": 2,
+      "files_available": 2,
+      "children": [
+       {
+        "name": "2019.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 108,
+        "version": 1,
+        "versions": 1
+       },
+       {
+        "name": "2020.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 98,
+        "version": 1,
+        "versions": 1
+       }
+      ]
+     },
+     {
+      "name": "notes.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 465,
+      "version": 3,
+      "versions": 3
+     },
+     {
+      "name": "plan.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 63,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "budget.csv",
+    "folder": false,
+    "state": "deleted from source",
+    "bytes": 300,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "letter.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 352,
+    "version": 3,
+    "versions": 3
+   },
+   {
+    "name": "new 1.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 28,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "new 2.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 56,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "<W>/Photos",
+  "files": 7,
+  "files_available": 7,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "2020",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "beach.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 2800,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "hills.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3600,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "2021",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "copy of snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "2022",
+    "folder": true,
+    "state": "available",
+    "files": 1,
+    "files_available": 1,
+    "children": [
+     {
+      "name": "lake.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 2004,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "2023",
+    "folder": true,
+    "state": "available",
+    "files": 1,
+    "files_available": 1,
+    "children": [
+     {
+      "name": "lake.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 2008,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "cover.jpg",
+    "folder": false,
+    "state": "available",
+    "bytes": 1500,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan
+[exit 0]
+plug these in, in this order:
+  1. Blue: 14 files (19 KB)  [connected]
+14 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 14,
+   "bytes": 19482,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 14,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --root Docs
+[exit 0]
+plug these in, in this order:
+  1. Blue: 7 files (1.1 KB)  [connected]
+7 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --root Docs --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 7,
+   "bytes": 1170,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 7,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --deleted
+[exit 0]
+plug these in, in this order:
+  1. Red: 1 file (300 bytes)  [connected]
+1 file to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --deleted --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 1,
+   "bytes": 300,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 1,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --before 2100-01-01
+[exit 0]
+plug these in, in this order:
+  1. Blue: 14 files (19 KB)  [connected]
+14 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --before 2100-01-01 --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 14,
+   "bytes": 19482,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 14,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ skip
+[exit 0]
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ skip --json
+[exit 0]
+{
+ "patterns": "# Temporary and partly downloaded files\n*.tmp\n*.temp\n*.swp\n~$*\n.~lock.*\n*.crdownload\n*.part\n*.partial\n# System files\nThumbs.db\ndesktop.ini\n.DS_Store\n$RECYCLE.BIN/\nSystem Volume Information/\n.Trash-*/\n.Trashes/\n# Caches and things a program can download or build again\nnode_modules/\n__pycache__/\n.cache/\n.pytest_cache/\n.gradle/\n# Windows: a user's settings, always in use, and the caches and\n# temporary files in a user's AppData folder (a folder named Cache\n# elsewhere, like in Documents, is still backed up)\nNTUSER.DAT*\nUsrClass.dat*\nINetCache/\nAppData/Local/Temp/\n*/AppData/Local/Temp/\nAppData/Local/CrashDumps/\n*/AppData/Local/CrashDumps/\nAppData/*/Crash Dumps/\n*/AppData/*/Crash Dumps/\nAppData/*/Cache/\n*/AppData/*/Cache/\nAppData/*/Code Cache/\n*/AppData/*/Code Cache/\nAppData/*/GPUCache/\n*/AppData/*/GPUCache/\nAppData/*/cache2/\n*/AppData/*/cache2/\n"
+}
+
+$ stars
+[exit 0]
+nothing is starred (star <W>/my.brodalf <root> <path> adds a file or folder)
+0 starred files in all (0 bytes)
+
+$ stars --json
+[exit 0]
+{
+ "stars": [],
+ "files": 0,
+ "bytes": 0
+}
+
+$ places
+[exit 0]
+no extra places yet: add one with place, then star files with star
+
+$ places --json
+[exit 0]
+[]
+
+$ encrypted-folders
+[exit 0]
+no folder is set to be encrypted (encrypt-folder <W>/my.brodalf <root> <folder> sets one)
+0 files (0 bytes): 0 encrypted copies; 0 with no encrypted copy yet
+This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+
+$ encrypted-folders --json
+[exit 0]
+{
+ "folders": [],
+ "files": 0,
+ "bytes": 0,
+ "encrypted_copies": 0,
+ "plain_copies": 0,
+ "plain_copies_older": 0,
+ "plain_copies_on_lost_drives": 0,
+ "files_waiting": 0,
+ "files_only_plain": 0,
+ "plain_copies_on": [],
+ "bytes_per_second": <size>,
+ "note": "This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore."
+}
+
+$ target
+[exit 0]
+goal: 2 copies of every file, in 2 different places
+
+$ target --json
+[exit 0]
+{
+ "copies": 2,
+ "places": 2
+}
+
+$ option
+[exit 0]
+check_days      180  offer a check of a drive whose oldest copy was last read back this many days ago (0: never)
+verify_days     30   verify reads back copies not read back in this many days (0: all)
+reserve_mb      512  space kept free on every drive so the newest database always fits there
+low_priority    1    1: run jobs in the background so the PC stays usable; 0: full speed
+parallel_copies 0    1: a backup to several drives writes to all at once (each file is read once, but the PC's
+                       USB, memory and processor work harder and it goes at the slowest drive's pace);
+                       0: one drive after another
+
+$ option --json
+[exit 0]
+{
+ "check_days": 180,
+ "verify_days": 30,
+ "reserve_mb": 512,
+ "low_priority": 1,
+ "parallel_copies": 0
+}
+
+$ leftovers Blue
+[exit 0]
+no half-written files on "Blue"
+
+$ leftovers Blue --json
+[exit 0]
+{
+ "drive": "Blue",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+
+$ leftovers Red
+[exit 0]
+no half-written files on "Red"
+
+$ leftovers Red --json
+[exit 0]
+{
+ "drive": "Red",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+
+$ restore-plan --before <today>
+[exit 0]
+plug these in, in this order:
+  1. Red: 11 files (15 KB)  [connected]
+11 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --before <today> --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 11,
+   "bytes": 15199,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 11,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --before <today>
+[exit 0]
+plug these in, in this order:
+  1. Red: 13 files (17 KB)  [connected]
+13 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ restore-plan --before <today> --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 13,
+   "bytes": 17718,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 13,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ versions Docs budget.csv
+[exit 0]
+v1   current          300 bytes  036be41315b5fd36...  on Red (ok, connected, not read back yet) Docs/budget.csv
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ versions Docs budget.csv --json
+[exit 0]
+[
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 300,
+  "checksum": "036be41315b5fd3634078d53aeab6182a2d132543345e0a9dec0a0e9993326d7",
+  "first_seen_ms": <now>,
+  "drive": "Red",
+  "path_on_drive": "Docs/budget.csv",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red
+
+$ export
+[exit 0]
+﻿"Folder","File","Size (bytes)","Modified (UTC)","Deleted from the folder","Versions","Drives with the file as it is now","On drives"
+"<W>/Docs","budget.csv",300,"2021-03-01 12:00:00","yes",1,"Red",1
+"<W>/Docs","letter.txt",352,"2021-03-03 12:00:00","no",3,"Blue",1
+"<W>/Docs","new 1.txt",28,"2021-03-02 12:00:00","no",1,"Blue; Red",2
+"<W>/Docs","new 2.txt",56,"2021-03-03 12:00:00","no",1,"Blue",1
+"<W>/Docs","work/notes.md",465,"2021-03-03 12:00:00","no",3,"Blue",1
+"<W>/Docs","work/old/2019.md",108,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Docs","work/old/2020.md",98,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Docs","work/plan.md",63,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2020/beach.jpg",2800,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2020/hills.jpg",3600,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2021/copy of snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2021/snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2022/lake.jpg",2004,"2021-03-02 12:00:00","no",1,"Blue; Red",2
+"<W>/Photos","2023/lake.jpg",2008,"2021-03-03 12:00:00","no",1,"Blue",1
+"<W>/Photos","cover.jpg",1500,"2021-03-01 12:00:00","no",1,"Blue; Red",2
+wrote 15 files to <W>/list.csv

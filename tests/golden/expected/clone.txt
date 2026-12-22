@@ -1,0 +1,2476 @@
+$ roots
+[exit 0]
+Docs                        7 files 904 bytes  scanned <today> <W>/Docs
+Photos                      5 files 14 KB      scanned <today> <W>/Photos
+
+$ roots --json
+[exit 0]
+[
+ {
+  "id": 1,
+  "name": "Docs",
+  "path": "<W>/Docs",
+  "files": 7,
+  "bytes": 904,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ },
+ {
+  "id": 2,
+  "name": "Photos",
+  "path": "<W>/Photos",
+  "files": 5,
+  "bytes": 14300,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ }
+]
+
+$ drives
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Blue  (connected)
+  last seen: at <W>/Blue
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 11 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Blue
+  volume:    (no name) V-Blue 
+  copies:    11 (15 KB)
+  database:  2 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)  [its ID is on another disk too, or it is an older copy of the drive: its copies do not count until it is checked]
+  last seen: at <W>/Red copy
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 12 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Red copy
+  volume:    (no name) V-Red copy 
+  copies:    12 (15 KB)
+  database:  3 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+
+$ drives --json
+[exit 0]
+[
+ {
+  "id": 2,
+  "label": "Blue",
+  "kept_in": "",
+  "last_seen_at": "<W>/Blue",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 11,
+  "copies_damaged": 0,
+  "bytes_held": 15199,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 11,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Blue",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Blue",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ },
+ {
+  "id": 1,
+  "label": "Red",
+  "kept_in": "",
+  "last_seen_at": "<W>/Red copy",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 12,
+  "copies_damaged": 0,
+  "bytes_held": 15204,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 12,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 3,
+  "uncounted_why": "id_on_another_disk",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Red copy",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Red copy",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ status
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Blue  [plugged in at <W>/Blue]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (5 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 10, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 11 copies written, not read back from the drive yet
+
+Red  [plugged in at <W>/Red copy]
+  up to date:    12 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 1 copied
+  last check:    never
+  database copy: revision 13, written <today>
+  database:      3 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
+                 the drive: its copies do not count until check reads every copy on it
+  not read back: 12 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [+++++++++++++++++++.]  99%  11 of 12 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
+backup 2: [....................]   0%  0 of 12 files, 0 bytes of 15 KB
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+$ status --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 1,
+  "bytes_not_here": 5,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 10,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ },
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 12,
+  "bytes_current": 15204,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 12,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 1,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 13,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 3,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ status Blue
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Blue  [plugged in at <W>/Blue]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     1 file (5 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 10, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  not read back: 11 copies written, not read back from the drive yet
+
+
+$ status Blue --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 1,
+  "bytes_not_here": 5,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 10,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ status Red
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Red  [plugged in at <W>/Red copy]
+  up to date:    12 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 1 copied
+  last check:    never
+  database copy: revision 13, written <today>
+  database:      3 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      its ID turned up on another disk too, as when a drive is cloned, or it is an older copy of
+                 the drive: its copies do not count until check reads every copy on it
+  not read back: 12 copies written, not read back from the drive yet
+
+
+$ status Red --json
+[exit 0]
+[
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 12,
+  "bytes_current": 15204,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 12,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 1,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 13,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 3,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 3,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 3,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ sets
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+backup 1: [+++++++++++++++++++.]  99%  11 of 12 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
+backup 2: [....................]   0%  0 of 12 files, 0 bytes of 15 KB
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again)
+
+$ sets --json
+[exit 0]
+[
+ {
+  "set": 1,
+  "files_done": 11,
+  "files_total": 12,
+  "bytes_done": 15199,
+  "bytes_total": 15204,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": [
+   {
+    "drive": "Blue",
+    "files": 11,
+    "files_read_back": 0
+   }
+  ]
+ },
+ {
+  "set": 2,
+  "files_done": 0,
+  "files_total": 12,
+  "bytes_done": 0,
+  "bytes_total": 15204,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": []
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ need
+[exit 2]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+12 of 12 files (15 KB) have fewer than 2 copies in 2 places
+back up to it next:
+  Blue: would help 1 file (5 bytes), <size> free, room for all of it  [connected]
+  brodalf-cli backup <W>/my.brodalf "Blue"
+after it, 11 files are still short of the goal:
+  "Red" would help 12 files, but its copies do not count until every copy on it is checked:
+    brodalf-cli check <W>/my.brodalf "Red"
+which files: brodalf-cli at-risk <W>/my.brodalf
+
+$ need --json
+[exit 2]
+{
+ "mass_change": false,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_total": 12,
+ "files_at_risk": 12,
+ "bytes_at_risk": 15204,
+ "roots_not_scanned": 0,
+ "files_need_passphrase": 0,
+ "files_root_away": 0,
+ "files_no_drive": 11,
+ "files_no_room": 0,
+ "drives_that_count": 1,
+ "drives_more_needed": 1,
+ "drives_wiped": 0,
+ "drives_wiped_set_up_new": 0,
+ "drives_maybe_wiped": 0,
+ "drives_maybe_one_disk": 0,
+ "plug_in": {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "files": 1,
+  "bytes": 5,
+  "free_bytes": <size>,
+  "fits": true,
+  "read_only_at_last_backup": false,
+  "files_fit": 1,
+  "room_bytes": <size>,
+  "kept_free_bytes": <size>,
+  "holes_bytes": 0
+ },
+ "drives_held": [
+  {
+   "drive": "Red",
+   "connected": true,
+   "needs": "check",
+   "files": 12
+  }
+ ],
+ "drives_copy_behind": []
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ at-risk
+[exit 2]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+goal: 2 copies in 2 places
+12 of 12 files are short of it (15 KB), 1 with copies only on drives that do not count (drives says why)
+  copies only on drives that do not count: Docs/later.txt (5 bytes)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+  1 copy in 1 place: Photos/2020/beach.jpg (2.7 KB)
+  1 copy in 1 place: Photos/2020/hills.jpg (3.5 KB)
+  1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/cover.jpg (1.5 KB)
+back up to these next:
+  Blue: would help 1 file (5 bytes), <size> free, room for all of it  [connected]
+  "Red" would help 12 files, but its copies do not count until every copy on it is checked:
+    brodalf-cli check <W>/my.brodalf "Red"
+
+$ at-risk --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 12,
+ "files_at_risk": 12,
+ "files_no_copy": 1,
+ "files_uncounted_only": 1,
+ "bytes_at_risk": 15204,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "later.txt",
+   "bytes": 5,
+   "copies": 0,
+   "places": 0,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "bytes": 300,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 180,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 150,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "bytes": 108,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "bytes": 98,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "bytes": 63,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2020/beach.jpg",
+   "bytes": 2800,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2020/hills.jpg",
+   "bytes": 3600,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2021/copy of snow.jpg",
+   "bytes": 3200,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2021/snow.jpg",
+   "bytes": 3200,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "cover.jpg",
+   "bytes": 1500,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 1,
+   "bytes": 5,
+   "free_bytes": <size>,
+   "fits": true,
+   "read_only_at_last_backup": false,
+   "files_fit": 1,
+   "room_bytes": <size>,
+   "kept_free_bytes": <size>,
+   "holes_bytes": 0
+  }
+ ],
+ "drives_held": [
+  {
+   "drive": "Red",
+   "connected": true,
+   "needs": "check",
+   "files": 12
+  }
+ ]
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ at-risk --all
+[exit 2]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+goal: 2 copies in 2 places
+12 of 12 files are short of it (15 KB), 1 with copies only on drives that do not count (drives says why)
+  copies only on drives that do not count: Docs/later.txt (5 bytes)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+  1 copy in 1 place: Photos/2020/beach.jpg (2.7 KB)
+  1 copy in 1 place: Photos/2020/hills.jpg (3.5 KB)
+  1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/cover.jpg (1.5 KB)
+back up to these next:
+  Blue: would help 1 file (5 bytes), <size> free, room for all of it  [connected]
+  "Red" would help 12 files, but its copies do not count until every copy on it is checked:
+    brodalf-cli check <W>/my.brodalf "Red"
+
+$ at-risk --all --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 12,
+ "files_at_risk": 12,
+ "files_no_copy": 1,
+ "files_uncounted_only": 1,
+ "bytes_at_risk": 15204,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "later.txt",
+   "bytes": 5,
+   "copies": 0,
+   "places": 0,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "bytes": 300,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 180,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 150,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "bytes": 108,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "bytes": 98,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "bytes": 63,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2020/beach.jpg",
+   "bytes": 2800,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2020/hills.jpg",
+   "bytes": 3600,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2021/copy of snow.jpg",
+   "bytes": 3200,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "2021/snow.jpg",
+   "bytes": 3200,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Photos",
+   "path": "cover.jpg",
+   "bytes": 1500,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [
+  {
+   "drive": "Blue",
+   "kept_in": "",
+   "connected": true,
+   "files": 1,
+   "bytes": 5,
+   "free_bytes": <size>,
+   "fits": true,
+   "read_only_at_last_backup": false,
+   "files_fit": 1,
+   "room_bytes": <size>,
+   "kept_free_bytes": <size>,
+   "holes_bytes": 0
+  }
+ ],
+ "drives_held": [
+  {
+   "drive": "Red",
+   "connected": true,
+   "needs": "check",
+   "files": 12
+  }
+ ]
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ pending
+[exit 2]
+Files short of the copies you want:
+  Docs/budget.csv  300 bytes, 1 copy in 1 place
+  Docs/later.txt  5 bytes, 0 copies in 0 places
+  Docs/letter.txt  180 bytes, 1 copy in 1 place
+  Docs/work/notes.md  150 bytes, 1 copy in 1 place
+  Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
+  Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
+  Docs/work/plan.md  63 bytes, 1 copy in 1 place
+  Photos/2020/beach.jpg  2.7 KB, 1 copy in 1 place
+  Photos/2020/hills.jpg  3.5 KB, 1 copy in 1 place
+  Photos/2021/copy of snow.jpg  3.1 KB, 1 copy in 1 place
+  Photos/2021/snow.jpg  3.1 KB, 1 copy in 1 place
+  Photos/cover.jpg  1.5 KB, 1 copy in 1 place
+
+$ pending --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "size": 300,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "later.txt",
+   "size": 5,
+   "copies": 0,
+   "places": 0,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 180,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 150,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "size": 108,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "size": 98,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "size": 63,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2020/beach.jpg",
+   "size": 2800,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2020/hills.jpg",
+   "size": 3600,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2021/copy of snow.jpg",
+   "size": 3200,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2021/snow.jpg",
+   "size": 3200,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "cover.jpg",
+   "size": 1500,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 12,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending --all
+[exit 2]
+Files short of the copies you want:
+  Docs/budget.csv  300 bytes, 1 copy in 1 place
+  Docs/later.txt  5 bytes, 0 copies in 0 places
+  Docs/letter.txt  180 bytes, 1 copy in 1 place
+  Docs/work/notes.md  150 bytes, 1 copy in 1 place
+  Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
+  Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
+  Docs/work/plan.md  63 bytes, 1 copy in 1 place
+  Photos/2020/beach.jpg  2.7 KB, 1 copy in 1 place
+  Photos/2020/hills.jpg  3.5 KB, 1 copy in 1 place
+  Photos/2021/copy of snow.jpg  3.1 KB, 1 copy in 1 place
+  Photos/2021/snow.jpg  3.1 KB, 1 copy in 1 place
+  Photos/cover.jpg  1.5 KB, 1 copy in 1 place
+
+$ pending --all --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "size": 300,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "later.txt",
+   "size": 5,
+   "copies": 0,
+   "places": 0,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 180,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 150,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "size": 108,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "size": 98,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "size": 63,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2020/beach.jpg",
+   "size": 2800,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2020/hills.jpg",
+   "size": 3600,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2021/copy of snow.jpg",
+   "size": 3200,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "2021/snow.jpg",
+   "size": 3200,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Photos",
+   "path": "cover.jpg",
+   "size": 1500,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 12,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending Blue --all
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+The next backup to "Blue" copies:
+  Docs/later.txt  5 bytes, 0 copies in 0 places
+
+$ pending Blue --all --json
+[exit 0]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "later.txt",
+   "size": 5,
+   "copies": 0,
+   "places": 0,
+   "backed_up": false,
+   "new": true,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 1,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ pending Red --all
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+The next backup to "Red" copies:
+  nothing
+
+$ pending Red --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ preview Blue
+[exit 0]
+Blue:
+from the folder scan of <today> (scan first to include changes since)
+to copy: 1 file (5 bytes): 1 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
+
+$ preview Blue --json
+[exit 0]
+{
+ "files_to_copy": 1,
+ "bytes_to_copy": 5,
+ "bytes_empty_space": 0,
+ "files_new": 1,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 536870912,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 11,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+
+$ preview Red
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Red:
+up to date as of the scan of <today>
+to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free 512 MB (reserve_mb), and <size> for its own files there
+
+$ preview Red --json
+[exit 0]
+{
+ "files_to_copy": 0,
+ "bytes_to_copy": 0,
+ "bytes_empty_space": 0,
+ "files_new": 0,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 536870912,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 12,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ changed
+[exit 0]
+every file your drives hold is as it is now
+
+$ changed --json
+[exit 0]
+[]
+
+$ changed Blue
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Blue --json
+[exit 0]
+[]
+
+$ changed Red
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Red --json
+[exit 0]
+[]
+
+$ deleted
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+no deleted files
+
+$ deleted --json
+[exit 0]
+[]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ deleted --new
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+no deleted files
+
+$ deleted --new --json
+[exit 0]
+[]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ largest
+[exit 0]
+  1 copy in 1 place: Photos/2020/hills.jpg (3.5 KB)
+  1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/2020/beach.jpg (2.7 KB)
+  1 copy in 1 place: Photos/cover.jpg (1.5 KB)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+  no copy: Docs/later.txt (5 bytes)
+
+$ largest --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "bytes": 2800,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "cover.jpg",
+  "bytes": 1500,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "bytes": 300,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "bytes": 180,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/notes.md",
+  "bytes": 150,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2019.md",
+  "bytes": 108,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "bytes": 98,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/plan.md",
+  "bytes": 63,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "later.txt",
+  "bytes": 5,
+  "copies": 0,
+  "places": 0,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ largest 3
+[exit 0]
+  1 copy in 1 place: Photos/2020/hills.jpg (3.5 KB)
+  1 copy in 1 place: Photos/2021/copy of snow.jpg (3.1 KB)
+  1 copy in 1 place: Photos/2021/snow.jpg (3.1 KB)
+
+$ largest 3 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ old-versions
+[exit 0]
+No file has an older version on your drives yet.
+
+$ old-versions --json
+[exit 0]
+[]
+
+$ search 2020
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Photos/2020/  [available]  Blue; Red (does not count)
+Docs/work/old/2020.md  [available]  Blue; Red (does not count)
+Photos/2020/beach.jpg  [available]  Blue; Red (does not count)
+Photos/2020/hills.jpg  [available]  Blue; Red (does not count)
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ search 2020 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020",
+  "folder": true,
+  "bytes": 0,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "folder": false,
+  "bytes": 98,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "folder": false,
+  "bytes": 2800,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "folder": false,
+  "bytes": 3600,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ search *.txt
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Docs/later.txt  [available]  Red (does not count)
+Docs/letter.txt  [available]  Blue; Red (does not count)
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ search *.txt --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "later.txt",
+  "folder": false,
+  "bytes": 5,
+  "state": "available",
+  "drives": [
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ },
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "folder": false,
+  "bytes": 180,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ search nothing like it
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+nothing matches
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ search nothing like it --json
+[exit 0]
+[]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ versions Docs letter.txt
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+v1   current          180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet, does not count (drives says why)) Docs/letter.txt
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ versions Docs letter.txt --json
+[exit 0]
+[
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Blue",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Red",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": true,
+  "kept_in": ""
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ versions Docs work
+[exit 1]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs work --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "Docs/work is a folder: versions takes a file in it; nothing was listed"
+ }
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs no such file
+[exit 1]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+! brodalf: cannot find the file: no such file is not in the database
+
+$ versions Docs no such file --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: no such file is not in the database"
+ }
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+! brodalf: cannot find the file: no such file is not in the database
+
+$ tree
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+Docs  (<W>/Docs)  7 of 7 available
+     work/  (4 of 4 available)
+       old/  (2 of 2 available)
+         2019.md
+         2020.md
+       notes.md
+       plan.md
+     budget.csv
+     later.txt
+     letter.txt
+Photos  (<W>/Photos)  5 of 5 available
+     2020/  (2 of 2 available)
+       beach.jpg
+       hills.jpg
+     2021/  (2 of 2 available)
+       copy of snow.jpg
+       snow.jpg
+     cover.jpg
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ tree --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "<W>/Docs",
+  "files": 7,
+  "files_available": 7,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "work",
+    "folder": true,
+    "state": "available",
+    "files": 4,
+    "files_available": 4,
+    "children": [
+     {
+      "name": "old",
+      "folder": true,
+      "state": "available",
+      "files": 2,
+      "files_available": 2,
+      "children": [
+       {
+        "name": "2019.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 108,
+        "version": 1,
+        "versions": 1
+       },
+       {
+        "name": "2020.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 98,
+        "version": 1,
+        "versions": 1
+       }
+      ]
+     },
+     {
+      "name": "notes.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 150,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "plan.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 63,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "budget.csv",
+    "folder": false,
+    "state": "available",
+    "bytes": 300,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "later.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 5,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "letter.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 180,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "<W>/Photos",
+  "files": 5,
+  "files_available": 5,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "2020",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "beach.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 2800,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "hills.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3600,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "2021",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "copy of snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "cover.jpg",
+    "folder": false,
+    "state": "available",
+    "bytes": 1500,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ }
+]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+plug these in, in this order:
+  1. Red: 12 files (15 KB)  [connected]
+12 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 12,
+   "bytes": 15204,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 12,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --root Docs
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+plug these in, in this order:
+  1. Red: 7 files (904 bytes)  [connected]
+7 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --root Docs --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 7,
+   "bytes": 904,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 7,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --deleted
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --deleted --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --before 2100-01-01
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+plug these in, in this order:
+  1. Red: 12 files (15 KB)  [connected]
+12 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ restore-plan --before 2100-01-01 --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 12,
+   "bytes": 15204,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 12,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+! "Blue" is plugged in at <W>/Blue, "Red" at <W>/Red copy
+
+$ skip
+[exit 0]
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ skip --json
+[exit 0]
+{
+ "patterns": "# Temporary and partly downloaded files\n*.tmp\n*.temp\n*.swp\n~$*\n.~lock.*\n*.crdownload\n*.part\n*.partial\n# System files\nThumbs.db\ndesktop.ini\n.DS_Store\n$RECYCLE.BIN/\nSystem Volume Information/\n.Trash-*/\n.Trashes/\n# Caches and things a program can download or build again\nnode_modules/\n__pycache__/\n.cache/\n.pytest_cache/\n.gradle/\n# Windows: a user's settings, always in use, and the caches and\n# temporary files in a user's AppData folder (a folder named Cache\n# elsewhere, like in Documents, is still backed up)\nNTUSER.DAT*\nUsrClass.dat*\nINetCache/\nAppData/Local/Temp/\n*/AppData/Local/Temp/\nAppData/Local/CrashDumps/\n*/AppData/Local/CrashDumps/\nAppData/*/Crash Dumps/\n*/AppData/*/Crash Dumps/\nAppData/*/Cache/\n*/AppData/*/Cache/\nAppData/*/Code Cache/\n*/AppData/*/Code Cache/\nAppData/*/GPUCache/\n*/AppData/*/GPUCache/\nAppData/*/cache2/\n*/AppData/*/cache2/\n"
+}
+
+$ stars
+[exit 0]
+nothing is starred (star <W>/my.brodalf <root> <path> adds a file or folder)
+0 starred files in all (0 bytes)
+
+$ stars --json
+[exit 0]
+{
+ "stars": [],
+ "files": 0,
+ "bytes": 0
+}
+
+$ places
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+no extra places yet: add one with place, then star files with star
+
+$ places --json
+[exit 0]
+[]
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ encrypted-folders
+[exit 0]
+no folder is set to be encrypted (encrypt-folder <W>/my.brodalf <root> <folder> sets one)
+0 files (0 bytes): 0 encrypted copies; 0 with no encrypted copy yet
+This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+
+$ encrypted-folders --json
+[exit 0]
+{
+ "folders": [],
+ "files": 0,
+ "bytes": 0,
+ "encrypted_copies": 0,
+ "plain_copies": 0,
+ "plain_copies_older": 0,
+ "plain_copies_on_lost_drives": 0,
+ "files_waiting": 0,
+ "files_only_plain": 0,
+ "plain_copies_on": [],
+ "bytes_per_second": <size>,
+ "note": "This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore."
+}
+
+$ target
+[exit 0]
+goal: 2 copies of every file, in 2 different places
+
+$ target --json
+[exit 0]
+{
+ "copies": 2,
+ "places": 2
+}
+
+$ option
+[exit 0]
+check_days      180  offer a check of a drive whose oldest copy was last read back this many days ago (0: never)
+verify_days     30   verify reads back copies not read back in this many days (0: all)
+reserve_mb      512  space kept free on every drive so the newest database always fits there
+low_priority    1    1: run jobs in the background so the PC stays usable; 0: full speed
+parallel_copies 0    1: a backup to several drives writes to all at once (each file is read once, but the PC's
+                       USB, memory and processor work harder and it goes at the slowest drive's pace);
+                       0: one drive after another
+
+$ option --json
+[exit 0]
+{
+ "check_days": 180,
+ "verify_days": 30,
+ "reserve_mb": 512,
+ "low_priority": 1,
+ "parallel_copies": 0
+}
+
+$ leftovers Blue
+[exit 0]
+no half-written files on "Blue"
+
+$ leftovers Blue --json
+[exit 0]
+{
+ "drive": "Blue",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+
+$ leftovers Red
+[exit 0]
+note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+no half-written files on "Red"
+
+$ leftovers Red --json
+[exit 0]
+{
+ "drive": "Red",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+! note: drive "Red" is on a different disk than before: is it a copy made by cloning it, or the same disk in another case? Its copies do not count until a check reads every copy on it: brodalf-cli check <W>/my.brodalf "<W>/Red copy"
+
+$ export
+[exit 0]
+﻿"Folder","File","Size (bytes)","Modified (UTC)","Deleted from the folder","Versions","Drives with the file as it is now","On drives"
+"<W>/Docs","budget.csv",300,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Docs","later.txt",5,"2021-03-01 12:00:00","no",1,"Red (does not count)",0
+"<W>/Docs","letter.txt",180,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Docs","work/notes.md",150,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Docs","work/old/2019.md",108,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Docs","work/old/2020.md",98,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Docs","work/plan.md",63,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Photos","2020/beach.jpg",2800,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Photos","2020/hills.jpg",3600,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Photos","2021/copy of snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Photos","2021/snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+"<W>/Photos","cover.jpg",1500,"2021-03-01 12:00:00","no",1,"Blue; Red (does not count)",1
+wrote 12 files to <W>/list.csv

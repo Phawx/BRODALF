@@ -1,0 +1,2693 @@
+$ roots
+[exit 0]
+Docs                        6 files 899 bytes  scanned <today> <W>/Docs
+Photos                      5 files 14 KB      scanned <today> <W>/Photos
+
+$ roots --json
+[exit 0]
+[
+ {
+  "id": 1,
+  "name": "Docs",
+  "path": "<W>/Docs",
+  "files": 6,
+  "bytes": 899,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ },
+ {
+  "id": 2,
+  "name": "Photos",
+  "path": "<W>/Photos",
+  "files": 5,
+  "bytes": 14300,
+  "backed_up": true,
+  "missing": false,
+  "wait_for_disk": false,
+  "last_scan_ms": <now>
+ }
+]
+
+$ drives
+[exit 0]
+Blue  (connected)  [on the same disk as the drive "Green": copies on the two count as one]
+  last seen: at <W>/Blue
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 11 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Green
+  volume:    (no name) V-Blue 
+  copies:    11 (15 KB)
+  database:  2 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+Green  (connected)  [on the same disk as the drive "Blue": copies on the two count as one]
+  last seen: at <W>/Green
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 11 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Green
+  volume:    (no name) V-Green 
+  copies:    11 (15 KB)
+  database:  2 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+Grey  (connected)
+  last seen: at <W>/Grey
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  test:      test data waits on it to be read back: unplug it, plug it in again and run
+             drive-test <W>/my.brodalf "Grey" read (nothing is backed up to it until then)
+  disk:      Disk, 931 GB
+  serial:    S-Grey
+  volume:    (no name) V-Grey 
+  copies:    0 (0 bytes)
+  database:  1 copy of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+Red  (connected)  [on the same disk as your files in Docs: its copies of them do not count]
+  last seen: at <W>/Red
+  space:     <size> free (read <today>); 512 MB kept free for the database
+  read back: 11 copies never read back yet (the oldest written <today>)
+  disk:      Disk, 931 GB
+  serial:    S-Docs
+  volume:    (no name) V-Docs 
+  copies:    11 (15 KB)
+  database:  2 copies of the database (<size>; the newest <size>)
+             one more at each backup; none is ever removed, so they add up
+
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ drives --json
+[exit 0]
+[
+ {
+  "id": 2,
+  "label": "Blue",
+  "kept_in": "",
+  "last_seen_at": "<W>/Blue",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 11,
+  "copies_damaged": 0,
+  "bytes_held": 15199,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 11,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "Green",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Green",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Blue",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ },
+ {
+  "id": 3,
+  "label": "Green",
+  "kept_in": "",
+  "last_seen_at": "<W>/Green",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 11,
+  "copies_damaged": 0,
+  "bytes_held": 15199,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 11,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "Blue",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Green",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Green",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ },
+ {
+  "id": 4,
+  "label": "Grey",
+  "kept_in": "",
+  "last_seen_at": "<W>/Grey",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 0,
+  "copies_damaged": 0,
+  "bytes_held": 0,
+  "oldest_check_ms": 0,
+  "copies_never_read_back": 0,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 0,
+  "uncounted_why": "",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "waiting",
+  "same_disk_as": "",
+  "database_copies": 1,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 1,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Grey",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Grey",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ },
+ {
+  "id": 1,
+  "label": "Red",
+  "kept_in": "",
+  "last_seen_at": "<W>/Red",
+  "last_seen_ms": <now>,
+  "connected": true,
+  "encrypted": false,
+  "hide_names": false,
+  "extra_place": false,
+  "limit_bytes": 0,
+  "total_bytes": <size>,
+  "free_bytes": <size>,
+  "space_read_ms": <now>,
+  "reserve_bytes": <size>,
+  "copies": 11,
+  "copies_damaged": 0,
+  "bytes_held": 15199,
+  "oldest_check_ms": <now>,
+  "copies_never_read_back": 11,
+  "oldest_read_back_ms": 0,
+  "check_due": false,
+  "lost": "",
+  "lost_ms": 0,
+  "uncounted": 1,
+  "uncounted_why": "same_disk_as_files",
+  "maybe_wiped": false,
+  "wiped": false,
+  "wiped_disk_is_now": "",
+  "maybe_same_disk_as": "",
+  "drive_test": "none",
+  "same_disk_as": "",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>,
+  "disk": {
+   "vendor": "",
+   "model": "Disk",
+   "serial": "S-Docs",
+   "firmware": "",
+   "bus": "",
+   "disk_bytes": 1000000000000,
+   "volume_name": "",
+   "volume_serial": "V-Docs",
+   "filesystem": "",
+   "smart": false,
+   "health": "",
+   "temperature_c": -1,
+   "power_on_hours": -1,
+   "power_cycles": -1,
+   "reallocated_sectors": -1,
+   "pending_sectors": -1,
+   "uncorrectable_sectors": -1,
+   "percent_used": -1,
+   "note": "",
+   "disk_id": ""
+  }
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status
+[exit 0]
+Blue  [plugged in at <W>/Blue]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 14, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as the drive "Green", so one disk failure would lose both: copies
+                 on the two count as one
+  not read back: 11 copies written, not read back from the drive yet
+
+Green  [plugged in at <W>/Green]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 16, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as the drive "Blue", so one disk failure would lose both: copies
+                 on the two count as one
+  not read back: 11 copies written, not read back from the drive yet
+
+Grey  [plugged in at <W>/Grey]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     11 files (15 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 10, written <today>
+  database:      1 copy of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  drive test:    test data waits on it: unplug it, plug it in again and run
+                 drive-test <W>/my.brodalf "Grey" read (nothing is backed up to it until then)
+
+Red  [plugged in at <W>/Red]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 12, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as your files in Docs, so one disk failure would lose
+                 both: its copies of them do not count
+  not read back: 11 copies written, not read back from the drive yet
+
+Full copies
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++..]  94%  5 of 11 files, 14 KB of 15 KB, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 14,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "Green",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ },
+ {
+  "drive": "Green",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 16,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "Blue",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ },
+ {
+  "drive": "Grey",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 11,
+  "bytes_not_here": 15199,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 0,
+  "last_backup_ms": 0,
+  "last_backup_end_ms": 0,
+  "last_backup_status": "",
+  "last_backup_files": 0,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 10,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "waiting",
+  "database_copies": 1,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 1,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ },
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 12,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 1,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Blue
+[exit 0]
+Blue  [plugged in at <W>/Blue]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 14, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as the drive "Green", so one disk failure would lose both: copies
+                 on the two count as one
+  not read back: 11 copies written, not read back from the drive yet
+
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Blue --json
+[exit 0]
+[
+ {
+  "drive": "Blue",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 14,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "Green",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Green
+[exit 0]
+Green  [plugged in at <W>/Green]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 16, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as the drive "Blue", so one disk failure would lose both: copies
+                 on the two count as one
+  not read back: 11 copies written, not read back from the drive yet
+
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Green --json
+[exit 0]
+[
+ {
+  "drive": "Green",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 16,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "Blue",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Grey
+[exit 0]
+Grey  [plugged in at <W>/Grey]
+  up to date:    0 files (0 bytes)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     11 files (15 KB)
+  last backup:   never
+  last check:    never
+  database copy: revision 10, written <today>
+  database:      1 copy of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  drive test:    test data waits on it: unplug it, plug it in again and run
+                 drive-test <W>/my.brodalf "Grey" read (nothing is backed up to it until then)
+
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Grey --json
+[exit 0]
+[
+ {
+  "drive": "Grey",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 0,
+  "bytes_current": 0,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 11,
+  "bytes_not_here": 15199,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 0,
+  "last_backup_ms": 0,
+  "last_backup_end_ms": 0,
+  "last_backup_status": "",
+  "last_backup_files": 0,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 10,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 0,
+  "same_disk_as": "",
+  "drive_test": "waiting",
+  "database_copies": 1,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 1,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Red
+[exit 0]
+Red  [plugged in at <W>/Red]
+  up to date:    11 files (15 KB)
+  changed since: 0 files (0 bytes) have only an older version here
+  not on it:     0 files (0 bytes)
+  last backup:   <today>: 11 copied
+  last check:    never
+  database copy: revision 12, written <today>
+  database:      2 copies of the database (<size>; the newest <size>)
+                 one more at each backup; none is ever removed, so they add up
+  problems:      it is on the same disk as your files in Docs, so one disk failure would lose
+                 both: its copies of them do not count
+  not read back: 11 copies written, not read back from the drive yet
+
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ status Red --json
+[exit 0]
+[
+ {
+  "drive": "Red",
+  "kept_in": "",
+  "connected": true,
+  "lost": "",
+  "files_current": 11,
+  "bytes_current": 15199,
+  "files_behind": 0,
+  "bytes_behind": 0,
+  "files_not_here": 0,
+  "bytes_not_here": 0,
+  "files_stopped_roots": 0,
+  "bytes_stopped_roots": 0,
+  "deleted_kept": 0,
+  "left_out_kept": 0,
+  "old_versions": 0,
+  "old_bytes": 0,
+  "copies_bad": 0,
+  "copies_wiped": 0,
+  "copies_wiped_old": 0,
+  "wiped_ms": 0,
+  "copies_never_read": 11,
+  "last_backup_ms": <now>,
+  "last_backup_end_ms": <now>,
+  "last_backup_status": "done",
+  "last_backup_files": 11,
+  "last_backup_already_there": 0,
+  "last_check_ms": 0,
+  "last_check_kind": "",
+  "last_check_status": "",
+  "catalog_revision": 12,
+  "catalog_written_ms": <now>,
+  "catalog_failed_ms": 0,
+  "list_missing_revision": 0,
+  "last_write_refused": "",
+  "last_write_refused_ms": 0,
+  "uncounted": 1,
+  "same_disk_as": "",
+  "drive_test": "none",
+  "database_copies": 2,
+  "database_copies_bytes": <size>,
+  "database_newest_bytes": <size>,
+  "database_copies_not_encrypted": 2,
+  "database_copies_old_passphrase": 0,
+  "brodalf_other_bytes": <size>,
+  "counted_ms": <now>
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ sets
+[exit 0]
+backup 1: [++++++++++++++++++++] 100%  11 of 11 files, 15 KB of 15 KB, on "Blue"; 11 written, not read back yet
+backup 2: [++++++++++++++++++..]  94%  5 of 11 files, 14 KB of 15 KB, on "Red"; 5 written, not read back yet
+  # read back from the drive, + written but not read back yet: verify <W>/my.brodalf "Blue" --unread
+    reads them back (best after the drive was unplugged and plugged in again); the same for your other drives with copies not read back
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ sets --json
+[exit 0]
+[
+ {
+  "set": 1,
+  "files_done": 11,
+  "files_total": 11,
+  "bytes_done": 15199,
+  "bytes_total": 15199,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": [
+   {
+    "drive": "Blue",
+    "files": 11,
+    "files_read_back": 0
+   }
+  ]
+ },
+ {
+  "set": 2,
+  "files_done": 5,
+  "files_total": 11,
+  "bytes_done": 14300,
+  "bytes_total": 15199,
+  "roots_not_scanned": 0,
+  "roots_held": 0,
+  "files_not_read_yet": 0,
+  "files_could_not_read": 0,
+  "files_cloud_only": 0,
+  "folders_could_not_read": 0,
+  "roots_not_found": 0,
+  "roots_to_scan": 0,
+  "files_read_back": 0,
+  "bytes_read_back": 0,
+  "drives": [
+   {
+    "drive": "Red",
+    "files": 5,
+    "files_read_back": 0
+   }
+  ]
+ }
+]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ need
+[exit 2]
+6 of 11 files (899 bytes) have fewer than 2 copies in 2 places
+"Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
+  brodalf-cli drive-test <W>/my.brodalf "Grey" read
+which files: brodalf-cli at-risk <W>/my.brodalf
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ need --json
+[exit 2]
+{
+ "mass_change": false,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_total": 11,
+ "files_at_risk": 6,
+ "bytes_at_risk": 899,
+ "roots_not_scanned": 0,
+ "files_need_passphrase": 0,
+ "files_root_away": 0,
+ "files_no_drive": 6,
+ "files_no_room": 0,
+ "drives_that_count": 3,
+ "drives_more_needed": 0,
+ "drives_wiped": 0,
+ "drives_wiped_set_up_new": 0,
+ "drives_maybe_wiped": 0,
+ "drives_maybe_one_disk": 0,
+ "drives_held": [
+  {
+   "drive": "Grey",
+   "connected": true,
+   "needs": "drive_test_read",
+   "files": 6
+  }
+ ],
+ "drives_copy_behind": []
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ at-risk
+[exit 2]
+goal: 2 copies in 2 places
+6 of 11 files are short of it (899 bytes)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+back up to these next:
+  "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
+    brodalf-cli drive-test <W>/my.brodalf "Grey" read
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ at-risk --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 11,
+ "files_at_risk": 6,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 899,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "bytes": 300,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 180,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 150,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "bytes": 108,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "bytes": 98,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "bytes": 63,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [],
+ "drives_held": [
+  {
+   "drive": "Grey",
+   "connected": true,
+   "needs": "drive_test_read",
+   "files": 6
+  }
+ ]
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ at-risk --all
+[exit 2]
+goal: 2 copies in 2 places
+6 of 11 files are short of it (899 bytes)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+back up to these next:
+  "Grey" would help 6 files, but test data waits on it: unplug it, plug it in again and read it back:
+    brodalf-cli drive-test <W>/my.brodalf "Grey" read
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ at-risk --all --json
+[exit 2]
+{
+ "target_copies": 2,
+ "target_places": 2,
+ "files_total": 11,
+ "files_at_risk": 6,
+ "files_no_copy": 0,
+ "files_uncounted_only": 0,
+ "bytes_at_risk": 899,
+ "deleted_kept": 0,
+ "deleted_short": 0,
+ "left_out_kept": 0,
+ "left_out_short": 0,
+ "old_versions_kept": 0,
+ "old_versions_short": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "mass_change": false,
+ "files_need_passphrase": 0,
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "bytes": 300,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "bytes": 180,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "bytes": 150,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "bytes": 108,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "bytes": 98,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "bytes": 63,
+   "copies": 1,
+   "places": 1,
+   "changed_since_backup": false,
+   "same_place": false,
+   "unknown_place": false,
+   "unread": ""
+  }
+ ],
+ "drives_that_help": [],
+ "drives_held": [
+  {
+   "drive": "Grey",
+   "connected": true,
+   "needs": "drive_test_read",
+   "files": 6
+  }
+ ]
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending
+[exit 2]
+Files short of the copies you want:
+  Docs/budget.csv  300 bytes, 1 copy in 1 place
+  Docs/letter.txt  180 bytes, 1 copy in 1 place
+  Docs/work/notes.md  150 bytes, 1 copy in 1 place
+  Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
+  Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
+  Docs/work/plan.md  63 bytes, 1 copy in 1 place
+
+$ pending --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "size": 300,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 180,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 150,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "size": 108,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "size": 98,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "size": 63,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 6,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending --all
+[exit 2]
+Files short of the copies you want:
+  Docs/budget.csv  300 bytes, 1 copy in 1 place
+  Docs/letter.txt  180 bytes, 1 copy in 1 place
+  Docs/work/notes.md  150 bytes, 1 copy in 1 place
+  Docs/work/old/2019.md  108 bytes, 1 copy in 1 place
+  Docs/work/old/2020.md  98 bytes, 1 copy in 1 place
+  Docs/work/plan.md  63 bytes, 1 copy in 1 place
+
+$ pending --all --json
+[exit 2]
+{
+ "files": [
+  {
+   "root": "Docs",
+   "path": "budget.csv",
+   "size": 300,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "letter.txt",
+   "size": 180,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/notes.md",
+   "size": 150,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2019.md",
+   "size": 108,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/old/2020.md",
+   "size": 98,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  },
+  {
+   "root": "Docs",
+   "path": "work/plan.md",
+   "size": 63,
+   "copies": 1,
+   "places": 1,
+   "backed_up": false,
+   "new": false,
+   "starred": false,
+   "encrypt": false,
+   "wont_fit": false,
+   "over_limit": false
+  }
+ ],
+ "total": 6,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0
+}
+
+$ pending Blue --all
+[exit 0]
+The next backup to "Blue" copies:
+  nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Blue --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Green --all
+[exit 0]
+The next backup to "Green" copies:
+  nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Green --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Grey --all
+[exit 0]
+The next backup to "Grey" copies nothing: it holds test data that waits to be read back (drive-test)
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Grey --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "refused": "holds test data that waits to be read back (drive-test)"
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Red --all
+[exit 0]
+The next backup to "Red" copies:
+  nothing
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ pending Red --all --json
+[exit 0]
+{
+ "files": [],
+ "total": 0,
+ "files_unread": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "roots_not_scanned": 0,
+ "roots_held": 0,
+ "files_wont_fit": 0,
+ "files_over_limit": 0,
+ "mass_change": false
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ preview Blue
+[exit 0]
+Blue:
+up to date as of the scan of <today>
+to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+
+$ preview Blue --json
+[exit 0]
+{
+ "files_to_copy": 0,
+ "bytes_to_copy": 0,
+ "bytes_empty_space": 0,
+ "files_new": 0,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 0,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 11,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+
+$ preview Green
+[exit 0]
+Green:
+up to date as of the scan of <today>
+to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
+
+$ preview Green --json
+[exit 0]
+{
+ "files_to_copy": 0,
+ "bytes_to_copy": 0,
+ "bytes_empty_space": 0,
+ "files_new": 0,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 0,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 11,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
+
+$ preview Grey
+[exit 0]
+Grey:
+nothing is backed up to Grey: it holds test data that waits to be read back (drive-test)
+
+$ preview Grey --json
+[exit 0]
+{
+ "refused": "holds test data that waits to be read back (drive-test)",
+ "files_to_copy": 0,
+ "bytes_to_copy": 15199,
+ "bytes_empty_space": 0,
+ "files_new": 11,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 0,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 0,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+
+$ preview Red
+[exit 0]
+Red:
+up to date as of the scan of <today>
+to copy: 0 files (0 bytes): 0 new to this drive, 0 changed since their copy here
+free on the drive: <size>, of which BRODALF keeps free <size> for its own files there
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ preview Red --json
+[exit 0]
+{
+ "files_to_copy": 0,
+ "bytes_to_copy": 0,
+ "bytes_empty_space": 0,
+ "files_new": 0,
+ "files_changed": 0,
+ "files_again": 0,
+ "free_bytes": <size>,
+ "leftover_bytes": 0,
+ "free_is_current": true,
+ "reserve_bytes": <size>,
+ "reserve_setting_bytes": 0,
+ "nothing_fits": false,
+ "no_file_fits": false,
+ "bytes_short": 0,
+ "files_wont_fit": 0,
+ "bytes_wont_fit": 0,
+ "last_scan_ms": <now>,
+ "roots_not_scanned": 0,
+ "files_not_read_yet": 0,
+ "files_could_not_read": 0,
+ "files_cloud_only": 0,
+ "folders_could_not_read": 0,
+ "roots_not_found": 0,
+ "roots_to_scan": 0,
+ "files_held": 11,
+ "held_changed": 0,
+ "mass_change": false,
+ "held_everywhere": false,
+ "files_too_big": 0,
+ "bytes_too_big": 0,
+ "files_need_passphrase": 0,
+ "files_over_limit": 0,
+ "bytes_over_limit": 0,
+ "roots_left_out": []
+}
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ changed
+[exit 0]
+every file your drives hold is as it is now
+
+$ changed --json
+[exit 0]
+[]
+
+$ changed Blue
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Blue --json
+[exit 0]
+[]
+
+$ changed Green
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Green --json
+[exit 0]
+[]
+
+$ changed Grey
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Grey --json
+[exit 0]
+[]
+
+$ changed Red
+[exit 0]
+every file this drive holds is as it is now
+
+$ changed Red --json
+[exit 0]
+[]
+
+$ deleted
+[exit 0]
+no deleted files
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ deleted --json
+[exit 0]
+[]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ deleted --new
+[exit 0]
+no deleted files
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ deleted --new --json
+[exit 0]
+[]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ largest
+[exit 0]
+  2 copies in 2 places: Photos/2020/hills.jpg (3.5 KB)
+  2 copies in 2 places: Photos/2021/copy of snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2021/snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2020/beach.jpg (2.7 KB)
+  2 copies in 2 places: Photos/cover.jpg (1.5 KB)
+  1 copy in 1 place: Docs/budget.csv (300 bytes)
+  1 copy in 1 place: Docs/letter.txt (180 bytes)
+  1 copy in 1 place: Docs/work/notes.md (150 bytes)
+  1 copy in 1 place: Docs/work/old/2019.md (108 bytes)
+  1 copy in 1 place: Docs/work/old/2020.md (98 bytes)
+  1 copy in 1 place: Docs/work/plan.md (63 bytes)
+
+$ largest --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "bytes": 2800,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "cover.jpg",
+  "bytes": 1500,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "budget.csv",
+  "bytes": 300,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "bytes": 180,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/notes.md",
+  "bytes": 150,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2019.md",
+  "bytes": 108,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "bytes": 98,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Docs",
+  "path": "work/plan.md",
+  "bytes": 63,
+  "copies": 1,
+  "places": 1,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ largest 3
+[exit 0]
+  2 copies in 2 places: Photos/2020/hills.jpg (3.5 KB)
+  2 copies in 2 places: Photos/2021/copy of snow.jpg (3.1 KB)
+  2 copies in 2 places: Photos/2021/snow.jpg (3.1 KB)
+
+$ largest 3 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "bytes": 3600,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/copy of snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ },
+ {
+  "root": "Photos",
+  "path": "2021/snow.jpg",
+  "bytes": 3200,
+  "copies": 2,
+  "places": 2,
+  "changed_since_backup": false,
+  "same_place": false,
+  "unknown_place": false,
+  "unread": ""
+ }
+]
+
+$ old-versions
+[exit 0]
+No file has an older version on your drives yet.
+
+$ old-versions --json
+[exit 0]
+[]
+
+$ search 2020
+[exit 0]
+Photos/2020/  [available]  Blue; Green; Red
+Docs/work/old/2020.md  [available]  Blue; Green; Red (same disk as your files, does not count)
+Photos/2020/beach.jpg  [available]  Blue; Green; Red
+Photos/2020/hills.jpg  [available]  Blue; Green; Red
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ search 2020 --json
+[exit 0]
+[
+ {
+  "root": "Photos",
+  "path": "2020",
+  "folder": true,
+  "bytes": 0,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Green",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Docs",
+  "path": "work/old/2020.md",
+  "folder": false,
+  "bytes": 98,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Green",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "2020/beach.jpg",
+  "folder": false,
+  "bytes": 2800,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Green",
+   "Red"
+  ],
+  "drives_not_counting": []
+ },
+ {
+  "root": "Photos",
+  "path": "2020/hills.jpg",
+  "folder": false,
+  "bytes": 3600,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Green",
+   "Red"
+  ],
+  "drives_not_counting": []
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ search *.txt
+[exit 0]
+Docs/letter.txt  [available]  Blue; Green; Red (same disk as your files, does not count)
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ search *.txt --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "letter.txt",
+  "folder": false,
+  "bytes": 180,
+  "state": "available",
+  "drives": [
+   "Blue",
+   "Green",
+   "Red"
+  ],
+  "drives_not_counting": [
+   "Red"
+  ]
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ search nothing like it
+[exit 0]
+nothing matches
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ search nothing like it --json
+[exit 0]
+[]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ versions Docs letter.txt
+[exit 0]
+v1   current          180 bytes  d42ed4913e4a6aab...  on Blue (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  on Green (ok, connected, not read back yet) Docs/letter.txt
+v1   current          180 bytes  d42ed4913e4a6aab...  on Red (ok, connected, not read back yet, same disk as your files: does not count) Docs/letter.txt
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ versions Docs letter.txt --json
+[exit 0]
+[
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Blue",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Green",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": false,
+  "drive_not_counted": false,
+  "kept_in": ""
+ },
+ {
+  "version": 1,
+  "current": true,
+  "restore_gives": true,
+  "bytes": 180,
+  "checksum": "d42ed4913e4a6aab5a2005036969d0be78b07feacebc400a6df0a9b412758c1b",
+  "first_seen_ms": <now>,
+  "drive": "Red",
+  "path_on_drive": "Docs/letter.txt",
+  "copy": "ok",
+  "connected": true,
+  "encrypted": false,
+  "drive_lost": false,
+  "read_back": false,
+  "failed_drive_test": false,
+  "same_disk_as_files": true,
+  "drive_not_counted": false,
+  "kept_in": ""
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ versions Docs work
+[exit 1]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs work --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "Docs/work is a folder: versions takes a file in it; nothing was listed"
+ }
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+! brodalf: Docs/work is a folder: versions takes a file in it; nothing was listed
+
+$ versions Docs no such file
+[exit 1]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+! brodalf: cannot find the file: no such file is not in the database
+
+$ versions Docs no such file --json
+[exit 1]
+{
+ "error": {
+  "exit_code": 1,
+  "kind": "refused",
+  "message": "cannot find the file: no such file is not in the database"
+ }
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+! brodalf: cannot find the file: no such file is not in the database
+
+$ tree
+[exit 0]
+Docs  (<W>/Docs)  6 of 6 available
+  (copies on "Red" are on the same disk as these files, so they do not count: one disk failure would lose
+  both; a file is shown as available all the same)
+     work/  (4 of 4 available)
+       old/  (2 of 2 available)
+         2019.md
+         2020.md
+       notes.md
+       plan.md
+     budget.csv
+     letter.txt
+Photos  (<W>/Photos)  5 of 5 available
+     2020/  (2 of 2 available)
+       beach.jpg
+       hills.jpg
+     2021/  (2 of 2 available)
+       copy of snow.jpg
+       snow.jpg
+     cover.jpg
+
+(blank) available  ~ older version only  + partly available  . greyed out  ! damaged  x deleted  - left out
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ tree --json
+[exit 0]
+[
+ {
+  "root": "Docs",
+  "path": "<W>/Docs",
+  "files": 6,
+  "files_available": 6,
+  "copies_on_same_disk_drive": true,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "work",
+    "folder": true,
+    "state": "available",
+    "files": 4,
+    "files_available": 4,
+    "children": [
+     {
+      "name": "old",
+      "folder": true,
+      "state": "available",
+      "files": 2,
+      "files_available": 2,
+      "children": [
+       {
+        "name": "2019.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 108,
+        "version": 1,
+        "versions": 1
+       },
+       {
+        "name": "2020.md",
+        "folder": false,
+        "state": "available",
+        "bytes": 98,
+        "version": 1,
+        "versions": 1
+       }
+      ]
+     },
+     {
+      "name": "notes.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 150,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "plan.md",
+      "folder": false,
+      "state": "available",
+      "bytes": 63,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "budget.csv",
+    "folder": false,
+    "state": "available",
+    "bytes": 300,
+    "version": 1,
+    "versions": 1
+   },
+   {
+    "name": "letter.txt",
+    "folder": false,
+    "state": "available",
+    "bytes": 180,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ },
+ {
+  "root": "Photos",
+  "path": "<W>/Photos",
+  "files": 5,
+  "files_available": 5,
+  "copies_on_same_disk_drive": false,
+  "folders_not_opened": 0,
+  "children": [
+   {
+    "name": "2020",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "beach.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 2800,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "hills.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3600,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "2021",
+    "folder": true,
+    "state": "available",
+    "files": 2,
+    "files_available": 2,
+    "children": [
+     {
+      "name": "copy of snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     },
+     {
+      "name": "snow.jpg",
+      "folder": false,
+      "state": "available",
+      "bytes": 3200,
+      "version": 1,
+      "versions": 1
+     }
+    ]
+   },
+   {
+    "name": "cover.jpg",
+    "folder": false,
+    "state": "available",
+    "bytes": 1500,
+    "version": 1,
+    "versions": 1
+   }
+  ]
+ }
+]
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan
+[exit 0]
+plug these in, in this order:
+  1. Red: 11 files (15 KB)  [connected]
+11 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 11,
+   "bytes": 15199,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 11,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --root Docs
+[exit 0]
+plug these in, in this order:
+  1. Red: 6 files (899 bytes)  [connected]
+6 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --root Docs --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 6,
+   "bytes": 899,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 6,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --deleted
+[exit 0]
+plug these in, in this order:
+  (nothing to plug in)
+0 files to restore, 0 with no copy anywhere
+nothing to restore: no file deleted from its folder is kept on your drives (deleted lists them)
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --deleted --json
+[exit 0]
+{
+ "drives": [],
+ "files": 0,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "nothing_to_restore": "no file deleted from its folder is kept on your drives (deleted lists them)"
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --before 2100-01-01
+[exit 0]
+plug these in, in this order:
+  1. Red: 11 files (15 KB)  [connected]
+11 files to restore, 0 with no copy anywhere
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ restore-plan --before 2100-01-01 --json
+[exit 0]
+{
+ "drives": [
+  {
+   "drive": "Red",
+   "kept_in": "",
+   "connected": true,
+   "files": 11,
+   "bytes": 15199,
+   "files_need_passphrase": 0,
+   "failed_drive_test": false
+  }
+ ],
+ "files": 11,
+ "files_no_copy": 0,
+ "files_retired": 0,
+ "files_no_good_copy": 0,
+ "files_older_version": 0,
+ "files_not_sure": 0,
+ "not_sure": [],
+ "deletions_known_since_ms": 0
+}
+! "Blue" is plugged in at <W>/Blue, "Green" at <W>/Green, "Grey" at <W>/Grey, "Red" at <W>/Red
+
+$ skip
+[exit 0]
+# Temporary and partly downloaded files
+*.tmp
+*.temp
+*.swp
+~$*
+.~lock.*
+*.crdownload
+*.part
+*.partial
+# System files
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+System Volume Information/
+.Trash-*/
+.Trashes/
+# Caches and things a program can download or build again
+node_modules/
+__pycache__/
+.cache/
+.pytest_cache/
+.gradle/
+# Windows: a user's settings, always in use, and the caches and
+# temporary files in a user's AppData folder (a folder named Cache
+# elsewhere, like in Documents, is still backed up)
+NTUSER.DAT*
+UsrClass.dat*
+INetCache/
+AppData/Local/Temp/
+*/AppData/Local/Temp/
+AppData/Local/CrashDumps/
+*/AppData/Local/CrashDumps/
+AppData/*/Crash Dumps/
+*/AppData/*/Crash Dumps/
+AppData/*/Cache/
+*/AppData/*/Cache/
+AppData/*/Code Cache/
+*/AppData/*/Code Cache/
+AppData/*/GPUCache/
+*/AppData/*/GPUCache/
+AppData/*/cache2/
+*/AppData/*/cache2/
+
+$ skip --json
+[exit 0]
+{
+ "patterns": "# Temporary and partly downloaded files\n*.tmp\n*.temp\n*.swp\n~$*\n.~lock.*\n*.crdownload\n*.part\n*.partial\n# System files\nThumbs.db\ndesktop.ini\n.DS_Store\n$RECYCLE.BIN/\nSystem Volume Information/\n.Trash-*/\n.Trashes/\n# Caches and things a program can download or build again\nnode_modules/\n__pycache__/\n.cache/\n.pytest_cache/\n.gradle/\n# Windows: a user's settings, always in use, and the caches and\n# temporary files in a user's AppData folder (a folder named Cache\n# elsewhere, like in Documents, is still backed up)\nNTUSER.DAT*\nUsrClass.dat*\nINetCache/\nAppData/Local/Temp/\n*/AppData/Local/Temp/\nAppData/Local/CrashDumps/\n*/AppData/Local/CrashDumps/\nAppData/*/Crash Dumps/\n*/AppData/*/Crash Dumps/\nAppData/*/Cache/\n*/AppData/*/Cache/\nAppData/*/Code Cache/\n*/AppData/*/Code Cache/\nAppData/*/GPUCache/\n*/AppData/*/GPUCache/\nAppData/*/cache2/\n*/AppData/*/cache2/\n"
+}
+
+$ stars
+[exit 0]
+nothing is starred (star <W>/my.brodalf <root> <path> adds a file or folder)
+0 starred files in all (0 bytes)
+
+$ stars --json
+[exit 0]
+{
+ "stars": [],
+ "files": 0,
+ "bytes": 0
+}
+
+$ places
+[exit 0]
+no extra places yet: add one with place, then star files with star
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ places --json
+[exit 0]
+[]
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ encrypted-folders
+[exit 0]
+no folder is set to be encrypted (encrypt-folder <W>/my.brodalf <root> <folder> sets one)
+0 files (0 bytes): 0 encrypted copies; 0 with no encrypted copy yet
+This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore.
+
+$ encrypted-folders --json
+[exit 0]
+{
+ "folders": [],
+ "files": 0,
+ "bytes": 0,
+ "encrypted_copies": 0,
+ "plain_copies": 0,
+ "plain_copies_older": 0,
+ "plain_copies_on_lost_drives": 0,
+ "files_waiting": 0,
+ "files_only_plain": 0,
+ "plain_copies_on": [],
+ "bytes_per_second": <size>,
+ "note": "This PC encrypts about <speed>. Encrypting runs while each copy is written, so on a USB hard drive a backup takes about as long as before. Checking and restoring an encrypted copy decrypt it at about the same speed. Encrypted copies take about 0.1% more space and need the passphrase to restore."
+}
+
+$ target
+[exit 0]
+goal: 2 copies of every file, in 2 different places
+
+$ target --json
+[exit 0]
+{
+ "copies": 2,
+ "places": 2
+}
+
+$ option
+[exit 0]
+check_days      180  offer a check of a drive whose oldest copy was last read back this many days ago (0: never)
+verify_days     30   verify reads back copies not read back in this many days (0: all)
+reserve_mb      512  space kept free on every drive so the newest database always fits there
+low_priority    1    1: run jobs in the background so the PC stays usable; 0: full speed
+parallel_copies 0    1: a backup to several drives writes to all at once (each file is read once, but the PC's
+                       USB, memory and processor work harder and it goes at the slowest drive's pace);
+                       0: one drive after another
+
+$ option --json
+[exit 0]
+{
+ "check_days": 180,
+ "verify_days": 30,
+ "reserve_mb": 512,
+ "low_priority": 1,
+ "parallel_copies": 0
+}
+
+$ leftovers Blue
+[exit 0]
+no half-written files on "Blue"
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+
+$ leftovers Blue --json
+[exit 0]
+{
+ "drive": "Blue",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+! brodalf: warning: drive "Blue" is on the same disk as the drive "Green", so one disk failure would lose both: copies on the two count as one.
+
+$ leftovers Green
+[exit 0]
+no half-written files on "Green"
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
+
+$ leftovers Green --json
+[exit 0]
+{
+ "drive": "Green",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+! brodalf: warning: drive "Green" is on the same disk as the drive "Blue", so one disk failure would lose both: copies on the two count as one.
+
+$ leftovers Grey
+[exit 0]
+no half-written files on "Grey"
+
+$ leftovers Grey --json
+[exit 0]
+{
+ "drive": "Grey",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+
+$ leftovers Red
+[exit 0]
+no half-written files on "Red"
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ leftovers Red --json
+[exit 0]
+{
+ "drive": "Red",
+ "leftovers": 0,
+ "leftover_bytes": 0,
+ "removed": 0
+}
+! brodalf: warning: drive "Red" is on the same disk as your files in Docs, so one disk failure would lose both: its copies of those files do not count as a backup; its copies of other files do.
+
+$ export
+[exit 0]
+﻿"Folder","File","Size (bytes)","Modified (UTC)","Deleted from the folder","Versions","Drives with the file as it is now","On drives"
+"<W>/Docs","budget.csv",300,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Docs","letter.txt",180,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Docs","work/notes.md",150,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Docs","work/old/2019.md",108,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Docs","work/old/2020.md",98,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Docs","work/plan.md",63,"2021-03-01 12:00:00","no",1,"Blue; Green; Red (does not count)",1
+"<W>/Photos","2020/beach.jpg",2800,"2021-03-01 12:00:00","no",1,"Blue; Green; Red",2
+"<W>/Photos","2020/hills.jpg",3600,"2021-03-01 12:00:00","no",1,"Blue; Green; Red",2
+"<W>/Photos","2021/copy of snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Green; Red",2
+"<W>/Photos","2021/snow.jpg",3200,"2021-03-01 12:00:00","no",1,"Blue; Green; Red",2
+"<W>/Photos","cover.jpg",1500,"2021-03-01 12:00:00","no",1,"Blue; Green; Red",2
+wrote 11 files to <W>/list.csv

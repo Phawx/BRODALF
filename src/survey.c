@@ -542,7 +542,7 @@ static bd_survey *survey_make(bd_catalog *cat, int copies, int table)
     m.cat = cat;
     m.s = calloc(1, sizeof(*m.s));
     bd_pass *w = bd_pass_open(cat);
-    int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
+    int64_t own = bd_own_begin(cat);
     if (!m.s || !w) m.failed = 1;
     if (!m.failed) {
         m.s->copies = copies;
@@ -590,7 +590,7 @@ static bd_survey *survey_make(bd_catalog *cat, int copies, int table)
     if (!m.failed && (make_sets(&m, w) != 0 || (table && put_groups(&m) != 0))) m.failed = 1;
     sqlite3_finalize(m.ins);
     /* These two tables are its own, and change no answer. */
-    cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
+    bd_own_end(cat, own);
     alikes_free(&m.full);
     alikes_free(&m.risk);
     marks_free(&m.stars);
@@ -639,11 +639,15 @@ const bd_survey *bd_survey_get(bd_catalog *cat)
 
 int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats *out)
 {
+    bd_db_lock(cat);
     const bd_survey *s = bd_survey_get(cat);
     bd_survey *other = NULL;
     if (s && s->copies != copies) s = other = survey_make(cat, copies, 0);
     memset(out, 0, sizeof(*out));
-    if (!s) return -1;
+    if (!s) {
+        bd_db_unlock(cat);
+        return -1;
+    }
     for (int i = 0; i < s->n_roots; i++) {
         const bd_risk_stats *r = &s->roots[i].risk;
         if (source_id && s->roots[i].source_id != source_id) continue;
@@ -664,6 +668,7 @@ int bd_survey_risk(bd_catalog *cat, int copies, int64_t source_id, bd_risk_stats
         out->left_out_short += r->left_out_short;
     }
     survey_free(other);
+    bd_db_unlock(cat);
     return 0;
 }
 

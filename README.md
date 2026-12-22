@@ -1490,6 +1490,8 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `src/crypto.c` | Passphrase, master key, encrypted file streams |
 | `src/store*.c`, `src/store.h` | Storage interface: local drives and folders |
 | `src/query.c` | Ghost-tree state, deleted files, search |
+| `src/pass.c` | One pass over the files with all their copies, folder sums, what is kept while nothing changes |
+| `src/survey.c` | What all files together come to: at risk, full copies, what each drive holds |
 | `src/risk.c` | Full copies, files at risk, which drive would help, space tracking |
 | `src/marks.c` | Starred files, extra places, encrypted folders and what they cost |
 | `src/names.c` | Hidden names on an encrypted drive |
@@ -1519,6 +1521,8 @@ what is timed), 20,000 small files, three runs each, before and after:
 | `tests/cli_*.cmake`, `tests/cli_fixture.c` | The command line: exit codes and the flows (the fixture makes what the command line cannot) |
 | `tests/crashfs/` | Power cuts in a model of the disk: a recorder put in front of `brodalf-cli` and the script that cuts and checks (`power_cut`) |
 | `tests/bench_many.c` | Many files: timings and counts (`bench_many 1000000` by hand); see [Speed](#speed) |
+| `tests/bench_cmds.py` | How long every command of `brodalf-cli` takes on a database of many files (Linux and Windows) |
+| `tests/golden/` | What every listing command says on 24 made databases; `golden.py --update` keeps a change that is meant |
 | `tests/prof_win.c` | A sampling profiler for `bench_many` on Windows (`BRODALF_PROFILE=1`) |
 | `tools/ui-screenshots/` | Drives the window app through its tabs, menus and dialogs on the Windows CI runner |
 | `installer/brodalf.nsi` | The NSIS installer |

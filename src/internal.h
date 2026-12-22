@@ -512,6 +512,15 @@ int bd_mass_change_large(bd_catalog *cat);
  * -1 inside a transaction, where nothing may be kept. */
 int64_t bd_memo_key(bd_catalog *cat);
 void bd_memo_free(bd_catalog *cat);
+/* The database's own lock, which a thread may take again: what is kept and
+ * what a view notes in TEMP tables is looked at and changed under it. */
+void bd_db_lock(bd_catalog *cat);
+void bd_db_unlock(bd_catalog *cat);
+/* Around writes that change no answer of a view (its own notes in a TEMP
+ * table): they are not counted by bd_memo_key. Takes the lock, so no other
+ * thread's writes are taken for its own; one does not go inside another. */
+int64_t bd_own_begin(bd_catalog *cat);
+void bd_own_end(bd_catalog *cat, int64_t began);
 
 typedef struct {
     int64_t id;

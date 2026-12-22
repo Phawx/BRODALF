@@ -207,8 +207,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
         info.copies_on = info.copies_on_plugged = "";
         char *all = NULL, *plugged = NULL;
         if (counts) {
-            sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-            if (mx) sqlite3_mutex_enter(mx);
+            bd_db_lock(cat);
             bd_sums *sums = sums_of(w, cat, info.source_id);
             const bd_folder_sum *f = sums ? bd_sums_find(sums, "") : NULL;
             if (!f) {
@@ -228,7 +227,7 @@ static bd_status list_sources(bd_catalog *cat, int counts, bd_source_fn fn, void
                 info.copies_on_plugged = plugged ? plugged : "";
             }
             bd_sums_free(sums);
-            if (mx) sqlite3_mutex_leave(mx);
+            bd_db_unlock(cat);
         }
         int stop = st != BD_OK || fn(ctx, &info);
         free(all);
@@ -478,10 +477,9 @@ bd_status bd_tree_children(bd_tree *t, int64_t parent_node_id, bd_tree_list *out
 {
     memset(out, 0, sizeof(*out));
     /* One step of the database: a thread that uses it meanwhile waits. */
-    sqlite3_mutex *mx = sqlite3_db_mutex(t->cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(t->cat);
     bd_status s = tree_children(t, parent_node_id, out);
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(t->cat);
     if (s != BD_OK) bd_tree_list_free(out);
     return s;
 }
@@ -991,10 +989,9 @@ static bd_status list_media(bd_catalog *cat, int64_t media_id, int totals, bd_me
 {
     sqlite3_stmt *q;
     int nt = 0, failed = 0;
-    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(cat);
     drive_total *tot = totals ? drive_totals(cat, media_id, &nt, &failed) : NULL;
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(cat);
     if (failed || sqlite3_prepare_v2(cat->db, MEDIA_SQL " WHERE ?1=0 OR m.id=?1 ORDER BY m.label COLLATE NOCASE", -1, &q, NULL) !=
                       SQLITE_OK) {
         free(tot);
@@ -1500,8 +1497,7 @@ bd_status bd_search(bd_catalog *cat, const char *text, int limit, bd_search_fn f
     /* The whole search runs as one step of the database: a job on another
      * thread (a scan) waits for it between its own steps, so it sees the
      * database as it stands and a save cannot start halfway. */
-    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(cat);
     sqlite3_stmt *q = NULL, *dir = NULL, *older = NULL;
     bd_status st = BD_OK;
     if (!match_ready(cat)) {
@@ -1622,7 +1618,7 @@ done:
     sqlite3_finalize(q);
     sqlite3_finalize(dir);
     sqlite3_finalize(older);
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(cat);
     return st;
 }
 

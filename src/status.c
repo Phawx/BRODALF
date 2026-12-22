@@ -31,8 +31,7 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
      * place, only starred files are missing (full pass 0.23.0, U64). Counted
      * for all drives at once (survey.c). */
     int64_t written_then = 0;
-    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(cat);
     const bd_survey *all = counts ? bd_survey_get(cat) : NULL;
     const bd_survey_drive *d = all ? bd_survey_drive_of(all, media_id) : NULL;
     if (d) {
@@ -51,7 +50,7 @@ static bd_status media_status(bd_catalog *cat, int64_t media_id, int counts, bd_
         out->left_out_kept = d->left_out_kept;
         written_then = d->written_then;
     }
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(cat);
     if (counts && !d) return bd_fail_db(cat, "count the files on the drive");
     if (sqlite3_prepare_v2(cat->db, "SELECT COUNT(*) FROM copies WHERE media_id=?1 AND state<>'ok'", -1, &q, NULL) != SQLITE_OK)
         return bd_fail_db(cat, "count the copies on the drive");

@@ -6510,12 +6510,12 @@ bd_status bd_scan_ex(bd_catalog *cat, const bd_scan_opts *opts, bd_scan_stats *s
     bd_report(cat, stats->files_seen, NULL, 1);
     bd_progress_end(cat);
     began = bd_exec(cat, "BEGIN") == 0;
-    int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
+    int64_t own = bd_own_begin(cat);
     bd_job_finish(cat, job, s == BD_ERR_CANCELLED ? "stopped" : s != BD_OK ? "failed" : stats->errors ? "partial" : "done",
                   stats->files_seen, stats->errors, stats->bytes_hashed);
     /* No view tells by when a scan ended: what was counted since it (a mass
      * change) is not counted again (bd_memo_key). */
-    cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
+    bd_own_end(cat, own);
     if (began && bd_commit_bookkeeping(cat, sqlite3_total_changes64(cat->db)) != 0) bd_exec(cat, "ROLLBACK");
     return s;
 }

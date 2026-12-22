@@ -21,6 +21,30 @@ int64_t bd_memo_key(bd_catalog *cat)
     return (int64_t)sqlite3_total_changes64(cat->db) - cat->memo_own;
 }
 
+void bd_db_lock(bd_catalog *cat)
+{
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_enter(mx);
+}
+
+void bd_db_unlock(bd_catalog *cat)
+{
+    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
+    if (mx) sqlite3_mutex_leave(mx);
+}
+
+int64_t bd_own_begin(bd_catalog *cat)
+{
+    bd_db_lock(cat);
+    return (int64_t)sqlite3_total_changes64(cat->db);
+}
+
+void bd_own_end(bd_catalog *cat, int64_t began)
+{
+    cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - began;
+    bd_db_unlock(cat);
+}
+
 /* What is kept: the folder sums of a root (sums), or bytes under a name. */
 typedef struct memo_item {
     struct memo_item *next;

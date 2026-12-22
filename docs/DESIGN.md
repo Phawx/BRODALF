@@ -420,6 +420,25 @@ steps of a job is not lost when the next step clears the flag.
   waited for two full flushes of the system's disk, for a file that is
   thrown away after a crash anyway. A first scan of 20,000 files on the
   Windows runner: 0.93 to 1.74 s before, 0.73 to 1.22 s after.
+- What a view says of every file is worked out in one pass over them, not in
+  subqueries for each: `src/pass.c` reads each file with its versions and
+  their copies in the order of the paths, with the drives in memory, and
+  gives what follows (which copies count, what a restore brings back, what
+  only an extra place holds), the same as the SQL macros of those names in
+  `internal.h`. A change to one of those rules is made in both. The tree
+  and the roots add up each folder once from it (`bd_sums`); `src/survey.c`
+  counts the files at risk, the full copies, what each drive holds and the
+  mass change check in the same pass, and leaves the files at risk in
+  `temp.risk_files`, those alike to every drive as one row of
+  `temp.risk_groups`, so which drive helps is asked once a group.
+- What a pass found is kept while nothing changes: `bd_memo_key` is SQLite's
+  count of changed rows less BRODALF's own notes in TEMP tables
+  (`bd_own_begin`), and nothing is kept inside a transaction, which could be
+  rolled back. So a command that asks for several of these reads the files
+  once. `bd_list_source_rows` looks a root up without counting its files.
+- `tests/golden` keeps what every listing command says, as text and as
+  JSON, on 24 made databases; `tests/bench_cmds.py` times every command on
+  one of many files.
 - Tried and left out, as they gained nothing on the Windows runner:
   copying a backup's small files several at once on a pool of threads
   (20,000 files backed up in about 25 s either way), and settling each

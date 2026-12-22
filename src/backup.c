@@ -2034,14 +2034,14 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
     sqlite3_stmt *q, *ins = NULL;
     if (table) {
         /* A note for the view that asked: it changes no answer (bd_memo_key). */
-        int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
+        int64_t own = bd_own_begin(cat);
         char *sql = bd_sprintf("DELETE FROM temp.%s", table);
         int bad = !sql || backup_temp_tables(cat) != 0 || bd_exec(cat, sql) != 0;
         free(sql);
         sql = bad ? NULL : bd_sprintf("INSERT OR IGNORE INTO temp.%s(source_id) VALUES(?)", table);
         if (!sql || sqlite3_prepare_v2(cat->db, sql, -1, &ins, NULL) != SQLITE_OK) bad = 1;
         free(sql);
-        cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
+        bd_own_end(cat, own);
         if (bad) { sqlite3_finalize(ins); return -1; }
     }
     if (sqlite3_prepare_v2(cat->db,
@@ -2082,10 +2082,11 @@ static int64_t roots_left_out(bd_catalog *cat, int64_t source_id, const char *ta
         else continue;
         count++;
         if (ins) {
+            int64_t own = bd_own_begin(cat);
             sqlite3_reset(ins);
             sqlite3_bind_int64(ins, 1, r.source_id);
             sqlite3_step(ins);
-            cat->memo_own += sqlite3_changes(cat->db);
+            bd_own_end(cat, own);
         }
         if (log) {
             if (r.why == BD_ROOT_HELD)
@@ -3416,8 +3417,7 @@ static int mass_count_make(bd_catalog *cat, int64_t media_id, int64_t source_id,
  * nothing changes. */
 static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, mass_count *mc)
 {
-    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(cat);
     size_t n;
     int rc = 0;
     int64_t key = bd_memo_key(cat);
@@ -3440,7 +3440,7 @@ static int mass_count_get(bd_catalog *cat, int64_t media_id, int64_t source_id, 
     }
     else if ((rc = mass_count_make(cat, media_id, source_id, mc)) == 0)
         bd_memo_put(cat, "mass change", media_id, source_id, key, mc, sizeof(*mc));
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(cat);
     return rc;
 }
 
@@ -4097,10 +4097,9 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
     sqlite3_stmt *q;
     /* Asked for by several parts of a view, and nearly always none. */
     size_t kept;
-    sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-    if (mx) sqlite3_mutex_enter(mx);
+    bd_db_lock(cat);
     int none = bd_memo_get(cat, "nothing unread", 0, 0, &kept) != NULL;
-    if (mx) sqlite3_mutex_leave(mx);
+    bd_db_unlock(cat);
     if (none) return 0;
     int64_t key = bd_memo_key(cat);
     if (sqlite3_prepare_v2(cat->db,
@@ -4138,9 +4137,9 @@ int64_t bd_files_unread_root(bd_catalog *cat, int64_t source_id, bd_pending_fn f
     }
     int done = sqlite3_finalize(q) == SQLITE_OK;
     if (done && !source_id && !count) {
-        if (mx) sqlite3_mutex_enter(mx);
+        bd_db_lock(cat);
         bd_memo_put(cat, "nothing unread", 0, 0, key, "", 1);
-        if (mx) sqlite3_mutex_leave(mx);
+        bd_db_unlock(cat);
     }
     return count;
 }
@@ -4219,14 +4218,8 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
         drive_sealed = bd_media_encrypted(cat, media_id);
     }
     /* Without a drive, only the files short of the copies wanted can be: those
-     * were worked out for all files at once (temp.risk_files, survey.c). */
-    if (media_id <= 0) {
-        sqlite3_mutex *mx = sqlite3_db_mutex(cat->db);
-        if (mx) sqlite3_mutex_enter(mx);
-        int made = bd_survey_get(cat) != NULL;
-        if (mx) sqlite3_mutex_leave(mx);
-        if (!made) return bd_fail_db(cat, "list the files the next backup copies");
-    }
+     * were worked out for all files at once (temp.risk_files, survey.c), and
+     * are read in the first step, under the database's lock. */
     const char *inner = media_id > 0 ? PENDING_SELECT " WHERE" TODO_WHERE
                                      : PENDING_SELECT " WHERE n.id IN (SELECT id FROM temp.risk_files) AND n.is_dir=0 AND n.deleted=0 AND "
                                        BD_SQL_ACTIVE("n")
@@ -4246,22 +4239,28 @@ bd_status bd_list_pending(bd_catalog *cat, int64_t media_id, int limit, bd_pendi
                               : bd_sprintf("SELECT * FROM (%s)%s ORDER BY sname COLLATE NOCASE, rel COLLATE NOCASE LIMIT ?6", inner,
                                            outer_where);
         if (!sql) return BD_ERR_NOMEM;
-        sqlite3_stmt *q;
-        int rc = sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL);
+        sqlite3_stmt *q = NULL;
+        bd_db_lock(cat);
+        int rc = media_id <= 0 && !bd_survey_get(cat) ? SQLITE_ERROR : sqlite3_prepare_v2(cat->db, sql, -1, &q, NULL);
         free(sql);
-        if (rc != SQLITE_OK) return bd_fail_db(cat, "list the files the next backup copies");
+        if (rc != SQLITE_OK) {
+            bd_db_unlock(cat);
+            return bd_fail_db(cat, "list the files the next backup copies");
+        }
         sqlite3_bind_int64(q, 1, media_id > 0 ? media_id : 0);
         sqlite3_bind_int64(q, 2, 0);
         sqlite3_bind_int64(q, 3, 0);
         sqlite3_bind_int(q, 4, target.copies);
         sqlite3_bind_int(q, 5, target.places);
         sqlite3_bind_int(q, 6, limit);
+        rc = sqlite3_step(q);
+        bd_db_unlock(cat);
         if (pass == 0) {
-            *total = sqlite3_step(q) == SQLITE_ROW ? sqlite3_column_int64(q, 0) : 0;
+            *total = rc == SQLITE_ROW ? sqlite3_column_int64(q, 0) : 0;
             sqlite3_finalize(q);
             continue;
         }
-        while (sqlite3_step(q) == SQLITE_ROW) {
+        for (; rc == SQLITE_ROW; rc = sqlite3_step(q)) {
             bd_pending_info p;
             memset(&p, 0, sizeof(p));
             p.node_id = sqlite3_column_int64(q, 0);
@@ -4405,11 +4404,12 @@ int bd_same_contents(bd_catalog *cat, int64_t node_id, char *path, size_t path_l
     } else {
         /* One that has a copy of its own needs no other's. */
         if (one_row(cat, "SELECT 1 FROM nodes n WHERE n.id=?1 AND " BD_SQL_RESTORABLE_OWN("n.current_version_id"), node_id)) return 0;
-        int64_t before = (int64_t)sqlite3_total_changes64(cat->db);
-        if (same_now_fill(cat) != 0) return 0;
+        int64_t began = bd_own_begin(cat);
+        int filled = same_now_fill(cat);
         cat->same_any = one_row(cat, "SELECT 1 FROM temp.same_now WHERE ?1 LIMIT 1", 1);
         /* With none, no answer of a view changed. */
-        if (!cat->same_any) cat->memo_own += (int64_t)sqlite3_total_changes64(cat->db) - before;
+        bd_own_end(cat, cat->same_any ? (int64_t)sqlite3_total_changes64(cat->db) : began);
+        if (filled != 0) return 0;
         cat->same_key = bd_memo_key(cat) + 1;
     }
     if (!one_row(cat, "SELECT 1 FROM nodes n JOIN temp.same_now sn ON sn.version_id=n.current_version_id WHERE n.id=?1", node_id)) return 0;

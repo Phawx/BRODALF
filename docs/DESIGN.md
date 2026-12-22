@@ -1479,7 +1479,8 @@ can be restored from it), triggers and `bd_refresh_uncounted` keep it, and
 `BD_SQL_COUNTS` and `BD_SQL_USABLE` (`src/internal.h`) read it. A drive held
 back until it is looked at is in `media_suspect`. The ID file of each
 connected drive is read again (`bd_media_look_all`) before and after every
-job, at the end of a scan and when the window is activated, never from the
+job, at the end of a scan, when the window is activated and once a minute
+while it is in front, never from the
 list of what was plugged in; a drive that is not itself any more is
 disconnected and, where its disk is still there, noted as wiped
 (`bd_media_note_wiped`). A job that loses a drive asks the same

@@ -34071,8 +34071,8 @@ static void clock_look(int forced)
     refresh_pages();
 }
 
-/* When the window is activated: is each plugged-in drive's ID file still
- * there? A drive formatted or emptied in Explorer, or taken over the
+/* When the window is activated, and once a minute while it is in front: is
+ * each plugged-in drive's ID file still there? A drive formatted or emptied in Explorer, or taken over the
  * network, sends no word. Asked on a thread of its own, as a drive asleep
  * takes seconds to answer; only when one is not there is a job started. */
 typedef struct { int n; int64_t ids[64]; wchar_t *file[64]; } look_run;
@@ -34469,6 +34469,8 @@ static LRESULT CALLBACK main_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             KillTimer(hwnd, ID_SEARCH_TIMER);
             run_search();
         } else if (wp == ID_CLOCK_TIMER)
+            /* In front all the while, it is not activated. */
+            if (!g_busy && !g_ui_depth && GetForegroundWindow() == hwnd) look_soon();
             clock_look(0);
         return 0;
     case WM_NOTIFY: {

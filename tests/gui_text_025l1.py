@@ -37,10 +37,12 @@ status = read("src", "status.c")
 
 
 def po_has(lang, msgid):
-    text = read("gui", "lang", lang + ".po")
-    esc = msgid.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "\\r").replace("\n", "\\n")
-    m = re.search(r'msgid "%s"\nmsgstr "((?:[^"\\]|\\.)+)"' % re.escape(esc), text)
-    return m is not None
+    # Read with the project's own .po reader: a long translation may be
+    # wrapped over several lines (tools/lang.py update does that).
+    sys.path.insert(0, os.path.join(SRC, "tools"))
+    import lang as po
+    return any(e.msgid == msgid and not e.obsolete and any(e.msgstr.values())
+               for e in po.read_po(os.path.join(SRC, "gui", "lang", lang + ".po")))
 
 
 # ---- 37 ----------------------------------------------------------------------------

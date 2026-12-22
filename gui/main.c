@@ -24131,7 +24131,7 @@ static void fill_next(void)
                 /* Those with an older version on a drive are said apart
                  * from those with no copy at all (critique 0.25.0, W7). */
                 int64_t none_at_all = rs.files_no_copy - rs.files_older_only;
-                if (rs.files_no_copy && rs.files_older_only > 0) {
+                if (rs.files_no_copy && rs.files_older_only > 0 && rs.files_uncounted_only == 0) {
                     wadd(&t, TN(rs.files_no_copy, L", and %lld of them has no copy of its current version",
                                 L", and %lld of them have no copy of their current version"),
                          (long long)rs.files_no_copy);
@@ -25890,6 +25890,7 @@ static int64_t g_place_limit;
  * keeps the limit to the byte, not as the text rounds it (critique
  * 0.25.0, W14). */
 static wchar_t g_place_limit_text[64];
+static int g_place_limit_mb; /* the box is in MB: a number typed with no unit is MB, as the label beside it says */
 
 /* Says what and where it is: two words or more, 10 characters or more. */
 static int good_description(const wchar_t *s)
@@ -25949,16 +25950,19 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
         SetDlgItemTextW(dlg, IDC_PLACE_TEXT, g_place_text);
         SetDlgItemTextW(dlg, IDC_PLACE_LABEL, g_place_label);
         g_place_limit_text[0] = 0;
+        g_place_limit_mb = 0;
         if (g_place_limit > 0) {
-            /* Below 1 GB, or not a whole hundredth of a GB, in whole MB as
-             * parse_gb takes them: 12 MB is not shown as 0.01 GB (W14). */
+            /* Below 1 GB, or not a whole hundredth of a GB, in MB, with MB
+             * beside the box: 12 MB is not shown as 0.01 GB (W14). */
             wchar_t num[COUNT_CAP];
             int64_t gb100 = 1073741824 / 100;
-            if (g_place_limit < 1073741824 || (g_place_limit % 1048576 == 0 && g_place_limit % gb100 != 0))
-                swprintf(g_place_limit_text, 64, L"%ls MB", num_str((double)g_place_limit / 1048576.0, g_place_limit % 1048576 ? 2 : 0, 0, num));
+            g_place_limit_mb = g_place_limit < 1073741824 || (g_place_limit % 1048576 == 0 && g_place_limit % gb100 != 0);
+            if (g_place_limit_mb)
+                swprintf(g_place_limit_text, 64, L"%ls", num_str((double)g_place_limit / 1048576.0, g_place_limit % 1048576 ? 2 : 0, 0, num));
             else
                 swprintf(g_place_limit_text, 64, L"%ls", num_str((double)g_place_limit / 1073741824.0, 2, 0, num));
             SetDlgItemTextW(dlg, IDC_PLACE_LIMIT, g_place_limit_text);
+            if (g_place_limit_mb) SetDlgItemTextW(dlg, IDC_PLACE_GB, T(L"MB"));
         }
         if (g_place_mode == 1) {
             /* Only the limit: no description to read, no boxes to tick and
@@ -25999,6 +26003,13 @@ static INT_PTR CALLBACK place_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
                             APP_NAME, MB_ICONINFORMATION);
                 SetFocus(GetDlgItem(dlg, IDC_PLACE_LABEL));
                 return TRUE;
+            }
+            /* Unchanged: the limit as it was, to the byte (W14). In MB, a
+             * number with no unit is MB, as the label says. */
+            if (g_place_limit_mb && !wcspbrk(limit, L"KMGTkmgt") && wcslen(limit) + 4 < COUNT_OF(limit)) {
+                wchar_t *end = limit + wcslen(limit);
+                while (end > limit && end[-1] == L' ') *--end = 0;
+                if (limit[0] && !(g_place_limit_text[0] && !wcscmp(limit, g_place_limit_text))) wcscat(limit, L" MB");
             }
             int got = g_place_limit_text[0] && !wcscmp(limit, g_place_limit_text) ? (bytes = g_place_limit, 1) : parse_gb(limit, &bytes);
             if (got <= 0) {
@@ -27473,7 +27484,7 @@ static void header_refresh(void)
         count_str(n, cn);
         if (none >= n && only >= n)
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy that counts", L"%ls files have no copy that counts"), cn);
-        else if (none >= n && f->risk.files_older_only > 0)
+        else if (none >= n && f->risk.files_older_only > 0 && only == 0)
             /* An older version of them is on a drive: not "no copy" at all
              * (critique 0.25.0, W7; Files at risk says it so). */
             swprintf(g_verdict, 400, TN(n, L"%ls file has no copy of its current version yet",
@@ -30310,6 +30321,8 @@ static const wchar_t *tree_chip(const node_ref *r, wchar_t *buf, size_t cap, int
         return buf;
     }
     if (r->files_total <= 0) return NULL;
+    /* Some only as older versions: amber, as Changed since backup (W8). */
+    if (r->files_older_only > 0) *tone = TONE_WARN;
     return on_drive_words(r->files_available, r->files_total, r->files_older_only, buf, cap);
 }
 

@@ -181,8 +181,8 @@ for use in ("ms.deleted_kept - ms.left_out_kept", "st.deleted_kept - st.left_out
         bad("39: the window app does not take files left out from the deleted ones: %s" % use)
 
 # ---- 42: a folder's files that come back older.
-pair = ("\n%lld file comes back only as an older version: its newest contents were never backed up, or have no good copy left.\n",
-        "\n%lld files come back only as an older version: their newest contents were never backed up, or have no good copy left.\n")
+pair = ("\n%lld file comes back only as an older version: its newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.\n",
+        "\n%lld files come back only as an older version: their newest contents were never backed up, have no good copy left, or are only on drives marked lost or broken.\n")
 if pair not in TN or "rc.files_older" not in main:
     bad("42: the restore question does not say how many come back as an older version")
 translated("42", pair)

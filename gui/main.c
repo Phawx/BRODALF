@@ -13323,9 +13323,9 @@ static int64_t g_changes_ok;
 
 /* Backing up anyway settles the deletions too (bd_mass_change_accept):
  * said with the question (critique 0.26.0, 11). */
-#define ACCEPT_TAKES_DELETIONS                                                                                        \
-    N_(L"Backing up anyway also accepts the deletions: they no longer count toward this warning. The copies of the "  \
-       L"deleted files stay on your drives.")
+static const wchar_t *const g_accept_deletions =
+    N_(L"Backing up anyway also accepts the deletions: they no longer count toward this warning. The copies of the "
+       L"deleted files stay on your drives.");
 
 /* A mass change is remembered from the moment it is asked about until the
  * user backs it up anyway (U162): a drive that holds none of the changed
@@ -15160,7 +15160,7 @@ static void backup_previewed(job *p)
                 wadd(&t, L" %ls", T(L"That many can mean ransomware encrypted your files.\n\nBacking up overwrites nothing: the copies "
                                    L"already on the drive stay as they are and the changed files go alongside them. If you did not change "
                                    L"these files, look at them first, and restore from this drive instead."));
-            if (pv.held_deleted > 0) wadd(&t, L" %ls", T(ACCEPT_TAKES_DELETIONS));
+            if (pv.held_deleted > 0) wadd(&t, L" %ls", T(g_accept_deletions));
             btn[0].nButtonID = 622;
             btn[0].pszButtonText = T(L"Show the changed files");
             btn[1].nButtonID = 620;
@@ -26883,7 +26883,7 @@ static void backup_all_previewed(job *p)
              changed.p);
         for (int i = 0; i < n; i++)
             if (pr->st[i] == BD_OK && pr->pv[i].mass_change && pr->pv[i].held_deleted > 0) {
-                wadd(&q, L" %ls", T(ACCEPT_TAKES_DELETIONS));
+                wadd(&q, L" %ls", T(g_accept_deletions));
                 break;
             }
         TASKDIALOG_BUTTON btn[2];

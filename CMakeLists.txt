@@ -591,6 +591,9 @@ if(BRODALF_BUILD_TESTS)
             # findings (31, 33, 39, 42, 49).
             add_test(NAME gui_text_025l3
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025l3.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of helper d of the 0.26.0 critique's fixes.
+            add_test(NAME gui_text_026d
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026d.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of helper g of the 0.25.0 critique fixes.
             add_test(NAME gui_text_025g
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025g.py ${CMAKE_CURRENT_SOURCE_DIR})

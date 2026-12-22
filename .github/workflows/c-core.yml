@@ -16,6 +16,8 @@ name: C core
 # the test or the build changed, and deep once a week and when run by hand.
 on:
   push:
+    # Work in progress is pushed under wip- to be built elsewhere.
+    branches-ignore: ['wip-**', 'winlab-**']
   pull_request:
   schedule:
     - cron: "17 3 * * 1"

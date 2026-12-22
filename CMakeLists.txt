@@ -574,6 +574,12 @@ if(BRODALF_BUILD_TESTS)
                              $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026e)
             add_test(NAME gui_text_026e
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026e.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The serious fixes of 0.26.0 that held only in part (fix check
+            # 0.26.0, 4 and 20): a drive that may share a disk, a wiped one.
+            add_test(NAME cli_fixes_026k
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_fixes_026k.py
+                             $<TARGET_FILE:brodalf-cli-hw> ${CMAKE_CURRENT_BINARY_DIR}/cli-fixes-026k
+                             --fixture=$<TARGET_FILE:cli_fixture>)
             # Every button, menu item and tab a message of the window app
             # sends people to is there (tests/message_targets.py).
             add_test(NAME message_targets
@@ -597,6 +603,9 @@ if(BRODALF_BUILD_TESTS)
             # (findings 3, W2, W4, W5).
             add_test(NAME gui_text_025a
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_025a.py ${CMAKE_CURRENT_SOURCE_DIR})
+            # The window app's side of the fix check of 0.26.0 (4, 20, W5).
+            add_test(NAME gui_text_026k
+                     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_026k.py ${CMAKE_CURRENT_SOURCE_DIR})
             # The window app's side of group P of the 0.24.0 fix check.
             add_test(NAME gui_text_024p
                      COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/gui_text_024p.py ${CMAKE_CURRENT_SOURCE_DIR})

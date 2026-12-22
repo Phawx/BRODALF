@@ -223,8 +223,9 @@ static const char *SCHEMA_SQL =
     "  own_db_old_key INTEGER, own_other_bytes INTEGER, own_ms INTEGER, list_missing_rev INTEGER);"
     /* Drives whose ID turned up where it should not: on two disks at once
      * (why 1) or on a disk with another serial number (why 2), as when a
-     * drive is cloned. Their copies do not count until a check of every
-     * copy on the drive. Earlier versions of BRODALF do not know this
+     * drive is cloned, or on one without the files copied to it last (why
+     * 3). Their copies do not count until a check of every copy on the
+     * drive. Why 4: found wiped, until it is set up again or turns up. Earlier versions of BRODALF do not know this
      * table and leave it be. */
     "CREATE TABLE IF NOT EXISTS media_suspect("
     "  media_id INTEGER PRIMARY KEY REFERENCES media(id) ON DELETE CASCADE,"
@@ -992,12 +993,14 @@ static bd_status open_db(bd_catalog *cat, unsigned char *image, sqlite3_int64 le
                      "CREATE TEMP TABLE IF NOT EXISTS accept_gone(source_id INTEGER PRIMARY KEY);"
                      /* The drives whose copies do not count by their disk: why 1
                      * on a backup root's disk (root_disks), 2 failing, 3 its ID
-                     * on another disk too. Worked out from the catalog when it
+                     * on another disk too, 5 found wiped. Worked out from the catalog when it
                      * opens and whenever one of those changes
                      * (bd_refresh_uncounted). (Cloud files not on this PC, the
                      * disks of the backup roots and files that changed while a
                      * backup copied them are kept in the catalog.) */
                      "CREATE TEMP TABLE IF NOT EXISTS uncounted(media_id INTEGER PRIMARY KEY, why INTEGER NOT NULL);"
+                     /* Drives that may have been wiped (bd_media_note_wiped). */
+                     "CREATE TEMP TABLE IF NOT EXISTS maybe_wiped(media_id INTEGER PRIMARY KEY);"
                      /* The drives on the same physical disk as a backup root
                       * that is backed up: their copies of that root's files do
                       * not count, as one disk failure would lose both; copies

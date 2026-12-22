@@ -120,8 +120,10 @@ translated("%lld old copy went with the wipe", "W4")
 translated("Wiped", "W4")
 
 # ---- W5 ---------------------------------------------------------------------------------------------
-has(body("left_out_why"), "disk_counted_elsewhere(d)", "left_out_why", "W5")
-has(main[main.find("/* Nor one on the disk of a drive set up before it"):][:400], "!disk_counted_elsewhere(d)",
+# (Unless files wait that only that drive can take: fix check 0.26.0, W5.)
+has(body("left_out_why"), "disk_adds_nothing(d)", "left_out_why", "W5")
+has(body("disk_adds_nothing"), "disk_counted_elsewhere(d)", "disk_adds_nothing", "W5")
+has(main[main.find("/* Nor one on the disk of a drive set up before it"):][:400], "!disk_adds_nothing(d)",
     "the main button's choice", "W5")
 translated("it is on the same disk as %ls, so a backup to it adds no copy that counts", "W5")
 

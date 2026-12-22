@@ -678,7 +678,9 @@ backups** such a drive reads **Same disk as** the other one, in amber, and
 the full-copy bars never name it for a copy its disk already gave: each
 bar names the drive that really holds those copies. Nor is it one of
 **Every plugged-in drive** in the **Back up** menu, nor the drive the main
-button suggests: the menu says why. The **Next backup** tab for it says so
+button suggests: the menu says why. It is both while it can give files a
+copy that counts and the other drive on the disk cannot take as many (it
+is unplugged, or too full). The **Next backup** tab for it says so
 first, and how many of the files a backup would copy gain a copy that
 counts; when none would, it says that instead of the usual count and its
 **Back up to** button is greyed, as for a drive where nothing fits (a
@@ -688,7 +690,11 @@ GUID, with the disk's size), so two of its partitions count once also
 when they were never plugged in together, and a drive on the same disk as
 your files does not count for them. Where a disk tells neither, `drives`
 says that a drive on another partition of it cannot be told apart from one
-on another disk unless the two are plugged in together.
+on another disk unless the two are plugged in together. A drive on a disk
+with no serial number that was last read by a BRODALF older than 0.26.0
+has no such ID on record: while another drive may be on the same disk, the
+window's headline, `need`, `at-risk`, `status` and `drives` say so (`need`
+and `at-risk` end with 2), until it is plugged in once.
 
 Marking a drive lost or broken names the drives on the same disk: if the
 whole disk went, they went with it, and their copies count until they are
@@ -791,6 +797,14 @@ wiped or reformatted drive) says which drive that was and gives the
 `drive ... --wiped "NAME"` command, and so does the refusal of a name that
 another drive has, and a drive named by its name whose last folder is
 there with no drive ID of this database.
+A drive whose own disk is found so, by its serial number, its partition
+table's ID, or its size with its volume's serial number, **looks wiped**:
+its copies stop counting, the window offers **Set it up again...**, and
+`need`, `at-risk`, `status`, `drives` and `backup --plugged` name it with
+the command (`need`, `at-risk` and `backup --plugged` end with 2). Where
+the disk does not say which it is, such as a folder nothing is mounted at,
+they only ask, and its copies count. A drive that turns up again with its
+BRODALF folder counts again.
 
 On Linux, as on Windows, a drive folder on the same file system as your
 files counts as the same disk (its file system UUID, read from

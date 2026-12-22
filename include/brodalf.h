@@ -1839,6 +1839,16 @@ int bd_room_for_copies(int64_t free_bytes, int64_t reserve_bytes, int64_t db_cop
  * on it, its copies do not count (bd_media_info.uncounted 3). */
 int bd_media_suspect(bd_catalog *cat, int64_t media_id, char **root, char **other_root);
 
+/* Looks at the folder each drive that is not plugged in was last seen at,
+ * after the plugged-in ones were connected: a disk there with nothing of
+ * this database on it is that drive, wiped, when its serial number, its
+ * partition table's ID or its volume says it is the drive's. Its copies
+ * then do not count (bd_media_info.uncounted 5), kept in the catalog, until
+ * it is set up again (bd_media_erased) or turns up with its ID file. When
+ * the disk says too little to tell: bd_media_info.maybe_wiped, for this
+ * session (fix check 0.26.0, 20). */
+void bd_media_note_wiped(bd_catalog *cat);
+
 /* A drive that is lost or broken (why: "lost" or "broken"). Its copies no
  * longer count toward the copies you want, so the progress toward N full
  * backups drops and the current versions of the files it held are backed
@@ -2487,7 +2497,9 @@ typedef struct {
      * the disk is failing; 3 its ID turned up on another disk too, as when
      * it is cloned, or it is an older copy of itself (bd_media_suspect),
      * until a check of every copy on it;
-     * 4 it failed a drive test: it holds less than it says (bd_drive_test_read).
+     * 4 it failed a drive test: it holds less than it says (bd_drive_test_read);
+     * 5 its disk was found without its BRODALF folder, where the drive was
+     * last seen: wiped (bd_media_note_wiped), until it is set up again.
      * 0 they count. As last read: a drive's disk when it was last plugged
      * in, a root's disk at the last scan that found the root (kept in the
      * catalog, so a later run knows it without scanning). */
@@ -2508,6 +2520,18 @@ typedef struct {
      * copies still count until it is marked too (critique 0.25.0, W2). By
      * name; "" none. */
     const char *same_disk_lost_as;
+    /* Another drive this one may share a physical disk with: neither disk
+     * says a serial number, nothing else tells the two apart, and this one
+     * was last read by a BRODALF older than 0.26.0, which did not read the
+     * ID of a partition table. Their copies count as two places until this
+     * one is plugged in, which tells (fix check 0.26.0, 4). By name; ""
+     * none. */
+    const char *maybe_same_disk_as;
+    /* 1: the folder it was last seen at is there without its BRODALF folder,
+     * and the disk there says too little to tell whether it is this drive,
+     * wiped, or another one, or none (a folder a disk is mounted at). Its
+     * copies still count. As bd_media_note_wiped last looked. */
+    int maybe_wiped;
     /* With uncounted 1: the backup roots (backed up, not stopped) on its
      * disk, by name, ", " between them; its copies of their files do not
      * count. same_disk_all_roots is 1 when that is every root, so none of

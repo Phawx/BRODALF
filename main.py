@@ -1,37 +1,33 @@
 from kit import *
-R,B=base(120,0); D=W+r"\Documents"; P=W+r"\Photos"
+from datetime import datetime
+ps("Set-TimeZone -Id 'Eastern Standard Time'"); ps("Stop-Service w32time -Force")
+R,B=base(120,14,rmb=2500,bmb=2500,backup=False); D=W+r"\Documents"; T=Drive("Third",mb=2500); cli("drive",DB,T.root,"Third",quiet=True)
+os.utime(D+r"\y0\doc 000.txt",(1784550000,1784550000)); print("July file:",ps(f"(Get-Item '{D}\\y0\\doc 000.txt').LastWriteTime.ToString()"))
+REAL=time.time(); M0=time.monotonic()
+def day(n):
+    t=datetime.fromtimestamp(REAL+(time.monotonic()-M0)+n*86400); ps(f"Set-Date -Date '{t:%Y-%m-%d %H:%M:%S}' | Out-Null"); print("DAY",n,ps("Get-Date").strip())
 a=A(DB); a.maxi(); a.idle()
 def big():
     b=[c for c in a.win.descendants(class_name="Button") if c.control_id()==125][0]; print("BIG",repr(b.window_text())); b.click(); time.sleep(1)
-def wiped():
-    print(ps(f"Format-Volume -DriveLetter {B.letters[0]} -FileSystem NTFS -NewFileSystemLabel New -Force -Confirm:$false"))
-    a.win.minimize(); time.sleep(1); a.win.maximize(); a.win.set_focus(); time.sleep(3); a.idle(); a.see("a-active")
-    a.tab(1); a.sel("Documents","y0"); a.row(129,"doc 000"); a.det(); a.tab(3); a.see("a-local")
-    a.menu("Tools->Files at risk..."); a.see("a-risk"); a.press("Set it up again"); time.sleep(1); a.see("a-risk-2"); a.clear()
-    B.unplug(); time.sleep(3); B.plug(); time.sleep(6); a.see("a-plug"); a.press("Yes, it was wiped",quiet=True); a.see("a-plug2"); a.press("Set it up again",quiet=True); time.sleep(2); a.idle(); a.see("a-done"); a.clear()
-def badid():
-    p=[os.path.join(b,f) for b,_,fs in os.walk(R.root+"BRODALF") for f in fs if f=="BRODALF.media"][0]; put(p,b"garbage"); R.unplug(); time.sleep(3); R.plug(); time.sleep(6); a.see("b-plug"); a.press("Not now"); time.sleep(1); a.see("b-after"); a.tab(3); a.see("b-local")
-    a.button("Set it up again"); time.sleep(1); a.see("b-again"); a.press("Move it aside",quiet=True); time.sleep(1); a.see("b-which"); a.press("Red",quiet=True); time.sleep(1); a.see("b-3"); a.press("Set it up again",quiet=True); a.press("It is that drive",quiet=True); a.idle(); a.see("b-end"); a.clear()
-def noid():
-    p=[os.path.join(b,f) for b,_,fs in os.walk(R.root+"BRODALF") for f in fs if f=="BRODALF.media"]; print(p)
-    if p: os.chmod(p[0],0o666); os.remove(p[0]); a.win.minimize(); time.sleep(1); a.win.maximize(); a.win.set_focus(); time.sleep(4); a.idle(); a.see("c-noid"); a.clear()
-def samelabel():
-    G=Drive("Red",mb=900); time.sleep(6); a.see("d-0"); a.press("Set it up as a backup drive",quiet=True); time.sleep(1); a.see("d-1"); a.press("No, set it up as a new",quiet=True); time.sleep(1); a.see("d-2")
-    for w in a.dialogs():
-        for c in w.descendants(class_name="Edit"): print("NAME",repr(c.window_text()))
-    a.clear(); G.unplug(); time.sleep(3)
-def ransom():
-    for b,_,fs in os.walk(D):
-        for f in fs:
-            p=os.path.join(b,f); d=open(p,"rb").read(); put(p+".locked",bytes(x^0x5a for x in d)); os.remove(p)
-    for f in os.listdir(P+r"\2024"): put(P+"\\2024\\"+f,random.randbytes(200000))
-    a.scan(); a.see("e-scan"); 
-    a.clear(); a.see("e-window"); big(); a.see("e-big"); a.clear()
-    try: a.button("Review"); a.see("e-review"); a.press("Restore all of these",quiet=True); time.sleep(1); a.folder(out("undo")); time.sleep(2); a.see("e-restore"); a.press("Restore",quiet=True); a.idle(); a.see("e-restored"); a.clear()
+def pull():
+    a.allback() if False else a.menu("Tools->Back up to every plugged-in drive"); time.sleep(1.0); a.see("a-0"); B.unplug()
+    for i in range(3): time.sleep(.7); a.shot(f"a-{i+1}")
+    a.idle(); a.see("a-end"); a.clear(); a.see("a-after"); a.tab(3); a.see("a-local"); B.plug(); time.sleep(4); a.see("a-replug"); a.clear()
+    try: a.button("Back up to Blue again")
+    except Exception as e: print(e); a.allback()
+    a.idle(); a.see("a-again"); a.clear()
+def check():
+    a.tab(3); a.row(237,"Third"); a.button("Check every copy"); a.press("Check every",quiet=True,wait=.1); time.sleep(.3); print("busy",a.busy()); T.unplug(); a.idle(); a.see("b-pull"); a.clear(); T.plug(); time.sleep(4); a.clear()
+    try: a.tab(1); [b for b in a.win.descendants(class_name="Button") if b.window_text().replace("&","").startswith("Check drive")][0].click_input(); time.sleep(1); a.shot("b-menu"); a.keys("{ESC}{ESC}")
     except Exception as e: print(e)
-    print(len(tree(W+r"\out\undo"))); cli("restore",DB,out("undo2"),"--changed"); cli("roots",DB); cli("need",DB)
-for f in(wiped,badid,noid,samelabel,ransom):
+def tz():
+    a.sel("Documents","y0"); a.row(129,"doc 000"); a.det(); a.shot("c-tz"); cli("history",DB,D+r"\y0\doc 000.txt"); cli("status",DB)
+def old():
+    a.scan(); a.allback(); a.clear(); a.see("d-now"); put(D+r"\later.docx",b"q"*50000); day(2); time.sleep(75); a.shot("d-left-open"); a.see("d-open"); put(D+r"\y0\doc 001.txt",b"new"*400)
+    a.tab(3); a.see("d-local"); a.tab(2); a.see("d-next"); a.tab(1)
+    big(); a.see("d-big"); a.clear(); a.idle(); a.menu("Tools->Back up to every plugged-in drive"); time.sleep(1); a.see("d-every"); a.press("Back up without",quiet=True); a.idle(); a.see("d-every-end"); a.clear(); cli("need",DB); cli("at-risk",DB)
+for f in(pull,check,tz,old):
     step(f)
     try: a.clear()
     except Exception as e: print(e)
-a.kill()
+a.kill(); day(0)
